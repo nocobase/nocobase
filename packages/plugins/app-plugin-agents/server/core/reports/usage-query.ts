@@ -40,7 +40,7 @@ export async function usageScope(
   // compile() does not resolve the field metadata that execute() uses to encode instants.
   const instant = (value: Date) => {
     if (conn.dialect === 'sqlite') return value.toISOString();
-    if (conn.dialect === 'mysql' || conn.dialect === 'oceanbase')
+    if (conn.dialect === 'mysql')
       return value.toISOString().replace('T', ' ').replace(/Z$/u, '');
     return value;
   };
@@ -157,7 +157,7 @@ export function createUsageQueries(
   online: boolean,
   legacyKinds: readonly string[],
 ) {
-  const mysql = dialect === 'mysql' || dialect === 'oceanbase';
+  const mysql = dialect === 'mysql';
   const sqlite = dialect === 'sqlite';
   const day = mysql
     ? "date_format(??, '%Y-%m-%d')"
@@ -168,11 +168,11 @@ export function createUsageQueries(
     ? 'greatest(0, coalesce(timestampdiff(microsecond, ??, ??) div 1000, 0))'
     : sqlite
       ? 'max(0, coalesce(round((julianday(??) - julianday(??)) * 86400000), 0))'
-      : 'greatest(0, coalesce(extract(epoch from (?? - ??)) * 1000, 0))';
+      : "greatest(0, coalesce(round(date_part('epoch', ?? - ??) * 1000), 0))";
   // Default MySQL collations can merge distinct JS strings (including model IDs that differ only in case).
   const exact = (column: string) =>
     mysql ? client.raw('cast(?? as binary)', [column]) : client.ref(column);
-  // PostgreSQL-family engines group on compact day numbers. Format each bucket only after the read.
+  // PostgreSQL groups on compact day numbers. Format each bucket only after the read.
   const dayText = (value: string | number): string =>
     mysql || sqlite
       ? String(value)
@@ -256,28 +256,22 @@ export function createUsageQueries(
     return { rows, keys };
   }
 
-  // Knex binds the entire JSON relation as one parameter, including NULLs and arbitrary model names.
-  function unpricedSources(unpriced: readonly SourceBucket[]) {
-    const input = JSON.stringify(unpriced);
-    if (mysql)
-      return client.raw(
-        `json_table(?, '$[*]' columns (
-        tool varchar(16) path '$.tool',
-        model_service varchar(64) path '$.model_service',
-        model varchar(200) path '$.model'
-      )) as unpriced`,
-        [input],
-      );
-    if (sqlite)
-      return client.raw(
-        `(select json_extract(value, '$.tool') as tool,
-        json_extract(value, '$.model_service') as model_service,
-        json_extract(value, '$.model') as model from json_each(?)) as unpriced`,
-        [input],
-      );
+  function unpricedFlag(unpriced: readonly SourceBucket[]) {
+    const matches = unpriced.map((source) => {
+      const columns = sourceColumns.map((column) => {
+        const value = source[column];
+        const key = exact(column);
+        return value === null
+          ? client.raw('?? is null', [key])
+          : client.raw('?? = ?', [key, value]);
+      });
+      return client.raw('(?)', [
+        client.raw(columns.map(() => '?').join(' and '), columns),
+      ]);
+    });
     return client.raw(
-      'jsonb_to_recordset(cast(? as jsonb)) as unpriced(tool text, model_service text, model text)',
-      [input],
+      `case when ${matches.map(() => '?').join(' or ')} then 1 else 0 end`,
+      matches,
     );
   }
 
@@ -358,33 +352,9 @@ export function createUsageQueries(
           ),
         })
         .groupBy([...keys, 'run_id']);
-      if (unpriced.length > 0 && !allUnpriced) {
-        const nullSafeEqual = mysql
-          ? '<=>'
-          : sqlite
-            ? 'is'
-            : 'is not distinct from';
-        rows.leftJoin(unpricedSources(unpriced), (join) => {
-          join.on(
-            client.raw('?? = ??', [
-              exact('scoped_usage.tool'),
-              exact('unpriced.tool'),
-            ]),
-          );
-          for (const column of ['model_service', 'model'])
-            join.andOn(
-              client.raw(`?? ${nullSafeEqual} ??`, [
-                exact(`scoped_usage.${column}`),
-                exact(`unpriced.${column}`),
-              ]),
-            );
-        });
-        rows.max({
-          unpriced: client.raw('case when ?? is null then 0 else 1 end', [
-            'unpriced.tool',
-          ]),
-        });
-      } else
+      if (unpriced.length && !allUnpriced)
+        rows.max({ unpriced: unpricedFlag(unpriced) });
+      else
         rows.select(
           client.raw(allUnpriced ? '1 as unpriced' : '0 as unpriced'),
         );

@@ -500,7 +500,7 @@ describe('reporting service', () => {
         type: 'runner',
         day: '2026-10-02',
         tool: 'codex',
-        model: 'unpriced',
+        model: "unpriced?'model",
         durationMs: 1011,
       }),
       record({
@@ -601,6 +601,28 @@ describe('reporting service', () => {
       }
     }
 
+    // A NULL model service must match the unpriced coding-tool row. The mixed run
+    // counts as priced in its priced model bucket and as unpriced in the overall total.
+    const coverage = await h.services.reporting.usage(ALL, {
+      ...dates,
+      groupBy: 'model',
+    });
+    expect(coverage.totals).toMatchObject({ runs: 3, pricedRuns: 1 });
+    expect(coverage.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: "unpriced?'model",
+          runs: 1,
+          pricedRuns: 0,
+        }),
+        expect.objectContaining({
+          key: 'anthropic/claude-sonnet-4-5[1m]',
+          runs: 1,
+          pricedRuns: 1,
+        }),
+      ]),
+    );
+
     const client = await conn.client<Knex>();
     const statements: string[] = [];
     const track = (statement: { sql: string }) =>
@@ -625,6 +647,31 @@ describe('reporting service', () => {
     } finally {
       client.off('query', track);
     }
+
+    await conn.query
+      .insertInto('agRunUsage')
+      .values(
+        Array.from({ length: 201 }, (_, i) => ({
+          id: `extra-${i}`,
+          runId: first,
+          tool: 'claude',
+          model: `unpriced-extra-${i}`,
+          inputTokens: 1,
+          createdAt: '2026-10-02T00:00:00.000Z',
+        })),
+      )
+      .execute();
+    const manySources = await h.services.reporting.usage(ALL, {
+      ...dates,
+      groupBy: 'agent',
+      series: true,
+    });
+    expect(manySources.totals).toMatchObject({
+      runs: 3,
+      pricedRuns: 1,
+      inputTokens: coverage.totals.inputTokens + 201,
+    });
+    expect(manySources.unpricedModels).toContain('unpriced-extra-200 (claude)');
   });
 
   it('preserves the historical cost at a floating-point rounding boundary', async () => {

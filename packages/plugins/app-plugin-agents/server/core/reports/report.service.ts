@@ -55,13 +55,10 @@ import {
 } from './usage-query.js';
 
 const DAY_MS = 24 * 3600 * 1000;
-const SQL_USAGE_DIALECTS = new Set([
-  'postgres',
-  'kingbase',
-  'sqlite',
-  'mysql',
-  'oceanbase',
-]);
+// MariaDB uses the mysql driver. Engines outside this set use the detail report.
+const SQL_USAGE_DIALECTS = new Set(['postgres', 'sqlite', 'mysql']);
+// Keep the bound predicate within SQLite's expression depth and parameter budgets.
+const MAX_SQL_UNPRICED_SOURCES = 200;
 
 /** What the reports read of a run: never its texts or execution history. */
 type ReportRunRow = Pick<
@@ -586,6 +583,17 @@ export function createReportService(deps: {
     };
     const tokens = tokenRows.filter(keep);
     const price = priceBuckets(tokens, prices);
+    if (!price.allUnpriced && price.unpriced.length > MAX_SQL_UNPRICED_SOURCES)
+      return aggregateDetail(
+        conn,
+        caller,
+        range,
+        query,
+        groupBy,
+        subject,
+        prices,
+        online,
+      );
     // These dimensions may have the same run in more than one bucket, so count the total independently.
     const overlaps =
       groupBy === 'model' || groupBy === 'tool' || groupBy === 'day';
