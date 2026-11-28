@@ -35,6 +35,8 @@ nb config set update.policy auto
 nb config set update.policy off
 ```
 
+Pembaruan mandiri hanya didukung saat CLI dikelola oleh instalasi global npm, pnpm, atau yarn standar. Jika dijalankan dari source atau dari pohon dependency proyek lokal, gunakan [`nb self check`](../../api/cli/self/check.md) untuk melihat metode instalasi yang terdeteksi, lalu perbarui proyek induk tersebut.
+
 Jika Anda akan menyebarkan NocoBase ke server dan ingin membuka wizard `nb init --ui` dari browser jarak jauh, disarankan untuk terlebih dahulu mengubah host default CLI ke IP server saat ini:
 
 ```bash
@@ -48,7 +50,7 @@ Ganti `<server-ip>` dengan IP sebenarnya dari server saat ini yang dapat Anda ak
 
 Secara umum:
 
-- `default-ui-host` digunakan untuk alamat mendengarkan default `nb init --ui` saat memulai halaman wizard
+- `default-ui-host` digunakan untuk membuat URL wizard `nb init --ui` yang dapat diakses dari browser; layanan wizard selalu mendengarkan pada `0.0.0.0`
 - `default-api-host` untuk alamat API yang dihasilkan secara default pada instalasi baru
 
 Jika diterapkan di server, kedua nilai tersebut biasanya harus diubah ke IP yang dapat diakses oleh server saat ini, daripada terus menggunakan alamat lokal default.

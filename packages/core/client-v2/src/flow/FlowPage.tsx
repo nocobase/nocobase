@@ -14,7 +14,11 @@ import {
   useFlowModelById,
   useFlowViewContext,
 } from '@nocobase/flow-engine';
-import type { FlowModel, FlowModelRendererProps, ModelConstructor } from '@nocobase/flow-engine';
+import type { FlowEngineContext, FlowModel, FlowModelRendererProps, ModelConstructor } from '@nocobase/flow-engine';
+import { observer } from '@formily/reactive-react';
+import { loadRouteContentForEditing } from './FlowModelRepository';
+import { RouteContent, useRouteContentRequest } from './useRouteContentRequest';
+import { RouteModel } from './models/base/RouteModel';
 import { useRequest } from 'ahooks';
 import React from 'react';
 import FlowRoute from './components/FlowRoute';
@@ -57,12 +61,41 @@ type FlowPageProps = {
   showFlowSettings?: FlowModelRendererProps['showFlowSettings'];
 };
 
-export const FlowPage = React.memo((props: FlowPageProps & Record<string, unknown>) => {
+type FlowPageViewContext = FlowEngineContext & {
+  view?: {
+    inputArgs?: {
+      filterByTk?: unknown;
+      isMobileLayout?: unknown;
+      sourceId?: unknown;
+    };
+  };
+};
+
+const bindViewLayoutState = (model: FlowModel, ctx?: FlowPageViewContext | null) => {
+  const hasViewMobileLayout = typeof ctx?.view?.inputArgs?.isMobileLayout === 'boolean';
+  const hasContextMobileLayout = typeof ctx?.isMobileLayout === 'boolean';
+  if (!hasViewMobileLayout && !hasContextMobileLayout) {
+    return;
+  }
+
+  model.context.defineProperty('isMobileLayout', {
+    get: () => {
+      if (typeof ctx?.isMobileLayout === 'boolean') {
+        return ctx.isMobileLayout;
+      }
+      return !!ctx?.view?.inputArgs?.isMobileLayout;
+    },
+    cache: false,
+  });
+};
+
+export const FlowPage = observer((props: FlowPageProps & Record<string, unknown>) => {
   const { pageModelClass = 'ChildPageModel', parentId, onModelLoaded, defaultTabTitle, ...rest } = props;
   const flowEngine = useFlowEngine();
-  const ctx = useFlowViewContext();
-  const { loading, data, error } = useRequest(
-    async () => {
+  const isRoute = !!parentId && flowEngine.getModel(parentId, true) instanceof RouteModel;
+  const ctx = useFlowViewContext<FlowPageViewContext>();
+  const { model, loading, error, needsConfirmation } = useRouteContentRequest(
+    async (forEditing) => {
       const ModelClass = await flowEngine.getModelClassAsync(pageModelClass);
       if (!ModelClass) {
         throw new Error(`[NocoBase] Page model class '${pageModelClass}' is not registered.`);
@@ -73,9 +106,13 @@ export const FlowPage = React.memo((props: FlowPageProps & Record<string, unknow
         async: true,
         parentId,
         subKey: 'page',
-        subType: 'object',
+        subType: 'object' as const,
         use: pageModelClass,
       };
+      const isRuntimeRecordScopedPage =
+        !flowEngine.context.flowSettingsEnabled &&
+        (typeof ctx?.view?.inputArgs?.filterByTk !== 'undefined' ||
+          typeof ctx?.view?.inputArgs?.sourceId !== 'undefined');
       if (shouldInjectDefaultChildTab) {
         const tabTitle = defaultTabTitle || flowEngine.translate?.('Details');
         options['subModels'] = {
@@ -102,25 +139,38 @@ export const FlowPage = React.memo((props: FlowPageProps & Record<string, unknow
           },
         };
       }
-      const data = await flowEngine.loadOrCreateModel(options, { skipSave: !flowEngine.context.flowSettingsEnabled });
+      const data =
+        (isRuntimeRecordScopedPage && (await flowEngine.loadModel({ ...options, refresh: true }))) ||
+        (forEditing
+          ? await loadRouteContentForEditing(flowEngine, options)
+          : await flowEngine.loadOrCreateModel(options, {
+              skipSave: isRoute || !flowEngine.context.flowSettingsEnabled,
+            }));
       if (data?.uid && onModelLoaded) {
         data.context.addDelegate(ctx);
+        bindViewLayoutState(data, ctx);
         data.removeParentDelegate();
         onModelLoaded(data.uid, data);
       }
       return data;
     },
-    {
-      refreshDeps: [parentId, pageModelClass, defaultTabTitle],
-    },
+    isRoute && flowEngine.context.flowSettingsEnabled,
+    [parentId, pageModelClass, defaultTabTitle],
   );
   if (error) {
     throw error;
   }
-  if (loading || !data?.uid) {
+  if (!model?.uid || (loading && !isRoute)) {
     return <SkeletonFallback style={{ margin: ctx?.isMobileLayout ? 8 : ctx?.themeToken.marginBlock }} />;
   }
-  return <InternalFlowPage uid={data.uid} {...rest} />;
+  const page = <InternalFlowPage uid={model.uid} {...rest} />;
+  return isRoute ? (
+    <RouteContent className="nb-flow-route-page" pending={needsConfirmation}>
+      {page}
+    </RouteContent>
+  ) : (
+    page
+  );
 });
 
 FlowPage.displayName = 'FlowPage';

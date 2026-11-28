@@ -9,6 +9,7 @@
 
 import { Command, Flags } from '@oclif/core';
 import type { Interfaces } from '@oclif/core';
+import { translateCli } from './cli-locale.js';
 import { ensureCrossEnvConfirmed } from './env-guard.js';
 import { executeResourceRequest, type ResourceAction, type ResourceRequestArgs } from './resource-request.js';
 import { setVerboseMode } from './ui.js';
@@ -46,6 +47,26 @@ function parseObjectFlag(value: string | undefined, flagName: string) {
   const parsed = parseJson<Record<string, any>>(value, flagName);
   if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') {
     throw new Error(`--${flagName} must be a JSON object`);
+  }
+
+  return parsed;
+}
+
+function parseValuesFlag(value: string | undefined, flagName: string) {
+  if (value === undefined) {
+    return undefined;
+  }
+
+  const parsed = parseJson<Record<string, any> | Array<Record<string, any>>>(value, flagName);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(`--${flagName} must be a JSON object, or a JSON array of objects to create multiple records`);
+  }
+
+  if (Array.isArray(parsed)) {
+    const invalidIndex = parsed.findIndex((item) => !item || Array.isArray(item) || typeof item !== 'object');
+    if (invalidIndex !== -1) {
+      throw new Error(`--${flagName} array items must all be JSON objects, but item ${invalidIndex} is not`);
+    }
   }
 
   return parsed;
@@ -159,6 +180,16 @@ export const resourceAssociationFlags = {
 export const listFlags = {
   ...resourceBaseFlags,
   ...resourceAssociationFlags,
+  space: Flags.string({
+    description: translateCli('commands.resourceList.space'),
+    parse: async (input) => {
+      const space = input.trim();
+      if (!space || space.includes(',')) {
+        throw new Error(translateCli('commands.resourceList.invalidSpace'));
+      }
+      return space;
+    },
+  }),
   filter: Flags.string({
     description: 'Filter object as JSON',
   }),
@@ -214,7 +245,8 @@ export const createFlags = {
   ...resourceBaseFlags,
   ...resourceAssociationFlags,
   values: Flags.string({
-    description: 'Record values used by create as a JSON object.',
+    description:
+      'Record values used by create as a JSON object, or a JSON array of objects to create multiple records in one request.',
     required: true,
   }),
   whitelist: Flags.string({
@@ -308,6 +340,7 @@ function pickSharedArgs(flags: Record<string, any>): Pick<ResourceRequestArgs, '
 export function buildListArgs(flags: Record<string, any>): ResourceRequestArgs {
   return {
     ...pickSharedArgs(flags),
+    space: flags.space,
     filter: parseObjectFlag(flags.filter, 'filter'),
     fields: parseStringArrayFlags(flags.fields, 'fields'),
     appends: parseStringArrayFlags(flags.appends, 'appends'),
@@ -336,7 +369,7 @@ export function buildGetArgs(flags: Record<string, any>): ResourceRequestArgs {
 export function buildCreateArgs(flags: Record<string, any>): ResourceRequestArgs {
   return {
     ...pickSharedArgs(flags),
-    values: parseObjectFlag(flags.values, 'values'),
+    values: parseValuesFlag(flags.values, 'values'),
     whitelist: parseStringArrayFlags(flags.whitelist, 'whitelist'),
     blacklist: parseStringArrayFlags(flags.blacklist, 'blacklist'),
   };

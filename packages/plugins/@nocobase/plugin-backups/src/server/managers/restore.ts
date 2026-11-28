@@ -16,7 +16,7 @@ import { storagePathJoin } from '@nocobase/utils';
 import semver from 'semver';
 import { Readable } from 'stream';
 import { promisify } from 'util';
-import { DBAdapter, getDBAdapter } from '../adapters/database';
+import { DBAdapter, DBBackupToolchain, getDBAdapter } from '../adapters/database';
 import {
   Extractor,
   BACKUP_EXTENSION,
@@ -30,9 +30,12 @@ import {
   toMajorVersion,
 } from '../utils';
 interface Metadata {
+  metadataVersion?: number;
+  partialBackupMode?: string;
   version: string;
   database: {
     dialect: string;
+    toolchain?: DBBackupToolchain;
     underscored: boolean;
     tablePrefix: string;
     schema: string;
@@ -50,6 +53,7 @@ interface Metadata {
 export interface RestoreOptions {
   forceSchemaRestore?: boolean;
   skipDropAllTables?: boolean;
+  restoreMode?: 'preserveTables';
 }
 
 const RESTORE_STEPS = {
@@ -191,6 +195,8 @@ export class RestoreManager {
         filePath: path.join(extractedDir, dbFile),
         schema: metadata.database.schema,
         skipDropAllTables: options?.skipDropAllTables === true,
+        restoreMode: options?.restoreMode,
+        toolchain: this.#resolveRestoreToolchain(metadata),
       });
       this.ctx.logger.info('Database restored successfully', { module: BACKUPS });
       // copy the uploads directory
@@ -225,6 +231,7 @@ export class RestoreManager {
     options?: RestoreOptions,
   ): Promise<void> {
     await this.#dbAdapter.check('restore');
+    await this.#assertPreRestoreDumpVersion();
     const extractedDir = await this.#decompressFiles(filePath, password);
     const backupFiles = await fsPromises.readdir(extractedDir);
     const dbFile = backupFiles.find((file) => file === 'data');
@@ -256,7 +263,7 @@ export class RestoreManager {
           // await sleep(5000); // wait for the client to show the error message, for debug
           await this.ctx.app.runCommand('upgrade');
         } else {
-          if (!tolerentMode && this.#dbAdapter.dbOpts.dialect === 'postgres') {
+          if (!tolerentMode && this.#isPostgresLikeDialect(this.#dbAdapter.dbOpts.dialect)) {
             const backupClientVersion = Number(toMajorVersion(metadata.database.backupClientVersion));
             const dbServerVersion = Number(toMajorVersion(dbVersion));
             if (backupClientVersion > 16 && dbServerVersion <= 16) {
@@ -288,7 +295,55 @@ export class RestoreManager {
       throw new Error(this.#t('ERROR_PARSING_BACKUP_FILE', error.message));
     }
     await this.#assertMetadata(metadata, tolerentMode, options);
+    await this.#assertRestoreClientVersion(metadata);
     return metadata;
+  }
+
+  async #assertRestoreClientVersion(metadata: Metadata): Promise<void> {
+    if (this.#dbAdapter.dbOpts.dialect !== 'postgres') {
+      return;
+    }
+
+    const backupClientVersion = metadata.database.backupClientVersion;
+    const restoreClientVersion = await this.#dbAdapter.clientVersion('restore');
+    const backupMajorVersion =
+      typeof backupClientVersion === 'string'
+        ? backupClientVersion.trim().match(/^pg_dump \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1]
+        : undefined;
+    const restoreMajorVersion =
+      typeof restoreClientVersion === 'string'
+        ? restoreClientVersion.trim().match(/^pg_restore \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1]
+        : undefined;
+
+    if (!backupMajorVersion || !restoreMajorVersion) {
+      throw new Error(this.#t('ERROR_PG_RESTORE_VERSION_UNKNOWN'));
+    }
+    if (Number(backupMajorVersion) > Number(restoreMajorVersion)) {
+      throw new Error(
+        this.#t('ERROR_PG_RESTORE_VERSION_MISMATCH', {
+          backupClientVersion: backupMajorVersion,
+          restoreClientVersion: restoreMajorVersion,
+        }),
+      );
+    }
+  }
+
+  async #assertPreRestoreDumpVersion(): Promise<void> {
+    if (this.#dbAdapter.dbOpts.dialect !== 'postgres') {
+      return;
+    }
+    const localDumpVersion = await this.#dbAdapter.clientVersion('backup');
+    const localDumpMajor =
+      typeof localDumpVersion === 'string' &&
+      localDumpVersion.trim().match(/^pg_dump \(PostgreSQL\) (\d+)(?:\.\d+)*(?=\s|$)/)?.[1];
+    const serverVersion = await this.#dbAdapter.serverVersion?.();
+    const serverMajor = serverVersion?.trim().match(/^(\d+)(?:\.|\s|$)/)?.[1];
+    if (!localDumpMajor || !serverMajor) {
+      throw new Error(this.#t('ERROR_PG_SAFETY_BACKUP_VERSION_UNKNOWN'));
+    }
+    if (Number(localDumpMajor) < Number(serverMajor)) {
+      throw new Error(this.#t('ERROR_PG_SAFETY_BACKUP_VERSION', { localDumpMajor, serverMajor }));
+    }
   }
 
   async #assertMetadata(metadata: Metadata, tolerentMode: boolean, options?: RestoreOptions): Promise<boolean> {
@@ -312,7 +367,7 @@ export class RestoreManager {
       throw new Error(this.#t('Database table prefix mismatch'));
     }
 
-    const forceSchemaRestore = options?.forceSchemaRestore === true && dialect === 'postgres';
+    const forceSchemaRestore = options?.forceSchemaRestore === true && this.#isPostgresLikeDialect(dialect);
     if (!forceSchemaRestore) {
       if (this.ctx.request?.body?.dbSchema && this.ctx.request?.body?.dbSchema !== (schema || 'public')) {
         throw new Error(this.#t('Database schema mismatch'));
@@ -355,6 +410,30 @@ export class RestoreManager {
       });
     }
     return true;
+  }
+
+  #isPostgresLikeDialect(dialect: string) {
+    return dialect === 'postgres' || dialect === 'kingbase';
+  }
+
+  #resolveRestoreToolchain(metadata: Metadata): DBBackupToolchain | undefined {
+    if (metadata.database.dialect !== 'kingbase') {
+      return undefined;
+    }
+
+    if (metadata.database.toolchain === 'kingbase' || metadata.database.toolchain === 'postgres') {
+      return metadata.database.toolchain;
+    }
+
+    const backupClientVersion = metadata.database.backupClientVersion || '';
+    if (/sys_dump/i.test(backupClientVersion)) {
+      return 'kingbase';
+    }
+    if (/pg_dump|postgresql/i.test(backupClientVersion)) {
+      return 'postgres';
+    }
+
+    return this.#dbAdapter.backupToolchain;
   }
 
   async #decompressFiles(filePath: string, password?: string): Promise<string> {
@@ -473,6 +552,8 @@ export class RestoreManager {
         filePath: path.join(extractedDir, dbFile),
         schema: metadata.database.schema,
         skipDropAllTables: options?.skipDropAllTables === true,
+        restoreMode: options?.restoreMode,
+        toolchain: this.#resolveRestoreToolchain(metadata),
       });
       this.ctx.logger.info('Database restored successfully', { module: BACKUPS });
       // copy the uploads directory

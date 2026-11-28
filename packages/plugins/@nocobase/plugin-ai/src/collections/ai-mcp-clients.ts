@@ -39,6 +39,11 @@ export default {
       defaultValue: true,
     },
     {
+      name: 'fromFile',
+      type: 'boolean',
+      defaultValue: false,
+    },
+    {
       name: 'transport',
       type: 'string',
       interface: 'select',
@@ -46,6 +51,11 @@ export default {
         title: '{{t("Transport")}}',
         'x-component': 'Select',
       },
+    },
+    {
+      name: 'useUserContext',
+      type: 'boolean',
+      defaultValue: false,
     },
     {
       name: 'command',

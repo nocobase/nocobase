@@ -19,6 +19,7 @@ import {
   ZoomInOutlined,
   ZoomOutOutlined,
 } from '@ant-design/icons';
+import { css } from '@emotion/css';
 import { Alert, Image, Modal, Space, Spin } from 'antd';
 import match from 'mime-match';
 import { Trans, useTranslation } from 'react-i18next';
@@ -26,19 +27,37 @@ import type { PDFDocumentLoadingTask, PDFDocumentProxy, PDFWorker, RenderTask } 
 import type { DocumentInitParameters } from 'pdfjs-dist/types/src/display/api';
 import { NAMESPACE } from '../../common/constants';
 
-// Static placeholder icons live under the app's public folder, served by the gateway at the
-// runtime public path (`/nocobase/v/` in the modern client, `/nocobase/` in v1). Prefix the bare
-// `/file-placeholder/...` paths so they resolve when APP_PUBLIC_PATH !== '/'. We intentionally
-// read only `__nocobase_public_path__` (not v1's `__nocobase_dev_public_path__`, which is '/'
-// for the v1 dev-server-direct scenario) because this app is always reached through the gateway.
-const PUBLIC_PATH = (typeof window !== 'undefined' && window['__nocobase_public_path__']) || '/';
+type NocoBaseWindow = Window & {
+  __nocobase_api_base_url__?: string;
+  __nocobase_modern_client_prefix__?: string;
+  __nocobase_public_path__?: string;
+  __webpack_public_path__?: string;
+};
 
-const withPublicPath = (path: string) => `${PUBLIC_PATH.replace(/\/$/, '')}/${path.replace(/^\//, '')}`;
+const FILE_ACCESS_SEGMENT = 'files';
+const IDENTIFIER_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_-]*$/;
+const ABSOLUTE_URL_PATTERN = /^[a-z][a-z\d+.-]*:/i;
+const PROTOCOL_RELATIVE_URL_PATTERN = /^\/\//;
+
+const withPublicPath = (path: string) => {
+  const browserWindow = typeof window === 'undefined' ? undefined : (window as NocoBaseWindow);
+  const assetPublicPath = browserWindow?.__webpack_public_path__;
+  const appPublicPath = browserWindow?.__nocobase_public_path__;
+  const publicPath =
+    assetPublicPath && assetPublicPath !== '/' ? assetPublicPath : appPublicPath || assetPublicPath || '/';
+  return `${publicPath.replace(/\/+$/g, '')}/${path.replace(/^\//, '')}`;
+};
+
+export interface FileCollectionReference {
+  dataSourceKey: string;
+  collectionName: string;
+}
 
 export interface FilePreviewerProps {
   file: any;
   index: number;
   list: any[];
+  fileCollection?: FileCollectionReference;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSwitchIndex?: (index: number) => void;
@@ -66,6 +85,18 @@ export class FilePreviewTypes {
 
 export const filePreviewTypes = new FilePreviewTypes();
 
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === 'object' && !Array.isArray(value);
+
+const getResponseFileRecord = (response: unknown) => {
+  if (!isPlainObject(response)) {
+    return null;
+  }
+
+  const candidate = isPlainObject(response.data) ? response.data : response;
+  return ['id', 'url', 'preview', 'filename', 'extname', 'mimetype'].some((key) => key in candidate) ? candidate : null;
+};
+
 export function normalizePreviewFile(file: any) {
   if (!file) {
     return file;
@@ -73,7 +104,144 @@ export function normalizePreviewFile(file: any) {
   if (typeof file === 'string') {
     return { url: file };
   }
+  const responseRecord = getResponseFileRecord(file.response);
+  if (responseRecord) {
+    const normalized = {
+      ...file,
+      ...responseRecord,
+      response: file.response,
+      originFileObj: file.originFileObj,
+    };
+    if (!normalized.name && typeof responseRecord.filename === 'string') {
+      normalized.name = responseRecord.filename;
+    }
+    if (!normalized.type && typeof responseRecord.mimetype === 'string') {
+      normalized.type = responseRecord.mimetype;
+    }
+    return normalized;
+  }
   return file;
+}
+
+const localPreviewUrlByFile = new WeakMap<object, string>();
+const localPreviewUrlByRecordKey = new Map<string, string>();
+
+const getOriginFileObject = (file: any) => {
+  if (file?.originFileObj) {
+    return file.originFileObj;
+  }
+  if (typeof Blob !== 'undefined' && file instanceof Blob) {
+    return file;
+  }
+  return null;
+};
+
+const getUrlRecordKeys = (type: string, value?: string) => {
+  if (!value) {
+    return [];
+  }
+  const keys = [`${type}:${value}`];
+  if (typeof location !== 'undefined') {
+    try {
+      const url = new URL(value, location.origin);
+      keys.push(`${type}:${url.toString()}`);
+      if (url.origin === location.origin) {
+        keys.push(`${type}:${url.pathname}${url.search}${url.hash}`);
+      }
+    } catch (error) {
+      // Keep the original key for non-standard URL values.
+    }
+  }
+  return [...new Set(keys)];
+};
+
+const getLocalPreviewRecordKeys = (file: any) => {
+  if (!file || typeof file !== 'object') {
+    return [];
+  }
+
+  return [
+    ...getUrlRecordKeys('url', file.url),
+    ...getUrlRecordKeys('preview', file.preview),
+    file.id != null ? `id:${String(file.id)}` : '',
+  ].filter(Boolean);
+};
+
+export function getLocalPreviewUrl(file: any) {
+  if (!file || !matchMimetype(file, 'image/*') || typeof URL === 'undefined') {
+    return '';
+  }
+
+  const originFileObj = getOriginFileObject(file);
+  if (originFileObj) {
+    const cachedUrl = localPreviewUrlByFile.get(originFileObj);
+    if (cachedUrl) {
+      return cachedUrl;
+    }
+    if (typeof URL.createObjectURL === 'function') {
+      const url = URL.createObjectURL(originFileObj as Blob);
+      localPreviewUrlByFile.set(originFileObj, url);
+      return url;
+    }
+  }
+
+  for (const key of getLocalPreviewRecordKeys(file)) {
+    const url = localPreviewUrlByRecordKey.get(key);
+    if (url) {
+      return url;
+    }
+  }
+
+  return '';
+}
+
+export function rememberLocalPreviewUrl(file: any, sourceFile: any) {
+  const url = getLocalPreviewUrl(sourceFile);
+  if (!url) {
+    return;
+  }
+
+  getLocalPreviewRecordKeys(file).forEach((key) => {
+    localPreviewUrlByRecordKey.set(key, url);
+  });
+}
+
+export function revokeLocalPreviewUrl(file: any) {
+  const urls = new Set<string>();
+  const originFileObj = getOriginFileObject(file);
+  if (originFileObj) {
+    const url = localPreviewUrlByFile.get(originFileObj);
+    if (url) {
+      urls.add(url);
+      localPreviewUrlByFile.delete(originFileObj);
+    }
+  }
+
+  getLocalPreviewRecordKeys(file).forEach((key) => {
+    const url = localPreviewUrlByRecordKey.get(key);
+    if (url) {
+      urls.add(url);
+      localPreviewUrlByRecordKey.delete(key);
+    }
+  });
+
+  if (!urls.size) {
+    return;
+  }
+
+  for (const [key, value] of localPreviewUrlByRecordKey.entries()) {
+    if (urls.has(value)) {
+      localPreviewUrlByRecordKey.delete(key);
+    }
+  }
+
+  if (typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+    urls.forEach((url) => URL.revokeObjectURL(url));
+  }
+}
+
+export function revokeLocalPreviewUrls(files: any[] = []) {
+  files.forEach((file) => revokeLocalPreviewUrl(file));
 }
 
 export function getPreviewFileUrl(file: any) {
@@ -82,6 +250,10 @@ export function getPreviewFileUrl(file: any) {
   }
   if (typeof file === 'string') {
     return file;
+  }
+  const localPreviewUrl = getLocalPreviewUrl(file);
+  if (localPreviewUrl) {
+    return localPreviewUrl;
   }
   return file.preview || file.url || '';
 }
@@ -126,8 +298,16 @@ const FALLBACK_ICON_MAP: Record<string, string> = {
   default: '/file-placeholder/unknown-200-200.png',
 };
 
-const ACTIVE_CONTENT_MIMETYPES = new Set(['application/pdf', 'application/xhtml+xml', 'image/svg+xml', 'text/html']);
-const ACTIVE_CONTENT_EXTENSIONS = new Set(['htm', 'html', 'pdf', 'svg', 'svgz', 'xhtml']);
+const ACTIVE_CONTENT_MIMETYPES = new Set([
+  'application/pdf',
+  'application/xhtml+xml',
+  'application/xml',
+  'application/xslt+xml',
+  'image/svg+xml',
+  'text/html',
+  'text/xml',
+]);
+const ACTIVE_CONTENT_EXTENSIONS = new Set(['htm', 'html', 'pdf', 'svg', 'svgz', 'xht', 'xhtml', 'xml', 'xsl', 'xslt']);
 
 const stripQueryAndHash = (url: string) => url.split('?')[0].split('#')[0];
 
@@ -176,15 +356,12 @@ export function matchMimetype(file: any, type: string) {
     return false;
   }
   if (file.originFileObj) {
-    return match(file.type, type);
+    return match(file.type || file.originFileObj.type || '', type);
   }
   if (file.mimetype) {
     return match(file.mimetype, type);
   }
-  if (file.url) {
-    return match(EXT_MIMETYPE_MAP[getExtFromName(file.url)] || '', type);
-  }
-  return false;
+  return match(EXT_MIMETYPE_MAP[getFileExt(file, getFileUrl(file))] || '', type);
 }
 
 const getNameFromUrl = (url?: string) => {
@@ -232,6 +409,188 @@ export const isPdfFile = (file: any, url?: string) => {
   return getFileExt(file, url) === 'pdf';
 };
 
+export const isSameOriginUrl = (url?: string) => {
+  if (!url || typeof window === 'undefined') {
+    return true;
+  }
+
+  try {
+    return new URL(url, window.location.href).origin === window.location.origin;
+  } catch (error) {
+    return true;
+  }
+};
+
+const isRelativeUrlInput = (value?: string) => {
+  return !!value && !ABSOLUTE_URL_PATTERN.test(value) && !PROTOCOL_RELATIVE_URL_PATTERN.test(value);
+};
+
+const getBrowserWindow = () => (typeof window === 'undefined' ? undefined : (window as NocoBaseWindow));
+
+const getCurrentOrigin = () => {
+  const browserWindow = getBrowserWindow();
+  return browserWindow?.location?.origin;
+};
+
+const getTrustedApiOrigin = () => {
+  const browserWindow = getBrowserWindow();
+  const apiBaseURL = browserWindow?.__nocobase_api_base_url__;
+  if (!apiBaseURL) {
+    return undefined;
+  }
+  try {
+    return new URL(apiBaseURL, browserWindow.location.href).origin;
+  } catch (error) {
+    return undefined;
+  }
+};
+
+const getPublicPathname = () => {
+  const browserWindow = getBrowserWindow();
+  const href = browserWindow?.location?.href || 'http://localhost/';
+  return new URL(browserWindow?.__nocobase_public_path__ || '/', href).pathname.replace(/\/+$/g, '');
+};
+
+const stripPublicPath = (pathname: string) => {
+  const publicPath = getPublicPathname();
+  if (publicPath && publicPath !== '/' && (pathname === publicPath || pathname.startsWith(`${publicPath}/`))) {
+    return pathname.slice(publicPath.length) || '/';
+  }
+  return pathname;
+};
+
+const hasTrustedFileUrlOrigin = (url: URL, source?: string) => {
+  if (isRelativeUrlInput(source)) {
+    return true;
+  }
+  const currentOrigin = getCurrentOrigin();
+  const trustedApiOrigin = getTrustedApiOrigin();
+  return (!!currentOrigin && url.origin === currentOrigin) || (!!trustedApiOrigin && url.origin === trustedApiOrigin);
+};
+
+const isIdentifierSegment = (segment: string) => {
+  try {
+    return IDENTIFIER_PATTERN.test(decodeURIComponent(segment));
+  } catch (error) {
+    return false;
+  }
+};
+
+const hasPermanentFilePath = (pathname: string) => {
+  const segments = stripPublicPath(pathname).split('/').filter(Boolean);
+  return (
+    segments.length === 5 &&
+    segments[0] === FILE_ACCESS_SEGMENT &&
+    isIdentifierSegment(segments[1]) &&
+    isIdentifierSegment(segments[2]) &&
+    isIdentifierSegment(segments[3]) &&
+    !!segments[4]
+  );
+};
+
+export const isPermanentFileUrl = (value: string | URL) => {
+  const source = typeof value === 'string' ? value : undefined;
+  const href = getBrowserWindow()?.location?.href || 'http://localhost/';
+  try {
+    const url = value instanceof URL ? value : new URL(value, href);
+    return hasTrustedFileUrlOrigin(url, source) && hasPermanentFilePath(url.pathname);
+  } catch (error) {
+    return false;
+  }
+};
+
+const formatUrlLikeInput = (url: URL, source: string) => {
+  if (!isRelativeUrlInput(source)) {
+    return url.toString();
+  }
+  return `${url.pathname}${url.search}${url.hash}`;
+};
+
+export const getPermanentFilePreviewUrl = (value?: string) => {
+  if (!value || typeof window === 'undefined') {
+    return '';
+  }
+  try {
+    const url = new URL(value, window.location.href);
+    if (!isPermanentFileUrl(value) || url.searchParams.has('temporaryAccessToken')) {
+      return '';
+    }
+    url.searchParams.set('preview', '1');
+    return formatUrlLikeInput(url, value);
+  } catch (error) {
+    return '';
+  }
+};
+
+export const getFileFetchCredentials = (url: string | URL): RequestCredentials => {
+  if (typeof window === 'undefined') {
+    return 'same-origin';
+  }
+
+  try {
+    const target = url instanceof URL ? url : new URL(url, window.location.href);
+    if (target.origin === window.location.origin) {
+      return 'include';
+    }
+    if (isPermanentFileUrl(target)) {
+      return 'include';
+    }
+  } catch (error) {
+    return 'same-origin';
+  }
+
+  return 'same-origin';
+};
+
+export const triggerFileDownload = (url: string, filename: string) => {
+  let downloadUrl = url;
+  try {
+    const target = new URL(url, window.location.href);
+    if (isPermanentFileUrl(url)) {
+      target.searchParams.set('download', '1');
+      downloadUrl = /^[a-z][a-z\d+.-]*:/i.test(url)
+        ? target.toString()
+        : `${target.pathname}${target.search}${target.hash}`;
+    }
+  } catch (error) {
+    downloadUrl = url;
+  }
+  const link = document.createElement('a');
+  link.href = downloadUrl;
+  link.download = filename;
+  link.rel = 'noopener noreferrer';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+};
+
+const getLocalStorageFlag = (file: any) => {
+  if (!file || typeof file === 'string') {
+    return undefined;
+  }
+  const normalized = normalizePreviewFile(file);
+  const local = normalized.local ?? normalized.response?.local ?? normalized.response?.data?.local;
+  return typeof local === 'boolean' ? local : undefined;
+};
+
+export const shouldUsePdfJsPreview = (file: any, src = getFileUrl(file)) => {
+  if (!src || !isSameOriginUrl(src)) {
+    return false;
+  }
+  if (typeof window === 'undefined') {
+    return true;
+  }
+  try {
+    const url = new URL(src, window.location.href);
+    if (!isPermanentFileUrl(url)) {
+      return true;
+    }
+    return getLocalStorageFlag(file) !== false;
+  } catch (error) {
+    return true;
+  }
+};
+
 export const getFileName = (file: any, url?: string) => {
   const nameFromUrl = getNameFromUrl(url || getFileUrl(file));
   if (!file || typeof file === 'string') {
@@ -269,7 +628,7 @@ export const getPreviewThumbnailUrl = (file: any) => {
     return thumbnail;
   }
   if (matchMimetype(previewFile, 'image/*')) {
-    return '';
+    return getPermanentFilePreviewUrl(src);
   }
   return getFallbackIcon(previewFile, src);
 };
@@ -340,7 +699,7 @@ const ImagePreviewer = (props: FilePreviewerProps) => {
   if (typeof open !== 'boolean') {
     return null;
   }
-  const src = getFileUrl(file);
+  const src = getPreviewFileUrl(file);
   if (!src) {
     return null;
   }
@@ -399,15 +758,10 @@ const IframePreviewer = ({ file }: FilePreviewerProps) => {
   return <iframe src={src} width="100%" height="100%" style={{ border: 'none' }} />;
 };
 
-type PdfJs = typeof import('pdfjs-dist/build/pdf.mjs');
+type PdfJs = typeof import('pdfjs-dist/legacy/build/pdf.mjs');
+type PdfTextLayer = InstanceType<PdfJs['TextLayer']>;
 
 let pdfjsPromise: Promise<PdfJs> | null = null;
-
-type NocoBaseWindow = Window & {
-  __nocobase_modern_client_prefix__?: string;
-  __nocobase_public_path__?: string;
-  __webpack_public_path__?: string;
-};
 
 const ensureTrailingSlash = (path: string) => (path.endsWith('/') ? path : `${path}/`);
 
@@ -431,21 +785,30 @@ const getPluginStaticPublicPath = (browserWindow?: NocoBaseWindow) => {
   return publicPath.replace(new RegExp(`/${escapeRegExp(modernClientPrefix)}/$`), '/');
 };
 
-export const getPdfPreviewResourceOptions = (): Pick<
-  DocumentInitParameters,
-  'cMapPacked' | 'cMapUrl' | 'standardFontDataUrl'
-> => {
+const getPdfjsBaseUrl = () => {
   const browserWindow = typeof window === 'undefined' ? undefined : (window as NocoBaseWindow);
   const publicPath = getPluginStaticPublicPath(browserWindow);
-  const pdfjsBaseUrl = `${publicPath}static/plugins/@nocobase/plugin-file-manager/dist/client/pdfjs/`;
+  return `${publicPath}static/plugins/@nocobase/plugin-file-manager/dist/client/pdfjs/`;
+};
+
+export const getPdfPreviewResourceOptions = (): Pick<
+  DocumentInitParameters,
+  'cMapPacked' | 'cMapUrl' | 'standardFontDataUrl' | 'wasmUrl'
+> => {
+  const pdfjsBaseUrl = getPdfjsBaseUrl();
   return {
     cMapPacked: true,
     cMapUrl: `${pdfjsBaseUrl}cmaps/`,
     standardFontDataUrl: `${pdfjsBaseUrl}standard_fonts/`,
+    wasmUrl: `${pdfjsBaseUrl}wasm/`,
   };
 };
 
-type PdfPreviewErrorCode = 'resources' | 'file' | 'document';
+export const getPdfPreviewApiSrc = () => `${getPdfjsBaseUrl()}pdf.min.mjs`;
+
+export const getPdfPreviewWorkerSrc = () => `${getPdfjsBaseUrl()}pdf.worker.min.mjs`;
+
+type PdfPreviewErrorCode = 'resources' | 'file' | 'document' | 'size';
 
 class PdfPreviewError extends Error {
   code: PdfPreviewErrorCode;
@@ -468,18 +831,83 @@ export const getPdfPreviewErrorCode = (error: unknown): PdfPreviewErrorCode => {
 
 const loadPdfJs = async () => {
   if (!pdfjsPromise) {
-    pdfjsPromise = import('pdfjs-dist/build/pdf.mjs');
+    pdfjsPromise = import(/* @vite-ignore */ /* webpackIgnore: true */ getPdfPreviewApiSrc()) as Promise<PdfJs>;
   }
   return pdfjsPromise;
 };
 
 const PDF_SCALE = 1.4;
+const PDF_PREVIEW_MAX_BYTES = 50 * 1024 * 1024;
+const PDF_MAX_CONCURRENT_PAGE_RENDERS = 1;
+
+const PDF_PREVIEW_PAGE_CLASS = css`
+  position: relative;
+  width: 100%;
+  background: #fff;
+  overflow: hidden;
+  --total-scale-factor: calc(${PDF_SCALE} * var(--pdf-responsive-scale, 1));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+
+  canvas {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .textLayer {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    line-height: 1;
+    text-align: initial;
+    text-size-adjust: none;
+    transform-origin: 0 0;
+    z-index: 1;
+    --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size, 1));
+    --min-font-size-inv: calc(1 / var(--min-font-size, 1));
+  }
+
+  .textLayer :is(span, br) {
+    position: absolute;
+    color: transparent;
+    white-space: pre;
+    cursor: text;
+    transform-origin: 0% 0%;
+  }
+
+  .textLayer > :not(.markedContent),
+  .textLayer .markedContent span:not(.markedContent) {
+    z-index: 1;
+    --font-height: 0;
+    --scale-x: 1;
+    --rotate: 0deg;
+    font-size: calc(var(--text-scale-factor) * var(--font-height));
+    transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+  }
+
+  .textLayer .markedContent {
+    display: contents;
+  }
+
+  .textLayer span[role='img'] {
+    user-select: none;
+    cursor: default;
+  }
+
+  .textLayer ::selection {
+    background: rgba(0, 0, 255, 0.25);
+  }
+`;
 
 const PDF_PREVIEW_ERROR_MESSAGES: Record<PdfPreviewErrorCode, string> = {
   resources:
     'PDF preview resources failed to load. Please refresh the page and check whether plugin static files are deployed correctly.',
   file: 'PDF preview failed to load the file. If the file is stored on another domain, configure CORS for the external storage to allow this site to read the file.',
   document: 'PDF preview failed. Please download the file to preview it.',
+  size: 'PDF file is too large to preview in the browser. Please download it.',
 };
 
 interface PdfMeta {
@@ -501,8 +929,10 @@ interface PdfSession {
   data?: Uint8Array;
   rendered: Set<number>;
   inFlight: Set<number>;
+  pending: Set<number>;
   loadingTasks: PDFDocumentLoadingTask[];
   renderTasks: RenderTask[];
+  textLayers: Set<PdfTextLayer>;
   observer?: IntersectionObserver;
 }
 
@@ -526,8 +956,10 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       abortController: new AbortController(),
       rendered: new Set(),
       inFlight: new Set(),
+      pending: new Set(),
       loadingTasks: [],
       renderTasks: [],
+      textLayers: new Set(),
     };
     sessionRef.current = session;
     setMeta(null);
@@ -556,7 +988,7 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       let response: Response;
       try {
         response = await fetch(url, {
-          credentials: url.origin === location.origin ? 'include' : 'omit',
+          credentials: getFileFetchCredentials(url),
           signal: session.abortController.signal,
         });
       } catch (error) {
@@ -565,31 +997,35 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       if (!response.ok) {
         throw new PdfPreviewError('file', `Failed to fetch PDF file: ${response.status}`);
       }
+      const contentLength = Number(response.headers.get('content-length'));
+      if (Number.isFinite(contentLength) && contentLength > PDF_PREVIEW_MAX_BYTES) {
+        throw new PdfPreviewError('size', 'PDF file is too large to preview.');
+      }
       let data: Uint8Array;
       try {
         data = new Uint8Array(await response.arrayBuffer());
       } catch (error) {
         throw new PdfPreviewError('file', 'Failed to read PDF file response.', error);
       }
+      if (data.byteLength > PDF_PREVIEW_MAX_BYTES) {
+        throw new PdfPreviewError('size', 'PDF file is too large to preview.');
+      }
       if (session.cancelled) {
         return;
       }
       session.data = data;
       try {
-        pdfjs.GlobalWorkerOptions.workerSrc = new URL(
-          'pdfjs-dist/build/pdf.worker.min.mjs',
-          import.meta.url,
-        ).toString();
+        pdfjs.GlobalWorkerOptions.workerSrc = getPdfPreviewWorkerSrc();
         session.worker = pdfjs.PDFWorker.create({});
       } catch (error) {
         throw new PdfPreviewError('resources', 'Failed to load PDF.js worker.', error);
       }
-      // Security hardening: no eval-based font hinting and no XFA scripting.
+      // Security hardening: no XFA scripting. pdf.js 6 dropped `isEvalSupported` along with its last
+      // eval-based code paths, so eval is now disabled unconditionally and needs no opt-out here.
       // getDocument detaches the buffer it receives, so hand it a copy and keep `data` for later pages.
       const metaTask = pdfjs.getDocument({
         data: data.slice(0),
         ...getPdfPreviewResourceOptions(),
-        isEvalSupported: false,
         enableXfa: false,
         useWasm: false,
         worker: session.worker,
@@ -631,10 +1067,37 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       session.abortController.abort();
       session.observer?.disconnect();
       session.renderTasks.forEach((task) => task.cancel?.());
+      session.textLayers.forEach((textLayer) => textLayer.cancel());
       session.loadingTasks.forEach((task) => task.destroy?.());
+      session.pdfjs?.TextLayer.cleanup();
       session.worker?.destroy?.();
     };
   }, [src]);
+
+  React.useEffect(() => {
+    if (!meta || typeof ResizeObserver === 'undefined') {
+      return;
+    }
+
+    const updatePageScale = (el: HTMLElement, width: number) => {
+      if (width > 0) {
+        el.style.setProperty('--pdf-responsive-scale', String(width / meta.width));
+      }
+    };
+    const resizeObserver = new ResizeObserver((entries) => {
+      for (const entry of entries) {
+        updatePageScale(entry.target as HTMLElement, entry.contentRect.width);
+      }
+    });
+    pageElsRef.current.forEach((el) => {
+      updatePageScale(el, el.getBoundingClientRect().width);
+      resizeObserver.observe(el);
+    });
+
+    return () => {
+      resizeObserver.disconnect();
+    };
+  }, [meta]);
 
   // Lazily render pages as their placeholders scroll into view.
   React.useEffect(() => {
@@ -660,6 +1123,7 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       // for the same isolation reason. getDocument detaches the buffer it is
       // given, so each document receives its own copy.
       let task: PDFDocumentLoadingTask | undefined;
+      let textLayer: PdfTextLayer | undefined;
       try {
         let pdf: PDFDocumentProxy;
         if (pageNumber === 1 || !session.data) {
@@ -668,7 +1132,6 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
           task = pdfjs.getDocument({
             data: session.data.slice(0),
             ...getPdfPreviewResourceOptions(),
-            isEvalSupported: false,
             enableXfa: false,
             useWasm: false,
             worker: session.worker,
@@ -688,12 +1151,42 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
         const canvas = context.canvas;
         canvas.width = viewport.width;
         canvas.height = viewport.height;
-        canvas.style.display = 'block';
-        canvas.style.width = '100%';
-        canvas.style.height = 'auto';
+        canvas.setAttribute('aria-hidden', 'true');
+        const pageContainer = document.createElement('div');
+        pageContainer.className = PDF_PREVIEW_PAGE_CLASS;
+        pageContainer.style.aspectRatio = `${viewport.width} / ${viewport.height}`;
+        const textLayerContainer = document.createElement('div');
+        textLayerContainer.className = 'textLayer';
+        pageContainer.replaceChildren(canvas, textLayerContainer);
         // The real page governs the wrapper height now; drop the placeholder ratio.
         wrapper.style.aspectRatio = '';
-        wrapper.replaceChildren(canvas);
+        wrapper.replaceChildren(pageContainer);
+        textLayer = new pdfjs.TextLayer({
+          textContentSource: page.streamTextContent({
+            includeMarkedContent: true,
+            disableNormalization: true,
+          }),
+          container: textLayerContainer,
+          viewport,
+        });
+        session.textLayers.add(textLayer);
+        const textLayerRenderPromise = textLayer
+          .render()
+          .then(() => undefined)
+          .catch((textLayerError) => {
+            if (!session.cancelled) {
+              console.warn('[file-manager] PDF text layer render failed', {
+                pageNumber,
+                src,
+                error: textLayerError,
+              });
+            }
+          })
+          .finally(() => {
+            if (textLayer) {
+              session.textLayers.delete(textLayer);
+            }
+          });
         const renderTask = page.render({
           canvas,
           canvasContext: context,
@@ -705,9 +1198,14 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
         if (session.cancelled) {
           return;
         }
+        await textLayerRenderPromise;
+        if (session.cancelled) {
+          return;
+        }
         session.rendered.add(pageNumber);
         session.observer?.unobserve(wrapper);
       } catch (renderError) {
+        textLayer?.cancel();
         // Leave the placeholder in place; scrolling back can retry the page.
         if (!session.cancelled) {
           console.warn('[file-manager] PDF page render failed', {
@@ -722,11 +1220,36 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
       }
     };
 
+    const drainQueue = () => {
+      if (session.cancelled || session.inFlight.size >= PDF_MAX_CONCURRENT_PAGE_RENDERS) {
+        return;
+      }
+      const pageNumber = session.pending.values().next().value;
+      if (!pageNumber) {
+        return;
+      }
+      session.pending.delete(pageNumber);
+      return renderPage(pageNumber).finally(drainQueue);
+    };
+
+    const queuePage = (pageNumber: number) => {
+      if (
+        session.cancelled ||
+        session.rendered.has(pageNumber) ||
+        session.inFlight.has(pageNumber) ||
+        session.pending.has(pageNumber)
+      ) {
+        return;
+      }
+      session.pending.add(pageNumber);
+      drainQueue();
+    };
+
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
           if (entry.isIntersecting) {
-            renderPage(Number((entry.target as HTMLElement).dataset.page));
+            queuePage(Number((entry.target as HTMLElement).dataset.page));
           }
         }
       },
@@ -782,6 +1305,11 @@ const PdfPreviewer = ({ file }: FilePreviewerProps) => {
   );
 };
 
+const PdfHybridPreviewer = (props: FilePreviewerProps) => {
+  const src = getFileUrl(props.file);
+  return shouldUsePdfJsPreview(props.file, src) ? <PdfPreviewer {...props} /> : <IframePreviewer {...props} />;
+};
+
 const AudioPreviewer = ({ file }: FilePreviewerProps) => {
   const { t } = useTranslation();
   const src = getFileUrl(file);
@@ -789,7 +1317,7 @@ const AudioPreviewer = ({ file }: FilePreviewerProps) => {
     return null;
   }
   return (
-    <audio controls>
+    <audio key={src} controls>
       <source src={src} type={file?.type || file?.mimetype} />
       {t('Your browser does not support the audio tag.')}
     </audio>
@@ -803,7 +1331,7 @@ const VideoPreviewer = ({ file }: FilePreviewerProps) => {
     return null;
   }
   return (
-    <video controls width="100%" height="100%">
+    <video key={src} controls width="100%" height="100%">
       <source src={src} type={file?.type || file?.mimetype} />
       {t('Your browser does not support the video tag.')}
     </video>
@@ -881,7 +1409,7 @@ filePreviewTypes.add({
   match(file) {
     return isPdfFile(file, getFileUrl(file));
   },
-  Previewer: wrapWithModalPreviewer(PdfPreviewer),
+  Previewer: wrapWithModalPreviewer(PdfHybridPreviewer),
 });
 
 export const FilePreviewRenderer = (props: FilePreviewerProps) => {

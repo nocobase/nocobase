@@ -35,6 +35,8 @@ nb config set update.policy auto
 nb config set update.policy off
 ```
 
+La mise à jour automatique n'est prise en charge que lorsque la CLI est gérée par une installation globale standard npm, pnpm ou yarn. Si elle s'exécute depuis les sources ou depuis l'arbre de dépendances d'un projet local, utilise [`nb self check`](../../api/cli/self/check.md) pour voir la méthode d'installation détectée, puis mets plutôt à jour ce projet parent.
+
 Si vous envisagez de déployer NocoBase sur le serveur et souhaitez ouvrir l'assistant `nb init --ui` à partir d'un navigateur distant, il est recommandé de d'abord remplacer l'hôte par défaut de la CLI par l'adresse IP actuelle du serveur :
 
 ```bash
@@ -48,7 +50,7 @@ Remplacez `<server-ip>` par l'adresse IP réelle du serveur actuel qui vous est 
 
 En général:
 
-- `default-ui-host` est utilisé pour l'adresse d'écoute par défaut de `nb init --ui` lors du démarrage de la page de l'assistant
+- `default-ui-host` sert à générer l'URL accessible depuis le navigateur pour l'assistant `nb init --ui`; le service de l'assistant écoute toujours sur `0.0.0.0`
 - `default-api-host` pour l'adresse API générée par défaut sur les nouvelles installations
 
 Si elles sont déployées sur un serveur, les deux valeurs doivent généralement être remplacées par des adresses IP accessibles au serveur actuel, plutôt que de continuer à utiliser l'adresse locale par défaut.

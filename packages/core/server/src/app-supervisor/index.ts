@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { AsyncLocalStorage } from 'node:async_hooks';
 import lodash from 'lodash';
 import { IncomingMessage, ServerResponse } from 'http';
 import { applyMixins, AsyncEmitter } from '@nocobase/utils';
@@ -69,15 +70,19 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
 
   private discoveryAdapter: AppDiscoveryAdapter;
   private processAdapter: AppProcessAdapter;
+  private readonly syncedStopAppName = new AsyncLocalStorage<string>();
   private commandAdapter: AppCommandAdapter;
   private discoveryAdapterName: string;
   private processAdapterName: string;
   private commandAdapterName: string;
   private appDbCreator = new ConditionalRegistry<AppDbCreatorOptions, void>();
   private appConditions = new Map<string, AppCondition>();
+  private appManifests = new Map<string, Map<string, unknown>>();
+  private appSsoIssuer?: string;
   public appOptionsFactory: AppOptionsFactory = appOptionsFactory;
 
   private environmentHeartbeatInterval = 2 * 60 * 1000;
+  private environmentHeartbeatTimeout = 5 * 60 * 1000;
   private environmentHeartbeatTimer = null;
 
   private constructor() {
@@ -296,6 +301,17 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
     this.appOptionsFactory = factory ?? appOptionsFactory;
   }
 
+  setAppSsoIssuer(issuer?: string) {
+    const normalized = String(issuer || '')
+      .trim()
+      .replace(/\/+$/, '');
+    this.appSsoIssuer = normalized || undefined;
+  }
+
+  getAppSsoIssuer() {
+    return this.appSsoIssuer;
+  }
+
   async bootstrapApp(appName: string) {
     return this.processAdapter.bootstrapApp(appName);
   }
@@ -349,12 +365,11 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
   }
 
   async reset() {
+    this.stopEnvironmentHeartbeat();
     await this.processAdapter.removeAllApps();
     await this.discoveryAdapter.dispose?.();
     await this.commandAdapter?.dispose?.();
-    if (this.environmentHeartbeatTimer) {
-      this.environmentHeartbeatTimer = null;
-    }
+    this.appManifests.clear();
     this.removeAllListeners();
     this.logger.close();
   }
@@ -430,6 +445,9 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
       });
 
       app.on('afterStop', async () => {
+        if (this.syncedStopAppName.getStore() === appName) {
+          return;
+        }
         await this.sendSyncMessage(mainApp, {
           type: 'app:stopped',
           appName,
@@ -469,13 +487,19 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
             if (!appOptions) {
               return;
             }
+            if (appModel.environments && !appModel.environments.includes(this.environmentName)) {
+              return;
+            }
             const newApp = this.registerApp({ appModel, mainApp: app });
             newApp.runCommand('start', '--quickstart');
           }
 
           if (type === 'app:stopped') {
             const { appName } = message;
-            await this.stopApp(appName);
+            // A stop notification applies to local instances. Forwarding it as a command can stop the sender.
+            if (this.hasApp(appName)) {
+              await this.syncedStopAppName.run(appName, () => this.stopApp(appName));
+            }
           }
 
           if (type === 'app:removed') {
@@ -517,6 +541,74 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
 
   async getAppModel(appName: string) {
     return this.discoveryAdapter.getAppModel(appName);
+  }
+
+  async listAppModels() {
+    if (typeof this.discoveryAdapter.listAppModels !== 'function') {
+      return [] as AppModel[];
+    }
+    return this.discoveryAdapter.listAppModels();
+  }
+
+  async setAppManifestItem(appName: string, namespace: string, itemKey: string, item: unknown) {
+    if (typeof this.discoveryAdapter.setAppManifestItem === 'function') {
+      return this.discoveryAdapter.setAppManifestItem(appName, namespace, itemKey, item);
+    }
+    const manifest = this.getOrCreateAppManifest(appName, namespace);
+    manifest.set(itemKey, item);
+  }
+
+  async removeAppManifestItem(appName: string, namespace: string, itemKey: string) {
+    if (typeof this.discoveryAdapter.removeAppManifestItem === 'function') {
+      return this.discoveryAdapter.removeAppManifestItem(appName, namespace, itemKey);
+    }
+    this.appManifests.get(this.getAppManifestKey(appName, namespace))?.delete(itemKey);
+  }
+
+  async removeAppManifest(appName: string, namespace: string) {
+    if (typeof this.discoveryAdapter.removeAppManifest === 'function') {
+      return this.discoveryAdapter.removeAppManifest(appName, namespace);
+    }
+    this.appManifests.delete(this.getAppManifestKey(appName, namespace));
+  }
+
+  async getAppManifestItems<T = unknown>(appName: string, namespace: string) {
+    if (typeof this.discoveryAdapter.getAppManifestItems === 'function') {
+      return this.discoveryAdapter.getAppManifestItems<T>(appName, namespace);
+    }
+    return Array.from(this.appManifests.get(this.getAppManifestKey(appName, namespace))?.values() || []) as T[];
+  }
+
+  async getAppManifests<T = unknown>(namespace: string, appNames: string[]) {
+    if (typeof this.discoveryAdapter.getAppManifests === 'function') {
+      return this.discoveryAdapter.getAppManifests<T>(namespace, appNames);
+    }
+
+    const result: Record<string, T[]> = {};
+    await Promise.all(
+      appNames.map(async (appName) => {
+        const manifest = await this.getAppManifestItems<T>(appName, namespace);
+        if (manifest.length > 0) {
+          result[appName] = manifest;
+        }
+      }),
+    );
+    return result;
+  }
+
+  private getAppManifestKey(appName: string, namespace: string) {
+    return `${namespace}:${appName}`;
+  }
+
+  private getOrCreateAppManifest(appName: string, namespace: string) {
+    const key = this.getAppManifestKey(appName, namespace);
+    const manifest = this.appManifests.get(key);
+    if (manifest) {
+      return manifest;
+    }
+    const nextManifest = new Map<string, unknown>();
+    this.appManifests.set(key, nextManifest);
+    return nextManifest;
   }
 
   registerAppCondition(name: string, condition: AppCondition) {
@@ -658,24 +750,26 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
     if (!this.environmentName || typeof this.discoveryAdapter.registerEnvironment !== 'function') {
       return;
     }
-    const registered = await this.discoveryAdapter.registerEnvironment({
+    const registered = await this.discoveryAdapter.registerEnvironment(this.getEnvironmentInfo(mainApp));
+    if (registered) {
+      this.heartbeatEnvironment(mainApp);
+    }
+  }
+
+  private getEnvironmentInfo(mainApp: Application): EnvironmentInfo {
+    return {
       name: this.environmentName,
       url: this.environmentUrl || '',
       proxyUrl: this.environmentProxyUrl || this.environmentUrl || '',
       appVersion: mainApp.getPackageVersion(),
       lastHeartbeatAt: Date.now(),
-    });
-    if (registered) {
-      this.heartbeatEnvironment();
-    }
+    };
   }
 
   async unregisterEnvironment() {
+    this.stopEnvironmentHeartbeat();
     if (this.environmentName && typeof this.discoveryAdapter.unregisterEnvironment === 'function') {
       await this.discoveryAdapter.unregisterEnvironment();
-    }
-    if (this.environmentHeartbeatTimer) {
-      this.environmentHeartbeatTimer = null;
     }
   }
 
@@ -690,7 +784,7 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
         available: false,
       };
     }
-    const available = Date.now() - lastHeartbeatAt <= this.environmentHeartbeatInterval;
+    const available = Date.now() - lastHeartbeatAt <= this.environmentHeartbeatTimeout;
     return {
       ...environment,
       available,
@@ -718,17 +812,27 @@ export class AppSupervisor extends EventEmitter implements AsyncEmitter {
     return this.normalizeEnvInfo(environment);
   }
 
-  async heartbeatEnvironment() {
+  async heartbeatEnvironment(mainApp: Application) {
     if (typeof this.discoveryAdapter.heartbeatEnvironment !== 'function') {
       return;
     }
     if (this.environmentHeartbeatTimer) {
       return;
     }
-    this.environmentHeartbeatTimer = setInterval(
-      () => this.discoveryAdapter.heartbeatEnvironment(),
-      this.environmentHeartbeatInterval,
-    );
+    this.environmentHeartbeatTimer = setInterval(async () => {
+      try {
+        await this.discoveryAdapter.heartbeatEnvironment(this.getEnvironmentInfo(mainApp));
+      } catch (error: unknown) {
+        this.logger.error(error instanceof Error ? error.message : String(error), { method: 'heartbeatEnvironment' });
+      }
+    }, this.environmentHeartbeatInterval);
+  }
+
+  private stopEnvironmentHeartbeat() {
+    if (this.environmentHeartbeatTimer) {
+      clearInterval(this.environmentHeartbeatTimer);
+      this.environmentHeartbeatTimer = null;
+    }
   }
 
   async dispatchCommand(command: ProcessCommand) {

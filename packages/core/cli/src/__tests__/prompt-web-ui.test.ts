@@ -193,32 +193,98 @@ test('runPromptCatalogWebUI resolves after submit even when the browser keeps a 
   }
 });
 
+test('runPromptCatalogWebUI treats host as the browser URL host and listens on all interfaces', async () => {
+  const { runPromptCatalogWebUI } = await import('../lib/prompt-web-ui.js');
+
+  const catalog = {
+    projectName: {
+      type: 'text' as const,
+      message: 'Project name',
+      required: true,
+    },
+  };
+
+  let publicUrl = '';
+  let localUrl = '';
+  const agent = new http.Agent({ keepAlive: true, maxSockets: 1 });
+
+  try {
+    const webUiPromise = runPromptCatalogWebUI({
+      catalog,
+      host: '203.0.113.10',
+      timeoutMs: 5_000,
+      onServerStart: ({ listenHost, port, url }) => {
+        publicUrl = url;
+        localUrl = `http://127.0.0.1:${port}/`;
+        expect(listenHost).toBe('0.0.0.0');
+      },
+      onOpenBrowserError: () => {
+        // noop in tests
+      },
+    });
+
+    await new Promise<void>((resolve, reject) => {
+      const startedAt = Date.now();
+      const timer = setInterval(() => {
+        if (localUrl) {
+          clearInterval(timer);
+          resolve();
+          return;
+        }
+        if (Date.now() - startedAt > 1_000) {
+          clearInterval(timer);
+          reject(new Error('Timed out waiting for the local web UI server to start.'));
+        }
+      }, 10);
+    });
+
+    expect(publicUrl).toMatch(/^http:\/\/203\.0\.113\.10:\d+\/$/);
+
+    const page = await requestWithAgent(localUrl, { agent });
+    expect(page.statusCode).toBe(200);
+
+    const submit = await requestWithAgent(`${localUrl}__pwc_ui_submit`, {
+      method: 'POST',
+      agent,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ projectName: 'demo' }),
+    });
+    expect(submit.statusCode).toBe(200);
+    await expect(webUiPromise).resolves.toEqual({ projectName: 'demo' });
+  } finally {
+    agent.destroy();
+  }
+});
+
 test('buildWebFormValuesFromCatalog resolves function defaults for password fields', async () => {
   const { buildWebFormValuesFromCatalog } = await import('../lib/prompt-web-ui.js');
 
-  const values = buildWebFormValuesFromCatalog({
-    rootPassword: {
-      type: 'password',
-      message: 'Root password',
-      required: true,
+  const values = buildWebFormValuesFromCatalog(
+    {
+      rootPassword: {
+        type: 'password',
+        message: 'Root password',
+        required: true,
+      },
+      authType: {
+        type: 'select',
+        message: 'Authentication type',
+        options: ['basic', 'oauth'],
+        initialValue: 'basic',
+        required: true,
+      },
+      installPassword: {
+        type: 'password',
+        message: 'Install password',
+        required: true,
+        hidden: (currentValues) => currentValues.authType !== 'basic',
+        initialValue: (currentValues) => String(currentValues.rootPassword ?? ''),
+      },
     },
-    authType: {
-      type: 'select',
-      message: 'Authentication type',
-      options: ['basic', 'oauth'],
-      initialValue: 'basic',
-      required: true,
+    {
+      rootPassword: 'admin123',
     },
-    installPassword: {
-      type: 'password',
-      message: 'Install password',
-      required: true,
-      hidden: (currentValues) => currentValues.authType !== 'basic',
-      initialValue: (currentValues) => String(currentValues.rootPassword ?? ''),
-    },
-  }, {
-    rootPassword: 'admin123',
-  });
+  );
 
   expect(values.installPassword).toBe('admin123');
 });
@@ -734,7 +800,7 @@ test('reflow recomputes the built-in database image from the current database di
   );
 });
 
-test('reflow uses locale-aware built-in database images when NB_LOCALE is zh-CN', async () => {
+test('reflow uses dockerhub-compatible built-in database images by default', async () => {
   process.env.NB_LOCALE = 'zh-CN';
   const { reflowWebFormState } = await import('../lib/prompt-web-ui.js');
   const { default: Init } = await import('../commands/init.js');
@@ -745,7 +811,7 @@ test('reflow uses locale-aware built-in database images when NB_LOCALE is zh-CN'
     builtinDb: true,
   });
 
-  expect(state.values.builtinDbImage).toBe('registry.cn-shanghai.aliyuncs.com/nocobase/postgres:16');
+  expect(state.values.builtinDbImage).toBe('postgres:16');
 });
 
 test('reflow uses CLI locale-aware docker registry defaults even when app language is en-US', async () => {
@@ -761,6 +827,44 @@ test('reflow uses CLI locale-aware docker registry defaults even when app langua
   });
 
   expect(state.values.dockerRegistry).toBe('registry.cn-shanghai.aliyuncs.com/nocobase/nocobase');
+});
+
+test('reflow recomputes the built-in database image from the configured registry seed', async () => {
+  const { reflowWebFormState } = await import('../lib/prompt-web-ui.js');
+  const { default: Init } = await import('../commands/init.js');
+
+  const state = reflowWebFormState(
+    Init.prompts,
+    {
+      hasNocobase: 'no',
+      dbDialect: 'mariadb',
+      builtinDb: true,
+    },
+    {
+      builtinDbImageRegistry: 'registry.cn-shanghai.aliyuncs.com/nocobase/nocobase',
+    },
+  );
+
+  expect(state.values.builtinDbImage).toBe('registry.cn-shanghai.aliyuncs.com/nocobase/mariadb:11');
+});
+
+test('reflow recomputes the built-in database image from the zh-CN registry fallback seed', async () => {
+  const { reflowWebFormState } = await import('../lib/prompt-web-ui.js');
+  const { default: Init } = await import('../commands/init.js');
+
+  const state = reflowWebFormState(
+    Init.prompts,
+    {
+      hasNocobase: 'no',
+      dbDialect: 'postgres',
+      builtinDb: true,
+    },
+    {
+      builtinDbImageRegistry: 'registry.cn-shanghai.aliyuncs.com/nocobase/nocobase',
+    },
+  );
+
+  expect(state.values.builtinDbImage).toBe('registry.cn-shanghai.aliyuncs.com/nocobase/postgres:16');
 });
 
 test('validate_field returns a field error for an occupied app port in web UI mode', async () => {

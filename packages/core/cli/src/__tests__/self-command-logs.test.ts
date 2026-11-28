@@ -10,6 +10,7 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
+  confirm: vi.fn(),
   inspectSelfStatus: vi.fn(),
   updateSelf: vi.fn(),
   printInfo: vi.fn(),
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   setVerboseMode: vi.fn(),
   startTask: vi.fn(),
   stopTask: vi.fn(),
+  updateTask: vi.fn(),
   installNocoBaseSkills: vi.fn(),
   removeNocoBaseSkills: vi.fn(),
   updateNocoBaseSkills: vi.fn(),
@@ -25,6 +27,10 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../lib/self-manager.js', () => ({
   inspectSelfStatus: mocks.inspectSelfStatus,
   updateSelf: mocks.updateSelf,
+}));
+
+vi.mock('../lib/inquirer.ts', () => ({
+  confirm: mocks.confirm,
 }));
 
 vi.mock('../lib/skills-manager.js', () => ({
@@ -39,6 +45,7 @@ vi.mock('../lib/ui.js', () => ({
   setVerboseMode: mocks.setVerboseMode,
   startTask: mocks.startTask,
   stopTask: mocks.stopTask,
+  updateTask: mocks.updateTask,
 }));
 
 beforeEach(() => {
@@ -149,6 +156,57 @@ test('self update logs detailed messages in verbose mode', async () => {
   expect(command.log).toHaveBeenLastCalledWith(
     'Updated NocoBase CLI from 2.1.0-beta.23 using @nocobase/cli@beta (latest beta resolves to 2.1.0-beta.25).',
   );
+});
+
+test('self update confirmation defaults to yes', async () => {
+  const { default: SelfUpdate } = await import('../commands/self/update.js');
+
+  const command = Object.assign(Object.create(SelfUpdate.prototype), {
+    parse: vi.fn(async () => ({
+      flags: {
+        channel: 'auto',
+        yes: false,
+        json: false,
+        skills: false,
+        verbose: false,
+      },
+    })),
+    log: vi.fn(),
+    error: (message: string) => {
+      throw new Error(message);
+    },
+  });
+
+  mocks.inspectSelfStatus.mockResolvedValue({
+    packageName: '@nocobase/cli',
+    packageRoot: '/usr/local/lib/node_modules/@nocobase/cli',
+    currentVersion: '2.1.0-beta.23',
+    latestVersion: '2.1.0-beta.25',
+    channel: 'beta',
+    updateAvailable: true,
+    installMethod: 'npm-global',
+    updatable: true,
+  });
+  mocks.confirm.mockResolvedValue(true);
+  mocks.updateSelf.mockResolvedValue({
+    action: 'updated',
+    status: {
+      currentVersion: '2.1.0-beta.23',
+      channel: 'beta',
+    },
+    targetVersion: '2.1.0-beta.25',
+  });
+
+  await SelfUpdate.prototype.run.call(command);
+
+  expect(mocks.confirm).toHaveBeenCalledWith({
+    message: 'Update @nocobase/cli from 2.1.0-beta.23 to 2.1.0-beta.25?',
+    default: true,
+  });
+  expect(mocks.updateSelf).toHaveBeenCalledWith({
+    channel: 'auto',
+    verbose: false,
+  });
 });
 
 test('self update optionally refreshes skills and logs both results', async () => {
@@ -334,6 +392,7 @@ test('skills install, remove, and update use compact logs by default and detaile
   expect(mocks.setVerboseMode).toHaveBeenCalledWith(false);
   expect(mocks.installNocoBaseSkills).toHaveBeenCalledWith({
     verbose: false,
+    onProgress: mocks.updateTask,
   });
   expect(installCommand.log).toHaveBeenLastCalledWith('Installed NocoBase AI coding skills globally.');
 
@@ -426,6 +485,7 @@ test('skills install, remove, and update use compact logs by default and detaile
 
   expect(mocks.updateNocoBaseSkills).toHaveBeenCalledWith({
     verbose: false,
+    onProgress: mocks.updateTask,
   });
   expect(updateCommand.log).toHaveBeenLastCalledWith(
     'Skipped skills update because NocoBase AI coding skills are not installed.',
@@ -441,6 +501,7 @@ test('skills install, remove, and update use compact logs by default and detaile
 
   expect(mocks.updateNocoBaseSkills).toHaveBeenLastCalledWith({
     verbose: false,
+    onProgress: mocks.updateTask,
   });
   expect(updateCommand.log).toHaveBeenLastCalledWith('NocoBase AI coding skills are up to date.');
 

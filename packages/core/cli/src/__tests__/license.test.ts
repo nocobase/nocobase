@@ -760,6 +760,69 @@ test('license activate validates docker envs through docker license env inspecti
   }
 });
 
+test('license activate reports invalid docker license keys before env inspection', async () => {
+  const { default: LicenseActivate } = await import('../commands/license/activate.js');
+  const storagePath = await mkdtemp(path.join(os.tmpdir(), 'nocobase-cli-license-'));
+
+  try {
+    const restoreTerminal = setTerminalInteractivity(true);
+    mocks.resolveManagedAppRuntime.mockResolvedValue({
+      kind: 'docker',
+      envName: 'test2',
+      source: 'docker',
+      containerName: 'nb-demo-test2-app',
+      workspaceName: 'nb-demo',
+      env: {
+        config: {
+          appPort: '13000',
+        },
+        storagePath,
+        envVars: {
+          STORAGE_PATH: storagePath,
+          DB_DIALECT: 'postgres',
+          DB_HOST: 'postgres',
+          DB_PORT: '5432',
+          DB_DATABASE: 'nocobase',
+          DB_USER: 'nocobase',
+          DB_PASSWORD: 'secret',
+        },
+      },
+    });
+    mocks.keyDecrypt.mockImplementation(() => {
+      throw new Error('bad key');
+    });
+    mocks.commandOutput.mockRejectedValue(
+      new Error(
+        'docker run exited with code 1: GenericFailure, Get postgres configuration error: error connecting to server: failed to lookup address information: Name or service not known',
+      ),
+    );
+
+    const command = Object.assign(Object.create(LicenseActivate.prototype), {
+      argv: ['--env', 'test2', '--yes', '--key', 'bad-license-key'],
+      parse: vi.fn(async () => ({
+        flags: {
+          env: 'test2',
+          json: false,
+          yes: true,
+          key: 'bad-license-key',
+          'key-file': undefined,
+        },
+      })),
+      log: vi.fn(),
+      error: (message: string) => {
+        throw new Error(message);
+      },
+    });
+
+    await expect((() => LicenseActivate.prototype.run.call(command))()).rejects.toThrow(/license key is invalid/);
+    expect(mocks.commandOutput).not.toHaveBeenCalled();
+    expect(mocks.getInstanceIdAsync).not.toHaveBeenCalled();
+    restoreTerminal();
+  } finally {
+    await rm(storagePath, { recursive: true, force: true });
+  }
+});
+
 test('license generate-id returns an instance id without saving it', async () => {
   const { default: LicenseGenerateId } = await import('../commands/license/generate-id.js');
   const originalHost = process.env.DB_HOST;
@@ -1102,9 +1165,7 @@ test('license activate supports interactive pasted key input', async () => {
     expect(instanceIdNotice).toContain(
       'Copy this hostname and instance ID when checking or activating the license key.',
     );
-    expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe(
-      'How do you want to provide the license key?',
-    );
+    expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('License key input method');
     expect(mocks.activateSelect.mock.calls[0]?.[0]?.default).toBe('key');
     expect(String(mocks.activatePassword.mock.calls[0]?.[0]?.message)).toBe('License key');
     expect(mocks.activatePassword.mock.calls[0]?.[0]?.mask).toBe(false);
@@ -1214,7 +1275,7 @@ test('license activate supports interactive key input cancellation', async () =>
 
   await LicenseActivate.prototype.run.call(command);
 
-  expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('How do you want to provide the license key?');
+  expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('License key input method');
   expect(log.mock.calls.some((call) => String(call[0]).includes('Activated the license'))).toBe(false);
 });
 
@@ -1257,7 +1318,7 @@ test('license activate prompts with key as the default key input option', async 
 
   await LicenseActivate.prototype.run.call(command);
 
-  expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('How do you want to provide the license key?');
+  expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('License key input method');
   expect(mocks.activateSelect.mock.calls[0]?.[0]?.default).toBe('key');
   expect(mocks.activateSelect.mock.calls[0]?.[0]?.choices?.[0]).toEqual({
     value: 'key',
@@ -1343,7 +1404,7 @@ test('license activate uses configured zh-CN locale for interactive prompts and 
     expect(instanceIdNotice).toContain('❯ 实例 ID');
     expect(instanceIdNotice).toContain(longInstanceId);
     expect(instanceIdNotice).toContain('校验或激活 license key 时，请复制这个主机名和实例 ID。');
-    expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('你想通过哪种方式提供 license key？');
+    expect(String(mocks.activateSelect.mock.calls[0]?.[0]?.message)).toBe('License key 提供方式');
     expect(mocks.activateSelect.mock.calls[0]?.[0]?.choices?.[0]).toEqual({
       value: 'key',
       name: '直接粘贴 license key',

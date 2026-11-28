@@ -20,6 +20,7 @@ If a file `AGENTS.local.md` exists in this repository root, read it once at the 
 - For frontend components and pages, follow accessibility (a11y) best practices — add appropriate ARIA attributes, use semantic HTML, and ensure keyboard navigation works.
 - Do not use async IIFE patterns in event handlers (for example: `runAsyncTask((async () => { ... })())`). Extract the async logic into a named async function or call it directly.
 - Do not introduce new abstractions, error-handling layers, or feature flags beyond what the task requires. Three similar lines is better than a premature abstraction.
+- Do not hard-wrap `//` comments at a narrow width. Let each comment line run to the project's `printWidth` (120) before wrapping, so prose fills the line instead of breaking into many short, truncated-looking lines. Verbatim content stays as-is: ASCII diagrams, bullet/numbered lists, blank-line paragraph breaks, and directive lines (`eslint-disable*`, `@ts-*`, `prettier-ignore`) keep their own line breaks.
 
 ## Database & Migrations
 
@@ -38,6 +39,12 @@ If a file `AGENTS.local.md` exists in this repository root, read it once at the 
 ## Internationalization (i18n)
 
 - User-facing strings (UI labels, messages, errors shown to end users) must go through the project's i18n layer (`t()` / `useTranslation()`); do not hardcode them. Add keys for both `en-US` and `zh-CN` when introducing new strings.
+
+## V3 Workflows and V2 Workflow Entries
+
+NocoBase 3 lives on `v3`, the repository's default branch, and on `v3-main`; this branch (`main`) maintains v1/v2. All v3 workflows (`v3-*.yml`) live on the v3 branches and are run from there, so `main` keeps no v3 workflow files or dispatch entries. Do not add v3 workflows to `main`.
+
+GitHub only offers a manual run for a `workflow_dispatch` workflow whose file exists on the default branch, so the default branch carries one thin entry per v1/v2 manual workflow on `main` (same filename, `name` and inputs) that dispatches the workflow on `main`; workflows that have never run are listed in `EXCLUDED` in `scripts/check-v2-workflow-entries.mjs` there instead. When a pull request on `main` adds, removes or renames a manual workflow, or changes its `name` or inputs, update its entry on the default branch first, then `main`; `.github/workflows/v2-workflow-entries.yml` fails the pull request until they match. See `.agents/rules/workflows-and-release.md` on the default branch ("V2 workflow entries on v3"). Preserve all existing v1/v2 workflow behavior.
 
 ## Pre-Commit Workflow
 

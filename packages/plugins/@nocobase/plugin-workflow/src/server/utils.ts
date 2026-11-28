@@ -8,6 +8,7 @@
  */
 
 import { Model, Transaction, Transactionable } from '@nocobase/database';
+import type { Context } from '@nocobase/actions';
 import { parseCollectionName } from '@nocobase/data-source-manager';
 import type { DataSourceManager } from '@nocobase/data-source-manager';
 import type PluginWorkflowServer from './Plugin';
@@ -15,12 +16,50 @@ import { EXECUTION_REASON, EXECUTION_STATUS, JOB_STATUS } from './constants';
 import type { ExecutionModel, WorkflowModel } from './types';
 import Processor from './Processor';
 
+export function sanitizeWorkflowTaskReadParams(context: Context) {
+  const associations = {
+    user: 'users',
+    node: 'flow_nodes',
+    job: 'jobs',
+    workflow: 'workflows',
+    'workflow.nodes': 'flow_nodes',
+    execution: 'executions',
+    'execution.jobs': 'jobs',
+  };
+  const allowed = new Set(Object.keys(context.db.getCollection(context.action.resourceName).model.rawAttributes));
+  for (const [path, collectionName] of Object.entries(associations)) {
+    allowed.add(path);
+    for (const field of Object.keys(context.db.getCollection(collectionName).model.rawAttributes)) {
+      allowed.add(`${path}.${field}`);
+    }
+  }
+
+  // Restrict complete paths: allowing arbitrary descendants of workflow or execution exposes other executions.
+  const { appends, fields } = context.action.params;
+  const filteredAppends = Array.isArray(appends)
+    ? appends.filter((path: unknown) => typeof path === 'string' && allowed.has(path))
+    : [];
+  if (Array.isArray(fields)) {
+    const filtered = Array.from(
+      new Set(fields.filter((path: unknown) => typeof path === 'string' && allowed.has(path))),
+    );
+    context.action.params.fields = filtered.length ? filtered : ['id'];
+  }
+  // Association fields also become appends in the repository; selecting a path twice fails with the MariaDB driver.
+  const selectedFields = new Set(context.action.params.fields || []);
+  context.action.params.appends = Array.from(new Set(filteredAppends)).filter((path) => !selectedFields.has(path));
+}
+
 type AbortOptions = Transactionable & {
   reason?: (typeof EXECUTION_REASON)[keyof typeof EXECUTION_REASON];
 };
 
 export function getExecutionLockKey(executionId: number | string) {
   return `workflow:execution:${executionId}`;
+}
+
+export function getJobLockKey(jobId: number | string) {
+  return `workflow:job:${jobId}`;
 }
 
 export function isLockAcquireError(error: unknown) {
@@ -114,10 +153,17 @@ export async function abortExecution(
         : {}),
     };
 
+    const expectedStatus =
+      typeof execution.status === 'undefined' ? EXECUTION_STATUS.STARTED : (execution.status as number | null);
+
+    if (![EXECUTION_STATUS.QUEUEING, EXECUTION_STATUS.STARTED].includes(expectedStatus)) {
+      return false;
+    }
+
     const [affected] = await ExecutionRepo.model.update(abortValues, {
       where: {
         id: execution.id,
-        status: EXECUTION_STATUS.STARTED,
+        status: expectedStatus,
       },
       individualHooks: true,
       transaction,
@@ -142,12 +188,15 @@ export async function abortExecution(
     const childExecutions = await plugin.db.getRepository('executions').find({
       filter: {
         parentExecutionId: execution.id,
-        status: EXECUTION_STATUS.STARTED,
+        status: [EXECUTION_STATUS.QUEUEING, EXECUTION_STATUS.STARTED],
       },
       transaction,
     });
 
     for (const child of childExecutions) {
+      if (![EXECUTION_STATUS.QUEUEING, EXECUTION_STATUS.STARTED].includes(child.status)) {
+        continue;
+      }
       await abortExecution(plugin, child, { transaction, reason: EXECUTION_REASON.PARENT_ABORTED });
     }
 
@@ -170,18 +219,35 @@ export async function abortExecution(
   }
 }
 
-export function toJSON(data: any): any {
+function getHiddenFieldNames(model: Model) {
+  const { collection } = model.constructor as typeof Model;
+  if (!collection?.fields) {
+    return [];
+  }
+
+  return Array.from(collection.fields.values())
+    .filter((field) => field?.options?.hidden)
+    .map((field) => field.options.name)
+    .filter((name): name is string => typeof name === 'string');
+}
+
+export function toJSON<T>(data: T): T {
   if (Array.isArray(data)) {
-    return data.map(toJSON);
+    return data.map(toJSON) as T;
   }
   if (!(data instanceof Model) || !data) {
     return data;
   }
-  const result = data.get();
+
+  const result = { ...(data.get() as Record<string, unknown>) };
+  for (const fieldName of getHiddenFieldNames(data)) {
+    delete result[fieldName];
+  }
+
   Object.keys((<typeof Model>data.constructor).associations).forEach((key) => {
     if (result[key] != null && typeof result[key] === 'object') {
       result[key] = toJSON(result[key]);
     }
   });
-  return result;
+  return result as T;
 }

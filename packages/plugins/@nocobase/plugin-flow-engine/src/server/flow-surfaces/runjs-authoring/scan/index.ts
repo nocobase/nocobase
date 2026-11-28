@@ -14,12 +14,15 @@ import type {
   StringLiteralBinding,
 } from '../internal-types';
 import {
+  collectArrowExpressionRanges,
+  collectAstFunctionBodyRanges,
   collectBraceRanges,
   collectStaticBlockRanges,
   findFunctionRanges,
   findMatches,
   isInsideRanges,
   maskJavaScriptSource,
+  mergeRanges,
 } from '../ast/source';
 import { walkAstAncestor, walkAstSimple } from '../ast/walk';
 import { collectSourceBindings, collectStringLiteralBindings, dedupeIndexedEntries } from '../ast/bindings';
@@ -31,7 +34,6 @@ import {
   collectDirectDomAliases,
   collectDirectDomWrites,
   collectFlowResourceAliases,
-  collectForbiddenBareGlobals,
   collectInvalidApiResourceCalls,
   collectInvalidFlowResourceListCalls,
   collectInvalidResourceTypeCalls,
@@ -41,8 +43,6 @@ import {
   collectReactHookCalls,
   collectResourceCallsInReactHooks,
   collectUnboundReactCreateElementCalls,
-  collectWindowDocumentNavigatorAliases,
-  collectWindowDocumentNavigatorUses,
   isTopLevelFunctionWrapper,
 } from './source-patterns';
 import {
@@ -98,14 +98,13 @@ import {
 import { collectAstInvalidResourceFilterCalls } from './filter';
 import {
   ALLOWED_CTX_ROOTS,
-  FORBIDDEN_BARE_GLOBALS,
   RUNJS_ALLOWED_BARE_GLOBALS,
   RUNJS_ALLOWED_BARE_GLOBALS_BY_MODEL_USE,
 } from '../runtime/constants';
 
 export function scanJavaScriptSource(source: string, ast?: any, context: RunJsAuthoringContext = {}, modelUse = '') {
   const masked = maskJavaScriptSource(source);
-  const functionRanges = findFunctionRanges(masked);
+  const functionRanges = collectScanFunctionRanges(masked, ast);
   const blockRanges = collectBraceRanges(masked);
   const staticBlockRanges = collectStaticBlockRanges(masked);
   const sourceBindings = collectSourceBindings(masked, functionRanges, blockRanges, staticBlockRanges);
@@ -135,10 +134,7 @@ export function scanJavaScriptSource(source: string, ast?: any, context: RunJsAu
   const flowResourceAliases = collectFlowResourceAliases(masked, sourceBindings);
   const directDomWrites = collectDirectDomWrites(source, masked, sourceBindings);
   const directDomAliases = collectDirectDomAliases(masked, sourceBindings);
-  const windowDocumentNavigatorUses = collectWindowDocumentNavigatorUses(source, masked, sourceBindings);
-  const windowDocumentNavigatorAliases = collectWindowDocumentNavigatorAliases(masked, sourceBindings);
   const ctxAliases = collectCtxAliases(masked, sourceBindings);
-  const forbiddenBareGlobals = collectForbiddenBareGlobals(masked, sourceBindings);
   return {
     source,
     masked,
@@ -194,18 +190,24 @@ export function scanJavaScriptSource(source: string, ast?: any, context: RunJsAu
     ),
     directDomWrites,
     directDomAliases,
-    windowDocumentNavigatorUses,
-    windowDocumentNavigatorAliases,
     ctxAliases,
     ctxLibMemberCaseMismatches: collectCtxLibMemberCaseMismatches(source, masked, sourceBindings),
     invalidCtxApiMemberAccesses: astInspection?.invalidCtxApiMemberAccesses || [],
     invalidCtxNonFunctionCalls: astInspection?.invalidCtxNonFunctionCalls || [],
     invalidCtxLibMemberAccesses: astInspection?.invalidCtxLibMemberAccesses || [],
-    forbiddenBareGlobals,
     ctxMemberAccesses: collectCtxMemberAccesses(masked, sourceBindings),
     dynamicCtxAccesses: findUnboundCtxMatches(masked, /\bctx\s*(?:\?\.\s*)?\[/g, sourceBindings),
     isTopLevelFunctionWrapper: isTopLevelFunctionWrapper(masked, functionRanges, topLevelReachableCtxRenderCalls),
   };
+}
+
+function collectScanFunctionRanges(masked: string, ast?: unknown) {
+  if (!ast) {
+    return findFunctionRanges(masked);
+  }
+  const ranges = collectAstFunctionBodyRanges(ast);
+  collectArrowExpressionRanges(masked, ranges);
+  return mergeRanges(ranges);
 }
 
 function collectAstUnknownBareGlobalsFromAst(
@@ -225,7 +227,7 @@ function collectAstUnknownBareGlobalsFromAst(
       if (!name) {
         return;
       }
-      if (allowedGlobals.has(name) || FORBIDDEN_BARE_GLOBALS.has(name)) {
+      if (allowedGlobals.has(name)) {
         return;
       }
       const index = typeof node.start === 'number' ? node.start : 0;

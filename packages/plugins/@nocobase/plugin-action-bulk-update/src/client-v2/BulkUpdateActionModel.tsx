@@ -19,8 +19,14 @@ import {
 import { tExpr } from '@nocobase/flow-engine';
 import type { ButtonProps } from 'antd/es/button';
 import { NAMESPACE } from './locale';
+import { getUnavailableAssignedFieldNames } from '../validateAssignedValues';
 
 const SETTINGS_FLOW_KEY = 'assignSettings';
+const AFTER_SUCCESS_DEFAULT_PARAMS = {
+  successMessage: tExpr('Saved successfully'),
+  manualClose: false,
+  actionAfterSuccess: 'stay',
+};
 
 export class BulkUpdateActionModel extends ActionModel<{
   subModels: {
@@ -41,6 +47,7 @@ export class BulkUpdateActionModel extends ActionModel<{
 
 BulkUpdateActionModel.define({
   label: tExpr('Bulk update'),
+  sort: 1020,
   // 使用函数型 createModelOptions，从父级上下文提取资源信息，直接注入到子模型的 resourceSettings.init
   createModelOptions: (ctx) => {
     return {
@@ -87,6 +94,10 @@ BulkUpdateActionModel.registerFlow({
       title: tExpr('Assign field values'),
       clearRecordContext: true,
     }),
+    afterSuccess: {
+      use: 'afterSuccess',
+      defaultParams: AFTER_SUCCESS_DEFAULT_PARAMS,
+    },
   },
 });
 
@@ -116,6 +127,10 @@ BulkUpdateActionModel.registerFlow({
         const collection = ctx.collection?.name;
         if (!collection) {
           ctx.message.error(ctx.t('Collection is required to perform this action'));
+          return;
+        }
+        if (getUnavailableAssignedFieldNames(ctx.collection, assignedValues).length) {
+          ctx.message.error(ctx.t('The configured field value is no longer available', { ns: NAMESPACE }));
           return;
         }
         const updateModeParams = ctx.model.getStepParams(SETTINGS_FLOW_KEY, 'updateMode') || {};
@@ -162,8 +177,20 @@ BulkUpdateActionModel.registerFlow({
           }
         }
 
-        ctx.blockModel?.resource?.refresh?.();
-        ctx.message.success(ctx.t('Saved successfully'));
+        const logRefreshError = (error: unknown) => {
+          ctx.logger?.warn?.({ err: error }, 'Failed to refresh the block after a successful bulk update');
+        };
+        try {
+          const refreshPromise = ctx.blockModel?.resource?.refresh?.();
+          refreshPromise?.catch?.(logRefreshError);
+        } catch (error) {
+          logRefreshError(error);
+        }
+        const savedAfterSuccess = ctx.model.getStepParams(SETTINGS_FLOW_KEY, 'afterSuccess') || {};
+        await ctx.runAction('afterSuccess', {
+          ...AFTER_SUCCESS_DEFAULT_PARAMS,
+          ...savedAfterSuccess,
+        });
       },
     },
   },

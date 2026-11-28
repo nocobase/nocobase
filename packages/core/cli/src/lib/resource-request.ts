@@ -1,8 +1,18 @@
+/**
+ * This file is part of the NocoBase (R) project.
+ * Copyright (c) 2020-2024 NocoBase Co., Ltd.
+ * Authors: NocoBase Team.
+ *
+ * This project is dual-licensed under AGPL-3.0 and NocoBase Commercial License.
+ * For more information, please refer to: https://www.nocobase.com/agreement.
+ */
+
 import { executeRawApiRequest } from './api-client.js';
 
 export type ResourceAction = 'list' | 'get' | 'create' | 'update' | 'destroy' | 'query';
 
 export interface ResourceRequestArgs {
+  space?: string;
   dataSource?: string;
   resource: string;
   sourceId?: string | number;
@@ -15,7 +25,7 @@ export interface ResourceRequestArgs {
   page?: number;
   pageSize?: number;
   paginate?: boolean;
-  values?: Record<string, any>;
+  values?: Record<string, any> | Array<Record<string, any>>;
   whitelist?: string[];
   blacklist?: string[];
   updateAssociationValues?: string[];
@@ -131,6 +141,11 @@ function buildHeaders(action: ResourceAction, args: ResourceRequestArgs) {
 
   if (args.dataSource && args.dataSource !== 'main') {
     headers['x-data-source'] = args.dataSource;
+  }
+
+  if (action === 'list' && args.space) {
+    headers['x-spaces'] = args.space;
+    headers['x-spaces-view'] = args.space;
   }
 
   if (action === 'query' && args.timezone) {

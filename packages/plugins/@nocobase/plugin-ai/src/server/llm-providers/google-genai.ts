@@ -11,8 +11,7 @@ import { ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings } from '@langchain
 import { EmbeddingProvider, LLMProvider, ParsedAttachmentResult } from './provider';
 import { serverRequest } from '@nocobase/utils';
 import { Model } from '@nocobase/database';
-import { encodeFile } from '../utils';
-import { AttachmentModel, PluginFileManagerServer } from '@nocobase/plugin-file-manager';
+import type { AttachmentModel } from '@nocobase/plugin-file-manager';
 import { LLMProviderMeta, SupportedModel } from '../manager/ai-manager';
 import { EmbeddingsInterface } from '@langchain/core/embeddings';
 import { Context } from '@nocobase/actions';
@@ -38,6 +37,7 @@ export class GoogleGenAIProvider extends LLMProvider {
       model,
       json: responseFormat === 'json',
       baseUrl: this.getResolvedBaseURL(),
+      customHeaders: this.getDefaultHeaders(),
     });
   }
 
@@ -64,6 +64,7 @@ export class GoogleGenAIProvider extends LLMProvider {
       const res = await serverRequest({
         method: 'GET',
         url,
+        headers: this.getDefaultHeaders(),
       });
       return {
         models: res?.data?.models.map((model) => ({
@@ -115,10 +116,8 @@ export class GoogleGenAIProvider extends LLMProvider {
   }
 
   protected async convertToContent(ctx: Context, attachment: AttachmentModel): Promise<ParsedAttachmentResult> {
-    const fileManager = this.app.pm.get('file-manager') as PluginFileManagerServer;
-    const url = await fileManager.getFileURL(attachment);
+    const data = await this.encodeAttachment(ctx, attachment);
     if (attachment.mimetype?.startsWith('image/')) {
-      const data = await encodeFile(ctx, decodeURIComponent(url));
       return {
         placement: 'contentBlocks',
         content: {
@@ -129,7 +128,6 @@ export class GoogleGenAIProvider extends LLMProvider {
         },
       };
     } else {
-      const data = await encodeFile(ctx, decodeURIComponent(url));
       return {
         placement: 'contentBlocks',
         content: {

@@ -8,7 +8,7 @@
  */
 
 import { createHash } from 'crypto';
-import type { HasManyRepository } from '@nocobase/database';
+import type { BelongsToManyRepository, HasManyRepository, TargetKey } from '@nocobase/database';
 import type { Plugin } from '@nocobase/server';
 import { transformSQL, uid } from '@nocobase/utils';
 import _ from 'lodash';
@@ -64,6 +64,10 @@ import {
   prepareFlowSurfaceApplyBlueprintDocument,
   resolveApplyBlueprintPageLocator,
 } from './blueprint';
+import {
+  exportFlowSurfaceBlueprintDocument,
+  type FlowSurfaceExportBlueprintUnsupportedPolicy,
+} from './blueprint/export-document';
 import type {
   FlowSurfaceApplyBlueprintDefaults,
   FlowSurfaceApplyBlueprintDocument,
@@ -95,6 +99,11 @@ import { describeSurface as describePlanningSurface, executeInternalPlan } from 
 import { collectFlowSurfaceCreatedKeys, collectPersistableFlowSurfaceCreatedKeys } from './planning/created-keys';
 import { persistDeclaredKeyForNode as persistPlanningDeclaredKeyForNode } from './planning/key-persistence';
 import { validateFlowSurfacePayloadShape } from './payload-shape';
+import {
+  DEFAULT_ADMIN_UI_LAYOUT_UID,
+  FlowSurfaceNavigationTargetsService,
+  type FlowSurfaceResolvedMultiPortal,
+} from './navigation-targets';
 import type { FlowSurfacePlanSurfaceContext } from './planning/types';
 import { normalizeFieldContainerKind, shouldUseAssociationTitleTextDisplay } from './field-semantics';
 import { buildFlowSurfaceAutoFieldGridLayout, resolveFlowSurfaceFieldGridFieldInterface } from './field-grid-layout';
@@ -179,6 +188,7 @@ import {
   getCollectionModelAttributes,
   getCollectionName,
   getCollectionTitle,
+  getCollectionTitleFieldName,
   getInvalidChartBuilderRelationDirectSubfieldDetails,
   getUnsupportedChartBuilderRelationSubfieldDetails,
   getFieldFilterable,
@@ -217,7 +227,11 @@ import {
   isApprovalFormContainerUse,
   normalizeApprovalSemanticUse,
 } from './approval';
-import { buildFieldValueWriteResult, normalizeFieldValueRules } from './reaction/field-value';
+import {
+  buildFieldValueWriteResult,
+  normalizeFieldValueRules,
+  validateFieldValueRulesAgainstCapability,
+} from './reaction/field-value';
 import { buildReactionFingerprint } from './reaction/fingerprint';
 import {
   compileActionLinkageCanonicalRules,
@@ -236,6 +250,7 @@ import type {
   FlowSurfaceActionLinkageRule,
   FlowSurfaceBlockLinkageRule,
   FlowSurfaceFieldLinkageRule,
+  FlowSurfaceFieldValueCapability,
   FlowSurfaceLinkageCapability,
   FlowSurfaceFieldLinkageScene,
   FlowSurfaceFieldValueRule,
@@ -259,6 +274,7 @@ import {
 } from './association-title-field';
 import {
   buildFlowSurfaceDefaultActionPopupBlocks,
+  collectFlowSurfaceDefaultActionPopupFieldGroupFieldPaths,
   getFlowSurfaceDefaultActionPopupConfigByUse,
   hasFlowSurfaceInlinePopupBlocks,
   hasFlowSurfaceInlinePopupTemplate,
@@ -268,6 +284,7 @@ import {
   pickFlowSurfaceDefaultActionPopupFieldPaths,
   resolveFlowSurfaceDefaultActionPopupTabTitle,
 } from './default-action-popup';
+import { isRelationBackingForeignKeyField } from './relation-backing-foreign-key';
 import type {
   FlowSurfaceDefaultActionPopupConfig,
   FlowSurfaceDefaultActionPopupFieldCandidate,
@@ -315,6 +332,7 @@ import {
   joinRequiredFieldPaths,
   normalizeBlockTitleDescription,
   normalizeBlockTitleDescriptionValue,
+  normalizeAfterSuccess,
   normalizeChartCardSettings,
   normalizeChartCardHeightModeForWrite,
   normalizeFlowSurfaceComposeKey,
@@ -621,6 +639,19 @@ type FlowSurfaceDefaultActionSettings = Record<string, any>;
 type FlowSurfaceRequestRoles = readonly string[] | string;
 type FlowSurfaceModelPatchOptions = { transaction?: any };
 type FlowSurfaceReadOptions = { transaction?: any; currentRoles?: FlowSurfaceRequestRoles };
+type FlowSurfaceDesktopRouteScope = {
+  portalUids: string[];
+  layoutUids: string[];
+  selectedPortal?: FlowSurfaceResolvedMultiPortal;
+  layoutType?: string;
+};
+type FlowSurfaceExportBlueprintRequest = {
+  target: FlowSurfaceReadLocator;
+  unsupportedPolicy: FlowSurfaceExportBlueprintUnsupportedPolicy;
+};
+
+const FLOW_SURFACE_EXPORT_BLUEPRINT_ROOT_ONLY_MESSAGE = 'exportBlueprint v1 only supports root page export';
+
 type FlowSurfaceRuntimeOptions = {
   transaction?: any;
   currentRoles?: FlowSurfaceRequestRoles;
@@ -633,6 +664,7 @@ type FlowSurfaceRuntimeOptions = {
 const FORM_BLOCK_USES = new Set(['FormBlockModel', 'CreateFormModel', 'EditFormModel', ...APPROVAL_FORM_BLOCK_USES]);
 const AUTO_SUBMIT_FORM_BLOCK_USES = new Set(['CreateFormModel', 'EditFormModel']);
 const FLOW_SURFACE_DEFAULT_ACTION_SETTINGS_KEYS = new Set(['filter']);
+const ACTION_BUTTON_GENERAL_SETTING_KEYS = ['title', 'tooltip', 'icon', 'iconOnly', 'type', 'danger', 'color'];
 const DETAILS_BLOCK_USES = new Set(['DetailsBlockModel', ...APPROVAL_DETAILS_BLOCK_USES]);
 const SIMPLE_FORM_BLOCK_USES = new Set([
   'FormBlockModel',
@@ -1271,6 +1303,8 @@ type FlowSurfaceApplyBlueprintResponse = {
   surface: any;
 };
 
+const MOBILE_UI_LAYOUT_TYPE = 'mobile';
+
 export class FlowSurfacesService {
   constructor(private readonly plugin: Plugin) {}
 
@@ -1290,6 +1324,10 @@ export class FlowSurfacesService {
     return new FlowSurfaceRouteSync(this.db, this.repository, (values, options) =>
       this.patchFlowSurfaceModelOptions(values, options),
     );
+  }
+
+  private get navigationTargets() {
+    return new FlowSurfaceNavigationTargetsService(this.db);
   }
 
   private getFlowTemplateRepository(actionName: string) {
@@ -1531,12 +1569,17 @@ export class FlowSurfacesService {
     });
   }
 
-  private async findMenuGroupRoutesByTitle(title: string, transaction?: any) {
+  private async findMenuGroupRoutesByTitle(
+    title: string,
+    transaction?: any,
+    layoutUid?: string | string[],
+    portalUid?: string,
+  ) {
     const normalizedTitle = String(title || '').trim();
     if (!normalizedTitle) {
       return [];
     }
-    return _.castArray(
+    const routes = _.castArray(
       await this.db.getRepository('desktopRoutes').find({
         filter: {
           type: 'group',
@@ -1545,6 +1588,34 @@ export class FlowSurfacesService {
         transaction,
       }),
     );
+    const normalizedPortalUid = this.navigationTargets.normalizePortalUid(portalUid);
+    if (normalizedPortalUid) {
+      const matchedRoutes: any[] = [];
+      for (const route of routes) {
+        const routePortalUids = await this.navigationTargets.readRoutePortalUids(
+          this.readRouteField(route, 'id'),
+          transaction,
+        );
+        if (routePortalUids.includes(normalizedPortalUid)) {
+          matchedRoutes.push(route);
+        }
+      }
+      return matchedRoutes;
+    }
+
+    const layoutUidFilter = await this.resolveDesktopRouteLayoutUidFilter(layoutUid, transaction);
+    if (!layoutUidFilter.length || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return routes;
+    }
+
+    const matchedRoutes: any[] = [];
+    for (const route of routes) {
+      const routeLayoutUids = await this.readDesktopRouteUiLayoutUids(this.readRouteField(route, 'id'), transaction);
+      if (_.intersection(routeLayoutUids, layoutUidFilter).length) {
+        matchedRoutes.push(route);
+      }
+    }
+    return matchedRoutes;
   }
 
   private routeParentIdMatches(routeParentId: any, parentId: any) {
@@ -1558,28 +1629,67 @@ export class FlowSurfacesService {
     parentId: string | number | null,
     title: string,
     transaction?: any,
+    layoutUid?: string | string[],
+    portalUid?: string,
   ) {
-    const routes = await this.findMenuGroupRoutesByTitle(title, transaction);
+    const routes = await this.findMenuGroupRoutesByTitle(title, transaction, layoutUid, portalUid);
     return routes.filter((route: any) =>
       this.routeParentIdMatches(this.readRouteField(route, 'parentId') ?? null, parentId),
     );
   }
 
-  private async findFlowPageRoutesByParentIdAndTitle(parentId: string | number, title: string, transaction?: any) {
+  private async findFlowPageRoutesByParentIdAndTitle(
+    parentId: string | number | null,
+    title: string,
+    transaction?: any,
+    layoutUid?: string | string[],
+    portalUid?: string,
+  ) {
     const normalizedTitle = String(title || '').trim();
-    const normalizedParentId = String(parentId ?? '').trim();
-    if (!normalizedTitle || !normalizedParentId) {
+    if (!normalizedTitle) {
       return [];
     }
-    return _.castArray(
+    const routes = _.castArray(
       await this.db.getRepository('desktopRoutes').find({
-        filter: {
+        filter: buildDefinedPayload({
           type: 'flowPage',
           title: normalizedTitle,
-          parentId: normalizedParentId,
-        },
+          parentId: _.isNil(parentId) ? undefined : String(parentId),
+        }),
         transaction,
       }),
+    );
+    const normalizedPortalUid = this.navigationTargets.normalizePortalUid(portalUid);
+    if (normalizedPortalUid) {
+      const portalMatchedRoutes: any[] = [];
+      for (const route of routes) {
+        const routePortalUids = await this.navigationTargets.readRoutePortalUids(
+          this.readRouteField(route, 'id'),
+          transaction,
+        );
+        if (routePortalUids.includes(normalizedPortalUid)) {
+          portalMatchedRoutes.push(route);
+        }
+      }
+      return portalMatchedRoutes.filter((route: any) =>
+        this.routeParentIdMatches(this.readRouteField(route, 'parentId') ?? null, parentId),
+      );
+    }
+
+    const layoutUidFilter = await this.resolveDesktopRouteLayoutUidFilter(layoutUid, transaction);
+    const layoutMatchedRoutes: any[] = [];
+    if (!layoutUidFilter.length || !this.hasDesktopRouteUiLayoutsRelation()) {
+      layoutMatchedRoutes.push(...routes);
+    } else {
+      for (const route of routes) {
+        const routeLayoutUids = await this.readDesktopRouteUiLayoutUids(this.readRouteField(route, 'id'), transaction);
+        if (_.intersection(routeLayoutUids, layoutUidFilter).length) {
+          layoutMatchedRoutes.push(route);
+        }
+      }
+    }
+    return layoutMatchedRoutes.filter((route: any) =>
+      this.routeParentIdMatches(this.readRouteField(route, 'parentId') ?? null, parentId),
     );
   }
 
@@ -1657,6 +1767,461 @@ export class FlowSurfacesService {
     };
   }
 
+  private hasDesktopRouteUiLayoutsRelation() {
+    try {
+      return !!this.db.getCollection('uiLayouts') && !!this.db.getCollection('desktopRoutes')?.getField?.('uiLayouts');
+    } catch (error) {
+      return false;
+    }
+  }
+
+  private normalizeDesktopRouteRelationId(routeId: unknown): TargetKey | undefined {
+    return _.isNil(routeId) ? undefined : (routeId as TargetKey);
+  }
+
+  private async readDesktopRouteUiLayoutUids(routeId: unknown, transaction?: any): Promise<string[]> {
+    const relationRouteId = this.normalizeDesktopRouteRelationId(routeId);
+    if (_.isUndefined(relationRouteId) || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return [];
+    }
+
+    const uiLayouts = await this.db
+      .getRepository<BelongsToManyRepository>('desktopRoutes.uiLayouts', relationRouteId)
+      .find({
+        fields: ['uid'],
+        transaction,
+      });
+
+    return _.uniq(
+      uiLayouts.map((uiLayout: any) => String(uiLayout?.get?.('uid') || uiLayout?.uid || '').trim()).filter(Boolean),
+    );
+  }
+
+  private async resolveDefaultDesktopRouteUiLayoutUids(transaction?: any): Promise<string[]> {
+    if (!this.hasDesktopRouteUiLayoutsRelation()) {
+      return [];
+    }
+
+    const defaultLayout = await this.db.getRepository('uiLayouts').findOne({
+      filter: {
+        uid: DEFAULT_ADMIN_UI_LAYOUT_UID,
+        enabled: true,
+      },
+      transaction,
+    });
+
+    return defaultLayout ? [DEFAULT_ADMIN_UI_LAYOUT_UID] : [];
+  }
+
+  private async findDesktopRouteUiLayoutByUid(layoutUid: string, transaction?: any) {
+    const normalizedLayoutUid = this.normalizeExplicitDesktopRouteLayoutUid(layoutUid);
+    if (!normalizedLayoutUid || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return null;
+    }
+    return this.db.getRepository('uiLayouts').findOne({
+      filter: {
+        uid: normalizedLayoutUid,
+      },
+      transaction,
+    });
+  }
+
+  private async getDesktopRouteUiLayoutTypeByUid(layoutUid: string, transaction?: any) {
+    const uiLayout = await this.findDesktopRouteUiLayoutByUid(layoutUid, transaction);
+    return String(uiLayout?.get?.('layoutType') || uiLayout?.layoutType || '').trim() || undefined;
+  }
+
+  private async isMobileDesktopRouteUiLayoutUid(layoutUid: string | undefined, transaction?: any) {
+    if (!layoutUid) {
+      return false;
+    }
+    return (await this.getDesktopRouteUiLayoutTypeByUid(layoutUid, transaction)) === MOBILE_UI_LAYOUT_TYPE;
+  }
+
+  private async resolveInheritedDesktopRouteUiLayoutUids(parentRoute: any, transaction?: any): Promise<string[]> {
+    const parentRouteId = this.readRouteField(parentRoute, 'id');
+    if (!_.isNil(parentRouteId)) {
+      const parentLayoutUids = await this.readDesktopRouteUiLayoutUids(parentRouteId, transaction);
+      if (parentLayoutUids.length) {
+        return parentLayoutUids;
+      }
+    }
+
+    return this.resolveDefaultDesktopRouteUiLayoutUids(transaction);
+  }
+
+  private normalizeExplicitDesktopRouteLayoutUid(value: unknown): string | undefined {
+    const normalized = String(value || '').trim();
+    return normalized || undefined;
+  }
+
+  private normalizeDesktopRouteLayoutUidFilter(value: unknown): string[] {
+    return _.uniq(
+      _.castArray(value)
+        .map((item) => this.normalizeExplicitDesktopRouteLayoutUid(item))
+        .filter(Boolean) as string[],
+    );
+  }
+
+  private async resolveDesktopRouteLayoutUidFilter(value: unknown, transaction?: any): Promise<string[]> {
+    const explicitLayoutUids = this.normalizeDesktopRouteLayoutUidFilter(value);
+    if (explicitLayoutUids.length) {
+      return explicitLayoutUids;
+    }
+    return this.resolveDefaultDesktopRouteUiLayoutUids(transaction);
+  }
+
+  private assertNavigationTargetIsExclusive(
+    actionName: string,
+    layoutUid: unknown,
+    portalUid: unknown,
+    paths: { layout: string; portal: string },
+  ) {
+    const normalizedLayoutUid = this.normalizeExplicitDesktopRouteLayoutUid(layoutUid);
+    const normalizedPortalUid = this.navigationTargets.normalizePortalUid(portalUid);
+    if (!normalizedLayoutUid || !normalizedPortalUid) {
+      return;
+    }
+    throwBadRequest(`flowSurfaces ${actionName} cannot use layoutUid and portalUid together`, {
+      ruleId: 'navigation-target-mutually-exclusive',
+      path: paths.portal,
+      details: {
+        layoutUid: normalizedLayoutUid,
+        portalUid: normalizedPortalUid,
+        layoutPath: paths.layout,
+        portalPath: paths.portal,
+      },
+    });
+  }
+
+  private async readDesktopRouteScope(route: any, transaction?: any): Promise<FlowSurfaceDesktopRouteScope> {
+    const routeId = this.readRouteField(route, 'id');
+    return {
+      portalUids: await this.navigationTargets.readRoutePortalUids(routeId, transaction),
+      layoutUids: await this.readDesktopRouteUiLayoutUids(routeId, transaction),
+    };
+  }
+
+  private async resolveRequestedDesktopRouteScope(
+    values: Record<string, any>,
+    parentRoute: any,
+    actionName: string,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ): Promise<FlowSurfaceDesktopRouteScope> {
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(values.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(values.portalUid);
+    this.assertNavigationTargetIsExclusive(actionName, layoutUid, portalUid, {
+      layout: 'values.layoutUid',
+      portal: 'values.portalUid',
+    });
+
+    if (portalUid) {
+      const portal = await this.navigationTargets.resolvePortal(portalUid, {
+        actionName,
+        path: 'values.portalUid',
+        currentRoles: options.currentRoles,
+        transaction: options.transaction,
+      });
+      if (parentRoute) {
+        await this.navigationTargets.assertRouteBelongsToPortal(
+          actionName,
+          this.readRouteField(parentRoute, 'id'),
+          portal.uid,
+          'values.parentMenuRouteId',
+          options.transaction,
+        );
+      }
+      return {
+        portalUids: [portal.uid],
+        layoutUids: [],
+        selectedPortal: portal,
+        layoutType: portal.layoutType,
+      };
+    }
+
+    if (layoutUid) {
+      await this.assertEnabledDesktopRouteUiLayoutUid(layoutUid, actionName, 'values.layoutUid', options.transaction);
+      if (parentRoute) {
+        await this.assertDesktopRouteBelongsToUiLayout(
+          actionName,
+          parentRoute,
+          layoutUid,
+          'values.parentMenuRouteId',
+          options.transaction,
+        );
+      }
+      return {
+        portalUids: [],
+        layoutUids: [layoutUid],
+        layoutType: await this.getDesktopRouteUiLayoutTypeByUid(layoutUid, options.transaction),
+      };
+    }
+
+    if (parentRoute) {
+      const inheritedScope = await this.readDesktopRouteScope(parentRoute, options.transaction);
+      if (inheritedScope.portalUids.length > 1) {
+        throwBadRequest(
+          `flowSurfaces ${actionName} parent route belongs to multiple portals; pass values.portalUid explicitly`,
+          {
+            ruleId: 'navigation-route-scope-ambiguous',
+            path: 'values.parentMenuRouteId',
+            details: {
+              routeId: this.readRouteField(parentRoute, 'id'),
+              portalUids: inheritedScope.portalUids,
+            },
+          },
+        );
+      }
+      if (inheritedScope.portalUids.length === 1) {
+        const portal = await this.navigationTargets.resolvePortal(inheritedScope.portalUids[0], {
+          actionName,
+          path: 'values.parentMenuRouteId',
+          currentRoles: options.currentRoles,
+          transaction: options.transaction,
+        });
+        return {
+          ...inheritedScope,
+          selectedPortal: portal,
+          layoutType: portal.layoutType,
+        };
+      }
+    }
+
+    const layoutUids = await this.resolveInheritedDesktopRouteUiLayoutUids(parentRoute, options.transaction);
+    return {
+      portalUids: [],
+      layoutUids,
+      layoutType:
+        layoutUids.length === 1
+          ? await this.getDesktopRouteUiLayoutTypeByUid(layoutUids[0], options.transaction)
+          : undefined,
+    };
+  }
+
+  private async resolveExistingDesktopRouteScope(
+    values: Record<string, any>,
+    route: any,
+    actionName: string,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ): Promise<FlowSurfaceDesktopRouteScope> {
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(values.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(values.portalUid);
+    this.assertNavigationTargetIsExclusive(actionName, layoutUid, portalUid, {
+      layout: 'values.layoutUid',
+      portal: 'values.portalUid',
+    });
+    const routeScope = await this.readDesktopRouteScope(route, options.transaction);
+
+    if (portalUid) {
+      const portal = await this.navigationTargets.resolvePortal(portalUid, {
+        actionName,
+        path: 'values.portalUid',
+        currentRoles: options.currentRoles,
+        transaction: options.transaction,
+      });
+      await this.navigationTargets.assertRouteBelongsToPortal(
+        actionName,
+        this.readRouteField(route, 'id'),
+        portal.uid,
+        'values.menuRouteId',
+        options.transaction,
+      );
+      return {
+        ...routeScope,
+        selectedPortal: portal,
+        layoutType: portal.layoutType,
+      };
+    }
+
+    if (layoutUid) {
+      await this.assertEnabledDesktopRouteUiLayoutUid(layoutUid, actionName, 'values.layoutUid', options.transaction);
+      await this.assertDesktopRouteBelongsToUiLayout(
+        actionName,
+        route,
+        layoutUid,
+        'values.menuRouteId',
+        options.transaction,
+      );
+      return {
+        ...routeScope,
+        layoutType: await this.getDesktopRouteUiLayoutTypeByUid(layoutUid, options.transaction),
+      };
+    }
+
+    if (routeScope.portalUids.length > 1) {
+      throwBadRequest(
+        `flowSurfaces ${actionName} menu route belongs to multiple portals; pass values.portalUid explicitly`,
+        {
+          ruleId: 'navigation-route-scope-ambiguous',
+          path: 'values.menuRouteId',
+          details: {
+            routeId: this.readRouteField(route, 'id'),
+            portalUids: routeScope.portalUids,
+          },
+        },
+      );
+    }
+    if (routeScope.portalUids.length === 1) {
+      const portal = await this.navigationTargets.resolvePortal(routeScope.portalUids[0], {
+        actionName,
+        path: 'values.menuRouteId',
+        currentRoles: options.currentRoles,
+        transaction: options.transaction,
+      });
+      return {
+        ...routeScope,
+        selectedPortal: portal,
+        layoutType: portal.layoutType,
+      };
+    }
+
+    const layoutUids = routeScope.layoutUids.length
+      ? routeScope.layoutUids
+      : await this.ensureDesktopRouteUiLayouts(route, options.transaction);
+    return {
+      portalUids: [],
+      layoutUids,
+      layoutType:
+        layoutUids.length === 1
+          ? await this.getDesktopRouteUiLayoutTypeByUid(layoutUids[0], options.transaction)
+          : undefined,
+    };
+  }
+
+  private async attachDesktopRouteScopeToRouteAndChildren(
+    routeId: unknown,
+    scope: FlowSurfaceDesktopRouteScope,
+    transaction?: any,
+  ) {
+    if (scope.layoutUids.length) {
+      await this.attachDesktopRouteUiLayoutsToRouteAndChildren(routeId, scope.layoutUids, transaction);
+    }
+    if (scope.portalUids.length) {
+      await this.navigationTargets.attachRouteTreeToPortals(routeId, scope.portalUids, {
+        portalOnly: scope.layoutUids.length === 0,
+        transaction,
+      });
+    }
+  }
+
+  private async assertEnabledDesktopRouteUiLayoutUid(
+    layoutUid: string,
+    actionName: string,
+    path: string,
+    transaction?: any,
+  ) {
+    if (!this.hasDesktopRouteUiLayoutsRelation()) {
+      throwBadRequest(`flowSurfaces ${actionName} ${path} requires plugin-ui-layout desktop route relation support`, {
+        ruleId: 'navigation-layout-unsupported',
+        path,
+        details: {
+          layoutUid,
+        },
+      });
+    }
+
+    const uiLayout = await this.db.getRepository('uiLayouts').findOne({
+      filter: {
+        uid: layoutUid,
+        enabled: true,
+      },
+      transaction,
+    });
+    if (!uiLayout) {
+      throwBadRequest(`flowSurfaces ${actionName} ${path} must reference an enabled ui layout`, {
+        ruleId: 'navigation-layout-not-found',
+        path,
+        details: {
+          layoutUid,
+        },
+      });
+    }
+  }
+
+  private async assertDesktopRouteBelongsToUiLayout(
+    actionName: string,
+    route: any,
+    layoutUid: string | undefined,
+    path: string,
+    transaction?: any,
+  ) {
+    const normalizedLayoutUid = this.normalizeExplicitDesktopRouteLayoutUid(layoutUid);
+    if (!normalizedLayoutUid || !route) {
+      return;
+    }
+    const routeId = this.readRouteField(route, 'id');
+    const routeLayoutUids = await this.readDesktopRouteUiLayoutUids(routeId, transaction);
+    if (routeLayoutUids.includes(normalizedLayoutUid)) {
+      return;
+    }
+    throwBadRequest(`flowSurfaces ${actionName} ${path} does not belong to ui layout '${normalizedLayoutUid}'`, {
+      ruleId: 'navigation-route-layout-mismatch',
+      path,
+      details: {
+        routeId,
+        layoutUid: normalizedLayoutUid,
+        routeLayoutUids,
+      },
+    });
+  }
+
+  private async setDesktopRouteUiLayouts(routeId: unknown, uiLayoutUids: string[], transaction?: any) {
+    const relationRouteId = this.normalizeDesktopRouteRelationId(routeId);
+    if (_.isUndefined(relationRouteId) || !uiLayoutUids.length || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return;
+    }
+
+    await this.db.getRepository<BelongsToManyRepository>('desktopRoutes.uiLayouts', relationRouteId).set({
+      tk: uiLayoutUids,
+      transaction,
+    });
+  }
+
+  private async attachDesktopRouteUiLayoutsToRouteAndChildren(
+    routeId: unknown,
+    uiLayoutUids: string[],
+    transaction?: any,
+  ) {
+    if (_.isNil(routeId) || !uiLayoutUids.length || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return;
+    }
+
+    await this.setDesktopRouteUiLayouts(routeId, uiLayoutUids, transaction);
+    const children = await this.db.getRepository('desktopRoutes').find({
+      fields: ['id'],
+      filter: {
+        parentId: routeId,
+      },
+      transaction,
+    });
+
+    for (const child of children) {
+      await this.attachDesktopRouteUiLayoutsToRouteAndChildren(
+        this.readRouteField(child, 'id'),
+        uiLayoutUids,
+        transaction,
+      );
+    }
+  }
+
+  private async ensureDesktopRouteUiLayouts(route: any, transaction?: any): Promise<string[]> {
+    const routeId = this.readRouteField(route, 'id');
+    if (_.isNil(routeId) || !this.hasDesktopRouteUiLayoutsRelation()) {
+      return [];
+    }
+
+    const existingLayoutUids = await this.readDesktopRouteUiLayoutUids(routeId, transaction);
+    if (existingLayoutUids.length) {
+      return existingLayoutUids;
+    }
+
+    const parentRouteId = this.readRouteField(route, 'parentId');
+    const parentRoute = _.isNil(parentRouteId) ? null : await this.findMenuRouteById(parentRouteId, transaction);
+    const inheritedLayoutUids = await this.resolveInheritedDesktopRouteUiLayoutUids(parentRoute, transaction);
+    await this.setDesktopRouteUiLayouts(routeId, inheritedLayoutUids, transaction);
+    return inheritedLayoutUids;
+  }
+
   private isValidMenuIconName(value: any) {
     const normalized = String(value || '').trim();
     return !!normalized && ANT_DESIGN_ICON_NAMES.has(normalized);
@@ -1719,11 +2284,21 @@ export class FlowSurfacesService {
     }
   }
 
-  private async createFlowMenuGroup(values: Record<string, any>, transaction?: any) {
-    const parentRoute = await this.assertMenuParentIsGroup(values.parentMenuRouteId, transaction);
+  private async createFlowMenuGroup(
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
+    const parentRoute = await this.assertMenuParentIsGroup(values.parentMenuRouteId, options.transaction);
     const parentId = this.readRouteField(parentRoute, 'id') ?? null;
+    const routeScope = await this.resolveRequestedDesktopRouteScope(values, parentRoute, 'createMenu', options);
     const title = String(values.title || '').trim();
-    const existingGroups = await this.findMenuGroupRoutesByParentIdAndTitle(parentId, title, transaction);
+    const existingGroups = await this.findMenuGroupRoutesByParentIdAndTitle(
+      parentId,
+      title,
+      options.transaction,
+      routeScope.layoutUids,
+      routeScope.selectedPortal?.uid,
+    );
     if (existingGroups.length === 1) {
       return this.buildMenuResult(existingGroups[0]);
     }
@@ -1750,7 +2325,7 @@ export class FlowSurfacesService {
     this.assertVisibleNavigationIcon('createMenu', 'values', values);
     const schemaUid = values.schemaUid || uid();
     const desktopRoutes = this.db.getRepository('desktopRoutes');
-    await desktopRoutes.create({
+    const route = await desktopRoutes.create({
       values: {
         type: 'group',
         sort: this.allocateRouteSortValue(),
@@ -1761,17 +2336,22 @@ export class FlowSurfacesService {
         hideInMenu: !!values.hideInMenu,
         parentId,
       },
-      transaction,
+      transaction: options.transaction,
     });
-    const route = await desktopRoutes.findOne({
-      filter: { schemaUid },
-      transaction,
-    });
+    await this.attachDesktopRouteScopeToRouteAndChildren(
+      this.readRouteField(route, 'id'),
+      routeScope,
+      options.transaction,
+    );
     return this.buildMenuResult(route);
   }
 
-  private async createFlowMenuItem(values: Record<string, any>, transaction?: any) {
-    const parentRoute = await this.assertMenuParentIsGroup(values.parentMenuRouteId, transaction);
+  private async createFlowMenuItem(
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
+    const parentRoute = await this.assertMenuParentIsGroup(values.parentMenuRouteId, options.transaction);
+    const routeScope = await this.resolveRequestedDesktopRouteScope(values, parentRoute, 'createMenu', options);
     this.assertVisibleNavigationIcon('createMenu', 'values', values);
     const pageSchemaUid = values.pageSchemaUid || uid();
     const menuSchemaUid = uid();
@@ -1782,7 +2362,7 @@ export class FlowSurfacesService {
     const tabTitle = values.tabTitle || 'Untitled';
     const desktopRoutes = this.db.getRepository('desktopRoutes');
 
-    await desktopRoutes.create({
+    const createdRoute = await desktopRoutes.create({
       values: {
         type: 'flowPage',
         sort: this.allocateRouteSortValue(),
@@ -1815,17 +2395,22 @@ export class FlowSurfacesService {
           },
         ],
       },
-      transaction,
+      transaction: options.transaction,
     });
+    await this.attachDesktopRouteScopeToRouteAndChildren(
+      this.readRouteField(createdRoute, 'id'),
+      routeScope,
+      options.transaction,
+    );
 
     const route = await desktopRoutes.findOne({
       filter: { schemaUid: pageSchemaUid },
       appends: ['children'],
-      transaction,
+      transaction: options.transaction,
     });
     const tabRoute = _.sortBy(_.castArray(route?.get?.('children') || []), 'sort')[0];
 
-    await this.ensureFlowRoutePageSchemaShell(pageSchemaUid, transaction);
+    await this.ensureFlowRoutePageSchemaShell(pageSchemaUid, options.transaction);
     const pageTree = buildPersistedRootPageModel({
       pageUid,
       pageTitle: title,
@@ -1841,7 +2426,7 @@ export class FlowSurfacesService {
         subType: 'object',
         ...pageTree,
       },
-      { transaction },
+      { transaction: options.transaction },
     );
 
     return this.buildMenuResult(route, {
@@ -1855,7 +2440,16 @@ export class FlowSurfacesService {
   }
 
   private sanitizePublicCreateMenuValues(values: Record<string, any>) {
-    return _.pick(values, ['title', 'type', 'icon', 'tooltip', 'hideInMenu', 'parentMenuRouteId']);
+    return _.pick(values, [
+      'title',
+      'type',
+      'layoutUid',
+      'portalUid',
+      'icon',
+      'tooltip',
+      'hideInMenu',
+      'parentMenuRouteId',
+    ]);
   }
 
   private async loadRouteBackedPageStructure(route: any, transaction?: any) {
@@ -2369,11 +2963,14 @@ export class FlowSurfacesService {
       (associationField ? getFieldTarget(associationField) : undefined) ||
       parsed.collectionName ||
       input.collectionName;
-    const associationName = parsed.associationPathName
+    const fallbackAssociationName = parsed.associationPathName
       ? `${parsed.collectionName}.${parsed.associationPathName}`
-      : associationField
-        ? resolveAssociationNameFromField(associationField, input.collection)
-        : undefined;
+      : undefined;
+    const associationName = associationField
+      ? parsed.associationPathName?.includes('.')
+        ? fallbackAssociationName
+        : resolveAssociationNameFromField(associationField, input.collection)
+      : undefined;
 
     return {
       associationField,
@@ -2384,7 +2981,7 @@ export class FlowSurfacesService {
         parsed.dataSourceKey ||
         input.dataSourceKey,
       collectionName: targetCollectionName,
-      associationName,
+      associationName: associationName || fallbackAssociationName,
     };
   }
 
@@ -2850,6 +3447,13 @@ export class FlowSurfacesService {
   ) {
     if (!popupProfile?.currentCollection) {
       return popupProfile?.filterByTk;
+    }
+    if (
+      popupProfile.popupKind === 'recordPopup' &&
+      popupProfile.popupHostUse &&
+      POPUP_HOST_DEFAULT_RECORD_CONTEXT_ACTION_USES.has(popupProfile.popupHostUse)
+    ) {
+      return '{{ctx.view.inputArgs.filterByTk}}';
     }
     if (popupProfile.popupKind !== 'associationPopup') {
       return popupProfile.filterByTk;
@@ -3342,15 +3946,23 @@ export class FlowSurfacesService {
       if (!sameCurrentCollection || !hasConfiguredFlowContextValue(normalized.filterByTk)) {
         return false;
       }
+      const expectedFilterByTk = this.resolvePopupCurrentRecordResourceFilterByTk(input.popupProfile, {
+        usePopupInputArgsWhenSourceIdInferred: true,
+      });
+      const matchesCurrentRecordFilterByTk = this.isPopupCurrentRecordFilterByTkMatch(
+        input.popupProfile,
+        normalized.filterByTk,
+        expectedFilterByTk,
+      );
       if (input.popupProfile.hasAssociationContext) {
         return (
-          this.isSameConfiguredFlowContextValue(normalized.filterByTk, input.popupProfile.filterByTk) &&
+          matchesCurrentRecordFilterByTk &&
           normalized.associationName === input.popupProfile.associationName &&
           this.isSameConfiguredFlowContextValue(normalized.sourceId, input.popupProfile.sourceId)
         );
       }
       return (
-        this.isSameConfiguredFlowContextValue(normalized.filterByTk, input.popupProfile.filterByTk) &&
+        matchesCurrentRecordFilterByTk &&
         !hasConfiguredFlowContextValue(normalized.associationName) &&
         !hasConfiguredFlowContextValue(normalized.sourceId)
       );
@@ -3421,6 +4033,20 @@ export class FlowSurfacesService {
       return false;
     }
     return _.isEqual(this.normalizeFlowContextTemplateValue(left), this.normalizeFlowContextTemplateValue(right));
+  }
+
+  private isPopupCurrentRecordFilterByTkMatch(
+    popupProfile: FlowSurfacePopupBlockProfile,
+    filterByTk: any,
+    expectedFilterByTk: any,
+  ) {
+    if (this.isSameConfiguredFlowContextValue(filterByTk, expectedFilterByTk)) {
+      return true;
+    }
+    return (
+      popupProfile.popupKind === 'associationPopup' &&
+      this.isSameConfiguredFlowContextValue(filterByTk, popupProfile.filterByTk)
+    );
   }
 
   private isPopupAssociatedRecordsSourceIdMatch(
@@ -3805,6 +4431,34 @@ export class FlowSurfacesService {
     return capability;
   }
 
+  private async getLiveFieldValueCapability(
+    writeTarget: FlowSurfaceWriteTarget,
+    resolvedTarget: FlowSurfaceResolvedReactionTarget,
+    node: any,
+    options: { transaction?: any } = {},
+  ): Promise<FlowSurfaceFieldValueCapability> {
+    const context = await this.context(
+      {
+        target: writeTarget,
+      },
+      options,
+    );
+    const { capabilities } = buildReactionMetaCapabilities({
+      resolvedTarget: {
+        ...resolvedTarget,
+        node,
+      },
+      context,
+    });
+    const capability = capabilities.find((item): item is FlowSurfaceFieldValueCapability => item.kind === 'fieldValue');
+    if (!capability) {
+      throwBadRequest(
+        `flowSurfaces reaction target '${resolvedTarget.use || resolvedTarget.target.uid}' does not support fieldValue`,
+      );
+    }
+    return capability;
+  }
+
   async getReactionMeta(
     values: FlowSurfaceGetReactionMetaValues,
     options: { transaction?: any } = {},
@@ -3858,6 +4512,8 @@ export class FlowSurfacesService {
       },
       rules: Array.isArray(values?.rules) ? values.rules : [],
     });
+    const liveCapability = await this.getLiveFieldValueCapability(writeTarget, resolvedTarget, node, options);
+    validateFieldValueRulesAgainstCapability(result.normalizedRules, liveCapability);
 
     await this.persistReactionSlot(storageNode, capability.resolvedSlot, result.canonicalRules, options);
 
@@ -4112,6 +4768,47 @@ export class FlowSurfacesService {
     return this.buildSurfaceReadPayload(target, resolved, publicNode, options);
   }
 
+  async exportBlueprint(input: Record<string, unknown>, options: FlowSurfaceReadOptions = {}) {
+    const request = this.normalizeExportBlueprintRequest(input);
+    const resolved = await this.locator.resolve(request.target, options);
+    if (resolved.kind !== 'page' || !resolved.pageRoute) {
+      throwBadRequest(FLOW_SURFACE_EXPORT_BLUEPRINT_ROOT_ONLY_MESSAGE);
+    }
+
+    const pageSchemaUid = this.resolveExportBlueprintPageSchemaUid(request.target, resolved);
+    await this.assertExportBlueprintRootTarget(request.target, resolved, pageSchemaUid, options.transaction);
+    const rawNode = await this.decorateTemplateReadbackTree(
+      this.normalizePopupTreeShape(
+        await this.loadResolvedNode(resolved, options.transaction, {
+          persistCalendarPopupHosts: false,
+        }),
+      ),
+      options.transaction,
+    );
+    if (!rawNode?.uid) {
+      throwBadRequest(`flowSurfaces exportBlueprint target '${pageSchemaUid}' could not resolve a readable page tree`);
+    }
+
+    const pageRoute = resolved.pageRoute
+      ? ((await this.routeSync.hydrateRoute(resolved.pageRoute, options.transaction)) as Record<string, unknown>)
+      : undefined;
+    const result = exportFlowSurfaceBlueprintDocument({
+      page: rawNode,
+      pageRoute,
+      target: {
+        pageSchemaUid,
+      },
+      unsupportedPolicy: request.unsupportedPolicy,
+    });
+
+    return {
+      ...result,
+      document: prepareFlowSurfaceApplyBlueprintDocument(
+        result.document as Parameters<typeof prepareFlowSurfaceApplyBlueprintDocument>[0],
+      ),
+    };
+  }
+
   private getDeclaredKeyPersistenceDeps() {
     return {
       findModelById: (uid: string, findOptions?: { transaction?: any; includeAsyncNode?: boolean }) =>
@@ -4339,7 +5036,15 @@ export class FlowSurfacesService {
       return document;
     }
 
-    const matchedRoutes = await this.findMenuGroupRoutesByParentIdAndTitle(null, groupTitle, transaction);
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(document.navigation.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(document.navigation.portalUid);
+    const matchedRoutes = await this.findMenuGroupRoutesByParentIdAndTitle(
+      null,
+      groupTitle,
+      transaction,
+      layoutUid || (await this.resolveDefaultDesktopRouteUiLayoutUids(transaction)),
+      portalUid,
+    );
     if (!matchedRoutes.length) {
       return document;
     }
@@ -4367,6 +5072,107 @@ export class FlowSurfacesService {
     };
   }
 
+  private async normalizeApplyBlueprintCreateMobileNavigation(
+    document: FlowSurfaceApplyBlueprintDocument,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ): Promise<FlowSurfaceApplyBlueprintDocument> {
+    if (document.mode !== 'create') {
+      return document;
+    }
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(document.navigation?.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(document.navigation?.portalUid);
+    const layoutType = portalUid
+      ? (
+          await this.navigationTargets.resolvePortal(portalUid, {
+            actionName: 'applyBlueprint',
+            path: 'values.navigation.portalUid',
+            currentRoles: options.currentRoles,
+            transaction: options.transaction,
+          })
+        ).layoutType
+      : await this.getDesktopRouteUiLayoutTypeByUid(layoutUid || '', options.transaction);
+    if (layoutType !== MOBILE_UI_LAYOUT_TYPE) {
+      return document;
+    }
+
+    return {
+      ...document,
+      navigation: buildDefinedPayload({
+        ...document.navigation,
+        layoutUid,
+        portalUid,
+        group: undefined,
+      }),
+    };
+  }
+
+  private async assertApplyBlueprintCreateNavigationTarget(
+    document: FlowSurfaceApplyBlueprintDocument,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
+    if (document.mode !== 'create') {
+      return;
+    }
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(document.navigation?.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(document.navigation?.portalUid);
+    this.assertNavigationTargetIsExclusive('applyBlueprint', layoutUid, portalUid, {
+      layout: 'values.navigation.layoutUid',
+      portal: 'values.navigation.portalUid',
+    });
+    if (!layoutUid && !portalUid) {
+      return;
+    }
+
+    if (portalUid) {
+      const portal = await this.navigationTargets.resolvePortal(portalUid, {
+        actionName: 'applyBlueprint',
+        path: 'values.navigation.portalUid',
+        currentRoles: options.currentRoles,
+        transaction: options.transaction,
+      });
+      if (portal.layoutType === MOBILE_UI_LAYOUT_TYPE) {
+        return;
+      }
+      const groupRouteId = document.navigation?.group?.routeId;
+      if (_.isNil(groupRouteId) || groupRouteId === '') {
+        return;
+      }
+      const groupRoute = await this.assertMenuParentIsGroup(groupRouteId, options.transaction);
+      await this.navigationTargets.assertRouteBelongsToPortal(
+        'applyBlueprint',
+        this.readRouteField(groupRoute, 'id'),
+        portal.uid,
+        'values.navigation.group.routeId',
+        options.transaction,
+      );
+      return;
+    }
+
+    await this.assertEnabledDesktopRouteUiLayoutUid(
+      layoutUid,
+      'applyBlueprint',
+      'values.navigation.layoutUid',
+      options.transaction,
+    );
+
+    if (await this.isMobileDesktopRouteUiLayoutUid(layoutUid, options.transaction)) {
+      return;
+    }
+
+    const groupRouteId = document.navigation?.group?.routeId;
+    if (_.isNil(groupRouteId) || groupRouteId === '') {
+      return;
+    }
+    const groupRoute = await this.assertMenuParentIsGroup(groupRouteId, options.transaction);
+    await this.assertDesktopRouteBelongsToUiLayout(
+      'applyBlueprint',
+      groupRoute,
+      layoutUid,
+      'values.navigation.group.routeId',
+      options.transaction,
+    );
+  }
+
   private async resolveApplyBlueprintCreatePageIdentity(
     document: FlowSurfaceApplyBlueprintDocument,
     transaction?: any,
@@ -4376,25 +5182,69 @@ export class FlowSurfacesService {
     }
 
     const groupRouteId = document.navigation?.group?.routeId;
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(document.navigation?.layoutUid);
+    let portalUid = this.navigationTargets.normalizePortalUid(document.navigation?.portalUid);
     const pageTitle = String(document.page?.title || document.navigation?.item?.title || '').trim();
-    if (_.isNil(groupRouteId) || groupRouteId === '' || !pageTitle) {
+    const hasGroupRouteId = !_.isNil(groupRouteId) && groupRouteId !== '';
+    if (!pageTitle || (!hasGroupRouteId && !layoutUid && !portalUid)) {
       return document;
     }
+    const groupRoute = hasGroupRouteId ? await this.findMenuRouteById(groupRouteId, transaction) : null;
+    if (!portalUid && groupRoute) {
+      const groupPortalUids = await this.navigationTargets.readRoutePortalUids(
+        this.readRouteField(groupRoute, 'id'),
+        transaction,
+      );
+      if (groupPortalUids.length > 1) {
+        throwBadRequest(
+          `flowSurfaces applyBlueprint navigation.group.routeId '${groupRouteId}' belongs to multiple portals; pass navigation.portalUid explicitly`,
+          {
+            ruleId: 'navigation-route-scope-ambiguous',
+            path: 'values.navigation.group.routeId',
+            details: {
+              routeId: groupRouteId,
+              portalUids: groupPortalUids,
+            },
+          },
+        );
+      }
+      portalUid = groupPortalUids[0];
+    }
+    const layoutUidFilter = portalUid
+      ? undefined
+      : layoutUid ||
+        (groupRoute ? await this.resolveInheritedDesktopRouteUiLayoutUids(groupRoute, transaction) : undefined);
 
-    const matchedPages = await this.findFlowPageRoutesByParentIdAndTitle(groupRouteId, pageTitle, transaction);
+    const matchedPages = await this.findFlowPageRoutesByParentIdAndTitle(
+      hasGroupRouteId ? groupRouteId : null,
+      pageTitle,
+      transaction,
+      layoutUidFilter,
+      portalUid,
+    );
     if (!matchedPages.length) {
       return document;
     }
     if (matchedPages.length > 1) {
+      const locationLabel = hasGroupRouteId
+        ? `under navigation.group.routeId '${groupRouteId}'`
+        : portalUid
+          ? `at the root of portal '${portalUid}'`
+          : `at the root of ui layout '${layoutUid}'`;
       throwBadRequest(
-        `flowSurfaces applyBlueprint navigation.group.routeId '${groupRouteId}' already has ${matchedPages.length} flow pages titled '${pageTitle}'; pass target.pageSchemaUid explicitly before applyBlueprint`,
+        `flowSurfaces applyBlueprint ${locationLabel} already has ${matchedPages.length} flow pages titled '${pageTitle}'; pass target.pageSchemaUid explicitly before applyBlueprint`,
       );
     }
 
     const pageSchemaUid = String(this.readRouteField(matchedPages[0], 'schemaUid') || '').trim();
     if (!pageSchemaUid) {
+      const locationLabel = hasGroupRouteId
+        ? `under navigation.group.routeId '${groupRouteId}'`
+        : portalUid
+          ? `at the root of portal '${portalUid}'`
+          : `at the root of ui layout '${layoutUid}'`;
       throwBadRequest(
-        `flowSurfaces applyBlueprint existing flow page '${pageTitle}' under navigation.group.routeId '${groupRouteId}' is missing schemaUid; pass target.pageSchemaUid explicitly before applyBlueprint`,
+        `flowSurfaces applyBlueprint existing flow page '${pageTitle}' ${locationLabel} is missing schemaUid; pass target.pageSchemaUid explicitly before applyBlueprint`,
       );
     }
 
@@ -4410,16 +5260,21 @@ export class FlowSurfacesService {
 
   private async prepareApplyBlueprintRequest(
     values: Record<string, any>,
-    transaction?: any,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
     createdKanbanSortFields?: FlowSurfaceApplyBlueprintKanbanCreatedSortField[],
   ): Promise<FlowSurfaceApplyBlueprintProgram> {
     const initialDocument = prepareFlowSurfaceApplyBlueprintDocument(values);
-    const groupResolvedDocument = await this.resolveApplyBlueprintCreateNavigationGroup(initialDocument, transaction);
-    const document = await this.resolveApplyBlueprintCreatePageIdentity(groupResolvedDocument, transaction);
-    await this.prepareApplyBlueprintKanbanBlocks(document, transaction, createdKanbanSortFields);
+    await this.assertApplyBlueprintCreateNavigationTarget(initialDocument, options);
+    const mobileNormalizedDocument = await this.normalizeApplyBlueprintCreateMobileNavigation(initialDocument, options);
+    const groupResolvedDocument = await this.resolveApplyBlueprintCreateNavigationGroup(
+      mobileNormalizedDocument,
+      options.transaction,
+    );
+    const document = await this.resolveApplyBlueprintCreatePageIdentity(groupResolvedDocument, options.transaction);
+    await this.prepareApplyBlueprintKanbanBlocks(document, options.transaction, createdKanbanSortFields);
     const replaceTarget =
       document.mode === 'replace' && document.target
-        ? await this.resolveApplyBlueprintReplaceTargetInfo(document.target.pageSchemaUid, transaction)
+        ? await this.resolveApplyBlueprintReplaceTargetInfo(document.target.pageSchemaUid, options.transaction)
         : undefined;
     if (
       document.mode === 'replace' &&
@@ -5209,10 +6064,39 @@ export class FlowSurfacesService {
     options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles; enabledPackages?: ReadonlySet<string> } = {},
   ) {
     const enabledPackages = await this.resolveEnabledPluginPackages(options);
+    const layoutUid = this.normalizeExplicitDesktopRouteLayoutUid(values?.navigation?.layoutUid);
+    const portalUid = this.navigationTargets.normalizePortalUid(values?.navigation?.portalUid);
+    this.assertNavigationTargetIsExclusive('applyBlueprint', layoutUid, portalUid, {
+      layout: 'values.navigation.layoutUid',
+      portal: 'values.navigation.portalUid',
+    });
+    const resolvedPortal = portalUid
+      ? await this.navigationTargets.resolvePortal(portalUid, {
+          actionName: 'applyBlueprint',
+          path: 'values.navigation.portalUid',
+          currentRoles: options.currentRoles,
+          transaction: options.transaction,
+        })
+      : undefined;
     await assertFlowSurfaceAuthoringPayload('applyBlueprint', values, {
       transaction: options.transaction,
       enabledPackages,
-      findMenuGroupRoutesByTitle: (title, transaction) => this.findMenuGroupRoutesByTitle(title, transaction),
+      findMenuGroupRoutesByTitle: (title, transaction, targetLayoutUid, targetPortalUid) =>
+        this.findMenuGroupRoutesByTitle(title, transaction, targetLayoutUid, targetPortalUid),
+      getUiLayoutTypeByUid: (layoutUid, transaction) => this.getDesktopRouteUiLayoutTypeByUid(layoutUid, transaction),
+      getPortalLayoutTypeByUid: async (targetPortalUid, transaction) => {
+        if (resolvedPortal?.uid === targetPortalUid) {
+          return resolvedPortal.layoutType;
+        }
+        return (
+          await this.navigationTargets.resolvePortal(targetPortalUid, {
+            actionName: 'applyBlueprint',
+            path: 'values.navigation.portalUid',
+            currentRoles: options.currentRoles,
+            transaction,
+          })
+        ).layoutType;
+      },
       getCollection: (dataSourceKey, collectionName) =>
         this.getCollection(dataSourceKey || 'main', collectionName || ''),
     });
@@ -5239,7 +6123,7 @@ export class FlowSurfacesService {
     if (options.skipAuthoringValidation !== true) {
       await this.assertApplyBlueprintAuthoringPayload(values, options);
     }
-    const prepared = await this.prepareApplyBlueprintRequest(values, options.transaction, createdKanbanSortFields);
+    const prepared = await this.prepareApplyBlueprintRequest(values, options, createdKanbanSortFields);
     const popupTemplateAliasSession = this.createPopupTemplateAliasSession();
     const popupTemplateTreeCache: FlowSurfacePopupTemplateTreeCache = new Map();
     this.validateApplyBlueprintPopupTemplateAliases(prepared.document, popupTemplateAliasSession);
@@ -6055,6 +6939,10 @@ export class FlowSurfacesService {
         );
       }
       const popupProfile = await this.resolvePopupBlockProfile(node.uid, null, node, transaction).catch(() => null);
+      const sourceId =
+        String(openView.sourceId || '').trim() ||
+        (popupProfile?.sourceIdInferred ? '' : String(popupProfile?.sourceId || '').trim()) ||
+        undefined;
       const popupSourceNode = popupTargetUid
         ? await this.repository
             .findModelById(popupTargetUid, {
@@ -6081,7 +6969,7 @@ export class FlowSurfacesService {
           undefined,
         filterByTk:
           String(openView.filterByTk || '').trim() || String(popupProfile?.filterByTk || '').trim() || undefined,
-        sourceId: String(openView.sourceId || '').trim() || String(popupProfile?.sourceId || '').trim() || undefined,
+        sourceId,
         openViewStep,
       };
     }
@@ -6170,13 +7058,20 @@ export class FlowSurfacesService {
       dataSourceKey?: string;
       collectionName?: string;
       associationName?: string;
+      filterByTk?: string;
       sourceId?: string;
     },
   ) {
-    if (!this.isCollectionBlockUse(blockNode?.use) || !context.associationName || !context.sourceId) {
+    if (!this.isCollectionBlockUse(blockNode?.use)) {
       return false;
     }
     const init = _.get(blockNode, ['stepParams', 'resourceSettings', 'init']) || {};
+    if (this.resolveDetachedPopupTemplateBlockCurrentRecordFilterByTk(init, context)) {
+      return true;
+    }
+    if (!context.associationName || !context.sourceId) {
+      return false;
+    }
     const popupDataSourceKey = context.dataSourceKey || 'main';
     const blockDataSourceKey = init.dataSourceKey || 'main';
     if (
@@ -6202,12 +7097,47 @@ export class FlowSurfacesService {
     );
   }
 
+  private resolveDetachedPopupTemplateBlockCurrentRecordFilterByTk(
+    init: Record<string, any>,
+    context: {
+      dataSourceKey?: string;
+      collectionName?: string;
+      filterByTk?: string;
+    },
+  ) {
+    if (!hasConfiguredFlowContextValue(init.filterByTk)) {
+      return undefined;
+    }
+    if (this.isSameConfiguredFlowContextValue(init.filterByTk, '{{ctx.view.inputArgs.filterByTk}}')) {
+      return undefined;
+    }
+    const popupDataSourceKey = context.dataSourceKey || 'main';
+    const blockDataSourceKey = init.dataSourceKey || 'main';
+    if (
+      !context.collectionName ||
+      blockDataSourceKey !== popupDataSourceKey ||
+      init.collectionName !== context.collectionName
+    ) {
+      return undefined;
+    }
+    if (context.filterByTk && this.isSameConfiguredFlowContextValue(init.filterByTk, context.filterByTk)) {
+      return '{{ctx.view.inputArgs.filterByTk}}';
+    }
+    const collection = this.getCollection(popupDataSourceKey, context.collectionName);
+    const filterTargetKey = this.getCollectionFilterTargetKey(collection);
+    if (this.isSameConfiguredFlowContextValue(init.filterByTk, `{{ctx.record.${filterTargetKey}}}`)) {
+      return '{{ctx.view.inputArgs.filterByTk}}';
+    }
+    return undefined;
+  }
+
   private collectDetachedPopupTemplateBlockResourceContextPatches(
     node: any,
     context: {
       dataSourceKey?: string;
       collectionName?: string;
       associationName?: string;
+      filterByTk?: string;
       sourceId?: string;
     },
     patches: Array<{ uid: string; stepParams: Record<string, any> }> = [],
@@ -6218,6 +7148,7 @@ export class FlowSurfacesService {
     if (node.uid && this.shouldHydrateDetachedPopupTemplateBlockResourceContext(node, context)) {
       const nextStepParams = _.cloneDeep(node.stepParams || {});
       const currentInit = _.get(nextStepParams, ['resourceSettings', 'init']) || {};
+      const filterByTk = this.resolveDetachedPopupTemplateBlockCurrentRecordFilterByTk(currentInit, context);
       _.set(
         nextStepParams,
         ['resourceSettings', 'init'],
@@ -6225,8 +7156,13 @@ export class FlowSurfacesService {
           ...currentInit,
           dataSourceKey: context.dataSourceKey || currentInit.dataSourceKey || 'main',
           collectionName: context.collectionName || currentInit.collectionName,
-          associationName: context.associationName,
-          sourceId: context.sourceId,
+          ...(context.associationName && context.sourceId
+            ? {
+                associationName: context.associationName,
+                sourceId: context.sourceId,
+              }
+            : {}),
+          ...(filterByTk ? { filterByTk } : {}),
         }),
       );
       patches.push({
@@ -6248,6 +7184,7 @@ export class FlowSurfacesService {
       dataSourceKey?: string;
       collectionName?: string;
       associationName?: string;
+      filterByTk?: string;
       sourceId?: string;
     },
     transaction?: any,
@@ -7706,26 +8643,86 @@ export class FlowSurfacesService {
     throwBadRequest(`flowSurfaces configure does not support configureOptions on '${current?.use || resolved.uid}'`);
   }
 
-  async createMenu(values: Record<string, any>, options: { transaction?: any } = {}) {
+  async listNavigationTargets(
+    _values: Record<string, any> = {},
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
+    return this.navigationTargets.listNavigationTargets(options.currentRoles, options.transaction);
+  }
+
+  async createMenu(
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
     const publicValues = this.sanitizePublicCreateMenuValues(values || {});
     const type = publicValues.type === 'group' ? 'group' : 'item';
     if (!publicValues.title) {
       throwBadRequest('flowSurfaces createMenu requires title');
     }
     if (type === 'group') {
-      return this.createFlowMenuGroup(publicValues, options.transaction);
+      return this.createFlowMenuGroup(publicValues, options);
     }
-    return this.createFlowMenuItem(publicValues, options.transaction);
+    return this.createFlowMenuItem(publicValues, options);
   }
 
-  async updateMenu(values: Record<string, any>, options: { transaction?: any } = {}) {
+  async updateMenu(
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
     const menuRouteId = values.menuRouteId;
     if (_.isNil(menuRouteId) || menuRouteId === '') {
       throwBadRequest('flowSurfaces updateMenu requires menuRouteId');
     }
     const route = await this.assertMenuRouteUpdatable(menuRouteId, options.transaction);
-    await this.assertMenuParentIsGroup(values.parentMenuRouteId, options.transaction);
+    const nextParentRoute = await this.assertMenuParentIsGroup(values.parentMenuRouteId, options.transaction);
     await this.assertMenuParentNotSelfOrDescendant(route, values.parentMenuRouteId, options.transaction);
+    const portalUid = this.navigationTargets.normalizePortalUid(values.portalUid);
+    this.assertNavigationTargetIsExclusive('updateMenu', values.layoutUid, portalUid, {
+      layout: 'values.layoutUid',
+      portal: 'values.portalUid',
+    });
+    const routeScope = await this.readDesktopRouteScope(route, options.transaction);
+    if (portalUid) {
+      const portal = await this.navigationTargets.resolvePortal(portalUid, {
+        actionName: 'updateMenu',
+        path: 'values.portalUid',
+        currentRoles: options.currentRoles,
+        transaction: options.transaction,
+      });
+      await this.navigationTargets.assertRouteBelongsToPortal(
+        'updateMenu',
+        this.readRouteField(route, 'id'),
+        portal.uid,
+        'values.menuRouteId',
+        options.transaction,
+      );
+      if (nextParentRoute) {
+        await this.navigationTargets.assertRouteBelongsToPortal(
+          'updateMenu',
+          this.readRouteField(nextParentRoute, 'id'),
+          portal.uid,
+          'values.parentMenuRouteId',
+          options.transaction,
+        );
+      }
+    }
+    if (Object.prototype.hasOwnProperty.call(values, 'parentMenuRouteId') && nextParentRoute) {
+      const parentScope = await this.readDesktopRouteScope(nextParentRoute, options.transaction);
+      const routePortalUids = [...routeScope.portalUids].sort();
+      const parentPortalUids = [...parentScope.portalUids].sort();
+      if (!_.isEqual(routePortalUids, parentPortalUids) && (routePortalUids.length || parentPortalUids.length)) {
+        throwBadRequest(`flowSurfaces updateMenu cannot move a menu route across portal scopes`, {
+          ruleId: 'navigation-route-portal-mismatch',
+          path: 'values.parentMenuRouteId',
+          details: {
+            routeId: this.readRouteField(route, 'id'),
+            routePortalUids,
+            parentRouteId: this.readRouteField(nextParentRoute, 'id'),
+            parentPortalUids,
+          },
+        });
+      }
+    }
 
     const nextOptions = { ...this.readRouteOptions(route) };
     const updateValues: Record<string, any> = {};
@@ -7757,14 +8754,35 @@ export class FlowSurfacesService {
       });
     }
     const updated = await this.findMenuRouteById(menuRouteId, options.transaction);
+    if (updated && Object.prototype.hasOwnProperty.call(values, 'parentMenuRouteId')) {
+      if (routeScope.portalUids.length) {
+        await this.attachDesktopRouteScopeToRouteAndChildren(
+          this.readRouteField(updated, 'id'),
+          routeScope,
+          options.transaction,
+        );
+      } else {
+        await this.attachDesktopRouteUiLayoutsToRouteAndChildren(
+          this.readRouteField(updated, 'id'),
+          await this.resolveInheritedDesktopRouteUiLayoutUids(nextParentRoute, options.transaction),
+          options.transaction,
+        );
+      }
+    }
     return this.buildMenuResult(updated);
   }
 
-  private async initializeFlowPageForRoute(route: any, values: Record<string, any>, transaction?: any) {
+  private async initializeFlowPageForRoute(
+    route: any,
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
+    const transaction = options.transaction;
     const routeId = this.readRouteField(route, 'id');
     const pageSchemaUid = this.readRouteField(route, 'schemaUid');
     const structure = await this.loadRouteBackedPageStructure(route, transaction);
     let tabRoute = structure.tabRoutes[0];
+    const routeScope = await this.resolveExistingDesktopRouteScope(values, route, 'createPage', options);
     const routeOptions = this.readRouteOptions(route);
     if (!routeOptions[FLOW_SURFACE_MENU_BINDABLE_OPTION_KEY]) {
       throwBadRequest(`flowSurfaces createPage only accepts a bindable menu route created by createMenu(type="item")`);
@@ -7787,7 +8805,7 @@ export class FlowSurfacesService {
       const tabSchemaUid = values.tabSchemaUid || uid();
       const tabSchemaName = values.tabSchemaName || uid();
       const tabTitle = values.tabTitle || 'Untitled';
-      await this.db.getRepository('desktopRoutes').create({
+      tabRoute = await this.db.getRepository('desktopRoutes').create({
         values: {
           type: 'tabs',
           sort: this.allocateRouteSortValue(1),
@@ -7804,10 +8822,11 @@ export class FlowSurfacesService {
         },
         transaction,
       });
-      tabRoute = await this.db.getRepository('desktopRoutes').findOne({
-        filter: { schemaUid: tabSchemaUid },
+      await this.attachDesktopRouteScopeToRouteAndChildren(
+        this.readRouteField(tabRoute, 'id'),
+        routeScope,
         transaction,
-      });
+      );
     } else {
       await this.db.getRepository('desktopRoutes').update({
         filterByTk: String(this.readRouteField(tabRoute, 'id')),
@@ -7832,6 +8851,13 @@ export class FlowSurfacesService {
         filterByTk: String(this.readRouteField(tabRoute, 'id')),
         transaction,
       });
+    }
+    if (tabRoute) {
+      await this.attachDesktopRouteScopeToRouteAndChildren(
+        this.readRouteField(tabRoute, 'id'),
+        routeScope,
+        transaction,
+      );
     }
 
     await this.ensureFlowRoutePageSchemaShell(pageSchemaUid, transaction);
@@ -7883,15 +8909,18 @@ export class FlowSurfacesService {
     };
   }
 
-  async createPage(values: Record<string, any>, options: { transaction?: any } = {}) {
+  async createPage(
+    values: Record<string, any>,
+    options: { transaction?: any; currentRoles?: FlowSurfaceRequestRoles } = {},
+  ) {
     let result;
     if (!_.isNil(values.menuRouteId) && values.menuRouteId !== '') {
       const route = await this.assertMenuRouteBindable(values.menuRouteId, options.transaction);
-      result = await this.initializeFlowPageForRoute(route, values, options.transaction);
+      result = await this.initializeFlowPageForRoute(route, values, options);
     } else {
-      const createdMenu = await this.createFlowMenuItem(values, options.transaction);
+      const createdMenu = await this.createFlowMenuItem(values, options);
       const route = await this.assertMenuRouteBindable(createdMenu.routeId, options.transaction);
-      result = await this.initializeFlowPageForRoute(route, values, options.transaction);
+      result = await this.initializeFlowPageForRoute(route, values, options);
     }
     await this.persistCreatedKeysForAction('createPage', values, result, options.transaction);
     return result;
@@ -7977,6 +9006,11 @@ export class FlowSurfacesService {
       },
       transaction: options.transaction,
     });
+    const pageRouteScope = await this.readDesktopRouteScope(pageRoute, options.transaction);
+    if (!pageRouteScope.portalUids.length && !pageRouteScope.layoutUids.length) {
+      pageRouteScope.layoutUids = await this.ensureDesktopRouteUiLayouts(pageRoute, options.transaction);
+    }
+    await this.attachDesktopRouteScopeToRouteAndChildren(route.get('id'), pageRouteScope, options.transaction);
 
     // Modern page tabs are route-backed synthetic anchors.
     // Keep the persisted subtree aligned with frontend semantics by storing only the async grid child under the tab schema uid.
@@ -8740,11 +9774,6 @@ export class FlowSurfacesService {
           requiredFieldCount: options.requiredFieldCount,
         },
       );
-      if (!hasOwnDefined(normalizedSettings, 'filterableFieldNames')) {
-        normalizedSettings.filterableFieldNames = resolveFlowSurfaceDefaultFilterFieldNames(
-          normalizedSettings.defaultFilter,
-        );
-      }
     }
     return normalizedSettings;
   }
@@ -14642,6 +15671,7 @@ export class FlowSurfacesService {
     }
     if (this.isAIEmployeeActionUse(current?.use) && this.hasAIEmployeePublicSettings(normalizedValues)) {
       const enabledPackages = await this.resolveEnabledPluginPackages(options);
+      const hasRawAIEmployeeStepTasks = _.has(normalizedValues, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH]);
       const aiEmployeeSettingsPayload = await this.normalizeAIEmployeeActionPublicSettings(
         'updateSettings',
         _.pick(normalizedValues, AI_EMPLOYEE_PUBLIC_SETTING_KEYS),
@@ -14655,6 +15685,7 @@ export class FlowSurfacesService {
             kind: 'target',
             targetUid: current?.uid || writeTarget.uid,
           },
+          skipExistingTaskWorkContextRebase: hasRawAIEmployeeStepTasks,
         },
       );
       AI_EMPLOYEE_PUBLIC_SETTING_KEYS.forEach((key) => {
@@ -14738,6 +15769,7 @@ export class FlowSurfacesService {
       normalizedValues,
       nextPayload,
     );
+    this.syncActionButtonSettingsForUpdateSettings(current, normalizedValues, nextPayload);
     this.syncActionTriggerWorkflowsForUpdateSettings(current, normalizedValues, nextPayload);
     const popupActionContext =
       options.popupActionContext ||
@@ -14800,6 +15832,13 @@ export class FlowSurfacesService {
     if (Object.keys(nextPayload).length === 1) {
       return { uid: current.uid };
     }
+
+    await this.assertNoDuplicateAIEmployeeActionForUpdateSettings(
+      options.openViewActionName || 'updateSettings',
+      current,
+      effectiveNode,
+      options.transaction,
+    );
 
     if (target.kind === 'tab' && target.tabRoute) {
       await this.routeSync.persistTabSettings(target, current, nextPayload, options.transaction);
@@ -15326,17 +16365,6 @@ export class FlowSurfacesService {
       const filterValue = this.normalizeEffectivePublicDataSurfaceDefaultFilter(normalizedFilterValue, {
         requiredFieldCount: options.requiredFieldCount,
       });
-      if (!hasPropsFilterableFieldNames && !hasStepFilterableFieldNames) {
-        const filterableFieldNames = resolveFlowSurfaceDefaultFilterFieldNames(filterValue);
-        if (filterableFieldNames.length) {
-          nextProps.filterableFieldNames = filterableFieldNames;
-          _.set(
-            nextStepParams,
-            ['filterSettings', 'filterableFieldNames', 'filterableFieldNames'],
-            _.cloneDeep(filterableFieldNames),
-          );
-        }
-      }
       nextProps.defaultFilterValue = _.cloneDeep(filterValue);
       nextProps.filterValue = _.cloneDeep(filterValue);
       _.set(nextStepParams, ['filterSettings', 'defaultFilter', 'defaultFilter'], _.cloneDeep(filterValue));
@@ -15396,6 +16424,84 @@ export class FlowSurfacesService {
     if (nextStepParams) {
       nextPayload.stepParams = nextStepParams;
     }
+  }
+
+  private syncActionButtonSettingsForUpdateSettings(
+    current: any,
+    normalizedValues: Record<string, any>,
+    nextPayload: Record<string, any>,
+  ) {
+    if (!this.supportsActionButtonSettingsSync(current)) {
+      return;
+    }
+    const requestedProps = this.pickRequestedActionButtonSettings(normalizedValues.props);
+    const requestedButtonGeneral = this.pickRequestedActionButtonSettings(
+      _.get(normalizedValues, ['stepParams', 'buttonSettings', 'general']),
+    );
+    const hasRequestedProps = Object.keys(requestedProps).length > 0;
+    const hasRequestedButtonGeneral = Object.keys(requestedButtonGeneral).length > 0;
+    if (!hasRequestedProps && !hasRequestedButtonGeneral) {
+      return;
+    }
+    const hasRequestedTitle =
+      Object.prototype.hasOwnProperty.call(requestedProps, 'title') ||
+      Object.prototype.hasOwnProperty.call(requestedButtonGeneral, 'title');
+    const shouldStripImplicitTitle =
+      (requestedProps.iconOnly === true || requestedButtonGeneral.iconOnly === true) && !hasRequestedTitle;
+    const nextProps = _.cloneDeep(
+      _.isPlainObject(nextPayload.props) ? nextPayload.props : _.isPlainObject(current?.props) ? current.props : {},
+    );
+    const nextStepParams = _.cloneDeep(
+      _.isPlainObject(nextPayload.stepParams)
+        ? nextPayload.stepParams
+        : _.isPlainObject(current?.stepParams)
+          ? current.stepParams
+          : {},
+    );
+
+    Object.entries(requestedProps).forEach(([key, value]) => {
+      if (Object.prototype.hasOwnProperty.call(requestedButtonGeneral, key)) {
+        return;
+      }
+      _.set(nextStepParams, ['buttonSettings', 'general', key], _.cloneDeep(value));
+    });
+    Object.entries(requestedButtonGeneral).forEach(([key, value]) => {
+      if (Object.prototype.hasOwnProperty.call(requestedProps, key)) {
+        return;
+      }
+      nextProps[key] = _.cloneDeep(value);
+    });
+
+    if (shouldStripImplicitTitle) {
+      delete nextProps.title;
+      if (_.isPlainObject(_.get(nextStepParams, ['buttonSettings', 'general']))) {
+        delete nextStepParams.buttonSettings.general.title;
+      }
+    }
+
+    nextPayload.props = nextProps;
+    nextPayload.stepParams = nextStepParams;
+  }
+
+  private supportsActionButtonSettingsSync(current: any) {
+    const contract = getNodeContract(current?.use);
+    return (
+      contract.domains.props?.allowedKeys?.includes('iconOnly') &&
+      contract.domains.stepParams?.groups?.buttonSettings?.allowedPaths?.includes('general.iconOnly')
+    );
+  }
+
+  private pickRequestedActionButtonSettings(input: Record<string, any>) {
+    const picked: Record<string, any> = {};
+    if (!_.isPlainObject(input)) {
+      return picked;
+    }
+    ACTION_BUTTON_GENERAL_SETTING_KEYS.forEach((key) => {
+      if (Object.prototype.hasOwnProperty.call(input, key) && !_.isUndefined(input[key])) {
+        picked[key] = _.cloneDeep(input[key]);
+      }
+    });
+    return picked;
   }
 
   private syncCreatedFieldWrapperTitleFieldStepParams(node: any) {
@@ -17422,6 +18528,126 @@ export class FlowSurfacesService {
       throwBadRequest(`flowSurfaces:get only accepts exactly one locator: uid, pageSchemaUid, tabSchemaUid or routeId`);
     }
     return target;
+  }
+
+  private normalizeExportBlueprintRequest(input: Record<string, unknown>): FlowSurfaceExportBlueprintRequest {
+    if (!_.isPlainObject(input)) {
+      throwBadRequest(`flowSurfaces exportBlueprint payload must be an object`);
+    }
+    const unsupportedKeys = Object.keys(input).filter((key) => key !== 'target' && key !== 'options');
+    if (unsupportedKeys.length) {
+      throwBadRequest(`flowSurfaces exportBlueprint only accepts target and options`);
+    }
+    if (!_.isPlainObject(input.target)) {
+      throwBadRequest(`flowSurfaces exportBlueprint requires target`);
+    }
+    const targetInput = input.target as Record<string, unknown>;
+    const target = buildDefinedPayload({
+      uid: this.normalizeExportBlueprintLocatorValue(targetInput.uid, 'uid'),
+      pageSchemaUid: this.normalizeExportBlueprintLocatorValue(targetInput.pageSchemaUid, 'pageSchemaUid'),
+      tabSchemaUid: this.normalizeExportBlueprintLocatorValue(targetInput.tabSchemaUid, 'tabSchemaUid'),
+      routeId: this.normalizeExportBlueprintLocatorValue(targetInput.routeId, 'routeId'),
+    });
+    const unsupportedTargetKeys = Object.keys(targetInput).filter(
+      (key) => !['uid', 'pageSchemaUid', 'tabSchemaUid', 'routeId'].includes(key),
+    );
+    if (unsupportedTargetKeys.length) {
+      throwBadRequest(`flowSurfaces exportBlueprint target only accepts uid, pageSchemaUid, tabSchemaUid or routeId`);
+    }
+    if (!Object.keys(target).length) {
+      throwBadRequest(
+        `flowSurfaces exportBlueprint target requires one of uid, pageSchemaUid, tabSchemaUid or routeId`,
+      );
+    }
+    if (Object.keys(target).length > 1) {
+      throwBadRequest(
+        `flowSurfaces exportBlueprint target only accepts exactly one locator: uid, pageSchemaUid, tabSchemaUid or routeId`,
+      );
+    }
+    if (target.tabSchemaUid) {
+      throwBadRequest(FLOW_SURFACE_EXPORT_BLUEPRINT_ROOT_ONLY_MESSAGE);
+    }
+    return {
+      target,
+      unsupportedPolicy: this.normalizeExportBlueprintUnsupportedPolicy(input.options),
+    };
+  }
+
+  private normalizeExportBlueprintUnsupportedPolicy(input: unknown): FlowSurfaceExportBlueprintUnsupportedPolicy {
+    if (_.isUndefined(input)) {
+      return 'error';
+    }
+    if (!_.isPlainObject(input)) {
+      throwBadRequest(`flowSurfaces exportBlueprint options must be an object`);
+    }
+    const options = input as Record<string, unknown>;
+    const unsupportedKeys = Object.keys(options).filter((key) => key !== 'unsupported');
+    if (unsupportedKeys.length) {
+      throwBadRequest(`flowSurfaces exportBlueprint options only accepts unsupported`);
+    }
+    const policy = options.unsupported;
+    if (_.isUndefined(policy)) {
+      return 'error';
+    }
+    if (policy === 'error' || policy === 'warn') {
+      return policy;
+    }
+    throwBadRequest(`flowSurfaces exportBlueprint options.unsupported must be 'error' or 'warn'`);
+  }
+
+  private normalizeExportBlueprintLocatorValue(value: unknown, key: string) {
+    if (_.isNil(value)) {
+      return undefined;
+    }
+    if (typeof value !== 'string' && typeof value !== 'number') {
+      throwBadRequest(`flowSurfaces exportBlueprint target.${key} must be a string`);
+    }
+    const normalized = String(value).trim();
+    return normalized || undefined;
+  }
+
+  private readRouteString(route: unknown, key: string) {
+    const routeRecord = route as ({ get?: (name: string) => unknown } & Record<string, unknown>) | undefined;
+    const value = routeRecord?.get?.(key) ?? routeRecord?.[key];
+    const normalized = typeof value === 'string' ? value.trim() : '';
+    return normalized || undefined;
+  }
+
+  private resolveExportBlueprintPageSchemaUid(
+    target: FlowSurfaceReadLocator,
+    resolved: FlowSurfaceResolvedTarget,
+  ): string {
+    const pageSchemaUid =
+      this.readRouteString(resolved.pageRoute, 'schemaUid') ||
+      (target.pageSchemaUid ? String(target.pageSchemaUid).trim() : '');
+    if (!pageSchemaUid) {
+      throwBadRequest(FLOW_SURFACE_EXPORT_BLUEPRINT_ROOT_ONLY_MESSAGE);
+    }
+    return pageSchemaUid;
+  }
+
+  private async assertExportBlueprintRootTarget(
+    target: FlowSurfaceReadLocator,
+    resolved: FlowSurfaceResolvedTarget,
+    pageSchemaUid: string,
+    transaction?: FlowSurfaceReadOptions['transaction'],
+  ) {
+    const targetUid = target.uid ? String(target.uid).trim() : '';
+    if (!targetUid) {
+      return;
+    }
+    if (targetUid === pageSchemaUid) {
+      return;
+    }
+    const rootPageModel = await this.repository.findModelByParentId(pageSchemaUid, {
+      transaction,
+      subKey: 'page',
+      includeAsyncNode: false,
+    });
+    if (rootPageModel?.uid && targetUid === String(rootPageModel.uid).trim()) {
+      return;
+    }
+    throwBadRequest(FLOW_SURFACE_EXPORT_BLUEPRINT_ROOT_ONLY_MESSAGE);
   }
 
   private normalizeContextPath(path?: string) {
@@ -21490,14 +22716,25 @@ export class FlowSurfacesService {
           description: changes.description,
           className: changes.className,
         }),
-        stepParams: hasDefinedValue(changes, ['code', 'version'])
+        stepParams: hasDefinedValue(changes, ['code', 'version', 'showBlockCard'])
           ? {
-              jsSettings: {
-                runJs: buildDefinedPayload({
-                  code: changes.code,
-                  version: changes.version,
-                }),
-              },
+              jsSettings: buildDefinedPayload({
+                ...(hasDefinedValue(changes, ['code', 'version'])
+                  ? {
+                      runJs: buildDefinedPayload({
+                        code: changes.code,
+                        version: changes.version,
+                      }),
+                    }
+                  : {}),
+                ...(hasOwnDefined(changes, 'showBlockCard')
+                  ? {
+                      showBlockCard: {
+                        showBlockCard: changes.showBlockCard,
+                      },
+                    }
+                  : {}),
+              }),
             }
           : undefined,
       },
@@ -22230,18 +23467,20 @@ export class FlowSurfacesService {
     return JSON.stringify(value);
   }
 
-  private buildAIEmployeeActionDedupIdentity(values: Record<string, any>) {
+  private buildAIEmployeeActionDedupIdentity(values: Record<string, any>, defaultActionWorkContext?: any[]) {
     const username = String(values?.props?.aiEmployee?.username || '').trim();
     if (!username) {
       return '';
     }
+    const workContext = this.normalizeAIEmployeeActionWorkContextForDedupIdentity(
+      values?.props?.context?.workContext,
+      defaultActionWorkContext,
+    );
     return this.stableSerializeAIEmployeeValue({
       username,
       auto: typeof values?.props?.auto === 'boolean' ? values.props.auto : false,
-      workContext: this.normalizeAIEmployeeWorkContextForDedupIdentity(values?.props?.context?.workContext),
-      tasks: this.normalizeAIEmployeeTasksForDedupIdentity(
-        _.get(values, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH]),
-      ),
+      workContext,
+      tasks: this.normalizeAIEmployeeTasksForDedupIdentity(this.readAIEmployeePersistedTasks(values), workContext),
       style: {
         ...AI_EMPLOYEE_DEFAULT_STYLE,
         ...(_.isPlainObject(values?.props?.style) ? _.pick(values.props.style, AI_EMPLOYEE_STYLE_PUBLIC_KEYS) : {}),
@@ -22250,12 +23489,39 @@ export class FlowSurfacesService {
   }
 
   private normalizeAIEmployeeWorkContextForDedupIdentity(value: any) {
-    return _.castArray(value || []).map((item: any) =>
-      _.isPlainObject(item) ? _.pick(item, AI_EMPLOYEE_WORK_CONTEXT_PUBLIC_KEYS) : item,
-    );
+    return _.castArray(value || []).map((item: any) => {
+      if (!_.isPlainObject(item)) {
+        return item;
+      }
+      const output = _.pick(item, AI_EMPLOYEE_WORK_CONTEXT_PUBLIC_KEYS);
+      if (!Object.prototype.hasOwnProperty.call(output, 'type') || _.isUndefined(output.type) || output.type === null) {
+        output.type = 'flow-model';
+      }
+      return output;
+    });
   }
 
-  private normalizeAIEmployeeTasksForDedupIdentity(value: any) {
+  private normalizeAIEmployeeActionWorkContextForDedupIdentity(value: any, defaultWorkContext?: any[]) {
+    if (!Array.isArray(value)) {
+      return _.cloneDeep(defaultWorkContext || []);
+    }
+    return this.normalizeAIEmployeeWorkContextForDedupIdentity(value);
+  }
+
+  private normalizeAIEmployeeDefaultActionWorkContextForSelfUid(selfUid?: string) {
+    const uid = String(selfUid || '').trim();
+    return uid ? [{ type: 'flow-model', uid }] : [];
+  }
+
+  private normalizeAIEmployeeTaskWorkContextForDedupIdentity(value: any, defaultWorkContext?: any[]) {
+    const normalized = this.normalizeAIEmployeeWorkContextForDedupIdentity(value);
+    if (Array.isArray(defaultWorkContext) && !normalized.length) {
+      return _.cloneDeep(defaultWorkContext);
+    }
+    return normalized;
+  }
+
+  private normalizeAIEmployeeTasksForDedupIdentity(value: any, defaultWorkContext?: any[]) {
     return _.castArray(value || []).map((task: any) => {
       if (!_.isPlainObject(task)) {
         return task;
@@ -22264,8 +23530,21 @@ export class FlowSurfacesService {
       if (_.isPlainObject(output.message)) {
         output.message = _.pick(output.message, AI_EMPLOYEE_TASK_MESSAGE_PUBLIC_KEYS);
         if (Object.prototype.hasOwnProperty.call(output.message, 'workContext')) {
-          output.message.workContext = this.normalizeAIEmployeeWorkContextForDedupIdentity(output.message.workContext);
+          output.message.workContext = this.normalizeAIEmployeeTaskWorkContextForDedupIdentity(
+            output.message.workContext,
+            defaultWorkContext,
+          );
         }
+      }
+      if (!_.isPlainObject(output.message) && Array.isArray(defaultWorkContext)) {
+        output.message = {
+          workContext: _.cloneDeep(defaultWorkContext),
+        };
+      } else if (
+        _.isPlainObject(output.message) &&
+        !Object.prototype.hasOwnProperty.call(output.message, 'workContext')
+      ) {
+        output.message.workContext = _.cloneDeep(defaultWorkContext || []);
       }
       if (_.isPlainObject(output.model)) {
         output.model = _.pick(output.model, AI_EMPLOYEE_TASK_MODEL_PUBLIC_KEYS);
@@ -22282,26 +23561,40 @@ export class FlowSurfacesService {
     parentUid: string,
     values: Record<string, any>,
     transaction?: any,
+    excludeUid?: string,
   ) {
-    const identity = this.buildAIEmployeeActionDedupIdentity(values);
-    if (!identity) {
-      return;
-    }
     const parentNode = await this.repository.findModelById(parentUid, {
       transaction,
       includeAsyncNode: true,
     });
-    const duplicate = _.castArray(parentNode?.subModels?.actions || []).find((action: any) => {
+    const defaultActionWorkContext = this.normalizeAIEmployeeDefaultActionWorkContextForSelfUid(
+      await this.resolveAIEmployeeActionSelfUidFromParentNode(parentNode, transaction),
+    );
+    const identity = this.buildAIEmployeeActionDedupIdentity(values, defaultActionWorkContext);
+    if (!identity) {
+      return;
+    }
+    let duplicate: any;
+    for (const action of _.castArray(parentNode?.subModels?.actions || [])) {
       if (!this.isAIEmployeeActionUse(action?.use)) {
-        return false;
+        continue;
       }
-      return (
-        this.buildAIEmployeeActionDedupIdentity({
-          props: action.props,
-          stepParams: action.stepParams,
-        }) === identity
-      );
-    });
+      if (excludeUid && String(action?.uid || '') === excludeUid) {
+        continue;
+      }
+      if (
+        this.buildAIEmployeeActionDedupIdentity(
+          {
+            props: action.props,
+            stepParams: action.stepParams,
+          },
+          defaultActionWorkContext,
+        ) === identity
+      ) {
+        duplicate = action;
+        break;
+      }
+    }
     if (!duplicate?.uid) {
       return;
     }
@@ -22315,6 +23608,33 @@ export class FlowSurfacesService {
             'Remove the duplicate aiEmployee action, or change username, task title/key, or workContext if this is a genuinely different AI employee action.',
         },
       },
+    );
+  }
+
+  private async assertNoDuplicateAIEmployeeActionForUpdateSettings(
+    actionName: string,
+    current: any,
+    effectiveNode: any,
+    transaction?: any,
+  ) {
+    if (!this.isAIEmployeeActionUse(current?.use)) {
+      return;
+    }
+    const parentUid =
+      String(current?.parentId || '').trim() ||
+      (current?.uid ? await this.locator.findParentUid(current.uid, transaction).catch(() => '') : '');
+    if (!parentUid) {
+      return;
+    }
+    await this.assertNoDuplicateAIEmployeeAction(
+      actionName,
+      parentUid,
+      {
+        props: effectiveNode?.props,
+        stepParams: effectiveNode?.stepParams,
+      },
+      transaction,
+      String(current?.uid || ''),
     );
   }
 
@@ -22386,10 +23706,24 @@ export class FlowSurfacesService {
   private readAIEmployeePersistedTasks(current: any) {
     const stepTasks = _.get(current, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH]);
     if (Array.isArray(stepTasks)) {
-      return stepTasks;
+      return this.normalizeAIEmployeeLegacyInheritedTaskWorkContext(stepTasks);
     }
-    const legacyPropsTasks = current?.props?.tasks;
+    const legacyPropsTasks = this.normalizeAIEmployeeLegacyInheritedTaskWorkContext(current?.props?.tasks);
     return Array.isArray(legacyPropsTasks) ? legacyPropsTasks : [];
+  }
+
+  private normalizeAIEmployeeLegacyInheritedTaskWorkContext(tasks: any) {
+    if (!Array.isArray(tasks)) {
+      return tasks;
+    }
+    return tasks.map((task) => {
+      if (!_.isPlainObject(task) || !_.isPlainObject(task.message) || task.message.workContext !== null) {
+        return task;
+      }
+      const nextTask = _.cloneDeep(task);
+      delete nextTask.message.workContext;
+      return nextTask;
+    });
   }
 
   private buildAIEmployeeTaskStepParams(tasks: any[]) {
@@ -22425,7 +23759,7 @@ export class FlowSurfacesService {
     if (!this.isAIEmployeeActionUse(current?.use)) {
       return;
     }
-    const legacyPropsTasks = current?.props?.tasks;
+    const legacyPropsTasks = this.normalizeAIEmployeeLegacyInheritedTaskWorkContext(current?.props?.tasks);
     const hasLegacyPropsTasks = Array.isArray(legacyPropsTasks);
     const hasNextStepTasks = _.has(nextPayload, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH]);
     const currentStepTasks = _.get(current, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH]);
@@ -22629,6 +23963,33 @@ export class FlowSurfacesService {
         type: 'flow-model',
         uid: uidValueFromTarget,
       };
+    });
+  }
+
+  private normalizeAIEmployeeEffectiveActionWorkContext(
+    actionName: string,
+    settings: Record<string, any>,
+    currentProps: Record<string, any>,
+    options: {
+      selfUid?: string;
+      keyMap?: Record<string, FlowSurfaceComposeTargetKey | undefined>;
+      requireUsername?: boolean;
+    },
+  ) {
+    const hasSettingsWorkContext = Object.prototype.hasOwnProperty.call(settings, 'workContext');
+    const currentWorkContext = currentProps?.context?.workContext;
+    if (!hasSettingsWorkContext && !Array.isArray(currentWorkContext) && !options.requireUsername && !options.selfUid) {
+      return undefined;
+    }
+    const rawWorkContext = hasSettingsWorkContext
+      ? settings.workContext
+      : Array.isArray(currentWorkContext)
+        ? currentWorkContext
+        : [{ type: 'flow-model', target: 'self' }];
+    return this.normalizeAIEmployeeWorkContext(actionName, rawWorkContext, {
+      selfUid: options.selfUid,
+      keyMap: options.keyMap,
+      path: 'settings.workContext',
     });
   }
 
@@ -23047,15 +24408,66 @@ export class FlowSurfacesService {
       return;
     }
     const actionName = options.openViewActionName || 'updateSettings';
-    const normalizedTasks = this.normalizeAIEmployeeTasks(
-      actionName,
-      tasks,
-      this.readAIEmployeePersistedTasks(current),
-      {
-        selfUid: await this.resolveAIEmployeeActionSelfUid(current || { uid: writeTarget.uid }, options.transaction),
-        path: 'stepParams.shortcutSettings.editTasks.tasks',
+    const selfUid = await this.resolveAIEmployeeActionSelfUid(current || { uid: writeTarget.uid }, options.transaction);
+    const currentPropsForDefault = _.mergeWith(
+      {},
+      _.isPlainObject(current?.props) ? current.props : {},
+      _.isPlainObject(nextPayload.props) ? nextPayload.props : {},
+      (_currentValue, nextValue) => {
+        if (Array.isArray(nextValue)) {
+          return _.cloneDeep(nextValue);
+        }
+        return undefined;
       },
     );
+    const defaultWorkContext = this.normalizeAIEmployeeEffectiveActionWorkContext(
+      actionName,
+      {},
+      currentPropsForDefault,
+      {
+        selfUid,
+        requireUsername: true,
+      },
+    );
+    const currentTasks = this.readAIEmployeePersistedTasks(current);
+    const previousActionWorkContext = this.normalizeAIEmployeeActionWorkContextForDedupIdentity(
+      current?.props?.context?.workContext,
+      this.normalizeAIEmployeeDefaultActionWorkContextForSelfUid(selfUid),
+    );
+    const nextActionWorkContext = this.normalizeAIEmployeeActionWorkContextForDedupIdentity(
+      currentPropsForDefault?.context?.workContext,
+      defaultWorkContext,
+    );
+    if (
+      Array.isArray(defaultWorkContext) &&
+      !_.isEqual(currentPropsForDefault?.context?.workContext, defaultWorkContext)
+    ) {
+      nextPayload.props = _.mergeWith(
+        {},
+        currentPropsForDefault,
+        {
+          context: {
+            workContext: _.cloneDeep(defaultWorkContext),
+          },
+        },
+        (_currentValue, nextValue) => {
+          if (Array.isArray(nextValue)) {
+            return _.cloneDeep(nextValue);
+          }
+          return undefined;
+        },
+      );
+    }
+    const currentTasksForNormalization = this.rebaseAIEmployeeInheritedTaskWorkContext(
+      currentTasks,
+      previousActionWorkContext,
+      nextActionWorkContext,
+    );
+    const normalizedTasks = this.normalizeAIEmployeeTasks(actionName, tasks, currentTasksForNormalization, {
+      selfUid,
+      defaultWorkContext,
+      path: 'stepParams.shortcutSettings.editTasks.tasks',
+    });
     _.set(nextPayload, ['stepParams', ...AI_EMPLOYEE_TASK_STEP_PARAMS_PATH], normalizedTasks);
   }
 
@@ -23067,6 +24479,7 @@ export class FlowSurfacesService {
     options: {
       selfUid?: string;
       keyMap?: Record<string, FlowSurfaceComposeTargetKey | undefined>;
+      defaultWorkContext?: any[];
     },
   ) {
     if (!_.isPlainObject(value)) {
@@ -23094,12 +24507,20 @@ export class FlowSurfacesService {
     if (Object.prototype.hasOwnProperty.call(nextMessage, 'user') && typeof nextMessage.user !== 'string') {
       throwBadRequest(`flowSurfaces ${actionName} ${path}.user must be a string`);
     }
-    if (Object.prototype.hasOwnProperty.call(value, 'workContext')) {
+    if (value.workContext === null) {
+      delete nextMessage.workContext;
+    } else if (Object.prototype.hasOwnProperty.call(value, 'workContext')) {
       nextMessage.workContext = this.normalizeAIEmployeeWorkContext(actionName, value.workContext, {
         selfUid: options.selfUid,
         keyMap: options.keyMap,
         path: `${path}.workContext`,
       });
+    }
+    if (
+      !Object.prototype.hasOwnProperty.call(nextMessage, 'workContext') &&
+      this.shouldMaterializeAIEmployeeTaskDefaultWorkContext(options.defaultWorkContext)
+    ) {
+      nextMessage.workContext = _.cloneDeep(options.defaultWorkContext);
     }
     return nextMessage;
   }
@@ -23112,6 +24533,7 @@ export class FlowSurfacesService {
       selfUid?: string;
       keyMap?: Record<string, FlowSurfaceComposeTargetKey | undefined>;
       path: string;
+      defaultWorkContext?: any[];
     },
   ) {
     if (!_.isPlainObject(patch)) {
@@ -23141,6 +24563,7 @@ export class FlowSurfacesService {
         next.message = this.normalizeAIEmployeeTaskMessage(actionName, `${options.path}.message`, value, next.message, {
           selfUid: options.selfUid,
           keyMap: options.keyMap,
+          defaultWorkContext: options.defaultWorkContext,
         });
         return;
       }
@@ -23193,6 +24616,12 @@ export class FlowSurfacesService {
     if (!_.isPlainObject(next.message)) {
       next.message = {};
     }
+    if (
+      !Object.prototype.hasOwnProperty.call(next.message, 'workContext') &&
+      this.shouldMaterializeAIEmployeeTaskDefaultWorkContext(options.defaultWorkContext)
+    ) {
+      next.message.workContext = _.cloneDeep(options.defaultWorkContext);
+    }
     if (_.isPlainObject(next.skillSettings)) {
       if (
         Array.isArray(next.skillSettings.skills) &&
@@ -23218,6 +24647,7 @@ export class FlowSurfacesService {
       selfUid?: string;
       keyMap?: Record<string, FlowSurfaceComposeTargetKey | undefined>;
       path: string;
+      defaultWorkContext?: any[];
     },
   ) {
     if (_.isUndefined(value) || value === null) {
@@ -23236,9 +24666,58 @@ export class FlowSurfacesService {
         selfUid: options.selfUid,
         keyMap: options.keyMap,
         path: `${options.path}[${index}]`,
+        defaultWorkContext: options.defaultWorkContext,
       });
     });
-    return nextTasks;
+    return this.withAIEmployeeTaskDefaultWorkContext(nextTasks, options.defaultWorkContext);
+  }
+
+  private withAIEmployeeTaskDefaultWorkContext(tasks: any, defaultWorkContext?: any[]) {
+    const nextTasks = Array.isArray(tasks) ? _.cloneDeep(tasks) : [];
+    if (!this.shouldMaterializeAIEmployeeTaskDefaultWorkContext(defaultWorkContext)) {
+      return nextTasks;
+    }
+    return nextTasks.map((task) => {
+      if (!_.isPlainObject(task)) {
+        return task;
+      }
+      const nextTask = _.cloneDeep(task);
+      if (!_.isPlainObject(nextTask.message)) {
+        nextTask.message = {
+          workContext: _.cloneDeep(defaultWorkContext),
+        };
+      } else if (!Object.prototype.hasOwnProperty.call(nextTask.message, 'workContext')) {
+        nextTask.message.workContext = _.cloneDeep(defaultWorkContext);
+      }
+      return nextTask;
+    });
+  }
+
+  private shouldMaterializeAIEmployeeTaskDefaultWorkContext(defaultWorkContext?: any[]) {
+    return Array.isArray(defaultWorkContext) && defaultWorkContext.length > 0;
+  }
+
+  private rebaseAIEmployeeInheritedTaskWorkContext(
+    currentTasks: any,
+    previousActionWorkContext: any[],
+    nextActionWorkContext: any[],
+  ) {
+    const tasks = this.normalizeAIEmployeeLegacyInheritedTaskWorkContext(currentTasks) || [];
+    if (!previousActionWorkContext.length || _.isEqual(previousActionWorkContext, nextActionWorkContext)) {
+      return tasks;
+    }
+    return tasks.map((task) => {
+      const nextTask = _.cloneDeep(task);
+      if (_.isPlainObject(nextTask?.message)) {
+        const currentTaskWorkContext = this.normalizeAIEmployeeWorkContextForDedupIdentity(
+          nextTask.message.workContext,
+        );
+        if (_.isEqual(currentTaskWorkContext, previousActionWorkContext)) {
+          delete nextTask.message.workContext;
+        }
+      }
+      return nextTask;
+    });
   }
 
   private normalizeAIEmployeeActionSettingsReferences(
@@ -23261,9 +24740,16 @@ export class FlowSurfacesService {
       });
     }
     if (Object.prototype.hasOwnProperty.call(nextSettings, 'tasks')) {
+      const defaultWorkContext = this.normalizeAIEmployeeEffectiveActionWorkContext(
+        actionName,
+        nextSettings,
+        {},
+        options,
+      );
       nextSettings.tasks = this.normalizeAIEmployeeTasks(actionName, nextSettings.tasks, [], {
         ...options,
         path: 'settings.tasks',
+        defaultWorkContext,
       });
     }
     return nextSettings;
@@ -23281,6 +24767,7 @@ export class FlowSurfacesService {
       promptContext?: AIEmployeePromptContextOptions;
       keyMap?: Record<string, FlowSurfaceComposeTargetKey | undefined>;
       currentRoles?: FlowSurfaceRequestRoles;
+      skipExistingTaskWorkContextRebase?: boolean;
     },
   ) {
     this.assertAIEmployeePluginEnabled(actionName, options.enabledPackages);
@@ -23305,6 +24792,17 @@ export class FlowSurfacesService {
 
     const props: Record<string, any> = {};
     const stepParams: Record<string, any> = {};
+    const effectiveActionWorkContext = this.normalizeAIEmployeeEffectiveActionWorkContext(
+      actionName,
+      settings,
+      currentProps,
+      options,
+    );
+    const previousActionWorkContext = this.normalizeAIEmployeeActionWorkContextForDedupIdentity(
+      currentProps?.context?.workContext,
+      this.normalizeAIEmployeeDefaultActionWorkContextForSelfUid(options.selfUid),
+    );
+    const nextActionWorkContext = this.normalizeAIEmployeeWorkContextForDedupIdentity(effectiveActionWorkContext);
     if (effectiveUsername && (hasUsername || options.requireUsername)) {
       props.aiEmployee = {
         ...(_.isPlainObject(currentProps.aiEmployee) ? _.cloneDeep(currentProps.aiEmployee) : {}),
@@ -23322,30 +24820,30 @@ export class FlowSurfacesService {
       }
       props.auto = auto;
     }
-    if (Object.prototype.hasOwnProperty.call(settings, 'workContext') || options.requireUsername) {
-      const rawWorkContext = Object.prototype.hasOwnProperty.call(settings, 'workContext')
-        ? settings.workContext
-        : [{ type: 'flow-model', target: 'self' }];
+    if (
+      Array.isArray(effectiveActionWorkContext) &&
+      (Object.prototype.hasOwnProperty.call(settings, 'workContext') ||
+        options.requireUsername ||
+        !_.isEqual(currentProps?.context?.workContext, effectiveActionWorkContext))
+    ) {
       props.context = {
         ...(_.isPlainObject(currentProps.context) ? _.cloneDeep(currentProps.context) : {}),
-        workContext: this.normalizeAIEmployeeWorkContext(actionName, rawWorkContext, {
-          selfUid: options.selfUid,
-          keyMap: options.keyMap,
-          path: 'settings.workContext',
-        }),
+        workContext: _.cloneDeep(effectiveActionWorkContext),
       };
     }
     if (Object.prototype.hasOwnProperty.call(settings, 'tasks')) {
-      const normalizedTasks = this.normalizeAIEmployeeTasks(
-        actionName,
-        settings.tasks,
-        this.readAIEmployeePersistedTasks(options.current),
-        {
-          selfUid: options.selfUid,
-          keyMap: options.keyMap,
-          path: 'settings.tasks',
-        },
+      const currentTasks = this.readAIEmployeePersistedTasks(options.current);
+      const currentTasksForNormalization = this.rebaseAIEmployeeInheritedTaskWorkContext(
+        currentTasks,
+        previousActionWorkContext,
+        nextActionWorkContext,
       );
+      const normalizedTasks = this.normalizeAIEmployeeTasks(actionName, settings.tasks, currentTasksForNormalization, {
+        selfUid: options.selfUid,
+        keyMap: options.keyMap,
+        path: 'settings.tasks',
+        defaultWorkContext: effectiveActionWorkContext,
+      });
       const validation =
         options.promptContext && normalizedTasks.length
           ? await this.buildAIEmployeePromptValidationContext(
@@ -23369,6 +24867,21 @@ export class FlowSurfacesService {
       const tasks = this.appendAIEmployeeCurrentRecordPromptVariableToTasks(normalizedTasks, validation);
       this.assertAIEmployeeTaskPromptVariablesAllowed(actionName, tasks, validation);
       _.merge(stepParams, this.buildAIEmployeeTaskStepParams(tasks));
+    } else if (
+      !options.skipExistingTaskWorkContextRebase &&
+      Object.prototype.hasOwnProperty.call(settings, 'workContext') &&
+      !_.isEqual(previousActionWorkContext, nextActionWorkContext)
+    ) {
+      const currentTasks = this.readAIEmployeePersistedTasks(options.current);
+      const rebasedTasks = this.rebaseAIEmployeeInheritedTaskWorkContext(
+        currentTasks,
+        previousActionWorkContext,
+        nextActionWorkContext,
+      );
+      const tasks = this.withAIEmployeeTaskDefaultWorkContext(rebasedTasks, effectiveActionWorkContext);
+      if (tasks.length) {
+        _.merge(stepParams, this.buildAIEmployeeTaskStepParams(tasks));
+      }
     }
     if (Object.prototype.hasOwnProperty.call(settings, 'style') || options.requireUsername) {
       const style = Object.prototype.hasOwnProperty.call(settings, 'style') ? settings.style : {};
@@ -23415,7 +24928,19 @@ export class FlowSurfacesService {
       transaction,
       includeAsyncNode: true,
     });
-    if (['TableActionsColumnModel', 'ListItemModel', 'GridCardItemModel'].includes(String(parentNode?.use || ''))) {
+    return (await this.resolveAIEmployeeActionSelfUidFromParentNode(parentNode, transaction)) || parentUid;
+  }
+
+  private async resolveAIEmployeeActionSelfUidFromParentNode(parentNode: any, transaction?: any) {
+    const parentUid = String(parentNode?.uid || '').trim();
+    if (!parentUid) {
+      return '';
+    }
+    if (
+      ['TableActionsColumnModel', 'ListItemModel', 'GridCardItemModel', 'CommentItemModel'].includes(
+        String(parentNode?.use || ''),
+      )
+    ) {
       const ownerUid =
         String(parentNode?.parentId || '').trim() ||
         (parentNode?.uid ? await this.locator.findParentUid(parentNode.uid, transaction).catch(() => '') : '');
@@ -23486,14 +25011,15 @@ export class FlowSurfacesService {
       ? this.normalizeFilterActionDefaultFilterValue(changes.defaultFilter)
       : undefined;
     const stepParams: Record<string, any> = {};
-    if (hasDefinedValue(changes, ['title', 'tooltip', 'icon', 'type', 'danger', 'color', 'linkageRules'])) {
+    if (hasDefinedValue(changes, ['title', 'tooltip', 'icon', 'iconOnly', 'type', 'danger', 'color', 'linkageRules'])) {
       stepParams.buttonSettings = {
-        ...(hasDefinedValue(changes, ['title', 'tooltip', 'icon', 'type', 'danger', 'color'])
+        ...(hasDefinedValue(changes, ['title', 'tooltip', 'icon', 'iconOnly', 'type', 'danger', 'color'])
           ? {
               general: buildDefinedPayload({
                 title: changes.title,
                 tooltip: changes.tooltip,
                 icon: changes.icon,
+                iconOnly: changes.iconOnly,
                 type: changes.type,
                 danger: changes.danger,
                 color: changes.color,
@@ -23584,6 +25110,15 @@ export class FlowSurfacesService {
       } else {
         throwBadRequest(`flowSurfaces configure action '${use}' does not support confirm`);
       }
+    }
+    if (hasOwnDefined(changes, 'afterSuccess')) {
+      if (!UPDATE_ASSIGN_ACTION_USES.has(use)) {
+        throwBadRequest(`flowSurfaces configure action '${use}' does not support afterSuccess`);
+      }
+      stepParams.assignSettings = {
+        ...(stepParams.assignSettings || {}),
+        afterSuccess: normalizeAfterSuccess(changes.afterSuccess),
+      };
     }
     if (hasOwnDefined(changes, 'assignValues')) {
       const assignValues = this.normalizeActionAssignValues('configure', changes.assignValues);
@@ -23717,6 +25252,7 @@ export class FlowSurfacesService {
       title: changes.title,
       tooltip: changes.tooltip,
       icon: changes.icon,
+      iconOnly: changes.iconOnly,
       type: changes.type,
       htmlType: changes.htmlType,
       position: changes.position,
@@ -23885,6 +25421,12 @@ export class FlowSurfacesService {
     });
   }
 
+  private isCollectionTitleField(collection: any, fieldName: string) {
+    const normalizedFieldName = String(fieldName || '').trim();
+    const titleFieldName = String(getCollectionTitleFieldName(collection) || '').trim();
+    return !!normalizedFieldName && normalizedFieldName === titleFieldName;
+  }
+
   private resolveAssociationLeafDisplaySemantics(
     field: any,
     dataSourceKey: string,
@@ -23934,6 +25476,9 @@ export class FlowSurfacesService {
     generatedPopupOnly?: boolean;
   }) {
     const collection = this.getCollection(input.resourceInit.dataSourceKey, input.resourceInit.collectionName);
+    const explicitDefaultFieldPaths = collectFlowSurfaceDefaultActionPopupFieldGroupFieldPaths(
+      input.defaultFieldGroups,
+    );
     return getCollectionFields(collection).flatMap((field) => {
       const fieldName = getFieldName(field);
       const fieldInterface = getFieldInterface(field);
@@ -23941,6 +25486,9 @@ export class FlowSurfacesService {
         return [];
       }
       if (input.generatedPopupOnly && !isFlowSurfaceDefaultActionPopupBusinessField(field)) {
+        return [];
+      }
+      if (isRelationBackingForeignKeyField(collection, field) && !explicitDefaultFieldPaths.has(fieldName)) {
         return [];
       }
       if (input.mode === 'table' && field?.options?.treeChildren) {
@@ -24053,6 +25601,12 @@ export class FlowSurfacesService {
         }
         const targetFieldName = getFieldName(targetField);
         if (!targetFieldName) {
+          continue;
+        }
+        if (
+          isRelationBackingForeignKeyField(targetCollection, targetField) &&
+          !this.isCollectionTitleField(targetCollection, targetFieldName)
+        ) {
           continue;
         }
         nextCandidates.push({
@@ -24292,10 +25846,12 @@ export class FlowSurfacesService {
     const collection = this.getCollection(input.resourceInit.dataSourceKey, input.resourceInit.collectionName);
     const getFields = (targetCollection: any) => getCollectionFields(targetCollection);
     const isFilterFieldVisible = (field: any) => getFieldFilterable(field) !== false && !!getFieldInterface(field);
-    const directFields = getFields(collection).filter((field) =>
-      ['FilterFormBlockModel', 'FilterFormGridModel', 'FilterFormItemModel'].includes(input.ownerUse)
-        ? isFilterFieldVisible(field)
-        : !!getFieldInterface(field),
+    const directFields = getFields(collection).filter(
+      (field) =>
+        !isRelationBackingForeignKeyField(collection, field) &&
+        (['FilterFormBlockModel', 'FilterFormGridModel', 'FilterFormItemModel'].includes(input.ownerUse)
+          ? isFilterFieldVisible(field)
+          : !!getFieldInterface(field)),
     );
     if (!directFields.length && !collection) {
       return [];
@@ -24310,11 +25866,18 @@ export class FlowSurfacesService {
         return [];
       }
       return getFields(targetCollection)
-        .filter((targetField) =>
-          ['FilterFormBlockModel', 'FilterFormGridModel', 'FilterFormItemModel'].includes(input.ownerUse)
+        .filter((targetField) => {
+          const targetFieldName = getFieldName(targetField);
+          if (
+            isRelationBackingForeignKeyField(targetCollection, targetField) &&
+            !this.isCollectionTitleField(targetCollection, targetFieldName)
+          ) {
+            return false;
+          }
+          return ['FilterFormBlockModel', 'FilterFormGridModel', 'FilterFormItemModel'].includes(input.ownerUse)
             ? isFilterFieldVisible(targetField)
-            : !!getFieldInterface(targetField),
-        )
+            : !!getFieldInterface(targetField);
+        })
         .map((targetField) => ({
           field: targetField,
           fieldPath: `${getFieldName(field)}.${getFieldName(targetField)}`,

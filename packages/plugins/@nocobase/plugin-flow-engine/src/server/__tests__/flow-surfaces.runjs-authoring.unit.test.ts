@@ -15,6 +15,115 @@ import {
 } from '../flow-surfaces/runjs-authoring';
 
 describe('flowSurfaces RunJS authoring unit validation', () => {
+  it('should allow browser globals while preserving direct DOM render guardrails', () => {
+    const inspect = (code: string) =>
+      inspectRunJsAuthoringCode({
+        code,
+        path: '$.runjs.browserGlobals.code',
+        modelUse: 'JSBlockModel',
+      });
+
+    [
+      'ctx.render(null); window.document.createElement("div");',
+      'ctx.render(null); globalThis.document["createElement"]("div");',
+      'ctx.render(null); window["document"]["createElement"]("div");',
+      'ctx.render(null); globalThis["document"].createElement("div");',
+      'ctx.render(null); document.body.innerHTML = "<b>bad</b>";',
+    ].forEach((code) => {
+      const directDomError = inspect(code).find((error) => error.ruleId === 'runjs-direct-dom-render-forbidden');
+      expect(directDomError?.details?.repairClass).toBe('replace-innerhtml-with-render');
+    });
+
+    const browserGlobalRuleIds = inspect(
+      ['ctx.render(window.localStorage);', 'navigator.clipboard?.writeText?.("x");', 'await fetch("/ok");'].join('\n'),
+    ).map((error) => error.ruleId);
+
+    expect(browserGlobalRuleIds).not.toContain('runjs-global-unknown');
+    expect(browserGlobalRuleIds).not.toContain('runjs-direct-dom-render-forbidden');
+
+    const nodeGlobalErrors = inspect('ctx.render(null); process.exit(1);');
+
+    expect(nodeGlobalErrors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ruleId: 'runjs-global-unknown',
+          details: expect.objectContaining({
+            global: 'process',
+          }),
+        }),
+      ]),
+    );
+  });
+
+  it('should use AST function body ranges for destructured RunJS component parameters', () => {
+    const destructuredDeclarationErrors = inspectRunJsAuthoringCode({
+      code: [
+        'const React = ctx.React;',
+        'function Comp({ label, value } = {}) {',
+        '  return <div>{label}:{value}</div>;',
+        '}',
+        'ctx.render(<Comp label="A" value="B" />);',
+      ].join('\n'),
+      path: '$.runjs.destructuredDeclaration.code',
+      modelUse: 'JSBlockModel',
+    });
+
+    expect(destructuredDeclarationErrors).toEqual([]);
+
+    const patternMatrixErrors = inspectRunJsAuthoringCode({
+      code: [
+        'const React = ctx.React;',
+        'const A = ([first]) => <span>{first}</span>;',
+        'const B = function ({ label, ...rest }) { return <span>{label}</span>; };',
+        'const C = async ({ label } = {}) => { return label; };',
+        'function outer() {',
+        '  function inner({ label }) { return <span>{label}</span>; }',
+        '  return inner;',
+        '}',
+        'ctx.render(<div><A {...["x"]} /><B label="y" /></div>);',
+      ].join('\n'),
+      path: '$.runjs.patternMatrix.code',
+      modelUse: 'JSBlockModel',
+    });
+
+    expect(patternMatrixErrors).toEqual([]);
+  });
+
+  it('should keep React Hook top-level validation after switching to AST function ranges', () => {
+    const componentHookErrors = inspectRunJsAuthoringCode({
+      code: [
+        'const React = ctx.React;',
+        'function Comp({ label }) {',
+        '  const normalized = React.useMemo(() => label || "A", [label]);',
+        '  return <div>{normalized}</div>;',
+        '}',
+        'ctx.render(<Comp label="A" />);',
+      ].join('\n'),
+      path: '$.runjs.componentHook.code',
+      modelUse: 'JSBlockModel',
+    });
+
+    expect(componentHookErrors).toEqual([]);
+
+    const topLevelHookErrors = inspectRunJsAuthoringCode({
+      code: [
+        'const React = ctx.React;',
+        'const value = React.useMemo(() => "A", []);',
+        'ctx.render(<div>{value}</div>);',
+      ].join('\n'),
+      path: '$.runjs.topLevelHook.code',
+      modelUse: 'JSBlockModel',
+    });
+
+    expect(topLevelHookErrors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          ruleId: 'runjs-react-hook-top-level-forbidden',
+        }),
+      ]),
+    );
+  });
+
   it('should reject ctx.render inside React component render functions but allow top-level helper render calls', () => {
     const invalidErrors = inspectRunJsAuthoringCode({
       code: [
@@ -248,7 +357,13 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
     expect(nestedHelperErrors).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
-          ruleId: 'runjs-render-unreachable',
+          ruleId: 'runjs-global-unknown',
+          details: expect.objectContaining({
+            global: 'renderApp',
+          }),
+        }),
+        expect.objectContaining({
+          ruleId: 'runjs-render-top-level-wrapper-forbidden',
         }),
       ]),
     );
@@ -2283,7 +2398,7 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
         {
           type: 'jsBlock',
           settings: {
-            code: 'await fetch("/blocked");',
+            code: 'ctx.render(unknownBlockValue);',
           },
           flowRegistry: {
             unsafeBeforeRender: {
@@ -2291,7 +2406,7 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
                 runUnsafe: {
                   use: 'runjs',
                   params: {
-                    code: 'window["localStorage"].getItem("blocked");',
+                    code: 'return unknownRegistryValue;',
                   },
                 },
                 ignoredRequest: {
@@ -2311,11 +2426,11 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
       expect.arrayContaining([
         expect.objectContaining({
           path: '$.blocks[0].settings.code',
-          ruleId: 'runjs-global-blocked',
+          ruleId: 'runjs-global-unknown',
         }),
         expect.objectContaining({
           path: '$.blocks[0].flowRegistry.unsafeBeforeRender.steps.runUnsafe.params.code',
-          ruleId: 'runjs-window-property-blocked',
+          ruleId: 'runjs-global-unknown',
         }),
       ]),
     );
@@ -2336,14 +2451,14 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
             defaultRun: {
               use: 'runjs',
               defaultParams: {
-                code: 'await fetch("/blocked");',
+                code: 'return unknownDefaultValue;',
               },
             },
             scriptRun: {
               type: 'runjs',
               params: {
                 value: {
-                  script: 'window["localStorage"].getItem("blocked");',
+                  script: 'return unknownScriptValue;',
                 },
               },
             },
@@ -2357,11 +2472,11 @@ describe('flowSurfaces RunJS authoring unit validation', () => {
       expect.arrayContaining([
         expect.objectContaining({
           path: '$.customFlowRegistry.submitFlow.steps.defaultRun.defaultParams.code',
-          ruleId: 'runjs-global-blocked',
+          ruleId: 'runjs-global-unknown',
         }),
         expect.objectContaining({
           path: '$.customFlowRegistry.submitFlow.steps.scriptRun.params.value.script',
-          ruleId: 'runjs-window-property-blocked',
+          ruleId: 'runjs-global-unknown',
         }),
       ]),
     );
