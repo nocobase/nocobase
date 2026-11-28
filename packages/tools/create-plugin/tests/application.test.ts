@@ -73,6 +73,9 @@ async function app(
     await json(path.join(root, 'node_modules', name, 'package.json'), {
       name,
       version,
+      ...(name === '@nocobase/dev-config' && {
+        exports: { './oxlint': './dist/oxlint/index.js' },
+      }),
     });
   return root;
 }
@@ -371,10 +374,25 @@ describe('creating plugins in an application', () => {
     ).rejects.toMatchObject({ code: 'DUPLICATE_WORKSPACE_PACKAGE' });
   });
 
-  it('uses the scaffold linter versions when an older application has no Oxlint', async () => {
+  it('uses the scaffold linter and preset when an older application has no Oxlint', async () => {
     const root = await app();
     for (const name of ['oxlint', 'oxlint-tsgolint'])
       await rm(path.join(root, 'node_modules', name), { recursive: true });
+
+    await json(
+      path.join(root, 'node_modules/@nocobase/dev-config/package.json'),
+      {
+        name: '@nocobase/dev-config',
+        version: versions['@nocobase/dev-config'],
+        exports: { './eslint': './dist/eslint/index.js' },
+      },
+    );
+    const { default: currentConfig } = await import(
+      '@nocobase/dev-config/package.json',
+      {
+        with: { type: 'json' },
+      }
+    );
 
     const result = await createPlugin({
       directory: root,
@@ -386,6 +404,7 @@ describe('creating plugins in an application', () => {
       await readFile(path.join(result.targetDirectory, 'package.json'), 'utf8'),
     );
     expect(plugin.devDependencies).toMatchObject({
+      '@nocobase/dev-config': currentConfig.version,
       oxlint: versions.oxlint,
       'oxlint-tsgolint': versions['oxlint-tsgolint'],
     });
