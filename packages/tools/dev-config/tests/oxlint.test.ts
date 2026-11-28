@@ -356,6 +356,7 @@ it('maps every active rule in the legacy application preset', async () => {
         'quotes',
         'jsx-quotes',
         'no-dupe-args',
+        'no-unsafe-optional-chaining',
         'no-octal',
       ].includes(rule)
     ) {

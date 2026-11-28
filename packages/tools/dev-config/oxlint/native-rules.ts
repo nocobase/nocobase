@@ -125,6 +125,30 @@ export const reactRules: DummyRuleMap = {
   ],
 };
 
+// These native JSX checks also run when the legacy plugin has no JS Compiler API.
+export const nativeReactCompatibilityRules: DummyRuleMap = {
+  'react/hook-use-state': 'warn',
+  'react/iframe-missing-sandbox': 'error',
+  'react/jsx-key': 'error',
+  'react/jsx-no-comment-textnodes': 'error',
+  'react/jsx-no-script-url': 'error',
+  'react/no-array-index-key': 'warn',
+  'react/no-children-prop': 'error',
+  'react/no-clone-element': 'warn',
+  'react/no-danger': 'warn',
+  'react/no-danger-with-children': 'error',
+  'react/no-did-mount-set-state': 'error',
+  'react/no-did-update-set-state': 'error',
+  'react/no-direct-mutation-state': 'error',
+  'react/no-find-dom-node': 'error',
+  'react/no-namespace': 'error',
+  'react/no-render-return-value': 'error',
+  'react/no-unsafe': 'error',
+  'react/no-unstable-nested-components': 'error',
+  'react/no-will-update-set-state': 'error',
+  'react/void-dom-elements-no-children': 'error',
+};
+
 // Extended database tests and migration callbacks contain valid Vitest assertions.
 export const vitestRules: DummyRuleMap = {
   'vitest/expect-expect': 'off',

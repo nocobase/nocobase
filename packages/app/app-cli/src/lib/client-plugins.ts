@@ -412,7 +412,7 @@ export function removePluginSourceEntry(
   );
 
   let updated = sourceText.slice(0, start) + sourceText.slice(end);
-  if (importStatement) {
+  if (importStatement?.type === 'ImportDeclaration') {
     const importStart = statementFullStart(sourceFile, importStatement);
     const importEnd = importStatement.end;
     const offset = start < importStart ? start - end : 0;

@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import eslintReact from '@eslint-react/eslint-plugin';
 import { resolve } from 'import-meta-resolve';
 import type { DummyRuleMap, OxlintConfig, OxlintOverride } from 'oxlint';
 
@@ -24,6 +25,7 @@ import {
 import {
   baseRules,
   reactRules,
+  nativeReactCompatibilityRules,
   typeAwareRules,
   typescriptRules,
   untypedRules,
@@ -32,7 +34,29 @@ import {
 
 const allFiles: string[] = ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'];
 const nodeTestFiles: string[] = ['**/tests/build/**/*.test.mjs'];
-const reactRecommended = eslintReact.configs.recommended;
+const reactPlugin = fileURLToPath(
+  resolve('@eslint-react/eslint-plugin', import.meta.url),
+);
+
+function hasLegacyCompiler(): boolean {
+  let manifest: string;
+  try {
+    manifest = createRequire(reactPlugin).resolve('typescript/package.json');
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND')
+      return false;
+    throw error;
+  }
+  const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as {
+    version: string;
+  };
+  return /^[1-6]\./u.test(version);
+}
+
+// The legacy JSX plugin eagerly loads ts-api-utils, even for syntax rules.
+const reactRecommended = hasLegacyCompiler()
+  ? (await import('@eslint-react/eslint-plugin')).default.configs.recommended
+  : undefined;
 
 export interface SharedConfigOptions {
   ignores?: string[];
@@ -50,19 +74,18 @@ export const react: OxlintOverride[] = [
   {
     files: reactFiles,
     env: { browser: true },
-    jsPlugins: [
-      {
-        name: '@eslint-react',
-        specifier: fileURLToPath(
-          resolve('@eslint-react/eslint-plugin', import.meta.url),
-        ),
-      },
-    ],
+    ...(reactRecommended && {
+      jsPlugins: [{ name: '@eslint-react', specifier: reactPlugin }],
+    }),
     rules: {
       ...reactRules,
-      ...reactRecommended.rules,
-      '@eslint-react/no-context-provider': 'off',
-      '@eslint-react/no-use-context': 'off',
+      ...(reactRecommended
+        ? {
+            ...reactRecommended.rules,
+            '@eslint-react/no-context-provider': 'off',
+            '@eslint-react/no-use-context': 'off',
+          }
+        : nativeReactCompatibilityRules),
       'nocobase/no-restricted-syntax': ['error', ...clientEnvRestrictions],
     },
   },
@@ -94,7 +117,7 @@ const createConfig = (
   categories: { correctness: 'off' },
   env: { es2024: true },
   options: { typeAware: true, reportUnusedDisableDirectives: 'warn' },
-  settings: reactRecommended.settings,
+  settings: reactRecommended?.settings,
   jsPlugins: [
     {
       name: 'nocobase',
@@ -102,6 +125,7 @@ const createConfig = (
     },
   ],
   ignorePatterns: [
+    '**/node_modules/**',
     ...defaultIgnores,
     // Node's build tests are sources, unlike the build output that the shared ignore covers.
     '!**/tests/build/**',
@@ -184,11 +208,20 @@ export const createShadcnRegistryConfig = (
     rules: {
       'react/only-export-components': 'off',
       'react/set-state-in-effect': 'off',
-      '@eslint-react/set-state-in-effect': 'off',
-      '@eslint-react/no-nested-component-definitions': 'off',
-      '@eslint-react/no-array-index-key': 'off',
-      '@eslint-react/dom-no-dangerously-set-innerhtml': 'off',
-      '@eslint-react/use-state': 'off',
+      ...(reactRecommended
+        ? {
+            '@eslint-react/set-state-in-effect': 'off',
+            '@eslint-react/no-nested-component-definitions': 'off',
+            '@eslint-react/no-array-index-key': 'off',
+            '@eslint-react/dom-no-dangerously-set-innerhtml': 'off',
+            '@eslint-react/use-state': 'off',
+          }
+        : {
+            'react/no-unstable-nested-components': 'off',
+            'react/no-array-index-key': 'off',
+            'react/no-danger': 'off',
+            'react/hook-use-state': 'off',
+          }),
     },
   },
   {

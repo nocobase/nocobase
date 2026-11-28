@@ -1,6 +1,6 @@
 # Oxlint presets
 
-Install `@nocobase/dev-config`, `oxlint`, `oxlint-tsgolint`, and `eslint` as development dependencies. Use the catalog versions in a NocoBase workspace. The preset uses Oxlint's native TypeScript rules with tsgolint. Oxlint's JS plugin host runs the existing `@eslint-react` rules, selector-based restrictions, and a few compatibility rules that need ESLint's rule definitions. Oxlint runs the React Hooks checks with fixed React Compiler options and gating disabled.
+Install `@nocobase/dev-config`, `oxlint`, `oxlint-tsgolint`, and `eslint` as development dependencies. Use the catalog versions in a NocoBase workspace. The preset uses Oxlint's native TypeScript rules with tsgolint. Oxlint's JS plugin host runs the existing `@eslint-react` rules, selector-based restrictions, and a few compatibility rules that need ESLint's rule definitions. Oxlint runs the React Hooks checks with fixed React Compiler options and gating disabled. When the React plugin resolves TypeScript 7, the Oxlint preset uses native React and JSX rules because the legacy React plugin requires the TypeScript 6 JavaScript API. The React rule sets differ where Oxlint has no equivalent.
 
 The pinned Linux x64 GNU build of Oxlint requires AVX2 and BMI2. For Linux x64 virtual machines, use a CPU model that exposes both features. An older CPU model can terminate Oxlint with `SIGILL` before it reports any lint results.
 
