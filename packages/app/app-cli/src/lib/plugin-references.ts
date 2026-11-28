@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { loadTypeScript } from './client-plugins.ts';
+import { parseSync, Visitor } from 'oxc-parser';
 import type { PluginUnregistrationPlan } from './plugin-registration.ts';
 import { resolveRegisteredPluginNames } from './skills-sync.ts';
 
@@ -52,24 +52,7 @@ export async function checkRetainedPluginReferences(
       const file = path.join(entry.parentPath, entry.name);
       const source = rewritten.get(file) ?? (await readFile(file, 'utf8'));
       if (!source.includes(packageName)) continue;
-      const ts = await loadTypeScript(appRoot, file);
-      const js = ts.transpileModule(source, {
-        fileName: file,
-        compilerOptions: {
-          module: ts.ModuleKind.ESNext,
-          verbatimModuleSyntax: true,
-          jsx: ts.JsxEmit.Preserve,
-        },
-      }).outputText;
-      if (
-        ts
-          .preProcessFile(js, true, true)
-          .importedFiles.some(
-            ({ fileName }) =>
-              fileName === packageName ||
-              fileName.startsWith(packageName + '/'),
-          )
-      )
+      if (hasRuntimeReference(file, source, packageName))
         blocked.push(path.relative(appRoot, file));
     }
   }
@@ -77,4 +60,53 @@ export async function checkRetainedPluginReferences(
     throw new Error(
       `Cannot unregister ${packageName}: still referenced by ${blocked.join(', ')}.`,
     );
+}
+
+/** Type-only imports and exports disappear from emitted JavaScript. */
+function hasRuntimeReference(
+  file: string,
+  source: string,
+  name: string,
+): boolean {
+  const { program, errors } = parseSync(file, source);
+  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+  const matches = (specifier: unknown): boolean =>
+    typeof specifier === 'string' &&
+    (specifier === name || specifier.startsWith(name + '/'));
+  let referenced = false;
+  new Visitor({
+    ImportDeclaration(node) {
+      if (node.importKind !== 'type' && matches(node.source.value))
+        referenced = true;
+    },
+    ExportNamedDeclaration(node) {
+      if (node.exportKind !== 'type' && matches(node.source?.value))
+        referenced = true;
+    },
+    ExportAllDeclaration(node) {
+      if (node.exportKind !== 'type' && matches(node.source.value))
+        referenced = true;
+    },
+    ImportExpression({ source }) {
+      if (source.type === 'Literal' && matches(source.value)) referenced = true;
+    },
+    TSImportEqualsDeclaration(node) {
+      if (
+        node.importKind !== 'type' &&
+        node.moduleReference.type === 'TSExternalModuleReference' &&
+        matches(node.moduleReference.expression.value)
+      )
+        referenced = true;
+    },
+    CallExpression({ callee, arguments: args }) {
+      if (
+        callee.type === 'Identifier' &&
+        callee.name === 'require' &&
+        args[0]?.type === 'Literal' &&
+        matches(args[0].value)
+      )
+        referenced = true;
+    },
+  }).visit(program);
+  return referenced;
 }

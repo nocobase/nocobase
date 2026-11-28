@@ -13,8 +13,8 @@
     "check:structure": "./check.sh",
     "typecheck": "astro check",
     "test": "vitest run",
-    "lint": "astro sync && eslint . --max-warnings 0",
-    "lint:fix": "astro sync && eslint . --fix --max-warnings 0",
+    "lint": "astro sync && oxlint --type-aware --deny-warnings && eslint \"**/*.astro\" --max-warnings 0",
+    "lint:fix": "astro sync && oxlint --type-aware --deny-warnings --fix && eslint \"**/*.astro\" --max-warnings 0 --fix",
     "format": "prettier --write ."
   },
   "devDependencies": {
@@ -32,6 +32,8 @@
     "ali-oss": "^6.20.0",
     "astro": "7.3.5",
     "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "eslint-plugin-astro": "3.2.1",
     "globals": "catalog:",
     "mdast-util-to-string": "4.0.0",

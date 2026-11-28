@@ -120,6 +120,7 @@ const createConfig = (
     'nocobase/jsx-quotes': ['error', 'prefer-single'],
     'nocobase/no-dupe-args': 'error',
     'nocobase/no-octal': 'error',
+    'nocobase/no-unsafe-optional-chaining': 'error',
   },
   overrides: [
     {

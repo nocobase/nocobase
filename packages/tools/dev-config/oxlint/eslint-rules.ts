@@ -8,6 +8,7 @@ for (const name of [
   'jsx-quotes',
   'no-dupe-args',
   'no-octal',
+  'no-unsafe-optional-chaining',
   'quotes',
   'no-restricted-imports',
   'no-restricted-syntax',

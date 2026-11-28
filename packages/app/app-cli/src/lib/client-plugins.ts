@@ -1,19 +1,23 @@
 // Reads and edits an application's `client/plugins.ts`.
 //
-// The file is application source, so edits preserve everything the author wrote. TypeScript is used only to locate two
+// The file is application source, so edits preserve everything the author wrote. The parser is used only to locate two
 // things — the package import group and the argument array of `defineClientPlugins(...)` — and the edit itself is a
 // splice into the original text. A full AST reprint would discard comments and formatting.
 //
-// TypeScript and Prettier are resolved from the application rather than from this package, so an app formats its own
-// source with its own configuration and version. Both are optional: an app that has neither still gets a correct edit,
-// only an unformatted one.
+// Prettier is resolved from the application, so it formats the edit with its own configuration and version.
 import { createRequire } from 'node:module';
 import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
-import type ts from 'typescript';
+import {
+  parseSync,
+  Visitor,
+  type ArrayExpression,
+  type ArrayExpressionElement,
+  type ImportDeclaration,
+  type Program,
+} from 'oxc-parser';
 
 const PLUGIN_PACKAGE_PATTERN =
   /^@[a-z0-9][a-z0-9-]*\/app-(?:plugin|portal)-([a-z0-9][a-z0-9-]*)$/;
@@ -111,37 +115,28 @@ export async function writeClientPlugins(
   return filePath;
 }
 
-/**
- * Loads the TypeScript the application depends on. Editing app source with the app's own compiler avoids a second
- * TypeScript in the dependency tree purely so the CLI can parse a file the app already builds.
- */
-export async function loadTypeScript(
-  appRoot: string,
-  fileLabel: string,
-): Promise<typeof ts> {
-  const require = createRequire(path.join(appRoot, 'package.json'));
-  let typescriptPath: string;
+// Preserve the manual edit path for applications without a compiler installed.
+function requireApplicationCompiler(appRoot: string, fileLabel: string): void {
   try {
-    typescriptPath = require.resolve('typescript');
+    createRequire(path.join(appRoot, 'package.json')).resolve(
+      'typescript/package.json',
+    );
   } catch (error) {
     if (
       !(error instanceof Error) ||
       !('code' in error) ||
       error.code !== 'MODULE_NOT_FOUND'
-    ) {
+    )
       throw error;
-    }
     throw new MissingTypeScriptError(
       `TypeScript is not installed in ${appRoot}, so ${fileLabel} cannot be edited automatically.`,
       { cause: error },
     );
   }
-  const loaded: unknown = await import(pathToFileURL(typescriptPath).href);
-  return interopDefault<typeof ts>(loaded, 'createSourceFile');
 }
 
 /**
- * Raised when the application has no TypeScript to parse `client/plugins.ts` with. It is a distinct type because
+ * Raised when the application has no compiler installed. It is a distinct type because
  * callers treat it as a reason to degrade to printed instructions rather than as a failure: everything else about a
  * registration works without a compiler, and losing the install over a formatting tool would be a poor trade.
  */
@@ -161,8 +156,7 @@ export interface ManualClientPluginEdit {
 }
 
 /**
- * Describes the edit without parsing anything, so the instructions survive the absence of the compiler that would
- * normally apply them.
+ * Describes the edit without parsing anything, so the instructions survive the absence of an installed application compiler.
  */
 export function describeClientPluginEdit(
   appRoot: string,
@@ -178,7 +172,7 @@ export function describeClientPluginEdit(
 }
 
 /**
- * Both TypeScript and Prettier are CommonJS. Node hoists named exports from some CJS modules and not others, so the
+ * Node hoists named exports from some CJS modules and not others, so the
  * usable object is either the namespace itself or its `default`. Probing for a known member picks the right one
  * without depending on which form a given version produces.
  */
@@ -194,62 +188,56 @@ function interopDefault<T>(loaded: unknown, member: string): T {
   throw new Error(`Loaded module does not provide ${member}().`);
 }
 
-function parse(typescript: typeof ts, sourceText: string): ts.SourceFile {
-  return typescript.createSourceFile(
-    'plugins.ts',
-    sourceText,
-    typescript.ScriptTarget.Latest,
-    true,
-    typescript.ScriptKind.TS,
-  );
+function parse(
+  sourceText: string,
+  definition: PluginSourceDefinition,
+): Program {
+  const { program, errors } = parseSync(definition.fileLabel, sourceText);
+  if (errors.length)
+    throw new Error(`${definition.fileLabel}: ${errors[0].message}`);
+  return program;
 }
 
-/**
- * Locates the `defineClientPlugins([...])` argument array. Everything the codegen needs is derived from this one node.
- */
-function findRegistrationArray(
-  typescript: typeof ts,
-  sourceFile: ts.SourceFile,
-  definition: PluginSourceDefinition,
-): ts.ArrayLiteralExpression {
-  let found: ts.ArrayLiteralExpression | undefined;
-  const visit = (node: ts.Node): void => {
-    if (found) {
-      return;
-    }
-    if (
-      typescript.isCallExpression(node) &&
-      typescript.isIdentifier(node.expression) &&
-      node.expression.text === definition.registerCallName &&
-      node.arguments.length === 1 &&
-      typescript.isArrayLiteralExpression(node.arguments[0])
-    ) {
-      found = node.arguments[0];
-      return;
-    }
-    typescript.forEachChild(node, visit);
-  };
-  typescript.forEachChild(sourceFile, visit);
+function defaultBinding(statement: ImportDeclaration): string | undefined {
+  return statement.specifiers.find(
+    (item) => item.type === 'ImportDefaultSpecifier',
+  )?.local.name;
+}
 
-  if (!found) {
+/** Locate the registration array for the source editor. */
+function findRegistrationArray(
+  sourceFile: Program,
+  definition: PluginSourceDefinition,
+): ArrayExpression {
+  let found: ArrayExpression | undefined;
+  new Visitor({
+    CallExpression(node) {
+      if (
+        !found &&
+        node.callee.type === 'Identifier' &&
+        node.callee.name === definition.registerCallName &&
+        node.arguments.length === 1 &&
+        node.arguments[0].type === 'ArrayExpression'
+      )
+        found = node.arguments[0];
+    },
+  }).visit(sourceFile);
+  if (!found)
     throw new Error(
       `${definition.fileLabel} must call ${definition.registerCallName}() with an array literal.`,
     );
-  }
   return found;
 }
 
-/** Package names already registered, in registration order. */
 function elementLocalName(
-  typescript: typeof ts,
-  element: ts.Expression,
+  element: ArrayExpressionElement,
   definition: PluginSourceDefinition,
 ): string | undefined {
   const candidate =
-    definition.entryKind === 'call' && typescript.isCallExpression(element)
-      ? element.expression
+    definition.entryKind === 'call' && element?.type === 'CallExpression'
+      ? element.callee
       : element;
-  return typescript.isIdentifier(candidate) ? candidate.text : undefined;
+  return candidate?.type === 'Identifier' ? candidate.name : undefined;
 }
 
 function packageNameFromSpecifier(
@@ -263,32 +251,21 @@ function packageNameFromSpecifier(
 }
 
 export function listPluginSourceEntries(
-  typescript: typeof ts,
   sourceText: string,
   definition: PluginSourceDefinition,
 ): PluginSourceEntry[] {
-  const sourceFile = parse(typescript, sourceText);
+  const sourceFile = parse(sourceText, definition);
   const importsByLocalName = new Map<string, string>();
-  for (const statement of sourceFile.statements) {
-    if (
-      !typescript.isImportDeclaration(statement) ||
-      !typescript.isStringLiteral(statement.moduleSpecifier)
-    ) {
-      continue;
-    }
-    const localName = statement.importClause?.name?.text;
-    if (localName) {
-      importsByLocalName.set(localName, statement.moduleSpecifier.text);
-    }
+  for (const statement of sourceFile.body) {
+    if (statement.type !== 'ImportDeclaration') continue;
+    const localName = defaultBinding(statement);
+    if (localName) importsByLocalName.set(localName, statement.source.value);
   }
 
   const entries: PluginSourceEntry[] = [];
-  for (const element of findRegistrationArray(
-    typescript,
-    sourceFile,
-    definition,
-  ).elements) {
-    const localName = elementLocalName(typescript, element, definition);
+  for (const element of findRegistrationArray(sourceFile, definition)
+    .elements) {
+    const localName = elementLocalName(element, definition);
     if (!localName) {
       continue;
     }
@@ -308,43 +285,53 @@ export function listPluginSourceEntries(
   return entries;
 }
 
-function insertionOffsetForImport(
-  typescript: typeof ts,
-  sourceFile: ts.SourceFile,
+function insertionOffsetForImport(sourceFile: Program): number {
+  const imports = sourceFile.body.filter(
+    (statement) => statement.type === 'ImportDeclaration',
+  );
+  const lastPackageImport = imports
+    .filter((statement) => !statement.source.value.startsWith('.'))
+    .at(-1);
+  if (lastPackageImport) return lastPackageImport.end;
+  if (imports.length) return statementFullStart(sourceFile, imports[0]);
+  return sourceFile.body[0]?.start ?? 0;
+}
+
+function statementFullStart(
+  sourceFile: Program,
+  statement: ImportDeclaration,
 ): number {
-  const imports = sourceFile.statements.filter(typescript.isImportDeclaration);
-  const packageImports = imports.filter((statement) => {
-    return (
-      typescript.isStringLiteral(statement.moduleSpecifier) &&
-      !statement.moduleSpecifier.text.startsWith('.')
-    );
-  });
-  if (packageImports.length > 0) {
-    return packageImports[packageImports.length - 1].getEnd();
+  const index = sourceFile.body.indexOf(statement);
+  return sourceFile.body[index - 1]?.end ?? sourceFile.hashbang?.end ?? 0;
+}
+
+/** Skip comments while locating the comma between two array slots. */
+function commaEnd(sourceText: string, start: number, end: number): number {
+  const separator = /\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|,/gu;
+  separator.lastIndex = start;
+  let match: RegExpExecArray | null;
+  while ((match = separator.exec(sourceText)) && match.index < end) {
+    if (match[0] === ',') return separator.lastIndex;
   }
-  if (imports.length > 0) {
-    return imports[0].getFullStart();
-  }
-  return sourceFile.statements[0]?.getStart(sourceFile) ?? 0;
+  return start;
 }
 
 export function addPluginSourceEntry(
-  typescript: typeof ts,
   sourceText: string,
   packageName: string,
   definition: PluginSourceDefinition,
 ): PluginSourceEdit {
   const localName = localNameFor(packageName);
-  const existing = listPluginSourceEntries(typescript, sourceText, definition);
+  const existing = listPluginSourceEntries(sourceText, definition);
   if (existing.some((entry) => entry.packageName === packageName)) {
     return { changed: false, sourceText };
   }
 
-  const sourceFile = parse(typescript, sourceText);
-  const conflicting = sourceFile.statements.some(
+  const sourceFile = parse(sourceText, definition);
+  const conflicting = sourceFile.body.some(
     (statement) =>
-      typescript.isImportDeclaration(statement) &&
-      statement.importClause?.name?.text === localName,
+      statement.type === 'ImportDeclaration' &&
+      defaultBinding(statement) === localName,
   );
   if (conflicting) {
     throw new Error(
@@ -352,15 +339,19 @@ export function addPluginSourceEntry(
     );
   }
 
-  const array = findRegistrationArray(typescript, sourceFile, definition);
+  const array = findRegistrationArray(sourceFile, definition);
   const importText = `\nimport ${localName} from '${packageName}${definition.entrySpecifierSuffix}';`;
-  const importOffset = insertionOffsetForImport(typescript, sourceFile);
+  const importOffset = insertionOffsetForImport(sourceFile);
 
   // Append rather than sort: appending is predictable and preserves the contribution order arranged by the author.
   const last = array.elements[array.elements.length - 1];
-  const entryOffset = last ? last.getEnd() : array.getStart(sourceFile) + 1;
+  const entryOffset = last?.end ?? array.start + 1;
   const expression =
     definition.entryKind === 'call' ? `${localName}()` : localName;
+  if (array.elements.length && !last)
+    throw new Error(
+      `${definition.fileLabel} has an empty slot at the end of its registration array.`,
+    );
   const entryText = last ? `,\n  ${expression}` : `\n  ${expression},\n`;
 
   const withEntry =
@@ -376,23 +367,20 @@ export function addPluginSourceEntry(
 }
 
 export function removePluginSourceEntry(
-  typescript: typeof ts,
   sourceText: string,
   packageName: string,
   definition: PluginSourceDefinition,
 ): PluginSourceEdit {
-  const existing = listPluginSourceEntries(typescript, sourceText, definition);
+  const existing = listPluginSourceEntries(sourceText, definition);
   const target = existing.find((entry) => entry.packageName === packageName);
   if (!target) {
     return { changed: false, sourceText };
   }
 
-  const sourceFile = parse(typescript, sourceText);
-  const array = findRegistrationArray(typescript, sourceFile, definition);
+  const sourceFile = parse(sourceText, definition);
+  const array = findRegistrationArray(sourceFile, definition);
   const index = array.elements.findIndex((element) => {
-    return (
-      elementLocalName(typescript, element, definition) === target.localName
-    );
+    return elementLocalName(element, definition) === target.localName;
   });
   const element = array.elements[index];
 
@@ -400,27 +388,33 @@ export function removePluginSourceEntry(
   // doubled or dangling comma. The sole remaining entry is its own case: taking only the element would leave the comma
   // it carried behind as `[,]`, which is an array hole rather than an empty array, so the whole span between the
   // brackets goes.
-  let start = element.getFullStart();
-  let end = element.getEnd();
+  if (!element)
+    throw new Error(`Missing registration for ${target.localName}.`);
+  const previous = array.elements[index - 1];
+  const next = array.elements[index + 1];
+  const before = previous?.end ?? array.start + 1;
+  let start =
+    index === 0 ? before : commaEnd(sourceText, before, element.start);
+  let end = element.end;
   if (array.elements.length === 1) {
-    start = array.getStart(sourceFile) + 1;
-    end = array.getEnd() - 1;
+    start = array.start + 1;
+    end = array.end - 1;
   } else if (index < array.elements.length - 1) {
-    end = array.elements[index + 1].getFullStart();
+    end = commaEnd(sourceText, element.end, next?.start ?? array.end);
   } else if (index > 0) {
-    start = array.elements[index - 1].getEnd();
+    start = before;
   }
 
-  const importStatement = sourceFile.statements.find(
+  const importStatement = sourceFile.body.find(
     (statement) =>
-      typescript.isImportDeclaration(statement) &&
-      statement.importClause?.name?.text === target.localName,
+      statement.type === 'ImportDeclaration' &&
+      defaultBinding(statement) === target.localName,
   );
 
   let updated = sourceText.slice(0, start) + sourceText.slice(end);
   if (importStatement) {
-    const importStart = importStatement.getFullStart();
-    const importEnd = importStatement.getEnd();
+    const importStart = statementFullStart(sourceFile, importStatement);
+    const importEnd = importStatement.end;
     const offset = start < importStart ? start - end : 0;
     updated =
       updated.slice(0, importStart + offset) +
@@ -467,24 +461,15 @@ export async function formatPluginsFile(
   });
 }
 
-export function listClientPlugins(
-  typescript: typeof ts,
-  sourceText: string,
-): ClientPluginEntry[] {
-  return listPluginSourceEntries(
-    typescript,
-    sourceText,
-    CLIENT_SOURCE_DEFINITION,
-  );
+export function listClientPlugins(sourceText: string): ClientPluginEntry[] {
+  return listPluginSourceEntries(sourceText, CLIENT_SOURCE_DEFINITION);
 }
 
 export function addClientPlugin(
-  typescript: typeof ts,
   sourceText: string,
   packageName: string,
 ): ClientPluginsEdit {
   return addPluginSourceEntry(
-    typescript,
     sourceText,
     packageName,
     CLIENT_SOURCE_DEFINITION,
@@ -492,12 +477,10 @@ export function addClientPlugin(
 }
 
 export function removeClientPlugin(
-  typescript: typeof ts,
   sourceText: string,
   packageName: string,
 ): ClientPluginsEdit {
   return removePluginSourceEntry(
-    typescript,
     sourceText,
     packageName,
     CLIENT_SOURCE_DEFINITION,
@@ -523,37 +506,22 @@ export interface PluginSourceEditor {
 
 export type ClientPluginsEditor = PluginSourceEditor;
 
-/**
- * Binds the editing functions to the application's TypeScript, so a caller performing several edits loads the compiler
- * once and does not thread it through every call.
- */
 export async function createClientPluginsEditor(
   appRoot: string,
 ): Promise<ClientPluginsEditor> {
-  const typescript = await loadTypeScript(
-    appRoot,
-    CLIENT_SOURCE_DEFINITION.fileLabel,
-  );
-  return {
-    add: (sourceText, packageName) =>
-      addClientPlugin(typescript, sourceText, packageName),
-    list: (sourceText) => listClientPlugins(typescript, sourceText),
-    remove: (sourceText, packageName) =>
-      removeClientPlugin(typescript, sourceText, packageName),
-  };
+  return createPluginSourceEditor(appRoot, CLIENT_SOURCE_DEFINITION);
 }
 
 export async function createPluginSourceEditor(
   appRoot: string,
   definition: PluginSourceDefinition,
 ): Promise<PluginSourceEditor> {
-  const typescript = await loadTypeScript(appRoot, definition.fileLabel);
+  requireApplicationCompiler(appRoot, definition.fileLabel);
   return {
     add: (sourceText, packageName) =>
-      addPluginSourceEntry(typescript, sourceText, packageName, definition),
-    list: (sourceText) =>
-      listPluginSourceEntries(typescript, sourceText, definition),
+      addPluginSourceEntry(sourceText, packageName, definition),
+    list: (sourceText) => listPluginSourceEntries(sourceText, definition),
     remove: (sourceText, packageName) =>
-      removePluginSourceEntry(typescript, sourceText, packageName, definition),
+      removePluginSourceEntry(sourceText, packageName, definition),
   };
 }

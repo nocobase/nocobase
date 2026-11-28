@@ -14,7 +14,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import ts from 'typescript';
+import ts from 'typescript6';
 
 import { inspectSource } from '../../packages/app/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs';
 

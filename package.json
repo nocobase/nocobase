@@ -59,7 +59,7 @@
     "db:example": "cd dev/db && tsx examples/command.ts",
     "db:playground": "cd dev/db && tsx playground/command.ts",
     "db:benchmark": "cd dev/db && tsx benchmarks/numeric/run.ts",
-    "db:lint": "eslint dev/db --max-warnings 0",
+    "db:lint": "cd dev/db && oxlint --type-aware --deny-warnings",
     "db:typecheck": "tsc -p dev/db/tsconfig.json --noEmit",
     "db:test": "cd dev/db && vitest run",
     "db:check": "pnpm db:lint && pnpm db:typecheck && pnpm db:test",
@@ -88,12 +88,15 @@
     "husky": "catalog:",
     "knex": "catalog:",
     "lint-staged": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
+    "typescript6": "catalog:",
     "vite": "catalog:",
+    "vitest": "catalog:",
     "yaml": "catalog:"
   }
 }

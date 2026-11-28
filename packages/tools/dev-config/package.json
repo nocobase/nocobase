@@ -79,8 +79,8 @@
     "build": "node ./scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings=0",
-    "lint:fix": "eslint . --fix --max-warnings=0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "fix": "pnpm lint:fix && pnpm format",
@@ -89,14 +89,15 @@
     "pack:check": "node ./scripts/pack-check.ts"
   },
   "dependencies": {
-    "@eslint/js": "catalog:",
     "@eslint-react/eslint-plugin": "catalog:",
+    "@eslint/js": "catalog:",
     "@vitest/eslint-plugin": "catalog:",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-react-hooks": "catalog:",
     "eslint-plugin-react-refresh": "catalog:",
     "globals": "catalog:",
     "import-meta-resolve": "^4.2.0",
+    "oxc-parser": "catalog:",
     "typescript-eslint": "catalog:"
   },
   "devDependencies": {
@@ -128,7 +129,7 @@
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "^6.0.3 || ^7.0.0",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

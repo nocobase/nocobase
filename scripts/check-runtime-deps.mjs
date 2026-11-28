@@ -23,7 +23,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 /** Groups whose packages ship code to a consumer. Templates are applications; they are the end of the line. */
 const CHECKED_GROUPS = ['plugins', 'examples', 'libs', 'app', 'tools'];

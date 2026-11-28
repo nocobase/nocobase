@@ -292,6 +292,15 @@ async function applicationProject(
           }
         }
       }
+      if (!installed && (name === 'oxlint' || name === 'oxlint-tsgolint')) {
+        // Older applications may still use ESLint. The plugin can install its
+        // own linter at the scaffold's version without changing the app.
+        const scaffoldRoot = path.resolve(import.meta.dirname, '../..');
+        const scaffold = await manifestAt(scaffoldRoot);
+        const pinned = scaffold?.devDependencies?.[name];
+        if (pinned && valid(pinned)) return pinned;
+        installed = await installedManifest(scaffoldRoot, name);
+      }
       if (!installed || !valid(installed.version)) {
         throw new ProjectError(
           'DEPENDENCY_NOT_INSTALLED',

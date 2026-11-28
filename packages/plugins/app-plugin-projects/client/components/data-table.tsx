@@ -31,7 +31,6 @@ import { cn } from 'cn';
 declare module '@tanstack/react-table' {
   // Column sizing without a second table API: a column may give its header and cells
   // a class, such as a fixed width or a capped, truncating title.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     readonly className?: string;
   }

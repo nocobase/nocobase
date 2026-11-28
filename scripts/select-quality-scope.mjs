@@ -17,6 +17,7 @@ export const fullFiles = new Set([
   'pnpmfile.cjs',
   '.gitignore',
   'eslint.config.js',
+  'oxlint.config.ts',
   'lint-staged.config.mjs',
 ]);
 

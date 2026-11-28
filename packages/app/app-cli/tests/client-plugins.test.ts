@@ -31,15 +31,10 @@ function moduleDirectory(packageName: string): string {
   return path.dirname(require.resolve(`${packageName}/package.json`));
 }
 
-/**
- * Builds a throwaway application. The editor resolves TypeScript from the application rather than from the CLI, so a
- * temporary directory only becomes editable once a compiler is reachable from it; linking the one this repository
- * already installs keeps the test honest about that lookup instead of stubbing it out.
- */
 async function createApp({
   prettier = false,
-  typescript = true,
-}: { prettier?: boolean; typescript?: boolean } = {}): Promise<string> {
+  typescript = 'typescript',
+}: { prettier?: boolean; typescript?: string | false } = {}): Promise<string> {
   const appRoot = await mkdtemp(path.join(os.tmpdir(), 'app-cli-client-'));
   created.push(appRoot);
   await writeFile(
@@ -49,7 +44,7 @@ async function createApp({
   await mkdir(path.join(appRoot, 'node_modules'), { recursive: true });
   if (typescript) {
     await symlink(
-      moduleDirectory('typescript'),
+      moduleDirectory(typescript),
       path.join(appRoot, 'node_modules', 'typescript'),
       'junction',
     );
@@ -90,7 +85,7 @@ function sourceWith(...shortNames: string[]): string {
 }
 
 // Exercise Node's native ESM loader without Vitest's URL transforms or fallback module lookup paths.
-function checkCompilerInNode(appRoot: string, assertion: string): void {
+function checkEditorInNode(appRoot: string, assertion: string): void {
   const editorUrl = new URL('../src/lib/client-plugins.ts', import.meta.url);
   execFileSync(
     process.execPath,
@@ -107,61 +102,33 @@ ${assertion}`,
   );
 }
 
-describe('loading the application TypeScript compiler', () => {
-  it('loads a compiler entry whose path contains URL characters', async () => {
-    const appRoot = await createApp({ typescript: false });
-    const compilerRoot = path.join(appRoot, 'node_modules', 'typescript');
-    const entry = 'compiler #entry.cjs';
-    await mkdir(compilerRoot);
-    await writeFile(
-      path.join(compilerRoot, 'package.json'),
-      JSON.stringify({ name: 'typescript', main: entry }),
-    );
-    await writeFile(
-      path.join(compilerRoot, entry),
-      `module.exports = require(${JSON.stringify(require.resolve('typescript'))});\n`,
-    );
-
-    checkCompilerInNode(
-      appRoot,
-      `const editor = await createClientPluginsEditor(appRoot);
-assert.deepEqual(editor.list(${JSON.stringify(sourceWith('alpha'))}), [
+describe('application TypeScript compatibility', () => {
+  it.each(['typescript', 'typescript7'])(
+    'edits source with %s installed',
+    async (typescript) => {
+      const appRoot = await createApp({ typescript });
+      checkEditorInNode(
+        appRoot,
+        `const editor = await createClientPluginsEditor(appRoot);
+const original = ${JSON.stringify(sourceWith('alpha'))};
+const added = editor.add(original, '@nocobase/app-plugin-beta');
+assert.deepEqual(editor.list(added.sourceText), [
   { localName: 'alpha', packageName: '@nocobase/app-plugin-alpha' },
-]);`,
-    );
-  });
+  { localName: 'beta', packageName: '@nocobase/app-plugin-beta' },
+]);
+assert.equal(editor.remove(added.sourceText, '@nocobase/app-plugin-beta').sourceText, original);`,
+      );
+    },
+  );
 
   it('reports a missing compiler', async () => {
     const appRoot = await createApp({ typescript: false });
 
-    checkCompilerInNode(
+    checkEditorInNode(
       appRoot,
       `await assert.rejects(createClientPluginsEditor(appRoot), {
   name: 'MissingTypeScriptError',
   message: /TypeScript is not installed/,
-});`,
-    );
-  });
-
-  it('preserves errors thrown by an installed compiler', async () => {
-    const appRoot = await createApp({ typescript: false });
-    const compilerRoot = path.join(appRoot, 'node_modules', 'typescript');
-    await mkdir(compilerRoot);
-    await writeFile(
-      path.join(compilerRoot, 'package.json'),
-      JSON.stringify({ name: 'typescript', main: 'index.cjs' }),
-    );
-    await writeFile(
-      path.join(compilerRoot, 'index.cjs'),
-      "throw Object.assign(new Error('Compiler dependency is missing'), { code: 'MODULE_NOT_FOUND' });\n",
-    );
-
-    checkCompilerInNode(
-      appRoot,
-      `await assert.rejects(createClientPluginsEditor(appRoot), {
-  name: 'Error',
-  code: 'MODULE_NOT_FOUND',
-  message: 'Compiler dependency is missing',
 });`,
     );
   });

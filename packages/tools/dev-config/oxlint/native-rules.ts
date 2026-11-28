@@ -2,8 +2,15 @@ import js from '@eslint/js';
 import type { DummyRuleMap } from 'oxlint';
 import { additionalTestBlockFunctions } from '../lint/policy.js';
 
-// The pinned parser accepts these forms in scripts, so the preset uses ESLint rules for them.
-const compatibilityRules = new Set(['no-dupe-args', 'no-octal']);
+// Keep ESLint rule behavior where the native equivalent differs, along with
+// the legacy preset’s Prettier exceptions.
+const compatibilityRules = new Set([
+  'no-dupe-args',
+  'no-octal',
+  'no-unsafe-optional-chaining',
+  // Prettier controls wrapping, including multiline computed property access.
+  'no-unexpected-multiline',
+]);
 
 export const baseRules: DummyRuleMap = Object.fromEntries(
   Object.entries(js.configs.recommended.rules).filter(
