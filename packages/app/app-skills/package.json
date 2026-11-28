@@ -42,5 +42,8 @@
     "prettier": {
       "optional": true
     }
+  },
+  "dependencies": {
+    "oxc-parser": "catalog:"
   }
 }

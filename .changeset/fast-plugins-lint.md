@@ -12,4 +12,4 @@
 '@nocobase/dev-config': patch
 ---
 
-Generate plugins with type-aware Oxlint and read application plugin registrations with either TypeScript 6 or TypeScript 7.
+Generate plugins with type-aware Oxlint and edit application plugin registrations and run the UI component checker independently of the application’s TypeScript version.

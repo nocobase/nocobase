@@ -14,8 +14,6 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
-import ts from 'typescript6';
-
 import { inspectSource } from '../../packages/app/app-skills/skills/nocobase-app-development/scripts/check-ui-components.mjs';
 
 const checker = fileURLToPath(
@@ -26,7 +24,9 @@ const checker = fileURLToPath(
 );
 const root = resolve('/fixture');
 const file = resolve(root, 'client/pages/customer.tsx');
-const inspect = (source) => inspectSource(ts, source, file, root);
+const parser = createRequire(checker)('oxc-parser');
+const skillPackage = resolve(dirname(checker), '../../..');
+const inspect = (source) => inspectSource(parser, source, file, root);
 
 test('finds duplicate native controls, widget roles and clickable layout nodes with source locations', () => {
   const result = inspect(`export const Page = () => <>
@@ -58,6 +58,14 @@ test('does not confuse semantic layout, hidden fields, component use, strings or
       <table><tbody><tr><td>Data</td></tr></tbody></table><p>{example}</p>
     </form></main>`);
   assert.deepEqual(result.findings, []);
+});
+
+test('reports source positions after CRLF and non-ASCII JSX text', () => {
+  const line = '  return <>订单 📦 <button>Save</button></>;';
+  const result = inspect(['function Page() {', line, '}'].join('\r\n'));
+  assert.equal(result.findings.length, 1);
+  assert.equal(result.findings[0].line, 2);
+  assert.equal(result.findings[0].column, line.indexOf('<button>') + 1);
 });
 
 test('recognizes aliased and namespace primitive imports in direct Base UI render composition', () => {
@@ -315,10 +323,10 @@ function fixture(t) {
     writeFileSync(path, content);
   }
   write('package.json', '{}');
-  mkdirSync(resolve(directory, 'node_modules'));
+  mkdirSync(resolve(directory, 'node_modules/@nocobase'), { recursive: true });
   symlinkSync(
-    dirname(createRequire(import.meta.url).resolve('typescript6/package.json')),
-    resolve(directory, 'node_modules/typescript'),
+    skillPackage,
+    resolve(directory, 'node_modules/@nocobase/app-skills'),
     'dir',
   );
   return {
@@ -437,7 +445,7 @@ test('CLI scans application and plugin business components while excluding primi
   assert.match(scoped.stdout, /Scanned 1 source files/);
 });
 
-test('CLI reports skipped inputs and rejects missing paths, traversal, invalid options and missing compiler', (t) => {
+test('CLI reports skipped inputs and rejects missing paths, traversal, and invalid options', (t) => {
   const app = fixture(t);
   app.write(
     'client/components/ui/button.tsx',
@@ -456,16 +464,9 @@ test('CLI reports skipped inputs and rejects missing paths, traversal, invalid o
     assert.equal(result.status, 2, result.stdout);
     assert.match(result.stderr, /check incomplete/);
   }
-  rmSync(resolve(app.directory, 'node_modules/typescript'));
-  const missing = app.run();
-  assert.equal(missing.status, 2);
-  assert.match(
-    missing.stderr,
-    /Install this project's development dependencies/,
-  );
 });
 
-test('distributed script resolves the target project compiler after being copied out of this repository', (t) => {
+test('distributed script resolves its parser through the installed Skills package', (t) => {
   const app = fixture(t);
   app.write('client/pages/index.tsx', 'export const Page = () => <Input/>');
   app.write(

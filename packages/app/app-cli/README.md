@@ -133,7 +133,7 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 
 ## Plugin and Skill management
 
-`plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The client and server composition roots are edited with the application's own TypeScript and Prettier, so the edit is formatted the way the application formats itself, and neither being absent fails the registration.
+`plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
 
@@ -165,17 +165,17 @@ Application builds first build their direct workspace dependencies (including cl
 
 These are optional peers: a deployment does not need them, and every template declares them in `devDependencies`. None of them may be imported at module top level by anything a runtime command loads.
 
-| Package                | Used by                                                                             |
-| ---------------------- | ----------------------------------------------------------------------------------- |
-| `vite`                 | `dev`, and `build` for the client                                                   |
-| `tsx`                  | loading the application's TypeScript, and `dev` to run the server                   |
-| `typescript`           | `build` through `pnpm exec tsc`, and parsing `server/plugins.ts` without running it |
-| `prettier`             | formatting the composition roots `plugin register` edits                            |
-| `tar`                  | `build --tar`                                                                       |
-| `tsc-alias`            | `build`, which rewrites server path aliases                                         |
-| `@nocobase/dev-config` | `build`, for the database manifests                                                 |
+| Package                | Used by                                                           |
+| ---------------------- | ----------------------------------------------------------------- |
+| `vite`                 | `dev`, and `build` for the client                                 |
+| `tsx`                  | loading the application's TypeScript, and `dev` to run the server |
+| `typescript`           | `build` through `pnpm exec tsc`                                   |
+| `prettier`             | formatting the composition roots `plugin register` edits          |
+| `tar`                  | `build --tar`                                                     |
+| `tsc-alias`            | `build`, which rewrites server path aliases                       |
+| `@nocobase/dev-config` | `build`, for the database manifests                               |
 
-`typescript` is shared on purpose: a split lets the application compile syntax the plugin-watch parser then fails on, and the failure is silent — plugin sources simply stop triggering a restart. `pnpm` and `npm` come from the environment.
+`oxc-parser` is an app-cli dependency used to read composition roots when watching sources or managing plugins. `pnpm` and `npm` come from the environment.
 
 When a script starts spawning something new, add it here and declare it. Nothing else catches the omission: it resolves in this repository and in any application generated from a template, because both already install it, and is missing only in an application that does not.
 

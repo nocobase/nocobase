@@ -7,7 +7,6 @@
 // `dist/cli/plugins.json`, which a deployment reads instead.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import type { ArrayExpression, Expression, Program } from 'oxc-parser';
 
@@ -29,18 +28,8 @@ const REGISTER_CALL = 'defineCliPlugins';
  */
 export async function listCliPluginRegistrations(
   sourceText: string,
-  options: { readonly appRoot: string },
+  _options?: { readonly appRoot: string },
 ): Promise<string[]> {
-  try {
-    createRequire(path.join(options.appRoot, 'package.json')).resolve(
-      'typescript/package.json',
-    );
-  } catch (cause) {
-    throw new Error(
-      `TypeScript is not installed in ${options.appRoot}, so cli/plugins.ts cannot be read.`,
-      { cause },
-    );
-  }
   const { parseSync } = await import('oxc-parser');
   const { program } = parseSync('plugins.ts', sourceText);
   const imports = new Map<string, string>();
@@ -73,9 +62,7 @@ export async function readCliPluginRegistrations(
 ): Promise<string[] | undefined> {
   const source = path.join(appRoot, 'cli', 'plugins.ts');
   if (existsSync(source))
-    return listCliPluginRegistrations(await readFile(source, 'utf8'), {
-      appRoot,
-    });
+    return listCliPluginRegistrations(await readFile(source, 'utf8'));
   const manifest = path.join(appRoot, CLI_PLUGIN_REGISTRATIONS_FILE);
   if (!existsSync(manifest))
     return existsSync(path.join(appRoot, 'cli', 'plugins.js')) ? undefined : [];

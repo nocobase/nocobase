@@ -12,10 +12,7 @@ import {
   readCliPluginRegistrations,
 } from '../src/plugins/index.js';
 
-// This package depends on TypeScript, so it stands in for an application's source checkout.
-const appRoot = path.resolve(import.meta.dirname, '..');
-const list = (source: string) =>
-  listCliPluginRegistrations(source, { appRoot });
+const list = listCliPluginRegistrations;
 
 describe('listCliPluginRegistrations', () => {
   it('lists the array members in registration order', async () => {
@@ -147,18 +144,6 @@ defineCliPlugins([tools]);
 `),
     ).toEqual([]);
   });
-
-  it('explains that an application without TypeScript cannot be parsed', async () => {
-    const root = await mkdtemp(path.join(os.tmpdir(), 'cli-registrations-'));
-    try {
-      await writeFile(path.join(root, 'package.json'), '{}');
-      await expect(
-        listCliPluginRegistrations('export default [];', { appRoot: root }),
-      ).rejects.toThrow(/TypeScript is not installed/u);
-    } finally {
-      await rm(root, { recursive: true, force: true });
-    }
-  });
 });
 
 describe('readCliPluginRegistrations in a deployment', () => {
@@ -182,6 +167,18 @@ describe('readCliPluginRegistrations in a deployment', () => {
       await writeFile(path.join(root, CLI_PLUGIN_REGISTRATIONS_FILE), manifest);
     return root;
   };
+
+  it('reads a source registration without an application compiler', async () => {
+    const root = await deployment();
+    await writeFile(
+      path.join(root, 'cli', 'plugins.ts'),
+      "import tools from '@acme/app-plugin-tools/cli';\nexport default defineCliPlugins([tools]);\n",
+    );
+
+    expect(await readCliPluginRegistrations(root)).toEqual([
+      '@acme/app-plugin-tools',
+    ]);
+  });
 
   it('reads the list the build wrote, without TypeScript', async () => {
     expect(

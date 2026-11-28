@@ -115,62 +115,6 @@ export async function writeClientPlugins(
   return filePath;
 }
 
-// Preserve the manual edit path for applications without a compiler installed.
-function requireApplicationCompiler(appRoot: string, fileLabel: string): void {
-  try {
-    createRequire(path.join(appRoot, 'package.json')).resolve(
-      'typescript/package.json',
-    );
-  } catch (error) {
-    if (
-      !(error instanceof Error) ||
-      !('code' in error) ||
-      error.code !== 'MODULE_NOT_FOUND'
-    )
-      throw error;
-    throw new MissingTypeScriptError(
-      `TypeScript is not installed in ${appRoot}, so ${fileLabel} cannot be edited automatically.`,
-      { cause: error },
-    );
-  }
-}
-
-/**
- * Raised when the application has no compiler installed. It is a distinct type because
- * callers treat it as a reason to degrade to printed instructions rather than as a failure: everything else about a
- * registration works without a compiler, and losing the install over a formatting tool would be a poor trade.
- */
-export class MissingTypeScriptError extends Error {
-  public constructor(message: string, options?: { cause?: unknown }) {
-    super(message, options);
-    this.name = 'MissingTypeScriptError';
-  }
-}
-
-/** The exact lines a person or agent has to write when the automatic edit is unavailable. */
-export interface ManualClientPluginEdit {
-  readonly entry: string;
-  readonly filePath: string;
-  readonly importStatement: string;
-  readonly localName: string;
-}
-
-/**
- * Describes the edit without parsing anything, so the instructions survive the absence of an installed application compiler.
- */
-export function describeClientPluginEdit(
-  appRoot: string,
-  packageName: string,
-): ManualClientPluginEdit {
-  const localName = localNameFor(packageName);
-  return {
-    entry: `${localName}(),`,
-    filePath: clientPluginsPath(appRoot),
-    importStatement: `import ${localName} from '${clientPluginEntrySpecifier(packageName)}';`,
-    localName,
-  };
-}
-
 /**
  * Node hoists named exports from some CJS modules and not others, so the
  * usable object is either the namespace itself or its `default`. Probing for a known member picks the right one
@@ -345,13 +289,10 @@ export function addPluginSourceEntry(
 
   // Append rather than sort: appending is predictable and preserves the contribution order arranged by the author.
   const last = array.elements[array.elements.length - 1];
-  const entryOffset = last?.end ?? array.start + 1;
+  const entryOffset =
+    last?.end ?? (array.elements.length ? array.end - 1 : array.start + 1);
   const expression =
     definition.entryKind === 'call' ? `${localName}()` : localName;
-  if (array.elements.length && !last)
-    throw new Error(
-      `${definition.fileLabel} has an empty slot at the end of its registration array.`,
-    );
   const entryText = last ? `,\n  ${expression}` : `\n  ${expression},\n`;
 
   const withEntry =
@@ -384,24 +325,26 @@ export function removePluginSourceEntry(
   });
   const element = array.elements[index];
 
-  // Take the trailing comma with the element, or the leading one for the last entry, so the array never ends up with a
-  // doubled or dangling comma. The sole remaining entry is its own case: taking only the element would leave the comma
-  // it carried behind as `[,]`, which is an array hole rather than an empty array, so the whole span between the
-  // brackets goes.
   if (!element)
     throw new Error(`Missing registration for ${target.localName}.`);
-  const previous = array.elements[index - 1];
-  const next = array.elements[index + 1];
-  const before = previous?.end ?? array.start + 1;
-  let start =
-    index === 0 ? before : commaEnd(sourceText, before, element.start);
+  let previousIndex = index - 1;
+  while (previousIndex >= 0 && !array.elements[previousIndex]) previousIndex--;
+  const before = array.elements[previousIndex]?.end ?? array.start + 1;
+  // Oxc represents holes as null. Count their commas to recover the start of
+  // this slot without consuming any earlier elements or holes.
+  let slotStart = before;
+  for (let slot = Math.max(previousIndex, 0); slot < index; slot++) {
+    slotStart = commaEnd(sourceText, slotStart, element.start);
+  }
+  let start = slotStart;
   let end = element.end;
-  if (array.elements.length === 1) {
-    start = array.start + 1;
+  if (index === 0 && array.elements.length === 1) {
     end = array.end - 1;
-  } else if (index < array.elements.length - 1) {
-    end = commaEnd(sourceText, element.end, next?.start ?? array.end);
-  } else if (index > 0) {
+  } else if (index < array.elements.length - 1 || previousIndex !== index - 1) {
+    // Keep the commas that belong to other slots, including holes.
+    end = commaEnd(sourceText, element.end, array.end);
+  } else {
+    // The last entry follows a value. Take the separator before it and keep any trailing comma.
     start = before;
   }
 
@@ -506,17 +449,13 @@ export interface PluginSourceEditor {
 
 export type ClientPluginsEditor = PluginSourceEditor;
 
-export async function createClientPluginsEditor(
-  appRoot: string,
-): Promise<ClientPluginsEditor> {
-  return createPluginSourceEditor(appRoot, CLIENT_SOURCE_DEFINITION);
+export function createClientPluginsEditor(): ClientPluginsEditor {
+  return createPluginSourceEditor(CLIENT_SOURCE_DEFINITION);
 }
 
-export async function createPluginSourceEditor(
-  appRoot: string,
+export function createPluginSourceEditor(
   definition: PluginSourceDefinition,
-): Promise<PluginSourceEditor> {
-  requireApplicationCompiler(appRoot, definition.fileLabel);
+): PluginSourceEditor {
   return {
     add: (sourceText, packageName) =>
       addPluginSourceEntry(sourceText, packageName, definition),

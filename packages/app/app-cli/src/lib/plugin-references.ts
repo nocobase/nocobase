@@ -68,7 +68,11 @@ function hasRuntimeReference(
   source: string,
   name: string,
 ): boolean {
-  const { program, errors } = parseSync(file, source);
+  const { program, errors } = parseSync(
+    file,
+    source,
+    /\.[cm]?js$/u.test(file) ? { lang: 'jsx' } : undefined,
+  );
   if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
   const matches = (specifier: unknown): boolean =>
     typeof specifier === 'string' &&
