@@ -85,6 +85,7 @@
     "postcss": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
+    "react-day-picker": "^10.0.2",
     "react-dom": "catalog:",
     "react-error-boundary": "^6.0.0",
     "react-hook-form": "^7.57.0",
