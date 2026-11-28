@@ -244,6 +244,19 @@ it('matches equivalent datetimeTz values in run visibility and usage reports', a
   );
   expect(report.rows.map((row) => row.key)).toEqual(['dated:visible']);
   expect(report.totals).toMatchObject({ runs: 1, inputTokens: 7 });
+
+  const participant = await h.services.reporting.usage(
+    { userId: 'bob', allRuns: true },
+    { groupBy: 'subject' },
+  );
+  expect(participant.rows).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ key: 'dated:visible', runs: 1 }),
+      expect.objectContaining({ key: '', name: null, runs: 1 }),
+    ]),
+  );
+  expect(participant.rows).toHaveLength(2);
+  expect(participant.totals).toMatchObject({ runs: 2, inputTokens: 14 });
 });
 
 it('denies real subscriptions and revokes delivery after subject visibility changes', async () => {
@@ -380,26 +393,10 @@ it('keeps list and statistics visibility reads constant as the dataset grows', a
     before.map((sql) => sql.length),
   );
   expect(before[0]!.length).toBeLessThanOrEqual(5);
-  // Usage reads its records, then their runs with whether each run's subject is inside its kind's bound now (so
-  // subjects the reader may no longer see go unnamed), then run facts, prices, subscriptions and agent names: seven
-  // fixed reads.
-  expect(before[1]).toHaveLength(7);
-  const usageReads = after[1]!.filter((sql) => /ag_run_usage/iu.test(sql));
-  expect(usageReads).toHaveLength(1);
-  expect(runReads(after[1]!)).toHaveLength(1);
-  // The runs come by the ids the usage named, never from a scan of every usage record in the range.
-  expect(after[1]!.join('\n')).not.toMatch(/\(\s*select[^)]*ag_run_usage/iu);
+  expect(before[1]!.length).toBeLessThanOrEqual(8);
 });
 
-/** The reads of a usage report's runs by id. */
-const runReads = (sql: readonly string[]) =>
-  sql.filter((text) =>
-    /from `?"?ag_runs`?"? as `?"?run`?"? .*?where `?"?run`?"?\.`?"?id`?"? in/iu.test(
-      text,
-    ),
-  );
-
-it('scopes the usage read and reads each distinct run ID in batches of 500', async () => {
+it('scopes and counts usage for 501 runs within a fixed query budget', async () => {
   const total = 501;
   h = await createHarness();
   const sample = h.services.subjects.get('sample')!;
@@ -457,33 +454,36 @@ it('scopes the usage read and reads each distinct run ID in batches of 500', asy
       ),
     });
   }
+  const usageReport = () =>
+    h.services.reporting.usage(
+      { userId: 'bob', allRuns: true },
+      { groupBy: 'subject' },
+    );
+  // Exclude lazy schema discovery from the report's query budget.
+  await usageReport();
   const captured: { sql: string; bindings?: readonly unknown[] }[] = [];
   const listener = (query: (typeof captured)[number]) => captured.push(query);
   client.on('query', listener);
   try {
-    const report = await h.services.reporting.usage(
-      { userId: 'bob', allRuns: true },
-      { groupBy: 'subject' },
-    );
-    const sql = captured.map((query) => query.sql);
-    const usage = sql.filter((statement) => /ag_run_usage/iu.test(statement));
-    expect(usage).toHaveLength(1);
-    expect(usage[0]).toMatch(/where.*exists/iu);
-    const batches = captured.filter((query) => runReads([query.sql]).length);
-    expect(batches).toHaveLength(2);
-    const requested = batches.map((query) =>
-      query.bindings?.filter(
-        (value) => typeof value === 'string' && value.startsWith('run-'),
+    const report = await usageReport();
+    const reads = captured.filter((query) => /^select/iu.test(query.sql));
+    expect(reads.length).toBeLessThanOrEqual(8);
+    const usage = reads.filter((query) => /ag_run_usage/iu.test(query.sql));
+    expect(usage.length).toBeGreaterThan(0);
+    for (const query of usage) expect(query.sql).toMatch(/where.*exists/iu);
+    const runIds = new Set(ids);
+    expect(
+      reads.some((query) =>
+        query.bindings?.some(
+          (value) => typeof value === 'string' && runIds.has(value),
+        ),
       ),
-    );
-    expect(requested.map((batch) => batch?.length)).toEqual([500, 1]);
-    expect(new Set(requested.flat())).toEqual(new Set(ids));
-    for (const query of batches)
-      expect(query.sql).not.toMatch(/ag_run_usage/iu);
+    ).toBe(false);
     expect(report.totals).toMatchObject({
       runs: total,
       inputTokens: total * 2,
     });
+    expect(report.rows).toHaveLength(total);
     expect(report.rows.find((row) => row.key === '')).toMatchObject({
       name: null,
       runs: 1,

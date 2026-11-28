@@ -509,6 +509,8 @@ export interface SelectQuery<
   pluck<T = unknown>(column: string): Promise<T[]>;
   exists(): Promise<boolean>;
   compile(): CompiledQuery;
+  /** Compile for SQL composition, resolving field types to encode comparison values. */
+  compileWithFieldTypes(): Promise<CompiledQuery>;
 }
 ```
 

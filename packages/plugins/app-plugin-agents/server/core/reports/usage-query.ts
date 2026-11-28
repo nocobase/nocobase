@@ -37,18 +37,11 @@ export async function usageScope(
     'run',
     bounds,
   );
-  // compile() does not resolve the field metadata that execute() uses to encode instants.
-  const instant = (value: Date) => {
-    if (conn.dialect === 'sqlite') return value.toISOString();
-    if (conn.dialect === 'mysql')
-      return value.toISOString().replace('T', ' ').replace(/Z$/u, '');
-    return value;
-  };
   let base = conn.query
     .selectFrom('agRunUsage as usage')
     .innerJoin('agRuns as run', 'run.id', 'usage.runId')
-    .where('usage.createdAt', '>=', instant(range.start))
-    .where('usage.createdAt', '<', instant(range.end))
+    .where('usage.createdAt', '>=', range.start)
+    .where('usage.createdAt', '<', range.end)
     .where(visibility);
   if (filter.agentId) base = base.where('run.agentId', '=', filter.agentId);
   if (filter.userId) base = base.where('run.actorUserId', '=', filter.userId);
@@ -186,7 +179,7 @@ export function createUsageQueries(
     }));
   const scoped = scope.online(online);
 
-  function projected(
+  async function projected(
     query: SelectQuery,
     projection: SubjectProjection,
     groupBy: Dimension,
@@ -206,7 +199,7 @@ export function createUsageQueries(
     if (column) query = query.select(`${column} as dimension_value`);
     const dated = byDay || groupBy === 'day';
     if (dated) query = query.select('usage.createdAt as usage_at');
-    const { sql, parameters } = query.compile();
+    const { sql, parameters } = await query.compileWithFieldTypes();
     const rows = client.from(
       client.raw('(?) as scoped_usage', [
         client.raw(sql, parameters as Knex.RawBinding[]),
@@ -282,7 +275,7 @@ export function createUsageQueries(
       byDay: boolean,
       preserveCostOrder = false,
     ): Promise<TokenBucket[]> {
-      const { rows, keys } = projected(
+      const { rows, keys } = await projected(
         scoped.select([
           ...usageColumns,
           'usage.id as usage_id',
@@ -328,7 +321,7 @@ export function createUsageQueries(
       unpriced: readonly SourceBucket[],
       allUnpriced: boolean,
     ): Promise<RunBucket[]> {
-      const { rows, keys } = projected(
+      const { rows, keys } = await projected(
         scoped.select([
           'run.id as run_id',
           'run.startedAt as started_at',
@@ -371,7 +364,7 @@ export function createUsageQueries(
     async firstDays(): Promise<
       (SubjectBucket & { readonly utc_day: string })[]
     > {
-      const { rows, keys } = projected(
+      const { rows, keys } = await projected(
         scope.base.select('usage.createdAt as first_at'),
         'shown',
         null,

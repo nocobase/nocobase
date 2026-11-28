@@ -382,10 +382,9 @@ class KnexSelectQuery<
     const numericCollections = lookup
       ? await collectNumericCollections(this.state, this.tableName, lookup)
       : undefined;
-    const { query, resultMap } = this.buildSelectQuery(
-      selections,
+    const { query, resultMap } = this.buildSelectQuery(selections, {
       numericCollections,
-    );
+    });
     const decode = await prepareAggregateDecoder(
       selections,
       [this.tableName, ...this.state.joins.map((join) => join.table)],
@@ -409,10 +408,9 @@ class KnexSelectQuery<
     const numericCollections = lookup
       ? await collectNumericCollections(this.state, this.tableName, lookup)
       : undefined;
-    const { query, resultMap } = this.buildSelectQuery(
-      selections,
+    const { query, resultMap } = this.buildSelectQuery(selections, {
       numericCollections,
-    );
+    });
     const decode = await prepareAggregateDecoder(
       selections,
       [this.tableName, ...this.state.joins.map((join) => join.table)],
@@ -456,7 +454,23 @@ class KnexSelectQuery<
   }
 
   compile(): CompiledQuery {
-    const compiled = this.buildSelectQuery().query.toSQL();
+    return this.compileSelect();
+  }
+
+  async compileWithFieldTypes(): Promise<CompiledQuery> {
+    const lookup = memoizedCollectionLookup(this.lookup);
+    const collections = lookup
+      ? await collectNumericCollections(this.state, this.tableName, lookup)
+      : undefined;
+    return this.compileSelect(collections);
+  }
+
+  private compileSelect(
+    bindingCollections?: ReadonlyMap<string, CollectionDefinition>,
+  ): CompiledQuery {
+    const compiled = this.buildSelectQuery(this.state.selections, {
+      bindingCollections,
+    }).query.toSQL();
     return {
       sql: compiled.sql,
       parameters: compiled.bindings ?? [],
@@ -519,8 +533,8 @@ class KnexSelectQuery<
   }
 
   private buildSelectQuery(
-    selections = this.state.selections,
-    numericCollections?: ReadonlyMap<string, CollectionDefinition>,
+    selections: readonly SelectItem[],
+    collections: Pick<TableScope, 'numericCollections' | 'bindingCollections'>,
   ): {
     query: Knex.QueryBuilder;
     resultMap: ResultMap;
@@ -530,7 +544,7 @@ class KnexSelectQuery<
     const client = this.getClient();
     const tableScope: TableScope = {
       ...this.createTableScope(),
-      numericCollections,
+      ...collections,
       aggregates: selectionAggregates(this.state.selections),
     };
     const query = this.buildFilteredQuery(client, tableScope);
@@ -1437,6 +1451,8 @@ interface ExpressionCompileContext {
 interface TableScope {
   readonly tables?: readonly string[];
   readonly numericCollections?: ReadonlyMap<string, CollectionDefinition>;
+  /** Field metadata for bindings alone, so composed SQL keeps its native projections. */
+  readonly bindingCollections?: ReadonlyMap<string, CollectionDefinition>;
   readonly qualifiers: ReadonlyMap<string, string>;
   readonly parent?: TableScope;
   readonly aggregates?: ReadonlyMap<
@@ -2076,7 +2092,11 @@ function normalizeQueryComparisonValue(
   ) {
     return value;
   }
-  const field = scalarSource(operand.reference, context.tableScope);
+  const field = scalarSource(
+    operand.reference,
+    context.tableScope,
+    context.tableScope.bindingCollections,
+  );
   if (!field) return value;
   const encode =
     field.type === 'boolean'
@@ -2935,6 +2955,7 @@ function createTableScope(
     parent,
     tables: tableExpressions,
     numericCollections: parent?.numericCollections,
+    bindingCollections: parent?.bindingCollections,
   };
 }
 
@@ -3199,6 +3220,7 @@ function collectionForTable(
 function scalarSource(
   reference: string,
   scope: TableScope,
+  collections = scope.numericCollections,
 ): FieldDefinition | undefined {
   const parts = reference.split('.');
   const name = parts.pop();
@@ -3207,14 +3229,16 @@ function scalarSource(
     const parsed = parseAliasedIdentifier(table);
     if (qualifier && qualifier !== (parsed.alias ?? parsed.identifier))
       continue;
-    const collection = scope.numericCollections?.get(parsed.identifier);
+    const collection = collections?.get(parsed.identifier);
     const field = collection?.fields?.find(
       (candidate) => candidate.name === name && !('target' in candidate),
     );
     if (field) return field as FieldDefinition;
     if (qualifier) return undefined;
   }
-  return scope.parent ? scalarSource(reference, scope.parent) : undefined;
+  return scope.parent
+    ? scalarSource(reference, scope.parent, collections)
+    : undefined;
 }
 
 function normalizeRows(rows: unknown): Row[] {
@@ -3608,7 +3632,7 @@ async function mutationCollection(
     : undefined;
 }
 
-/** Prepare schema only for adapters needing aggregate input types; PG/MySQL bypass this. */
+/** Resolve fields for typed comparisons and aggregate inputs, including nested queries. */
 async function collectNumericCollections(
   state: SelectState,
   table: string,

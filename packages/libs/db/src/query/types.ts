@@ -249,6 +249,8 @@ export interface SelectQuery<
   exists(): Promise<boolean>;
 
   compile(): CompiledQuery;
+  /** Compile for SQL composition, resolving field types to encode comparison values. */
+  compileWithFieldTypes(): Promise<CompiledQuery>;
 }
 
 export interface InsertQuery<TRecord extends Row = Row> {
