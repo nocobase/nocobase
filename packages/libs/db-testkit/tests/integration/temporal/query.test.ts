@@ -43,7 +43,10 @@ describeIntegrationDatabases('Temporal query values', (context) => {
         ),
       );
     const { sql, parameters } = await select.compileWithFieldTypes();
-    expect(sql).toBe(select.compile().sql);
+    // Temporal predicates may add dialect-specific casts. The projection stays raw for composition.
+    expect(sql.split(' from ', 1)[0]).toBe(
+      select.compile().sql.split(' from ', 1)[0],
+    );
     const rows = await context.db
       .from(
         context.db.raw('(?) ??', [
