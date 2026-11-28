@@ -3,6 +3,7 @@
 '@nocobase/app-cli': patch
 '@nocobase/app-installer': patch
 '@nocobase/app-plugin-notification': patch
+'@nocobase/app-plugin-projects': patch
 '@nocobase/app-plugin-releases': patch
 '@nocobase/app-server': patch
 '@nocobase/app-skills': patch
