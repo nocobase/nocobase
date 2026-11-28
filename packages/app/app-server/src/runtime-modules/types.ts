@@ -13,6 +13,8 @@ export interface RuntimeHostModule {
 export interface RuntimeHostManifest {
   readonly modules: Readonly<Record<string, RuntimeHostModule>>;
   readonly styles?: string;
+  /** Offline shadcn registry items, keyed by component or transitive recipe name. */
+  readonly registry?: Readonly<Record<string, string>>;
 }
 export interface RuntimeModuleOutput {
   readonly files: Readonly<Record<string, string>>;
