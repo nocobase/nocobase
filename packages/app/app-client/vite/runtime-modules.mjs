@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { developmentAssets } from './runtime-development.mjs';
 import { runtimeStyles } from './runtime-styles.mjs';
 import { componentDeclarations } from './runtime-declarations.mjs';
 
@@ -65,6 +66,8 @@ export function runtimeModulesPlugin(options = {}) {
   let sources;
   let building;
   let resolveStyle;
+  let development;
+  let allContributions;
   const chunks = new Map();
   return {
     name: 'nocobase-runtime-modules',
@@ -84,10 +87,16 @@ export function runtimeModulesPlugin(options = {}) {
       const contributions = config.plugins
         .filter((plugin) => plugin.name === contributionName)
         .map((plugin) => plugin.api.modules);
+      allContributions = Object.assign({}, options.modules, ...contributions);
       sources = await sharedImports(root, [
         options.modules ?? {},
         ...contributions,
       ]);
+    },
+    configureServer(server) {
+      development = developmentAssets(server, () =>
+        runtimeModulesPlugin({ ...options, modules: allContributions }),
+      );
     },
     buildStart() {
       chunks.clear();
@@ -172,6 +181,12 @@ export function runtimeModulesPlugin(options = {}) {
         if (info.hasDefaultExport)
           proxy += '\nexport { default } from ' + JSON.stringify(source) + ';';
       }
+      if (
+        !building &&
+        development &&
+        (await development()).manifest.modules[key]?.exports.includes('default')
+      )
+        proxy += '\nexport { default } from ' + JSON.stringify(source) + ';';
       return proxy;
     },
     async generateBundle(_options, bundle) {
