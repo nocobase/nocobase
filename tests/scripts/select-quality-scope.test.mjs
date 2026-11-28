@@ -247,7 +247,7 @@ test('global paths run everything', () => {
     'pnpm-workspace.yaml',
     '.npmrc',
     '.pnpmfile.cjs',
-    'eslint.config.js',
+    'oxlint.config.ts',
     'lint-staged.config.mjs',
     'patches/knex.patch',
     'packages/tools/dev-config/src/vitest/node.ts',
@@ -475,7 +475,7 @@ test('every path dependency names a path and consumers that still exist', () => 
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
-    'eslint.config.js',
+    'oxlint.config.ts',
     'lint-staged.config.mjs',
   ]) {
     assert.ok(fullFiles.has(file) && existsSync(path.join(root, file)), file);
