@@ -2,8 +2,10 @@ import { Buffer } from 'node:buffer';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { componentDeclarations } from './runtime-declarations.mjs';
 
 const registryId = 'virtual:nocobase/runtime-modules';
+const contributionName = 'nocobase-runtime-module-contribution';
 const proxyPrefix = '\0nocobase:shared:';
 
 function assetName(id) {
@@ -11,7 +13,7 @@ function assetName(id) {
   return 'runtime-modules/shared/' + Buffer.from(id).toString('hex') + '.js';
 }
 
-async function sharedImports(root, additional) {
+async function sharedImports(root, contributions) {
   const require = createRequire(path.join(root, 'package.json'));
   const baseUi = JSON.parse(
     await readFile(require.resolve('@base-ui/react/package.json'), 'utf8'),
@@ -42,11 +44,18 @@ async function sharedImports(root, additional) {
       );
     }
   }
-  for (const [id, source] of Object.entries(additional)) {
-    if (sources.has(id)) throw new Error('Duplicate shared module: ' + id);
-    sources.set(id, source);
+  for (const modules of contributions) {
+    for (const [id, source] of Object.entries(modules)) {
+      if (sources.has(id)) throw new Error('Duplicate shared module: ' + id);
+      sources.set(id, source);
+    }
   }
   return sources;
+}
+
+/** Return this Vite contribution from a registered client plugin's Vite hook. */
+export function contributeRuntimeModules(modules) {
+  return { name: contributionName, api: { modules } };
 }
 
 /** Build the host registry and the public ESM adapters consumed by runtime-compiled modules. */
@@ -63,7 +72,13 @@ export function runtimeModulesPlugin(options = {}) {
     async configResolved(config) {
       root = config.root;
       building = config.command === 'build';
-      sources = await sharedImports(root, options.modules ?? {});
+      const contributions = config.plugins
+        .filter((plugin) => plugin.name === contributionName)
+        .map((plugin) => plugin.api.modules);
+      sources = await sharedImports(root, [
+        options.modules ?? {},
+        ...contributions,
+      ]);
     },
     buildStart() {
       chunks.clear();
@@ -153,6 +168,10 @@ export function runtimeModulesPlugin(options = {}) {
     generateBundle(_options, bundle) {
       if (!chunks.size) return;
       const modules = Object.create(null);
+      const { assets, entries } = componentDeclarations(root, sources);
+      for (const [fileName, source] of assets)
+        this.emitFile({ type: 'asset', fileName, source });
+      const paths = Object.create(null);
       for (const [id, ref] of chunks) {
         const chunk = bundle[this.getFileName(ref)];
         if (chunk?.type !== 'chunk')
@@ -180,8 +199,43 @@ export function runtimeModulesPlugin(options = {}) {
             ');\n' +
             exports.join('\n'),
         });
-        modules[id] = { file: fileName, exports: names };
+        const source = sources.get(id);
+        let types = entries.get(source);
+        if (!types) {
+          if (path.isAbsolute(source))
+            throw new Error(
+              'Shared modules with absolute paths require TypeScript source: ' +
+                source,
+            );
+          types = fileName
+            .replace('/shared/', '/types/')
+            .replace(/\.js$/u, '.d.ts');
+          const declaration =
+            id === 'react'
+              ? 'import React = require("react"); export = React;'
+              : 'export * from ' +
+                JSON.stringify(source) +
+                ';' +
+                (names.includes('default')
+                  ? '\nexport { default } from ' + JSON.stringify(source) + ';'
+                  : '');
+          this.emitFile({
+            type: 'asset',
+            fileName: types,
+            source: declaration,
+          });
+        }
+        if (id !== source)
+          paths[id] = [
+            './' + path.posix.relative('runtime-modules/types', types),
+          ];
+        modules[id] = { file: fileName, exports: names, types };
       }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'runtime-modules/types/tsconfig.json',
+        source: JSON.stringify({ compilerOptions: { paths } }),
+      });
       this.emitFile({
         type: 'asset',
         fileName: 'runtime-modules/manifest.json',

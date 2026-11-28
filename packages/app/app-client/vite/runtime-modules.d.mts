@@ -7,3 +7,8 @@ export interface RuntimeModulesOptions {
 export function runtimeModulesPlugin(
   options?: RuntimeModulesOptions,
 ): AppVitePlugin;
+
+/** Contribute shared modules from an installed client plugin's Vite entry. */
+export function contributeRuntimeModules(
+  modules: Readonly<Record<string, string>>,
+): AppVitePlugin;
