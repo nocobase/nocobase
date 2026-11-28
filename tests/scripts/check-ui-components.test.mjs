@@ -317,7 +317,7 @@ function fixture(t) {
   write('package.json', '{}');
   mkdirSync(resolve(directory, 'node_modules'));
   symlinkSync(
-    dirname(createRequire(import.meta.url).resolve('typescript/package.json')),
+    dirname(createRequire(import.meta.url).resolve('typescript6/package.json')),
     resolve(directory, 'node_modules/typescript'),
     'dir',
   );
