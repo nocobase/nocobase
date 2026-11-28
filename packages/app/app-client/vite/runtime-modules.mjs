@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { URL } from 'node:url';
 import { developmentAssets } from './runtime-development.mjs';
 import { runtimeStyles } from './runtime-styles.mjs';
 import { componentDeclarations } from './runtime-declarations.mjs';
@@ -211,6 +212,30 @@ export function runtimeModulesPlugin(options = {}) {
         )
           throw error;
       }
+      const registry = Object.create(null);
+      const recipes = JSON.parse(
+        await readFile(
+          new URL('./registry/base-nova.json', import.meta.url),
+          'utf8',
+        ),
+      );
+      for (const [name, item] of Object.entries(recipes)) {
+        const fileName = 'runtime-modules/registry/' + name + '.json';
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source: JSON.stringify(item),
+        });
+        registry[name] = fileName;
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'runtime-modules/registry/LICENSE.md',
+        source: await readFile(
+          new URL('./registry/LICENSE.md', import.meta.url),
+          'utf8',
+        ),
+      });
       const modules = Object.create(null);
       const { assets, entries } = componentDeclarations(root, sources);
       for (const [fileName, source] of assets)
@@ -283,7 +308,7 @@ export function runtimeModulesPlugin(options = {}) {
       this.emitFile({
         type: 'asset',
         fileName: 'runtime-modules/manifest.json',
-        source: JSON.stringify({ modules, styles }),
+        source: JSON.stringify({ modules, styles, registry }),
       });
     },
   };
