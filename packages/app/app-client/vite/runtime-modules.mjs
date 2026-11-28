@@ -1,0 +1,184 @@
+import { Buffer } from 'node:buffer';
+import { readdir, readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+const registryId = 'virtual:nocobase/runtime-modules';
+const proxyPrefix = '\0nocobase:shared:';
+
+function assetName(id) {
+  // Hex keeps aliases such as #components and scoped package names URL-safe.
+  return 'runtime-modules/shared/' + Buffer.from(id).toString('hex') + '.js';
+}
+
+async function sharedImports(root, additional) {
+  const require = createRequire(path.join(root, 'package.json'));
+  const baseUi = JSON.parse(
+    await readFile(require.resolve('@base-ui/react/package.json'), 'utf8'),
+  );
+  const ids = [
+    'react',
+    'react/jsx-runtime',
+    'react-day-picker',
+    'cn',
+    'class-variance-authority',
+  ];
+  for (const key of Object.keys(baseUi.exports)) {
+    if (key.startsWith('./') && key !== './package.json')
+      ids.push('@base-ui/react/' + key.slice(2));
+  }
+  const components = await readdir(path.join(root, 'client/components/ui'), {
+    withFileTypes: true,
+  });
+  const sources = new Map(ids.map((id) => [id, id]));
+  for (const entry of components) {
+    if (entry.isFile() && entry.name.endsWith('.tsx')) {
+      sources.set(
+        '#components/ui/' + entry.name.slice(0, -4),
+        path.join(root, 'client/components/ui', entry.name),
+      );
+    }
+  }
+  for (const [id, source] of Object.entries(additional)) {
+    if (sources.has(id)) throw new Error('Duplicate shared module: ' + id);
+    sources.set(id, source);
+  }
+  return sources;
+}
+
+/** Build the host registry and the public ESM adapters consumed by runtime-compiled modules. */
+export function runtimeModulesPlugin(options = {}) {
+  let root;
+  let sources;
+  let building;
+  const chunks = new Map();
+  return {
+    name: 'nocobase-runtime-modules',
+    async configResolved(config) {
+      root = config.root;
+      building = config.command === 'build';
+      sources = await sharedImports(root, options.modules ?? {});
+    },
+    buildStart() {
+      if (!building) return;
+      chunks.clear();
+      for (const id of sources.keys()) {
+        chunks.set(
+          id,
+          this.emitFile({
+            type: 'chunk',
+            id: proxyPrefix + id,
+            preserveSignature: 'strict',
+          }),
+        );
+      }
+    },
+    resolveId(id) {
+      if (id === registryId) return '\0' + id;
+      if (id.startsWith(proxyPrefix)) return id;
+    },
+    transform(code, id) {
+      if (id === path.join(root, 'client/index.tsx')) {
+        return {
+          code: 'import ' + JSON.stringify(registryId) + ';\n' + code,
+          map: null,
+        };
+      }
+    },
+    async load(id) {
+      if (id === '\0' + registryId) {
+        const entries = Array.from(
+          sources.keys(),
+          (key) =>
+            '[' +
+            JSON.stringify(key) +
+            ', () => import(' +
+            JSON.stringify(proxyPrefix + key) +
+            ')]',
+        );
+        return [
+          'const modules = new Map([' + entries.join(',\n') + ']);',
+          'globalThis.__NB_SHARED__ = { load(id) {',
+          '  const load = modules.get(id);',
+          '  if (!load) throw new Error("Unknown shared module: " + id);',
+          '  return load();',
+          '} };',
+        ].join('\n');
+      }
+      if (!id.startsWith(proxyPrefix)) return;
+      const key = id.slice(proxyPrefix.length);
+      const source = sources.get(key);
+      if (!source) this.error('Unknown shared module: ' + key);
+      if (key === 'react' || key === 'react/jsx-runtime') {
+        const require = createRequire(path.join(root, 'package.json'));
+        const names = Object.keys(require(key)).filter(
+          (name) => /^[A-Za-z_$][\w$]*$/.test(name) && name !== 'default',
+        );
+        return (
+          'import api from ' +
+          JSON.stringify(source) +
+          ';\nexport default api;\n' +
+          names
+            .map(
+              (name) =>
+                'export const ' +
+                name +
+                ' = api[' +
+                JSON.stringify(name) +
+                '];',
+            )
+            .join('\n')
+        );
+      }
+      let proxy = 'export * from ' + JSON.stringify(source) + ';';
+      if (building) {
+        const resolved = await this.resolve(
+          source,
+          path.join(root, 'client/index.tsx'),
+        );
+        if (!resolved) this.error('Cannot resolve shared module: ' + id);
+        const info = await this.load(resolved);
+        if (info.hasDefaultExport)
+          proxy += '\nexport { default } from ' + JSON.stringify(source) + ';';
+      }
+      return proxy;
+    },
+    generateBundle(_options, bundle) {
+      const modules = Object.create(null);
+      for (const [id, ref] of chunks) {
+        const chunk = bundle[this.getFileName(ref)];
+        if (chunk?.type !== 'chunk')
+          this.error('Missing shared module chunk: ' + id);
+        const names = [...chunk.exports].sort();
+        const exports = names.map(
+          (name, i) =>
+            'const value' +
+            i +
+            ' = api[' +
+            JSON.stringify(name) +
+            ']; export { value' +
+            i +
+            ' as ' +
+            JSON.stringify(name) +
+            ' };',
+        );
+        const fileName = assetName(id);
+        this.emitFile({
+          type: 'asset',
+          fileName,
+          source:
+            'const api = await globalThis.__NB_SHARED__.load(' +
+            JSON.stringify(id) +
+            ');\n' +
+            exports.join('\n'),
+        });
+        modules[id] = { file: fileName, exports: names };
+      }
+      this.emitFile({
+        type: 'asset',
+        fileName: 'runtime-modules/manifest.json',
+        source: JSON.stringify({ modules }),
+      });
+    },
+  };
+}

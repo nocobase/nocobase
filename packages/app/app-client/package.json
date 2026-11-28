@@ -23,6 +23,10 @@
     "./runtime": {
       "types": "./src/runtime/index.ts",
       "import": "./src/runtime/index.ts"
+    },
+    "./vite/runtime-modules": {
+      "types": "./vite/runtime-modules.d.mts",
+      "import": "./vite/runtime-modules.mjs"
     }
   },
   "publishConfig": {
@@ -42,12 +46,17 @@
       "./runtime": {
         "types": "./dist/runtime/index.d.ts",
         "import": "./dist/runtime/index.js"
+      },
+      "./vite/runtime-modules": {
+        "types": "./vite/runtime-modules.d.mts",
+        "import": "./vite/runtime-modules.mjs"
       }
     },
     "access": "public"
   },
   "files": [
-    "dist"
+    "dist",
+    "vite"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -69,7 +78,8 @@
     "react-dom": "^19.0.0",
     "react-i18next": "^17.0.0",
     "react-router": "^7.0.0",
-    "@noble/hashes": "2.3.0"
+    "@noble/hashes": "2.3.0",
+    "vite": "^6.4.4"
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
@@ -91,6 +101,12 @@
     "react-i18next": "catalog:",
     "react-router": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "vite": "catalog:"
+  },
+  "peerDependenciesMeta": {
+    "vite": {
+      "optional": true
+    }
   }
 }
