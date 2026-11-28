@@ -29,6 +29,9 @@ async function sharedImports(root, additional) {
   }
   const components = await readdir(path.join(root, 'client/components/ui'), {
     withFileTypes: true,
+  }).catch((error) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
   });
   const sources = new Map(ids.map((id) => [id, id]));
   for (const entry of components) {
@@ -54,24 +57,16 @@ export function runtimeModulesPlugin(options = {}) {
   const chunks = new Map();
   return {
     name: 'nocobase-runtime-modules',
+    apply(config) {
+      return !config.build?.lib && !config.build?.ssr;
+    },
     async configResolved(config) {
       root = config.root;
       building = config.command === 'build';
       sources = await sharedImports(root, options.modules ?? {});
     },
     buildStart() {
-      if (!building) return;
       chunks.clear();
-      for (const id of sources.keys()) {
-        chunks.set(
-          id,
-          this.emitFile({
-            type: 'chunk',
-            id: proxyPrefix + id,
-            preserveSignature: 'strict',
-          }),
-        );
-      }
     },
     resolveId(id) {
       if (id === registryId) return '\0' + id;
@@ -87,6 +82,18 @@ export function runtimeModulesPlugin(options = {}) {
     },
     async load(id) {
       if (id === '\0' + registryId) {
+        if (building) {
+          for (const key of sources.keys()) {
+            chunks.set(
+              key,
+              this.emitFile({
+                type: 'chunk',
+                id: proxyPrefix + key,
+                preserveSignature: 'strict',
+              }),
+            );
+          }
+        }
         const entries = Array.from(
           sources.keys(),
           (key) =>
@@ -144,6 +151,7 @@ export function runtimeModulesPlugin(options = {}) {
       return proxy;
     },
     generateBundle(_options, bundle) {
+      if (!chunks.size) return;
       const modules = Object.create(null);
       for (const [id, ref] of chunks) {
         const chunk = bundle[this.getFileName(ref)];
