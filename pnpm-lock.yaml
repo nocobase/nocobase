@@ -792,6 +792,9 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.26
     devDependencies:
       '@nocobase/dev-config':
         specifier: workspace:*

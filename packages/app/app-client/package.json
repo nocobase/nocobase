@@ -83,7 +83,8 @@
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
-    "@nocobase/realtime": "workspace:^"
+    "@nocobase/realtime": "workspace:^",
+    "postcss": "catalog:"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",

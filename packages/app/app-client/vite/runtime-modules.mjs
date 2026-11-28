@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { runtimeStyles } from './runtime-styles.mjs';
 import { componentDeclarations } from './runtime-declarations.mjs';
 
 const registryId = 'virtual:nocobase/runtime-modules';
@@ -63,6 +64,7 @@ export function runtimeModulesPlugin(options = {}) {
   let root;
   let sources;
   let building;
+  let resolveStyle;
   const chunks = new Map();
   return {
     name: 'nocobase-runtime-modules',
@@ -72,6 +74,13 @@ export function runtimeModulesPlugin(options = {}) {
     async configResolved(config) {
       root = config.root;
       building = config.command === 'build';
+      resolveStyle = config.createResolver({
+        conditions: ['style'],
+        mainFields: ['style'],
+        extensions: ['.css', '.mjs', '.js'],
+        tryIndex: true,
+        preferRelative: true,
+      });
       const contributions = config.plugins
         .filter((plugin) => plugin.name === contributionName)
         .map((plugin) => plugin.api.modules);
@@ -165,8 +174,28 @@ export function runtimeModulesPlugin(options = {}) {
       }
       return proxy;
     },
-    generateBundle(_options, bundle) {
+    async generateBundle(_options, bundle) {
       if (!chunks.size) return;
+      const stylePath = path.resolve(
+        root,
+        options.styles ?? 'client/styles.css',
+      );
+      let styles;
+      try {
+        const snapshot = await runtimeStyles(stylePath, resolveStyle, (file) =>
+          this.addWatchFile(file),
+        );
+        for (const [fileName, source] of snapshot.assets)
+          this.emitFile({ type: 'asset', fileName, source });
+        styles = snapshot.entry;
+      } catch (error) {
+        if (
+          options.styles ||
+          error.code !== 'ENOENT' ||
+          error.path !== stylePath
+        )
+          throw error;
+      }
       const modules = Object.create(null);
       const { assets, entries } = componentDeclarations(root, sources);
       for (const [fileName, source] of assets)
@@ -239,7 +268,7 @@ export function runtimeModulesPlugin(options = {}) {
       this.emitFile({
         type: 'asset',
         fileName: 'runtime-modules/manifest.json',
-        source: JSON.stringify({ modules }),
+        source: JSON.stringify({ modules, styles }),
       });
     },
   };
