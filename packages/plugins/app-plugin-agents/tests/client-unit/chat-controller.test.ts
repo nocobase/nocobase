@@ -5,8 +5,8 @@ import { appUIMessageText } from '../../client/chat.js';
 import { agentsQueryClient } from '../../client/query.js';
 import { chatKeys } from '../../client/chat/keys.js';
 import type { ConversationDetail } from '../../shared/conversations.js';
-import { sdkController } from './sdk-controller.js';
-import { sdkResponse, uiMessage } from './sdk-chat.js';
+import { sdkController } from '../client/sdk-controller.js';
+import { sdkResponse, uiMessage } from '../client/sdk-chat.js';
 const fixtures: ReturnType<typeof sdkController>[] = [];
 const fixture = () => {
   const f = sdkController();

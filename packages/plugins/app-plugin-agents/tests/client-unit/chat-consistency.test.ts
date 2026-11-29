@@ -6,7 +6,7 @@ import { ChatApi } from '../../client/chat/api.js';
 import { DefaultChatTransport } from 'ai';
 import type { ApiClient } from '@nocobase/app-client';
 import type { AppUIMessage } from '../../client/chat.js';
-import { uiMessage } from './sdk-chat.js';
+import { uiMessage } from '../client/sdk-chat.js';
 import type { ConversationDetail } from '../../shared/conversations.js';
 function deferred<T>() {
   let resolve!: (value: T) => void;

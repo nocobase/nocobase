@@ -1,7 +1,7 @@
 import { expect, it, vi } from 'vitest';
 import { appUIMessageText } from '../../client/chat.js';
 import { chatFeedback } from '../../client/chat/feedback.js';
-import { sdkController } from './sdk-controller.js';
+import { sdkController } from '../client/sdk-controller.js';
 it('shows thinking before SDK attachment and first text, then yields to the real SDK reply', async () => {
   const f = sdkController(),
     output = f.output();

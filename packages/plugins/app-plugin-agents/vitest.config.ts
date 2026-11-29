@@ -23,6 +23,7 @@ export default defineConfig({
           name: 'node',
           globalSetup: ['tests/global-setup.ts'],
           include: ['tests/**/*.test.{ts,tsx}'],
+          // DOM-free client tests live in tests/client-unit/.
           exclude: ['tests/client/**'],
         },
       }),

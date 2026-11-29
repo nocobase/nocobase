@@ -2,8 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { appUIMessageText, type AppUIMessage } from '../../client/chat.js';
 import { agentsQueryClient } from '../../client/query.js';
 import { chatKeys } from '../../client/chat/keys.js';
-import { sdkController } from './sdk-controller.js';
-import { sdkResponse } from './sdk-chat.js';
+import { sdkController } from '../client/sdk-controller.js';
+import { sdkResponse } from '../client/sdk-chat.js';
 
 const fixtures: ReturnType<typeof sdkController>[] = [];
 beforeEach(() => vi.stubGlobal('document', { visibilityState: 'visible' }));
