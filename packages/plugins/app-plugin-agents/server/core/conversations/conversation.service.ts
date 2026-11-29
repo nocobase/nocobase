@@ -527,6 +527,8 @@ export function createConversationService(
         records.map((record) => record.id),
       )
       .where('role', 'in', ['user', 'assistant'])
+      // A failed or tool-only answer has no text: the preview is the last message that says something.
+      .where('searchText', '!=', '')
       .groupBy('conversationId')
       .execute<{ conversationId: string; seq: number | string }>();
     if (latest.length === 0) return new Map();
