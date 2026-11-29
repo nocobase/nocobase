@@ -1,5 +1,13 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.15
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 4.0.0-beta.14
 
 ### Minor Changes

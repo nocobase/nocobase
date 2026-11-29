@@ -1,5 +1,16 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.37
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- f007f9b: Allow runner tests to shorten standalone launcher backoff through the existing timing overrides.
+- Updated dependencies [91beb98]
+  - @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/agent-protocol@0.1.0-beta.25
+
 ## 0.1.0-beta.36
 
 ### Patch Changes

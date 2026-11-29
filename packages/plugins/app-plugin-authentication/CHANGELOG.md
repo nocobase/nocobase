@@ -1,5 +1,22 @@
 # @nocobase/app-plugin-authentication
 
+## 2.0.0-beta.28
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [bb3f461]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 2.0.0-beta.27
 
 ### Patch Changes
