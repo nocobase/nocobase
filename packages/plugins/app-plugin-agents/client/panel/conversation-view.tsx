@@ -1,3 +1,4 @@
+import { EmptyStarters } from './empty-starters.js';
 import {
   FailureActionsContext,
   type FailureActions,
@@ -873,6 +874,7 @@ function ConversationBody({
                   name='emptyState'
                   props={{ agentId: target?.id ?? null, insertText }}
                 />
+                <EmptyStarters insertText={insertText} />
               </div>
             ) : (
               <>

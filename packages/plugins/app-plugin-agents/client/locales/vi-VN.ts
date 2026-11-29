@@ -1121,6 +1121,12 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      recent: 'Recent conversations',
+    },
     failure: {
       title: 'The agent stopped before answering',
       unknown:

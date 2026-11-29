@@ -828,10 +828,15 @@ function UsageSummary({
   const { t } = useTranslation();
   const { locale } = useLocale();
   const api = useAgentsApi();
-  const previous = previousPeriod(report.from, report.to);
+  // The period before, totals only (no daily series): one more report read.
+  const previousParams = {
+    ...params,
+    ...previousPeriod(report.from, report.to),
+    series: false,
+  };
   const before = useQuery({
-    queryKey: agentsKeys.usage({ ...params, ...previous }),
-    queryFn: () => api.usage({ ...params, ...previous }),
+    queryKey: agentsKeys.usage(previousParams),
+    queryFn: () => api.usage(previousParams),
   });
   const currency = report.totals.cost
     ? Object.keys(report.totals.cost)[0]

@@ -70,7 +70,11 @@ function report(groupBy: UsageReport['groupBy']): UsageReport {
   };
 }
 
-const usageCalls = () => callsTo('GET', 'agents/usage');
+// The report reads; the previous period's totals (`series: false`) are read beside them for the summary.
+const usageCalls = () =>
+  callsTo('GET', 'agents/usage').filter(
+    (call) => call.query?.series !== false && call.query?.series !== 'false',
+  );
 
 describe('Agent management › Usage', () => {
   beforeEach(() => {

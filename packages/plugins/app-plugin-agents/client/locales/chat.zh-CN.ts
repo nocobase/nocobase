@@ -2,6 +2,12 @@ import type { ChatLocale } from './chat.en-US.js';
 
 const chatZhCN: ChatLocale = {
   chat: {
+    starters: {
+      summarize: '总结这个页面的内容',
+      draft: '就此起草一段简短的说明',
+      find: '找出我今天需要处理的记录',
+      recent: '最近的对话',
+    },
     failure: {
       title: 'Agent 没能完成回答',
       unknown: '没有返回原因。可以重试，或请管理员检查模型服务。',

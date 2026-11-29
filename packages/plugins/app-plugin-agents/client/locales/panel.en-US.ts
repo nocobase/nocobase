@@ -1,6 +1,12 @@
 export interface AgentChatLocale {
   readonly openAgentSettings: string;
   readonly chat: {
+    readonly starters: {
+      readonly summarize: string;
+      readonly draft: string;
+      readonly find: string;
+      readonly recent: string;
+    };
     readonly failure: {
       readonly title: string;
       readonly unknown: string;
@@ -408,6 +414,12 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      recent: 'Recent conversations',
+    },
     failure: {
       title: 'The agent stopped before answering',
       unknown:
