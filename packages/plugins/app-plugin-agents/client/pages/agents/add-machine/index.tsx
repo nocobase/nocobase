@@ -391,7 +391,7 @@ export function AddMachineAgentsDialog({
             </div>
           </>
         )}
-        <DialogFooter className='m-0 shrink-0 items-center sm:justify-between'>
+        <DialogFooter className='m-0 shrink-0 flex-row items-center justify-between sm:justify-between'>
           <span className='text-sm text-muted-foreground'>
             {noneOnline
               ? null
@@ -399,7 +399,7 @@ export function AddMachineAgentsDialog({
                   count: selected.size,
                 })}
           </span>
-          <div className='flex flex-col-reverse gap-2 sm:flex-row'>
+          <div className='flex gap-2'>
             <Button variant='outline' onClick={close}>
               {t('actions.cancel')}
             </Button>
