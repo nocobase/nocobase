@@ -19,16 +19,16 @@ The report uses QueryAdapter on every dialect. The date index serves the time fi
 
 ## Upgrade timing
 
-Migration `202611290001_ag_usage_report_fields` backfills the UTC day and duration in primary-key order, up to 250 rows per page. Missing start or finish times leave duration unset. The fields are nullable for hosts that write these tables directly. Such writers must supply `day` and, when both timestamps exist, `durationMs` to include their rows accurately in daily trends and run durations.
+Migration `202611290001_ag_usage_report_fields` backfills the UTC day and duration in primary-key order, up to 333 rows per batch. JavaScript computes the values and a single parameterized `CASE` update commits each nonempty batch in its own transaction. Each updated row uses three bindings, for at most 999 bindings per statement. Missing start or finish times leave duration unset. The fields are nullable for hosts that write these tables directly. Such writers must supply `day` and, when both timestamps exist, `durationMs` to include their rows accurately in daily trends and run durations.
 
 On the local PostgreSQL fixture, time the migration from start through history recording, excluding seed and verification time. Time each backfill separately from its first to its final batch query. Verify every stored day and duration against the original timestamps.
 
-| Usage rows | Run rows | UTC day backfill | Duration backfill | Total migration |
-| ---------: | -------: | ---------------: | ----------------: | --------------: |
-|     50,000 |   49,629 |            6.0 s |            57.3 s |          63.4 s |
-|    500,000 |  499,590 |           62.0 s |           705.5 s |         767.6 s |
+| Usage rows | Run rows | UTC day backfill | Duration backfill | Batched migration total | Previous total |
+| ---------: | -------: | ---------------: | ----------------: | ----------------------: | -------------: |
+|     50,000 |   49,629 |            2.5 s |             3.6 s |                   6.3 s |         63.4 s |
+|    500,000 |  499,590 |           18.9 s |            37.9 s |                  56.9 s |        767.6 s |
 
-The duration phase issues one update for each distinct duration within a batch. Every duration in each batch was distinct in these fixtures. Production time will depend on the data and the cost of committing writes.
+Both implementations used the same PostgreSQL fixtures and timing method. Actual upgrade time depends on write latency and the number of historical rows.
 
 ## Model collation
 
