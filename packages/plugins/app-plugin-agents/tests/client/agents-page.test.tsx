@@ -1189,6 +1189,17 @@ describe('the Agent page', () => {
     ).toHaveValue('Draft text');
   });
 
+  it('invites adding agents on machines when there are none yet', async () => {
+    agents = [];
+    renderPage(<AgentsPage />);
+    const empty = await screen.findByTestId('agents-runner-empty');
+    expect(empty).toHaveTextContent('agents.runnerEmpty.title');
+    fireEvent.click(within(empty).getByText('agents.runnerEmpty.add'));
+    expect(
+      await screen.findByTestId('available-models-drawer'),
+    ).toBeInTheDocument();
+  });
+
   it('says how to connect a runtime instead of listing tools when none is online', async () => {
     api.routes['agents/runners'] = () => [];
     renderPage(<AgentsPage />);

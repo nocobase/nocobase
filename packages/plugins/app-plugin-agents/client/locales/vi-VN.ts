@@ -322,6 +322,11 @@ const viVN: LocaleResource<typeof enUS> = {
       done: '{{name}} đã lưu',
       model: 'Mô hình',
     },
+    runnerEmpty: {
+      title: 'Chưa có agent trên máy',
+      hint: 'Thêm từ các công cụ và mô hình mà môi trường chạy đã báo cáo; thành viên sẽ chọn nó trong trò chuyện.',
+      add: 'Thêm agent trên máy',
+    },
     available: {
       dialogTitle: 'Thêm agent trên máy',
       dialogDescription:

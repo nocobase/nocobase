@@ -331,6 +331,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       done: '{{name}} salvo',
       model: 'Modelo',
     },
+    runnerEmpty: {
+      title: 'Ainda não há agentes em máquinas',
+      hint: 'Adicione um a partir das ferramentas e modelos informados; os membros o escolhem depois no chat.',
+      add: 'Adicionar agentes em máquinas',
+    },
     available: {
       dialogTitle: 'Adicionar agentes em máquinas',
       dialogDescription:

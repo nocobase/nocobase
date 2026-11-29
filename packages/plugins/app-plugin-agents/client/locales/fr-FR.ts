@@ -334,6 +334,11 @@ const frFR: LocaleResource<typeof enUS> = {
       done: '{{name}} enregistré',
       model: 'Modèle',
     },
+    runnerEmpty: {
+      title: 'Aucun agent sur une machine pour l’instant',
+      hint: 'Ajoutez-en un à partir des outils et modèles signalés ; les membres le choisissent ensuite dans la conversation.',
+      add: 'Ajouter des agents sur des machines',
+    },
     available: {
       dialogTitle: 'Ajouter des agents sur des machines',
       dialogDescription:

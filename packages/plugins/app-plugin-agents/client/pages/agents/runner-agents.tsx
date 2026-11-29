@@ -11,6 +11,7 @@ import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
+import { MonitorIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
@@ -22,6 +23,14 @@ import {
 } from '../../components/ag-states.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import {
   Table,
@@ -113,6 +122,22 @@ export function RunnerAgentsSection({
         />
       ) : !agents.data ? (
         <AgListSkeleton />
+      ) : agents.data.length === 0 ? (
+        <Empty className='border' data-testid='agents-runner-empty'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <MonitorIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('agents.runnerEmpty.title')}</EmptyTitle>
+            <EmptyDescription>{t('agents.runnerEmpty.hint')}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant='outline' onClick={() => onAddingChange(true)}>
+              <MonitorIcon data-icon='inline-start' />
+              {t('agents.runnerEmpty.add')}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <AgentTable
           agents={ordered(

@@ -3,7 +3,6 @@
  * are many (with a search of its own once open, and a virtualized list past `VIRTUALIZE_THRESHOLD` rows). A ticked row
  * opens what the new agent is good at, prefilled from the catalog's suggestion, right under it.
  */
-import type { AgentTool } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { ChevronRightIcon } from 'lucide-react';
@@ -271,7 +270,7 @@ function ModelRow({
               id. */}
           <div className='truncate font-medium'>
             <span className='text-muted-foreground'>
-              {TOOL_LABELS[model.tool as AgentTool]} /{' '}
+              {TOOL_LABELS[model.tool]} /{' '}
             </span>
             <span>
               {qualified

@@ -86,7 +86,7 @@ function useElapsed(since: string | undefined): string | undefined {
 }
 
 /** Seconds as hours, minutes and seconds in `locale`, leaving out leading zero units: "1 hr 2 min", "6 min 12 sec". */
-export function elapsedText(total: number, locale: string): string {
+function elapsedText(total: number, locale: string): string {
   const unit = (value: number, name: 'hour' | 'minute' | 'second') =>
     new Intl.NumberFormat(locale, {
       style: 'unit',

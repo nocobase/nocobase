@@ -325,6 +325,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       done: '{{name}} が保存されました',
       model: 'モデル',
     },
+    runnerEmpty: {
+      title: 'マシン上の Agent はまだありません',
+      hint: 'ランタイムが報告したコーディングツールとモデルから追加すると、メンバーが会話で選べるようになります。',
+      add: 'マシン上の Agent を追加',
+    },
     available: {
       dialogTitle: 'マシン上の Agent を追加',
       dialogDescription:

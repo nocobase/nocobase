@@ -28,12 +28,8 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
 import { cn } from 'cn';
-import {
-  AgentIdentity,
-  AgentTag,
-  availabilityText,
-  labelsOf,
-} from './agent-identity.js';
+import { AgentIdentity, AgentTag } from './agent-identity.js';
+import { availabilityText, labelsOf } from './agent-picker-labels.js';
 
 import type { AgentPickerProps } from './agent-picker-types.js';
 
@@ -50,10 +46,10 @@ export {
   AgentTags,
   AvailabilityDot,
   type AgentIdentityProps,
-  type AgentPickerLabels,
   type AgentTagTone,
   type AvailabilityDotProps,
 } from './agent-identity.js';
+export type { AgentPickerLabels } from './agent-picker-labels.js';
 
 function format(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>

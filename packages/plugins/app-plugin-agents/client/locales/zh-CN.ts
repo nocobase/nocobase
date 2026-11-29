@@ -317,6 +317,11 @@ const zhCN: AgentsResource = {
       done: '{{name}} 已保存',
       model: '模型',
     },
+    runnerEmpty: {
+      title: '还没有机器上的 Agent',
+      hint: '从运行环境上报的编码工具和模型添加，成员就能在对话里选择它。',
+      add: '接入机器上的 Agent',
+    },
     available: {
       dialogTitle: '接入机器上的 Agent',
       dialogDescription:

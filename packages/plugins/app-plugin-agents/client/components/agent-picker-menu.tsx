@@ -8,12 +8,11 @@ import type { ReactElement, Ref } from 'react';
 
 import type { ChatAgent } from '../../shared/conversations.js';
 import { AgentAvatar } from './agent-avatar.js';
+import { AgentTags, AvailabilityDot } from './agent-identity.js';
 import {
-  AgentTags,
-  AvailabilityDot,
   availabilityText,
   type AgentPickerLabels,
-} from './agent-identity.js';
+} from './agent-picker-labels.js';
 import { DropdownMenuItem } from './ui/dropdown-menu.js';
 import { Input } from './ui/input.js';
 

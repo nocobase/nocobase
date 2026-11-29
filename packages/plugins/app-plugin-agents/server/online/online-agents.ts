@@ -438,7 +438,7 @@ export function createOnlineAgents(deps: {
             revision: saved.revision,
             action: patch.restoreDefaults
               ? 'restored'
-              : changes.length === 1 && changes[0]!.field === 'enabled'
+              : changes.length === 1 && changes[0]?.field === 'enabled'
                 ? saved.enabled
                   ? 'enabled'
                   : 'disabled'

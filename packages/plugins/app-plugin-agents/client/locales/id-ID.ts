@@ -323,6 +323,11 @@ const idID: LocaleResource<typeof enUS> = {
       done: '{{name}} disimpan',
       model: 'Model',
     },
+    runnerEmpty: {
+      title: 'Belum ada agen di mesin',
+      hint: 'Tambahkan dari alat dan model yang dilaporkan runtime; anggota lalu memilihnya di obrolan.',
+      add: 'Tambahkan agen di mesin',
+    },
     available: {
       dialogTitle: 'Tambahkan agen di mesin',
       dialogDescription:

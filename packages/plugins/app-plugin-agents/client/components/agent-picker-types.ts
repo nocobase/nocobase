@@ -6,7 +6,7 @@ import type {
   ChatAvailability,
 } from '../../shared/conversations.js';
 import type { ModelRef, ModelService } from '../../shared/models.js';
-import type { AgentPickerLabels } from './agent-identity.js';
+import type { AgentPickerLabels } from './agent-picker-labels.js';
 
 /** What the trigger shows when it is not simply the chosen agent, such as a conversation whose agent is gone. */
 export interface AgentPickerShown {

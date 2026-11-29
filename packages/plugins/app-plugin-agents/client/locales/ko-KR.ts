@@ -319,6 +319,11 @@ const koKR: LocaleResource<typeof enUS> = {
       done: '{{name}}을(를) 저장했습니다',
       model: '모델',
     },
+    runnerEmpty: {
+      title: '머신의 Agent가 아직 없습니다',
+      hint: '런타임이 보고한 코딩 도구와 모델에서 추가하면 구성원이 대화에서 선택할 수 있습니다.',
+      add: '머신의 Agent 추가',
+    },
     available: {
       dialogTitle: '머신의 Agent 추가',
       dialogDescription:

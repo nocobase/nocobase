@@ -332,6 +332,11 @@ const esES: LocaleResource<typeof enUS> = {
       done: '{{name}} guardado',
       model: 'Modelo',
     },
+    runnerEmpty: {
+      title: 'Todavía no hay agentes en máquinas',
+      hint: 'Añada uno a partir de las herramientas y modelos informados; los miembros lo eligen luego en el chat.',
+      add: 'Añadir agentes en máquinas',
+    },
     available: {
       dialogTitle: 'Añadir agentes en máquinas',
       dialogDescription:

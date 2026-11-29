@@ -83,10 +83,10 @@ export function PricesSection({
     queryKey: agentsKeys.models,
     queryFn: () => api.models(),
   });
-  const [now] = useState(() => Date.now());
   const recent = useQuery({
-    queryKey: ['agents', 'prices', 'recentUsage', isoDay(now)],
+    queryKey: ['agents', 'prices', 'recentUsage'],
     queryFn: async () => {
+      const now = Date.now();
       const to = isoDay(now);
       const [month, quarter, tools, runners] = await Promise.all([
         api.modelUsage({ from: isoDay(now - 29 * DAY), to }),

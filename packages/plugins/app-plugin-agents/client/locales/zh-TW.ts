@@ -314,6 +314,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       done: '{{name}} 已儲存',
       model: '模型',
     },
+    runnerEmpty: {
+      title: '還沒有機器上的 Agent',
+      hint: '從執行環境回報的編碼工具和模型新增，成員就能在對話裡選擇它。',
+      add: '接入機器上的 Agent',
+    },
     available: {
       dialogTitle: '接入機器上的 Agent',
       dialogDescription:

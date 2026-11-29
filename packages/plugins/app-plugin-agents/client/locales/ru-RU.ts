@@ -332,6 +332,11 @@ const ruRU: LocaleResource<typeof enUS> = {
       done: '{{name}} сохранён',
       model: 'Модель',
     },
+    runnerEmpty: {
+      title: 'Агентов на машинах пока нет',
+      hint: 'Добавьте агента из инструментов и моделей, о которых сообщили среды; участники смогут выбрать его в чате.',
+      add: 'Добавить агентов на машинах',
+    },
     available: {
       dialogTitle: 'Добавить агентов на машинах',
       dialogDescription:

@@ -328,6 +328,11 @@ const deDE: LocaleResource<typeof enUS> = {
       done: '{{name}} gespeichert',
       model: 'Modell',
     },
+    runnerEmpty: {
+      title: 'Noch keine Agenten auf Rechnern',
+      hint: 'Fügen Sie einen aus den gemeldeten Werkzeugen und Modellen hinzu; Mitglieder wählen ihn dann im Chat.',
+      add: 'Agenten auf Rechnern hinzufügen',
+    },
     available: {
       dialogTitle: 'Agenten auf Rechnern hinzufügen',
       dialogDescription:

@@ -326,6 +326,11 @@ const pages = {
       done: '{{name}} saved',
       model: 'Model',
     },
+    runnerEmpty: {
+      title: 'No agents on machines yet',
+      hint: 'Add one from the coding tools and models your runtimes reported; members then choose it in the chat.',
+      add: 'Add agents on machines',
+    },
     available: {
       dialogTitle: 'Add agents on machines',
       dialogDescription:
