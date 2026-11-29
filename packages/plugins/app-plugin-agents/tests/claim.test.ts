@@ -658,21 +658,36 @@ describe('claiming', () => {
   });
 
   it('wakes a waiting claim when work arrives', async () => {
-    h = await createHarness();
+    h = await createHarness({ pollTimeoutMs: 10_000 });
     const agentId = await h.createAgent();
     const runner = await h.registerRunner();
+    const registered = Promise.withResolvers<void>();
+    const signal = h.services.signal;
+    const wait = signal.wait.bind(signal);
+    const firstWait = vi
+      .spyOn(signal, 'wait')
+      .mockImplementationOnce((ms, abort) => {
+        const outcome = wait(ms, abort);
+        registered.resolve();
+        return outcome;
+      });
     const waiting = h.request('POST', '/agents/runners/claim?wait=true', {
       runnerKey: runner.key,
       body: { free: 1 },
     });
-    await vi.waitFor(() => expect(h.services.signal.waiting()).toBe(1));
+    await registered.promise;
+    expect(signal.waiting()).toBe(1);
     const runId = await h.enqueue(agentId);
     const response = await waiting;
+    await expect(firstWait.mock.results[0].value).resolves.toBe('notified');
     expect(
       response.body.data.runs.map((run: { run: { id: string } }) => run.run.id),
     ).toEqual([runId]);
+  });
 
-    // Without work, the wait ends empty after the poll timeout.
+  it('returns an empty claim when the poll times out without work', async () => {
+    h = await createHarness();
+    const runner = await h.registerRunner();
     const empty = await h.request('POST', '/agents/runners/claim?wait=true', {
       runnerKey: runner.key,
       body: { free: 1 },

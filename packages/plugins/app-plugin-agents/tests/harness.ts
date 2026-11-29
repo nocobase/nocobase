@@ -304,6 +304,7 @@ export async function createHarness(
     readonly secrets?: SecretsService | null;
     readonly dist?: DistConfig;
     readonly retryBaseDelayMs?: number;
+    readonly pollTimeoutMs?: number;
     /** How a claim waits its turn (`claimPace`); skipped by default, so a test sees who is first, not how long. */
     readonly claimPause?: (ms: number, signal?: AbortSignal) => Promise<void>;
     /** The application's skill policy the admin routes enforce. */
@@ -538,7 +539,9 @@ export async function createHarness(
   );
   app.route(
     '/agents/runners',
-    createRunnerRoutes(runners, { pollTimeoutMs: 200 }),
+    createRunnerRoutes(runners, {
+      pollTimeoutMs: options.pollTimeoutMs ?? 200,
+    }),
   );
   app.route('/agents/runners', createRunnersAdminRoutes(runners, runnersGuard));
   app.route(
