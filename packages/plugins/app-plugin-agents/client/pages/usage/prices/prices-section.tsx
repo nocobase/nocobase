@@ -10,6 +10,7 @@ import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronRightIcon, CloudIcon, TerminalIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { cn } from 'cn';
 
 import type { ModelCatalog } from '../../../../shared/models.js';
 import {
@@ -498,8 +499,12 @@ function ToolRow({
                 key={label}
                 type='button'
                 size='sm'
-                variant={subscribed === on ? 'outline' : 'ghost'}
-                className='h-6 px-2 text-xs'
+                variant='ghost'
+                className={cn(
+                  'h-6 px-2 text-xs',
+                  subscribed === on &&
+                    'bg-background text-foreground shadow-sm hover:bg-background',
+                )}
                 aria-pressed={subscribed === on}
                 disabled={!canEdit}
                 onClick={() => onSubscription(on)}
@@ -510,7 +515,7 @@ function ToolRow({
           </div>
           {subscribed ? (
             <AgTag tone='neutral'>{t('prices.tool.subscriptionTag')}</AgTag>
-          ) : priced ? (
+          ) : seen.length === 0 ? null : priced ? (
             <AgTag tone='success' dot>
               {t('prices.price.priced')}
             </AgTag>

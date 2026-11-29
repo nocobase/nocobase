@@ -30,19 +30,15 @@ export interface LiveStepsProps {
   readonly agentName: string;
   /** An online agent waits for no runner: the application takes its run at once. */
   readonly mode?: 'online' | 'runner';
-  /** When the turn began (the message it answers), for the time it has run so far. */
-  readonly since?: string;
 }
 
 export function LiveSteps({
   run,
   agentName,
   mode = 'runner',
-  since,
 }: LiveStepsProps): ReactElement {
   const { t } = useChatTranslation();
   const waiting = run.status === 'queued';
-  const elapsed = useElapsed(waiting ? undefined : since);
   return (
     <div
       className='flex flex-col gap-1'
@@ -53,14 +49,6 @@ export function LiveSteps({
       <p className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
         <Pulse />
         <span className='shrink-0 font-medium'>{agentName}</span>
-        {elapsed ? (
-          <span
-            className='truncate tabular-nums'
-            data-testid='chat-run-elapsed'
-          >
-            {t('chat.steps.elapsed', { time: elapsed })}
-          </span>
-        ) : null}
       </p>
       {waiting ? (
         <p className='px-1.5 text-xs text-muted-foreground'>
@@ -104,6 +92,31 @@ function elapsedText(total: number, locale: string): string {
   if (minutes > 0)
     return `${unit(minutes, 'minute')} ${unit(seconds, 'second')}`;
   return unit(seconds, 'second');
+}
+
+/**
+ * Above the composer while the agent works: how long the turn has run, counting each second from the message it
+ * answers. Nothing without that message's time.
+ */
+export function RunningTime({
+  since,
+}: {
+  readonly since: string | undefined;
+}): ReactElement | null {
+  const { t } = useChatTranslation();
+  const elapsed = useElapsed(since);
+  if (!elapsed) return null;
+  return (
+    <p
+      className='flex items-center gap-1.5 px-1 pb-1.5 text-xs text-muted-foreground'
+      data-testid='chat-run-elapsed'
+    >
+      <Pulse />
+      <span className='tabular-nums'>
+        {t('chat.steps.elapsed', { time: elapsed })}
+      </span>
+    </p>
+  );
 }
 
 function renderMarkdown(text: string): ReactElement {

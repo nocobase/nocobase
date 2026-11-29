@@ -79,7 +79,7 @@ import { errorStatus, useChatTranslation } from './chat-i18n.js';
 import { useChatMode } from './chat-mode.js';
 import { LoadError } from './chat-ui.js';
 import { Composer } from './composer.js';
-import { LiveSteps, TurnAnnouncer } from './live-steps.js';
+import { LiveSteps, RunningTime, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
 import { useHeaderChoiceSlot } from './header-slot.js';
@@ -956,11 +956,6 @@ function ConversationBody({
                         run={run}
                         agentName={currentName}
                         mode={conversation?.mode ?? 'runner'}
-                        since={
-                          messages.items
-                            .filter((message) => message.role === 'user')
-                            .at(-1)?.metadata?.createdAt
-                        }
                       />
                     </li>
                   ) : null}
@@ -1068,6 +1063,16 @@ function ConversationBody({
                     .finalize(conversationId)
                     .then(() => setSaveError(null), setSaveError);
               }}
+            />
+          ) : null}
+          {/* An agent waiting for the owner's answer is not counted as working. */}
+          {running && !conversation?.needsYou ? (
+            <RunningTime
+              since={
+                messages.items
+                  .filter((message) => message.role === 'user')
+                  .at(-1)?.metadata?.createdAt
+              }
             />
           ) : null}
           <Composer
