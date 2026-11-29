@@ -26,7 +26,7 @@ export function AvailabilityDot({
       className={cn(
         'inline-block size-2 shrink-0 rounded-full',
         availability.online
-          ? 'bg-[oklch(0.65_0.16_150)]'
+          ? 'bg-[var(--status-success,var(--primary))]'
           : 'bg-muted-foreground/40',
         className,
       )}

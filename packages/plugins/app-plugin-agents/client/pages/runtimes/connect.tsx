@@ -394,7 +394,7 @@ function InstallStep({
       >
         {connected ? (
           <>
-            <CheckCircle2Icon className='mt-0.5 size-4 shrink-0 text-[oklch(0.5_0.12_155)]' />
+            <CheckCircle2Icon className='mt-0.5 size-4 shrink-0 text-[var(--status-success,var(--primary))]' />
             <div className='min-w-0 space-y-1.5'>
               <p className='text-sm font-medium'>
                 {t('connect.connected', { name: connected.name })}
