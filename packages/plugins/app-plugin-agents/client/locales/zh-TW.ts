@@ -793,6 +793,10 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: '已安装：{{tools}}',
+    offline: {
+      title: '{{time}}沒有收到心跳',
+      hint: '最近在線 {{at}}。在機器上執行 {{command}} 查看原因；重新啟動後會自動重新連線，排隊的對話會繼續。',
+    },
     pause: {
       label: '暂停接活',
       hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',

@@ -3,6 +3,10 @@ import type { RuntimesLocale } from './runtimes.en-US.js';
 const runtimesZhCN: RuntimesLocale = {
   runtimes: {
     installed: '已安装：{{tools}}',
+    offline: {
+      title: '{{time}}没有收到心跳',
+      hint: '最近在线 {{at}}。在机器上运行 {{command}} 查看原因；重启后会自动重新连接，排队的对话会继续。',
+    },
     pause: {
       label: '暂停接活',
       hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',

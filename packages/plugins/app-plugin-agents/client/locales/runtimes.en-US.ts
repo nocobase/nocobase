@@ -2,6 +2,10 @@
 const runtimesEnUS = {
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Last heartbeat {{time}}',
+      hint: 'Last online {{at}}. Run {{command}} on the machine to see why; once restarted it reconnects and queued conversations continue.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

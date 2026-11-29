@@ -1,4 +1,11 @@
 import { noCodingToolsFound } from '../../lib/runner-tools.js';
+import { useFormatters } from '../../lib/format.js';
+import { WifiOffIcon } from 'lucide-react';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../components/ui/alert.js';
 /** Overview settings preserve drafts while the other tabs load independently. */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type FormEvent, type ReactElement } from 'react';
@@ -62,6 +69,9 @@ export function RunnerOverview({
   const { t } = useTranslation();
   return (
     <div className='space-y-6'>
+      {view === 'overview' && runner.status === 'offline' ? (
+        <OfflineNotice lastSeenAt={runner.lastSeenAt} />
+      ) : null}
       <SettingsForm
         runner={runner}
         editable={editable}
@@ -436,5 +446,36 @@ function VariablesView({
         </AgTag>
       ))}
     </div>
+  );
+}
+
+/** An offline runtime: when it was last heard from, and the command that says why on the machine. */
+function OfflineNotice({
+  lastSeenAt,
+}: {
+  readonly lastSeenAt: string | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useFormatters();
+  const [before, after] = t('runtimes.offline.hint', {
+    at: format.dateTime(lastSeenAt),
+    command: '\u0000',
+  }).split('\u0000');
+  return (
+    <Alert data-testid='runner-offline-notice'>
+      <WifiOffIcon />
+      <AlertTitle>
+        {t('runtimes.offline.title', { time: format.relative(lastSeenAt) })}
+      </AlertTitle>
+      <AlertDescription>
+        <p>
+          {before}
+          <code className='rounded bg-muted px-1 py-0.5 font-mono text-foreground'>
+            nocobase-runner status
+          </code>
+          {after}
+        </p>
+      </AlertDescription>
+    </Alert>
   );
 }

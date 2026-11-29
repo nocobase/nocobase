@@ -865,6 +865,10 @@ const esES: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Sin latido desde {{time}}',
+      hint: 'En línea por última vez {{at}}. Ejecute {{command}} en la máquina para ver el motivo; al reiniciar se reconecta y las conversaciones en cola continúan.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

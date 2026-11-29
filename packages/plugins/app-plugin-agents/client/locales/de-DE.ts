@@ -854,6 +854,10 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Kein Lebenszeichen seit {{time}}',
+      hint: 'Zuletzt online {{at}}. Führen Sie {{command}} auf dem Rechner aus, um den Grund zu sehen; nach dem Neustart verbindet er sich wieder und wartende Unterhaltungen gehen weiter.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

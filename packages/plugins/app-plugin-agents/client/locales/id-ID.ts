@@ -832,6 +832,10 @@ const idID: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Tidak ada sinyal sejak {{time}}',
+      hint: 'Terakhir online {{at}}. Jalankan {{command}} di mesin untuk melihat penyebabnya; setelah dimulai ulang ia tersambung lagi dan percakapan antrean berlanjut.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

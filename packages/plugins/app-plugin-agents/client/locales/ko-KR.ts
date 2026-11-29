@@ -811,6 +811,10 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: '{{time}} 이후 하트비트가 없습니다',
+      hint: '마지막 온라인 {{at}}. 머신에서 {{command}}를 실행해 원인을 확인하세요. 다시 시작하면 자동으로 다시 연결되고 대기 중인 대화가 이어집니다.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

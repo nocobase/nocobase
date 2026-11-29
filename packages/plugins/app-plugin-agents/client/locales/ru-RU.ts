@@ -870,6 +870,10 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Нет сигнала с {{time}}',
+      hint: 'Последний раз в сети {{at}}. Выполните {{command}} на машине, чтобы узнать причину; после перезапуска среда подключится снова и разговоры из очереди продолжатся.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

@@ -825,6 +825,10 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: '{{time}}からハートビートがありません',
+      hint: '最終オンライン {{at}}。マシンで {{command}} を実行して原因を確認してください。再起動すると自動で再接続し、待機中の会話が続きます。',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

@@ -827,6 +827,10 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Không có tín hiệu từ {{time}}',
+      hint: 'Trực tuyến lần cuối {{at}}. Chạy {{command}} trên máy để xem lý do; khởi động lại thì sẽ tự kết nối và các hội thoại đang chờ tiếp tục.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

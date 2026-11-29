@@ -861,6 +861,10 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Sem sinal desde {{time}}',
+      hint: 'Online pela última vez {{at}}. Execute {{command}} na máquina para ver o motivo; após reiniciar, ele se reconecta e as conversas na fila continuam.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

@@ -865,6 +865,10 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   runtimes: {
     installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Aucun signal depuis {{time}}',
+      hint: 'Dernière connexion {{at}}. Lancez {{command}} sur la machine pour en voir la raison ; après redémarrage, il se reconnecte et les conversations en attente reprennent.',
+    },
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
