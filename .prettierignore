@@ -12,6 +12,7 @@ packages/app/app-host/fixtures/app-dist/**/dist/
 packages/app/app-host/fixtures/app-dist/main/
 packages/templates/app-template-default/client-old/
 packages/templates/app-template-default/registry/
+packages/templates/*/ui-registry/
 packages/tools/create-plugin/template/
 
 # Skills are prose written for agents to read, not source this repository's formatter should reflow. `.agents/skills/`

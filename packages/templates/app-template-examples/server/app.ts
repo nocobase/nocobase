@@ -10,6 +10,7 @@ import {
   requestLoggingMiddleware,
 } from '@nocobase/app-server/logging';
 import { QueueServiceProvider } from '@nocobase/app-server/queue';
+import { RuntimeModulesProvider } from '@nocobase/app-server/runtime-modules';
 import { SecretsProvider } from '@nocobase/app-server/secrets';
 import { JobExecutorServiceProvider } from '@nocobase/app-server/jobs';
 import { MessageBrokerServiceProvider } from '@nocobase/app-server/message-broker';
@@ -42,6 +43,8 @@ export function createApp(runtime: AppRuntimeContext): Application {
     nodeEnv: runtime.env.NODE_ENV,
   });
   app.addServiceProvider(MessageBrokerServiceProvider);
+  // Compiles front-end code plugins hold as data, such as approval node pages, against this application's build.
+  app.addServiceProvider(RuntimeModulesProvider);
   app.addHttpMiddleware(requestLoggingMiddleware);
   app.addHttpMiddleware(sessionHttpMiddleware);
   app.addHttpMiddleware(i18nHttpMiddleware);

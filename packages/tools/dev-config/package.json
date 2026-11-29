@@ -69,6 +69,10 @@
     "./vite/plugins": {
       "types": "./dist/vite/plugins.d.ts",
       "import": "./dist/vite/plugins.js"
+    },
+    "./vite/runtime-modules": {
+      "types": "./dist/vite/runtime-modules.d.ts",
+      "import": "./dist/vite/runtime-modules.js"
     }
   },
   "publishConfig": {

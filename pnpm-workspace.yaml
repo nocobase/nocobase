@@ -40,6 +40,8 @@ catalog:
   '@oclif/core': ^4.14.0
   '@playwright/test': ^1.62.1
   '@sinclair/typebox': ^0.34.52
+  '@tailwindcss/node': ^4.3.3
+  '@tailwindcss/oxide': ^4.3.3
   '@tailwindcss/postcss': ^4.1.4
   '@tailwindcss/vite': ^4.1.8
   '@tanstack/react-query': ^5.81.5

@@ -1,0 +1,301 @@
+// Runtime-compiled front-end modules: shared imports become shims, bundled packages are compiled in, other imports
+// are refused with their file and line, styles are generated against the theme, and a build is compiled once.
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+import { Hono } from 'hono';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+
+import {
+  directoryManifestSource,
+  incompatibleImports,
+  respondWithRuntimeModule,
+  RuntimeModuleCompileError,
+  RuntimeModuleCompiler,
+  runtimeModuleHash,
+  RuntimeModulesUnavailableError,
+  type RuntimeModulesManifest,
+  type RuntimeModuleSource,
+} from '../src/runtime-modules/index.js';
+import { registerSpaRoutes } from '../src/spa/routes.js';
+
+let root: string;
+let manifestDir: string;
+let pluginDir: string;
+
+const manifest: RuntimeModulesManifest = {
+  version: 1,
+  modules: {
+    react: { shim: 'shared/react.js', exports: ['useState', 'useMemo'] },
+    'react/jsx-runtime': {
+      shim: 'shared/jsx.js',
+      exports: ['Fragment', 'jsx', 'jsxs'],
+    },
+    '#components/ui/button': {
+      shim: 'shared/button.js',
+      exports: ['Button', 'buttonVariants'],
+    },
+  },
+  theme: 'theme.css',
+  types: 'types/index.d.ts',
+  registry: null,
+};
+
+beforeAll(async () => {
+  root = await mkdtemp(path.join(tmpdir(), 'runtime-modules-'));
+  manifestDir = path.join(root, 'client/runtime-modules');
+  await mkdir(path.join(manifestDir, 'shared'), { recursive: true });
+  await writeFile(
+    path.join(manifestDir, 'manifest.json'),
+    JSON.stringify(manifest),
+  );
+  await writeFile(
+    path.join(manifestDir, 'shared/react.js'),
+    'export const useState = 1;',
+  );
+  await writeFile(
+    path.join(manifestDir, 'theme.css'),
+    [
+      "@import 'tailwindcss';",
+      '@custom-variant dark (&:is(.dark *));',
+      '@theme inline { --color-primary: var(--primary); }',
+      ':root { --primary: oklch(0.5 0.2 260); }',
+    ].join('\n'),
+  );
+  // A stateless package the source bundles: it imports React, which must stay the shared instance.
+  pluginDir = path.join(root, 'plugin');
+  const icons = path.join(pluginDir, 'node_modules/fixture-icons');
+  await mkdir(icons, { recursive: true });
+  await writeFile(
+    path.join(icons, 'package.json'),
+    JSON.stringify({
+      name: 'fixture-icons',
+      type: 'module',
+      exports: './index.js',
+      sideEffects: false,
+    }),
+  );
+  await writeFile(
+    path.join(icons, 'index.js'),
+    [
+      "import { useMemo } from 'react';",
+      'export const CheckIcon = () => useMemo(() => "check-icon-body", []);',
+      'export const UnusedIcon = () => "unused-icon-body";',
+    ].join('\n'),
+  );
+});
+
+afterAll(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+
+const compiler = (cacheDir = path.join(root, 'cache')) =>
+  new RuntimeModuleCompiler({
+    manifest: directoryManifestSource(manifestDir),
+    publicBasePath: '/crm',
+    cacheDir,
+  });
+
+const source = (
+  files: Record<string, string>,
+  entries = ['steps/fin.tsx'],
+): RuntimeModuleSource => ({
+  scope: 'approvalFlows/trip',
+  files,
+  entries,
+  publicPath: '/api/approvalFlows/trip/modules',
+  bundle: { packages: ['fixture-icons'], resolveDir: pluginDir },
+  stylesheet: 'steps.css',
+});
+
+const step = [
+  "import { useState } from 'react';",
+  "import { Button } from '#components/ui/button';",
+  "import { CheckIcon } from 'fixture-icons';",
+  "import { Progress } from '#components/ui/progress';",
+  "import { label } from '../lib/label';",
+  'export default function Fin() {',
+  '  const [value] = useState(1);',
+  '  return <Button className="text-primary dark:bg-primary"><CheckIcon /><Progress value={value} />{label}</Button>;',
+  '}',
+].join('\n');
+const files = {
+  'steps/fin.tsx': step,
+  'steps/start.tsx':
+    'import { label } from \'../lib/label\';\nexport default function Start() { return <p className="mt-4">{label}</p>; }',
+  'lib/label.ts': "export const label = 'Shared label';",
+  'components/ui/progress.tsx':
+    'export function Progress({ value }: { value: number }) { return <div className="h-2" data-value={value} />; }',
+};
+
+describe('RuntimeModuleCompiler', () => {
+  it('compiles entries against the shims, bundles what is registered and generates the styles', async () => {
+    const build = await compiler().compile(
+      source(files, ['steps/fin.tsx', 'steps/start.tsx']),
+    );
+    const hash = runtimeModuleHash(files);
+    expect(build.hash).toBe(hash);
+    expect(build.baseUrl).toBe(`/crm/api/approvalFlows/trip/modules/${hash}`);
+    expect(build.entries['steps/fin.tsx']).toEqual({
+      js: `${build.baseUrl}/steps/fin.js`,
+      css: `${build.baseUrl}/steps.css`,
+    });
+    const fin = Buffer.from(
+      build.files.get('steps/fin.js')!.contents,
+    ).toString();
+    // Shared modules are imported from their shims, from the source and from inside the bundled package.
+    expect(fin).toContain('/crm/runtime-modules/shared/react.js');
+    expect(fin).toContain('/crm/runtime-modules/shared/button.js');
+    expect(fin).toContain('check-icon-body');
+    expect(fin).not.toContain('unused-icon-body');
+    // The carried component is compiled in, and code both entries use goes into a chunk.
+    expect(fin).toContain('data-value');
+    expect(
+      [...build.files.keys()].some((file) => file.startsWith('chunks/')),
+    ).toBe(true);
+    expect(build.files.get('steps/fin.js.map')).toBeDefined();
+    expect(build.imports).toEqual({
+      '#components/ui/button': ['Button'],
+      react: ['useMemo', 'useState'],
+      'react/jsx-runtime': expect.arrayContaining(['jsx']),
+    });
+    const css = Buffer.from(build.files.get('steps.css')!.contents).toString();
+    expect(css).toContain('.text-primary');
+    expect(css).toContain('.mt-4');
+    expect(css).toContain('.h-2');
+    expect(css).toContain('.dark');
+    // The theme is referenced, not emitted again: no preflight, no theme variables.
+    expect(css).not.toContain('box-sizing');
+    expect(css).not.toContain('--primary: oklch');
+  });
+
+  it('refuses an import the application neither shares nor bundles, naming the file and line', async () => {
+    const error = await compiler()
+      .compile(
+        source({
+          'steps/fin.tsx':
+            "import { x } from 'left-pad';\nimport { y } from '#components/ui/missing';\nexport default () => x + y;",
+        }),
+      )
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(RuntimeModuleCompileError);
+    expect((error as RuntimeModuleCompileError).problems).toEqual([
+      expect.objectContaining({
+        file: 'steps/fin.tsx',
+        line: 1,
+        message: expect.stringContaining('"left-pad" is not available'),
+      }),
+      expect.objectContaining({
+        file: 'steps/fin.tsx',
+        line: 2,
+        message: expect.stringContaining('"missing"'),
+      }),
+    ]);
+  });
+
+  it('compiles a build once, and finds it in the local cache after a restart', async () => {
+    const cacheDir = path.join(root, 'cache-once');
+    const first = compiler(cacheDir);
+    const sameFiles = {
+      ...files,
+      'lib/label.ts': "export const label = 'Once';",
+    };
+    const [a, b] = await Promise.all([
+      first.compile(source(sameFiles)),
+      first.compile(source(sameFiles)),
+    ]);
+    expect(a).toBe(b);
+    const restarted = await compiler(cacheDir).compile(source(sameFiles));
+    expect(restarted).not.toBe(a);
+    expect(restarted.hash).toBe(a.hash);
+    expect([...restarted.files.keys()].sort()).toEqual(
+      [...a.files.keys()].sort(),
+    );
+    expect(restarted.imports).toEqual(a.imports);
+  });
+
+  it('compiles alike on every instance', async () => {
+    const one = await compiler(path.join(root, 'instance-a')).compile(
+      source(files),
+    );
+    const other = await compiler(path.join(root, 'instance-b')).compile(
+      source(files),
+    );
+    expect([...other.files.keys()].sort()).toEqual(
+      [...one.files.keys()].sort(),
+    );
+    for (const [file, content] of one.files)
+      expect(
+        Buffer.from(other.files.get(file)!.contents).equals(
+          Buffer.from(content.contents),
+        ),
+      ).toBe(true);
+  });
+
+  it('serves a version for good and a draft never', async () => {
+    const build = await compiler().compile(source(files));
+    const version = respondWithRuntimeModule(build, 'steps/fin.js', {
+      immutable: true,
+    });
+    expect(version.status).toBe(200);
+    expect(version.headers.get('cache-control')).toBe(
+      'public, max-age=31536000, immutable',
+    );
+    expect(version.headers.get('content-type')).toContain('text/javascript');
+    const draft = respondWithRuntimeModule(build, 'steps.css', {
+      immutable: false,
+    });
+    expect(draft.headers.get('cache-control')).toBe('no-store');
+    expect(
+      respondWithRuntimeModule(build, 'steps/other.js', { immutable: true })
+        .status,
+    ).toBe(404);
+  });
+
+  it('reports an application built without runtime modules', async () => {
+    const missing = new RuntimeModuleCompiler({
+      manifest: directoryManifestSource(path.join(root, 'nowhere')),
+      publicBasePath: '',
+      cacheDir: path.join(root, 'cache-missing'),
+    });
+    await expect(missing.compile(source(files))).rejects.toBeInstanceOf(
+      RuntimeModulesUnavailableError,
+    );
+  });
+});
+
+describe('incompatibleImports', () => {
+  it('finds dropped modules and names a rebuilt application no longer exports', () => {
+    expect(
+      incompatibleImports(
+        {
+          react: ['useState', 'useOld', 'default'],
+          '#components/ui/button': ['Button'],
+          '#components/ui/gone': ['Gone'],
+        },
+        manifest,
+      ),
+    ).toEqual([
+      { id: 'react', missing: ['useOld'] },
+      { id: '#components/ui/gone', missing: ['Gone'] },
+    ]);
+  });
+});
+
+describe('SPA runtime-module shims', () => {
+  it('serves the shims of the client build under the mount path, revalidated', async () => {
+    const router = new Hono();
+    await writeFile(path.join(root, 'client/index.html'), '<html></html>');
+    registerSpaRoutes(router, {
+      basePath: '/crm',
+      indexPath: path.join(root, 'client/index.html'),
+    });
+    const response = await router.request(
+      'http://localhost/crm/runtime-modules/shared/react.js',
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(await response.text()).toContain('useState');
+  });
+});

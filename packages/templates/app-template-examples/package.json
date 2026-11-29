@@ -116,6 +116,7 @@
     "tests",
     "index.html",
     "components.json",
+    "ui-registry",
     "tailwind.config.mjs",
     "vite.config.ts",
     "vitest.config.ts",

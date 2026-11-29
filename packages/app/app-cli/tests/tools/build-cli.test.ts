@@ -181,9 +181,14 @@ describe('native module retargeting', () => {
     name: string;
     scripts?: Record<string, string>;
     binaries?: string[];
+    platform?: { os?: string[]; cpu?: string[]; libc?: string[] };
   };
 
-  function retargetPackages(packages: FixturePackage[], skipped: string[]) {
+  function retargetPackages(
+    packages: FixturePackage[],
+    skipped: string[],
+    target = 'linux-arm64',
+  ) {
     const root = createFixture();
     copyScript(root, 'utils/retarget-native.mjs');
     copyScript(root, 'utils/server-deps.mjs');
@@ -197,6 +202,7 @@ describe('native module retargeting', () => {
           name: fixture.name,
           version: '1.0.0',
           scripts: fixture.scripts,
+          ...fixture.platform,
         }),
       );
       for (const binary of fixture.binaries ?? []) {
@@ -226,12 +232,19 @@ describe('native module retargeting', () => {
       `#!/bin/sh\necho "$(basename "$PWD") $*" >> "${npxLog}"\n`,
       { mode: 0o755 },
     );
+    // Stands in for `npm pack`: the registry publishes nothing here.
+    const npmLog = path.join(root, 'npm.log');
+    writeFileSync(
+      path.join(binDir, 'npm'),
+      `#!/bin/sh\necho "$*" >> "${npmLog}"\necho "npm error code E404" >&2\nexit 1\n`,
+      { mode: 0o755 },
+    );
     const result = spawnSync(
       process.execPath,
       [
         path.join(root, 'scripts', 'utils', 'retarget-native.mjs'),
         '--target',
-        'linux-arm64',
+        target,
         '--node-version',
         '24',
       ],
@@ -248,7 +261,10 @@ describe('native module retargeting', () => {
     const npxCalls = existsSync(npxLog)
       ? readFileSync(npxLog, 'utf8').trim().split('\n')
       : [];
-    return { result, nodeModules, npxCalls };
+    const npmCalls = existsSync(npmLog)
+      ? readFileSync(npmLog, 'utf8').trim().split('\n')
+      : [];
+    return { result, nodeModules, npxCalls, npmCalls };
   }
 
   it('leaves a package whose build allowBuilds skips and that ships no binary as installed', () => {
@@ -354,5 +370,50 @@ describe('native module retargeting', () => {
     expect(npxCalls).toEqual([
       'native-driver --yes prebuild-install --platform linux --arch arm64 --target 24.0.0',
     ]);
+  });
+
+  it('keeps a Linux platform package that declares no libc for a musl target, as an install there would', () => {
+    const { result, nodeModules, npmCalls } = retargetPackages(
+      [
+        {
+          name: '@esbuild/linux-x64',
+          binaries: ['bin/esbuild.node'],
+          platform: { os: ['linux'], cpu: ['x64'] },
+        },
+      ],
+      [],
+      'linux-x64-musl',
+    );
+
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    expect(npmCalls).toEqual([]);
+    expect(result.stdout).toContain('@esbuild/linux-x64: already the');
+    expect(
+      existsSync(path.join(nodeModules, '@esbuild/linux-x64', 'package.json')),
+    ).toBe(true);
+  });
+
+  it('replaces a glibc platform package for a musl target, trying the musl member first', () => {
+    const { result, nodeModules, npmCalls } = retargetPackages(
+      [
+        {
+          name: '@tailwindcss/oxide-linux-x64-gnu',
+          binaries: ['oxide.linux-x64-gnu.node'],
+          platform: { os: ['linux'], cpu: ['x64'], libc: ['glibc'] },
+        },
+      ],
+      [],
+      'linux-x64-musl',
+    );
+
+    expect(result.status).toBe(0);
+    expect(npmCalls).toEqual([
+      'pack @tailwindcss/oxide-linux-x64-musl --loglevel error',
+      'pack @tailwindcss/oxide-linux-x64 --loglevel error',
+    ]);
+    expect(
+      existsSync(path.join(nodeModules, '@tailwindcss/oxide-linux-x64-gnu')),
+    ).toBe(false);
   });
 });
