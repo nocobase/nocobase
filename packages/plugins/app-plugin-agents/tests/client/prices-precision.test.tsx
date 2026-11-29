@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /** Price editing through the real client runtime and an in-memory API, without a browser or database. */
 import { apiClientToken } from '@nocobase/app-client';
 import {

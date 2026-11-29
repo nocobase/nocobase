@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** `/api/knowledge` in the API document: every route declared, the schemas sound. */
 import {
   authenticationToken,

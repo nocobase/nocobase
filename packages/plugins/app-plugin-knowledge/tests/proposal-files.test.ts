@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Proposals that carry a file: a new file entry or a file's replacement, uploaded with the proposal or later through a
  * one-time ticket, decided like any other; rejecting or withdrawing deletes the file.

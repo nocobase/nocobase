@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it } from 'vitest';
 import { knowledgeSystemPrompt } from '../server/index.js';
 import { knowledgePromptVariables } from '../server/online-agent/prompt.js';

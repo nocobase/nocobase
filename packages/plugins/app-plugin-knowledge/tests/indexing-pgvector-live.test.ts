@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import type { IndexingItem, IndexingTarget } from '../server/indexing/index.js';

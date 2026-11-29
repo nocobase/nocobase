@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { appResources } from './fixtures/i18n.js';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

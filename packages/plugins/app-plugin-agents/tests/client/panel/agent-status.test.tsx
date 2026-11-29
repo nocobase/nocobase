@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import type { AppUIMessage } from '../../../client/chat.js';
 import type { ConversationDetail } from '../../../shared/conversations.js';
 import {

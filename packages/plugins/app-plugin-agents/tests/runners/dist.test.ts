@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** The runner and CLI tarballs the application serves: who may download, checksums, platforms, updates, CLI source. */
 import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';

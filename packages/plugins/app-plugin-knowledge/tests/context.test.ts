@@ -1,4 +1,3 @@
-// @vitest-environment node
 import type { TestDatabase } from '@nocobase/app-testing/server';
 import { createKnowledgeDatabase } from './fixtures/database.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

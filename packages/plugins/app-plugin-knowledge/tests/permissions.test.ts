@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** How access to folders and articles is evaluated, and the access keys retrieval filters by (`docs/permissions.md`). */
 import { describe, expect, it } from 'vitest';
 

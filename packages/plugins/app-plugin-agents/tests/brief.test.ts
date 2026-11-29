@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The brief and turn prompt an agent runs with: any change to the wording shows here. The task and context layers, and
  * the subject's own rules, are what the application writes (Acme's are checked in `acme/tests/agents/brief.test.ts`);

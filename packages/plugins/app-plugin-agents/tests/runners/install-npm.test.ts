@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The install script when the application serves no tarball of a product and names its npm package instead
  * (`agents.dist.npm`): it checks the machine's Node.js and npm, runs `npm install` of the exact version into the
