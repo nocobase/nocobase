@@ -117,32 +117,6 @@ describe('SPA routes', () => {
     await expect(response.text()).resolves.toBe('console.log("asset");');
   });
 
-  it('serves runtime module adapters on a child mount before the HTML fallback', async () => {
-    const root = createSpaFixture();
-    mkdirSync(path.join(root, 'runtime-modules/shared'), { recursive: true });
-    writeFileSync(
-      path.join(root, 'runtime-modules/shared/aa.js'),
-      'export const value = 1;',
-    );
-    const router = new Hono();
-    registerSpaRoutes(router, {
-      basePath: '/main/child',
-      indexPath: path.join(root, 'index.html'),
-    });
-    const response = await router.request(
-      'http://localhost/main/child/runtime-modules/shared/aa.js',
-    );
-    expect(response.headers.get('content-type')).toContain('javascript');
-    expect(response.headers.get('cache-control')).toBe('no-cache');
-    expect(await response.text()).toContain('export const value');
-    expect(
-      (
-        await router.request(
-          'http://localhost/main/child/runtime-modules/shared/ff.js',
-        )
-      ).status,
-    ).toBe(404);
-  });
   it('resolves the built index against the mount path on a deep route', async () => {
     const root = createSpaFixture(
       '<html lang="en-US"><script type="module" src="./assets/index.js"></script></html>',

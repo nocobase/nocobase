@@ -4,7 +4,6 @@ import type {
   DatabaseManager,
   Repository,
   RepositoryRecord,
-  RepositoryEventMetaEntry,
   Row,
 } from '@nocobase/db';
 
@@ -37,8 +36,6 @@ import type {
 export interface RepositoryLifecycleStoreOptions {
   /** The connection holding the records and the lifecycle collections. */
   readonly connection?: string;
-  /** Event metadata attached to managed record writes, including joined transactions. */
-  readonly recordMeta?: readonly RepositoryEventMetaEntry[];
   /** Collection names for the log and the effect runs; see {@link LIFECYCLE_COLLECTIONS}. */
   readonly collections?: {
     readonly transitions: string;
@@ -253,8 +250,6 @@ function toRecord(row: Row): LifecycleRecord {
 class RepositoryLifecycleStore implements LifecycleStore {
   public constructor(
     private readonly names: CollectionNames,
-    private readonly recordMeta:
-      readonly RepositoryEventMetaEntry[] | undefined,
     private readonly repository: RepositoryOf,
     private readonly begin: <R>(
       work: (store: LifecycleStore) => Promise<R>,
@@ -318,7 +313,6 @@ class RepositoryLifecycleStore implements LifecycleStore {
     values: Readonly<Record<string, unknown>>,
   ): Promise<LifecycleRecord> {
     const created = await this.repository(collection).createOne({
-      ...(this.recordMeta && { meta: this.recordMeta }),
       values: asRow(values),
     });
     return toRecord(created.record);
@@ -343,7 +337,6 @@ class RepositoryLifecycleStore implements LifecycleStore {
             }
           : {}),
       },
-      ...(this.recordMeta && { meta: this.recordMeta }),
       values: asRow(values),
     });
     return result.updatedCount > 0;
@@ -635,7 +628,6 @@ export function createRepositoryLifecycleStore(
     return connection.transaction((transaction) => {
       const inner: LifecycleStore = new RepositoryLifecycleStore(
         names,
-        options.recordMeta,
         (collection) => transaction.repository(collection),
         (nested) => nested(inner),
         nest,
@@ -646,13 +638,11 @@ export function createRepositoryLifecycleStore(
   };
   return new RepositoryLifecycleStore(
     names,
-    options.recordMeta,
     (collection) => database.repository(collection, name),
     (work) =>
       database.transaction((connection) => {
         const inner: LifecycleStore = new RepositoryLifecycleStore(
           names,
-          options.recordMeta,
           (collection) => connection.repository(collection),
           (nested) => nested(inner),
           nest,

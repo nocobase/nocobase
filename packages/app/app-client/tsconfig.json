@@ -4,5 +4,5 @@
     "rootDir": "src",
     "outDir": "dist"
   },
-  "include": ["src", "vite/*.d.mts"]
+  "include": ["src"]
 }
