@@ -10,6 +10,12 @@
  * For an OpenCode base URL the form says which provider type serves which of its model families; the session
  * header is sent automatically.
  */
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '../components/ui/sheet.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConicalIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
@@ -99,21 +105,38 @@ export function ServiceDialog({
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const form = (
+    <ServiceForm
+      key={`${String(open)}:${service?.name ?? ''}`}
+      service={service}
+      services={services}
+      canManage={canManage}
+      onDone={() => onOpenChange(false)}
+    />
+  );
+  // A saved service opens in a panel beside the list; adding one is a dialog.
+  if (service)
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side='right'
+          className='w-full overflow-y-auto p-6 data-[side=right]:sm:max-w-2xl'
+          data-testid='service-sheet'
+        >
+          <SheetHeader className='p-0'>
+            <SheetTitle>{service.title}</SheetTitle>
+          </SheetHeader>
+          {form}
+        </SheetContent>
+      </Sheet>
+    );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl'>
         <DialogHeader>
-          <DialogTitle>
-            {service ? service.title : t('services.add.title')}
-          </DialogTitle>
+          <DialogTitle>{t('services.add.title')}</DialogTitle>
         </DialogHeader>
-        <ServiceForm
-          key={`${String(open)}:${service?.name ?? ''}`}
-          service={service}
-          services={services}
-          canManage={canManage}
-          onDone={() => onOpenChange(false)}
-        />
+        {form}
       </DialogContent>
     </Dialog>
   );
