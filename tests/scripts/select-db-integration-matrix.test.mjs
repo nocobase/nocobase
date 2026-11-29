@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -98,6 +98,7 @@ test('shared database code and dependency or CI inputs select every database', (
     'packages/libs/db/tests/unit.test.ts',
     'packages/libs/db-testkit/tests/integration/query.test.ts',
     'packages/libs/db-testkit/src/integration-runner.ts',
+    'packages/libs/db-testing/src/database.ts',
     'packages/libs/service-provider/src/index.ts',
     'packages/libs/repository-input/src/index.ts',
     'packages/tools/dev-config/src/vitest/node.ts',

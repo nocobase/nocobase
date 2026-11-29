@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import {
   Auth,
   createUserAdministrationService,
@@ -9,7 +7,10 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator } from '@nocobase/db';
+import {
+  authenticationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { AcceptInvitationInput } from '../server/routes/schemas.js';
@@ -27,19 +28,10 @@ describe('invitation usernames with real account creation', () => {
   let inviterId: string;
 
   beforeEach(async () => {
-    fixture = await createTestDatabase();
-    for (const [packageName, directory] of [
-      [
-        '@nocobase/app-plugin-authentication',
-        '../../app-plugin-authentication/database/migrations',
-      ],
-      ['@nocobase/app-plugin-users', '../database/migrations'],
-    ] as const)
-      await createMigrator({
-        database: fixture.database,
-        packageName,
-        directory: fileURLToPath(new URL(directory, import.meta.url)),
-      }).latest();
+    fixture = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, usersMigrations],
+    });
     auth = new Auth({
       connection: fixture.database.connection(),
       baseURL: 'http://localhost/api/auth',

@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import {
   authenticationToken,
   type Auth,
@@ -10,7 +8,11 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator, type DatabaseManager } from '@nocobase/db';
+import {
+  authenticationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
+import type { DatabaseManager } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { Knex } from 'knex';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -89,21 +91,11 @@ describe('user preferences', () => {
   let service: UserPreferencesService;
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
+    testDatabase = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, usersMigrations],
+    });
     database = testDatabase.database;
-    // The invitations migration relates to authentication's `user`.
-    for (const [packageName, directory] of [
-      [
-        '@nocobase/app-plugin-authentication',
-        '../../app-plugin-authentication/database/migrations',
-      ],
-      ['@nocobase/app-plugin-users', '../database/migrations'],
-    ] as const)
-      await createMigrator({
-        database,
-        packageName,
-        directory: fileURLToPath(new URL(directory, import.meta.url)),
-      }).latest();
     service = createUserPreferencesService({ database });
   });
 
