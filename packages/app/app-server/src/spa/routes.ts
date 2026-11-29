@@ -46,7 +46,7 @@ export function registerSpaRoutes(
   router.all(
     joinBasePath(basePath, '/runtime-modules/shared/:file'),
     (context) =>
-      /^[a-f0-9]+\.js$/u.test(context.req.param('file'))
+      /^[a-f0-9]+\.js$/u.test(context.req.param('file') ?? '')
         ? serveSpaAsset(context.req.raw, {
             rootDir,
             basePath,
