@@ -15,6 +15,7 @@ import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, PuzzleIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
+import { NewSkillDialog } from './new-skill-dialog.js';
 
 import { agentsKeys } from '../../api/keys.js';
 import {
@@ -50,6 +51,7 @@ export default function SkillsPage(): ReactElement {
   });
   const [filter, setFilter] = useState<'all' | 'global' | 'unused'>('all');
   const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
   const shown = (skills.data ?? []).filter((skill) => {
     const query = search.trim().toLowerCase();
     if (
@@ -77,7 +79,7 @@ export default function SkillsPage(): ReactElement {
       />
     );
     const createButton = (
-      <Button nativeButton={false} render={<Link to='new' />}>
+      <Button onClick={() => setCreating(true)} data-testid='skills-new'>
         <PlusIcon data-icon='inline-start' />
         {t('skills.new')}
       </Button>
@@ -247,6 +249,13 @@ export default function SkillsPage(): ReactElement {
         actions={skills.data && skills.data.length > 0 ? newButton() : null}
       />
       {content}
+      {canManage ? (
+        <NewSkillDialog
+          open={creating}
+          onOpenChange={setCreating}
+          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
+        />
+      ) : null}
       <Outlet />
     </PageContainer>
   );

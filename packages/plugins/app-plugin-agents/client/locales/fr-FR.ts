@@ -2069,6 +2069,28 @@ const frFR: LocaleResource<typeof enUS> = {
     title: 'Compétences',
     description:
       'Instructions réutilisables avec fichiers de support. Attachez les valeurs par défaut de l’équipe globalement ou à un projet ou un répertoire de travail.',
+    newDialog: {
+      title: 'Nouvelle compétence',
+      description:
+        'Son nom et son objet sont écrits dans l’en-tête de SKILL.md ; aucun YAML à écrire.',
+      start: 'Point de départ',
+      template: 'Modèle',
+      templateHint: 'Avec « Quand l’utiliser », étapes et exemples',
+      zip: 'Importer un zip',
+      zipHint: 'Un dossier de compétence existant avec SKILL.md',
+      name: 'Nom',
+      nameHint:
+        'Minuscules, chiffres et tirets ; nomme le dossier de la compétence.',
+      nameInvalid:
+        'Minuscules, chiffres et tirets simples, ni au début ni à la fin.',
+      what: 'Description',
+      whatHint:
+        'Ce qu’elle fait et quand l’utiliser ; les agents s’en servent pour décider de la lire.',
+      whatRequired: 'Indiquez à quoi elle sert.',
+      zipNote:
+        'Le SKILL.md du zip nomme et décrit la compétence ; choisissez le fichier pour l’importer.',
+      create: 'Créer et modifier',
+    },
     new: 'Nouvelle compétence',
     newTitle: 'Nouvelle compétence',
     newDescription:

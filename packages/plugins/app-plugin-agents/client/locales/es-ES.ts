@@ -2066,6 +2066,28 @@ const esES: LocaleResource<typeof enUS> = {
     title: 'Habilidades',
     description:
       'Instrucciones reutilizables con archivos de respaldo. Adjunte los valores predeterminados del equipo globalmente o a un proyecto o directorio de trabajo.',
+    newDialog: {
+      title: 'Nueva habilidad',
+      description:
+        'Su nombre y propósito van al encabezado de SKILL.md; no hay que escribir YAML.',
+      start: 'Punto de partida',
+      template: 'Plantilla',
+      templateHint: 'Con «Cuándo usarla», pasos y ejemplos',
+      zip: 'Importar zip',
+      zipHint: 'Un directorio de habilidad existente con SKILL.md',
+      name: 'Nombre',
+      nameHint:
+        'Minúsculas, dígitos y guiones; nombra el directorio de la habilidad.',
+      nameInvalid:
+        'Solo minúsculas, dígitos y guiones simples, no al principio ni al final.',
+      what: 'Descripción',
+      whatHint:
+        'Qué hace y cuándo usarla; los agentes deciden con esto si leerla.',
+      whatRequired: 'Indique para qué sirve.',
+      zipNote:
+        'El SKILL.md del zip da nombre y descripción; elija el archivo para importarlo.',
+      create: 'Crear y editar',
+    },
     new: 'Nueva habilidad',
     newTitle: 'Nueva habilidad',
     newDescription:

@@ -1,4 +1,5 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SkillInput, SkillSave, SkillView } from '../../shared/skills.js';
@@ -214,6 +215,49 @@ describe('skill pages', () => {
     expect(within(row).queryByText('skills.scriptsNote')).toBeNull();
     expect(
       within(row).getByText('skills.compatibility(value=Needs git)'),
+    ).toBeInTheDocument();
+  });
+
+  it('starts a new skill from a dialog: its name and description go into the front matter', async () => {
+    renderPage(<SkillsPage />);
+    await userEvent.click(await screen.findByTestId('skills-new'));
+    const dialog = await screen.findByTestId('new-skill-dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText('skills.newDialog.name'),
+      'Bad Name',
+    );
+    expect(
+      within(dialog).getByText('skills.newDialog.nameInvalid'),
+    ).toBeInTheDocument();
+    await userEvent.clear(
+      within(dialog).getByLabelText('skills.newDialog.name'),
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText('skills.newDialog.name'),
+      'customer-followup',
+    );
+    await userEvent.click(within(dialog).getByTestId('new-skill-create'));
+    expect(
+      within(dialog).getByText('skills.newDialog.whatRequired'),
+    ).toBeInTheDocument();
+    await userEvent.type(
+      within(dialog).getByLabelText('skills.newDialog.what'),
+      'Turns visit notes into next steps.',
+    );
+    await userEvent.click(within(dialog).getByTestId('new-skill-create'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('new-skill-dialog')).toBeNull(),
+    );
+  });
+
+  it('opens the new skill page with the front matter the dialog asked for', async () => {
+    renderRoute(
+      <NewSkillPage />,
+      '/skills/new',
+      '/skills/new?name=customer-followup&description=Turns%20visit%20notes%20into%20next%20steps.',
+    );
+    expect(
+      await screen.findByDisplayValue(/name: customer-followup/u),
     ).toBeInTheDocument();
   });
 

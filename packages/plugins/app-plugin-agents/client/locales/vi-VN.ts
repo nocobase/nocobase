@@ -1990,6 +1990,26 @@ const viVN: LocaleResource<typeof enUS> = {
     title: 'Kỹ năng',
     description:
       'Hướng dẫn có thể tái sử dụng với các tệp hỗ trợ. Đính kèm các giá trị mặc định của nhóm trên toàn cầu hoặc vào một dự án hoặc thư mục làm việc.',
+    newDialog: {
+      title: 'Kỹ năng mới',
+      description:
+        'Tên và mục đích được ghi vào phần đầu SKILL.md; không cần viết YAML.',
+      start: 'Bắt đầu từ',
+      template: 'Mẫu',
+      templateHint: 'Có “Khi nào dùng”, các bước và ví dụ',
+      zip: 'Nhập zip',
+      zipHint: 'Thư mục kỹ năng có sẵn kèm SKILL.md',
+      name: 'Tên',
+      nameHint: 'Chữ thường, số và dấu gạch ngang; dùng làm tên thư mục.',
+      nameInvalid:
+        'Chỉ chữ thường, số và một dấu gạch ngang, không ở đầu hoặc cuối.',
+      what: 'Mô tả',
+      whatHint:
+        'Nó làm gì và khi nào dùng; agent dựa vào đây để quyết định có đọc hay không.',
+      whatRequired: 'Hãy ghi nó dùng để làm gì.',
+      zipNote: 'SKILL.md trong zip đặt tên và mô tả kỹ năng; chọn tệp để nhập.',
+      create: 'Tạo và chỉnh sửa',
+    },
     new: 'Kỹ năng mới',
     newTitle: 'Kỹ năng mới',
     newDescription:

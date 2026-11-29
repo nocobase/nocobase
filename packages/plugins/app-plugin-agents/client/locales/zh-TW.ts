@@ -1890,6 +1890,23 @@ const zhTW: LocaleResource<typeof enUS> = {
     title: '技能',
     description:
       '可重複使用的說明和支援檔案。將團隊預設值全域附加到專案或工作目錄。',
+    newDialog: {
+      title: '新增技能',
+      description: '名稱和描述會寫進 SKILL.md 的檔頭，不用手寫 YAML。',
+      start: '從哪裡開始',
+      template: '範本',
+      templateHint: '包含「何時使用、步驟、範例」',
+      zip: '匯入 zip',
+      zipHint: '已有的技能目錄，含 SKILL.md',
+      name: '名稱',
+      nameHint: '小寫字母、數字和連字號，會作為技能的目錄名。',
+      nameInvalid: '只能用小寫字母、數字和單個連字號，不能以連字號開頭或結尾。',
+      what: '描述',
+      whatHint: '寫清楚做什麼、什麼時候用。Agent 靠它判斷要不要讀取這個技能。',
+      whatRequired: '請寫明它的用途。',
+      zipNote: 'zip 裡的 SKILL.md 決定技能的名稱和描述，選擇檔案即可匯入。',
+      create: '建立並編輯',
+    },
     new: '新技能',
     newTitle: '新技能',
     newDescription:

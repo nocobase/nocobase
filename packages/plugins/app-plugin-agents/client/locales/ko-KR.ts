@@ -1964,6 +1964,27 @@ const koKR: LocaleResource<typeof enUS> = {
     title: '스킬',
     description:
       '보조 파일이 포함된 재사용 가능한 지침입니다. 팀 기본 스킬을 전역 또는 프로젝트나 작업 디렉터리에 연결하세요.',
+    newDialog: {
+      title: '새 스킬',
+      description:
+        '이름과 설명은 SKILL.md 머리말에 들어가며 YAML을 직접 쓸 필요가 없습니다.',
+      start: '시작 방법',
+      template: '템플릿',
+      templateHint: '“사용 시점, 단계, 예시” 포함',
+      zip: 'zip 가져오기',
+      zipHint: 'SKILL.md가 있는 기존 스킬 디렉터리',
+      name: '이름',
+      nameHint: '소문자, 숫자, 하이픈. 스킬 디렉터리 이름이 됩니다.',
+      nameInvalid:
+        '소문자, 숫자, 단일 하이픈만 쓰며 앞뒤에 하이픈을 둘 수 없습니다.',
+      what: '설명',
+      whatHint:
+        '무엇을 하고 언제 쓰는지 적으세요. Agent는 이를 보고 읽을지 정합니다.',
+      whatRequired: '용도를 적어 주세요.',
+      zipNote:
+        'zip 안의 SKILL.md가 스킬 이름과 설명을 정합니다. 파일을 고르면 가져옵니다.',
+      create: '만들고 편집',
+    },
     new: '새 스킬',
     newTitle: '새 스킬',
     newDescription:

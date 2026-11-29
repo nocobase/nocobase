@@ -243,6 +243,8 @@ export function freeName(
 
 /** A new skill's `SKILL.md`: front matter and the sections a skill usually has, in the reader's language. */
 export function skillTemplate(text: {
+  /** The skill's name (its directory); `new-skill` when none is given yet. */
+  readonly name?: string;
   readonly description: string;
   readonly title: string;
   readonly whenToUse: string;
@@ -253,7 +255,7 @@ export function skillTemplate(text: {
   readonly examplesHint: string;
 }): string {
   return composeSkillMarkdown(
-    { name: 'new-skill', description: text.description },
+    { name: text.name || 'new-skill', description: text.description },
     [
       `# ${text.title}`,
       '',

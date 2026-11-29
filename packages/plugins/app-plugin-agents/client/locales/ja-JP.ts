@@ -1993,6 +1993,27 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'スキル',
     description:
       'サポートファイルを含む再利用可能な指示。チームのデフォルトをグローバルに、またはプロジェクトまたは作業ディレクトリにアタッチします。',
+    newDialog: {
+      title: 'スキルを新規作成',
+      description:
+        '名前と説明は SKILL.md のフロントマターに書き込まれ、YAML を書く必要はありません。',
+      start: '開始方法',
+      template: 'テンプレート',
+      templateHint: '「使う場面・手順・例」入り',
+      zip: 'zip をインポート',
+      zipHint: 'SKILL.md を含む既存のスキルディレクトリ',
+      name: '名前',
+      nameHint: '小文字・数字・ハイフン。スキルのディレクトリ名になります。',
+      nameInvalid:
+        '小文字・数字・単一のハイフンのみ。先頭と末尾にハイフンは使えません。',
+      what: '説明',
+      whatHint:
+        '何をするか、いつ使うかを書きます。Agent はこれで読むかどうかを判断します。',
+      whatRequired: '用途を書いてください。',
+      zipNote:
+        'zip 内の SKILL.md がスキルの名前と説明を決めます。ファイルを選ぶとインポートします。',
+      create: '作成して編集',
+    },
     new: '新スキル',
     newTitle: '新スキル',
     newDescription:

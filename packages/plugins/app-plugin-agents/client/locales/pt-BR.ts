@@ -2057,6 +2057,28 @@ const ptBR: LocaleResource<typeof enUS> = {
     title: 'Habilidades',
     description:
       'Instruções reutilizáveis com arquivos de suporte. Anexe padrões de equipe globalmente ou a um projeto ou diretório de trabalho.',
+    newDialog: {
+      title: 'Nova habilidade',
+      description:
+        'Nome e finalidade vão para o cabeçalho do SKILL.md; sem YAML para escrever.',
+      start: 'Ponto de partida',
+      template: 'Modelo',
+      templateHint: 'Com “Quando usar”, passos e exemplos',
+      zip: 'Importar zip',
+      zipHint: 'Um diretório de habilidade existente com SKILL.md',
+      name: 'Nome',
+      nameHint:
+        'Minúsculas, dígitos e hifens; nomeia o diretório da habilidade.',
+      nameInvalid:
+        'Só minúsculas, dígitos e hifens simples, nem no início nem no fim.',
+      what: 'Descrição',
+      whatHint:
+        'O que faz e quando usar; os agentes decidem por isso se a leem.',
+      whatRequired: 'Diga para que serve.',
+      zipNote:
+        'O SKILL.md do zip dá nome e descrição; escolha o arquivo para importar.',
+      create: 'Criar e editar',
+    },
     new: 'Nova habilidade',
     newTitle: 'Nova habilidade',
     newDescription:

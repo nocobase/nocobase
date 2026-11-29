@@ -1995,6 +1995,27 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Keterampilan',
     description:
       'Instruksi yang dapat digunakan kembali dengan file pendukung. Lampirkan default tim secara global atau ke proyek atau direktori kerja.',
+    newDialog: {
+      title: 'Keterampilan baru',
+      description:
+        'Nama dan tujuannya masuk ke front matter SKILL.md; tidak perlu menulis YAML.',
+      start: 'Mulai dari',
+      template: 'Templat',
+      templateHint: 'Dengan “Kapan dipakai”, langkah, dan contoh',
+      zip: 'Impor zip',
+      zipHint: 'Direktori keterampilan yang ada dengan SKILL.md',
+      name: 'Nama',
+      nameHint: 'Huruf kecil, angka, dan tanda hubung; menjadi nama direktori.',
+      nameInvalid:
+        'Hanya huruf kecil, angka, dan tanda hubung tunggal, tidak di awal atau akhir.',
+      what: 'Deskripsi',
+      whatHint:
+        'Apa fungsinya dan kapan dipakai; agen memutuskan dari sini apakah membacanya.',
+      whatRequired: 'Tuliskan kegunaannya.',
+      zipNote:
+        'SKILL.md di zip menentukan nama dan deskripsinya; pilih berkas untuk mengimpor.',
+      create: 'Buat dan sunting',
+    },
     new: 'Keterampilan baru',
     newTitle: 'Keterampilan baru',
     newDescription:

@@ -26,6 +26,28 @@ const skillsEnUS = {
     title: 'Skills',
     description:
       'Reusable instructions with supporting files. Attach team defaults globally or to a project or working directory.',
+    newDialog: {
+      title: 'New skill',
+      description:
+        'Its name and purpose go into SKILL.md’s front matter; no YAML to write.',
+      start: 'Where to start',
+      template: 'Template',
+      templateHint: 'With “When to use”, steps and examples',
+      zip: 'Import zip',
+      zipHint: 'An existing skill directory with SKILL.md',
+      name: 'Name',
+      nameHint:
+        'Lower-case letters, digits and hyphens; it names the skill’s directory.',
+      nameInvalid:
+        'Use lower-case letters, digits and single hyphens, not at the start or end.',
+      what: 'Description',
+      whatHint:
+        'Say what it does and when to use it; agents decide from this whether to read it.',
+      whatRequired: 'Say what it is for.',
+      zipNote:
+        'The zip’s SKILL.md names and describes the skill; choose the file to import it.',
+      create: 'Create and edit',
+    },
     new: 'New skill',
     newTitle: 'New skill',
     newDescription:

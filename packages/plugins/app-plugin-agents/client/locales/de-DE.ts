@@ -2041,6 +2041,28 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Skills',
     description:
       'Wiederverwendbare Anweisungen mit unterstützenden Dateien. Hängen Sie Teamstandards global oder an ein Projekt oder Arbeitsverzeichnis an.',
+    newDialog: {
+      title: 'Neuer Skill',
+      description:
+        'Name und Zweck landen im Front Matter von SKILL.md; kein YAML nötig.',
+      start: 'Ausgangspunkt',
+      template: 'Vorlage',
+      templateHint: 'Mit „Wann verwenden“, Schritten und Beispielen',
+      zip: 'Zip importieren',
+      zipHint: 'Ein vorhandenes Skill-Verzeichnis mit SKILL.md',
+      name: 'Name',
+      nameHint:
+        'Kleinbuchstaben, Ziffern und Bindestriche; benennt das Verzeichnis.',
+      nameInvalid:
+        'Nur Kleinbuchstaben, Ziffern und einzelne Bindestriche, nicht am Anfang oder Ende.',
+      what: 'Beschreibung',
+      whatHint:
+        'Was er tut und wann er gilt; Agenten entscheiden danach, ob sie ihn lesen.',
+      whatRequired: 'Bitte den Zweck angeben.',
+      zipNote:
+        'Die SKILL.md im Zip benennt und beschreibt den Skill; Datei wählen, um zu importieren.',
+      create: 'Erstellen und bearbeiten',
+    },
     new: 'Neue Fähigkeit',
     newTitle: 'Neue Fähigkeit',
     newDescription:
