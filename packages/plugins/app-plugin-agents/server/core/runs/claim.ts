@@ -957,8 +957,10 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
         }
         const byTool = held.byTool ?? {};
         const used = held.jobs + held.runs;
+        // A paused runner reads as busy: it holds its work and takes no more (no new wait reason, for older clients).
         const hasRoom =
           !runner.draining &&
+          !runner.paused &&
           (runner.globalFree ?? 1) > 0 &&
           used < Math.min(runner.slots, runner.reportedSlots ?? runner.slots) &&
           (byTool[entry.tool] ?? 0) < toolLimit(runner, entry.tool) &&
@@ -2915,6 +2917,7 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       if (
         scan.remainingPages <= 0 ||
         runner.status !== 'online' ||
+        runner.paused ||
         runner.draining ||
         runnerLowOnDisk(runner)
       )

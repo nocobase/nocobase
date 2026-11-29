@@ -403,7 +403,23 @@ export interface RegisterRequest {
   readonly policy?: RunnerPolicy;
   /** The names of the variables it provides to a run that asks for them (`RunnerVariableNamesSchema`); absent for unknown. */
   readonly variables?: readonly string[];
+  /**
+   * The coding tools found installed on the machine (`InstalledToolsSchema`), whether or not they are enabled: only
+   * whether each tool's program exists, without signing in or listing models. Absent from runners that do not look.
+   */
+  readonly installedTools?: readonly string[];
 }
+
+/** How many installed tools a runner reports at most. */
+export const MAX_INSTALLED_TOOLS = 64;
+
+/**
+ * The coding tools a runner found installed, by their tool names. Plain strings rather than `AgentToolSchema`, so an
+ * application that does not know a newer runner's tool still accepts the report; it keeps only the tools it knows.
+ */
+export const InstalledToolsSchema: z.ZodType<readonly string[]> = z
+  .array(z.string().min(1).max(64))
+  .max(MAX_INSTALLED_TOOLS);
 
 /** How many variable names a runner reports at most. */
 export const MAX_RUNNER_VARIABLES = 200;
@@ -432,6 +448,7 @@ export const RegisterRequestSchema: z.ZodType<RegisterRequest> = z.object({
   toolSlots: ToolSlotsSchema.optional(),
   policy: RunnerPolicySchema.optional(),
   variables: RunnerVariableNamesSchema.optional(),
+  installedTools: InstalledToolsSchema.optional(),
 });
 
 export interface RegisterResponse {
@@ -507,6 +524,8 @@ export interface HeartbeatRequest {
   readonly policy?: RunnerPolicy;
   /** As in `RegisterRequest`: the names of the variables it provides now. */
   readonly variables?: readonly string[];
+  /** As in `RegisterRequest`: the coding tools found installed now. */
+  readonly installedTools?: readonly string[];
 }
 
 export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
@@ -526,6 +545,7 @@ export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
   }),
   policy: RunnerPolicySchema.optional(),
   variables: RunnerVariableNamesSchema.optional(),
+  installedTools: InstalledToolsSchema.optional(),
 });
 
 /**

@@ -37,6 +37,7 @@ import { rm } from 'node:fs/promises';
 
 import type { AgentAdapter } from '../agent/adapters/types.ts';
 import { detectionEnv, providedNames } from '../agent/env.ts';
+import { InstalledToolsCache } from './installed-tools.ts';
 import type { loadAdapters } from '../agent/adapters/registry.ts';
 import {
   readConnection,
@@ -191,6 +192,8 @@ export interface DaemonOptions {
   adapters: Map<AgentTool, AgentAdapter>;
   /** Fresh adapters for each application's detection environment; the supplied adapters otherwise (tests). */
   adaptersFor?: typeof loadAdapters;
+  /** Finds the installed coding tools (`detectInstalledTools`); for tests. */
+  detectInstalledTools?: (env: NodeJS.ProcessEnv) => Promise<AgentTool[]>;
   timings?: Timings;
   log: (message: string) => void;
   /** Overrides the client built for a registration, by its key; for tests. */
@@ -244,6 +247,8 @@ interface AppLink {
   };
   /** The application accepts reports of the working directories (its last heartbeat answer said so). */
   workspaceReporting?: WorkspaceReporting;
+  /** Which coding tools are installed, whether or not enabled: a cheap look, reused for a few minutes. */
+  installed?: InstalledToolsCache;
 }
 
 export class RunnerDaemon {
@@ -562,9 +567,11 @@ export class RunnerDaemon {
    * The names this application can request and tools it can use now. Re-read its local variables and the passed
    * names so changes refresh detection without a restart; cache no detection across applications.
    */
-  private async environmentOf(
-    link: AppLink,
-  ): Promise<{ variables: string[]; tools: ToolInfo[] }> {
+  private async environmentOf(link: AppLink): Promise<{
+    variables: string[];
+    tools: ToolInfo[];
+    installedTools?: AgentTool[];
+  }> {
     const stored = await readConnection(link.key, this.options.paths).catch(
       () => undefined,
     );
@@ -625,7 +632,22 @@ export class RunnerDaemon {
     if (this.stopping.signal.aborted) return { variables: [], tools: [] };
     if (link.detection !== detection) return this.environmentOf(link);
     capabilities.refresh();
+    link.installed ??= new InstalledToolsCache(
+      this.options.detectInstalledTools,
+    );
+    const env = detectionEnv(process.env, passEnv, localVariables);
+    const installedTools = await link.installed.get(
+      createHash('sha256')
+        .update(
+          JSON.stringify(
+            Object.entries(env).sort(([a], [b]) => a.localeCompare(b)),
+          ),
+        )
+        .digest('hex'),
+      env,
+    );
     return {
+      ...(installedTools ? { installedTools } : {}),
       variables: providedNames(process.env, passEnv, localVariables),
       tools: capabilities.tools.map((tool) =>
         reportedModels(tool, modelListOverrides(settings.models)[tool.kind]),
@@ -858,11 +880,13 @@ export class RunnerDaemon {
           ? null
           : workspaceDisk(sampledDisk, minFreeDisk(settings));
       const policy = await this.policyOf(link);
-      const { variables, tools } = await this.environmentOf(link);
+      const { variables, tools, installedTools } =
+        await this.environmentOf(link);
       const response = await link.client.post(
         RUNNER_ROUTES.heartbeat,
         {
           disk,
+          ...(installedTools ? { installedTools } : {}),
           version: runnerVersion(),
           product: runnerHost().product,
           features: policy.features,

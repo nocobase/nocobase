@@ -4,7 +4,8 @@ import os from 'node:os';
 import path from 'node:path';
 
 import { loadAdapters } from '../agent/adapters/registry.ts';
-import { providedNames } from '../agent/env.ts';
+import { detectionEnv, providedNames } from '../agent/env.ts';
+import { detectInstalledTools } from '../core/installed-tools.ts';
 import { parseFreeSpace } from '../lib/size.ts';
 import { RunnerCommand, UsageError } from '../lib/command.ts';
 import {
@@ -149,6 +150,14 @@ export default class Register extends RunnerCommand {
         process.env,
         settings.passEnv,
         existing?.registration.variables,
+      ),
+      // Which tools are installed, for the application to offer them; an older application ignores the field.
+      installedTools: await detectInstalledTools(
+        detectionEnv(
+          process.env,
+          settings.passEnv,
+          existing?.registration.variables,
+        ),
       ),
     };
     const client = new ApiClient({ server, headers: {} });

@@ -455,6 +455,51 @@ describe('agent protocol', () => {
     ).toBe(false);
   });
 
+  it('accepts installed tools as an optional report, including tools it does not know', () => {
+    const base = {
+      registrationToken: 't',
+      name: 'n',
+      hostname: 'h',
+      os: 'linux',
+      arch: 'x64',
+      version: '0.0.1',
+      protocolVersion: PROTOCOL_VERSION,
+      features: ['input'],
+      tools: [],
+    };
+    // A runner from before the field leaves it out.
+    expect(RegisterRequestSchema.parse(base)).not.toHaveProperty(
+      'installedTools',
+    );
+    // A newer runner may name a tool this version does not know; the report still parses.
+    expect(
+      RegisterRequestSchema.parse({
+        ...base,
+        installedTools: ['claude', 'some-future-tool'],
+      }).installedTools,
+    ).toEqual(['claude', 'some-future-tool']);
+    const beat = {
+      version: '0.0.1',
+      features: [],
+      tools: [],
+      active: [],
+      load: { slots: 1, free: 1 },
+    };
+    expect(HeartbeatRequestSchema.parse(beat)).not.toHaveProperty(
+      'installedTools',
+    );
+    expect(
+      HeartbeatRequestSchema.parse({ ...beat, installedTools: ['codex'] })
+        .installedTools,
+    ).toEqual(['codex']);
+    expect(
+      HeartbeatRequestSchema.safeParse({
+        ...beat,
+        installedTools: Array.from({ length: 65 }, (_, i) => `t${i}`),
+      }).success,
+    ).toBe(false);
+  });
+
   it('limits an events batch', () => {
     const events = Array.from({ length: MAX_EVENTS_PER_BATCH + 1 }, (_, i) => ({
       seq: i + 1,

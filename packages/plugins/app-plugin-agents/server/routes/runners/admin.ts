@@ -59,6 +59,7 @@ import { forbidden, notFound } from '../../kernel/errors.js';
 import { domainRouter } from '../../kernel/http.js';
 import { z } from 'zod';
 import { ACTIVE, runsRepo } from '../../core/runs/run.store.js';
+import { countQueuedRuns } from '../../core/runs/workload.js';
 import { tags } from '../openapi.js';
 import {
   RegistrationTokenInputSchema,
@@ -76,6 +77,7 @@ import {
   RunnerWorkspaceSchema,
   RunnerWorkspacePageMetaSchema,
   RunnerListItemSchema,
+  RunnerListMetaSchema,
 } from '../schemas.js';
 
 /** Who is asking, and whether one of this plugin's settings grants is theirs. */
@@ -312,9 +314,9 @@ export function createAdminRoutes(
         ],
       }),
       description:
-        "Every runner for a reader of runners or of agents (`agents.runners` or `agents.agents` read); otherwise the caller's own. Workspace usage contains totals only; use runtime workspaces (GET /agents/runners/:runnerId/workspaces) for directory diagnostics. Quota carries only tool quota marks and usage whose reset has not passed, with the pause thresholds; the runtime's own read has the rest.",
+        "Every runner for a reader of runners or of agents (`agents.runners` or `agents.agents` read); otherwise the caller's own. `meta.queuedRuns` counts the runs waiting in the queue: every queued run for such a reader, otherwise the caller's own. Workspace usage contains totals only; use runtime workspaces (GET /agents/runners/:runnerId/workspaces) for directory diagnostics. Quota carries only tool quota marks and usage whose reset has not passed, with the pause thresholds; the runtime's own read has the rest.",
       responses: {
-        200: listResponse(RunnerListItemSchema),
+        200: listResponse(RunnerListItemSchema, RunnerListMetaSchema),
         ...apiErrorResponses,
       },
     }),
@@ -370,7 +372,15 @@ export function createAdminRoutes(
           return runnerListItem(summary, now);
         }),
       );
-      return context.json({ data, meta: { total: data.length } });
+      const who = caller(context);
+      const readsAll =
+        (await can(who, 'agents.runners', 'read')) ||
+        (await can(who, 'agents.agents', 'read'));
+      const queuedRuns = await countQueuedRuns(
+        conn,
+        readsAll ? undefined : who.userId,
+      );
+      return context.json({ data, meta: { total: data.length, queuedRuns } });
     },
   );
   router.get(
@@ -583,7 +593,7 @@ export function createAdminRoutes(
         flags: { runnerId: { name: 'runtime' } },
       }),
       description:
-        'Owners may change their runners. Managers of runners (`agents.runners` manage) may change shared tool selections and request detection, but cannot change personal tools or other settings of a runner with an active owner.',
+        'Owners may change their runners. Managers of runners (`agents.runners` manage) may change shared tool selections and request detection, but cannot change personal tools or other settings of a runner with an active owner. Pausing (`paused`) is open to its owner and to managers of runners: a paused runner takes no new work, and the work it holds runs to the end.',
       responses: { 200: dataResponse(RunnerSchema), ...editErrors },
     }),
     runnerParam,
@@ -592,16 +602,26 @@ export function createAdminRoutes(
       const runner = await visibleRunner(context);
       const patch = context.req.valid('json');
       const rights = await runnerRights(context, runner);
-      const toolsOnly = Object.keys(patch).every(
+      const owner = runner.ownerUserId === caller(context).userId;
+      // Pausing is open to the owner and to managers of runners, whoever owns the runner.
+      if (
+        patch.paused !== undefined &&
+        !owner &&
+        !(await can(caller(context), 'agents.runners', 'manage'))
+      )
+        throw forbidden(
+          'Only the owner or a manager of runners may pause this runner.',
+        );
+      const others = Object.keys(patch).filter((key) => key !== 'paused');
+      const toolsOnly = others.every(
         (key) => key === 'enabledTools' || key === 'redetectTools',
       );
-      const owner = runner.ownerUserId === caller(context).userId;
       const toolsAllowed =
         owner ||
         (runner.trust === 'team' &&
           (await can(caller(context), 'agents.runners', 'manage')));
       if (
-        !(toolsOnly ? toolsAllowed : rights.edit) ||
+        (others.length > 0 && !(toolsOnly ? toolsAllowed : rights.edit)) ||
         ((patch.enabledTools !== undefined || patch.redetectTools) &&
           !toolsAllowed)
       )

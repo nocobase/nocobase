@@ -58,6 +58,9 @@ export interface RunnerRecord {
   readonly quotaUsage?: unknown;
   readonly quotaLimits?: unknown;
   readonly quotaRevision?: number;
+  /** Absent before the migration that added it ran (tests that build rows by hand). */
+  readonly paused?: boolean | number | null;
+  readonly installedTools?: unknown;
   readonly lastSeenAt: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -117,6 +120,16 @@ function toolList(value: unknown): ToolInfo[] {
 export function enabledToolList(value: unknown): AgentTool[] | null {
   if (value === null || value === undefined) return [...NATIVE_AGENT_TOOLS];
   const list = Array.isArray(value) ? (value as unknown[]) : [];
+  return AGENT_TOOLS.filter((tool) => list.includes(tool));
+}
+
+/**
+ * The coding tools a runner found installed, as stored: the tools this application knows, in the protocol's order;
+ * null when it reported none (a runner from before the report).
+ */
+export function storedInstalledTools(value: unknown): AgentTool[] | null {
+  if (!Array.isArray(value)) return null;
+  const list = value as unknown[];
   return AGENT_TOOLS.filter((tool) => list.includes(tool));
 }
 
@@ -358,6 +371,8 @@ export function toRunner(
             ? 'diskLow'
             : undefined,
     acceptJobs: Boolean(record.acceptJobs),
+    paused: Boolean(record.paused),
+    installedTools: storedInstalledTools(record.installedTools),
     policy: storedPolicy(record.policy),
     variables: storedVariableNames(record.variables),
     workspaceUsage: storedWorkspaceUsage(

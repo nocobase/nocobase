@@ -583,6 +583,11 @@ export const RunnerPatchInput: z.ZodType<RunnerPatch> = z
       .nullable()
       .describe('The agent tools this runner accepts.'),
     acceptJobs: z.boolean().describe('Whether the runner accepts new work.'),
+    paused: z
+      .boolean()
+      .describe(
+        'Pause the runner: it takes no new runs or jobs, while the work it already holds runs to the end. False takes work again.',
+      ),
   })
   .partial();
 
@@ -596,11 +601,12 @@ export const RegistrationTokenInputSchema: z.ZodType<RegistrationTokenInput> =
       ),
     enabledTools: z
       .array(AgentToolSchema)
-      .min(1)
       .max(AGENT_TOOLS.length)
       .nullable()
       .optional()
-      .describe('The agent tools this runner accepts.'),
+      .describe(
+        'The agent tools this runner accepts. Omitted for Codex and Claude Code; an empty list connects the runner with no tool enabled, for the tools to be chosen afterwards from those it reports installed (`installedTools`).',
+      ),
     slots: z.number().int().min(1).max(64).nullable().optional().meta({
       description:
         'How many runs at once the runner takes from this application; omitted or null registers it with 3. The application keeps this setting and sends it to the runner in heartbeat answers.',
@@ -2185,6 +2191,14 @@ const runnerObject = z.object({
       'Actual tool capacity and free slots from the latest heartbeat; updated runners report this application only.',
   }),
   acceptJobs: z.boolean(),
+  paused: z.boolean().optional().meta({
+    description:
+      'Its owner or a manager of runners paused it: it takes no new runs or jobs, while the work it holds runs to the end.',
+  }),
+  installedTools: z.array(AgentToolSchema).nullable().optional().meta({
+    description:
+      'The coding tools it last found installed, enabled or not (only whether each program exists); null when it does not report them.',
+  }),
   policy: RunnerPolicySchema.nullable(),
   variables: z.array(z.string()).nullable().optional().meta({
     description:
@@ -2325,6 +2339,19 @@ const runnerSummaryObject = runnerObject
 
 export const RunnerSummarySchema: z.ZodType<RunnerSummary> =
   runnerSummaryObject;
+export const RunnerListMetaSchema: z.ZodType<{
+  total: number;
+  queuedRuns?: number;
+}> = z
+  .object({
+    total: z.number().int().nonnegative(),
+    queuedRuns: z.number().int().nonnegative().optional().meta({
+      description:
+        "How many runs wait in the queue: every queued run for a reader of runners or of agents, otherwise the caller's own.",
+    }),
+  })
+  .meta({ ref: 'AgentsRunnerListMeta' });
+
 export const RunnerListItemSchema: z.ZodType<RunnerListItem> =
   runnerSummaryObject
     .pick(RUNNER_LIST_FIELDS)
