@@ -25,8 +25,8 @@ On the local PostgreSQL fixture, time the migration from start through history r
 
 | Usage rows | Run rows | UTC day backfill | Duration backfill | Batched migration total | Previous total |
 | ---------: | -------: | ---------------: | ----------------: | ----------------------: | -------------: |
-|     50,000 |   49,629 |            2.5 s |             3.6 s |                   6.3 s |         63.4 s |
-|    500,000 |  499,590 |           18.9 s |            37.9 s |                  56.9 s |        767.6 s |
+|     50,000 |   49,629 |            2.2 s |             3.1 s |                   5.5 s |         63.4 s |
+|    500,000 |  499,590 |           15.3 s |            31.9 s |                  47.4 s |        767.6 s |
 
 Both implementations used the same PostgreSQL fixtures and timing method. Actual upgrade time depends on write latency and the number of historical rows.
 

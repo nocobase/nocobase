@@ -14,7 +14,7 @@ async function backfill<T extends { id: string }, V extends string | number>(
   table: string,
   columns: readonly string[],
   field: string,
-  valueType: 'varchar(10)' | 'decimal(19, 0)',
+  valueType: 'char(10)' | 'decimal(19, 0)',
   valueOf: (row: T) => V | null,
 ): Promise<void> {
   const client = await connection.client<Knex>();
@@ -90,7 +90,7 @@ const migration: MigrationDefinition = defineMigration({
       'agRunUsage',
       ['createdAt'],
       'day',
-      'varchar(10)',
+      'char(10)',
       ({ createdAt }: { id: string; createdAt: string | Date }) =>
         new Date(createdAt).toISOString().slice(0, 10),
     );
