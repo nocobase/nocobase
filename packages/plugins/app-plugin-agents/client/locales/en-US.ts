@@ -231,6 +231,9 @@ const pages = {
           enabled: 'Enabled',
         },
       },
+      builtInTitle: 'Built into the application',
+      builtInHint:
+        'It cannot be deleted. Its name, model, instructions and who may chat with it can change, and Restore defaults brings them back.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -331,6 +334,47 @@ const pages = {
       title: 'No agents on machines yet',
       hint: 'Add one from the coding tools and models your runtimes reported; members then choose it in the chat.',
       add: 'Add agents on machines',
+    },
+    why: {
+      summary_one: '{{count}} agent cannot chat properly now',
+      summary_other: '{{count}} agents cannot chat properly now',
+      separator: ': ',
+      more_one: 'and {{count}} more.',
+      more_other: 'and {{count}} more.',
+      view: 'View',
+      queuedTitle: 'New conversations will wait',
+      cannotTitle: 'It cannot chat now',
+      noRunner:
+        'No runtime that has it is online; new conversations wait in the queue.',
+      othersPersonal:
+        'Only other people’s personal runtimes have it, and they take only their owners’ work.',
+      unreported: 'No runtime has reported its tool and model recently.',
+      noDefault: 'It uses the default chat model, and none is set.',
+      service: {
+        refused: 'its model service {{service}} refused the key: {{message}}',
+        off: 'its model service {{service}} is turned off.',
+        missing: 'its model service {{service}} no longer exists.',
+      },
+      fix: {
+        runtimes: 'Open runtimes',
+        defaultModel: 'Set the default chat model',
+        chooseModel: 'Choose another model',
+        replaceKey: 'Replace the key',
+        turnOn: 'Turn it on',
+      },
+    },
+    machine: {
+      description:
+        'Runs on the team’s machines: what it is good at, who may chat with it and where it runs.',
+      toolModel: 'Tool and model',
+      toolModelHint: 'Fixed once added. For another model, add another agent.',
+      advanced: 'Advanced',
+      whereTitle: 'Where it runs',
+      whereAny:
+        'Any available runtime that has its tool and model signed in. A conversation stays on one runtime; a personal runtime takes only its owner’s conversations.',
+      noneOnline: 'None of them is online now.',
+      more_one: 'and {{count}} more',
+      more_other: 'and {{count}} more',
     },
     available: {
       dialogTitle: 'Add agents on machines',

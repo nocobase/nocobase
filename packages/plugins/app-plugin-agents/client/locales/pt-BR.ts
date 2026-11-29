@@ -227,6 +227,9 @@ const ptBR: LocaleResource<typeof enUS> = {
           enabled: 'Ativado',
         },
       },
+      builtInTitle: 'Integrado ao aplicativo',
+      builtInHint:
+        'Não pode ser excluído. Nome, modelo, instruções e quem pode conversar podem mudar, e Restaurar padrões os traz de volta.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -336,6 +339,55 @@ const ptBR: LocaleResource<typeof enUS> = {
       title: 'Ainda não há agentes em máquinas',
       hint: 'Adicione um a partir das ferramentas e modelos informados; os membros o escolhem depois no chat.',
       add: 'Adicionar agentes em máquinas',
+    },
+    why: {
+      summary_one: '{{count}} agente não consegue conversar normalmente agora',
+      summary_other:
+        '{{count}} agentes não conseguem conversar normalmente agora',
+      summary_many:
+        '{{count}} agentes não conseguem conversar normalmente agora',
+      separator: ': ',
+      more_one: 'e mais {{count}}.',
+      more_other: 'e mais {{count}}.',
+      more_many: 'e mais {{count}}.',
+      view: 'Ver',
+      queuedTitle: 'Novas conversas vão aguardar',
+      cannotTitle: 'Ele não pode conversar agora',
+      noRunner:
+        'Nenhum ambiente que o tenha está online; novas conversas aguardam.',
+      othersPersonal:
+        'Só ambientes pessoais de outras pessoas o têm, e eles só aceitam o trabalho do dono.',
+      unreported:
+        'Nenhum ambiente informou recentemente sua ferramenta e modelo.',
+      noDefault: 'Ele usa o modelo de chat padrão, que não está definido.',
+      service: {
+        refused:
+          'o serviço de modelos {{service}} recusou a chave: {{message}}',
+        off: 'o serviço de modelos {{service}} está desativado.',
+        missing: 'o serviço de modelos {{service}} não existe mais.',
+      },
+      fix: {
+        runtimes: 'Abrir ambientes',
+        defaultModel: 'Definir o modelo padrão',
+        chooseModel: 'Escolher outro modelo',
+        replaceKey: 'Trocar a chave',
+        turnOn: 'Ativar o serviço',
+      },
+    },
+    machine: {
+      description:
+        'Roda nas máquinas da equipe: no que é bom, quem pode conversar e onde roda.',
+      toolModel: 'Ferramenta e modelo',
+      toolModelHint:
+        'Fixo depois de adicionado. Para outro modelo, adicione outro agente.',
+      advanced: 'Avançado',
+      whereTitle: 'Onde roda',
+      whereAny:
+        'Qualquer ambiente disponível com a ferramenta e o modelo conectados. Uma conversa fica em um ambiente; um ambiente pessoal só aceita as do dono.',
+      noneOnline: 'Nenhum está online agora.',
+      more_one: 'e mais {{count}}',
+      more_other: 'e mais {{count}}',
+      more_many: 'e mais {{count}}',
     },
     available: {
       dialogTitle: 'Adicionar agentes em máquinas',

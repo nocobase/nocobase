@@ -5,7 +5,7 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { BotIcon } from 'lucide-react';
+import { BotIcon, InfoIcon } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
 import {
   useNavigate,
@@ -33,6 +33,15 @@ import {
 } from './api-agent-name.js';
 import { ApiAgentForm } from './api-agent-form.js';
 import { ApiAgentActivity, ApiAgentHistory } from './api-agent-tabs.js';
+import { RunnerAgentScreen } from './runner-agent-page.js';
+import { UnusableReason } from './unusable-alert.js';
+import { useApiAgentWhy } from './use-unusable.js';
+import { agentsKeys } from '../../api/keys.js';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../components/ui/alert.js';
 
 const TABS = ['settings', 'activity', 'history'] as const;
 type Tab = (typeof TABS)[number];
@@ -46,11 +55,40 @@ export default function ApiAgentPage(): ReactElement {
 }
 
 function ApiAgentScreen(): ReactElement {
+  const { agentId } = useParams();
+  const api = useAgentsApi();
+  const runnerAgents = useQuery({
+    queryKey: agentsKeys.agents,
+    queryFn: () => api.agents(),
+    enabled: agentId !== undefined,
+  });
+  // An agent on machines has its own page; its id never names a model API agent.
+  const runnerAgent =
+    agentId === undefined
+      ? null
+      : (runnerAgents.data?.find(
+          (item) => item.id === agentId && item.source !== 'online',
+        ) ?? null);
+  if (runnerAgent) return <RunnerAgentScreen agent={runnerAgent} />;
+  return (
+    <ModelApiAgentScreen
+      agentId={agentId}
+      runnersLoaded={agentId === undefined || runnerAgents.data !== undefined}
+    />
+  );
+}
+
+function ModelApiAgentScreen({
+  agentId,
+  runnersLoaded,
+}: {
+  readonly agentId: string | undefined;
+  readonly runnersLoaded: boolean;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const navigate = useNavigate();
   const nameOf = useApiAgentName();
-  const { agentId } = useParams();
   const creating = agentId === undefined;
   const listPath = useResolvedPath(creating ? '..' : '..', {
     relative: 'path',
@@ -62,7 +100,9 @@ function ApiAgentScreen(): ReactElement {
   const agent = creating
     ? null
     : (agents.data?.find((item) => item.id === agentId) ?? null);
-  const missing = !creating && agents.data !== undefined && agent === null;
+  const missing =
+    !creating && runnersLoaded && agents.data !== undefined && agent === null;
+  const why = useApiAgentWhy(agent);
   useEffect(() => {
     if (missing) void navigate(listPath, { replace: true });
   }, [missing, navigate, listPath]);
@@ -100,6 +140,14 @@ function ApiAgentScreen(): ReactElement {
         }
         description={t('agents.api.formHint')}
       />
+      {agent ? <UnusableReason agentId={agent.id} why={why} /> : null}
+      {agent?.builtIn ? (
+        <Alert className='max-w-3xl' data-testid='agent-built-in-note'>
+          <InfoIcon />
+          <AlertTitle>{t('agents.api.builtInTitle')}</AlertTitle>
+          <AlertDescription>{t('agents.api.builtInHint')}</AlertDescription>
+        </Alert>
+      ) : null}
       {!creating && !agent ? (
         <AgListSkeleton rows={3} />
       ) : creating || !agent ? (

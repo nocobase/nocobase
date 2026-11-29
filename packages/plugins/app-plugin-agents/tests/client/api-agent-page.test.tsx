@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { api, clientMocks, resetApi } from './fake-client.js';
+import { agent } from './fixtures.js';
 import { renderRoute } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -39,7 +40,10 @@ const writer = {
 function serve(permissions: readonly string[]): void {
   resetApi(
     {
-      agents: () => [writer],
+      agents: (request) =>
+        (request.query as { include?: string } | undefined)?.include
+          ? [writer]
+          : [agent('sonnet', { unusable: 'noRunner', canEdit: true })],
       'agents/services': () => [],
       'agents/skills': () => [],
       'agents/w1/activity': () => ({
@@ -132,5 +136,22 @@ describe('the page of an agent answering through a model service', () => {
       expect(screen.getAllByRole('option').length).toBeGreaterThan(0),
     );
     expect(screen.queryByTestId('api-agent-new-service')).toBeNull();
+  });
+
+  it('opens an agent on machines on its own page, with why it waits and where it runs', async () => {
+    renderRoute(<ApiAgentPage />, '/agents/:agentId', '/agents/sonnet');
+    expect(
+      await screen.findByTestId('agent-unusable-reason'),
+    ).toHaveTextContent('agents.why.noRunner');
+    expect(
+      screen.getByText('agents.why.fix.runtimes').closest('a'),
+    ).toHaveAttribute('href', expect.stringContaining('runtimes'));
+    await userEvent.click(
+      within(screen.getByTestId('runner-agent-advanced')).getByText(
+        'agents.machine.advanced',
+      ),
+    );
+    expect(screen.getByText('agents.machine.whereAny')).toBeInTheDocument();
+    expect(screen.getByTestId('agent-good-at')).toBeInTheDocument();
   });
 });

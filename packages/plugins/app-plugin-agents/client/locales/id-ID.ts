@@ -225,6 +225,9 @@ const idID: LocaleResource<typeof enUS> = {
           enabled: 'Aktif',
         },
       },
+      builtInTitle: 'Bawaan aplikasi',
+      builtInHint:
+        'Tidak dapat dihapus. Nama, model, instruksi, dan siapa yang boleh mengobrol bisa diubah, dan Pulihkan bawaan mengembalikannya.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -329,6 +332,51 @@ const idID: LocaleResource<typeof enUS> = {
       title: 'Belum ada agen di mesin',
       hint: 'Tambahkan dari alat dan model yang dilaporkan runtime; anggota lalu memilihnya di obrolan.',
       add: 'Tambahkan agen di mesin',
+    },
+    why: {
+      summary_one:
+        '{{count}} agen tidak dapat mengobrol dengan normal sekarang',
+      summary_other:
+        '{{count}} agen tidak dapat mengobrol dengan normal sekarang',
+      separator: ': ',
+      more_one: 'dan {{count}} lainnya.',
+      more_other: 'dan {{count}} lainnya.',
+      view: 'Lihat',
+      queuedTitle: 'Percakapan baru akan menunggu',
+      cannotTitle: 'Saat ini tidak dapat mengobrol',
+      noRunner:
+        'Tidak ada runtime yang memilikinya sedang online; percakapan baru menunggu.',
+      othersPersonal:
+        'Hanya runtime pribadi orang lain yang memilikinya, dan hanya menerima pekerjaan pemiliknya.',
+      unreported:
+        'Belum ada runtime yang melaporkan alat dan modelnya baru-baru ini.',
+      noDefault: 'Agen ini memakai model obrolan bawaan, tetapi belum diatur.',
+      service: {
+        refused: 'layanan modelnya {{service}} menolak kunci: {{message}}',
+        off: 'layanan modelnya {{service}} dinonaktifkan.',
+        missing: 'layanan modelnya {{service}} sudah tidak ada.',
+      },
+      fix: {
+        runtimes: 'Buka runtime',
+        defaultModel: 'Atur model obrolan bawaan',
+        chooseModel: 'Pilih model lain',
+        replaceKey: 'Ganti kunci',
+        turnOn: 'Aktifkan layanan',
+      },
+    },
+    machine: {
+      description:
+        'Berjalan di mesin tim: keahliannya, siapa yang boleh mengobrol, dan di mana ia berjalan.',
+      toolModel: 'Alat dan model',
+      toolModelHint:
+        'Tetap setelah ditambahkan. Untuk model lain, tambahkan agen lain.',
+      advanced: 'Lanjutan',
+      whereTitle: 'Tempat berjalan',
+      whereAny:
+        'Runtime mana pun yang tersedia dengan alat dan model yang sudah masuk. Satu percakapan tetap di satu runtime; runtime pribadi hanya menerima percakapan pemiliknya.',
+      noneOnline: 'Tidak ada yang online sekarang.',
+      more_one: 'dan {{count}} lainnya',
+      more_other: 'dan {{count}} lainnya',
     },
     available: {
       dialogTitle: 'Tambahkan agen di mesin',

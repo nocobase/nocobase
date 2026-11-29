@@ -1189,6 +1189,18 @@ describe('the Agent page', () => {
     ).toHaveValue('Draft text');
   });
 
+  it('sums up the agents that cannot chat now, and opens an agent on machines on its own page', async () => {
+    agents[0] = { ...agents[0]!, unusable: 'noRunner' };
+    renderPage(<AgentsPage />);
+    const summary = await screen.findByTestId('agents-unusable-summary');
+    expect(summary).toHaveTextContent('agents.why.summary');
+    expect(summary).toHaveTextContent('agents.why.noRunner');
+    expect(screen.getByTestId(`agent-page-${agents[0]!.id}`)).toHaveAttribute(
+      'href',
+      expect.stringContaining(agents[0]!.id),
+    );
+  });
+
   it('invites adding agents on machines when there are none yet', async () => {
     agents = [];
     renderPage(<AgentsPage />);

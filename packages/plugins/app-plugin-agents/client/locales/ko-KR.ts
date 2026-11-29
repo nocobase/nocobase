@@ -221,6 +221,9 @@ const koKR: LocaleResource<typeof enUS> = {
           enabled: '사용',
         },
       },
+      builtInTitle: '애플리케이션 기본 제공 Agent',
+      builtInHint:
+        '삭제할 수 없습니다. 이름, 모델, 지침, 대화 가능 대상을 바꿀 수 있으며 기본값 복원으로 되돌릴 수 있습니다.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -324,6 +327,46 @@ const koKR: LocaleResource<typeof enUS> = {
       title: '머신의 Agent가 아직 없습니다',
       hint: '런타임이 보고한 코딩 도구와 모델에서 추가하면 구성원이 대화에서 선택할 수 있습니다.',
       add: '머신의 Agent 추가',
+    },
+    why: {
+      summary_one: 'Agent {{count}}개가 지금 정상적으로 대화할 수 없습니다',
+      summary_other: 'Agent {{count}}개가 지금 정상적으로 대화할 수 없습니다',
+      separator: ': ',
+      more_one: '외 {{count}}개.',
+      more_other: '외 {{count}}개.',
+      view: '보기',
+      queuedTitle: '새 대화는 대기합니다',
+      cannotTitle: '지금은 대화할 수 없습니다',
+      noRunner: '이를 가진 온라인 런타임이 없어 새 대화는 대기합니다.',
+      othersPersonal:
+        '다른 사람의 개인 런타임에만 있으며, 그 런타임은 소유자의 작업만 받습니다.',
+      unreported: '최근 이 도구와 모델을 보고한 런타임이 없습니다.',
+      noDefault: '기본 대화 모델을 쓰지만 아직 설정되지 않았습니다.',
+      service: {
+        refused: '모델 서비스 {{service}}가 키를 거부했습니다: {{message}}',
+        off: '모델 서비스 {{service}}가 꺼져 있습니다.',
+        missing: '모델 서비스 {{service}}가 더 이상 없습니다.',
+      },
+      fix: {
+        runtimes: '런타임 열기',
+        defaultModel: '기본 대화 모델 설정',
+        chooseModel: '다른 모델 선택',
+        replaceKey: '키 교체',
+        turnOn: '서비스 켜기',
+      },
+    },
+    machine: {
+      description: '팀의 머신에서 실행: 잘하는 일, 대화 가능 대상, 실행 위치.',
+      toolModel: '도구 및 모델',
+      toolModelHint:
+        '추가 후에는 바꿀 수 없습니다. 다른 모델은 새 Agent로 추가하세요.',
+      advanced: '고급',
+      whereTitle: '실행 위치',
+      whereAny:
+        '도구와 모델에 로그인된 사용 가능한 런타임이면 어디든. 한 대화는 한 런타임에 머물며, 개인 런타임은 소유자의 대화만 받습니다.',
+      noneOnline: '지금 온라인인 곳이 없습니다.',
+      more_one: '외 {{count}}대',
+      more_other: '외 {{count}}대',
     },
     available: {
       dialogTitle: '머신의 Agent 추가',

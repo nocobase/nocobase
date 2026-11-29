@@ -22,6 +22,7 @@ import {
 } from '../../components/ui/dialog.js';
 import { ApiAgentsSection } from './api-agents.js';
 import { RunnerAgentsSection } from './runner-agents.js';
+import { UnusableSummary } from './unusable-alert.js';
 
 const AGENT_FILTERS = ['all', 'api', 'machine', 'disabled'] as const;
 type AgentFilter = (typeof AGENT_FILTERS)[number];
@@ -53,6 +54,7 @@ export default function AgentsPage(): ReactElement {
           </Button>
         }
       />
+      <UnusableSummary />
       <div className='flex flex-wrap items-center gap-2'>
         <Tabs
           value={filter}

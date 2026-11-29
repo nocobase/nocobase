@@ -228,6 +228,9 @@ const esES: LocaleResource<typeof enUS> = {
           enabled: 'Activado',
         },
       },
+      builtInTitle: 'Integrado en la aplicación',
+      builtInHint:
+        'No se puede eliminar. Su nombre, modelo, instrucciones y quién puede conversar se pueden cambiar, y Restaurar valores predeterminados los recupera.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -338,6 +341,55 @@ const esES: LocaleResource<typeof enUS> = {
       title: 'Todavía no hay agentes en máquinas',
       hint: 'Añada uno a partir de las herramientas y modelos informados; los miembros lo eligen luego en el chat.',
       add: 'Añadir agentes en máquinas',
+    },
+    why: {
+      summary_one: '{{count}} agente no puede conversar con normalidad ahora',
+      summary_other:
+        '{{count}} agentes no pueden conversar con normalidad ahora',
+      summary_many:
+        '{{count}} agentes no pueden conversar con normalidad ahora',
+      separator: ': ',
+      more_one: 'y {{count}} más.',
+      more_other: 'y {{count}} más.',
+      more_many: 'y {{count}} más.',
+      view: 'Ver',
+      queuedTitle: 'Las nuevas conversaciones esperarán',
+      cannotTitle: 'Ahora no puede conversar',
+      noRunner:
+        'Ningún entorno que lo tenga está en línea; las conversaciones nuevas esperan.',
+      othersPersonal:
+        'Solo lo tienen entornos personales de otras personas, que solo aceptan el trabajo de su dueño.',
+      unreported:
+        'Ningún entorno ha informado recientemente su herramienta y modelo.',
+      noDefault: 'Usa el modelo de chat predeterminado, que no está definido.',
+      service: {
+        refused:
+          'su servicio de modelos {{service}} rechazó la clave: {{message}}',
+        off: 'su servicio de modelos {{service}} está desactivado.',
+        missing: 'su servicio de modelos {{service}} ya no existe.',
+      },
+      fix: {
+        runtimes: 'Abrir entornos',
+        defaultModel: 'Definir el modelo predeterminado',
+        chooseModel: 'Elegir otro modelo',
+        replaceKey: 'Cambiar la clave',
+        turnOn: 'Activar el servicio',
+      },
+    },
+    machine: {
+      description:
+        'Se ejecuta en las máquinas del equipo: para qué sirve, quién puede conversar y dónde se ejecuta.',
+      toolModel: 'Herramienta y modelo',
+      toolModelHint:
+        'Fijo una vez añadido. Para otro modelo, añada otro agente.',
+      advanced: 'Avanzado',
+      whereTitle: 'Dónde se ejecuta',
+      whereAny:
+        'Cualquier entorno disponible con su herramienta y modelo con sesión iniciada. Una conversación se queda en un entorno; uno personal solo acepta las de su dueño.',
+      noneOnline: 'Ninguno está en línea ahora.',
+      more_one: 'y {{count}} más',
+      more_other: 'y {{count}} más',
+      more_many: 'y {{count}} más',
     },
     available: {
       dialogTitle: 'Añadir agentes en máquinas',

@@ -229,6 +229,9 @@ const frFR: LocaleResource<typeof enUS> = {
           enabled: 'Activé',
         },
       },
+      builtInTitle: 'Intégré à l’application',
+      builtInHint:
+        'Il ne peut pas être supprimé. Son nom, son modèle, ses instructions et qui peut discuter se modifient, et « Restaurer les valeurs par défaut » les rétablit.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -340,6 +343,54 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Aucun agent sur une machine pour l’instant',
       hint: 'Ajoutez-en un à partir des outils et modèles signalés ; les membres le choisissent ensuite dans la conversation.',
       add: 'Ajouter des agents sur des machines',
+    },
+    why: {
+      summary_one: '{{count}} agent ne peut pas discuter normalement',
+      summary_other: '{{count}} agents ne peuvent pas discuter normalement',
+      summary_many: '{{count}} agents ne peuvent pas discuter normalement',
+      separator: ' : ',
+      more_one: 'et {{count}} autre.',
+      more_other: 'et {{count}} autres.',
+      more_many: 'et {{count}} autres.',
+      view: 'Voir',
+      queuedTitle: 'Les nouvelles conversations attendront',
+      cannotTitle: 'Il ne peut pas discuter pour l’instant',
+      noRunner:
+        'Aucun environnement qui l’a n’est en ligne ; les nouvelles conversations attendent.',
+      othersPersonal:
+        'Seuls les environnements personnels d’autres personnes l’ont, et ils ne prennent que le travail de leur propriétaire.',
+      unreported:
+        'Aucun environnement n’a signalé récemment son outil et son modèle.',
+      noDefault:
+        'Il utilise le modèle de conversation par défaut, qui n’est pas défini.',
+      service: {
+        refused:
+          'son service de modèles {{service}} a refusé la clé : {{message}}',
+        off: 'son service de modèles {{service}} est désactivé.',
+        missing: 'son service de modèles {{service}} n’existe plus.',
+      },
+      fix: {
+        runtimes: 'Ouvrir les environnements',
+        defaultModel: 'Définir le modèle par défaut',
+        chooseModel: 'Choisir un autre modèle',
+        replaceKey: 'Remplacer la clé',
+        turnOn: 'Activer le service',
+      },
+    },
+    machine: {
+      description:
+        'S’exécute sur les machines de l’équipe : ses points forts, qui peut discuter et où il tourne.',
+      toolModel: 'Outil et modèle',
+      toolModelHint:
+        'Fixé une fois ajouté. Pour un autre modèle, ajoutez un autre agent.',
+      advanced: 'Avancé',
+      whereTitle: 'Où il s’exécute',
+      whereAny:
+        'Tout environnement disponible où son outil et son modèle sont connectés. Une conversation reste sur un environnement ; un environnement personnel ne prend que les conversations de son propriétaire.',
+      noneOnline: 'Aucun n’est en ligne pour l’instant.',
+      more_one: 'et {{count}} autre',
+      more_other: 'et {{count}} autres',
+      more_many: 'et {{count}} autres',
     },
     available: {
       dialogTitle: 'Ajouter des agents sur des machines',

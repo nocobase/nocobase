@@ -223,6 +223,9 @@ const viVN: LocaleResource<typeof enUS> = {
           enabled: 'Bật',
         },
       },
+      builtInTitle: 'Tích hợp sẵn trong ứng dụng',
+      builtInHint:
+        'Không thể xóa. Có thể đổi tên, mô hình, chỉ dẫn và ai được trò chuyện; Khôi phục mặc định sẽ đưa về như cũ.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -327,6 +330,49 @@ const viVN: LocaleResource<typeof enUS> = {
       title: 'Chưa có agent trên máy',
       hint: 'Thêm từ các công cụ và mô hình mà môi trường chạy đã báo cáo; thành viên sẽ chọn nó trong trò chuyện.',
       add: 'Thêm agent trên máy',
+    },
+    why: {
+      summary_one: '{{count}} agent hiện không thể trò chuyện bình thường',
+      summary_other: '{{count}} agent hiện không thể trò chuyện bình thường',
+      separator: ': ',
+      more_one: 'và {{count}} agent khác.',
+      more_other: 'và {{count}} agent khác.',
+      view: 'Xem',
+      queuedTitle: 'Hội thoại mới sẽ phải chờ',
+      cannotTitle: 'Hiện không thể trò chuyện',
+      noRunner:
+        'Không có môi trường chạy nào có nó đang trực tuyến; hội thoại mới phải chờ.',
+      othersPersonal:
+        'Chỉ môi trường cá nhân của người khác có nó, và chúng chỉ nhận việc của chủ.',
+      unreported:
+        'Gần đây không có môi trường chạy nào báo cáo công cụ và mô hình của nó.',
+      noDefault: 'Nó dùng mô hình trò chuyện mặc định nhưng chưa được đặt.',
+      service: {
+        refused: 'dịch vụ mô hình {{service}} đã từ chối khóa: {{message}}',
+        off: 'dịch vụ mô hình {{service}} đang tắt.',
+        missing: 'dịch vụ mô hình {{service}} không còn tồn tại.',
+      },
+      fix: {
+        runtimes: 'Mở môi trường chạy',
+        defaultModel: 'Đặt mô hình mặc định',
+        chooseModel: 'Chọn mô hình khác',
+        replaceKey: 'Thay khóa',
+        turnOn: 'Bật dịch vụ',
+      },
+    },
+    machine: {
+      description:
+        'Chạy trên máy của nhóm: nó giỏi gì, ai được trò chuyện và chạy ở đâu.',
+      toolModel: 'Công cụ và mô hình',
+      toolModelHint:
+        'Cố định sau khi thêm. Muốn mô hình khác, hãy thêm agent khác.',
+      advanced: 'Nâng cao',
+      whereTitle: 'Chạy ở đâu',
+      whereAny:
+        'Bất kỳ môi trường chạy nào có công cụ và mô hình đã đăng nhập. Một hội thoại ở yên trên một môi trường; môi trường cá nhân chỉ nhận hội thoại của chủ.',
+      noneOnline: 'Hiện không có môi trường nào trực tuyến.',
+      more_one: 'và {{count}} máy khác',
+      more_other: 'và {{count}} máy khác',
     },
     available: {
       dialogTitle: 'Thêm agent trên máy',

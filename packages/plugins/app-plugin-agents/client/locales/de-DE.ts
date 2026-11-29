@@ -229,6 +229,9 @@ const deDE: LocaleResource<typeof enUS> = {
           enabled: 'Aktiviert',
         },
       },
+      builtInTitle: 'In die Anwendung eingebaut',
+      builtInHint:
+        'Er kann nicht gelöscht werden. Name, Modell, Anweisungen und wer chatten darf, lassen sich ändern; „Standard wiederherstellen“ setzt sie zurück.',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -334,6 +337,51 @@ const deDE: LocaleResource<typeof enUS> = {
       title: 'Noch keine Agenten auf Rechnern',
       hint: 'Fügen Sie einen aus den gemeldeten Werkzeugen und Modellen hinzu; Mitglieder wählen ihn dann im Chat.',
       add: 'Agenten auf Rechnern hinzufügen',
+    },
+    why: {
+      summary_one: '{{count}} Agent kann gerade nicht richtig chatten',
+      summary_other: '{{count}} Agenten können gerade nicht richtig chatten',
+      separator: ': ',
+      more_one: 'und {{count}} weiterer.',
+      more_other: 'und {{count}} weitere.',
+      view: 'Ansehen',
+      queuedTitle: 'Neue Unterhaltungen warten',
+      cannotTitle: 'Er kann gerade nicht chatten',
+      noRunner:
+        'Keine Laufzeitumgebung mit ihm ist online; neue Unterhaltungen warten.',
+      othersPersonal:
+        'Nur persönliche Laufzeitumgebungen anderer haben ihn, und sie nehmen nur Arbeit ihrer Besitzer an.',
+      unreported:
+        'In letzter Zeit hat keine Laufzeitumgebung sein Werkzeug und Modell gemeldet.',
+      noDefault:
+        'Er nutzt das Standard-Chatmodell, aber keines ist festgelegt.',
+      service: {
+        refused:
+          'sein Modelldienst {{service}} hat den Schlüssel abgelehnt: {{message}}',
+        off: 'sein Modelldienst {{service}} ist ausgeschaltet.',
+        missing: 'sein Modelldienst {{service}} existiert nicht mehr.',
+      },
+      fix: {
+        runtimes: 'Laufzeitumgebungen öffnen',
+        defaultModel: 'Standard-Chatmodell festlegen',
+        chooseModel: 'Anderes Modell wählen',
+        replaceKey: 'Schlüssel ersetzen',
+        turnOn: 'Dienst einschalten',
+      },
+    },
+    machine: {
+      description:
+        'Läuft auf den Rechnern des Teams: wofür er gut ist, wer chatten darf und wo er läuft.',
+      toolModel: 'Werkzeug und Modell',
+      toolModelHint:
+        'Nach dem Hinzufügen fest. Für ein anderes Modell einen weiteren Agenten hinzufügen.',
+      advanced: 'Erweitert',
+      whereTitle: 'Wo er läuft',
+      whereAny:
+        'Jede verfügbare Laufzeitumgebung, auf der Werkzeug und Modell angemeldet sind. Eine Unterhaltung bleibt auf einer Laufzeitumgebung; eine persönliche nimmt nur Unterhaltungen ihres Besitzers an.',
+      noneOnline: 'Gerade ist keine online.',
+      more_one: 'und {{count}} weitere',
+      more_other: 'und {{count}} weitere',
     },
     available: {
       dialogTitle: 'Agenten auf Rechnern hinzufügen',

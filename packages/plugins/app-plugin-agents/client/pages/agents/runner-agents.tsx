@@ -12,6 +12,7 @@ import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { MonitorIcon } from 'lucide-react';
+import { Link } from 'react-router';
 import { useState, type ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
@@ -250,7 +251,14 @@ function AgentRow({
     >
       <TableCell>
         <div className='min-w-0 leading-tight'>
-          <div className='truncate font-medium'>{agent.name}</div>
+          <Link
+            to={encodeURIComponent(agent.id)}
+            relative='path'
+            className='block truncate font-medium hover:underline'
+            data-testid={`agent-page-${agent.id}`}
+          >
+            {agent.name}
+          </Link>
           {qualifiedModel ? (
             <div
               className='truncate font-mono text-xs text-muted-foreground'

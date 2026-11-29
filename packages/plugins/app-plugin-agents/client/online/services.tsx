@@ -31,6 +31,7 @@ import {
   Trash2Icon,
 } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useSearchParams } from 'react-router';
 
 import type {
   ModelProviderOption,
@@ -119,11 +120,18 @@ export function ModelServicesPage(): ReactElement {
           : defaults.data?.effectiveChat?.modelService === name,
       )
       .map((agent) => agent.name);
+  const [params] = useSearchParams();
   // The dialog's service (null adds one), kept while it closes so its content does not change as it fades out.
   const [editor, setEditor] = useState<{
     readonly open: boolean;
     readonly name: string | null;
-  }>({ open: false, name: null });
+  }>(() => {
+    // `?edit=<service>` (an agent's "Replace key") opens that service; `?new=1` the add dialog.
+    const edit = params.get('edit');
+    return edit
+      ? { open: true, name: edit }
+      : { open: params.get('new') === '1', name: null };
+  });
   const openEditor = (name: string | null) => setEditor({ open: true, name });
   const addButton = canManage ? (
     <Button onClick={() => openEditor(null)}>

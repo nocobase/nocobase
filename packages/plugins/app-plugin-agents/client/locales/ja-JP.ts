@@ -224,6 +224,9 @@ const jaJP: LocaleResource<typeof enUS> = {
           enabled: '有効',
         },
       },
+      builtInTitle: 'アプリケーション組み込みの Agent',
+      builtInHint:
+        '削除できません。名前・モデル・指示・会話できる人は変更でき、「既定に戻す」で元に戻せます。',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -330,6 +333,48 @@ const jaJP: LocaleResource<typeof enUS> = {
       title: 'マシン上の Agent はまだありません',
       hint: 'ランタイムが報告したコーディングツールとモデルから追加すると、メンバーが会話で選べるようになります。',
       add: 'マシン上の Agent を追加',
+    },
+    why: {
+      summary_one: '{{count}} 個の Agent が今は正常に会話できません',
+      summary_other: '{{count}} 個の Agent が今は正常に会話できません',
+      separator: '：',
+      more_one: 'ほか {{count}} 個。',
+      more_other: 'ほか {{count}} 個。',
+      view: '表示',
+      queuedTitle: '新しい会話は待機します',
+      cannotTitle: '今は会話できません',
+      noRunner:
+        'これを持つオンラインのランタイムがなく、新しい会話は待機します。',
+      othersPersonal:
+        '他の人の個人ランタイムにしかなく、それらは所有者の作業しか受けません。',
+      unreported: '最近、そのツールとモデルを報告したランタイムはありません。',
+      noDefault: '既定の会話モデルを使いますが、まだ設定されていません。',
+      service: {
+        refused: 'モデルサービス {{service}} がキーを拒否しました: {{message}}',
+        off: 'モデルサービス {{service}} が無効です。',
+        missing: 'モデルサービス {{service}} はもうありません。',
+      },
+      fix: {
+        runtimes: 'ランタイムを開く',
+        defaultModel: '既定の会話モデルを設定',
+        chooseModel: '別のモデルを選ぶ',
+        replaceKey: 'キーを変更',
+        turnOn: 'サービスを有効にする',
+      },
+    },
+    machine: {
+      description:
+        'チームのマシンで動きます: 得意なこと、会話できる人、実行場所。',
+      toolModel: 'ツールとモデル',
+      toolModelHint:
+        '追加後は変更できません。別のモデルには新しい Agent を追加します。',
+      advanced: '詳細設定',
+      whereTitle: '実行場所',
+      whereAny:
+        'そのツールとモデルにサインイン済みの利用可能なランタイムならどれでも。1 つの会話は 1 台のランタイムで続き、個人ランタイムは所有者の会話だけを受けます。',
+      noneOnline: '今オンラインのものはありません。',
+      more_one: 'ほか {{count}} 台',
+      more_other: 'ほか {{count}} 台',
     },
     available: {
       dialogTitle: 'マシン上の Agent を追加',
