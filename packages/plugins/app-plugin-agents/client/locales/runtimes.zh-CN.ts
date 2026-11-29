@@ -347,7 +347,7 @@ const runtimesZhCN: RuntimesLocale = {
     toolsManual: '这个 runner 不上报已安装的工具，请勾选要启用的编码工具。',
     later: '稍后再选',
     title: '添加运行环境',
-    description: '选择编码工具和使用范围，然后在目标机器上安装运行环境。',
+    description: '选择使用范围，在目标机器上安装，再确认它找到的编码工具。',
     createCredential: '生成安装命令',
     advanced: '高级：按编码工具限制',
     run: '在那台主机上运行以下命令。它会从本应用下载 runner（nocobase-runner）和本应用的 CLI，注册 runner 并设置为登录后自动启动：',

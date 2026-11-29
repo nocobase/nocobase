@@ -362,7 +362,7 @@ const runtimesEnUS = {
     later: 'Choose later',
     title: 'Add runtime',
     description:
-      'Choose the coding tools and usage scope, then set up the runtime on the target machine.',
+      'Choose its usage scope, install it on the target machine, then confirm the coding tools it found.',
     createCredential: 'Generate install command',
     advanced: 'Advanced: limits per coding tool',
     run: "Run this on that host. It downloads the runtime (nocobase-runner) and this application's CLI from this application, registers the runtime and starts it at login:",
