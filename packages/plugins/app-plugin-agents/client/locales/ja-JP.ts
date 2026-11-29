@@ -1756,7 +1756,14 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'モデル価格をロードできませんでした',
+    page: {
+      hint: '100 万トークンあたりの価格で、費用の見積もりにのみ使います。有効なモデルと過去 90 日に使われたモデルだけを表示します。',
+      currency: '通貨',
+    },
     section: {
+      onlineHint: 'トークン単位で課金',
+      runnerHint: 'ランタイムが報告したコーディングツールのみ',
+      noTools: 'コーディングツールを報告したランタイムはまだありません。',
       title: 'モデルの価格',
       description:
         '100 万トークンあたり、入力/出力。レポートではそれらからコストが計算されます。',
@@ -1766,6 +1773,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       runner: '実行環境 (コーディングツール)',
     },
     price: {
+      status: '状態',
+      cacheRead: 'キャッシュ読み取り / 1M',
+      cacheReadOf: '{{model}} のキャッシュ読み取り価格（100 万トークンあたり）',
+      recent: '過去 30 日',
+      tokens: '{{tokens}} トークン',
+      priced: '価格設定済み',
       model: 'モデル',
       state: '価格ソースとアクション',
       input: '入力 / 1M',
@@ -1785,7 +1798,24 @@ const jaJP: LocaleResource<typeof enUS> = {
       invalid: '価格は0以上の数値です。',
       readOnly: 'モデルの価格を管理する人のみが変更できます。',
     },
+    bar: {
+      label: '未保存の価格変更',
+      changed_one:
+        '{{count}} 件の価格を変更しました。保存すると過去の費用をすべて再見積もりします。',
+      changed_other:
+        '{{count}} 件の価格を変更しました。保存すると過去の費用をすべて再見積もりします。',
+      invalid: '保存する前に赤く示された金額を修正してください。',
+      undo: '元に戻す',
+      save: '価格を保存',
+      saved: '価格を保存しました。',
+    },
     tool: {
+      byTokens: 'トークン単位',
+      bySubscription: 'サブスクリプション（見積もらない）',
+      billing: '{{tool}} の課金方法',
+      summary: '{{models}} · 過去 30 日 {{tokens}} トークン',
+      models_one: '{{count}} 個のモデル',
+      models_other: '{{count}} 個のモデル',
       description:
         '{{tool}} の実行コスト。各実行レポートのモデルごとに価格が設定されます。',
       subscription: 'サブスクリプション (課金されません)',

@@ -1729,7 +1729,14 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: '모델 가격을 불러올 수 없습니다',
+    page: {
+      hint: '100만 토큰당 가격이며 비용 추정에만 사용합니다. 사용 중이거나 최근 90일에 사용된 모델만 표시합니다.',
+      currency: '통화',
+    },
     section: {
+      onlineHint: '토큰 단위 과금',
+      runnerHint: '런타임이 보고한 코딩 도구만',
+      noTools: '코딩 도구를 보고한 런타임이 아직 없습니다.',
       title: '모델 가격',
       description:
         '100만 토큰당 입력 / 출력 가격입니다. 보고서는 이를 기준으로 비용을 계산합니다.',
@@ -1739,6 +1746,12 @@ const koKR: LocaleResource<typeof enUS> = {
       runner: 'Runner(코딩 도구)',
     },
     price: {
+      status: '상태',
+      cacheRead: '캐시 읽기 / 1M',
+      cacheReadOf: '{{model}}의 캐시 읽기 가격(100만 토큰당)',
+      recent: '최근 30일',
+      tokens: '{{tokens}} 토큰',
+      priced: '가격 설정됨',
       model: '모델',
       state: '가격 출처 및 작업',
       input: '입력 / 1M',
@@ -1757,7 +1770,24 @@ const koKR: LocaleResource<typeof enUS> = {
       invalid: '가격은 0 이상의 숫자입니다.',
       readOnly: '모델 가격을 관리하는 사람만 변경할 수 있습니다.',
     },
+    bar: {
+      label: '저장되지 않은 가격 변경',
+      changed_one:
+        '가격 {{count}}개를 변경했습니다. 저장하면 과거 비용을 모두 다시 추정합니다.',
+      changed_other:
+        '가격 {{count}}개를 변경했습니다. 저장하면 과거 비용을 모두 다시 추정합니다.',
+      invalid: '저장하기 전에 빨간색으로 표시된 금액을 고치세요.',
+      undo: '실행 취소',
+      save: '가격 저장',
+      saved: '가격을 저장했습니다.',
+    },
     tool: {
+      byTokens: '토큰 기준',
+      bySubscription: '구독(추정 안 함)',
+      billing: '{{tool}} 과금 방식',
+      summary: '{{models}} · 최근 30일 {{tokens}} 토큰',
+      models_one: '모델 {{count}}개',
+      models_other: '모델 {{count}}개',
       description:
         '각 실행이 보고한 모델 기준으로 계산한 {{tool}} 실행 비용입니다.',
       subscription: '구독(청구 안 함)',

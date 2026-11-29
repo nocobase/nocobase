@@ -1810,7 +1810,14 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Impossible de charger les prix des modèles',
+    page: {
+      hint: 'Prix par million de tokens, utilisés uniquement pour estimer les coûts. Liste les modèles activés ou utilisés au cours des 90 derniers jours.',
+      currency: 'Devise',
+    },
     section: {
+      onlineHint: 'Facturé au token',
+      runnerHint: 'Uniquement les outils signalés par vos environnements',
+      noTools: 'Aucun environnement n’a encore signalé d’outil.',
       title: 'Tarifs des modèles',
       description:
         'Par million de jetons, entrée/sortie. Les rapports en calculent les coûts.',
@@ -1820,6 +1827,12 @@ const frFR: LocaleResource<typeof enUS> = {
       runner: 'Runner (outils de codage)',
     },
     price: {
+      status: 'Statut',
+      cacheRead: 'Lecture cache / 1M',
+      cacheReadOf: 'Prix de lecture cache de {{model}}, par million de tokens',
+      recent: '30 derniers jours',
+      tokens: '{{tokens}} tokens',
+      priced: 'Tarifé',
       model: 'Modèle',
       state: 'Source de prix et actions',
       input: 'Entrée / 1M',
@@ -1840,7 +1853,27 @@ const frFR: LocaleResource<typeof enUS> = {
       readOnly:
         'Seule la personne qui gère les prix des modèles peut les modifier.',
     },
+    bar: {
+      label: 'Modifications de prix non enregistrées',
+      changed_one:
+        '{{count}} prix modifié. L’enregistrement réestime tous les coûts passés.',
+      changed_other:
+        '{{count}} prix modifiés. L’enregistrement réestime tous les coûts passés.',
+      changed_many:
+        '{{count}} prix modifiés. L’enregistrement réestime tous les coûts passés.',
+      invalid: 'Corrigez les montants en rouge avant d’enregistrer.',
+      undo: 'Annuler',
+      save: 'Enregistrer les prix',
+      saved: 'Prix enregistrés.',
+    },
     tool: {
+      byTokens: 'Au token',
+      bySubscription: 'Abonnement, sans estimation',
+      billing: 'Facturation de {{tool}}',
+      summary: '{{models}} · {{tokens}} tokens sur 30 jours',
+      models_one: '{{count}} modèle',
+      models_other: '{{count}} modèles',
+      models_many: '{{count}} modèles',
       description:
         'Quel est le coût des exécutions de {{tool}}, en fonction du modèle rapporté par chaque exécution.',
       subscription: 'Abonnement (non facturé)',

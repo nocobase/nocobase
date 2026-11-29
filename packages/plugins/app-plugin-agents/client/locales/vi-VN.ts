@@ -1753,7 +1753,14 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Không thể tải giá mô hình',
+    page: {
+      hint: 'Giá cho mỗi triệu token, chỉ dùng để ước tính chi phí. Liệt kê các mô hình đang bật hoặc đã dùng trong 90 ngày qua.',
+      currency: 'Tiền tệ',
+    },
     section: {
+      onlineHint: 'Tính theo token',
+      runnerHint: 'Chỉ các công cụ mà môi trường chạy đã báo cáo',
+      noTools: 'Chưa có môi trường chạy nào báo cáo công cụ.',
       title: 'Giá mẫu',
       description:
         'Trên một triệu mã thông báo, đầu vào / đầu ra. Các báo cáo tính toán chi phí từ chúng.',
@@ -1763,6 +1770,12 @@ const viVN: LocaleResource<typeof enUS> = {
       runner: 'Runner (công cụ mã hóa)',
     },
     price: {
+      status: 'Trạng thái',
+      cacheRead: 'Đọc cache / 1M',
+      cacheReadOf: 'Giá đọc cache của {{model}}, mỗi triệu token',
+      recent: '30 ngày qua',
+      tokens: '{{tokens}} token',
+      priced: 'Đã đặt giá',
       model: 'Mô hình',
       state: 'Nguồn giá và hành động',
       input: 'Đầu vào / 1M',
@@ -1781,7 +1794,24 @@ const viVN: LocaleResource<typeof enUS> = {
       invalid: 'Giá là số từ 0 trở lên.',
       readOnly: 'Chỉ người quản lý giá mẫu mới có thể thay đổi chúng.',
     },
+    bar: {
+      label: 'Thay đổi giá chưa lưu',
+      changed_one:
+        'Đã đổi {{count}} giá. Lưu sẽ ước tính lại mọi chi phí trước đây.',
+      changed_other:
+        'Đã đổi {{count}} giá. Lưu sẽ ước tính lại mọi chi phí trước đây.',
+      invalid: 'Hãy sửa các số tiền tô đỏ trước khi lưu.',
+      undo: 'Hoàn tác',
+      save: 'Lưu giá',
+      saved: 'Đã lưu giá.',
+    },
     tool: {
+      byTokens: 'Theo token',
+      bySubscription: 'Thuê bao, không ước tính',
+      billing: 'Cách tính phí {{tool}}',
+      summary: '{{models}} · {{tokens}} token trong 30 ngày',
+      models_one: '{{count}} mô hình',
+      models_other: '{{count}} mô hình',
       description:
         'Giá của {{tool}} chạy những gì, được định giá theo mẫu từng báo cáo chạy.',
       subscription: 'Đăng ký (không tính phí)',

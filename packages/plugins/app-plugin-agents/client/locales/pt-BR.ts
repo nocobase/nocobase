@@ -1798,7 +1798,14 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Não foi possível carregar os preços dos modelos',
+    page: {
+      hint: 'Preços por milhão de tokens, usados apenas para estimar custos. Lista os modelos ativados ou usados nos últimos 90 dias.',
+      currency: 'Moeda',
+    },
     section: {
+      onlineHint: 'Cobrado por tokens',
+      runnerHint: 'Apenas as ferramentas informadas pelos ambientes',
+      noTools: 'Nenhum ambiente informou uma ferramenta ainda.',
       title: 'Preços dos modelos',
       description:
         'Por milhão de tokens, entrada/saída. Os relatórios calculam os custos deles.',
@@ -1808,6 +1815,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       runner: 'Runner (ferramentas de codificação)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Leitura de cache / 1M',
+      cacheReadOf:
+        'Preço de leitura de cache de {{model}}, por milhão de tokens',
+      recent: 'Últimos 30 dias',
+      tokens: '{{tokens}} tokens',
+      priced: 'Com preço',
       model: 'Modelo',
       state: 'Fonte de preço e ações',
       input: 'Entrada / 1M',
@@ -1828,7 +1842,27 @@ const ptBR: LocaleResource<typeof enUS> = {
       readOnly:
         'Somente quem administra os preços dos modelos pode alterá-los.',
     },
+    bar: {
+      label: 'Alterações de preço não salvas',
+      changed_one:
+        '{{count}} preço alterado. Ao salvar, todos os custos anteriores são reestimados.',
+      changed_other:
+        '{{count}} preços alterados. Ao salvar, todos os custos anteriores são reestimados.',
+      changed_many:
+        '{{count}} preços alterados. Ao salvar, todos os custos anteriores são reestimados.',
+      invalid: 'Corrija os valores marcados em vermelho antes de salvar.',
+      undo: 'Desfazer',
+      save: 'Salvar preços',
+      saved: 'Preços salvos.',
+    },
     tool: {
+      byTokens: 'Por tokens',
+      bySubscription: 'Assinatura, sem estimativa',
+      billing: 'Como {{tool}} é cobrado',
+      summary: '{{models}} · {{tokens}} tokens em 30 dias',
+      models_one: '{{count}} modelo',
+      models_other: '{{count}} modelos',
+      models_many: '{{count}} modelos',
       description:
         'Qual o custo das execuções {{tool}}, precificado pelo modelo que cada execução relata.',
       subscription: 'Assinatura (não cobrada)',

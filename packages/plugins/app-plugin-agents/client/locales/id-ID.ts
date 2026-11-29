@@ -1754,7 +1754,14 @@ const idID: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Tidak dapat memuat harga model',
+    page: {
+      hint: 'Harga per sejuta token, hanya untuk memperkirakan biaya. Menampilkan model yang aktif atau dipakai dalam 90 hari terakhir.',
+      currency: 'Mata uang',
+    },
     section: {
+      onlineHint: 'Ditagih per token',
+      runnerHint: 'Hanya alat yang dilaporkan runtime',
+      noTools: 'Belum ada runtime yang melaporkan alat.',
       title: 'Harga model',
       description:
         'Per juta token, input / output. Laporan tersebut menghitung biaya dari mereka.',
@@ -1764,6 +1771,12 @@ const idID: LocaleResource<typeof enUS> = {
       runner: 'Runner (alat pengkodean)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Baca cache / 1M',
+      cacheReadOf: 'Harga baca cache {{model}}, per sejuta token',
+      recent: '30 hari terakhir',
+      tokens: '{{tokens}} token',
+      priced: 'Sudah diberi harga',
       model: 'Model',
       state: 'Sumber harga dan tindakan',
       input: 'Masukan / 1M',
@@ -1783,7 +1796,24 @@ const idID: LocaleResource<typeof enUS> = {
       readOnly:
         'Hanya seseorang yang mengelola harga model yang dapat mengubahnya.',
     },
+    bar: {
+      label: 'Perubahan harga yang belum disimpan',
+      changed_one:
+        '{{count}} harga diubah. Menyimpan akan memperkirakan ulang semua biaya sebelumnya.',
+      changed_other:
+        '{{count}} harga diubah. Menyimpan akan memperkirakan ulang semua biaya sebelumnya.',
+      invalid: 'Perbaiki jumlah yang ditandai merah sebelum menyimpan.',
+      undo: 'Urungkan',
+      save: 'Simpan harga',
+      saved: 'Harga disimpan.',
+    },
     tool: {
+      byTokens: 'Per token',
+      bySubscription: 'Langganan, tanpa perkiraan',
+      billing: 'Cara penagihan {{tool}}',
+      summary: '{{models}} · {{tokens}} token dalam 30 hari',
+      models_one: '{{count}} model',
+      models_other: '{{count}} model',
       description:
         'Berapa biaya pengoperasian {{tool}}, diberi harga berdasarkan model yang dilaporkan setiap pengoperasian.',
       subscription: 'Berlangganan (tidak ditagih)',

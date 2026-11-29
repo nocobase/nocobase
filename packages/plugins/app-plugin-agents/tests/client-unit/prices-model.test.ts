@@ -1,20 +1,24 @@
 /**
- * Agent management › Usage › Prices without React: what is priced, and the price table changed one row at a time, each price
- * keyed by its source and model.
+ * Agent management › Usage › Prices without React: what is priced, and the draft of the price table saved at once, each
+ * price keyed by its source and model.
  */
 import type { ModelPrice, PricesAnswer } from '../../shared/reports.js';
 import type { ModelServiceView } from '../../shared/models.js';
 import { describe, expect, it } from 'vitest';
 
 import {
-  onlineKey,
+  changeCount,
+  draftInput,
+  draftInvalid,
+  emptyDraft,
   exactPrice,
+  keyId,
+  onlineKey,
   onlinePairs,
   parseAmount,
+  textsOf,
   toolKey,
-  withoutPrice,
-  withPrice,
-  withSubscription,
+  type PricesDraft,
 } from '../../client/pages/usage/prices/model.js';
 
 function service(
@@ -85,49 +89,95 @@ describe('the models page model', () => {
     );
     expect(exactPrice(answer.items, onlineKey('other', 'gpt-x'))).toBeNull();
 
-    const changed = withPrice(answer, onlineKey('team', 'gpt-x'), {
-      inputPerM: 1,
-      outputPerM: 2,
-    });
-    expect(changed.subscriptions).toEqual(['claude']);
-    expect(changed.prices).toHaveLength(3);
-    expect(changed.prices[0]).toEqual({
-      tool: 'online',
-      modelService: 'team',
-      model: 'gpt-x',
-      inputPerM: 1,
-      outputPerM: 2,
-      cacheReadPerM: 0.3,
-      cacheWritePerM: 0,
-      currency: 'USD',
-      note: 'list price',
-    });
-    expect(changed.prices[1]).toMatchObject({
-      modelService: 'azure',
-      inputPerM: 5,
+    const draft = emptyDraft(answer);
+    expect(changeCount(answer, draft)).toBe(0);
+    expect(draftInput(answer, draft).prices).toHaveLength(3);
+    expect(textsOf(answer.items[0]!)).toEqual({
+      input: '3',
+      cacheRead: '0.3',
+      output: '15',
     });
 
-    const added = withPrice(answer, toolKey('codex', 'gpt-5-codex'), {
-      inputPerM: 1.25,
-      outputPerM: 10,
-    });
-    expect(added.prices.at(-1)).toEqual({
-      tool: 'codex',
-      modelService: null,
-      model: 'gpt-5-codex',
-      inputPerM: 1.25,
-      outputPerM: 10,
-    });
-
-    expect(
-      withoutPrice(answer, toolKey('codex', 'gpt-5*')).prices.map(
-        (item) => item.modelService,
-      ),
-    ).toEqual(['team', 'azure']);
-    expect(withSubscription(answer, 'codex', true).subscriptions).toEqual([
-      'claude',
-      'codex',
+    const team = onlineKey('team', 'gpt-x');
+    const added = toolKey('codex', 'gpt-5-codex');
+    const pattern = toolKey('codex', 'gpt-5*');
+    const edited: PricesDraft = {
+      ...draft,
+      edits: new Map([
+        [
+          keyId(team),
+          { key: team, texts: { input: '1', cacheRead: '0.3', output: '2' } },
+        ],
+        [
+          keyId(added),
+          { key: added, texts: { input: '1.25', cacheRead: '', output: '10' } },
+        ],
+      ]),
+      removed: new Map([[keyId(pattern), pattern]]),
+      subscriptions: ['claude', 'codex'],
+    };
+    expect(changeCount(answer, edited)).toBe(4);
+    expect(draftInvalid(edited)).toBe(false);
+    const saved = draftInput(answer, edited);
+    expect(saved.subscriptions).toEqual(['claude', 'codex']);
+    expect(saved.prices).toEqual([
+      {
+        tool: 'online',
+        modelService: 'team',
+        model: 'gpt-x',
+        inputPerM: 1,
+        outputPerM: 2,
+        cacheReadPerM: 0.3,
+        cacheWritePerM: 0,
+        currency: 'USD',
+        note: 'list price',
+      },
+      expect.objectContaining({ modelService: 'azure', inputPerM: 5 }),
+      {
+        tool: 'codex',
+        modelService: null,
+        model: 'gpt-5-codex',
+        inputPerM: 1.25,
+        cacheReadPerM: 0,
+        outputPerM: 10,
+        currency: 'USD',
+      },
     ]);
-    expect(withSubscription(answer, 'claude', false).subscriptions).toEqual([]);
+  });
+
+  it('removes a row emptied of every amount, refuses a bad amount and moves every price to a new currency', () => {
+    const answer: PricesAnswer = {
+      items: [price({}), price({ id: 'p2', modelService: 'azure' })],
+      subscriptions: [],
+      seen: [],
+    };
+    const team = onlineKey('team', 'gpt-x');
+    const emptied: PricesDraft = {
+      ...emptyDraft(answer),
+      edits: new Map([
+        [
+          keyId(team),
+          { key: team, texts: { input: '', cacheRead: '', output: '' } },
+        ],
+      ]),
+    };
+    expect(
+      draftInput(answer, emptied).prices.map((item) => item.modelService),
+    ).toEqual(['azure']);
+    const bad: PricesDraft = {
+      ...emptyDraft(answer),
+      edits: new Map([
+        [
+          keyId(team),
+          { key: team, texts: { input: '-1', cacheRead: '', output: '' } },
+        ],
+      ]),
+    };
+    expect(draftInvalid(bad)).toBe(true);
+    const yuan: PricesDraft = { ...emptyDraft(answer), currency: 'CNY' };
+    expect(changeCount(answer, yuan)).toBe(1);
+    expect(
+      draftInput(answer, yuan).prices.map((item) => item.currency),
+    ).toEqual(['CNY', 'CNY']);
   });
 });

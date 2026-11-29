@@ -1,20 +1,15 @@
 /**
- * A model's price row cells: its input and its output price per million tokens, edited in place, and a last cell that
- * says where the price comes from ("unpriced", or the pattern it matched) until an amount changes, then holds the
- * save button (Enter saves too). Read-only, the amounts show as text. `actions` adds buttons to the last cell.
+ * A model's price row cells on the Prices tab: its input, cache read and output prices per million tokens, typed into
+ * the page's draft (saved together from the bar at the bottom; Enter in a field saves too), then where the price comes
+ * from ("unpriced", "priced", or the pattern it matched). Read-only, the amounts show as text. `actions` adds buttons to
+ * the last cell.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { CheckIcon } from 'lucide-react';
-import {
-  useState,
-  type KeyboardEvent,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import type { KeyboardEvent, ReactElement, ReactNode } from 'react';
 
 import type { ModelPrice } from '../../../../shared/reports.js';
+import { AgTag } from '../../../components/ag-tag.js';
 import { Badge } from '../../../components/ui/badge.js';
-import { Button } from '../../../components/ui/button.js';
 import { Input } from '../../../components/ui/input.js';
 import {
   Table,
@@ -24,14 +19,17 @@ import {
   TableHeader,
   TableRow,
 } from '../../../components/ui/table.js';
-import { amountText, parseAmount } from './model.js';
+import { amountText, parseAmount, type AmountTexts } from './model.js';
 
 export function PriceCells({
   model,
   price,
   exact,
   canEdit,
-  onSave,
+  texts,
+  onChange,
+  onSubmit,
+  recent,
   actions,
 }: {
   readonly model: string;
@@ -40,27 +38,21 @@ export function PriceCells({
   /** Whether `price` was saved for this model itself rather than matched by a pattern. */
   readonly exact: boolean;
   readonly canEdit: boolean;
-  /** Saves the amounts; resolves when saved. */
-  readonly onSave: (amounts: {
-    readonly inputPerM: number;
-    readonly outputPerM: number;
-  }) => Promise<unknown>;
+  /** What the fields hold. */
+  readonly texts: AmountTexts;
+  readonly onChange: (texts: AmountTexts) => void;
+  /** Enter in a field: save the page. */
+  readonly onSubmit: () => void;
+  /** The "last 30 days" cell's text; the column is left out when undefined. */
+  readonly recent?: string;
   readonly actions?: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
-  const initial = {
-    input: price ? String(price.inputPerM) : '',
-    output: price ? String(price.outputPerM) : '',
-  };
-  const [input, setInput] = useState(initial.input);
-  const [output, setOutput] = useState(initial.output);
-  const [saving, setSaving] = useState(false);
   const via = price && !exact ? price.model : null;
-
   const source = !price ? (
-    <Badge variant='outline' title={t('prices.price.unpricedHint')}>
+    <AgTag tone='warning' dot title={t('prices.price.unpricedHint')}>
       {t('prices.price.unpriced')}
-    </Badge>
+    </AgTag>
   ) : via ? (
     <Badge
       variant='secondary'
@@ -71,7 +63,17 @@ export function PriceCells({
         {t('prices.price.via', { pattern: via })}
       </span>
     </Badge>
-  ) : null;
+  ) : (
+    <AgTag tone='success' dot>
+      {t('prices.price.priced')}
+    </AgTag>
+  );
+  const recentCell =
+    recent === undefined ? null : (
+      <TableCell className='hidden text-right text-muted-foreground tabular-nums md:table-cell'>
+        {recent}
+      </TableCell>
+    );
 
   if (!canEdit)
     return (
@@ -79,88 +81,67 @@ export function PriceCells({
         <TableCell className='text-right tabular-nums'>
           {price ? amountText(price.inputPerM) : '—'}
         </TableCell>
+        <TableCell className='hidden text-right tabular-nums sm:table-cell'>
+          {price ? amountText(price.cacheReadPerM) : '—'}
+        </TableCell>
         <TableCell className='text-right tabular-nums'>
           {price ? amountText(price.outputPerM) : '—'}
         </TableCell>
+        {recentCell}
         <TableCell className='text-right'>{source}</TableCell>
       </>
     );
 
-  const inputAmount = parseAmount(input);
-  const outputAmount = parseAmount(output);
-  const invalid = inputAmount === null || outputAmount === null;
-  const dirty =
-    input.trim() !== initial.input || output.trim() !== initial.output;
-  const blank = !input.trim() && !output.trim();
-  const save = async () => {
-    if (!dirty || invalid || blank || saving) return;
-    setSaving(true);
-    try {
-      await onSave({ inputPerM: inputAmount, outputPerM: outputAmount });
-    } catch {
-      // The caller reports a failure; the typed amounts stay for another try.
-    } finally {
-      setSaving(false);
-    }
-  };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault();
-      void save();
+      onSubmit();
     }
   };
   const amount = (
-    value: string,
-    parsed: number | null,
-    set: (value: string) => void,
+    field: keyof AmountTexts,
     label: string,
-  ) => (
-    <Input
-      className='ml-auto w-24 text-right tabular-nums'
-      inputMode='decimal'
-      placeholder='—'
-      aria-label={label}
-      aria-invalid={parsed === null || undefined}
-      value={value}
-      onChange={(event) => set(event.target.value)}
-      onKeyDown={onKeyDown}
-    />
-  );
+    placeholder: string,
+    unpriced: boolean,
+  ) => {
+    const value = texts[field];
+    return (
+      <Input
+        className='ml-auto h-7 w-24 text-right tabular-nums'
+        data-unpriced={(unpriced && !value.trim()) || undefined}
+        inputMode='decimal'
+        placeholder={placeholder}
+        aria-label={label}
+        aria-invalid={parseAmount(value) === null || undefined}
+        value={value}
+        onChange={(event) =>
+          onChange({ ...texts, [field]: event.target.value })
+        }
+        onKeyDown={onKeyDown}
+      />
+    );
+  };
 
   return (
     <>
       <TableCell>
+        {amount('input', t('prices.price.inputOf', { model }), '—', !price)}
+      </TableCell>
+      <TableCell className='hidden sm:table-cell'>
         {amount(
-          input,
-          inputAmount,
-          setInput,
-          t('prices.price.inputOf', { model }),
+          'cacheRead',
+          t('prices.price.cacheReadOf', { model }),
+          '—',
+          false,
         )}
       </TableCell>
       <TableCell>
-        {amount(
-          output,
-          outputAmount,
-          setOutput,
-          t('prices.price.outputOf', { model }),
-        )}
+        {amount('output', t('prices.price.outputOf', { model }), '—', !price)}
       </TableCell>
+      {recentCell}
       <TableCell>
         <div className='flex items-center justify-end gap-1'>
-          {dirty ? (
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              disabled={invalid || blank || saving}
-              aria-label={t('prices.price.save', { model })}
-              title={invalid ? t('prices.price.invalid') : undefined}
-              onClick={() => void save()}
-            >
-              <CheckIcon />
-            </Button>
-          ) : (
-            source
-          )}
+          {source}
           {actions}
         </div>
       </TableCell>
@@ -168,37 +149,46 @@ export function PriceCells({
   );
 }
 
-/** A compact price table: the model column, then the input and output prices, then the row's state and actions. */
+/** A price table: the model column, the input, cache read and output prices, optionally the last 30 days, the state. */
 export function PriceTable({
   label,
   model,
+  recent = false,
   children,
 }: {
   readonly label: string;
   /** The first column's heading. */
   readonly model: string;
+  /** Whether rows have a "last 30 days" cell. */
+  readonly recent?: boolean;
   readonly children: ReactNode;
 }): ReactElement {
   const { t } = useTranslation();
   return (
-    <div className='rounded-lg border'>
-      <Table aria-label={label}>
-        <TableHeader>
-          <TableRow className='hover:bg-transparent'>
-            <TableHead className='px-3'>{model}</TableHead>
-            <TableHead className='w-28 text-right'>
-              {t('prices.price.input')}
+    <Table aria-label={label}>
+      <TableHeader>
+        <TableRow className='hover:bg-transparent'>
+          <TableHead className='px-3'>{model}</TableHead>
+          <TableHead className='w-28 text-right'>
+            {t('prices.price.input')}
+          </TableHead>
+          <TableHead className='hidden w-28 text-right sm:table-cell'>
+            {t('prices.price.cacheRead')}
+          </TableHead>
+          <TableHead className='w-28 text-right'>
+            {t('prices.price.output')}
+          </TableHead>
+          {recent ? (
+            <TableHead className='hidden w-32 text-right md:table-cell'>
+              {t('prices.price.recent')}
             </TableHead>
-            <TableHead className='w-28 text-right'>
-              {t('prices.price.output')}
-            </TableHead>
-            <TableHead className='w-32 pr-3'>
-              <span className='sr-only'>{t('prices.price.state')}</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>{children}</TableBody>
-      </Table>
-    </div>
+          ) : null}
+          <TableHead className='w-32 pr-3 text-right'>
+            {t('prices.price.status')}
+          </TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>{children}</TableBody>
+    </Table>
   );
 }

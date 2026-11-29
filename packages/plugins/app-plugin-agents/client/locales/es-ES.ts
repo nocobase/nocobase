@@ -1805,7 +1805,14 @@ const esES: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'No se pudieron cargar los precios de los modelos.',
+    page: {
+      hint: 'Precios por millón de tokens, solo para estimar costes. Muestra los modelos activados o usados en los últimos 90 días.',
+      currency: 'Moneda',
+    },
     section: {
+      onlineHint: 'Facturado por tokens',
+      runnerHint: 'Solo las herramientas que informaron sus entornos',
+      noTools: 'Ningún entorno ha informado todavía una herramienta.',
       title: 'Precios de los modelos',
       description:
         'Por millón de tokens, entrada/salida. Los informes calculan los costes a partir de ellos.',
@@ -1815,6 +1822,13 @@ const esES: LocaleResource<typeof enUS> = {
       runner: 'Runner (herramientas de codificación)',
     },
     price: {
+      status: 'Estado',
+      cacheRead: 'Lectura de caché / 1M',
+      cacheReadOf:
+        'Precio de lectura de caché de {{model}}, por millón de tokens',
+      recent: 'Últimos 30 días',
+      tokens: '{{tokens}} tokens',
+      priced: 'Con precio',
       model: 'Modelo',
       state: 'Fuente de precios y acciones',
       input: 'Entrada / 1M',
@@ -1835,7 +1849,27 @@ const esES: LocaleResource<typeof enUS> = {
       readOnly:
         'Sólo podrá modificarlos quien maneje los precios de los modelos.',
     },
+    bar: {
+      label: 'Cambios de precio sin guardar',
+      changed_one:
+        '{{count}} precio cambiado. Al guardar se reestiman todos los costes anteriores.',
+      changed_other:
+        '{{count}} precios cambiados. Al guardar se reestiman todos los costes anteriores.',
+      changed_many:
+        '{{count}} precios cambiados. Al guardar se reestiman todos los costes anteriores.',
+      invalid: 'Corrija los importes marcados en rojo antes de guardar.',
+      undo: 'Deshacer',
+      save: 'Guardar precios',
+      saved: 'Precios guardados.',
+    },
     tool: {
+      byTokens: 'Por tokens',
+      bySubscription: 'Suscripción, sin estimar',
+      billing: 'Cómo se factura {{tool}}',
+      summary: '{{models}} · {{tokens}} tokens en 30 días',
+      models_one: '{{count}} modelo',
+      models_other: '{{count}} modelos',
+      models_many: '{{count}} modelos',
       description:
         'Cuánto cuestan las ejecuciones de {{tool}}, con el precio según el modelo que informa cada ejecución.',
       subscription: 'Suscripción (no facturada)',

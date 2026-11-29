@@ -1797,7 +1797,14 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Die Modellpreise konnten nicht geladen werden',
+    page: {
+      hint: 'Preise je Million Token, nur zur Kostenschätzung. Zeigt aktivierte und in den letzten 90 Tagen genutzte Modelle.',
+      currency: 'Währung',
+    },
     section: {
+      onlineHint: 'Abrechnung nach Token',
+      runnerHint: 'Nur von Laufzeitumgebungen gemeldete Werkzeuge',
+      noTools: 'Noch keine Laufzeitumgebung hat ein Werkzeug gemeldet.',
       title: 'Modellpreise',
       description:
         'Pro Million Token, Input/Output. Daraus ermitteln die Berichte die Kosten.',
@@ -1807,6 +1814,12 @@ const deDE: LocaleResource<typeof enUS> = {
       runner: 'Runner (Codierungstools)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Cache-Lesen / 1M',
+      cacheReadOf: 'Cache-Lesepreis von {{model}} je Million Token',
+      recent: 'Letzte 30 Tage',
+      tokens: '{{tokens}} Token',
+      priced: 'Mit Preis',
       model: 'Modell',
       state: 'Preisquelle und Aktionen',
       input: 'Eingabe / 1M',
@@ -1826,7 +1839,24 @@ const deDE: LocaleResource<typeof enUS> = {
       invalid: 'Preise sind Zahlen von 0 oder mehr.',
       readOnly: 'Nur wer Modellpreise verwaltet, darf diese ändern.',
     },
+    bar: {
+      label: 'Nicht gespeicherte Preisänderungen',
+      changed_one:
+        '{{count}} Preis geändert. Beim Speichern werden alle bisherigen Kosten neu geschätzt.',
+      changed_other:
+        '{{count}} Preise geändert. Beim Speichern werden alle bisherigen Kosten neu geschätzt.',
+      invalid: 'Korrigieren Sie vor dem Speichern die rot markierten Beträge.',
+      undo: 'Rückgängig',
+      save: 'Preise speichern',
+      saved: 'Preise gespeichert.',
+    },
     tool: {
+      byTokens: 'Nach Token',
+      bySubscription: 'Abo, keine Schätzung',
+      billing: 'Abrechnung von {{tool}}',
+      summary: '{{models}} · {{tokens}} Token in 30 Tagen',
+      models_one: '{{count}} Modell',
+      models_other: '{{count}} Modelle',
       description:
         'Welche Läufe von {{tool}} kosten, der Preis richtet sich nach dem Modell, das jeder Lauf meldet.',
       subscription: 'Abonnement (nicht in Rechnung gestellt)',
