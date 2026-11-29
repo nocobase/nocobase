@@ -55,9 +55,7 @@ export async function serveAppAssets(
     pathInsideApp,
     method,
     {
-      cacheControl: pathInsideApp.startsWith('/runtime-modules/shared/')
-        ? 'no-cache'
-        : `public, max-age=${ONE_YEAR_SECONDS}, immutable`,
+      cacheControl: `public, max-age=${ONE_YEAR_SECONDS}, immutable`,
     },
   );
   if (!fileResponse) {
@@ -68,11 +66,7 @@ export async function serveAppAssets(
 }
 
 export function isAppAssetPath(pathInsideApp: string): boolean {
-  return (
-    pathInsideApp === '/assets' ||
-    pathInsideApp.startsWith('/assets/') ||
-    /^\/runtime-modules\/shared\/[a-f0-9]+\.js$/u.test(pathInsideApp)
-  );
+  return pathInsideApp === '/assets' || pathInsideApp.startsWith('/assets/');
 }
 
 export function getPathInsideApp(

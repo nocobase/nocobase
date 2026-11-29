@@ -69,8 +69,6 @@ export interface CallerGate {
   manifestPermissions?(identity: CallerIdentity): Promise<ManifestPermissions>;
   /** Sets who may do what; returns what removes it. */
   set(gate: ActionGate): () => void;
-  /** Contribute actions owned by one resource group. The application's gate still decides other resource groups. */
-  add(group: string, gate: Pick<ActionGate, 'allowed'>): () => void;
   /** The business actions `identity` holds now: the gate's, and the plugin's universal ones. */
   allowed(identity: CallerIdentity): Promise<ReadonlySet<string>>;
   /**
@@ -82,22 +80,6 @@ export interface CallerGate {
 
 export function createCallerGate(): CallerGate {
   let current: ActionGate | undefined;
-  const contributions = new Map<string, Pick<ActionGate, 'allowed'>>();
-  async function held(identity: CallerIdentity, primary: ReadonlySet<string>) {
-    const result = new Set(primary);
-    await Promise.all(
-      Array.from(contributions, async ([group, gate]) => {
-        const prefix = group + '/';
-        for (const action of await gate.allowed(identity))
-          if (
-            action.startsWith(prefix) &&
-            action.indexOf('/', prefix.length) === -1
-          )
-            result.add(action);
-      }),
-    );
-    return result;
-  }
   const universal = (identity: CallerIdentity, held: Set<string>) => {
     held.add(AGENTS_VIEW_ACTION);
     if (identity.kind === 'run') held.add(RUN_SELF_ACTION);
@@ -126,22 +108,10 @@ export function createCallerGate(): CallerGate {
         ? await gate.manifestPermissions(identity)
         : { actions: gate ? await gate.allowed(identity) : new Set<string>() };
       return {
-        actions: allowedOf(
-          identity,
-          await held(identity, snapshot.actions),
-          gate,
-        ),
+        actions: allowedOf(identity, snapshot.actions, gate),
         ...(snapshot.settings === undefined
           ? {}
           : { settings: identity.kind === 'run' ? [] : snapshot.settings }),
-      };
-    },
-    add(group, gate) {
-      if (!group || group.includes('/') || contributions.has(group))
-        throw new Error('Invalid or duplicate agent action group: ' + group);
-      contributions.set(group, gate);
-      return () => {
-        if (contributions.get(group) === gate) contributions.delete(group);
       };
     },
     set(gate) {
@@ -152,19 +122,20 @@ export function createCallerGate(): CallerGate {
     },
     async allowed(identity) {
       const gate = current;
-      return allowedOf(
-        identity,
-        await held(identity, gate ? await gate.allowed(identity) : new Set()),
-        gate,
-      );
+      let held = new Set(gate ? await gate.allowed(identity) : []);
+      if (isConsultation(identity))
+        held = new Set(
+          [...held].filter(
+            (action) =>
+              isReadingAction(action) || gate?.consultable?.(action) === true,
+          ),
+        );
+      return universal(identity, held);
     },
     async reach(identity) {
       return universal(
         identity,
-        await held(
-          identity,
-          current ? await current.allowed(identity) : new Set(),
-        ),
+        new Set(current ? await current.allowed(identity) : []),
       );
     },
   };
