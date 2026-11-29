@@ -475,3 +475,13 @@ For system and personal settings, exclude individual pages or modules. Excluding
 A plugin can offer an option that turns off its own pages, such as `agents({ chatRoutes: false })`, by passing `{ disabled: true }` to `defineAppRoutes()`, `defineSystemSettingsRoutes()` or `definePersonalSettingsRoutes()`. Disabled routes behave exactly like excluded ones: their paths stay free, and component overrides and header actions that target their IDs are dropped instead of failing. Prefer the plugin's option when it has one; use `excludedRouteIds` for any other page or for finer control. Both may name the same route.
 
 Use `useHasRoute(routeId)` before rendering a link to another contributed page. It reports whether the page is registered after exclusions. The route still applies its normal access check. In development, an exclusion whose package is present but whose route is missing produces one warning per ID.
+
+## Shared runtime modules
+
+A registered client plugin can return `contributeRuntimeModules({ '<public import>': '<package export>' })` from its Vite entry. Import the contribution helper from `@nocobase/app-client/vite/runtime-modules`. The host resolves the package export from the application. A duplicate public import fails the build.
+
+The production build writes the adapter URL, named exports and declaration path for each import to `runtime-modules/manifest.json`. A TypeScript project checking module source against the host can extend the emitted `runtime-modules/types/tsconfig.json` and use the host's installed dependencies. The generated paths map application components and contributed aliases to declarations. Package imports such as React use the host's normal package resolution.
+
+The manifest’s `styles` entry points to a portable snapshot of the application stylesheet and its CSS imports. Runtime compilers reference this entry to inherit theme tokens, utilities and variants. The snapshot excludes host content scanning. Applications with JavaScript Tailwind plugins or theme configuration can supply a CSS-first reference entry through `runtimeModulesPlugin({ styles })`.
+
+In development Vite serves the same adapters and manifest below the application base path. It writes the SDK for the development server to `node_modules/.cache/nocobase-runtime-ui` in the application. Pass this directory as the server compiler’s `clientDir` when using Vite. Production uses the built client directory.

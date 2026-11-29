@@ -42,6 +42,18 @@ export function registerSpaRoutes(
       basePath,
     }),
   );
+  // Shared adapters have stable names, so a new deployment must revalidate them.
+  router.all(
+    joinBasePath(basePath, '/runtime-modules/shared/:file'),
+    (context) =>
+      /^[a-f0-9]+\.js$/u.test(context.req.param('file') ?? '')
+        ? serveSpaAsset(context.req.raw, {
+            rootDir,
+            basePath,
+            cacheControl: 'no-cache',
+          })
+        : context.notFound(),
+  );
   router.get(basePath || '/', () =>
     serveSpaIndex(options.indexPath, {
       clientConfig: options.clientConfig,
