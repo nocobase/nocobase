@@ -10,6 +10,7 @@ import {
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { performance } from 'node:perf_hooks';
 import { setTimeout } from 'node:timers/promises';
 import { serialize } from 'node:v8';
 import { isMainThread } from 'node:worker_threads';
@@ -130,6 +131,7 @@ export async function sharedSqliteTemplate(
   const ready = path.join(directory, key);
   const lock = ready + '.lock';
   const pending = path.join(lock, 'databases');
+  const fallback = path.join(lock, 'fallback');
   const readReady = async (): Promise<readonly string[] | undefined> => {
     const value = await readFile(ready, 'utf8').catch((error: unknown) => {
       if (missing(error)) return undefined;
@@ -149,7 +151,8 @@ export async function sharedSqliteTemplate(
   const published = await readReady();
   if (published) return published;
   await mkdir(directory, { recursive: true, mode: 0o700 });
-  const deadline = performance.now() + 30_000;
+  // Leave time for the caller to migrate a private database within its test hook.
+  const deadline = performance.now() + 8_000;
   do {
     const names = await readReady();
     if (names) return names;
@@ -157,6 +160,14 @@ export async function sharedSqliteTemplate(
       await mkdir(lock, { mode: 0o700 });
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      const abandoned = await stat(fallback).then(
+        () => true,
+        (error: unknown) => {
+          if (missing(error)) return false;
+          throw error;
+        },
+      );
+      if (abandoned) return readReady();
       await setTimeout(25);
       continue;
     }
@@ -172,6 +183,10 @@ export async function sharedSqliteTemplate(
       await rm(lock, { recursive: true, force: true });
     }
   } while (performance.now() < deadline);
-  // A worker may have been terminated with the lock held. The caller can migrate its own database.
-  return undefined;
+  // A terminated worker can leave its lock behind. Let other callers fall back immediately.
+  // A slow builder can still publish, and removing its lock also removes this marker.
+  await writeFile(fallback, '').catch((error: unknown) => {
+    if (!missing(error)) throw error;
+  });
+  return readReady();
 }

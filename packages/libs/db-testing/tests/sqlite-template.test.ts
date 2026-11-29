@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { once } from 'node:events';
 import {
   mkdir,
   mkdtemp,
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
+import { Worker } from 'node:worker_threads';
 import { InMemoryCollectionMetadataStore } from '@nocobase/db';
 import type {
   TestDatabaseEnvironment,
@@ -25,6 +27,7 @@ import {
   loadTestDatabaseProvisioner,
 } from '../src/index.js';
 import { migrations } from './fixtures/sources.js';
+import { sqliteTemplateKey } from '../src/template-cache.js';
 
 const exec = promisify(execFile);
 
@@ -121,6 +124,54 @@ describe('SQLite template cache', () => {
     } finally {
       await first.destroy();
     }
+  });
+
+  it('falls back before the hook timeout after a lock holder is terminated', async () => {
+    const source = await makeMigration(directory, 'initialRows');
+    const options = { env, migrations: [source], template: true };
+    // Initialize the run's cache with a different template so the worker can use the same owner.
+    const anchor = await createTestDatabase({ env, template: true });
+    await anchor.destroy();
+    const [owner] = await readdir(path.join(directory, '.templates'));
+    const cache = {
+      env,
+      owner,
+      key: await sqliteTemplateKey(['main'], [source], []),
+      module: new URL('../src/template-cache.ts', import.meta.url).href,
+    };
+    const worker = new Worker(
+      `
+        const { parentPort, workerData } = require('node:worker_threads');
+        import(workerData.module).then(({ sharedSqliteTemplate }) =>
+          sharedSqliteTemplate(workerData.env, workerData.owner, workerData.key, () => {
+            parentPort.postMessage('building');
+            return new Promise((resolve) => parentPort.once('message', resolve));
+          }),
+        ).catch((error) => { throw error; });
+      `,
+      { eval: true, workerData: cache, execArgv: [] },
+    );
+    try {
+      await expect(once(worker, 'message')).resolves.toEqual(['building']);
+    } finally {
+      await worker.terminate();
+    }
+
+    const started = performance.now();
+    for (let index = 0; index < 2; index += 1) {
+      const database = await createTestDatabase(options);
+      try {
+        await expect(
+          inspectCollection(database.connection, 'initialRows'),
+        ).resolves.toBeDefined();
+      } finally {
+        await database.destroy();
+      }
+    }
+    expect(performance.now() - started).toBeLessThan(15_000);
+    expect(await readFile(path.join(directory, 'builds'), 'utf8')).toBe(
+      'build\nbuild\n',
+    );
   });
 
   it('clears a failed build and retries the same template', async () => {
