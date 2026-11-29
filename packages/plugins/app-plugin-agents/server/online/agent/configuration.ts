@@ -1,3 +1,4 @@
+import { isOnlineAgentId } from '../../../shared/online-agents.js';
 import { isDeepStrictEqual } from 'node:util';
 import { WEB_SEARCH_TOOL } from '../../../shared/web-search.js';
 import { registerSandboxTools } from '../sandbox/tools.js';
@@ -168,11 +169,17 @@ export class OnlineAgentConfigurator {
       .config;
   }
 
+  /**
+   * `agent` is an online agent's saved settings, trusted like code scopes and applied after them, before the caller's
+   * options: its instructions follow the application's prompt, its skills join the scopes', its model and thinking
+   * level are the conversation's defaults, and web search stays off when it may not search.
+   */
   async resolveSelection(
     context: OnlineAgentContext,
     options: OnlineAgentOptions,
     previous?: OnlineAgentConfig,
     http: boolean = false,
+    agent?: OnlineAgentScope,
   ): Promise<{ config: OnlineAgentConfig; hasModel: boolean }> {
     let hasModel = previous?.model !== undefined;
     let hasTools = previous !== undefined;
@@ -229,6 +236,7 @@ export class OnlineAgentConfigurator {
         ...found.map((value) => ({ value, selected: true, revisited })),
       );
     }
+    if (agent) layers.push({ value: agent, selected: false });
     layers.push({ value: options, selected: false });
     const enteringPrompt = result.systemPrompt;
     for (const { value: layer, selected, revisited } of layers) {
@@ -262,7 +270,12 @@ export class OnlineAgentConfigurator {
         result.tool = [...scope.tool];
         hasTools = true;
       }
-      if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
+      if (scope.skill !== undefined)
+        result.skill = [
+          ...new Set(
+            layer === agent ? [...result.skill, ...scope.skill] : scope.skill,
+          ),
+        ];
       if (scope.model !== undefined) {
         result.model = [...scope.model];
         hasModel = true;
@@ -361,7 +374,9 @@ export class OnlineAgentConfigurator {
         });
     }
     if (options.scope !== undefined) result.scope = [...options.scope];
-    if (!hasTools && (!result.agentId || result.agentId === 'online'))
+    // An agent that may not search keeps it off whatever the conversation asks.
+    if (agent?.webSearch === false) result.webSearch = false;
+    if (!hasTools && (!result.agentId || isOnlineAgentId(result.agentId)))
       result.tool = ['bash', 'skill'];
     if (
       result.skill.length &&
@@ -370,13 +385,17 @@ export class OnlineAgentConfigurator {
       throw invalid('Selected skills require both bash and skill tools.');
     if (
       result.agentId &&
-      result.agentId !== 'online' &&
+      !isOnlineAgentId(result.agentId) &&
       (result.skill.length ||
         result.tool.includes('bash') ||
         result.tool.includes('skill'))
     )
       throw invalid('Sandbox tools are only supported by the native backend.');
-    if (result.webSearch && result.agentId && result.agentId !== 'online')
+    if (
+      result.webSearch &&
+      result.agentId &&
+      !isOnlineAgentId(result.agentId)
+    )
       throw invalid('Web search is only supported by the native backend.');
     result.toolVersions = Object.fromEntries(
       effectiveTools(result).map((name) => {

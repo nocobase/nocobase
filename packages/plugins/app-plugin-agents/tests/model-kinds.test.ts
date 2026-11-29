@@ -59,7 +59,7 @@ describe('model kinds', () => {
         prompt: 'Hello.',
         source: 'knowledge',
       }),
-    ).toEqual({ text: 'Chat unchanged.' });
+    ).toMatchObject({ text: 'Chat unchanged.' });
     const values = Array.from({ length: 13 }, (_, i) => 'x'.repeat(i + 1));
     const result = await gateway.embed({
       model: { modelService: saved.name, model: 'mock-embed' },
@@ -191,7 +191,7 @@ describe('model kinds', () => {
         prompt: 'Situate this.',
         source: 'knowledge',
       }),
-    ).toEqual({ text: 'A sentence.' });
+    ).toMatchObject({ text: 'A sentence.' });
 
     await harness.services.prices.replace({
       prices: [

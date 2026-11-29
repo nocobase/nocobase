@@ -1,4 +1,8 @@
 import type { DatabaseConnection } from '@nocobase/db';
+import {
+  BUILTIN_ONLINE_AGENT_ID,
+  isOnlineAgentId,
+} from '../../../../shared/online-agents.js';
 import type { Tx, TxRunner } from '../../../kernel/tx.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import { asJson, jsonObject } from '../../../kernel/values.js';
@@ -196,6 +200,12 @@ export function createSessionManager(deps: {
             id,
             userId,
             mode: 'online',
+            // The built-in assistant keeps the `0` of the one online agent before agents had records.
+            ...(config.agentId &&
+            config.agentId !== BUILTIN_ONLINE_AGENT_ID &&
+            isOnlineAgentId(config.agentId)
+              ? { agentId: config.agentId }
+              : {}),
             modelService: model.modelService,
             model: model.model,
             fallbackFromAgentId: null,

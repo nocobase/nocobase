@@ -234,6 +234,7 @@ export class NativeOnlineAgent {
           executionId,
           context: entryContext,
           skill: config.skill ?? [],
+          ...(config.appData ? { appData: config.appData } : {}),
         },
         this.deps.sandboxProvider,
       );
@@ -286,6 +287,13 @@ export class NativeOnlineAgent {
             (!text.trim() && !input?.attachmentIds?.[0]?.length)
           )
             throw invalid('A valid user input is required.');
+          if (
+            config.attachments === false &&
+            input?.attachmentIds?.some((ids) => ids.length > 0)
+          )
+            throw invalid('This agent does not read attached files.', {
+              reason: 'ATTACHMENTS_OFF',
+            });
         }
         messageId = this.deps.ids.next();
         if (request.kind === 'append')

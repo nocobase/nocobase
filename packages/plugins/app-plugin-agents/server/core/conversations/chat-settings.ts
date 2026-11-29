@@ -21,7 +21,8 @@ import type { TxRunner } from '../../kernel/tx.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { AgentService } from '../agents/index.js';
 import { PREFERRED_EFFORTS } from '../../../shared/agents.js';
-import { findAgent, lockAgentRow } from '../agents/index.js';
+import { findAgent, isRemoved, lockAgentRow } from '../agents/index.js';
+import { isOnlineAgentId } from '../../../shared/online-agents.js';
 import { preferencesRepo, settingsRepo } from './conversation.store.js';
 
 const CHAT_SETTINGS_KEY = 'chat';
@@ -111,7 +112,10 @@ export function createChatSettingsService(deps: {
   async function validateOnlineDefault(
     patch: ChatSettingsPatch,
   ): Promise<void> {
-    if (patch.defaultAgentId === 'online' && !(await deps.nativeAvailable()))
+    if (
+      isOnlineAgentId(patch.defaultAgentId) &&
+      !(await deps.nativeAvailable())
+    )
       throw invalid('No enabled chat model is configured.', {
         field: 'defaultAgentId',
       });
@@ -137,7 +141,11 @@ export function createChatSettingsService(deps: {
           // before reading the other's state, so the later one sees what the earlier one saved.
           await lockAgentRow(conn, next.defaultAgentId);
           const agent = await findAgent(conn, next.defaultAgentId);
-          if (!agent || agent.status !== 'enabled')
+          if (
+            !agent ||
+            agent.status !== 'enabled' ||
+            (await isRemoved(conn, agent.id))
+          )
             throw invalid('defaultAgentId names no enabled agent.', {
               field: 'defaultAgentId',
             });
@@ -183,7 +191,7 @@ export function createChatSettingsService(deps: {
           next.defaultAgentId !== 'online'
         ) {
           const agent = await findAgent(conn, next.defaultAgentId);
-          if (!agent)
+          if (!agent || (await isRemoved(conn, agent.id)))
             throw invalid('defaultAgentId names no agent.', {
               field: 'defaultAgentId',
             });

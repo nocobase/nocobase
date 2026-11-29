@@ -1,3 +1,4 @@
+import { isOnlineAgentId } from '../../../../shared/online-agents.js';
 import { createHash } from 'node:crypto';
 import type {
   BackgroundOnlineAgent,
@@ -85,7 +86,7 @@ function credentials(context: OnlineAgentContext): void {
 function supported(config: OnlineAgentConfig, selectedModel?: ModelRef): void {
   if (
     !config.agentId ||
-    config.agentId === 'online' ||
+    isOnlineAgentId(config.agentId) ||
     config.model?.length ||
     config.tool.length ||
     (config.skill?.length ?? 0) > 0 ||

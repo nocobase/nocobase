@@ -17,6 +17,14 @@ import {
   type RunnerModelEntry,
 } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
+import { isReasoningLevel } from '../../../shared/models.js';
+import {
+  BUILTIN_ONLINE_AGENT_SETTINGS,
+  MAX_ONLINE_OPENERS,
+  ONLINE_APP_DATA_MODES,
+  type OnlineAgentSettings,
+  type OnlineAppDataMode,
+} from '../../../shared/online-agents.js';
 import { jsonObject, stringArray } from '../../kernel/values.js';
 
 const AGENTS = 'agAgents';
@@ -43,6 +51,8 @@ export interface AgentRecord {
   readonly maxAttempts: number;
   readonly toolPolicy: Readonly<Record<string, unknown>> | null;
   readonly chatRoles: unknown;
+  /** An online agent's settings (`OnlineAgentSettings`); null for every other agent. */
+  readonly onlineSettings?: Readonly<Record<string, unknown>> | null;
   readonly lastClaimAt: string | null;
   readonly lastReportedAt: string | null;
   readonly archivedAt: string | null;
@@ -134,10 +144,50 @@ function chatRolesOf(value: unknown): readonly string[] | null {
   );
 }
 
+/** An online agent's stored settings, each missing or unreadable one read as the built-in assistant's. */
+export function onlineSettingsOf(value: unknown): OnlineAgentSettings {
+  let raw: unknown = value;
+  if (typeof raw === 'string') {
+    try {
+      raw = JSON.parse(raw) as unknown;
+    } catch {
+      raw = null;
+    }
+  }
+  const object = jsonObject(raw);
+  const base = BUILTIN_ONLINE_AGENT_SETTINGS;
+  const flag = (key: string, fallback: boolean): boolean =>
+    typeof object[key] === 'boolean' ? object[key] : fallback;
+  const modelService = text(object.modelService);
+  const model = text(object.model);
+  return {
+    builtin: flag('builtin', false),
+    modelService: modelService && model ? modelService : null,
+    model: modelService && model ? model : null,
+    allowModelSwitch: flag('allowModelSwitch', base.allowModelSwitch),
+    thinking: isReasoningLevel(object.thinking) ? object.thinking : null,
+    webSearch: flag('webSearch', base.webSearch),
+    attachments: flag('attachments', base.attachments),
+    appData: (ONLINE_APP_DATA_MODES as readonly unknown[]).includes(
+      object.appData,
+    )
+      ? (object.appData as OnlineAppDataMode)
+      : base.appData,
+    skills: [...new Set(stringArray(object.skills))],
+    openers: stringArray(object.openers)
+      .filter((opener) => opener.trim() !== '')
+      .slice(0, MAX_ONLINE_OPENERS),
+  };
+}
+
+function sourceOf(value: string | null): AgentSource {
+  return value === 'system' || value === 'online' ? value : 'runner';
+}
+
 export function toAgent(record: AgentRecord): Agent {
   const toolPolicy =
     record.toolPolicy === null ? null : jsonObject(record.toolPolicy);
-  const source: AgentSource = record.source === 'system' ? 'system' : 'runner';
+  const source = sourceOf(record.source);
   const isRunner = record.source === 'runner';
   const status: AgentStatus =
     !isRunner && (record.deletedAt || record.archivedAt)
@@ -163,6 +213,9 @@ export function toAgent(record: AgentRecord): Agent {
     maxAttempts: Number(record.maxAttempts),
     toolPolicy,
     chatRoles: chatRolesOf(record.chatRoles),
+    ...(source === 'online'
+      ? { online: onlineSettingsOf(record.onlineSettings) }
+      : {}),
     lastReportedAt: record.lastReportedAt,
     revision: Number(record.revision),
     createdAt: record.createdAt,
@@ -215,7 +268,7 @@ export async function agentNamesOf(
   return new Map(records.map((record) => [record.id, record.name]));
 }
 
-/** Every agent's name (or, with `ids`, those agents'), removed ones included, by name. */
+/** Every runner and application agent's name (or, with `ids`, those agents'), removed ones included, by name. */
 export async function agentDirectory(
   conn: DatabaseConnection,
   ids?: readonly string[],
@@ -223,9 +276,10 @@ export async function agentDirectory(
   const unique = ids ? [...new Set(ids)] : undefined;
   if (unique?.length === 0) return [];
   const records = await agentsRepo(conn).findMany({
-    ...(unique
-      ? { filter: (f) => f.or(unique.map((id) => f.string('id').eq(id))) }
-      : {}),
+    // Without ids, the agents runs name: online agents run none.
+    filter: unique
+      ? (f) => f.or(unique.map((id) => f.string('id').eq(id)))
+      : (f) => f.string('source').ne('online'),
     sort: (sort) => [sort.field('name').asc(), sort.field('id').asc()],
   });
   return records.map((record) => ({
@@ -235,11 +289,17 @@ export async function agentDirectory(
   }));
 }
 
-/** The agents not removed, by name. */
-export async function listAgents(conn: DatabaseConnection): Promise<Agent[]> {
+/** The agents, removed runner agents included; online agents only when asked for, the work of runners never naming them. */
+export async function listAgents(
+  conn: DatabaseConnection,
+  options: { readonly includeOnline?: boolean } = {},
+): Promise<Agent[]> {
   const records = await agentsRepo(conn).findMany({
     filter: (f) =>
-      f.or([f.date('deletedAt').empty(), f.string('source').eq('runner')]),
+      f.and([
+        f.or([f.date('deletedAt').empty(), f.string('source').eq('runner')]),
+        ...(options.includeOnline ? [] : [f.string('source').ne('online')]),
+      ]),
     sort: (sort) => [sort.field('name').asc(), sort.field('id').asc()],
   });
   return records.map(toAgent);
@@ -249,8 +309,16 @@ export async function insertAgent(
   conn: DatabaseConnection,
   values: Omit<
     AgentRecord,
-    'lastClaimAt' | 'archivedAt' | 'deletedAt' | 'revision' | 'chatRoles'
-  >,
+    | 'lastClaimAt'
+    | 'archivedAt'
+    | 'deletedAt'
+    | 'revision'
+    | 'chatRoles'
+    | 'onlineSettings'
+  > & {
+    readonly chatRoles?: readonly string[] | null;
+    readonly onlineSettings?: Readonly<Record<string, unknown>> | null;
+  },
 ): Promise<void> {
   await agentsRepo(conn).createOne({
     values: {

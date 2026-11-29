@@ -12,6 +12,7 @@ import {
   type AgentView,
   type AvailableAgent,
 } from '../../../shared/agents.js';
+import type { ModelCatalog, ModelRef } from '../../../shared/models.js';
 import type { AgentService } from './agent.service.js';
 import type { AgentAvailability, Availability } from '../runs/availability.js';
 
@@ -41,6 +42,30 @@ export function unusableReason(
     : 'noRunner';
 }
 
+/** The model an online agent answers with now, or null when no enabled service offers it (`modelUnavailable`). */
+export type OnlineModelResolver = (agent: Agent) => ModelRef | null;
+
+/** Resolves online agents' models against the enabled services' chat models and the default chat model, read once. */
+export async function onlineModelResolver(models: {
+  catalog(): Promise<ModelCatalog>;
+}): Promise<OnlineModelResolver> {
+  const catalog = await models.catalog();
+  const offered = new Set(
+    catalog.services.flatMap((service) =>
+      service.models.map((model) => `${service.name}\u0000${model.value}`),
+    ),
+  );
+  return (agent) => {
+    const settings = agent.online;
+    if (!settings) return null;
+    if (!settings.modelService || !settings.model)
+      return catalog.defaultModel ?? null;
+    return offered.has(`${settings.modelService}\u0000${settings.model}`)
+      ? { modelService: settings.modelService, model: settings.model }
+      : null;
+  };
+}
+
 /** Each agent as the Agent page shows it to `userId`. */
 export async function agentViews(
   conn: DatabaseConnection,
@@ -51,6 +76,8 @@ export async function agentViews(
     readonly canEdit: boolean;
     readonly suggestion: AgentService['suggestion'];
     readonly now: Date;
+    /** How online agents' models resolve; without it they read as unusable. */
+    readonly onlineModel?: OnlineModelResolver;
   },
 ): Promise<AgentView[]> {
   const availability = await options.availability(conn, agents, options.userId);
@@ -65,13 +92,22 @@ export async function agentViews(
       runners: load?.runners ?? { team: 0, personal: 0, mine: 0, names: [] },
       quota: load?.quota ?? [],
       personalOnly: load?.personalOnly ?? false,
-      unusable: unusableReason(agent, load, options.now),
+      unusable:
+        agent.source === 'online'
+          ? agent.status === 'disabled'
+            ? 'disabled'
+            : options.onlineModel?.(agent)
+              ? null
+              : 'modelUnavailable'
+          : unusableReason(agent, load, options.now),
       busy: load?.busy ?? 0,
       suggestion:
         agent.tool && agent.model
           ? options.suggestion(agent.tool, agent.model)
           : null,
-      canEdit: options.canEdit && agent.source === 'runner',
+      canEdit:
+        options.canEdit &&
+        (agent.source === 'runner' || agent.source === 'online'),
     };
   });
 }

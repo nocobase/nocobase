@@ -13,6 +13,10 @@ import type {
   AppUIData,
 } from '../../../shared/online-agent.js';
 import type { RedisOptions } from 'ioredis';
+import type {
+  OnlineAgentSettings,
+  OnlineAppDataMode,
+} from '../../../shared/online-agents.js';
 
 export type OnlineAgentContext = Readonly<{
   user: { id: string };
@@ -74,6 +78,25 @@ export type OnlineAgentConfig = {
    */
   thinking?: ReasoningLevel;
   webSearch?: boolean;
+  /**
+   * How the agent reaches the application's data through its sandbox's command line (`shared/online-agents.ts`);
+   * reading and changing when absent, as before agents had settings.
+   */
+  appData?: OnlineAppDataMode;
+  /** False when the agent does not read attached files; absent or true reads them. */
+  attachments?: boolean;
+};
+/**
+ * An online agent's saved settings as a conversation with it starts with them (`OnlineAgentService`'s `profile`):
+ * whether it may be chatted with, its instructions, and its model and what it may use.
+ */
+export type OnlineAgentProfile = {
+  readonly id: string;
+  readonly enabled: boolean;
+  readonly instructions: string | null;
+  readonly settings: OnlineAgentSettings;
+  /** The chat models of its model service, its own first: what a conversation may switch to when allowed. */
+  readonly serviceModels: readonly string[];
 };
 export type OnlineAgentToolDefinition<
   I,

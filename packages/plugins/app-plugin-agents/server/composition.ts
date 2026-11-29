@@ -59,6 +59,7 @@ import {
   type AgentsSecrets,
 } from './kernel/secrets.js';
 import { createEventBus, type AgentsEventBus } from './kernel/events.js';
+import { invalid } from './kernel/errors.js';
 import { createIdSource } from './kernel/ids.js';
 import { createPeople, type People } from './kernel/people.js';
 import { createSecretMemory } from './kernel/redaction.js';
@@ -81,7 +82,11 @@ import {
   availableAgents,
   createAgentActionCatalog,
   createAgentService,
+  createOnlineAgents,
+  onlineModelResolver,
+  type OnlineAgents,
   listAgents,
+  isRemoved as agentIsRemoved,
   type AgentActionCatalog,
   type AgentService,
 } from './core/agents/index.js';
@@ -231,8 +236,14 @@ export interface Agents {
   readonly views: (
     conn: DatabaseConnection,
     userId: string,
-    options: { readonly canEdit: boolean },
+    options: {
+      readonly canEdit: boolean;
+      /** Online agents too (`include=online`); without it the list is the agents on runners only. */
+      readonly includeOnline?: boolean;
+    },
   ) => Promise<AgentView[]>;
+  /** Agents reached over a model API: created, changed, removed and restored by who manages agents. */
+  readonly onlineAgents: OnlineAgents;
   /**
    * Whether a runner would actually take an agent's work done as a person, by the claim's rules: trust, features and
    * whether it may receive the work's variables. For deciding before a run exists; call it outside a transaction.
@@ -434,6 +445,35 @@ export function createAgents(deps: AgentsDeps): Agents {
           unit,
         );
       },
+    },
+  });
+  const onlineAgents = createOnlineAgents({
+    tx,
+    ids,
+    clock,
+    check: async (settings) => {
+      if (settings.modelService && settings.model) {
+        const service = (await modelServices.list()).find(
+          (item) => item.name === settings.modelService,
+        );
+        if (!service)
+          throw invalid(`There is no model service ${settings.modelService}.`, {
+            field: 'modelService',
+          });
+        if (
+          !service.models.some(
+            (model) => model.value === settings.model && model.kind === 'chat',
+          )
+        )
+          throw invalid(
+            `${service.title} offers no chat model ${settings.model}.`,
+            { field: 'model' },
+          );
+      }
+      for (const skill of settings.skills)
+        await skills.get(skill).catch(() => {
+          throw invalid(`There is no skill ${skill}.`, { field: 'skills' });
+        });
     },
   });
   const eligibility = createClaimEligibility({
@@ -638,6 +678,25 @@ export function createAgents(deps: AgentsDeps): Agents {
     model: (ref, sessionId) => fileInputs.model(ref, sessionId),
     defaultModel: async () =>
       (await modelServices.catalog()).defaultModel ?? null,
+    profile: async (agentId) => {
+      const agent = await agents.find(tx.read(), agentId);
+      if (!agent || agent.source !== 'online' || !agent.online) return null;
+      if (await agentIsRemoved(tx.read(), agentId)) return null;
+      const service = agent.online.modelService
+        ? (await modelServices.catalog()).services.find(
+            (item) => item.name === agent.online?.modelService,
+          )
+        : undefined;
+      return {
+        id: agent.id,
+        enabled: agent.status === 'enabled',
+        instructions: agent.instructions,
+        settings: agent.online,
+        serviceModels: (service?.models ?? []).map(
+          (model) => `${service?.name ?? ''}/${model.value}`,
+        ),
+      };
+    },
     onError: (error) =>
       onError('OnlineAgent execution or finalization failed.', error),
   });
@@ -702,13 +761,22 @@ export function createAgents(deps: AgentsDeps): Agents {
     views: async (conn, userId, options) =>
       agentViews(
         conn,
-        (await listAgents(conn)).filter((agent) => agent.source === 'runner'),
+        (
+          await listAgents(conn, { includeOnline: options.includeOnline })
+        ).filter(
+          (agent) =>
+            agent.source === 'runner' ||
+            (options.includeOnline === true && agent.source === 'online'),
+        ),
         {
           availability,
           userId,
           canEdit: options.canEdit,
           now: clock.now(),
           suggestion: agents.suggestion,
+          onlineModel: options.includeOnline
+            ? await onlineModelResolver(modelServices)
+            : undefined,
         },
       ),
     eligibility,
@@ -774,6 +842,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     chatAttachments: chatAttachments.service,
     chat,
     onlineAgent,
+    onlineAgents,
     models: {
       enabled: modelServicesEnabled,
       services: modelServices,

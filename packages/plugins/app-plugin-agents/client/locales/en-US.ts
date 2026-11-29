@@ -119,6 +119,10 @@ const pages = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    builtin: {
+      name: 'Assistant',
+      description: 'Answers questions and finds and organizes the data in the application.',
+    },
     unavailableNow: 'Unavailable now',
     title: 'Agents',
     description:

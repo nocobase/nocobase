@@ -11,6 +11,7 @@ export {
 export {
   findAgent,
   findAgents,
+  isRemoved,
   listAgents,
   lockAgentForClaim,
   lockAgentRow,
@@ -20,6 +21,15 @@ export {
   type AgentActionCatalog,
 } from './actions.js';
 export {
+  createOnlineAgents,
+  mergeOnlineSettings,
+  OnlineAgentCreateSchema,
+  OnlineAgentSettingsInputSchema,
+  type OnlineAgents,
+} from './online-agents.js';
+export {
+  onlineModelResolver,
+  type OnlineModelResolver,
   agentViews,
   availableAgents,
   isReported,

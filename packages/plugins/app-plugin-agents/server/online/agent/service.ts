@@ -1,3 +1,4 @@
+import { isOnlineAgentId } from '../../../shared/online-agents.js';
 import type { ModelUsageRecorder } from '../../core/reports/model-usage.js';
 import {
   registerWebSearchTool,
@@ -19,7 +20,9 @@ import type {
   OnlineAgentInitialConfiguration,
   OnlineAgentContext,
   OnlineAgentOptions,
+  OnlineAgentProfile,
   OnlineAgentRealtimeOptions,
+  OnlineAgentScope,
 } from './types.js';
 import { NativeOnlineAgentBackend } from './native/backend.js';
 import { OnlineAgentUIStreams } from './transport/streams.js';
@@ -49,6 +52,8 @@ export class OnlineAgentService {
       modelUsage?: ModelUsageRecorder;
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       defaultModel(): Promise<ModelRef | null>;
+      /** An online agent's saved settings, or null when it does not exist (or was removed). */
+      profile?(agentId: string): Promise<OnlineAgentProfile | null>;
       uiStreams?: OnlineAgentUIStreams;
       onError(error: unknown): void;
     },
@@ -148,7 +153,7 @@ export class OnlineAgentService {
     const initial = await this.initial(context, options, boundary);
     if (
       options.effort !== undefined &&
-      (!initial.config.agentId || initial.config.agentId === 'online')
+      (!initial.config.agentId || isOnlineAgentId(initial.config.agentId))
     )
       throw invalid(
         'Online agents do not support conversation reasoning effort.',
@@ -196,6 +201,7 @@ export class OnlineAgentService {
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentInitialConfiguration> {
     const defaults = await this.deps.sessions.defaults(context.user.id);
+    const profile = await this.profile(options.agentId);
     // Backend selection precedes Native model lookup and validation.
     const resolved = await this.configurator.resolveSelection(
       context,
@@ -205,9 +211,31 @@ export class OnlineAgentService {
       },
       undefined,
       boundary === 'http',
+      profile ? agentLayer(profile) : undefined,
     );
     this.trusted(context);
+    if (profile) {
+      // What the agent may use travels with the conversation, as its model and tools do.
+      resolved.config.appData = profile.settings.appData;
+      if (!profile.settings.attachments) resolved.config.attachments = false;
+    }
     return { ...resolved, defaultModel: defaults.model };
+  }
+
+  /** The online agent `agentId` names, refused when it is gone or disabled; null for any other agent. */
+  private async profile(
+    agentId: string | undefined,
+  ): Promise<OnlineAgentProfile | null> {
+    if (!agentId || !isOnlineAgentId(agentId) || !this.deps.profile)
+      return null;
+    const profile = await this.deps.profile(agentId);
+    if (!profile)
+      throw invalid('This agent no longer exists.', {
+        reason: 'AGENT_NOT_FOUND',
+      });
+    if (!profile.enabled)
+      throw invalid('This agent is disabled.', { reason: 'AGENT_DISABLED' });
+    return profile;
   }
 
   private nativeBackend(): OnlineAgentBackend {
@@ -219,7 +247,7 @@ export class OnlineAgentService {
   private selectedBackend(
     initial: OnlineAgentInitialConfiguration,
   ): OnlineAgentBackend {
-    if (!initial.config.agentId || initial.config.agentId === 'online')
+    if (!initial.config.agentId || isOnlineAgentId(initial.config.agentId))
       return this.nativeBackend();
     if (!this.deps.runner) throw invalid('Runner execution is unavailable.');
     return this.deps.runner;
@@ -249,4 +277,36 @@ export class OnlineAgentService {
       );
     if (this.stopping) throw conflict('OnlineAgent is stopping.');
   }
+}
+
+/** An online agent's saved settings as the configuration layer its conversations start from. */
+function agentLayer(profile: OnlineAgentProfile): OnlineAgentScope {
+  const { settings } = profile;
+  const own =
+    settings.modelService && settings.model
+      ? `${settings.modelService}/${settings.model}`
+      : null;
+  const instructions = profile.instructions?.trim();
+  return {
+    agentId: profile.id,
+    ...(instructions
+      ? {
+          systemPromptTemplate: {
+            template: ({ systemPrompt }) =>
+              [systemPrompt, instructions].filter(Boolean).join('\n\n'),
+          },
+        }
+      : {}),
+    ...(settings.skills.length ? { skill: [...settings.skills] } : {}),
+    ...(own
+      ? {
+          model: settings.allowModelSwitch
+            ? [own, ...profile.serviceModels.filter((model) => model !== own)]
+            : [own],
+        }
+      : {}),
+    ...(settings.thinking ? { thinking: settings.thinking } : {}),
+    // Off when it may not search; otherwise the conversation chooses, as before agents had settings.
+    ...(settings.webSearch ? {} : { webSearch: false }),
+  };
 }

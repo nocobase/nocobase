@@ -94,6 +94,11 @@ import { asJson, jsonObject } from '../../kernel/values.js';
 import type { People } from '../../kernel/people.js';
 import type { Tx, TxRunner } from '../../kernel/tx.js';
 import { type AgentService, findAgent } from '../agents/index.js';
+import {
+  BUILTIN_ONLINE_AGENT_ID,
+  isOnlineAgentId,
+  ONLINE_AGENT_ID_PREFIX,
+} from '../../../shared/online-agents.js';
 import { agentNamesOf } from '../agents/agent.store.js';
 import type { RunnerService } from '../../runners/index.js';
 import {
@@ -493,6 +498,19 @@ export function createConversationService(
     };
   }
 
+  /** An online conversation's agent: its name as the agent has it now, under the name earlier versions gave it. */
+  function onlineAgentRef(id: string, agent: Agent | null): ConversationAgent {
+    return {
+      id,
+      name: agent?.name ?? 'Online agent',
+      nameText: agent?.nameText ?? null,
+      avatar: agent?.avatar ?? null,
+      archived:
+        id !== BUILTIN_ONLINE_AGENT_ID &&
+        (!agent || agent.status !== 'enabled'),
+    };
+  }
+
   function runRef(runs: readonly Run[]): ConversationRun | null {
     const run = runs[runs.length - 1];
     return run
@@ -508,7 +526,9 @@ export function createConversationService(
     const agents = new Map<string, Agent | null>();
     for (const record of records)
       for (const id of [
-        jsonObject(record.metadata).onlineAgent ? null : record.agentId,
+        jsonObject(record.metadata).onlineAgent
+          ? onlineAgentIdOf(record)
+          : record.agentId,
         record.fallbackFromAgentId,
       ])
         if (id && !agents.has(id)) agents.set(id, await findAgent(conn, id));
@@ -551,13 +571,10 @@ export function createConversationService(
             : false,
         ),
         agent: jsonObject(record.metadata).onlineAgent
-          ? {
-              id: 'online',
-              name: 'Online agent',
-              nameText: null,
-              avatar: null,
-              archived: false,
-            }
+          ? onlineAgentRef(
+              onlineAgentIdOf(record),
+              agents.get(onlineAgentIdOf(record)) ?? null,
+            )
           : agentRef(
               record.agentId,
               record.agentId ? (agents.get(record.agentId) ?? null) : null,
@@ -777,9 +794,10 @@ export function createConversationService(
       mode: record.mode,
       agent: jsonObject(record.metadata).onlineAgent
         ? {
-            id: 'online',
-            name: 'Online agent',
-            nameText: null,
+            ...onlineAgentRef(
+              onlineAgentIdOf(record),
+              await findAgent(conn, onlineAgentIdOf(record)),
+            ),
             avatar: null,
             archived: false,
           }
@@ -2189,7 +2207,7 @@ export function createConversationService(
                 ]),
             ...(query.agentId
               ? [
-                  query.agentId === 'online'
+                  query.agentId === BUILTIN_ONLINE_AGENT_ID
                     ? f.string('agentId').eq('0')
                     : f.string('agentId').eq(query.agentId),
                 ]
@@ -2197,8 +2215,17 @@ export function createConversationService(
             ...(query.mode
               ? [
                   query.mode === 'online'
-                    ? f.string('agentId').eq('0')
-                    : f.string('agentId').ne('0'),
+                    ? f.or([
+                        f.string('agentId').eq('0'),
+                        f.string('agentId').startsWith(ONLINE_AGENT_ID_PREFIX),
+                      ])
+                    : f.and([
+                        f.string('agentId').ne('0'),
+                        // Runner agent ids are generated ids, never containing the online prefix.
+                        f
+                          .string('agentId')
+                          .notIncludes(ONLINE_AGENT_ID_PREFIX),
+                      ]),
                 ]
               : []),
             ...(query.source ? [f.string('source').eq(query.source)] : []),
@@ -3168,7 +3195,7 @@ export function createConversationService(
     async chatAgents(userId, audience) {
       const conn = tx.read();
       const [agents, runners, settings, preferences] = await Promise.all([
-        deps.agents.list(),
+        deps.agents.list({ includeOnline: true }),
         deps.runners
           .list()
           .then((all) => all.filter((runner) => runner.status === 'online')),
@@ -3231,27 +3258,58 @@ export function createConversationService(
           }),
       );
       if (await deps.nativeAvailable?.()) {
-        catalog.push({
-          id: 'online',
-          runnerNames: [],
-          name: 'Online agent',
-          description: 'Chat with a configured model and registered tools.',
-          nameText: null,
-          descriptionText: null,
-          avatar: null,
-          isSystemDefault:
-            settings.defaultAgentId === 'online' || !settings.defaultAgentId,
-          isMyDefault: preferences.defaultAgentId === 'online',
-          personalOnly: false,
-          availability: {
-            online: true,
-            reason: null,
-            onlineRunners: 0,
-          },
-        });
+        const online = agents.filter(
+          (agent) =>
+            agent.source === 'online' &&
+            agent.status === 'enabled' &&
+            (agent.id === BUILTIN_ONLINE_AGENT_ID || mayChat(agent, who)),
+        );
+        // The built-in assistant first, named as before when no record exists yet.
+        const builtin = online.find(
+          (agent) => agent.id === BUILTIN_ONLINE_AGENT_ID,
+        );
+        const listed = agents.some(
+          (agent) => agent.id === BUILTIN_ONLINE_AGENT_ID,
+        )
+          ? online
+          : [null, ...online];
+        for (const agent of builtin
+          ? [builtin, ...online.filter((item) => item !== builtin)]
+          : listed) {
+          const id = agent?.id ?? BUILTIN_ONLINE_AGENT_ID;
+          const isBuiltin = id === BUILTIN_ONLINE_AGENT_ID;
+          catalog.push({
+            id,
+            runnerNames: [],
+            name: agent?.name ?? 'Online agent',
+            description:
+              agent?.description ??
+              'Chat with a configured model and registered tools.',
+            nameText: agent?.nameText ?? null,
+            descriptionText: agent?.descriptionText ?? null,
+            avatar: agent?.avatar ?? null,
+            isSystemDefault: isBuiltin
+              ? settings.defaultAgentId === id || !settings.defaultAgentId
+              : settings.defaultAgentId === id,
+            isMyDefault: preferences.defaultAgentId === id,
+            personalOnly: false,
+            availability: {
+              online: true,
+              reason: null,
+              onlineRunners: 0,
+            },
+          });
+        }
       }
       return catalog;
     },
   };
   return service;
+}
+
+/** The online agent an online conversation is with: `0` is the built-in assistant, as before agents had records. */
+function onlineAgentIdOf(record: ConversationRecord): string {
+  return isOnlineAgentId(record.agentId) && record.agentId !== '0'
+    ? record.agentId
+    : BUILTIN_ONLINE_AGENT_ID;
 }

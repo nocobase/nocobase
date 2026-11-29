@@ -1,3 +1,4 @@
+import { isOnlineAgentId } from '../../../../shared/online-agents.js';
 import { jsonObject } from '../../../kernel/values.js';
 import { invalid } from '../../../kernel/errors.js';
 import type { ConversationRecord } from '../../../core/conversations/conversation.store.js';
@@ -20,7 +21,9 @@ export function sessionIdentity(
     native === bindings.onlineAgent &&
     native.version === 1 &&
     nativeConfig === native.config &&
-    (nativeConfig.agentId === undefined || nativeConfig.agentId === 'online') &&
+    (nativeConfig.agentId === undefined ||
+      (typeof nativeConfig.agentId === 'string' &&
+        isOnlineAgentId(nativeConfig.agentId))) &&
     (native.kind === 'realtime' || native.kind === 'background')
   )
     return { backend: 'native', kind: native.kind };
@@ -33,7 +36,7 @@ export function sessionIdentity(
     runnerConfig === runner.config &&
     typeof runnerConfig.agentId === 'string' &&
     runnerConfig.agentId.length > 0 &&
-    runnerConfig.agentId !== 'online' &&
+    !isOnlineAgentId(runnerConfig.agentId) &&
     runnerConfig.agentId === row.agentId
   )
     return { backend: 'runner', kind: 'realtime' };

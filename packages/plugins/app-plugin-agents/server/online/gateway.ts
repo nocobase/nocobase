@@ -267,7 +267,9 @@ export interface ModelGateway {
   /** Orders documents with a rerank model; throws `ModelError`. Recorded as `rerank` use. */
   rerank(request: RerankRequest): Promise<RerankResult>;
   /** One short text from a chat model; throws `ModelError`. Recorded as `text` use. */
-  generate(request: GenerateRequest): Promise<{ text: string }>;
+  generate(
+    request: GenerateRequest,
+  ): Promise<{ text: string; totalTokens?: number | null }>;
   /** Native retrieval evidence only; never creates an Agent or writes a message. */
   search(request: WebSearchRequest): Promise<WebSearchResult>;
 }
@@ -939,7 +941,9 @@ export function createModelGateway(
     }
   }
 
-  async function generate(request: GenerateRequest): Promise<{ text: string }> {
+  async function generate(
+    request: GenerateRequest,
+  ): Promise<{ text: string; totalTokens?: number | null }> {
     const { signal } = request;
     const connection = await source.connectionFor(request.model, 'chat');
     try {
@@ -961,7 +965,12 @@ export function createModelGateway(
         ...textTokensOf(result.totalUsage),
         units: 1,
       });
-      return { text: result.text };
+      return {
+        text: result.text,
+        ...(result.totalUsage.totalTokens === undefined
+          ? {}
+          : { totalTokens: result.totalUsage.totalTokens }),
+      };
     } catch (error) {
       const failure = classify(error, signal);
       await source.noteFailure?.(request.model.modelService, failure);

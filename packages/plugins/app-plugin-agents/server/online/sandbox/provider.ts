@@ -57,7 +57,9 @@ class PreparedSandbox implements OnlineAgentSandboxPreparation {
     private readonly input: OnlineAgentSandboxInput,
     private readonly loaded: SkillResources,
   ) {
-    this.instructions = this.sandboxInstructions(deps.bin?.());
+    this.instructions = this.sandboxInstructions(
+      input.appData === 'off' ? undefined : deps.bin?.(),
+    );
   }
 
   sandboxInstructions(bin?: string): string {
@@ -66,7 +68,9 @@ class PreparedSandbox implements OnlineAgentSandboxPreparation {
       bin
         ? 'Application CLI: ' +
           bin +
-          '. Use --help to discover current commands. Authorization and business rules apply; never retry an uncertain write without checking its result.'
+          (this.input.appData === 'read'
+            ? '. Use --help to discover current commands. Only its reading commands are available: you may look up data but not change it.'
+            : '. Use --help to discover current commands. Authorization and business rules apply; never retry an uncertain write without checking its result.')
         : 'No application CLI is configured.',
       'Selected skills (read with skill or cat only when needed):',
       ...[...this.loaded.skills].map(
@@ -126,7 +130,8 @@ async function createSandbox(
 ): Promise<OnlineAgentSandbox> {
   let lease: CredentialLease | undefined;
   try {
-    const application = deps.cli?.();
+    // An agent kept away from the application's data gets no command line at all.
+    const application = input.appData === 'off' ? undefined : deps.cli?.();
     let surface: CommandSurface | undefined;
     if (application) {
       lease = application.credentials.issue(
@@ -134,6 +139,7 @@ async function createSandbox(
         input.executionId ?? randomUUID(),
       );
       surface = await loadCommandSurface(application, lease.token);
+      if (surface && input.appData === 'read') surface = readingOnly(surface);
     }
     return new SandboxExecution(preparation, input, filesystem, surface, lease);
   } catch (error) {
@@ -303,4 +309,26 @@ class SandboxExecution implements OnlineAgentSandbox {
     this.preparation.dispose();
     this.lease?.release();
   }
+}
+
+/** The surface's reading commands only; anything else sent through it is refused before it reaches the application. */
+export function readingOnly(surface: CommandSurface): CommandSurface {
+  return {
+    bin: surface.bin,
+    commands: surface.commands.filter((command) => command.method === 'GET'),
+    send: (request, signal) =>
+      request.method.toUpperCase() === 'GET'
+        ? surface.send(request, signal)
+        : Promise.resolve(
+            Response.json(
+              {
+                error: {
+                  code: 'FORBIDDEN',
+                  message: 'This agent may only read the application data.',
+                },
+              },
+              { status: 403 },
+            ),
+          ),
+  };
 }

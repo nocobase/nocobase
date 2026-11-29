@@ -1,3 +1,4 @@
+import type { OnlineAppDataMode } from '../../../shared/online-agents.js';
 import type { Auth } from '@nocobase/app-plugin-authentication';
 import type { OnlineAgentCredentials } from '../../cli/online-credential.js';
 import type { CallerIdentity } from '../../core/callers/index.js';
@@ -38,6 +39,8 @@ export type OnlineAgentSandboxInput = {
   executionId?: string;
   context: Omit<OnlineAgentToolContext, 'execution'>;
   skill: readonly string[];
+  /** How the application's command line is offered: not at all, its reading commands only, or all (the default). */
+  appData?: OnlineAppDataMode;
 };
 export interface OnlineAgentSandbox {
   readonly instructions: string;

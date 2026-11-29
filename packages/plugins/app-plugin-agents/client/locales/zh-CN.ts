@@ -115,6 +115,10 @@ const zhCN: AgentsResource = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    builtin: {
+      name: '智能助手',
+      description: '回答问题，查找并整理应用中的数据。',
+    },
     unavailableNow: '当前不可用',
     title: 'Agent',
     description:

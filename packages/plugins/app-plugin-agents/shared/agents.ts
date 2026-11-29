@@ -19,9 +19,16 @@ import {
 } from '@nocobase/agent-protocol';
 
 import type { I18nText } from './i18n.js';
+import type {
+  OnlineAgentSettings,
+  OnlineAgentSettingsInput,
+} from './online-agents.js';
 
-/** Where an agent comes from: discovered from what runners report, or kept by the application. */
-export const AGENT_SOURCES = ['runner', 'system'] as const;
+/**
+ * Where an agent comes from: discovered from what runners report, kept by the application, or reached over a model API
+ * (`online`, `shared/online-agents.ts`). Online agents are listed only when asked for (`include=online`).
+ */
+export const AGENT_SOURCES = ['runner', 'system', 'online'] as const;
 
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
@@ -126,6 +133,8 @@ export interface Agent {
    * delegation) ignores it.
    */
   readonly chatRoles: readonly string[] | null;
+  /** For an online agent: its model and what it may use; absent for every other agent. */
+  readonly online?: OnlineAgentSettings;
   /** When a runner last reported its tool and model; null for the application's own. */
   readonly lastReportedAt: string | null;
   /**
@@ -149,6 +158,8 @@ export const AGENT_UNUSABLE_REASONS = [
   'notConfigured',
   'noRunner',
   'othersPersonal',
+  // An online agent's model is not offered by an enabled model service (or there is no default chat model).
+  'modelUnavailable',
 ] as const;
 
 export type AgentUnusableReason = (typeof AGENT_UNUSABLE_REASONS)[number];
@@ -223,6 +234,14 @@ export interface AgentPatch {
   readonly enabled?: boolean;
   /** Who may chat with it: null (or an empty list) for everyone, else permission set keys. */
   readonly chatRoles?: readonly string[] | null;
+  /** An online agent's name; other agents keep theirs. */
+  readonly name?: string;
+  /** An online agent's image URL; null shows its initial. */
+  readonly avatar?: string | null;
+  /** An online agent's instructions, added to the application's own in every conversation. */
+  readonly instructions?: string | null;
+  /** An online agent's model and what it may use, each setting changed only when named. */
+  readonly online?: OnlineAgentSettingsInput;
   readonly expectedRevision: number;
 }
 
@@ -362,6 +381,9 @@ export const AGENT_HISTORY_FIELDS = [
   'instructions',
   'actions',
   'chatRoles',
+  'avatar',
+  // An online agent's model and what it may use (`Agent.online`).
+  'online',
 ] as const;
 
 export type AgentHistoryField = (typeof AGENT_HISTORY_FIELDS)[number];

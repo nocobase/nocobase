@@ -5,6 +5,10 @@
  * An agent may limit who chats with it to roles (`Agent.chatRoles`): it is left out of `chatAgents`, and creating a
  * conversation with it, sending to it, switching to it or making it one's default answers 403 to anyone else.
  */
+import {
+  BUILTIN_ONLINE_AGENT_ID,
+  isOnlineAgentId,
+} from '../../shared/online-agents.js';
 import { limitBytes, fileTooLarge } from '@nocobase/app-plugin-file/server';
 import {
   apiErrorResponse,
@@ -341,7 +345,7 @@ export function createChatRoutes(
     context: Context<AdminEnv>,
     agentId: string | null | undefined,
   ): Promise<void> => {
-    if (!agentId || agentId === 'online') return;
+    if (!agentId || agentId === BUILTIN_ONLINE_AGENT_ID) return;
     const agent = await findAgent(services.tx.read(), agentId);
     if (!agent?.chatRoles?.length) return;
     if (!mayChat(agent, await context.get('caller').chatAudience()))
@@ -446,8 +450,9 @@ export function createChatRoutes(
               throw invalid('Unknown conversation source.');
             if (
               request.projectId &&
-              (request.agentId ?? request.config?.agentId ?? 'online') ===
-                'online'
+              isOnlineAgentId(
+                request.agentId ?? request.config?.agentId ?? 'online',
+              )
             )
               throw invalid('Only Runner conversations can select a project.');
             const requested = request.agentId ?? request.config?.agentId;

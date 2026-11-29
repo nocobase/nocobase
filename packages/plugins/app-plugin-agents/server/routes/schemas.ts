@@ -92,7 +92,15 @@ import {
 } from '../../shared/conversations.js';
 import type { I18nText } from '../../shared/i18n.js';
 import {
+  MAX_ONLINE_INSTRUCTIONS,
+  ONLINE_APP_DATA_MODES,
+  type OnlineAgentPreview,
+  type OnlineAgentPreviewInput,
+  type OnlineAgentSettings,
+} from '../../shared/online-agents.js';
+import {
   MODEL_KINDS,
+  REASONING_LEVELS,
   type DefaultModels,
   type ModelCheck,
   type ModelKind,
@@ -665,6 +673,73 @@ const RunnerModelEntrySchema = z
     description: "An agent's entry: a coding tool and its model.",
   });
 
+export const OnlineAgentSettingsSchema: z.ZodType<OnlineAgentSettings> = z
+  .object({
+    builtin: z.boolean().meta({
+      description: 'The built-in assistant: it cannot be removed.',
+    }),
+    modelService: z.string().nullable().meta({
+      description: 'Its model service; null to follow the default chat model.',
+    }),
+    model: z.string().nullable(),
+    allowModelSwitch: z.boolean().meta({
+      description:
+        'People may change the model during a conversation, to another chat model of the same service.',
+    }),
+    thinking: z.enum(REASONING_LEVELS).nullable(),
+    webSearch: z.boolean(),
+    attachments: z.boolean(),
+    appData: z.enum(ONLINE_APP_DATA_MODES).meta({
+      description:
+        "How it reaches the application's data, as the person chatting: off, read or write.",
+    }),
+    skills: z.array(z.string()),
+    openers: z.array(z.string()),
+  })
+  .meta({
+    ref: 'AgentsOnlineAgentSettings',
+    description:
+      "An online agent's model and what it may use; present only on online agents.",
+  });
+
+export const OnlineAgentPreviewInputSchema: z.ZodType<OnlineAgentPreviewInput> =
+  z
+    .strictObject({
+      instructions: z.string().max(MAX_ONLINE_INSTRUCTIONS).nullable().optional(),
+      modelService: z.string().trim().min(1).max(64).nullable(),
+      model: z.string().trim().min(1).max(200).nullable(),
+      prompt: z.string().trim().min(1).max(4000),
+    })
+    .meta({ ref: 'AgentsOnlineAgentPreviewInput' });
+
+export const OnlineAgentPreviewSchema: z.ZodType<OnlineAgentPreview> = z
+  .object({
+    text: z.string(),
+    modelService: z.string(),
+    model: z.string(),
+    durationMs: z.number().int(),
+    totalTokens: z.number().int().nullable(),
+  })
+  .meta({ ref: 'AgentsOnlineAgentPreview' });
+
+export const AgentResetSchema: z.ZodType<{ expectedRevision: number }> = z
+  .strictObject({
+    expectedRevision: z
+      .number()
+      .int()
+      .min(1)
+      .describe('The revision last read; reject if the record has changed.'),
+  })
+  .meta({ ref: 'AgentsAgentReset' });
+
+export const AgentListIncludeQuery: z.ZodType<{ include?: 'online' }> = z
+  .object({
+    include: z.enum(['online']).optional().meta({
+      description:
+        '`online` lists the agents reached over a model API too; without it, only the agents on runners.',
+    }),
+  });
+
 const agentObject = z.object({
   id: z.string(),
   name: z.string().meta({
@@ -686,7 +761,7 @@ const agentObject = z.object({
     .meta({ description: 'An image URL; null shows the bot icon.' }),
   source: z.enum(AGENT_SOURCES).meta({
     description:
-      '`runner`: one of the coding tools and models runners report; `system`: kept by the application.',
+      '`runner`: one of the coding tools and models runners report; `system`: kept by the application; `online`: reached over a model API, listed only with `include=online`.',
   }),
   status: z.enum(AGENT_STATUSES).meta({
     description: 'Enabled or disabled; only `enabled` agents are offered work.',
@@ -708,6 +783,7 @@ const agentObject = z.object({
     description:
       'Who may chat with it: null for every signed-in person, else the keys of the permission sets (roles) whose members may.',
   }),
+  online: OnlineAgentSettingsSchema.optional(),
   lastReportedAt: dateTime.nullable().meta({
     description: 'When a runner last reported its tool and model.',
   }),

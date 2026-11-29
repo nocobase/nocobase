@@ -1,3 +1,4 @@
+import { isOnlineAgentId } from '../../../../shared/online-agents.js';
 import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
 import type { NativeExecutionRequest } from './types.js';
 import type { OnlineAgentResendOptions } from '../../../../shared/resend.js';
@@ -209,7 +210,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
     if (options.projectId)
       throw invalid('Only Runner conversations can select a project.');
     const config = structuredClone(initial.config);
-    if (config.agentId && config.agentId !== 'online')
+    if (config.agentId && !isOnlineAgentId(config.agentId))
       throw invalid('This configuration belongs to a Runner backend.');
     const model =
       options.selectedModel ??

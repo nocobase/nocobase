@@ -69,6 +69,7 @@ import type { Agents } from '../composition.js';
 import type { SkillPolicy, UsagePolicy } from '../tokens.js';
 import {
   AgentPatchSchema,
+  OnlineAgentCreateSchema,
   agentViews,
   availableModelGroups,
   availableModelRows,
@@ -104,6 +105,10 @@ import {
   AgentChangeSchema,
   AgentHistoryQuery,
   AgentParams,
+  AgentListIncludeQuery,
+  AgentResetSchema,
+  OnlineAgentPreviewInputSchema,
+  OnlineAgentPreviewSchema,
   AgentNameSchema,
   AgentSchema,
   AgentViewSchema,
@@ -2045,18 +2050,126 @@ export function createAdminRoutes(
         examples: ['agent list-all', 'agent list-all --json'],
       }),
       description:
-        'Every agent discovered from runners: one for each coding tool and model they report, with whether it is enabled, what it is good at, where it can run now (team and personal runners, the caller’s own among them), why it cannot take the caller’s work, and whether the caller may change it. Anyone signed in may read them; only a manager of agents (`agents.agents` manage) changes them.',
+        'Every agent discovered from runners: one for each coding tool and model they report, with whether it is enabled, what it is good at, where it can run now (team and personal runners, the caller’s own among them), why it cannot take the caller’s work, and whether the caller may change it. With `include=online`, the agents reached over a model API too (`source: online`, with their settings in `online`; `unusable: modelUnavailable` when no enabled model service offers their model). Anyone signed in may read them; only a manager of agents (`agents.agents` manage) changes them.',
       responses: {
         200: listResponse(AgentViewSchema),
         ...apiErrorResponses,
       },
     }),
+    apiValidator('query', AgentListIncludeQuery),
     async (context) => {
       const who = caller(context);
       const data = await services.views(services.tx.read(), who.userId, {
         canEdit: await who.can('agents.agents', 'manage'),
+        includeOnline: context.req.valid('query').include === 'online',
       });
       return context.json({ data, meta: { total: data.length } });
+    },
+  );
+  router.post(
+    '/',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Create an online agent',
+      operationId: 'agentsCreateOnlineAgent',
+      ...cliRoute({
+        command: 'agent create',
+        flags: {
+          description: { name: 'good-at' },
+          instructions: { contentFile: true },
+        },
+        examples: ['agent create --file agent.json'],
+      }),
+      description:
+        "Creates an agent reached over a model API: its name, what it is good at, its instructions, its model (both null to follow the default chat model), what it may use and who may chat with it. It is enabled unless `enabled` is false, and listed with `include=online`. Needs `agents.agents` manage.",
+      responses: {
+        201: dataResponse(AgentSchema),
+        400: apiErrorResponse(
+          400,
+          'A model service, model or skill that does not exist, or a model service without a model.',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', OnlineAgentCreateSchema),
+    async (context) =>
+      context.json(
+        {
+          data: await services.onlineAgents.create(
+            context.req.valid('json'),
+            caller(context).userId,
+          ),
+        },
+        201,
+      ),
+  );
+  router.post(
+    '/preview',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Preview an online agent',
+      operationId: 'agentsPreviewOnlineAgent',
+      ...cliRoute({
+        command: 'agent preview',
+        flags: { instructions: { contentFile: true } },
+        examples: [
+          'agent preview --model-service openai --model gpt-5.2 --prompt "Hello"',
+        ],
+      }),
+      description:
+        "One answer from an online agent's settings before they are saved: its instructions and model (both null for the default chat model), without tools, skills or the application's data. Nothing is stored and no conversation is created; the model call is recorded in usage like other utility calls. Needs `agents.agents` manage.",
+      responses: {
+        200: dataResponse(OnlineAgentPreviewSchema),
+        400: apiErrorResponse(
+          400,
+          'No enabled model service offers the model, or the provider refused the call.',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', OnlineAgentPreviewInputSchema),
+    async (context) => {
+      const input = context.req.valid('json');
+      const models = services.models;
+      const ref =
+        input.modelService && input.model
+          ? { modelService: input.modelService, model: input.model }
+          : ((await models.services.catalog()).defaultModel ?? null);
+      if (!ref)
+        throw invalid('No enabled chat model is configured.', {
+          field: 'model',
+        });
+      const started = performance.now();
+      const answer = await models.gateway
+        .generate({
+          model: ref,
+          ...(input.instructions?.trim()
+            ? { system: input.instructions.trim() }
+            : {}),
+          prompt: input.prompt,
+          maxOutputTokens: 2000,
+          source: 'agentPreview',
+          signal: context.req.raw.signal,
+        })
+        .catch((error: unknown) => {
+          throw invalid(
+            error instanceof Error ? error.message : 'The model did not answer.',
+            { reason: 'MODEL_FAILED' },
+          );
+        });
+      return context.json({
+        data: {
+          text: answer.text,
+          modelService: ref.modelService,
+          model: ref.model,
+          durationMs: Math.round(performance.now() - started),
+          totalTokens: answer.totalTokens ?? null,
+        },
+      });
     },
   );
   router.get(
@@ -2190,12 +2303,95 @@ export function createAdminRoutes(
     }),
     agentParam,
     apiValidator('json', AgentPatchSchema),
+    async (context) => {
+      const { agentId } = context.req.valid('param');
+      const patch = context.req.valid('json');
+      const current = await services.agents.find(services.tx.read(), agentId);
+      return context.json({
+        data:
+          current?.source === 'online'
+            ? await services.onlineAgents.update(
+                agentId,
+                caller(context).userId,
+                patch,
+              )
+            : await services.agents.update(
+                agentId,
+                caller(context).userId,
+                patch,
+              ),
+      });
+    },
+  );
+  router.delete(
+    '/:agentId',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Remove an online agent',
+      operationId: 'agentsRemoveOnlineAgent',
+      ...cliRoute({
+        command: 'agent remove',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+      }),
+      description:
+        "Removes an agent reached over a model API. Its conversations stay, naming it. The built-in assistant cannot be removed (`AGENT_BUILTIN`), nor the team default (`AGENT_TEAM_DEFAULT`); agents on runners are disabled instead. Needs `agents.agents` manage.",
+      responses: {
+        204: { description: 'Removed.' },
+        400: apiErrorResponse(
+          400,
+          'The built-in assistant (`AGENT_BUILTIN`) or the team default (`AGENT_TEAM_DEFAULT`).',
+        ),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    async (context) => {
+      await services.onlineAgents.remove(
+        context.req.valid('param').agentId,
+        caller(context).userId,
+      );
+      return context.body(null, 204);
+    },
+  );
+  router.post(
+    '/:agentId/reset',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Restore the built-in assistant',
+      operationId: 'agentsResetBuiltinAgent',
+      ...cliRoute({
+        command: 'agent reset',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+        examples: ['agent reset online --expected-revision 3'],
+      }),
+      description:
+        "Returns the built-in assistant's model and what it may use to the built-in settings: the default chat model, any model during a conversation, web search, attachments and the application's data. Its name, purpose, instructions, opening examples and who may chat with it stay. Needs `agents.agents` manage.",
+      responses: {
+        200: dataResponse(AgentSchema),
+        400: apiErrorResponse(400, 'Not the built-in assistant (`AGENT_NOT_BUILTIN`).'),
+        404: noAgent,
+        409: apiErrorResponse(
+          409,
+          'Someone changed the agent since the revision named (`REVISION_CONFLICT`, `metadata.revision`).',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    apiValidator('json', AgentResetSchema),
     async (context) =>
       context.json({
-        data: await services.agents.update(
+        data: await services.onlineAgents.reset(
           context.req.valid('param').agentId,
           caller(context).userId,
-          context.req.valid('json'),
+          context.req.valid('json').expectedRevision,
         ),
       }),
   );

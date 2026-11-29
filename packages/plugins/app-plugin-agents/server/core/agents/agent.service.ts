@@ -39,6 +39,8 @@ import {
   type CatalogModel,
 } from '../../../shared/model-catalog.js';
 import { reportedModels, type Runner } from '../../../shared/runners.js';
+import { MAX_ONLINE_INSTRUCTIONS } from '../../../shared/online-agents.js';
+import { OnlineAgentSettingsInputSchema } from './online-agents.js';
 import type { Clock } from '../../kernel/clock.js';
 import { invalid, notFound, ProtocolError } from '../../kernel/errors.js';
 import type { IdSource } from '../../kernel/ids.js';
@@ -89,12 +91,34 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
       description:
         'Who may chat with it: null or an empty list for every signed-in person, else the keys of the permission sets (roles) whose members may. Managers of agents always may.',
     }),
+  name: z.string().trim().min(1).max(200).optional().meta({
+    description: "An online agent's name; other agents keep theirs.",
+  }),
+  avatar: z.string().trim().max(500).nullable().optional().meta({
+    description: "An online agent's image URL; null shows its initial.",
+  }),
+  instructions: z
+    .string()
+    .max(MAX_ONLINE_INSTRUCTIONS)
+    .nullable()
+    .optional()
+    .meta({
+      description:
+        "An online agent's instructions, added to the application's own in every conversation.",
+    }),
+  online: z.lazy(() => OnlineAgentSettingsInputSchema).optional().meta({
+    description:
+      "An online agent's model and what it may use, each setting changed only when named.",
+  }),
   expectedRevision: z
     .number()
     .int()
     .min(1)
     .describe('The revision last read; reject if the record has changed.'),
 });
+
+/** Fields only an online agent takes: a patch naming one for another agent is refused. */
+const ONLINE_ONLY_FIELDS = ['name', 'avatar', 'instructions', 'online'] as const;
 
 /** What every agent discovered from runners is: the application's instructions and business actions. */
 export interface AgentDefaults {
@@ -154,8 +178,8 @@ export function runnerAgentId(tool: AgentTool, model: string): string {
 }
 
 export interface AgentService {
-  /** The agents not removed, by name. */
-  list(): Promise<Agent[]>;
+  /** The agents not removed, by name; online agents only with `includeOnline`. */
+  list(options?: { readonly includeOnline?: boolean }): Promise<Agent[]>;
   /** 404 when absent or removed. */
   get(id: string): Promise<Agent>;
   /** Any agent by id, a removed one included (runs name it), read on `conn`. */
@@ -262,7 +286,7 @@ class Unchanged extends Error {
   }
 }
 
-function revisionConflict(current: number): Error {
+export function revisionConflict(current: number): Error {
   return new ProtocolError(
     'REVISION_CONFLICT',
     'The agent was changed by someone else since you opened it. Reload it to see what changed, then make your change again.',
@@ -396,7 +420,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
   }
 
   return {
-    list: () => listAgents(tx.read()),
+    list: (options) => listAgents(tx.read(), options),
     get: (id) => require(tx.read(), id),
     find: findAgent,
     names: agentNamesOf,
@@ -412,6 +436,13 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     },
     async update(id, byUserId, patch) {
       const current = await require(tx.read(), id);
+      const onlineOnly = ONLINE_ONLY_FIELDS.find(
+        (field) => patch[field] !== undefined,
+      );
+      if (current.source === 'runner' && onlineOnly)
+        throw invalid(`Only an online agent takes ${onlineOnly}.`, {
+          field: onlineOnly,
+        });
       if (current.source !== 'runner')
         throw invalid(
           'This agent is kept by the application: change it in the application’s settings.',
