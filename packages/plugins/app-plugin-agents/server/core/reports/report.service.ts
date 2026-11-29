@@ -13,7 +13,6 @@
  */
 import { runVisibility } from '../runs/access.js';
 import type { DatabaseConnection, SelectQuery } from '@nocobase/db';
-import type { Knex } from 'knex';
 
 import {
   DEFAULT_REPORT_DAYS,
@@ -26,7 +25,6 @@ import {
   type RunFigures,
   type UsageGroupBy,
   type ModelUsageReport,
-  type PriceBook,
   type UsageQuery,
   type UsageReport,
 } from '../../../shared/reports.js';
@@ -40,26 +38,15 @@ import type { RunRecord } from '../runs/run.store.js';
 import { reliability } from './metrics.js';
 import { modelUsageRows } from './model-usage.js';
 import { listPrices } from './prices.js';
-import {
-  aggregateUsage,
-  mergeUsageBuckets,
-  priceBuckets,
-  type UsageRecord,
-} from './usage.js';
+import { aggregateUsage, priceBuckets } from './usage.js';
 import {
   createUsageQueries,
   usageScope,
   type SubjectBucket,
   type SubjectProjection,
-  type UsageFilter,
 } from './usage-query.js';
 
 const DAY_MS = 24 * 3600 * 1000;
-// MariaDB uses the mysql driver. Engines outside this set use the detail report.
-const SQL_USAGE_DIALECTS = new Set(['postgres', 'sqlite', 'mysql']);
-// Keep the bound predicate within SQLite's expression depth and parameter budgets.
-const MAX_SQL_UNPRICED_SOURCES = 200;
-
 /** What the reports read of a run: never its texts or execution history. */
 type ReportRunRow = Pick<
   RunRecord,
@@ -96,19 +83,6 @@ const RUN_COLUMNS = [
   'startedAt',
   'finishedAt',
   'lastActivityAt',
-] as const;
-
-/** What the usage figures read of a run. */
-const USAGE_RUN_COLUMNS = [
-  'id',
-  'agentId',
-  'agentType',
-  'actorUserId',
-  'ownerUserId',
-  'subjectKind',
-  'subjectId',
-  'startedAt',
-  'finishedAt',
 ] as const;
 
 type Row = Record<string, unknown>;
@@ -375,80 +349,6 @@ export function createReportService(deps: {
     };
   }
 
-  /** Usage detail for the run figures, with the run fields and naming bound from the same SQL read. */
-  async function usageRecords(
-    conn: DatabaseConnection,
-    caller: ReportCaller,
-    range: ReportRange,
-    filter: UsageFilter & { readonly groupId?: string | null },
-    preserveCostOrder = false,
-  ) {
-    const scope = await usageScope(conn, deps.subjects, caller, range, filter);
-    const query = scope.withInside(
-      scope.base.select([
-        ...USAGE_RUN_COLUMNS.map((column) => `run.${column} as ${column}`),
-        'usage.tool as tool',
-        'usage.modelService as modelService',
-        'usage.model as model',
-        'usage.inputTokens as inputTokens',
-        'usage.outputTokens as outputTokens',
-        'usage.cacheReadTokens as cacheReadTokens',
-        'usage.cacheWriteTokens as cacheWriteTokens',
-        'usage.reasoningTokens as reasoningTokens',
-        'usage.createdAt as usageAt',
-      ]),
-      'insideId',
-    );
-    const usage = await (
-      preserveCostOrder ? query.orderBy('usage.id') : query
-    ).execute<Row>();
-    const byId = new Map<string, UsageRun>();
-    for (const row of usage) {
-      const id = text(row.id);
-      if (!byId.has(id))
-        byId.set(id, {
-          ...runRow(row),
-          inside: !scope.hasBounds || row.insideId != null,
-        });
-    }
-    const facts = await factsOf(conn, caller, [...byId.values()]);
-    const { shown, groupOf, counted } = subjectAccess(facts);
-    const records: UsageRecord[] = [];
-    for (const row of usage) {
-      const run = byId.get(text(row.id))!;
-      const group = groupOf(run)?.id ?? null;
-      if (!counted(run) || (filter.groupId && group !== filter.groupId))
-        continue;
-      const started = run.startedAt;
-      const finished = run.finishedAt;
-      records.push({
-        runId: run.id,
-        agentId: run.agentId,
-        type: run.agentType,
-        userId: run.actorUserId,
-        tool: text(row.tool),
-        modelService: textOrNull(row.modelService),
-        model: textOrNull(row.model),
-        // A subject left out of the caller's view adds to one unnamed row by subject or group.
-        ...(shown(run)
-          ? { subjectKind: run.subjectKind, subjectId: run.subjectId }
-          : { subjectKind: '', subjectId: '' }),
-        groupId: group,
-        day: (iso(row.usageAt) ?? '').slice(0, 10),
-        durationMs:
-          started && finished
-            ? Math.max(0, Date.parse(finished) - Date.parse(started))
-            : 0,
-        inputTokens: Number(row.inputTokens) || 0,
-        outputTokens: Number(row.outputTokens) || 0,
-        cacheReadTokens: Number(row.cacheReadTokens) || 0,
-        cacheWriteTokens: Number(row.cacheWriteTokens) || 0,
-        reasoningTokens: Number(row.reasoningTokens) || 0,
-      });
-    }
-    return { records, facts };
-  }
-
   async function agentNames(
     conn: DatabaseConnection,
   ): Promise<Map<string, string>> {
@@ -492,75 +392,65 @@ export function createReportService(deps: {
     }
   }
 
-  const bucketSubject = (row: SubjectBucket) => ({
-    subjectKind: String(row.subject_kind ?? ''),
-    subjectId: String(row.subject_id ?? ''),
-    inside: row.inside === undefined || Boolean(row.inside),
-  });
-
-  async function usageQueries(
-    conn: DatabaseConnection,
-    caller: ReportCaller,
-    range: ReportRange,
-    filter: UsageFilter,
-    online: boolean,
-  ) {
-    const scope = await usageScope(conn, deps.subjects, caller, range, filter);
-    const legacyKinds = deps.subjects
-      .list()
-      .filter((kind) => kind.reports && !kind.visibleSubjects)
-      .map((kind) => kind.kind);
-    const client = await conn.client<Knex>();
-    return {
-      sql: createUsageQueries(client, conn.dialect, scope, online, legacyKinds),
-      legacy: legacyKinds.length > 0,
-    };
-  }
-
-  async function aggregateInSql(
+  async function aggregate(
     conn: DatabaseConnection,
     caller: ReportCaller,
     range: ReportRange,
     query: UsageQuery,
     groupBy: UsageGroupBy,
-    subject: UsageFilter['subject'],
-    prices: PriceBook,
     online: boolean,
+    prices: Awaited<ReturnType<typeof listPrices>>,
   ) {
-    const { sql, legacy } = await usageQueries(
-      conn,
-      caller,
-      range,
-      { ...query, subject },
-      online,
-    );
+    const subject =
+      query.subjectKind && query.subjectId
+        ? { kind: query.subjectKind, id: query.subjectId }
+        : null;
+    const scope = await usageScope(conn, deps.subjects, caller, range, {
+      ...query,
+      subject,
+    });
+    const legacyKinds = deps.subjects
+      .list()
+      .filter((kind) => kind.reports && !kind.visibleSubjects)
+      .map((kind) => kind.kind);
+    const reads = createUsageQueries(scope, online, legacyKinds);
     const filtered = Boolean(query.groupId || subject);
-    const fallbackProjection: SubjectProjection = filtered
+    const totalProjection: SubjectProjection = filtered
       ? 'shown'
-      : legacy
+      : legacyKinds.length
         ? 'legacy'
         : 'none';
     const projection: SubjectProjection =
-      groupBy === 'subject' || groupBy === 'group'
-        ? 'shown'
-        : fallbackProjection;
+      groupBy === 'subject' || groupBy === 'group' ? 'shown' : totalProjection;
+
     const series = query.series === true;
-    const dailyFromMain = series || groupBy === 'day';
-    const [tokenRows, dayRows, firstDays] = await Promise.all([
-      sql.tokens(projection, groupBy, series),
-      dailyFromMain ? null : sql.tokens(fallbackProjection, null, true),
-      range.unbounded ? sql.firstDays() : [],
+    const overlaps =
+      groupBy === 'model' || groupBy === 'tool' || groupBy === 'day';
+    // One run belongs to exactly one non-overlapping bucket. Its counts
+    // and duration can be read while the tokens are being grouped.
+    const [tokenRows, dayRows, firstDays, bucketedRuns] = await Promise.all([
+      reads.tokens(projection, groupBy, series),
+      series || groupBy === 'day'
+        ? null
+        : reads.tokens(totalProjection, null, true),
+      range.unbounded ? reads.firstDays(totalProjection) : [],
+      overlaps ? null : reads.runs(projection, groupBy, false),
     ]);
+    const bucketSubject = (row: SubjectBucket) => ({
+      subjectKind: row.subjectKind ?? '',
+      subjectId: row.subjectId ?? '',
+      inside: row.insideKind === undefined || row.insideKind !== null,
+    });
     const facts = await factsOf(
       conn,
       caller,
       [...tokenRows, ...(dayRows ?? []), ...firstDays]
-        .filter((row) => row.subject_kind != null)
+        .filter((row) => row.subjectKind != null)
         .map(bucketSubject),
     );
     const { shown, groupOf, counted } = subjectAccess(facts);
     const keep = (row: SubjectBucket) => {
-      if (row.subject_kind == null) return true;
+      if (row.subjectKind == null) return true;
       const run = bucketSubject(row);
       return (
         counted(run) &&
@@ -569,119 +459,64 @@ export function createReportService(deps: {
       );
     };
     const keyOf = (
-      row: SubjectBucket & {
-        readonly dimension?: string | null;
-        readonly utc_day?: string;
-      },
+      row: SubjectBucket & { dimension?: string | null; day?: string | null },
     ) => {
-      if (groupBy === 'day') return row.utc_day ?? '';
+      if (groupBy === 'day') return row.day ?? '';
       if (groupBy !== 'subject' && groupBy !== 'group')
-        return String(row.dimension ?? '');
+        return row.dimension ?? '';
       const run = bucketSubject(row);
       if (groupBy === 'group') return groupOf(run)?.id ?? '';
       return shown(run) ? `${run.subjectKind}:${run.subjectId}` : '';
     };
+
     const tokens = tokenRows.filter(keep);
     const price = priceBuckets(tokens, prices);
-    if (!price.allUnpriced && price.unpriced.length > MAX_SQL_UNPRICED_SOURCES)
-      return aggregateDetail(
-        conn,
-        caller,
-        range,
-        query,
-        groupBy,
-        subject,
-        prices,
-        online,
-      );
-    // These dimensions may have the same run in more than one bucket, so count the total independently.
-    const overlaps =
-      groupBy === 'model' || groupBy === 'tool' || groupBy === 'day';
-    const [runRows, totalRows] = tokens.length
+    const needsPriceCount = !price.allUnpriced && price.unpriced.length > 0;
+    const mergeBlankModels =
+      groupBy === 'model' &&
+      tokens.some((row) => row.dimension === null) &&
+      tokens.some((row) => row.dimension === '');
+    const [runRows, totalRows, unpricedRows, totalUnpricedRows] = tokens.length
       ? await Promise.all([
-          sql.runs(projection, groupBy, price.unpriced, price.allUnpriced),
-          overlaps
-            ? sql.runs(
-                fallbackProjection,
-                null,
+          bucketedRuns ??
+            reads.runs(projection, groupBy, true, mergeBlankModels),
+          overlaps ? reads.runs(totalProjection, null, false) : null,
+          needsPriceCount
+            ? reads.unpricedRuns(
+                projection,
+                groupBy,
                 price.unpriced,
-                price.allUnpriced,
+                mergeBlankModels,
               )
+            : [],
+          overlaps && needsPriceCount
+            ? reads.unpricedRuns(totalProjection, null, price.unpriced, false)
             : null,
         ])
-      : [[], null];
+      : [[], null, [], null];
     const runs = runRows.filter(keep);
-    const buckets = {
+    const unpriced = unpricedRows.filter(keep);
+    const report = aggregateUsage({
       groupBy,
       tokens,
       daily: dayRows ? dayRows.filter(keep) : tokens,
       runs,
       totalRuns: totalRows ? totalRows.filter(keep) : runs,
+      unpriced,
+      totalUnpriced: totalUnpricedRows
+        ? totalUnpricedRows.filter(keep)
+        : unpriced,
       price,
       keyOf,
       series,
-    };
-    let report = mergeUsageBuckets(buckets);
-    if (report.roundingSensitive) {
-      const ordered = (
-        await sql.tokens(projection, groupBy, true, true)
-      ).filter(keep);
-      report = mergeUsageBuckets({
-        ...buckets,
-        tokens: ordered,
-        daily: ordered,
-      });
-    }
+    });
     const from = range.unbounded
       ? (firstDays
           .filter(keep)
-          .map((row) => row.utc_day)
+          .flatMap((row) => (row.day ? [row.day] : []))
           .sort()[0] ?? range.to)
       : range.from;
     return { report, facts, from };
-  }
-
-  /** Keep reports available for dialects without a SQL bucket projection. */
-  async function aggregateDetail(
-    conn: DatabaseConnection,
-    caller: ReportCaller,
-    range: ReportRange,
-    query: UsageQuery,
-    groupBy: UsageGroupBy,
-    subject: UsageFilter['subject'],
-    prices: PriceBook,
-    online: boolean,
-  ) {
-    const read = await usageRecords(
-      conn,
-      caller,
-      range,
-      { ...query, subject },
-      true,
-    );
-    const records = subject
-      ? read.records.filter((record) => record.subjectKind !== '')
-      : read.records;
-    const from = range.unbounded
-      ? records.reduce(
-          (earliest, record) => (record.day < earliest ? record.day : earliest),
-          range.to,
-        )
-      : range.from;
-    return {
-      facts: read.facts,
-      from,
-      report: aggregateUsage(
-        records.filter(
-          (record) =>
-            online || (record.type !== 'online' && record.tool !== 'online'),
-        ),
-        groupBy,
-        prices,
-        undefined,
-        query.series === true,
-      ),
-    };
   }
 
   return {
@@ -703,38 +538,20 @@ export function createReportService(deps: {
       const groupBy = query.groupBy ?? 'agent';
       if (!USAGE_GROUP_BYS.includes(groupBy))
         throw invalid(`groupBy must be one of ${USAGE_GROUP_BYS.join(', ')}.`);
-      const subject =
-        query.subjectKind && query.subjectId
-          ? { kind: query.subjectKind, id: query.subjectId }
-          : null;
-      // One subject's report covers its whole life unless a start is asked: it is never more than that subject's runs.
+      // A subject report covers its whole life unless a starting date was requested.
       const range = reportRange(query, deps.clock.now(), {
-        unbounded: subject !== null,
+        unbounded: Boolean(query.subjectKind && query.subjectId),
       });
       const conn = deps.tx.read();
-      const prices = await listPrices(conn);
-      const online = await deps.includeOnlineUsage();
-      const { report, facts, from } = SQL_USAGE_DIALECTS.has(conn.dialect)
-        ? await aggregateInSql(
-            conn,
-            caller,
-            range,
-            query,
-            groupBy,
-            subject,
-            prices,
-            online,
-          )
-        : await aggregateDetail(
-            conn,
-            caller,
-            range,
-            query,
-            groupBy,
-            subject,
-            prices,
-            online,
-          );
+      const { report, facts, from } = await aggregate(
+        conn,
+        caller,
+        range,
+        query,
+        groupBy,
+        await deps.includeOnlineUsage(),
+        await listPrices(conn),
+      );
       const names = await groupNames(
         conn,
         groupBy,
@@ -829,24 +646,35 @@ export function createReportService(deps: {
         await runsQueued(conn, caller, range),
         range.groupId,
       );
-      // Cost of the usage reported in the range.
-      const { records } = await usageRecords(conn, caller, range, {
-        groupId: range.groupId,
-      });
       const prices = await listPrices(conn);
-      const usage = aggregateUsage(records, 'agent', prices);
-      const byType = aggregateUsage(records, 'type', prices);
+      const [byAgent, byAgentType] = await Promise.all([
+        aggregate(
+          conn,
+          caller,
+          range,
+          { groupId: range.groupId ?? undefined },
+          'agent',
+          true,
+          prices,
+        ),
+        aggregate(
+          conn,
+          caller,
+          range,
+          { groupId: range.groupId ?? undefined, series: true },
+          'type',
+          true,
+          prices,
+        ),
+      ]);
+      const usage = byAgent.report;
+      const byType = byAgentType.report;
       const dailyCost = (type: 'online' | 'runner') =>
         new Map(
-          aggregateUsage(
-            records.filter((record) =>
-              type === 'online'
-                ? record.type === 'online'
-                : record.type !== 'online',
-            ),
-            'day',
-            prices,
-          ).daily.map((point) => [point.day, point.cost] as const),
+          byType.daily.flatMap(({ day, series }) => {
+            const point = series?.find((point) => point.key === type);
+            return point ? [[day, point.cost] as const] : [];
+          }),
         );
       const names = await agentNames(conn);
       return {

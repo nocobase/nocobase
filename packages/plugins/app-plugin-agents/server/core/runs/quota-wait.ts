@@ -46,6 +46,7 @@ export async function waitForQuota(
       leaseExpiresAt: null,
       dispatchedAt: null,
       startedAt: null,
+      durationMs: null,
       acceptsInput: false,
       failureReason: request.reason,
       failureDetail: request.detail?.slice(0, 10_000) ?? null,

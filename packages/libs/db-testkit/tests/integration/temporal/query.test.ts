@@ -1,4 +1,3 @@
-import type { Knex } from 'knex';
 import { expect, it } from 'vitest';
 import { describeIntegrationDatabases } from '../helpers.js';
 
@@ -19,44 +18,6 @@ describeIntegrationDatabases('Temporal query values', (context) => {
       collection.datetimeTz('instant').nullable();
     });
   }
-
-  it('encodes nested temporal comparisons when compiling a select for composition', async () => {
-    await createCollection('temporalQueryCompiled');
-    const query = context.database.query();
-    await query
-      .insertInto('temporalQueryCompiled')
-      .values([
-        { id: 'match', instant: values.instant },
-        { id: 'other', instant: '2026-09-07T01:30:00.120Z' },
-      ])
-      .execute();
-    const select = query
-      .selectFrom('temporalQueryCompiled as outerRow')
-      .select(['outerRow.id', 'outerRow.instant'])
-      .where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom('temporalQueryCompiled as innerRow')
-            .select('innerRow.id')
-            .whereRef('innerRow.id', '=', 'outerRow.id')
-            .where('innerRow.instant', 'in', ['2026-09-06T09:30:00.120+08:00']),
-        ),
-      );
-    const { sql, parameters } = await select.compileWithFieldTypes();
-    // Temporal predicates may add dialect-specific casts. The projection stays raw for composition.
-    expect(sql.split(' from ', 1)[0]).toBe(
-      select.compile().sql.split(' from ', 1)[0],
-    );
-    const rows = await context.db
-      .from(
-        context.db.raw('(?) ??', [
-          context.db.raw(sql, parameters as Knex.RawBinding[]),
-          'matching_rows',
-        ]),
-      )
-      .select('id');
-    expect(rows).toEqual([{ id: 'match' }]);
-  });
 
   it('inserts, selects, and updates temporal values through Query', async () => {
     await createCollection('temporalQueryValues');

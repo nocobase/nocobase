@@ -31,7 +31,7 @@ Query chains are immutable. Derive queries from an existing chain or use the `cl
 
 ## Compilation, writes and result decoding
 
-`compile()` returns `{ sql, parameters }` synchronously. Use `await select.compileWithFieldTypes()` to compose a select into native SQL with the same field-aware binding of filter values as `execute()` and the native projections of `compile()`. Executing compiled SQL directly through Knex bypasses Query result decoding. Unrestricted updates/deletes require an explicit `allowAllRows()` call.
+`compile()` returns `{ sql, parameters }` without executing or performing the asynchronous metadata work used for some numeric projections. Executing compiled SQL directly through Knex bypasses Query result decoding. Unrestricted updates/deletes require an explicit `allowAllRows()` call.
 
 Execution can inspect resolved numeric field metadata for precision handling. This differs from applying Collection-level naming overrides or Repository policies. Output type arguments such as `execute<MyRow>()` are caller assertions; they do not validate a selected row's shape. The default query result is a general `Row`, and selecting fields does not provide Repository-style projection inference.
 

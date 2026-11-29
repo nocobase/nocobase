@@ -55,6 +55,7 @@ it('hides an unreadable subject from every run endpoint, list, options, reports 
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
         reasoningTokens: 0,
+        day: h.clock.now().toISOString().slice(0, 10),
         createdAt: h.clock.now().toISOString(),
       },
     });
@@ -227,6 +228,7 @@ it('matches equivalent datetimeTz values in run visibility and usage reports', a
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
         reasoningTokens: 0,
+        day: h.clock.now().toISOString().slice(0, 10),
         createdAt: h.clock.now().toISOString(),
       },
     });
@@ -360,6 +362,7 @@ it('keeps list and statistics visibility reads constant as the dataset grows', a
         cacheReadTokens: 0,
         cacheWriteTokens: 0,
         reasoningTokens: 0,
+        day: h.clock.now().toISOString().slice(0, 10),
         createdAt: h.clock.now().toISOString(),
       },
     });
@@ -449,6 +452,7 @@ it('scopes and counts usage for 501 runs within a fixed query budget', async () 
           cacheReadTokens: 0,
           cacheWriteTokens: 0,
           reasoningTokens: 0,
+          day: h.clock.now().toISOString().slice(0, 10),
           createdAt: h.clock.now().toISOString(),
         })),
       ),

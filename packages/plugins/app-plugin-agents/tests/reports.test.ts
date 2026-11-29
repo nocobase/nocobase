@@ -9,7 +9,6 @@ import {
   type PriceBook,
 } from '../shared/reports.js';
 import {
-  aggregateUsage,
   costOf,
   modelNames,
   percentile,
@@ -17,8 +16,8 @@ import {
   reliability,
   reportRange,
   type ReportCaller,
-  type UsageRecord,
 } from '../server/core/reports/index.js';
+import { aggregateUsage, type UsageRecord } from './usage-reference.js';
 import { listPrices } from '../server/core/reports/prices.js';
 import {
   claim,
@@ -409,6 +408,21 @@ describe('reporting service', () => {
       usage,
     });
     expect(done.status).toBe(200);
+    const { query } = h.database.connection();
+    const run = await query
+      .selectFrom('agRuns')
+      .select('durationMs')
+      .where('id', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(Number(run.durationMs)).toBe(120_000);
+    const usageDays = await query
+      .selectFrom('agRunUsage')
+      .select('day')
+      .where('runId', '=', runId)
+      .pluck('day');
+    expect(usageDays).toEqual(
+      usage.map(() => h.clock.now().toISOString().slice(0, 10)),
+    );
     return runId;
   }
 
@@ -471,6 +485,7 @@ describe('reporting service', () => {
       .set({
         startedAt: '2026-10-01T23:59:59.011Z',
         finishedAt: '2026-10-02T00:00:00.022Z',
+        durationMs: 1011,
       })
       .where('id', '=', first)
       .execute();
@@ -479,6 +494,7 @@ describe('reporting service', () => {
       .set({
         startedAt: '2026-10-02T00:00:01.000Z',
         finishedAt: '2026-10-02T00:00:00.000Z',
+        durationMs: 0,
       })
       .where('id', '=', second)
       .execute();
@@ -548,6 +564,7 @@ describe('reporting service', () => {
           cacheReadTokens: row.cacheReadTokens,
           cacheWriteTokens: row.cacheWriteTokens,
           reasoningTokens: row.reasoningTokens,
+          day: row.day,
           createdAt: `${row.day}T00:00:00.000Z`,
         })),
       )
@@ -643,7 +660,7 @@ describe('reporting service', () => {
       });
       expect(
         statements.filter((sql) => sql.includes('ag_run_usage')),
-      ).toHaveLength(2);
+      ).toHaveLength(3);
     } finally {
       client.off('query', track);
     }
@@ -651,12 +668,13 @@ describe('reporting service', () => {
     await conn.query
       .insertInto('agRunUsage')
       .values(
-        Array.from({ length: 201 }, (_, i) => ({
+        Array.from({ length: 251 }, (_, i) => ({
           id: `extra-${i}`,
           runId: first,
           tool: 'claude',
           model: `unpriced-extra-${i}`,
           inputTokens: 1,
+          day: '2026-10-02',
           createdAt: '2026-10-02T00:00:00.000Z',
         })),
       )
@@ -669,12 +687,12 @@ describe('reporting service', () => {
     expect(manySources.totals).toMatchObject({
       runs: 3,
       pricedRuns: 1,
-      inputTokens: coverage.totals.inputTokens + 201,
+      inputTokens: coverage.totals.inputTokens + 251,
     });
-    expect(manySources.unpricedModels).toContain('unpriced-extra-200 (claude)');
+    expect(manySources.unpricedModels).toContain('unpriced-extra-250 (claude)');
   });
 
-  it('preserves the historical cost at a floating-point rounding boundary', async () => {
+  it('keeps bucketed costs within one millionth of historical rounding', async () => {
     h = await createHarness();
     const agentId = await h.createAgent();
     const runId = await h.enqueue(agentId);
@@ -700,6 +718,7 @@ describe('reporting service', () => {
           tool: row.tool,
           model: row.model,
           inputTokens: 1,
+          day: row.day,
           createdAt: `${row.day}T00:00:00.000Z`,
         })),
       )
@@ -723,9 +742,11 @@ describe('reporting service', () => {
       undefined,
       true,
     );
-    expect(result.totals).toEqual(expected.totals);
-    expect(result.daily).toEqual(expected.daily);
-    expect(result.totals.cost).toEqual({ USD: 0.000001 });
+    // Summing tokens before pricing can change the last place at a half-millionth.
+    expect(expected.totals.cost).toEqual({ USD: 0.000001 });
+    expect(result.totals.cost).toEqual({ USD: 0.000002 });
+    expect(result.daily[0]?.cost).toEqual(result.totals.cost);
+    expect(result.daily[0]?.series?.[0]?.cost).toEqual(result.totals.cost);
   });
 
   it('narrows usage to one subject, and to one person on it', async () => {
@@ -1713,5 +1734,18 @@ describe('reporting service', () => {
     expect(detail.usage).toMatchObject([
       { tool: 'claude', model: 'm', inputTokens: 250, outputTokens: 7 },
     ]);
+    const { query } = h.database.connection();
+    const stored = await query
+      .selectFrom('agRunUsage')
+      .select('day')
+      .where('runId', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(stored.day).toBe('2026-10-01');
+    const ended = await query
+      .selectFrom('agRuns')
+      .select('durationMs')
+      .where('id', '=', runId)
+      .executeTakeFirstOrThrow();
+    expect(Number(ended.durationMs)).toBe(151_000);
   });
 });

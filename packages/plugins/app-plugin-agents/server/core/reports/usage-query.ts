@@ -1,6 +1,10 @@
-/** SQL projections of the same permission-scoped usage relation. Only the run-count query deduplicates run IDs. */
-import type { DatabaseConnection, SelectQuery } from '@nocobase/db';
-import type { Knex } from 'knex';
+import type {
+  DatabaseConnection,
+  Expression,
+  ExpressionBuilder,
+  SelectQuery,
+  SqlBool,
+} from '@nocobase/db';
 
 import { ONLINE_TOOL, type UsageGroupBy } from '../../../shared/reports.js';
 import { runVisibility, subjectBounds } from '../runs/access.js';
@@ -13,12 +17,15 @@ export interface UsageFilter {
   readonly subject?: { readonly kind: string; readonly id: string } | null;
 }
 
+type SourceFilter = (eb: ExpressionBuilder) => Expression<SqlBool>;
+
 interface UsageScope {
   readonly base: SelectQuery;
   readonly hasBounds: boolean;
   online(included: boolean): SelectQuery;
+  runs(online: boolean): SelectQuery;
   namedSubjects(query: SelectQuery): SelectQuery;
-  withInside(query: SelectQuery, alias: string): SelectQuery;
+  withInside(query: SelectQuery): SelectQuery;
 }
 
 export async function usageScope(
@@ -37,18 +44,24 @@ export async function usageScope(
     'run',
     bounds,
   );
-  let base = conn.query
-    .selectFrom('agRunUsage as usage')
-    .innerJoin('agRuns as run', 'run.id', 'usage.runId')
-    .where('usage.createdAt', '>=', range.start)
-    .where('usage.createdAt', '<', range.end)
-    .where(visibility);
-  if (filter.agentId) base = base.where('run.agentId', '=', filter.agentId);
-  if (filter.userId) base = base.where('run.actorUserId', '=', filter.userId);
-  if (filter.subject)
-    base = base
-      .where('run.subjectKind', '=', filter.subject.kind)
-      .where('run.subjectId', '=', filter.subject.id);
+  function visible(query: SelectQuery) {
+    query = query.where(visibility);
+    if (filter.agentId) query = query.where('run.agentId', '=', filter.agentId);
+    if (filter.userId)
+      query = query.where('run.actorUserId', '=', filter.userId);
+    if (filter.subject)
+      query = query
+        .where('run.subjectKind', '=', filter.subject.kind)
+        .where('run.subjectId', '=', filter.subject.id);
+    return query;
+  }
+  const base = visible(
+    conn.query
+      .selectFrom('agRunUsage as usage')
+      .innerJoin('agRuns as run', 'run.id', 'usage.runId')
+      .where('usage.createdAt', '>=', range.start)
+      .where('usage.createdAt', '<', range.end),
+  );
   return {
     base,
     online(included: boolean) {
@@ -57,6 +70,20 @@ export async function usageScope(
         : base
             .where('run.agentType', '!=', ONLINE_TOOL)
             .where('usage.tool', '!=', ONLINE_TOOL);
+    },
+    /** Semijoin keeps each run once and lets the optimizer start from the usage date index. */
+    runs(online: boolean) {
+      let query = visible(conn.query.selectFrom('agRuns as run'));
+      if (!online) query = query.where('run.agentType', '!=', ONLINE_TOOL);
+      return query.where((eb) => {
+        let usage = eb
+          .selectFrom('agRunUsage as usage')
+          .select('usage.runId')
+          .where('usage.createdAt', '>=', range.start)
+          .where('usage.createdAt', '<', range.end);
+        if (!online) usage = usage.where('usage.tool', '!=', ONLINE_TOOL);
+        return eb('run.id', 'in', usage);
+      });
     },
     namedSubjects(query: SelectQuery) {
       if (!bounds) return query;
@@ -73,64 +100,54 @@ export async function usageScope(
         ]),
       );
     },
-    withInside(query: SelectQuery, alias: string) {
+    withInside(query: SelectQuery) {
       if (!bounds) return query;
-      return query
-        .leftJoin('agRuns as scopeRun', (join) =>
-          join
-            .onRef('scopeRun.id', '=', 'run.id')
-            .on((eb) => eb.not(eb.not(bounds(eb, 'run')))),
-        )
-        .select(`scopeRun.id as ${alias}`);
+      return query.leftJoin('agRuns as scopeRun', (join) =>
+        // Preserve the grouped predicate when QueryAdapter renders nested EXISTS in JOIN ON.
+        join
+          .onRef('scopeRun.id', '=', 'run.id')
+          .on((eb) => eb.not(eb.not(bounds(eb, 'run')))),
+      );
     },
     hasBounds: bounds !== null,
   };
 }
 
 export interface SubjectBucket {
-  readonly subject_kind?: string;
-  readonly subject_id?: string;
-  readonly inside?: boolean | number;
+  readonly subjectKind?: string | null;
+  readonly subjectId?: string | null;
+  /** The joined subject kind is present only inside the caller's naming bound. */
+  readonly insideKind?: string | null;
+}
+
+interface UsageBucket extends SubjectBucket {
+  readonly dimension?: string | null;
+  readonly day?: string | null;
 }
 
 export interface SourceBucket {
   readonly tool: string;
-  readonly model_service: string | null;
+  readonly modelService: string | null;
   readonly model: string | null;
 }
 
-export interface TokenBucket extends SubjectBucket, SourceBucket {
-  readonly dimension?: string | null;
-  readonly utc_day?: string;
+export interface TokenBucket extends UsageBucket, SourceBucket {
   readonly records: string | number;
-  readonly input_tokens: string | number;
-  readonly output_tokens: string | number;
-  readonly cache_read_tokens: string | number;
-  readonly cache_write_tokens: string | number;
-  readonly reasoning_tokens: string | number;
+  readonly firstId: string;
+  readonly inputTokens: string | number;
+  readonly outputTokens: string | number;
+  readonly cacheReadTokens: string | number;
+  readonly cacheWriteTokens: string | number;
+  readonly reasoningTokens: string | number;
 }
 
-export interface RunBucket extends SubjectBucket {
-  readonly dimension?: string | null;
-  readonly utc_day?: string;
-  readonly runs: string | number;
-  readonly duration: string | number | null;
-  readonly unpriced_runs: string | number | null;
+export interface RunBucket extends UsageBucket {
+  readonly runs?: string | number;
+  readonly durationMs?: string | number | null;
+  readonly runId?: string;
 }
 
-const sourceColumns = ['tool', 'model_service', 'model'] as const;
-const tokenColumns = [
-  'input_tokens',
-  'output_tokens',
-  'cache_read_tokens',
-  'cache_write_tokens',
-  'reasoning_tokens',
-];
-const usageColumns = [
-  'usage.tool as tool',
-  'usage.modelService as model_service',
-  'usage.model as model',
-];
+const sourceColumns = ['usage.tool', 'usage.modelService', 'usage.model'];
 const dimensionColumns = {
   agent: 'run.agentId',
   person: 'run.actorUserId',
@@ -138,134 +155,127 @@ const dimensionColumns = {
   tool: 'usage.tool',
   type: 'run.agentType',
 } as const;
-
-type SqlDay<T> = Omit<T, 'utc_day'> & { readonly utc_day?: string | number };
 type Dimension = UsageGroupBy | null;
 export type SubjectProjection = 'none' | 'legacy' | 'shown';
 
+function sourceFilter(sources: readonly SourceBucket[]): SourceFilter {
+  const groups = new Map<
+    string,
+    { tool: string; modelService: string | null; models: (string | null)[] }
+  >();
+  for (const { tool, modelService, model } of sources) {
+    const key = JSON.stringify([tool, modelService]);
+    const group = groups.get(key) ?? { tool, modelService, models: [] };
+    group.models.push(model);
+    groups.set(key, group);
+  }
+  return (eb: ExpressionBuilder) =>
+    eb.or(
+      [...groups.values()].map(({ tool, modelService, models }) => {
+        const named = models.filter((model): model is string => model !== null);
+        return eb.and([
+          eb('usage.tool', '=', tool),
+          eb(
+            'usage.modelService',
+            modelService === null ? 'is' : '=',
+            modelService,
+          ),
+          eb.or([
+            ...(named.length ? [eb('usage.model', 'in', named)] : []),
+            ...(models.includes(null) ? [eb('usage.model', 'is', null)] : []),
+          ]),
+        ]);
+      }),
+    );
+}
+
+/** Group model/tool/day only after the date and visibility filters are applied. */
+interface UsageQueries {
+  tokens(
+    projection: SubjectProjection,
+    groupBy: Dimension,
+    byDay: boolean,
+  ): Promise<TokenBucket[]>;
+  runs(
+    projection: SubjectProjection,
+    groupBy: Dimension,
+    overlaps: boolean,
+    mergeBlankModels?: boolean,
+  ): Promise<RunBucket[]>;
+  unpricedRuns(
+    projection: SubjectProjection,
+    groupBy: Dimension,
+    unpriced: readonly SourceBucket[],
+    mergeBlankModels: boolean,
+  ): Promise<RunBucket[]>;
+  firstDays(
+    projection: SubjectProjection,
+  ): Promise<(SubjectBucket & { day: string | null })[]>;
+}
+
 export function createUsageQueries(
-  client: Knex,
-  dialect: string,
   scope: UsageScope,
   online: boolean,
   legacyKinds: readonly string[],
-) {
-  const mysql = dialect === 'mysql';
-  const sqlite = dialect === 'sqlite';
-  const day = mysql
-    ? "date_format(??, '%Y-%m-%d')"
-    : sqlite
-      ? "strftime('%Y-%m-%d', ??)"
-      : "cast(?? at time zone 'UTC' as date) - date '1970-01-01'";
-  const duration = mysql
-    ? 'greatest(0, coalesce(timestampdiff(microsecond, ??, ??) div 1000, 0))'
-    : sqlite
-      ? 'max(0, coalesce(round((julianday(??) - julianday(??)) * 86400000), 0))'
-      : "greatest(0, coalesce(round(date_part('epoch', ?? - ??) * 1000), 0))";
-  // Default MySQL collations can merge distinct JS strings (including model IDs that differ only in case).
-  const exact = (column: string) =>
-    mysql ? client.raw('cast(?? as binary)', [column]) : client.ref(column);
-  // PostgreSQL groups on compact day numbers. Format each bucket only after the read.
-  const dayText = (value: string | number): string =>
-    mysql || sqlite
-      ? String(value)
-      : new Date(Number(value) * 86_400_000).toISOString().slice(0, 10);
-  const formatDays = <T extends { readonly utc_day?: string }>(
-    rows: readonly SqlDay<T>[],
-  ) =>
-    rows.map((row) => ({
-      ...row,
-      utc_day: row.utc_day === undefined ? undefined : dayText(row.utc_day),
-    }));
+): UsageQueries {
   const scoped = scope.online(online);
 
-  async function projected(
+  function project(
     query: SelectQuery,
     projection: SubjectProjection,
     groupBy: Dimension,
     byDay: boolean,
   ) {
-    if (projection !== 'none')
-      query = query.select([
-        'run.subjectKind as raw_subject_kind',
-        'run.subjectId as raw_subject_id',
-      ]);
-    if (projection === 'shown') query = scope.withInside(query, 'inside_id');
+    const columns: string[] = [];
+    if (projection === 'legacy') {
+      query = query.leftJoin('agRuns as legacyRun', (join) =>
+        join
+          .onRef('legacyRun.id', '=', 'run.id')
+          .on('run.subjectKind', 'in', legacyKinds),
+      );
+      columns.push('legacyRun.subjectKind', 'legacyRun.subjectId');
+    }
+    if (projection === 'shown') {
+      columns.push('run.subjectKind', 'run.subjectId');
+      if (scope.hasBounds) {
+        query = scope
+          .withInside(query)
+          .select('scopeRun.subjectKind as insideKind');
+        columns.push('scopeRun.subjectKind');
+      }
+    }
+    const subjects = columns.filter(
+      (column) => column !== 'scopeRun.subjectKind',
+    );
+    if (subjects.length) query = query.select(subjects);
 
-    const column =
+    const dimension =
       groupBy && groupBy in dimensionColumns
         ? dimensionColumns[groupBy as keyof typeof dimensionColumns]
-        : null;
-    if (column) query = query.select(`${column} as dimension_value`);
-    const dated = byDay || groupBy === 'day';
-    if (dated) query = query.select('usage.createdAt as usage_at');
-    const { sql, parameters } = await query.compileWithFieldTypes();
-    const rows = client.from(
-      client.raw('(?) as scoped_usage', [
-        client.raw(sql, parameters as Knex.RawBinding[]),
-      ]),
-    );
-    const keys: string[] = [];
-    if (column) {
-      rows.select(
-        groupBy === 'model'
-          ? client.raw("coalesce(??, '') as dimension", [
-              exact('dimension_value'),
-            ])
-          : client.raw('?? as dimension', [exact('dimension_value')]),
-      );
-      keys.push('dimension');
+        : undefined;
+    if (dimension) {
+      query = query.select(`${dimension} as dimension`);
+      columns.push(dimension);
     }
-    if (dated) {
-      rows.select(client.raw(`${day} as utc_day`, ['usage_at']));
-      keys.push('utc_day');
+    if (byDay || groupBy === 'day') {
+      query = query.select('usage.day');
+      columns.push('usage.day');
     }
-    if (projection !== 'none') {
-      if (projection === 'legacy') {
-        const values = legacyKinds.map(() => '?').join(', ');
-        for (const field of ['subject_kind', 'subject_id']) {
-          rows.select(
-            client.raw(`case when ?? in (${values}) then ?? end as ??`, [
-              exact('raw_subject_kind'),
-              ...legacyKinds,
-              exact(`raw_${field}`),
-              field,
-            ]),
-          );
-        }
-      } else {
-        rows.select(
-          ['subject_kind', 'subject_id'].map((field) =>
-            client.raw('?? as ??', [exact(`raw_${field}`), field]),
-          ),
-        );
-        if (scope.hasBounds) {
-          rows.select(client.raw('?? is not null as inside', ['inside_id']));
-          keys.push('inside');
-        }
-      }
-      keys.push('subject_kind', 'subject_id');
-    }
-    return { rows, keys };
+    return { query, columns };
   }
 
-  function unpricedFlag(unpriced: readonly SourceBucket[]) {
-    const matches = unpriced.map((source) => {
-      const columns = sourceColumns.map((column) => {
-        const value = source[column];
-        const key = exact(column);
-        return value === null
-          ? client.raw('?? is null', [key])
-          : client.raw('?? = ?', [key, value]);
-      });
-      return client.raw('(?)', [
-        client.raw(columns.map(() => '?').join(' and '), columns),
-      ]);
-    });
-    return client.raw(
-      `case when ${matches.map(() => '?').join(' or ')} then 1 else 0 end`,
-      matches,
-    );
+  function group({ query, columns }: ReturnType<typeof project>) {
+    return columns.length ? query.groupBy(columns) : query;
+  }
+
+  function runIdentities(
+    query: SelectQuery,
+    projection: SubjectProjection,
+    groupBy: Dimension,
+  ) {
+    return project(query, projection, groupBy, false)
+      .query.select('run.id as runId')
+      .distinct();
   }
 
   return {
@@ -273,109 +283,100 @@ export function createUsageQueries(
       projection: SubjectProjection,
       groupBy: Dimension,
       byDay: boolean,
-      preserveCostOrder = false,
     ): Promise<TokenBucket[]> {
-      const { rows, keys } = await projected(
-        scoped.select([
-          ...usageColumns,
-          'usage.id as usage_id',
-          'usage.inputTokens as input_tokens',
-          'usage.outputTokens as output_tokens',
-          'usage.cacheReadTokens as cache_read_tokens',
-          'usage.cacheWriteTokens as cache_write_tokens',
-          'usage.reasoningTokens as reasoning_tokens',
-        ]),
-        projection,
-        groupBy,
-        byDay,
-      );
-      rows.select(
-        sourceColumns.map((column) =>
-          client.raw('?? as ??', [exact(column), column]),
-        ),
-      );
-      // The legacy rounding order needs only token inputs. Run counts and timing stay aggregated in SQL.
-      if (preserveCostOrder) {
-        const ordered = (await rows
-          .select(tokenColumns)
-          .select(client.raw('1 as records'))
-          .orderBy('usage_id')) as SqlDay<TokenBucket>[];
-        return formatDays<TokenBucket>(ordered);
-      }
-      for (const column of tokenColumns) {
-        if (sqlite)
-          rows.select(client.raw('nb_decimal_sum(??) as ??', [column, column]));
-        else rows.sum({ [column]: column });
-      }
-      const buckets = (await rows
-        .count({ records: '*' })
-        .min({ first_id: 'usage_id' })
-        .groupBy([...keys, ...sourceColumns.map(exact)])
-        .orderBy('first_id')) as SqlDay<TokenBucket>[];
-      return formatDays<TokenBucket>(buckets);
+      const { query, columns } = project(scoped, projection, groupBy, byDay);
+      return query
+        .select(sourceColumns)
+        .select(({ fn }) => [
+          fn.countAll().as('records'),
+          fn.min('usage.id').as('firstId'),
+          fn.sum('usage.inputTokens').as('inputTokens'),
+          fn.sum('usage.outputTokens').as('outputTokens'),
+          fn.sum('usage.cacheReadTokens').as('cacheReadTokens'),
+          fn.sum('usage.cacheWriteTokens').as('cacheWriteTokens'),
+          fn.sum('usage.reasoningTokens').as('reasoningTokens'),
+        ])
+        .groupBy([...new Set([...columns, ...sourceColumns])])
+        .orderBy('firstId')
+        .execute<TokenBucket>();
     },
 
     async runs(
       projection: SubjectProjection,
       groupBy: Dimension,
-      unpriced: readonly SourceBucket[],
-      allUnpriced: boolean,
+      overlaps: boolean,
+      mergeBlankModels = false,
     ): Promise<RunBucket[]> {
-      const { rows, keys } = await projected(
-        scoped.select([
-          'run.id as run_id',
-          'run.startedAt as started_at',
-          'run.finishedAt as finished_at',
-          ...(unpriced.length && !allUnpriced ? usageColumns : []),
-        ]),
-        projection,
-        groupBy,
-        false,
-      );
-      // One intermediate row per run and dimension, entirely inside SQL. The same run can be
-      // fully priced for one model/day/tool and partially priced for a different group or the total.
-      rows
-        .select('run_id')
-        .max({
-          duration: client.raw(
-            duration,
-            mysql
-              ? ['started_at', 'finished_at']
-              : ['finished_at', 'started_at'],
-          ),
-        })
-        .groupBy([...keys, 'run_id']);
-      if (unpriced.length && !allUnpriced)
-        rows.max({ unpriced: unpricedFlag(unpriced) });
-      else
-        rows.select(
-          client.raw(allUnpriced ? '1 as unpriced' : '0 as unpriced'),
-        );
-      const totals = client
-        .from(rows.as('usage_runs'))
-        .count({ runs: '*' })
-        .sum({ duration: 'duration' })
-        .sum({ unpriced_runs: 'unpriced' });
-      if (keys.length) totals.select(keys).groupBy(keys);
-      const buckets = (await totals) as SqlDay<RunBucket>[];
-      return formatDays<RunBucket>(buckets);
+      if (overlaps) {
+        // NULL and empty model names share a report bucket. Distinct pairs
+        // supply its run count as well as its duration when both are present.
+        const countScope = mergeBlankModels
+          ? scoped
+              .where('usage.model', 'is not', null)
+              .where('usage.model', '!=', '')
+          : scoped;
+        const [counts, durations] = await Promise.all([
+          group(project(countScope, projection, groupBy, false))
+            .select(({ fn }) => [fn.count('run.id').distinct().as('runs')])
+            .execute<RunBucket>(),
+          // QueryAdapter cannot sum a derived table in FROM.
+          runIdentities(scoped, projection, groupBy)
+            .select('run.durationMs')
+            .execute<RunBucket>(),
+        ]);
+        return [
+          ...counts,
+          ...durations.map((row) => ({
+            ...row,
+            runs: mergeBlankModels && !row.dimension ? 1 : 0,
+          })),
+        ];
+      }
+      return group(project(scope.runs(online), projection, groupBy, false))
+        .select(({ fn }) => [
+          fn.countAll().as('runs'),
+          fn.sum('run.durationMs').as('durationMs'),
+        ])
+        .execute<RunBucket>();
     },
 
-    async firstDays(): Promise<
-      (SubjectBucket & { readonly utc_day: string })[]
-    > {
-      const { rows, keys } = await projected(
-        scope.base.select('usage.createdAt as first_at'),
-        'shown',
-        null,
-        false,
-      );
-      // Group first in SQL by the outer projection, which includes the naming bound.
-      const buckets: (SubjectBucket & { readonly utc_day: string | number })[] =
-        await rows
-          .select(client.raw(`min(${day}) as utc_day`, ['first_at']))
-          .groupBy(keys);
-      return buckets.map((row) => ({ ...row, utc_day: dayText(row.utc_day) }));
+    async unpricedRuns(
+      projection: SubjectProjection,
+      groupBy: Dimension,
+      unpriced: readonly SourceBucket[],
+      mergeBlankModels: boolean,
+    ): Promise<RunBucket[]> {
+      // Bound parameter lists independently of the number of models. A run
+      // can match multiple batches or both blank model values, so deduplicate
+      // their projected identities before merging counts.
+      const batchSize = 250;
+      if (unpriced.length > batchSize || mergeBlankModels) {
+        const rows: RunBucket[] = [];
+        for (let start = 0; start < unpriced.length; start += batchSize) {
+          const matches = scoped.where(
+            sourceFilter(unpriced.slice(start, start + batchSize)),
+          );
+          const batch = await runIdentities(
+            matches,
+            projection,
+            groupBy,
+          ).execute<RunBucket>();
+          for (const row of batch) rows.push(row);
+        }
+        return rows;
+      }
+      const matches = scoped.where(sourceFilter(unpriced));
+      return group(project(matches, projection, groupBy, false))
+        .select(({ fn }) => [fn.count('run.id').distinct().as('runs')])
+        .execute<RunBucket>();
+    },
+
+    async firstDays(
+      projection: SubjectProjection,
+    ): Promise<(SubjectBucket & { day: string | null })[]> {
+      return group(project(scope.base, projection, null, false))
+        .select(({ fn }) => [fn.min('usage.day').as('day')])
+        .execute();
     },
   };
 }

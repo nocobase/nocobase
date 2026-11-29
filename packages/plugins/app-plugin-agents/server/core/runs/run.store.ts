@@ -66,6 +66,7 @@ export interface RunRecord {
   readonly dispatchedAt: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
+  readonly durationMs?: number | string | null;
   readonly lastActivityAt: string | null;
   readonly cancelRequestedAt: string | null;
   readonly cancelledById: string | null;
@@ -132,6 +133,7 @@ export interface UsageRecord {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly reasoningTokens: number;
+  readonly day: string;
   readonly createdAt: string;
 }
 
