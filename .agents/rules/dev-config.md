@@ -21,6 +21,14 @@ First determine the runtime environment, then whether the package emits declarat
 
 A hybrid Node/DOM package such as `app-host` should use `server-library` and add the DOM library locally. Keep the package-specific `include`, `exclude`, `paths`, `rootDir`, `outDir`, `tsBuildInfoFile`, and special `types` settings in the consuming package because they depend on its directory layout.
 
+### Workspace TypeScript Build
+
+`pnpm build` compiles framework packages through a single native TypeScript 7 build and then generates database manifests, bundles assets, and runs application and documentation builds. `pnpm quality:build` adds the extra test and tooling projects to that compiler invocation. `pnpm typecheck` can also run on a cold checkout. Its source projects emit the declarations required by their references before the no-emit checks run.
+
+`pnpm build:references` regenerates the solution configurations and checks the graph. Package references come from workspace dependencies in `package.json` and compiler inputs come from each package's existing build and typecheck scripts and tsconfigs. Declare every imported workspace dependency and include all local files in the emitting config. The real build checks that composite projects have a complete input list. Build hooks that add package assets after compilation run from `pnpm build` or `pnpm quality:build`.
+
+For a compiler-only incremental run, use `pnpm exec tsc -b tsconfig.workspace.json tsconfig.workspace-check.json --builders 4 --checkers 1` after generating the solutions. The build metadata lives in each package's `node_modules/.cache/nocobase-tsc`. CI can cache it alongside the corresponding `dist` outputs, keyed by the checked-out commit and build scope. `pnpm pack:check` rejects archives containing a build info file or generated project config. Per-package build and typecheck commands also serve vendored workspaces and generated apps.
+
 ### Oxlint, ESLint, Prettier, Vitest, and Vite
 
 - Framework packages use a thin `oxlint.config.ts` with the Node or client library preset from `@nocobase/dev-config/oxlint`. Application templates use `createApplicationConfig`. Run `pnpm lint <paths>` or `pnpm lint:fix <paths>` for a scoped check. See the [Oxlint preset](../../packages/tools/dev-config/oxlint/README.md).

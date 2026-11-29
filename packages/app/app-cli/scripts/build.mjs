@@ -6,25 +6,27 @@ import path from 'node:path';
 const require = createRequire(import.meta.url);
 const packageRoot = path.resolve(import.meta.dirname, '..');
 
-rmSync(path.join(packageRoot, 'dist'), { force: true, recursive: true });
+if (process.argv[2] !== '--assets-only') {
+  rmSync(path.join(packageRoot, 'dist'), { force: true, recursive: true });
 
-// `tsconfig.json` compiles the TypeScript; `tsconfig.scripts.json` only emits declarations for the `.mjs` scripts
-// under `src/tools/scripts`, which are shipped as they are.
-for (const config of ['tsconfig.json', 'tsconfig.scripts.json']) {
-  const compile = spawnSync(
-    process.execPath,
-    [
-      path.join(
-        path.dirname(require.resolve('typescript/package.json')),
-        'bin',
-        'tsc',
-      ),
-      '-p',
-      config,
-    ],
-    { cwd: packageRoot, stdio: 'inherit' },
-  );
-  if (compile.status !== 0) process.exit(compile.status ?? 1);
+  // `tsconfig.json` compiles the TypeScript; `tsconfig.scripts.json` only emits declarations for the `.mjs` scripts
+  // under `src/tools/scripts`, which are shipped as they are.
+  for (const config of ['tsconfig.json', 'tsconfig.scripts.json']) {
+    const compile = spawnSync(
+      process.execPath,
+      [
+        path.join(
+          path.dirname(require.resolve('typescript/package.json')),
+          'bin',
+          'tsc',
+        ),
+        '-p',
+        config,
+      ],
+      { cwd: packageRoot, stdio: 'inherit' },
+    );
+    if (compile.status !== 0) process.exit(compile.status ?? 1);
+  }
 }
 
 function copyScripts(directory, target) {
