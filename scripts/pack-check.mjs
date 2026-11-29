@@ -256,6 +256,20 @@ export async function readPackedManifest(archivePath) {
   return JSON.parse(stdout);
 }
 
+async function checkPackedBuildCache(archivePath) {
+  const { stdout } = await execFileAsync('tar', ['-tzf', archivePath]);
+  const files = stdout
+    .split('\n')
+    .filter(
+      (file) => file.endsWith('.tsbuildinfo') || file.includes('/.tsbuild/'),
+    );
+  if (files.length > 0) {
+    throw new Error(
+      `TypeScript workspace cache in ${archivePath}: ${files.join(', ')}`,
+    );
+  }
+}
+
 export function validatePackedManifest(sourceManifest, packedManifest) {
   if (
     packedManifest.name !== sourceManifest.name ||
@@ -357,6 +371,7 @@ async function checkPackage({
 
   const packedManifest = await readPackedManifest(archivePath);
   validatePackedManifest(manifest, packedManifest);
+  await checkPackedBuildCache(archivePath);
   await run('pnpm', ['exec', 'publint', 'run', archivePath], {
     cwd: repoRoot,
     env,
