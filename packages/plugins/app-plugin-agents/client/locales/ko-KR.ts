@@ -167,6 +167,7 @@ const koKR: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: '새 모델 서비스…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -267,6 +268,17 @@ const koKR: LocaleResource<typeof enUS> = {
       model: '모델',
     },
     available: {
+      dialogTitle: '머신의 Agent 추가',
+      dialogDescription:
+        '런타임이 보고한 도구와 모델에서 선택합니다. 각 Agent는 "도구 / 모델"이며 해당 도구가 있는 아무 런타임에서 실행됩니다.',
+      refresh: '다시 확인',
+      missingTool: '원하는 도구나 머신이 보이지 않나요?',
+      missingToolHint:
+        '머신에 도구를 설치하고 런타임으로 연결하면 보고 후 여기에 표시됩니다.',
+      connectRuntime: '런타임 추가',
+      noRuntimeTitle: '온라인 런타임이 아직 없습니다',
+      noRuntimeHint:
+        'Claude Code, Codex 등이 설치된 머신을 연결하면 온라인이 된 후 도구와 모델이 여기에 표시됩니다.',
       open: 'Agent 추가',
       title: '사용 가능한 모델',
       description:
@@ -1249,6 +1261,7 @@ const koKR: LocaleResource<typeof enUS> = {
       },
       title: '단계',
       waiting: '실행 환경이 작업을 가져가기를 기다리는 중…',
+      elapsed: '실행 중 · {{time}}',
       starting: '시작하는 중…',
       started: 'Agent가 답변하는 중입니다.',
       finished: 'Agent가 답변을 마쳤습니다.',

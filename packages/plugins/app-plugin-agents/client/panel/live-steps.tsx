@@ -7,7 +7,7 @@ import { liveStepsView, stepLineText, useLiveRunEvents } from '../chat.js';
 import type { ConversationRun } from '../../shared/conversations.js';
 import { useLocale } from '@nocobase/i18n/client';
 import { ChevronRightIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import { RunTranscriptRow } from './components/agent-run-history.js';
 import {
@@ -26,15 +26,19 @@ export interface LiveStepsProps {
   readonly agentName: string;
   /** An online agent waits for no runner: the application takes its run at once. */
   readonly mode?: 'online' | 'runner';
+  /** When the turn began (the message it answers), for the time it has run so far. */
+  readonly since?: string;
 }
 
 export function LiveSteps({
   run,
   agentName,
   mode = 'runner',
+  since,
 }: LiveStepsProps): ReactElement {
   const { t } = useChatTranslation();
   const waiting = run.status === 'queued';
+  const elapsed = useElapsed(waiting ? undefined : since);
   return (
     <div
       className='flex flex-col gap-1'
@@ -45,6 +49,14 @@ export function LiveSteps({
       <p className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
         <Pulse />
         <span className='shrink-0 font-medium'>{agentName}</span>
+        {elapsed ? (
+          <span
+            className='truncate tabular-nums'
+            data-testid='chat-run-elapsed'
+          >
+            {t('chat.steps.elapsed', { time: elapsed })}
+          </span>
+        ) : null}
       </p>
       {waiting ? (
         <p className='px-1.5 text-xs text-muted-foreground'>
@@ -57,6 +69,37 @@ export function LiveSteps({
       )}
     </div>
   );
+}
+
+/** How long since `since`, as "6 min 12 sec" in the reader's language, counting each second; undefined without it. */
+function useElapsed(since: string | undefined): string | undefined {
+  const { locale } = useLocale();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!since) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [since]);
+  const start = since ? Date.parse(since) : Number.NaN;
+  if (!Number.isFinite(start)) return undefined;
+  return elapsedText(Math.max(0, Math.floor((now - start) / 1000)), locale);
+}
+
+/** Seconds as hours, minutes and seconds in `locale`, leaving out leading zero units: "1 hr 2 min", "6 min 12 sec". */
+export function elapsedText(total: number, locale: string): string {
+  const unit = (value: number, name: 'hour' | 'minute' | 'second') =>
+    new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: name,
+      unitDisplay: 'short',
+    }).format(value);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours > 0) return `${unit(hours, 'hour')} ${unit(minutes, 'minute')}`;
+  if (minutes > 0)
+    return `${unit(minutes, 'minute')} ${unit(seconds, 'second')}`;
+  return unit(seconds, 'second');
 }
 
 function renderMarkdown(text: string): ReactElement {

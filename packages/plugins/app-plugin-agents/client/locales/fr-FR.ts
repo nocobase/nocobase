@@ -172,6 +172,7 @@ const frFR: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Nouveau service de modèles…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -280,6 +281,17 @@ const frFR: LocaleResource<typeof enUS> = {
       model: 'Modèle',
     },
     available: {
+      dialogTitle: 'Ajouter des agents sur des machines',
+      dialogDescription:
+        'Choisissez parmi les outils et modèles signalés par vos environnements d’exécution. Chaque agent est « outil / modèle » et s’exécute sur tout environnement qui le possède.',
+      refresh: 'Vérifier à nouveau',
+      missingTool: 'Vous ne voyez pas l’outil ou la machine voulue ?',
+      missingToolHint:
+        'Installez l’outil sur une machine et connectez-la comme environnement d’exécution ; ses outils apparaissent ici une fois signalés.',
+      connectRuntime: 'Ajouter un environnement',
+      noRuntimeTitle: 'Aucun environnement en ligne pour l’instant',
+      noRuntimeHint:
+        'Connectez une machine équipée de Claude Code, Codex ou d’un autre outil ; ses outils et modèles apparaissent ici une fois en ligne.',
       open: 'Ajouter un Agent',
       title: 'Modèles disponibles',
       description:
@@ -1318,6 +1330,7 @@ const frFR: LocaleResource<typeof enUS> = {
       title: 'Étapes',
       waiting:
         'En attente d’un environnement d’exécution pour prendre en charge la demande…',
+      elapsed: 'En cours · {{time}}',
       starting: 'Démarrage…',
       started: 'L’Agent répond.',
       finished: 'L’Agent a fini de répondre.',

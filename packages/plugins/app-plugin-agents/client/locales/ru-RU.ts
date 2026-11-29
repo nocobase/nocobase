@@ -172,6 +172,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Новый сервис моделей…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -278,6 +279,17 @@ const ruRU: LocaleResource<typeof enUS> = {
       model: 'Модель',
     },
     available: {
+      dialogTitle: 'Добавить агентов на машинах',
+      dialogDescription:
+        'Выберите из инструментов и моделей, о которых сообщили среды выполнения. Каждый агент — это «инструмент / модель», он работает в любой среде, где они есть.',
+      refresh: 'Проверить снова',
+      missingTool: 'Не видите нужный инструмент или машину?',
+      missingToolHint:
+        'Установите инструмент на машину и подключите её как среду выполнения; её инструменты появятся здесь после отчёта.',
+      connectRuntime: 'Добавить среду выполнения',
+      noRuntimeTitle: 'Пока нет сред выполнения в сети',
+      noRuntimeHint:
+        'Подключите машину с Claude Code, Codex или другим инструментом; её инструменты и модели появятся здесь, когда она будет в сети.',
       open: 'Добавить Agent',
       title: 'Доступные модели',
       description:
@@ -1320,6 +1332,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       },
       title: 'Шаги',
       waiting: 'Ожидание среды выполнения, которая возьмёт задание…',
+      elapsed: 'Выполняется · {{time}}',
       starting: 'Запуск…',
       started: 'Agent отвечает.',
       finished: 'Agent закончил отвечать.',

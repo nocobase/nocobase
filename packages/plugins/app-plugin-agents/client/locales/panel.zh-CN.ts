@@ -241,6 +241,7 @@ const agentChatZhCN: AgentChatLocale = {
     steps: {
       title: '步骤',
       waiting: '正在等运行环境接手…',
+      elapsed: '运行中 · {{time}}',
       starting: '正在开始…',
       thinking: '正在思考…',
       reading: '正在查 {{subject}}',

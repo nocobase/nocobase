@@ -174,6 +174,7 @@ const deDE: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Neuer Modelldienst …',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -276,6 +277,17 @@ const deDE: LocaleResource<typeof enUS> = {
       model: 'Modell',
     },
     available: {
+      dialogTitle: 'Agenten auf Rechnern hinzufügen',
+      dialogDescription:
+        'Wählen Sie aus den Werkzeugen und Modellen, die Ihre Laufzeitumgebungen gemeldet haben. Jeder Agent ist „Werkzeug / Modell“ und läuft auf jeder Laufzeitumgebung, die es hat.',
+      refresh: 'Erneut prüfen',
+      missingTool: 'Werkzeug oder Rechner fehlt?',
+      missingToolHint:
+        'Installieren Sie das Werkzeug auf einem Rechner und verbinden Sie ihn als Laufzeitumgebung; seine Werkzeuge erscheinen hier, sobald er sie meldet.',
+      connectRuntime: 'Laufzeitumgebung hinzufügen',
+      noRuntimeTitle: 'Noch keine Laufzeitumgebung online',
+      noRuntimeHint:
+        'Verbinden Sie einen Rechner mit Claude Code, Codex oder einem anderen Werkzeug; seine Werkzeuge und Modelle erscheinen hier, sobald er online ist.',
       open: 'Agent hinzufügen',
       title: 'Verfügbare Modelle',
       description:
@@ -1306,6 +1318,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
       title: 'Schritte',
       waiting: 'Warten auf eine Laufzeitumgebung, die den Auftrag übernimmt …',
+      elapsed: 'Läuft · {{time}}',
       starting: 'Wird gestartet…',
       started: 'Der Agent antwortet.',
       finished: 'Der Agent hat die Antwort abgeschlossen.',

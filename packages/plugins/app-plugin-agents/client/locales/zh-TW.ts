@@ -163,6 +163,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       name: '名称',
       description: '用途',
       model: '模型',
+      newService: '新增模型服務…',
       modelHint: '默认对话模型跟随模型服务页的设置。',
       instructions: '指令',
       instructionsPlaceholder: '每次对话前告诉它的话',
@@ -263,6 +264,16 @@ const zhTW: LocaleResource<typeof enUS> = {
       model: '模型',
     },
     available: {
+      dialogTitle: '接入機器上的 Agent',
+      dialogDescription:
+        '選擇執行環境回報的工具和模型。每個 Agent 是「工具 / 模型」，在任何安裝了它的執行環境上執行。',
+      refresh: '重新檢測',
+      missingTool: '沒有看到想要的工具或機器？',
+      missingToolHint: '在機器上安裝工具並連接為執行環境，回報後會出現在這裡。',
+      connectRuntime: '新增執行環境',
+      noRuntimeTitle: '還沒有在線的執行環境',
+      noRuntimeHint:
+        '連接一台安裝了 Claude Code、Codex 等工具的機器，連上後它的工具和模型會出現在這裡。',
       open: '新增 Agent',
       title: '可用模型',
       description:
@@ -1209,6 +1220,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
       title: '步驟',
       waiting: '正在等執行環境接手…',
+      elapsed: '執行中 · {{time}}',
       starting: '正在開始…',
       started: 'Agent 正在回覆。',
       finished: 'Agent 回覆完成。',

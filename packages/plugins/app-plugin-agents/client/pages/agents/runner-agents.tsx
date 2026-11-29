@@ -38,7 +38,7 @@ import { AgentDialog } from './agent-dialog.js';
 import { useChatRoles, useRoleTitle } from './chat-roles.js';
 import { TeamDefaultAgent } from './team-default.js';
 import { agentModelOf } from '../../../shared/model-catalog.js';
-import { AvailableModelsDrawer } from './available-models-drawer.js';
+import { AddMachineAgentsDialog } from './add-machine/index.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
@@ -127,7 +127,7 @@ export function RunnerAgentsSection({
       )}
       <p className='text-sm text-muted-foreground'>{t('agents.howToAdd')}</p>
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
-      <AvailableModelsDrawer
+      <AddMachineAgentsDialog
         open={adding}
         onClose={() => onAddingChange(false)}
       />

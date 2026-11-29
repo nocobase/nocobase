@@ -170,6 +170,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'モデルサービスを新規作成…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -273,6 +274,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       model: 'モデル',
     },
     available: {
+      dialogTitle: 'マシン上の Agent を追加',
+      dialogDescription:
+        'ランタイムが報告したツールとモデルから選びます。各 Agent は「ツール / モデル」で、それを備えた任意のランタイムで実行されます。',
+      refresh: '再チェック',
+      missingTool: '目的のツールやマシンが見つかりませんか？',
+      missingToolHint:
+        'マシンにツールをインストールしてランタイムとして接続すると、報告後ここに表示されます。',
+      connectRuntime: 'ランタイムを追加',
+      noRuntimeTitle: 'オンラインのランタイムはまだありません',
+      noRuntimeHint:
+        'Claude Code や Codex などを入れたマシンを接続すると、オンラインになった後にツールとモデルがここに表示されます。',
       open: 'Agentを追加',
       title: '利用可能なモデル',
       description:
@@ -1275,6 +1287,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
       title: '手順',
       waiting: '実行環境が処理を引き受けるのを待っています…',
+      elapsed: '実行中 · {{time}}',
       starting: '開始しています…',
       started: 'Agent が返信中です。',
       finished: 'Agent の返信が完了しました。',

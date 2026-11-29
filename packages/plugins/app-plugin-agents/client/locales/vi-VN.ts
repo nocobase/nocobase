@@ -169,6 +169,7 @@ const viVN: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Dịch vụ mô hình mới…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -270,6 +271,17 @@ const viVN: LocaleResource<typeof enUS> = {
       model: 'Mô hình',
     },
     available: {
+      dialogTitle: 'Thêm agent trên máy',
+      dialogDescription:
+        'Chọn trong các công cụ và mô hình mà môi trường chạy đã báo cáo. Mỗi agent là "công cụ / mô hình" và chạy trên bất kỳ môi trường nào có nó.',
+      refresh: 'Kiểm tra lại',
+      missingTool: 'Không thấy công cụ hoặc máy bạn cần?',
+      missingToolHint:
+        'Cài công cụ trên một máy và kết nối nó làm môi trường chạy; công cụ sẽ xuất hiện ở đây sau khi được báo cáo.',
+      connectRuntime: 'Thêm môi trường chạy',
+      noRuntimeTitle: 'Chưa có môi trường chạy nào trực tuyến',
+      noRuntimeHint:
+        'Kết nối một máy có Claude Code, Codex hoặc công cụ khác; công cụ và mô hình sẽ xuất hiện ở đây khi máy trực tuyến.',
       open: 'Thêm agent',
       title: 'Các mô hình khả dụng',
       description:
@@ -1274,6 +1286,7 @@ const viVN: LocaleResource<typeof enUS> = {
       },
       title: 'Các bước',
       waiting: 'Đang chờ môi trường thực thi nhận việc…',
+      elapsed: 'Đang chạy · {{time}}',
       starting: 'Đang bắt đầu…',
       started: 'Agent đang trả lời.',
       finished: 'Agent đã trả lời xong.',

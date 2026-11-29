@@ -9,32 +9,15 @@
  * `@nocobase/app-plugin-agents/shared/conversations`), the one chosen, and `onSelect`; every word comes from `labels`,
  * English by default. A form that may choose no agent, such as a default setting, adds `noneOption` at the top of the
  * menu. Optional `models` adds offered chat models alongside Runner agents, with search and service groups; the caller
- * owns catalog loading, model selection and filtering online placeholders out of `agents`. `AgentIdentity` is the avatar,
- * dot and name on their own, for a picker that lists agents among other things.
+ * owns catalog loading, model selection and filtering online placeholders out of `agents`. `AgentIdentity`
+ * (`agent-identity.tsx`, re-exported here) is the avatar, dot and name on their own.
  */
 import { useChatTranslation } from '../panel/chat-i18n.js';
-import {
-  CheckIcon,
-  ChevronDownIcon,
-  SearchIcon,
-  SparklesIcon,
-} from 'lucide-react';
-import {
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactElement,
-} from 'react';
+import { CheckIcon, ChevronDownIcon, SparklesIcon } from 'lucide-react';
+import { useRef, useState, type ReactElement } from 'react';
 
-import { AgentAvatar } from './agent-avatar.js';
-import type {
-  ChatAgent,
-  ChatAvailability,
-  OfflineReason,
-} from '../../shared/conversations.js';
-import type { ModelRef, ModelService } from '../../shared/models.js';
-import { Badge } from './ui/badge.js';
-import { Input } from './ui/input.js';
+import type { ChatAgent } from '../../shared/conversations.js';
+import { AgentMenuItem, PickerSearch } from './agent-picker-menu.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -45,288 +28,32 @@ import {
   DropdownMenuTrigger,
 } from './ui/dropdown-menu.js';
 import { cn } from 'cn';
+import {
+  AgentIdentity,
+  AgentTag,
+  availabilityText,
+  labelsOf,
+} from './agent-identity.js';
 
-export interface AgentPickerLabels {
-  /** A `toolbar` trigger's accessible name; `{name}` is the agent shown with its availability (`withStatus`). */
-  readonly switch: string;
-  /** A `field` trigger's accessible name, such as the field's label and the agent: `{name}` as in `switch`. */
-  readonly field: string;
-  /** The agent and its availability in a trigger's accessible name: `{name}`, `{status}`. */
-  readonly withStatus: string;
-  /** The menu's heading while choosing who a new conversation goes to. */
-  readonly chooseFor: string;
-  /** The menu's heading when picking starts a new conversation (`bound`). */
-  readonly startWith: string;
-  /** Under the menu, when the conversation stays with its agent (`bound`). */
-  readonly boundHint: string;
-  /** Under the menu otherwise: where answers run. */
-  readonly modeHint: string;
-  readonly models: string;
-  readonly runnerAgents: string;
-  /** The trigger while no offered model or Runner agent is selected (including catalog loading). */
-  readonly modelPlaceholder: string;
-  /** A chosen model's accessible name; `{name}` and `{service}` identify the offered pair. */
-  readonly modelSwitch: string;
-  readonly modelHint: string;
-  readonly mixedHint: string;
-  readonly search: string;
-  readonly noResults: string;
-  readonly empty: string;
-  /** Shown in place of a name when there is no agent. */
-  readonly none: string;
-  /** A `field`'s chosen agent the list does not hold, such as one the viewer may not see. */
-  readonly unknown: string;
-  /** A `field`'s trigger while nothing is chosen. */
-  readonly placeholder: string;
-  readonly myDefault: string;
-  readonly systemDefault: string;
-  /** An agent only personal runners have. */
-  readonly personal: string;
-  /** A conversation answered by the system default in place of its own agent. */
-  readonly temporary: string;
-  readonly availability: Readonly<Record<'online' | OfflineReason, string>>;
-}
+import type { AgentPickerProps } from './agent-picker-types.js';
 
-const defaultAgentPickerLabels: AgentPickerLabels = {
-  switch: 'Chatting with {name}; choose another agent',
-  field: 'Agent: {name}',
-  withStatus: '{name}, {status}',
-  chooseFor: 'Chat with',
-  startWith: 'Start a new conversation with',
-  boundHint:
-    'A conversation stays with its agent; choosing another starts a new conversation.',
-  modeHint:
-    'Lists the enabled agents and says why one cannot answer you now. Answers run on a runner: the first reply waits for one to take it, usually a few seconds.',
-  models: 'Models',
-  runnerAgents: 'Agents',
-  modelPlaceholder: 'Choose a model',
-  modelSwitch: 'Chatting with {name} ({service}); choose a model or agent',
-  modelHint: 'Choose an online model to chat with.',
-  mixedHint: 'Choose an online model or an Agent on a runner to chat with.',
-  search: 'Search models or agents…',
-  noResults: 'No matches found',
-  empty: 'No agent you may chat with',
-  none: 'No agent',
-  unknown: 'Unknown agent',
-  placeholder: 'Choose an agent',
-  myDefault: 'My default',
-  systemDefault: 'System default',
-  personal: 'Personal runners only',
-  temporary: 'Temporary',
-  availability: {
-    online: 'Online',
-    agentMissing: 'Deleted',
-    agentArchived: 'Not enabled',
-    forbidden: 'Not available to you',
-    noModel: 'Configure a chat model first',
-    noRunner: 'No runner online, cannot be chosen',
-    othersPersonal: "Only others' personal runners have it",
-  },
-};
-
-function labelsOf(labels?: Partial<AgentPickerLabels>): AgentPickerLabels {
-  return labels
-    ? { ...defaultAgentPickerLabels, ...labels }
-    : defaultAgentPickerLabels;
-}
-
-export type AgentTagTone = 'grey' | 'blue' | 'violet' | 'amber';
-
-const TONE: Readonly<Record<AgentTagTone, string>> = {
-  grey: 'bg-muted text-muted-foreground',
-  blue: 'bg-blue-500/10 text-blue-700 dark:text-blue-300',
-  violet: 'bg-violet-500/10 text-violet-700 dark:text-violet-300',
-  amber: 'bg-amber-500/10 text-amber-700 dark:text-amber-300',
-};
-
-/** A small rounded tag in a tint of its hue. */
-export function AgentTag({
-  tone,
-  className,
-  ...props
-}: ComponentProps<'span'> & { readonly tone: AgentTagTone }): ReactElement {
-  return (
-    <Badge
-      data-size='sm'
-      variant='secondary'
-      data-tone={tone}
-      className={cn('font-normal', TONE[tone], className)}
-      {...props}
-    />
-  );
-}
-
-export interface AvailabilityDotProps {
-  readonly availability: ChatAvailability;
-  readonly className?: string;
-  readonly labels?: Partial<AgentPickerLabels>;
-}
-
-/** What an availability means in words, such as "Online" or "No runner online". */
-function availabilityText(
-  availability: ChatAvailability,
-  words: AgentPickerLabels,
-): string {
-  return availability.online
-    ? words.availability.online
-    : words.availability[availability.reason ?? 'noRunner'];
-}
-
-/** A green or grey dot with its meaning for screen readers. */
-export function AvailabilityDot({
-  availability,
-  className,
-  labels,
-}: AvailabilityDotProps): ReactElement {
-  const label = availabilityText(availability, labelsOf(labels));
-  return (
-    <span
-      role='img'
-      aria-label={label}
-      title={label}
-      data-online={availability.online ? 'true' : 'false'}
-      className={cn(
-        'inline-block size-2 shrink-0 rounded-full',
-        availability.online ? 'bg-green-500' : 'bg-muted-foreground/40',
-        className,
-      )}
-    />
-  );
-}
-
-/** An agent's tags: the viewer's default or the system default, and one only personal runners have. */
-export function AgentTags({
-  agent,
-  labels,
-}: {
-  readonly agent: ChatAgent;
-  readonly labels?: Partial<AgentPickerLabels>;
-}): ReactElement {
-  const words = labelsOf(labels);
-  return (
-    <>
-      {agent.isMyDefault ? (
-        <AgentTag tone='blue'>{words.myDefault}</AgentTag>
-      ) : agent.isSystemDefault ? (
-        <AgentTag tone='grey'>{words.systemDefault}</AgentTag>
-      ) : null}
-      {agent.personalOnly ? (
-        <AgentTag tone='violet'>{words.personal}</AgentTag>
-      ) : null}
-    </>
-  );
-}
-
-export interface AgentIdentityProps {
-  /** The name the avatar is drawn from; null draws a generic avatar. */
-  readonly name: string | null;
-  /** The text shown; `name` by default. */
-  readonly label?: string;
-  /** Its availability, as a dot on the avatar's corner; none when unknown. */
-  readonly availability?: ChatAvailability | null;
-  readonly labels?: Partial<AgentPickerLabels>;
-  readonly className?: string;
-  readonly nameClassName?: string;
-  /** The ring that cuts the dot out of the avatar, in the colour of what is behind it. */
-  readonly ringClassName?: string;
-}
-
-/** An agent as one row: its avatar with the availability dot on the corner, then its name. */
-export function AgentIdentity({
-  name,
-  label,
-  availability,
-  labels,
-  className,
-  nameClassName,
-  ringClassName = 'ring-background',
-}: AgentIdentityProps): ReactElement {
-  const text = label ?? name ?? '';
-  return (
-    <span className={cn('inline-flex min-w-0 items-center gap-1.5', className)}>
-      <span className='relative inline-flex shrink-0'>
-        <AgentAvatar name={name} size='xs' />
-        {availability ? (
-          <AvailabilityDot
-            availability={availability}
-            {...(labels ? { labels } : {})}
-            className={cn(
-              'absolute -right-0.5 -bottom-0.5 ring-2',
-              ringClassName,
-            )}
-          />
-        ) : null}
-      </span>
-      <span className={cn('truncate', nameClassName)} title={text}>
-        {text}
-      </span>
-    </span>
-  );
-}
-
-/** What the trigger shows when it is not simply the chosen agent, such as a conversation whose agent is gone. */
-export interface AgentPickerShown {
-  readonly name: string | null;
-  readonly availability?: ChatAvailability | null;
-  /** The system default answers in place of the conversation's own agent. */
-  readonly temporary?: boolean;
-}
-
-/** A choice of no agent at the top of the menu, checked while `value` is null. */
-export interface AgentPickerNoneOption {
-  readonly label: string;
-  readonly onSelect: () => void;
-}
-
-/**
- * `field` looks like a form's select: as wide as its container, the chosen agent and its availability, no tags.
- * `toolbar` is sized for a composer's toolbar, which is an `@container`: model names stay complete and may wrap; Runner names keep a generous truncation limit.
- */
-export type AgentPickerAppearance = 'field' | 'toolbar';
-
-/** Offers chat models alongside Runner agents; catalog loading and online-agent filtering belong to the caller. */
-export interface AgentPickerModels {
-  readonly services: readonly ModelService[];
-  readonly value: ModelRef | null;
-  readonly onSelect: (model: ModelRef) => void;
-  /** Optional inline controls for the selected model. Non-null controls keep its row open on selection. */
-  readonly renderSettings?: (model: ModelRef) => ReactElement | null;
-  /** A compact, accessible summary beside the selected model's name, even while the menu is closed. */
-  readonly summary?: () => { text: string; label: string } | null;
-  /** Blocks only model choices, never the Runner choices. */
-  readonly disabled?: boolean;
-}
-
-export interface AgentPickerProps {
-  /** Every agent the viewer may pick; Runner agents only when `models` is provided. */
-  readonly agents: readonly ChatAgent[];
-  /** The chosen agent's id; it gets a check mark unless `bound`. */
-  readonly value: string | null;
-  readonly onSelect: (agentId: string) => void;
-  /** Opts into model-aware choices. Pass Runner agents only in `agents`; omit to keep legacy agent-only behavior. */
-  readonly models?: AgentPickerModels;
-  /** `field` (the default) for forms and settings, `toolbar` for a composer. */
-  readonly appearance?: AgentPickerAppearance;
-  /** The trigger's content; the chosen agent by default. */
-  readonly shown?: AgentPickerShown;
-  /** An existing conversation: picking another agent starts a new conversation, so nothing is checked. */
-  readonly bound?: boolean;
-  /** Show what picking means under the menu (`boundHint` or `modeHint`); by default only in a `toolbar`. */
-  readonly showHint?: boolean;
-  /** How an agent is named, such as in the viewer's language; `agent.name` by default. */
-  readonly agentName?: (agent: ChatAgent) => string | null;
-  readonly labels?: Partial<AgentPickerLabels>;
-  /** Offers choosing no agent, such as "System default" for a person's own default. */
-  readonly noneOption?: AgentPickerNoneOption;
-  /** A `field`'s trigger while nothing is chosen; `labels.placeholder` by default. */
-  readonly placeholder?: string;
-  /** The trigger's id, for a form label. */
-  readonly id?: string;
-  readonly disabled?: boolean;
-  readonly className?: string;
-  readonly align?: 'start' | 'center' | 'end';
-  readonly 'data-testid'?: string;
-}
+export type {
+  AgentPickerAppearance,
+  AgentPickerModels,
+  AgentPickerNoneOption,
+  AgentPickerProps,
+  AgentPickerShown,
+} from './agent-picker-types.js';
+export {
+  AgentIdentity,
+  AgentTag,
+  AgentTags,
+  AvailabilityDot,
+  type AgentIdentityProps,
+  type AgentPickerLabels,
+  type AgentTagTone,
+  type AvailabilityDotProps,
+} from './agent-identity.js';
 
 function format(template: string, values: Record<string, string>): string {
   return template.replace(/\{(\w+)\}/g, (match, key: string) =>
@@ -431,34 +158,15 @@ export function AgentPicker({
   // Agents answering through a model service and those on machines, in two groups once the server says which is which.
   const grouped = !models && offered.some((agent) => agent.kind === 'api');
   const renderAgent = (agent: ChatAgent): ReactElement => (
-    <DropdownMenuItem
+    <AgentMenuItem
       key={agent.id}
-      // An agent that cannot answer the viewer now says why and cannot be picked.
-      disabled={!agent.availability.online && agent.id !== value}
-      onClick={() => onSelect(agent.id)}
-      data-agent={agent.id}
-      className='items-start'
-    >
-      <AgentAvatar name={agentName(agent)} size='xs' />
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate'>{agentName(agent) ?? words.none}</span>
-        {agent.description ? (
-          <span className='truncate text-xs text-muted-foreground'>
-            {agent.description}
-          </span>
-        ) : null}
-        {agent.availability.online ? null : (
-          <span className='truncate text-xs text-muted-foreground'>
-            {availabilityText(agent.availability, words)}
-          </span>
-        )}
-      </span>
-      <AgentTags agent={agent} labels={words} />
-      <AvailabilityDot availability={agent.availability} labels={words} />
-      {!bound && !models?.value && value === agent.id ? (
-        <CheckIcon className='size-3.5' aria-hidden='true' />
-      ) : null}
-    </DropdownMenuItem>
+      agent={agent}
+      name={agentName(agent)}
+      words={words}
+      checked={!bound && !models?.value && value === agent.id}
+      selectable={agent.availability.online || agent.id === value}
+      onSelect={() => onSelect(agent.id)}
+    />
   );
 
   return (
@@ -586,38 +294,12 @@ export function AgentPicker({
       >
         {models ? (
           <>
-            <div className='flex shrink-0 items-center gap-1.5 px-1.5 py-1'>
-              <SearchIcon
-                className='size-3.5 shrink-0 text-muted-foreground'
-                aria-hidden='true'
-              />
-              <Input
-                ref={searchRef}
-                type='search'
-                aria-label={words.search}
-                placeholder={words.search}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape' || event.key === 'Tab') return;
-                  event.stopPropagation();
-                  if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-                    event.preventDefault();
-                    const items = event.currentTarget
-                      .closest('[role="menu"]')
-                      ?.querySelectorAll<HTMLElement>(
-                        '[role="menuitem"]:not([aria-disabled="true"])',
-                      );
-                    const item =
-                      event.key === 'ArrowUp'
-                        ? items?.[items.length - 1]
-                        : items?.[0];
-                    item?.focus();
-                  }
-                }}
-                className='h-7 w-full min-w-0 rounded-sm border-0 bg-transparent px-0 py-0 text-base shadow-none outline-none md:text-xs dark:bg-transparent placeholder:text-muted-foreground focus-visible:rounded-sm focus-visible:ring-2 focus-visible:ring-ring/50'
-              />
-            </div>
+            <PickerSearch
+              ref={searchRef}
+              label={words.search}
+              value={query}
+              onChange={setQuery}
+            />
             <DropdownMenuSeparator className='shrink-0' />
           </>
         ) : null}

@@ -177,6 +177,7 @@ const pages = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'New model service…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -274,6 +275,17 @@ const pages = {
       model: 'Model',
     },
     available: {
+      dialogTitle: 'Add agents on machines',
+      dialogDescription:
+        'Choose from the tools and models your runtimes reported. Each agent is a "tool / model" and runs on any runtime that has it.',
+      refresh: 'Check again',
+      missingTool: 'Don’t see the tool or machine you want?',
+      missingToolHint:
+        'Install the tool on a machine and connect it as a runtime; its tools appear here once it reports them.',
+      connectRuntime: 'Add a runtime',
+      noRuntimeTitle: 'No runtime online yet',
+      noRuntimeHint:
+        'Connect a machine with Claude Code, Codex or another coding tool; its tools and models appear here once it is online.',
       open: 'Add agent',
       title: 'Available models',
       description:

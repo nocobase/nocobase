@@ -959,6 +959,11 @@ function ConversationBody({
                         run={run}
                         agentName={currentName}
                         mode={conversation?.mode ?? 'runner'}
+                        since={
+                          messages.items
+                            .filter((message) => message.role === 'user')
+                            .at(-1)?.metadata?.createdAt
+                        }
                       />
                     </li>
                   ) : null}

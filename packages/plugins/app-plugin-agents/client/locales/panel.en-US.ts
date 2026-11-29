@@ -218,6 +218,7 @@ export interface AgentChatLocale {
     readonly steps: {
       readonly title: string;
       readonly waiting: string;
+      readonly elapsed: string;
       readonly starting: string;
       readonly thinking: string;
       readonly reading: string;
@@ -684,6 +685,7 @@ const agentChatEnUS: AgentChatLocale = {
     steps: {
       title: 'Steps',
       waiting: 'Waiting for a runtime to pick this up…',
+      elapsed: 'Running · {{time}}',
       starting: 'Starting…',
       thinking: 'Thinking…',
       reading: 'Looking at {{subject}}',

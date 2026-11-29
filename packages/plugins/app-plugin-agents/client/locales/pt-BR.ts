@@ -172,6 +172,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Novo serviço de modelos…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -278,6 +279,17 @@ const ptBR: LocaleResource<typeof enUS> = {
       model: 'Modelo',
     },
     available: {
+      dialogTitle: 'Adicionar agentes em máquinas',
+      dialogDescription:
+        'Escolha entre as ferramentas e modelos que seus ambientes de execução informaram. Cada agente é "ferramenta / modelo" e roda em qualquer ambiente que o tenha.',
+      refresh: 'Verificar novamente',
+      missingTool: 'Não vê a ferramenta ou a máquina que quer?',
+      missingToolHint:
+        'Instale a ferramenta em uma máquina e conecte-a como ambiente de execução; as ferramentas aparecem aqui depois de informadas.',
+      connectRuntime: 'Adicionar um ambiente',
+      noRuntimeTitle: 'Ainda não há ambiente online',
+      noRuntimeHint:
+        'Conecte uma máquina com Claude Code, Codex ou outra ferramenta; as ferramentas e modelos aparecem aqui quando ela estiver online.',
       open: 'Adicionar Agent',
       title: 'Modelos disponíveis',
       description:
@@ -1311,6 +1323,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
       title: 'Etapas',
       waiting: 'Aguardando um ambiente de execução assumir o trabalho…',
+      elapsed: 'Em execução · {{time}}',
       starting: 'Iniciando…',
       started: 'O Agent está respondendo.',
       finished: 'O Agent terminou de responder.',

@@ -169,6 +169,7 @@ const zhCN: AgentsResource = {
       name: '名称',
       description: '用途',
       model: '模型',
+      newService: '新建模型服务…',
       modelHint: '默认对话模型跟随模型服务页的设置。',
       instructions: '指令',
       instructionsPlaceholder: '每次对话前告诉它的话',
@@ -266,6 +267,16 @@ const zhCN: AgentsResource = {
       model: '模型',
     },
     available: {
+      dialogTitle: '接入机器上的 Agent',
+      dialogDescription:
+        '选择运行环境上报的工具和模型。每个 Agent 是「工具 / 模型」，在任意装了它的运行环境上运行。',
+      refresh: '重新检测',
+      missingTool: '没有看到想要的工具或机器？',
+      missingToolHint: '在机器上安装工具并连接为运行环境，上报后会出现在这里。',
+      connectRuntime: '添加运行环境',
+      noRuntimeTitle: '还没有在线的运行环境',
+      noRuntimeHint:
+        '连接一台装了 Claude Code、Codex 等工具的机器，连上后它的工具和模型会出现在这里。',
       open: '添加 Agent',
       title: '可用模型',
       description:

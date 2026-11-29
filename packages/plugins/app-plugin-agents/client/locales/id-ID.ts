@@ -170,6 +170,7 @@ const idID: LocaleResource<typeof enUS> = {
       name: 'Name',
       description: 'What it is for',
       model: 'Model',
+      newService: 'Layanan model baru…',
       modelHint: 'The default chat model follows the model services page.',
       instructions: 'Instructions',
       instructionsPlaceholder: 'What it is told before every conversation',
@@ -271,6 +272,17 @@ const idID: LocaleResource<typeof enUS> = {
       model: 'Model',
     },
     available: {
+      dialogTitle: 'Tambahkan agen di mesin',
+      dialogDescription:
+        'Pilih dari alat dan model yang dilaporkan runtime Anda. Setiap agen adalah "alat / model" dan berjalan di runtime mana pun yang memilikinya.',
+      refresh: 'Periksa lagi',
+      missingTool: 'Tidak melihat alat atau mesin yang diinginkan?',
+      missingToolHint:
+        'Pasang alat di mesin dan hubungkan sebagai runtime; alatnya muncul di sini setelah dilaporkan.',
+      connectRuntime: 'Tambahkan runtime',
+      noRuntimeTitle: 'Belum ada runtime yang online',
+      noRuntimeHint:
+        'Hubungkan mesin dengan Claude Code, Codex, atau alat lain; alat dan modelnya muncul di sini setelah online.',
       open: 'Tambahkan Agent',
       title: 'Model yang tersedia',
       description:
@@ -1275,6 +1287,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
       title: 'Langkah',
       waiting: 'Menunggu lingkungan eksekusi mengambil pekerjaan ini…',
+      elapsed: 'Berjalan · {{time}}',
       starting: 'Memulai…',
       started: 'Agent sedang membalas.',
       finished: 'Agent selesai membalas.',

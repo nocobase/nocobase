@@ -1,7 +1,7 @@
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
  * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several
- * models added through the available models drawer's two-step select-then-confirm flow (`available-models-drawer.tsx`).
+ * models added by ticking them in the add-machine-agents dialog, each with what it is good at (`add-machine/`).
  */
 import {
   act,
@@ -403,7 +403,7 @@ describe('the Agent page', () => {
     }
   });
 
-  it('adds one model from the available models drawer through the confirm step, starting from the suggestion', async () => {
+  it('adds one ticked model from the add-machine dialog, starting from the suggestion', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
     // "Add agent" asks which kind first.
@@ -412,7 +412,7 @@ describe('the Agent page', () => {
     // The claude group has one model, at or under the default-expand threshold, so it opens without a click.
     fireEvent.click(
       await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
+        'available-model-select-claude-claude-opus-5-5',
       ),
     );
     const goodAt = await within(drawer).findByTestId(
@@ -450,7 +450,7 @@ describe('the Agent page', () => {
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
-        'available-model-create-claude-claude-haiku-5-5',
+        'available-model-select-claude-claude-haiku-5-5',
       ),
     );
     const input = await within(drawer).findByTestId(
@@ -811,7 +811,7 @@ describe('the Agent page', () => {
     expect(group).toHaveTextContent('count=52,');
   });
 
-  it('selects several models across the group, edits one good-at, and adds them at once from the confirm step', async () => {
+  it('selects several models across the group, edits one good-at under its row, and adds them at once', async () => {
     availableGroups = [
       {
         tool: 'claude',
@@ -847,9 +847,6 @@ describe('the Agent page', () => {
       'available-model-claude-unknown-model',
     );
     fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
     // Unknown families stay empty until the admin writes a description or chooses a template.
     const fableGoodAt = await within(drawer).findByTestId(
       'available-model-good-at-claude-unknown-model',
@@ -895,7 +892,7 @@ describe('the Agent page', () => {
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
+        'available-model-select-claude-claude-opus-5-5',
       ),
     );
     api.routes['POST agents/runnerAgents'] = () => {
@@ -919,7 +916,7 @@ describe('the Agent page', () => {
     expect(screen.queryByTestId('available-models-drawer')).toBeInTheDocument();
   });
 
-  it('owns delayed submissions across both steps, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
+  it('owns a delayed submission, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
     // "Add agent" asks which kind first.
@@ -927,7 +924,7 @@ describe('the Agent page', () => {
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
+        'available-model-select-claude-claude-opus-5-5',
       ),
     );
     const input = within(drawer).getByTestId(
@@ -944,16 +941,12 @@ describe('the Agent page', () => {
     const submit = within(drawer).getByTestId(
       'available-models-confirm-submit',
     );
-    const form = submit.getAttribute('form')!;
-    fireEvent.submit(document.getElementById(form)!);
-    fireEvent.submit(document.getElementById(form)!);
+    fireEvent.click(submit);
+    fireEvent.click(submit);
     await waitFor(() =>
       expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(1),
     );
     expect(submit).toBeDisabled();
-    const back = within(drawer).getByRole('button', { name: 'actions.back' });
-    expect(back).toBeDisabled();
-    fireEvent.click(back);
     fireEvent.keyDown(drawer, { key: 'Escape' });
     expect(drawer).toBeInTheDocument();
     expect(drawer).toHaveAttribute('aria-busy', 'true');
@@ -964,10 +957,6 @@ describe('the Agent page', () => {
       reject(new FakeApiError(409, 'AGENT_NAME_TAKEN'));
     });
     await waitFor(() => expect(submit).toBeEnabled());
-    fireEvent.click(back);
-    fireEvent.click(
-      await within(drawer).findByTestId('available-models-add-selected'),
-    );
     expect(
       within(drawer).getByTestId(
         'available-model-good-at-claude-claude-opus-5-5',
@@ -997,7 +986,7 @@ describe('the Agent page', () => {
     fireEvent.click(screen.getByTestId('agents-available-open'));
     fireEvent.click(await screen.findByTestId('agents-add-machine'));
     expect(
-      await screen.findByTestId('available-models-add-selected'),
+      await screen.findByTestId('available-models-confirm-submit'),
     ).toBeDisabled();
   });
 
@@ -1009,7 +998,7 @@ describe('the Agent page', () => {
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
+        'available-model-select-claude-claude-opus-5-5',
       ),
     );
     fireEvent.change(
@@ -1019,10 +1008,7 @@ describe('the Agent page', () => {
       { target: { value: 'Cancelled draft' } },
     );
     fireEvent.click(
-      within(drawer).getByRole('button', { name: 'actions.back' }),
-    );
-    fireEvent.click(
-      within(drawer).getAllByRole('button', { name: 'actions.close' }).at(-1)!,
+      within(drawer).getByRole('button', { name: 'actions.cancel' }),
     );
     await waitFor(() =>
       expect(
@@ -1033,11 +1019,11 @@ describe('the Agent page', () => {
     fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const reopened = await screen.findByTestId('available-models-drawer');
     expect(
-      within(reopened).getByTestId('available-models-add-selected'),
+      within(reopened).getByTestId('available-models-confirm-submit'),
     ).toBeDisabled();
     fireEvent.click(
       await within(reopened).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
+        'available-model-select-claude-claude-opus-5-5',
       ),
     );
     expect(
@@ -1084,9 +1070,6 @@ describe('the Agent page', () => {
       'available-model-claude-claude-fable-5-1',
     );
     fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
     const fableGoodAt = await within(drawer).findByTestId(
       'available-model-good-at-claude-claude-fable-5-1',
     );
@@ -1106,7 +1089,7 @@ describe('the Agent page', () => {
     fireEvent.click(
       within(drawer).getByTestId('available-models-confirm-submit'),
     );
-    // Opus is gone from the confirm step (it succeeded); Fable remains, with its typed text and its own real error.
+    // Opus is unticked (it succeeded); Fable stays ticked, with its typed text and its own real error.
     await waitFor(() =>
       expect(
         screen.queryByTestId('available-model-good-at-claude-claude-opus-5-5'),
@@ -1151,7 +1134,7 @@ describe('the Agent page', () => {
     );
   });
 
-  it('keeps the selection and typed good-at text when going back from the confirm step', async () => {
+  it('keeps the typed good-at text when a row is unticked and ticked again', async () => {
     availableGroups = [
       {
         tool: 'claude',
@@ -1187,37 +1170,40 @@ describe('the Agent page', () => {
       'available-model-claude-claude-fable-5-1',
     );
     fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
     const fableGoodAt = await within(drawer).findByTestId(
       'available-model-good-at-claude-claude-fable-5-1',
     );
     fireEvent.change(fableGoodAt, { target: { value: 'Draft text' } });
-    fireEvent.click(within(drawer).getByText('actions.back'));
-    // Both checkboxes are still checked after going back to the selection step.
+    fireEvent.click(within(fable).getByRole('checkbox'));
     expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-opus-5-5',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-fable-5-1',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
+      within(drawer).queryByTestId(
+        'available-model-good-at-claude-claude-fable-5-1',
+      ),
+    ).not.toBeInTheDocument();
+    expect(within(opus).getByRole('checkbox')).toBeChecked();
+    fireEvent.click(within(fable).getByRole('checkbox'));
     expect(
       await within(drawer).findByTestId(
         'available-model-good-at-claude-claude-fable-5-1',
       ),
     ).toHaveValue('Draft text');
+  });
+
+  it('says how to connect a runtime instead of listing tools when none is online', async () => {
+    api.routes['agents/runners'] = () => [];
+    renderPage(<AgentsPage />);
+    fireEvent.click(await screen.findByTestId('agents-available-open'));
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
+    const dialog = await screen.findByTestId('available-models-drawer');
+    expect(
+      await within(dialog).findByTestId('available-models-no-runtime'),
+    ).toHaveTextContent('agents.available.noRuntimeTitle');
+    expect(
+      within(dialog).getByText('agents.available.connectRuntime').closest('a'),
+    ).toHaveAttribute('href', expect.stringContaining('runtimes/connect'));
+    expect(
+      within(dialog).getByTestId('available-models-confirm-submit'),
+    ).toBeDisabled();
   });
 
   it('offers no change to who does not manage agents', async () => {

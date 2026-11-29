@@ -20,7 +20,7 @@ import {
   useApiAgentName,
   type ApiAgent,
 } from './api-agent-name.js';
-import { ApiAgentForm } from './api-agents.js';
+import { ApiAgentForm } from './api-agent-form.js';
 
 export default function ApiAgentPage(): ReactElement {
   return (
