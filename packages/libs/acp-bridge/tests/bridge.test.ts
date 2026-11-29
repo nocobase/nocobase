@@ -392,7 +392,7 @@ describe('runBridge', () => {
       answer = () => ({ data: { computerId: 'c1', key: 'k1' } });
       const isReady = () =>
         (
-          registers().at(-1)!.body.computer as
+          registers().at(-1)?.body.computer as
             | { agents: { id: string; problem?: string; version: string }[] }
             | undefined
         )?.agents.some(
@@ -453,7 +453,7 @@ describe('runBridge', () => {
       await until(
         () =>
           (
-            registers().at(-1)!.body.computer as
+            registers().at(-1)?.body.computer as
               { agents: { version: string }[] } | undefined
           )?.agents.filter((info) => info.version === 'complete').length === 4,
       );
@@ -497,7 +497,7 @@ describe('runBridge', () => {
     answer = () => ({ data: { computerId: 'c1', key: 'k1' } });
     const latest = (id: string) =>
       (
-        registers().at(-1)!.body.computer as
+        registers().at(-1)?.body.computer as
           | {
               agents: {
                 id: string;
@@ -600,7 +600,7 @@ describe('runBridge', () => {
     try {
       const latest = () =>
         (
-          registers().at(-1)!.body.computer as
+          registers().at(-1)?.body.computer as
             | { agents: { id: string; detail?: string; problem?: string }[] }
             | undefined
         )?.agents.find((one) => one.id === 'claude');
