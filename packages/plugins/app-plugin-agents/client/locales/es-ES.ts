@@ -2102,6 +2102,12 @@ const esES: LocaleResource<typeof enUS> = {
         'El SKILL.md del zip da nombre y descripción; elija el archivo para importarlo.',
       create: 'Crear y editar',
     },
+    tabs: {
+      label: 'Secciones de la habilidad',
+      content: 'Contenido',
+      use: 'Usada por',
+      versions: 'Versiones · v{{version}}',
+    },
     new: 'Nueva habilidad',
     newTitle: 'Nueva habilidad',
     newDescription:

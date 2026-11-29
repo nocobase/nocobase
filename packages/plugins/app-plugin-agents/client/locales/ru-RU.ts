@@ -2105,6 +2105,12 @@ const ruRU: LocaleResource<typeof enUS> = {
         'SKILL.md в архиве задаёт имя и описание навыка; выберите файл, чтобы импортировать.',
       create: 'Создать и редактировать',
     },
+    tabs: {
+      label: 'Разделы навыка',
+      content: 'Содержимое',
+      use: 'Где используется',
+      versions: 'Версии · v{{version}}',
+    },
     new: 'Новый навык',
     newTitle: 'Новый навык',
     newDescription:

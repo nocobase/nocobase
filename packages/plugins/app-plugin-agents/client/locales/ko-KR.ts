@@ -1999,6 +1999,12 @@ const koKR: LocaleResource<typeof enUS> = {
         'zip 안의 SKILL.md가 스킬 이름과 설명을 정합니다. 파일을 고르면 가져옵니다.',
       create: '만들고 편집',
     },
+    tabs: {
+      label: '스킬 섹션',
+      content: '내용',
+      use: '사용 범위',
+      versions: '버전 · v{{version}}',
+    },
     new: '새 스킬',
     newTitle: '새 스킬',
     newDescription:

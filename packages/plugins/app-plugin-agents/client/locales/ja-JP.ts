@@ -2028,6 +2028,12 @@ const jaJP: LocaleResource<typeof enUS> = {
         'zip 内の SKILL.md がスキルの名前と説明を決めます。ファイルを選ぶとインポートします。',
       create: '作成して編集',
     },
+    tabs: {
+      label: 'スキルのセクション',
+      content: '内容',
+      use: '使用範囲',
+      versions: 'バージョン · v{{version}}',
+    },
     new: '新スキル',
     newTitle: '新スキル',
     newDescription:

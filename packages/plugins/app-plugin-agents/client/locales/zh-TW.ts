@@ -1921,6 +1921,12 @@ const zhTW: LocaleResource<typeof enUS> = {
       zipNote: 'zip 裡的 SKILL.md 決定技能的名稱和描述，選擇檔案即可匯入。',
       create: '建立並編輯',
     },
+    tabs: {
+      label: '技能分區',
+      content: '內容',
+      use: '使用範圍',
+      versions: '版本 · v{{version}}',
+    },
     new: '新技能',
     newTitle: '新技能',
     newDescription:

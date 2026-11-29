@@ -48,6 +48,12 @@ const skillsEnUS = {
         'The zip’s SKILL.md names and describes the skill; choose the file to import it.',
       create: 'Create and edit',
     },
+    tabs: {
+      label: 'Skill sections',
+      content: 'Content',
+      use: 'Used by',
+      versions: 'Versions · v{{version}}',
+    },
     new: 'New skill',
     newTitle: 'New skill',
     newDescription:

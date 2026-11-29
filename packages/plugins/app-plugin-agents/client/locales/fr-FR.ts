@@ -2105,6 +2105,12 @@ const frFR: LocaleResource<typeof enUS> = {
         'Le SKILL.md du zip nomme et décrit la compétence ; choisissez le fichier pour l’importer.',
       create: 'Créer et modifier',
     },
+    tabs: {
+      label: 'Sections de la compétence',
+      content: 'Contenu',
+      use: 'Utilisée par',
+      versions: 'Versions · v{{version}}',
+    },
     new: 'Nouvelle compétence',
     newTitle: 'Nouvelle compétence',
     newDescription:

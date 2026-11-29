@@ -2093,6 +2093,12 @@ const ptBR: LocaleResource<typeof enUS> = {
         'O SKILL.md do zip dá nome e descrição; escolha o arquivo para importar.',
       create: 'Criar e editar',
     },
+    tabs: {
+      label: 'Seções da habilidade',
+      content: 'Conteúdo',
+      use: 'Usada por',
+      versions: 'Versões · v{{version}}',
+    },
     new: 'Nova habilidade',
     newTitle: 'Nova habilidade',
     newDescription:

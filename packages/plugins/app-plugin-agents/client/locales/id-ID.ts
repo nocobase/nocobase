@@ -2030,6 +2030,12 @@ const idID: LocaleResource<typeof enUS> = {
         'SKILL.md di zip menentukan nama dan deskripsinya; pilih berkas untuk mengimpor.',
       create: 'Buat dan sunting',
     },
+    tabs: {
+      label: 'Bagian keterampilan',
+      content: 'Isi',
+      use: 'Dipakai oleh',
+      versions: 'Versi · v{{version}}',
+    },
     new: 'Keterampilan baru',
     newTitle: 'Keterampilan baru',
     newDescription:

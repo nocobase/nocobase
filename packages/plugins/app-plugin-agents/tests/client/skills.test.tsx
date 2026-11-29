@@ -264,6 +264,7 @@ describe('skill pages', () => {
   it('shows a skill as a tree of files beside the one selected', async () => {
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
     expect(await screen.findByText('Pull requests')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('skill-tab-use'));
     expect(
       screen.getByRole('link', { name: 'Visible project' }),
     ).toHaveAttribute('href', '/projects/p1/settings');
@@ -273,6 +274,7 @@ describe('skill pages', () => {
     expect(screen.queryByText('Coder')).not.toBeInTheDocument();
     expect(screen.queryByText('skills.mountedAgents')).not.toBeInTheDocument();
     expect(screen.queryByText('skills.scriptsNote')).toBeNull();
+    fireEvent.click(screen.getByTestId('skill-tab-content'));
     const tree = screen.getByTestId('skill-tree');
     expect(within(tree).getByText('scripts')).toBeInTheDocument();
     expect(within(tree).getByText('check.sh')).toBeInTheDocument();
@@ -315,7 +317,7 @@ describe('skill pages', () => {
     const page = renderRoute(
       <SkillDetailPage />,
       '/skills/:skillId',
-      '/skills/s1',
+      '/skills/s1?tab=use',
     );
     const toggle = await screen.findByRole('switch', {
       name: 'skills.globalMount',
@@ -327,7 +329,7 @@ describe('skill pages', () => {
     expect(ids).toEqual(['other', 's1']);
     expect(callsTo('agents/skills/s1', 'PATCH')).toHaveLength(0);
     page.unmount();
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1?tab=use');
     const reloaded = await screen.findByRole('switch', {
       name: 'skills.globalMount',
     });
@@ -345,7 +347,7 @@ describe('skill pages', () => {
 
   it('keeps mount controls available to managers when the skill has no mounts', async () => {
     current = { ...current, attachments: [] };
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1?tab=use');
     expect(await screen.findByText('skills.noAttachments')).toBeInTheDocument();
     expect(
       await screen.findByRole('switch', { name: 'skills.globalMount' }),
@@ -596,7 +598,11 @@ describe('skill pages', () => {
   });
 
   it('compares an older version with the current one and restores it', async () => {
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=versions',
+    );
     const old = await screen.findByTestId('skill-version-1');
     fireEvent.click(
       within(old).getByRole('button', { name: 'skills.versions.compare' }),

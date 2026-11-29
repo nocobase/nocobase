@@ -42,6 +42,12 @@ const skillsZhCN: typeof skillsEnUS = {
       zipNote: 'zip 里的 SKILL.md 决定技能的名称和描述，选择文件即可导入。',
       create: '创建并编辑',
     },
+    tabs: {
+      label: '技能分区',
+      content: '内容',
+      use: '使用范围',
+      versions: '版本 · v{{version}}',
+    },
     new: '新建技能',
     newTitle: '新建技能',
     newDescription:

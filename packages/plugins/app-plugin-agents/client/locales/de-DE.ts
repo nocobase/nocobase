@@ -2077,6 +2077,12 @@ const deDE: LocaleResource<typeof enUS> = {
         'Die SKILL.md im Zip benennt und beschreibt den Skill; Datei wählen, um zu importieren.',
       create: 'Erstellen und bearbeiten',
     },
+    tabs: {
+      label: 'Skill-Bereiche',
+      content: 'Inhalt',
+      use: 'Verwendet von',
+      versions: 'Versionen · v{{version}}',
+    },
     new: 'Neue Fähigkeit',
     newTitle: 'Neue Fähigkeit',
     newDescription:

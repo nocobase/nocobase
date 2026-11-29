@@ -2024,6 +2024,12 @@ const viVN: LocaleResource<typeof enUS> = {
       zipNote: 'SKILL.md trong zip đặt tên và mô tả kỹ năng; chọn tệp để nhập.',
       create: 'Tạo và chỉnh sửa',
     },
+    tabs: {
+      label: 'Các phần của kỹ năng',
+      content: 'Nội dung',
+      use: 'Nơi dùng',
+      versions: 'Phiên bản · v{{version}}',
+    },
     new: 'Kỹ năng mới',
     newTitle: 'Kỹ năng mới',
     newDescription:
