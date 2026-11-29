@@ -343,9 +343,7 @@ export class FakeServer {
           variables: {},
           cli,
           registeredAt: response.serverTime,
-          ...(response.enabledTools
-            ? { enabledTools: response.enabledTools }
-            : {}),
+          enabledTools: response.enabledTools,
         },
       },
       paths,
@@ -588,7 +586,7 @@ export class FakeServer {
     };
   }
 
-  enabledTools: readonly string[] = NATIVE_AGENT_TOOLS;
+  enabledTools: readonly AgentTool[] = NATIVE_AGENT_TOOLS;
   detectTools = false;
   requests = 0;
   authFailure:

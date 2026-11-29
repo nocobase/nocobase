@@ -235,9 +235,10 @@ export function groupAlive(pgid: number): boolean {
   }
 }
 
-export function git(args: string[], cwd?: string): string {
+export function git(args: string[], cwd?: string, input?: string): string {
   return execFileSync('git', args, {
     cwd,
+    input,
     encoding: 'utf8',
     env: {
       ...process.env,
