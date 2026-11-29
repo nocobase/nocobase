@@ -9,7 +9,10 @@ import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { ChunksSheet, DocIndexBadge } from '../../client/components/doc-index.js';
+import {
+  ChunksSheet,
+  DocIndexBadge,
+} from '../../client/components/doc-index.js';
 import { SpaceHome } from '../../client/components/space-home.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
