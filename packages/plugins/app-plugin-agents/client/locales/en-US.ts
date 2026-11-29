@@ -119,6 +119,14 @@ const pages = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
     add: {
       open: 'Add agent',
       title: 'Add an agent',

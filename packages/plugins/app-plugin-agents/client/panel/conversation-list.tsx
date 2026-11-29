@@ -356,14 +356,6 @@ export function ConversationList({
           <ArchiveIcon className='size-4 shrink-0' />
           <span className='truncate'>{t('chat.list.archivedTitle')}</span>
         </button>
-        {!archived && (
-          <span className='ml-auto hidden shrink-0 items-center gap-1 text-xs whitespace-nowrap text-muted-foreground @min-[220px]/session-list:inline-flex'>
-            <kbd className='rounded-[3px] border bg-card px-1 font-sans text-[10.5px]'>
-              E
-            </kbd>
-            {t('chat.archive')}
-          </span>
-        )}
       </div>
     </section>
   );

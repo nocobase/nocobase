@@ -115,6 +115,14 @@ const zhCN: AgentsResource = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: '显示 Agent',
+      all: '全部',
+      api: '模型 API',
+      machine: '机器上的 Agent',
+      disabled: '已停用',
+      search: '搜索 Agent',
+    },
     add: {
       open: '添加 Agent',
       title: '添加 Agent',

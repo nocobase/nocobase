@@ -9,6 +9,7 @@
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -267,7 +268,7 @@ function RunnerTable({
   const format = useFormatters();
   return (
     <div className='rounded-lg border'>
-      <Table>
+      <Table className={PHONE_CARD_TABLE}>
         <TableHeader>
           <TableRow>
             <TableHead>{t('runtimes.columns.name')}</TableHead>

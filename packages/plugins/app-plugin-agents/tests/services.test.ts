@@ -275,6 +275,39 @@ describe('model services', () => {
     });
   });
 
+  it('reads and sets the default chat model over HTTP, managers only setting it', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      ...local(),
+      models: [{ value: 'mock-model' }, { value: 'mock-mini' }],
+    });
+    const read = await h.request('GET', '/agents/modelDefaults', ADMIN);
+    expect(read.body.data.effectiveChat).toMatchObject({
+      modelService: 'local',
+      model: 'mock-model',
+    });
+    const reader = await h.request('PUT', '/agents/modelDefaults/chat', {
+      user: 'reader',
+      can: ['agents.services/read'],
+      body: { modelService: 'local', model: 'mock-mini' },
+    });
+    expect(reader.status).toBe(403);
+    const set = await h.request('PUT', '/agents/modelDefaults/chat', {
+      ...ADMIN,
+      body: { modelService: 'local', model: 'mock-mini' },
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.data.chat).toEqual({
+      modelService: 'local',
+      model: 'mock-mini',
+    });
+    const unknown = await h.request('PUT', '/agents/modelDefaults/chat', {
+      ...ADMIN,
+      body: { modelService: 'local', model: 'missing' },
+    });
+    expect(unknown.status).toBe(400);
+  });
+
   it('says a model looks like another kind when it answers as that kind instead', async () => {
     h = await createHarness();
     const services = h.services.models.services;

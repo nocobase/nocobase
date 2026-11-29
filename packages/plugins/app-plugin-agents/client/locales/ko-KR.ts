@@ -109,6 +109,14 @@ const koKR: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
     add: {
       open: 'Add agent',
       title: 'Add an agent',
@@ -1558,6 +1566,14 @@ const koKR: LocaleResource<typeof enUS> = {
     saved: '이제 기본 채팅 모델은 {{model}}입니다.',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
     check: {
       failed: 'Connection failed',
       at: 'Checked {{time}}',

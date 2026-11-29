@@ -3,6 +3,7 @@
  * unwrapped from `{ data }`. Failures throw `ApiClientError` (`status`, `reason`, `domain`). Runners and registration
  * tokens go through the runners' API (`RunnersApi`, `/api/agents/runners`).
  */
+import type { DefaultModels } from '../../shared/models.js';
 import type {
   OnlineAgentFields,
   OnlineAgentInput,
@@ -144,6 +145,15 @@ export class AgentsApi {
 
   public services(): Promise<ModelServiceView[]> {
     return this.list('services');
+  }
+
+  /** The default chat model as set, and the one used now. */
+  public modelDefaults(): Promise<DefaultModels> {
+    return this.get('modelDefaults');
+  }
+
+  public setDefaultChatModel(ref: ModelRef): Promise<DefaultModels> {
+    return this.send('modelDefaults/chat', 'PUT', ref);
   }
 
   /** The providers a service can use: the built-in ones, then those other plugins registered. */

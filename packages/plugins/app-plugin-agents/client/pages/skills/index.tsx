@@ -5,6 +5,7 @@
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { useState } from 'react';
 import { Badge } from '../../components/ui/badge.js';
 import { Input } from '../../components/ui/input.js';
@@ -145,7 +146,7 @@ export default function SkillsPage(): ReactElement {
           />
         </div>
         <div className='rounded-lg border'>
-          <Table>
+          <Table className={PHONE_CARD_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('skills.columns.name')}</TableHead>

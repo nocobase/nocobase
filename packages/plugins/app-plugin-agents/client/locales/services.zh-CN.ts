@@ -14,6 +14,14 @@ const servicesZhCN: ServicesLocale = {
     saved: '默认对话模型已改为 {{model}}。',
   },
   services: {
+    usedBy: { column: '使用它的 Agent', none: '暂无' },
+    enabled: { column: '启用', toggle: '启用或停用 {{title}}' },
+    defaultChat: {
+      title: '默认对话模型',
+      hint: '没有单独设置模型的 Agent（包括内置智能助手）用它回答。',
+      none: '没有可用的对话模型',
+      saved: '已保存默认对话模型。',
+    },
     check: {
       failed: '连接失败',
       at: '{{time}}检查',

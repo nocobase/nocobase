@@ -1,3 +1,8 @@
+import { useQuery } from '@tanstack/react-query';
+import { CHAT_MOBILE_QUERY } from '../../chat/panel-state.js';
+import { chatKeys } from '../../chat/keys.js';
+import { useChatApi } from '../../chat/use-chat.js';
+import { useMediaQuery } from '../../hooks/use-media-query.js';
 import {
   useCallback,
   useEffect,
@@ -59,6 +64,21 @@ export default function MyConversations(): ReactElement {
   useEffect(() => {
     if (open) closeChat();
   }, [open, closeChat]);
+  // The page opens on the latest conversation on a wide screen; a phone starts on the list.
+  const api = useChatApi();
+  const phone = useMediaQuery(CHAT_MOBILE_QUERY);
+  const blank = !id && !query.has('draft');
+  const latest = useQuery({
+    queryKey: [...chatKeys.lists, 'latest'],
+    queryFn: () => api.conversations({ archived: false, pageSize: 1 }),
+    enabled: blank && !phone,
+    staleTime: Infinity,
+  });
+  const latestId = latest.data?.items[0]?.id;
+  useEffect(() => {
+    if (blank && !phone && latestId)
+      setQuery({ conversation: latestId }, { replace: true });
+  }, [blank, phone, latestId, setQuery]);
 
   const select: ChatPanelValue['selectConversation'] = (
     next,

@@ -3,6 +3,7 @@
  * with its own name, instructions, model, capabilities and skills. Added and changed in a dialog; the built-in one can
  * be renamed, given another model and restored to its defaults, never deleted.
  */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BotIcon, MoreHorizontalIcon } from 'lucide-react';
@@ -79,9 +80,15 @@ import { useNotify } from '../../hooks/use-notify.js';
 export function ApiAgentsSection({
   creating,
   onCreatingChange,
+  search = '',
+  onlyDisabled = false,
 }: {
   readonly creating: boolean;
   readonly onCreatingChange: (open: boolean) => void;
+  /** Narrows the list to agents whose name or description has this text. */
+  readonly search?: string;
+  /** The page's "Disabled" tab: only disabled agents. */
+  readonly onlyDisabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -125,7 +132,10 @@ export function ApiAgentsSection({
         <AgListSkeleton rows={1} />
       ) : (
         <div className='rounded-lg border'>
-          <Table aria-label={t('agents.api.heading')}>
+          <Table
+            aria-label={t('agents.api.heading')}
+            className={PHONE_CARD_TABLE}
+          >
             <TableHeader>
               <TableRow>
                 <TableHead>{t('agents.api.columns.agent')}</TableHead>
@@ -138,106 +148,117 @@ export function ApiAgentsSection({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {agents.data.map((agent) => (
-                <TableRow
-                  key={agent.id}
-                  className='cursor-pointer'
-                  data-testid={`api-agent-${agent.id}`}
-                  onClick={() => agent.canEdit && setEditing(agent)}
-                >
-                  <TableCell>
-                    <div className='flex min-w-0 items-center gap-2'>
-                      <span className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted'>
-                        <BotIcon className='size-4' aria-hidden='true' />
-                      </span>
-                      <div className='min-w-0'>
-                        <div className='flex items-center gap-1.5 font-medium'>
-                          <span className='truncate'>{nameOf(agent)}</span>
-                          {agent.builtIn ? (
-                            <Badge variant='secondary'>
-                              {t('agents.api.builtIn')}
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <div className='line-clamp-1 text-xs text-muted-foreground'>
-                          {agent.description || t('agents.api.noDescription')}
+              {agents.data
+                .filter(
+                  (agent) =>
+                    (!onlyDisabled || agent.status === 'disabled') &&
+                    (!search.trim() ||
+                      `${nameOf(agent)} ${agent.description ?? ''}`
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase())),
+                )
+                .map((agent) => (
+                  <TableRow
+                    key={agent.id}
+                    className='cursor-pointer'
+                    data-testid={`api-agent-${agent.id}`}
+                    onClick={() => agent.canEdit && setEditing(agent)}
+                  >
+                    <TableCell>
+                      <div className='flex min-w-0 items-center gap-2'>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted'>
+                          <BotIcon className='size-4' aria-hidden='true' />
+                        </span>
+                        <div className='min-w-0'>
+                          <div className='flex items-center gap-1.5 font-medium'>
+                            <span className='truncate'>{nameOf(agent)}</span>
+                            {agent.builtIn ? (
+                              <Badge variant='secondary'>
+                                {t('agents.api.builtIn')}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className='line-clamp-1 text-xs text-muted-foreground'>
+                            {agent.description || t('agents.api.noDescription')}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </TableCell>
-                  <TableCell className='text-sm'>
-                    {agent.model ? (
-                      <span className='font-mono text-xs'>
-                        {agent.modelService} / {agent.model}
-                      </span>
-                    ) : (
-                      <span className='text-muted-foreground'>
-                        {t('agents.api.defaultModel')}
-                      </span>
-                    )}
-                  </TableCell>
-                  <TableCell className='hidden text-sm sm:table-cell'>
-                    {agent.chatRoles?.length
-                      ? t('agents.api.someRoles', {
-                          count: agent.chatRoles.length,
-                        })
-                      : t('agents.api.everyone')}
-                  </TableCell>
-                  <TableCell>
-                    <AgTag
-                      tone={agent.status === 'enabled' ? 'success' : 'neutral'}
-                    >
-                      {t(`agents.api.status.${agent.status}`)}
-                    </AgTag>
-                  </TableCell>
-                  <TableCell onClick={(event) => event.stopPropagation()}>
-                    {agent.canEdit ? (
-                      <DropdownMenu>
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <DropdownMenuTrigger
-                                render={
-                                  <Button
-                                    variant='ghost'
-                                    size='icon-sm'
-                                    aria-label={t('agents.api.actionsFor', {
-                                      name: nameOf(agent),
-                                    })}
-                                  />
-                                }
-                              />
-                            }
-                          >
-                            <MoreHorizontalIcon />
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            {t('agents.api.actionsFor', {
-                              name: nameOf(agent),
-                            })}
-                          </TooltipContent>
-                        </Tooltip>
-                        <DropdownMenuContent
-                          align='end'
-                          className='w-auto min-w-40'
-                        >
-                          <DropdownMenuItem onClick={() => setEditing(agent)}>
-                            {t('agents.api.edit')}
-                          </DropdownMenuItem>
-                          {agent.builtIn ? null : (
-                            <DropdownMenuItem
-                              variant='destructive'
-                              onClick={() => setDeleting(agent)}
+                    </TableCell>
+                    <TableCell className='text-sm'>
+                      {agent.model ? (
+                        <span className='font-mono text-xs'>
+                          {agent.modelService} / {agent.model}
+                        </span>
+                      ) : (
+                        <span className='text-muted-foreground'>
+                          {t('agents.api.defaultModel')}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className='hidden text-sm sm:table-cell'>
+                      {agent.chatRoles?.length
+                        ? t('agents.api.someRoles', {
+                            count: agent.chatRoles.length,
+                          })
+                        : t('agents.api.everyone')}
+                    </TableCell>
+                    <TableCell>
+                      <AgTag
+                        tone={
+                          agent.status === 'enabled' ? 'success' : 'neutral'
+                        }
+                      >
+                        {t(`agents.api.status.${agent.status}`)}
+                      </AgTag>
+                    </TableCell>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      {agent.canEdit ? (
+                        <DropdownMenu>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant='ghost'
+                                      size='icon-sm'
+                                      aria-label={t('agents.api.actionsFor', {
+                                        name: nameOf(agent),
+                                      })}
+                                    />
+                                  }
+                                />
+                              }
                             >
-                              {t('agents.api.delete')}
+                              <MoreHorizontalIcon />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t('agents.api.actionsFor', {
+                                name: nameOf(agent),
+                              })}
+                            </TooltipContent>
+                          </Tooltip>
+                          <DropdownMenuContent
+                            align='end'
+                            className='w-auto min-w-40'
+                          >
+                            <DropdownMenuItem onClick={() => setEditing(agent)}>
+                              {t('agents.api.edit')}
                             </DropdownMenuItem>
-                          )}
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    ) : null}
-                  </TableCell>
-                </TableRow>
-              ))}
+                            {agent.builtIn ? null : (
+                              <DropdownMenuItem
+                                variant='destructive'
+                                onClick={() => setDeleting(agent)}
+                              >
+                                {t('agents.api.delete')}
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
             </TableBody>
           </Table>
         </div>

@@ -5,6 +5,8 @@
  * disabled one offers "Edit" (`agent-dialog.tsx`), for someone who manages agents; everyone else reads. The header's
  * "Add agent" opens the live available models drawer (`available-models-drawer.tsx`).
  */
+import { cn } from 'cn';
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
 import { useTranslation } from '@nocobase/i18n/client';
@@ -49,9 +51,15 @@ const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
 export function RunnerAgentsSection({
   adding,
   onAddingChange,
+  search = '',
+  onlyDisabled = false,
 }: {
   readonly adding: boolean;
   readonly onAddingChange: (open: boolean) => void;
+  /** Narrows the list to agents whose name or description has this text. */
+  readonly search?: string;
+  /** The page's "Disabled" tab: only disabled agents, without this section's own tabs. */
+  readonly onlyDisabled?: boolean;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -71,24 +79,29 @@ export function RunnerAgentsSection({
         id='agents-runner-heading'
         title={t('agents.fromRunners')}
         actions={
-          <Tabs
-            value={shown}
-            onValueChange={(value) =>
-              setShown(value === 'disabled' ? 'disabled' : 'enabled')
-            }
-          >
-            <TabsList aria-label={t('agents.filterLabel')}>
-              <TabsTrigger value='enabled' data-testid='agents-filter-enabled'>
-                {t('agents.filters.enabledOnly')}
-              </TabsTrigger>
-              <TabsTrigger
-                value='disabled'
-                data-testid='agents-filter-disabled'
-              >
-                {t('agents.filters.disabled')}
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
+          onlyDisabled ? null : (
+            <Tabs
+              value={shown}
+              onValueChange={(value) =>
+                setShown(value === 'disabled' ? 'disabled' : 'enabled')
+              }
+            >
+              <TabsList aria-label={t('agents.filterLabel')}>
+                <TabsTrigger
+                  value='enabled'
+                  data-testid='agents-filter-enabled'
+                >
+                  {t('agents.filters.enabledOnly')}
+                </TabsTrigger>
+                <TabsTrigger
+                  value='disabled'
+                  data-testid='agents-filter-disabled'
+                >
+                  {t('agents.filters.disabled')}
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          )
         }
       />
       <TeamDefaultAgent agents={agents.data} />
@@ -103,7 +116,11 @@ export function RunnerAgentsSection({
       ) : (
         <AgentTable
           agents={ordered(
-            agents.data.filter((agent) => agent.status === shown),
+            agents.data.filter(
+              (agent) =>
+                agent.status === (onlyDisabled ? 'disabled' : shown) &&
+                matches(agent, search),
+            ),
           )}
           onEdit={setEditing}
         />
@@ -130,7 +147,7 @@ function AgentTable({
   const roleTitle = useRoleTitle(roles.data);
   return (
     <div className='min-w-0 max-w-full overflow-x-auto rounded-lg border'>
-      <Table className='min-w-[48rem]'>
+      <Table className={cn('sm:min-w-[48rem]', PHONE_CARD_TABLE)}>
         <TableHeader>
           <TableRow>
             <TableHead>{t('agents.columns.agent')}</TableHead>
@@ -309,5 +326,18 @@ function AgentRow({
         )}
       </TableCell>
     </TableRow>
+  );
+}
+
+/** Whether an agent's name or description has `search`, ignoring case; every agent when it is empty. */
+function matches(
+  agent: Pick<AgentView, 'name' | 'description'>,
+  search: string,
+): boolean {
+  const query = search.trim().toLowerCase();
+  return (
+    !query ||
+    agent.name.toLowerCase().includes(query) ||
+    (agent.description ?? '').toLowerCase().includes(query)
   );
 }

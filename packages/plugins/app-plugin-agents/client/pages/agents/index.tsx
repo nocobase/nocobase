@@ -10,6 +10,8 @@ import { useState, type ReactElement } from 'react';
 import { PageContainer } from '../../components/page-container.js';
 import { PageHeader } from '../../components/page-header.js';
 import { Button } from '../../components/ui/button.js';
+import { Input } from '../../components/ui/input.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import {
   Dialog,
   DialogContent,
@@ -20,11 +22,16 @@ import {
 import { ApiAgentsSection } from './api-agents.js';
 import { RunnerAgentsSection } from './runner-agents.js';
 
+const AGENT_FILTERS = ['all', 'api', 'machine', 'disabled'] as const;
+type AgentFilter = (typeof AGENT_FILTERS)[number];
+
 export default function AgentsPage(): ReactElement {
   const { t } = useTranslation();
   const [choosing, setChoosing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
+  const [filter, setFilter] = useState<AgentFilter>('all');
+  const [search, setSearch] = useState('');
   const choose = (kind: 'api' | 'machine') => {
     setChoosing(false);
     if (kind === 'api') setCreating(true);
@@ -45,8 +52,48 @@ export default function AgentsPage(): ReactElement {
           </Button>
         }
       />
-      <ApiAgentsSection creating={creating} onCreatingChange={setCreating} />
-      <RunnerAgentsSection adding={adding} onAddingChange={setAdding} />
+      <div className='flex flex-wrap items-center gap-2'>
+        <Tabs
+          value={filter}
+          onValueChange={(value) => setFilter(value as AgentFilter)}
+        >
+          <TabsList aria-label={t('agents.filter.label')}>
+            {AGENT_FILTERS.map((value) => (
+              <TabsTrigger
+                key={value}
+                value={value}
+                data-testid={`agents-tab-${value}`}
+              >
+                {t(`agents.filter.${value}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <Input
+          type='search'
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('agents.filter.search')}
+          aria-label={t('agents.filter.search')}
+          className='w-full sm:ml-auto sm:w-64'
+        />
+      </div>
+      {filter === 'machine' ? null : (
+        <ApiAgentsSection
+          creating={creating}
+          onCreatingChange={setCreating}
+          search={search}
+          onlyDisabled={filter === 'disabled'}
+        />
+      )}
+      {filter === 'api' ? null : (
+        <RunnerAgentsSection
+          adding={adding}
+          onAddingChange={setAdding}
+          search={search}
+          onlyDisabled={filter === 'disabled'}
+        />
+      )}
       <Dialog open={choosing} onOpenChange={setChoosing}>
         <DialogContent className='sm:max-w-lg'>
           <DialogHeader>

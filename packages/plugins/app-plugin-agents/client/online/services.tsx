@@ -8,6 +8,15 @@
  * empty. The menu also turns a service on or off or deletes it. It reads and manages behind `agents.services`: who
  * only reads sees the same rows and forms, unchangeable.
  */
+import { Switch } from '../components/ui/switch.js';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../components/ui/select.js';
+import { PHONE_CARD_TABLE } from '../lib/table-cards.js';
 import { useFormatters } from '../lib/format.js';
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -93,6 +102,23 @@ export function ModelServicesPage(): ReactElement {
     queryFn: () => api.services(),
   });
   const providers = useModelProviders();
+  // Which model API agents call each service, for its "Used by" column; the agents list is read once.
+  const apiAgents = useQuery({
+    queryKey: ['agents', 'onlineAgents'],
+    queryFn: () => api.onlineAgents(),
+  });
+  const defaults = useQuery({
+    queryKey: [...agentsKeys.services, 'defaults'],
+    queryFn: () => api.modelDefaults(),
+  });
+  const usedBy = (name: string): readonly string[] =>
+    (apiAgents.data ?? [])
+      .filter((agent) =>
+        agent.modelService
+          ? agent.modelService === name
+          : defaults.data?.effectiveChat?.modelService === name,
+      )
+      .map((agent) => agent.name);
   // The dialog's service (null adds one), kept while it closes so its content does not change as it fades out.
   const [editor, setEditor] = useState<{
     readonly open: boolean;
@@ -161,7 +187,7 @@ export function ModelServicesPage(): ReactElement {
           </Alert>
         ) : null}
         <div className='rounded-lg border'>
-          <Table aria-label={t('services.list')}>
+          <Table aria-label={t('services.list')} className={PHONE_CARD_TABLE}>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('services.columns.name')}</TableHead>
@@ -178,6 +204,7 @@ export function ModelServicesPage(): ReactElement {
               {sortServices(services.data, providers).map((service) => (
                 <ServiceRow
                   key={service.name}
+                  usedBy={usedBy(service.name)}
                   service={service}
                   providers={providers}
                   canManage={canManage}
@@ -197,6 +224,9 @@ export function ModelServicesPage(): ReactElement {
         description={t('models.description')}
         actions={services.data && services.data.length > 0 ? addButton : null}
       />
+      {services.data && services.data.length > 0 ? (
+        <DefaultChatModelCard services={services.data} canManage={canManage} />
+      ) : null}
       {content}
       {services.data ? (
         <ServiceDialog
@@ -219,10 +249,12 @@ export function ModelServicesPage(): ReactElement {
 /** One service: its name, host, provider and status, and its actions; clicking it opens its editor. */
 function ServiceRow({
   service,
+  usedBy,
   providers,
   canManage,
   onEdit,
 }: {
+  readonly usedBy: readonly string[];
   readonly service: ModelServiceView;
   readonly providers: readonly ModelProviderOption[];
   readonly canManage: boolean;
@@ -253,6 +285,12 @@ function ServiceRow({
         ),
       );
     },
+    onError: (error) => notify.error(error),
+  });
+  const toggle = useMutation({
+    mutationFn: (enabled: boolean) =>
+      api.updateService(service.name, { enabled }),
+    onSuccess: () => refresh(),
     onError: (error) => notify.error(error),
   });
   const remove = useMutation({
@@ -298,6 +336,15 @@ function ServiceRow({
             .join(' · ')}
         </div>
       </TableCell>
+      <TableCell className='hidden text-sm md:table-cell'>
+        {usedBy.length > 0 ? (
+          <span className='line-clamp-2'>{usedBy.join(', ')}</span>
+        ) : (
+          <span className='text-muted-foreground'>
+            {t('services.usedBy.none')}
+          </span>
+        )}
+      </TableCell>
       <TableCell>
         <div className='flex flex-col items-start gap-1'>
           <AgTag tone={service.lastCheckError ? 'danger' : STATUS_TONE[status]}>
@@ -316,6 +363,14 @@ function ServiceRow({
               : t('services.check.never')}
           </span>
         </div>
+      </TableCell>
+      <TableCell onClick={(event) => event.stopPropagation()}>
+        <Switch
+          checked={service.enabled}
+          disabled={!canManage || toggle.isPending}
+          aria-label={t('services.enabled.toggle', { title: service.title })}
+          onCheckedChange={(enabled) => toggle.mutate(enabled)}
+        />
       </TableCell>
       {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
       <TableCell
@@ -395,3 +450,83 @@ const providerTitle = (
 ): string =>
   providers.find((provider) => provider.name === service.provider)?.title ??
   service.provider;
+
+/** The chat model online agents without one of their own use, chosen among the enabled services' chat models. */
+function DefaultChatModelCard({
+  services,
+  canManage,
+}: {
+  readonly services: readonly ModelServiceView[];
+  readonly canManage: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
+  const defaults = useQuery({
+    queryKey: [...agentsKeys.services, 'defaults'],
+    queryFn: () => api.modelDefaults(),
+  });
+  const save = useMutation({
+    mutationFn: (value: string) => {
+      const [modelService, model] = JSON.parse(value) as [string, string];
+      return api.setDefaultChatModel({ modelService, model });
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData([...agentsKeys.services, 'defaults'], data);
+      notify.success(t('services.defaultChat.saved'));
+    },
+    onError: (error) => notify.error(error),
+  });
+  const items = services
+    .filter((service) => service.enabled)
+    .flatMap((service) =>
+      service.models
+        .filter((model) => (model.kind ?? 'chat') === 'chat')
+        .map((model) => ({
+          value: JSON.stringify([service.name, model.value]),
+          label: `${service.title} · ${model.label ?? model.value}`,
+        })),
+    );
+  const effective = defaults.data?.effectiveChat;
+  const value = effective
+    ? JSON.stringify([effective.modelService, effective.model])
+    : null;
+  return (
+    <section
+      className='flex flex-col gap-3 rounded-lg border p-4 sm:flex-row sm:items-center sm:justify-between'
+      aria-labelledby='services-default-chat'
+    >
+      <div className='min-w-0'>
+        <h2 id='services-default-chat' className='text-sm font-medium'>
+          {t('services.defaultChat.title')}
+        </h2>
+        <p className='text-sm text-muted-foreground'>
+          {t('services.defaultChat.hint')}
+        </p>
+      </div>
+      <Select
+        items={items}
+        value={value}
+        disabled={!canManage || items.length === 0 || save.isPending}
+        onValueChange={(next: string | null) => {
+          if (next && next !== value) save.mutate(next);
+        }}
+      >
+        <SelectTrigger
+          className='w-full sm:w-72'
+          aria-label={t('services.defaultChat.title')}
+        >
+          <SelectValue placeholder={t('services.defaultChat.none')} />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </section>
+  );
+}

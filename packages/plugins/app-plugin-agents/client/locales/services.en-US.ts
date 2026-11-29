@@ -13,6 +13,14 @@ const servicesEnUS = {
     saved: 'The default chat model is now {{model}}.',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
     check: {
       failed: 'Connection failed',
       at: 'Checked {{time}}',

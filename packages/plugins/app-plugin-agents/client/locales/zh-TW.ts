@@ -109,6 +109,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: '显示 Agent',
+      all: '全部',
+      api: '模型 API',
+      machine: '机器上的 Agent',
+      disabled: '已停用',
+      search: '搜索 Agent',
+    },
     add: {
       open: '添加 Agent',
       title: '添加 Agent',
@@ -1502,6 +1510,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     saved: '預設聊天模型現在為 {{model}}。',
   },
   services: {
+    usedBy: { column: '使用它的 Agent', none: '暂无' },
+    enabled: { column: '启用', toggle: '启用或停用 {{title}}' },
+    defaultChat: {
+      title: '默认对话模型',
+      hint: '没有单独设置模型的 Agent（包括内置智能助手）用它回答。',
+      none: '没有可用的对话模型',
+      saved: '已保存默认对话模型。',
+    },
     check: {
       failed: '连接失败',
       at: '{{time}}检查',
