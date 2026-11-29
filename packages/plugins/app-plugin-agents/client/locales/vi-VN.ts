@@ -1248,6 +1248,10 @@ const viVN: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Tất cả',
+      waiting: 'Chờ bạn',
+      running: 'Đang chạy',
+      untitled: 'Chưa đặt tên',
       recent: 'Recent conversations',
     },
     failure: {

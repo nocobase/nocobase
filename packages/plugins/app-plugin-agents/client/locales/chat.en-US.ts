@@ -16,6 +16,10 @@ const chatEnUS = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'All',
+      waiting: 'Needs you',
+      running: 'Running',
+      untitled: 'Untitled',
       recent: 'Recent conversations',
     },
     failure: {

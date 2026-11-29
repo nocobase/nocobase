@@ -1253,6 +1253,10 @@ const idID: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Semua',
+      waiting: 'Menunggu Anda',
+      running: 'Berjalan',
+      untitled: 'Tanpa judul',
       recent: 'Recent conversations',
     },
     failure: {

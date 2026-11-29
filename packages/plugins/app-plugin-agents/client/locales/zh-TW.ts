@@ -1193,6 +1193,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       summarize: '总结这个页面的内容',
       draft: '就此起草一段简短的说明',
       find: '找出我今天需要处理的记录',
+      all: '全部',
+      waiting: '等你回覆',
+      running: '執行中',
+      untitled: '未命名',
       recent: '最近的对话',
     },
     failure: {

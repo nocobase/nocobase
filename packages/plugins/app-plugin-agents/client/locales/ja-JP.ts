@@ -1248,6 +1248,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'すべて',
+      waiting: 'あなた待ち',
+      running: '実行中',
+      untitled: '無題',
       recent: 'Recent conversations',
     },
     failure: {

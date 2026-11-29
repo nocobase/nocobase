@@ -1298,6 +1298,10 @@ const esES: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Todas',
+      waiting: 'Te espera',
+      running: 'En curso',
+      untitled: 'Sin título',
       recent: 'Recent conversations',
     },
     failure: {

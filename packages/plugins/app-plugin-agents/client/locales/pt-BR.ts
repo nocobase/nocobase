@@ -1291,6 +1291,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Todas',
+      waiting: 'Aguarda você',
+      running: 'Em execução',
+      untitled: 'Sem título',
       recent: 'Recent conversations',
     },
     failure: {

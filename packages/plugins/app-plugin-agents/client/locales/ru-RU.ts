@@ -1304,6 +1304,10 @@ const ruRU: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Все',
+      waiting: 'Ждёт вас',
+      running: 'Выполняется',
+      untitled: 'Без названия',
       recent: 'Recent conversations',
     },
     failure: {

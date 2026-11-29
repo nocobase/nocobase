@@ -1296,6 +1296,10 @@ const frFR: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Tout',
+      waiting: 'Vous attend',
+      running: 'En cours',
+      untitled: 'Sans titre',
       recent: 'Recent conversations',
     },
     failure: {

@@ -887,7 +887,15 @@ function ConversationBody({
                   name='emptyState'
                   props={{ agentId: target?.id ?? null, insertText }}
                 />
-                <EmptyStarters insertText={insertText} />
+                <EmptyStarters
+                  insertText={insertText}
+                  {...(page
+                    ? {}
+                    : {
+                        onOpen: (id: string) => panel.selectConversation(id),
+                        onAll: () => panel.setView('history'),
+                      })}
+                />
               </div>
             ) : (
               <>

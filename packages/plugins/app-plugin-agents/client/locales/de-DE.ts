@@ -1283,6 +1283,10 @@ const deDE: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: 'Alle',
+      waiting: 'Wartet auf Sie',
+      running: 'Läuft',
+      untitled: 'Ohne Titel',
       recent: 'Recent conversations',
     },
     failure: {

@@ -1223,6 +1223,10 @@ const koKR: LocaleResource<typeof enUS> = {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
       find: 'Find the records I should look at today',
+      all: '전체',
+      waiting: '회신 필요',
+      running: '실행 중',
+      untitled: '제목 없음',
       recent: 'Recent conversations',
     },
     failure: {
