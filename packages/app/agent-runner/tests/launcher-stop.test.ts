@@ -1,5 +1,5 @@
-import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
@@ -19,10 +19,26 @@ import {
   workRootOf,
 } from './helpers.ts';
 
-const RETRY_MS = 1_500;
+const RETRY_MS = 2_000;
+
+function startFailingLauncher(
+  paths: ReturnType<typeof runnerPaths>,
+  env: NodeJS.ProcessEnv,
+) {
+  // A file in place of the hooks directory fails startup after the foreground command checks launcher ownership.
+  writeFileSync(paths.hooksDir, '');
+  const child = spawn(process.execPath, [BIN, 'service', 'run'], {
+    env,
+    stdio: 'ignore',
+  });
+  const closed = new Promise<number | null>((resolve) =>
+    child.on('close', resolve),
+  );
+  return { child, closed, log: () => readDaemonLog(paths.logsDir) };
+}
 
 it.concurrent(
-  'stops a launcher during backoff and refuses duplicate foreground, background and service starts',
+  'stops a launcher during backoff and permits a later explicit start',
   async () => {
     const home = tempDir('launcher-backoff-');
     const paths = runnerPaths(home, workRootOf(home));
@@ -33,53 +49,32 @@ it.concurrent(
       }),
     });
     const server = new FakeServer();
-    let launcher: ChildProcess | undefined;
+    let launcher: ReturnType<typeof startFailingLauncher> | undefined;
     await server.listen();
     try {
       await server.seedRunner(home);
-      // A corrupt registration fails daemon startup while the launcher can still start and schedule its retry.
-      const registration = path.join(paths.appsDir, 'test-app.json');
-      const saved = readFileSync(registration);
-      writeFileSync(registration, '{');
-      launcher = spawn(process.execPath, [BIN, 'service', 'run'], {
-        env,
-        stdio: 'ignore',
-      });
-      const closed = new Promise<number | null>((resolve) =>
-        launcher!.on('close', resolve),
-      );
-      const log = () => readDaemonLog(paths.logsDir);
+      launcher = startFailingLauncher(paths, env);
+      const { log, closed } = launcher;
       await waitFor(() =>
         log().includes(`retrying in ${RETRY_MS / 1_000} seconds`),
       );
-      writeFileSync(registration, saved);
-      const owner = await readLauncherPid(paths);
-      expect(owner?.pid).toBe(launcher.pid);
-      const duplicates = await Promise.all(
-        [['start'], ['start', '--foreground'], ['service', 'run']].map((args) =>
-          cli(args, env),
-        ),
-      );
-      for (const duplicate of duplicates) {
-        expect(duplicate.code).toBe(6);
-        expect(duplicate.stderr).toContain('launcher is already running');
-        expect((await readLauncherPid(paths))?.pid).toBe(owner?.pid);
-      }
       const stopped = await cli(['stop', '--json'], env);
       expect(stopped.code).toBe(0);
-      expect(JSON.parse(stopped.stdout).result.stopped).toBe(true);
+      expect(JSON.parse(stopped.stdout).result).toEqual({
+        stopped: true,
+        pid: launcher.child.pid,
+      });
       expect(await closed).toBe(0);
       expect(await readLauncherPid(paths)).toBeUndefined();
       expect(existsSync(launcherPidPath(paths))).toBe(false);
+      rmSync(paths.hooksDir);
       const afterStop = log();
       // Observe beyond the real first retry interval: a stop must cancel the actual background timer.
       await sleep(RETRY_MS + 50);
       expect(log()).toBe(afterStop);
-      expect(log()).not.toContain(
-        `retrying in ${(2 * RETRY_MS) / 1_000} seconds`,
-      );
+      expect(log().match(/retrying in /g)).toHaveLength(1);
       expect(log()).not.toContain('starting for');
-      // Releasing ownership permits an explicit later start, without stale launcher records.
+      expect(log()).not.toContain('Runner ended with signal');
       const restarted = await cli(['start'], env);
       expect(restarted.code).toBe(0);
       expect(restarted.stdout.trim().endsWith(`Logs: ${paths.logsDir}`)).toBe(
@@ -89,7 +84,44 @@ it.concurrent(
     } finally {
       if (await readLauncherPid(paths))
         await cli(['stop', '--timeout', '0'], env);
-      launcher?.kill('SIGTERM');
+      launcher?.child.kill('SIGTERM');
+      await server.close();
+      removeDir(home);
+      removeDir(workRootOf(home));
+    }
+  },
+);
+
+it.concurrent(
+  'refuses duplicate foreground, background and service starts during launcher backoff',
+  async () => {
+    const home = tempDir('launcher-duplicate-');
+    const paths = runnerPaths(home, workRootOf(home));
+    const env = cliEnv(home);
+    const server = new FakeServer();
+    let launcher: ReturnType<typeof startFailingLauncher> | undefined;
+    await server.listen();
+    try {
+      await server.seedRunner(home);
+      launcher = startFailingLauncher(paths, env);
+      const { child, log } = launcher;
+      // Keep the production retry window for the concurrent CLI checks, then end it via SIGTERM.
+      await waitFor(() => log().includes('retrying in 10 seconds'));
+      const duplicates = await Promise.all(
+        [['start'], ['start', '--foreground'], ['service', 'run']].map((args) =>
+          cli(args, env),
+        ),
+      );
+      for (const duplicate of duplicates) {
+        expect(duplicate.code).toBe(6);
+        expect(duplicate.stderr).toContain('launcher is already running');
+      }
+      expect((await readLauncherPid(paths))?.pid).toBe(child.pid);
+      expect(await readDaemonPid(paths)).toBeUndefined();
+      expect(log().match(/retrying in /g)).toHaveLength(1);
+    } finally {
+      launcher?.child.kill('SIGTERM');
+      await launcher?.closed;
       await server.close();
       removeDir(home);
       removeDir(workRootOf(home));
