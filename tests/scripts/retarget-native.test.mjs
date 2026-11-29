@@ -133,7 +133,9 @@ async function platformSetFixture(t, published) {
     `#!${process.execPath}
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
-const name = process.argv[3];
+const spec = process.argv[3];
+if (!spec.endsWith('@0.1.9')) { console.error('Expected the locked binary version'); process.exit(1); }
+const name = spec.slice(0, -'@0.1.9'.length);
 if (!${JSON.stringify(published)}.includes(name)) {
   process.stderr.write('npm error code E404\\n');
   process.exit(1);
@@ -185,4 +187,26 @@ test('drops a platform package whose set publishes nothing for the target', asyn
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stderr, /publishes no build for linux-x64-musl/u);
   assert.deepEqual(await readdir(fixture.modules), ['sqlite-vec']);
+});
+
+test('keeps the Linux esbuild executable when targeting Alpine', async (t) => {
+  const fixture = await platformSetFixture(t, []);
+  const dir = path.join(fixture.modules, '@esbuild/linux-x64');
+  await mkdir(path.join(dir, 'bin'), { recursive: true });
+  await writeFile(
+    path.join(dir, 'package.json'),
+    JSON.stringify({
+      name: '@esbuild/linux-x64',
+      version: '0.28.2',
+      os: ['linux'],
+      cpu: ['x64'],
+    }),
+  );
+  await writeFile(path.join(dir, 'bin/esbuild'), 'ELF');
+  const result = fixture.run('linux-x64-musl');
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(
+    result.stdout,
+    /@esbuild\/linux-x64: already the linux-x64-musl build/u,
+  );
 });
