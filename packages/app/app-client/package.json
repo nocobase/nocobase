@@ -27,6 +27,10 @@
     "./vite/runtime-modules": {
       "types": "./vite/runtime-modules.d.mts",
       "import": "./vite/runtime-modules.mjs"
+    },
+    "./runtime-modules": {
+      "types": "./src/runtime-modules.ts",
+      "import": "./src/runtime-modules.ts"
     }
   },
   "publishConfig": {
@@ -50,6 +54,10 @@
       "./vite/runtime-modules": {
         "types": "./vite/runtime-modules.d.mts",
         "import": "./vite/runtime-modules.mjs"
+      },
+      "./runtime-modules": {
+        "types": "./dist/runtime-modules.d.ts",
+        "import": "./dist/runtime-modules.js"
       }
     },
     "access": "public"
