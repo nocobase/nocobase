@@ -1130,6 +1130,17 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     thinking: {
       levels: {
         'provider-default': 'Par défaut',

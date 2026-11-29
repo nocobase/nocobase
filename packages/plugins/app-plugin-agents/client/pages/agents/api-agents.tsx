@@ -8,8 +8,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BotIcon, MoreHorizontalIcon } from 'lucide-react';
 import { useState, type FormEvent, type ReactElement } from 'react';
 
-import type { AgentView } from '../../../shared/agents.js';
-import type { OnlineAgentFields } from '../../../shared/online-agents.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
 import { SkillsSelect } from '../../components/skills-select.js';
@@ -70,22 +68,12 @@ import {
   TooltipTrigger,
 } from '../../components/ui/tooltip.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import {
+  apiAgentsKey,
+  useApiAgentName,
+  type ApiAgent,
+} from './api-agent-name.js';
 import { useNotify } from '../../hooks/use-notify.js';
-
-export type ApiAgent = AgentView & OnlineAgentFields;
-
-export const apiAgentsKey: readonly string[] = [...agentsKeys.agents, 'online'];
-
-/** The built-in agent's name, in the viewer's language while it keeps its default. */
-export function useApiAgentName(): (
-  agent: Pick<ApiAgent, 'name' | 'builtIn'>,
-) => string {
-  const { t } = useTranslation();
-  return (agent) =>
-    agent.builtIn && agent.name === 'Assistant'
-      ? t('agents.api.builtInName')
-      : agent.name;
-}
 
 export function ApiAgentsSection({
   creating,

@@ -12,6 +12,7 @@
  * owns catalog loading, model selection and filtering online placeholders out of `agents`. `AgentIdentity` is the avatar,
  * dot and name on their own, for a picker that lists agents among other things.
  */
+import { useTranslation } from '@nocobase/i18n/client';
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -426,6 +427,40 @@ export function AgentPicker({
   // A field holding no agent shows the words alone, as a select shows its choice.
   const avatarless = !toolbar && !shown && !chosen;
   const summary = modelTrigger && selectedModel ? models?.summary?.() : null;
+  const { t } = useTranslation();
+  // Agents answering through a model service and those on machines, in two groups once the server says which is which.
+  const grouped = !models && offered.some((agent) => agent.kind === 'api');
+  const renderAgent = (agent: ChatAgent): ReactElement => (
+    <DropdownMenuItem
+      key={agent.id}
+      // An agent that cannot answer the viewer now says why and cannot be picked.
+      disabled={!agent.availability.online && agent.id !== value}
+      onClick={() => onSelect(agent.id)}
+      data-agent={agent.id}
+      className='items-start'
+    >
+      <AgentAvatar name={agentName(agent)} size='xs' />
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='truncate'>{agentName(agent) ?? words.none}</span>
+        {agent.description ? (
+          <span className='truncate text-xs text-muted-foreground'>
+            {agent.description}
+          </span>
+        ) : null}
+        {agent.availability.online ? null : (
+          <span className='truncate text-xs text-muted-foreground'>
+            {availabilityText(agent.availability, words)}
+          </span>
+        )}
+      </span>
+      <AgentTags agent={agent} labels={words} />
+      <AvailabilityDot availability={agent.availability} labels={words} />
+      {!bound && !models?.value && value === agent.id ? (
+        <CheckIcon className='size-3.5' aria-hidden='true' />
+      ) : null}
+    </DropdownMenuItem>
+  );
+
   return (
     <DropdownMenu
       modal={!models}
@@ -690,42 +725,23 @@ export function AgentPicker({
                 {words.runnerAgents}
               </DropdownMenuLabel>
             ) : null}
-            {offered.map((agent) => (
-              <DropdownMenuItem
-                key={agent.id}
-                // An agent that cannot answer the viewer now says why and cannot be picked.
-                disabled={!agent.availability.online && agent.id !== value}
-                onClick={() => onSelect(agent.id)}
-                data-agent={agent.id}
-                className='items-start'
-              >
-                <AgentAvatar name={agentName(agent)} size='xs' />
-                <span className='flex min-w-0 flex-1 flex-col'>
-                  <span className='truncate'>
-                    {agentName(agent) ?? words.none}
-                  </span>
-                  {agent.description ? (
-                    <span className='truncate text-xs text-muted-foreground'>
-                      {agent.description}
-                    </span>
-                  ) : null}
-                  {agent.availability.online ? null : (
-                    <span className='truncate text-xs text-muted-foreground'>
-                      {availabilityText(agent.availability, words)}
-                    </span>
-                  )}
-                </span>
-                <AgentTags agent={agent} labels={words} />
-                <AvailabilityDot
-                  availability={agent.availability}
-                  labels={words}
-                />
-                {!bound && !models?.value && value === agent.id ? (
-                  <CheckIcon className='size-3.5' aria-hidden='true' />
-                ) : null}
-              </DropdownMenuItem>
-            ))}
+            {grouped ? null : offered.map((agent) => renderAgent(agent))}
           </DropdownMenuGroup>
+          {grouped
+            ? (['api', 'machine'] as const).map((kind) => {
+                const list = offered.filter(
+                  (agent) => (agent.kind ?? 'machine') === kind,
+                );
+                return list.length > 0 ? (
+                  <DropdownMenuGroup key={kind} data-agent-group={kind}>
+                    <DropdownMenuLabel className='text-foreground'>
+                      {t(`chat.agentGroups.${kind}`)}
+                    </DropdownMenuLabel>
+                    {list.map((agent) => renderAgent(agent))}
+                  </DropdownMenuGroup>
+                ) : null;
+              })
+            : null}
         </div>
         {(showHint ?? toolbar) ? (
           <>

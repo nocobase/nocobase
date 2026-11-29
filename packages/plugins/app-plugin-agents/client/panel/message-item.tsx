@@ -1,4 +1,5 @@
 /** Ordered SDK parts, with source segments retaining one logical message and independent notices. */
+import { FailureCard } from './failure-card.js';
 import {
   AgentAvatar,
   chatMessageSegments,
@@ -191,6 +192,30 @@ export function DefaultMessageItem({
         files.push(next.part);
       }
       return <MessageAttachments key={key} attachments={files} />;
+    }
+    if (part.type === 'data-notice' && part.data.type === 'failed') {
+      const card = extensions.renderDataPart?.(part, message);
+      return (
+        <div key={part.id ?? key} data-chat-part='notice'>
+          {card ?? (
+            <FailureCard
+              messageId={message.id}
+              detail={
+                part.data.params?.detail ??
+                (part.data.title === 'Interrupted'
+                  ? undefined
+                  : noticeText(
+                      t,
+                      { ...part.data, code: 'news' },
+                      part.data.title,
+                      () => '',
+                      extensions.newsText,
+                    ))
+              }
+            />
+          )}
+        </div>
+      );
     }
     if (part.type === 'data-notice') {
       const card =

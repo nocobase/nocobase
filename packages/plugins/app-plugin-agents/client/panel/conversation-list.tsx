@@ -441,6 +441,14 @@ function ConversationRow({
           {shortTime(conversation.lastMessageAt, locale)}
         </span>
       </div>
+      {conversation.preview ? (
+        <p
+          className='line-clamp-1 text-xs text-muted-foreground'
+          data-testid='session-preview'
+        >
+          {conversation.preview}
+        </p>
+      ) : null}
       {extra != null || status != null ? (
         <div className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
           {extra}

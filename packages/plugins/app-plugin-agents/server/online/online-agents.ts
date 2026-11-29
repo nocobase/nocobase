@@ -50,7 +50,7 @@ function capabilitiesOf(value: unknown): OnlineAgentCapabilities {
   const object = jsonObject(value);
   const flag = (key: keyof OnlineAgentCapabilities) =>
     typeof object[key] === 'boolean'
-      ? (object[key] as boolean)
+      ? object[key]
       : DEFAULT_ONLINE_AGENT_CAPABILITIES[key];
   return {
     webSearch: flag('webSearch'),

@@ -414,6 +414,11 @@ export function DefaultConversationListItem({
               {agentText.name(item.agent) ?? t('chat.agentGone')}
             </span>
           </span>
+          {item.preview ? (
+            <span className='line-clamp-1 w-full text-left text-xs text-muted-foreground'>
+              {item.preview}
+            </span>
+          ) : null}
         </button>
       )}
       <DropdownMenu>
