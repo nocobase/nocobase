@@ -59,6 +59,7 @@ const zhCN: AgentsResource = {
     notFound: '它已不存在。',
     requestFailed: '请求失败，请重试。',
     retry: '重试',
+    secretKeptTail: '已设置，末四位 {{tail}}；留空则保留',
     secretKept: '已设置，留空则保持不变',
   },
   status: { loading: '加载中' },

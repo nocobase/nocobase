@@ -54,6 +54,8 @@ const frFR: LocaleResource<typeof enUS> = {
     notFound: "Il n'existe plus.",
     requestFailed: 'La demande a échoué. Essayer à nouveau.',
     retry: 'Réessayer',
+    secretKeptTail:
+      'Défini, se termine par {{tail}} — laissez vide pour le garder',
     secretKept: 'Définir — laisser vide pour le conserver',
   },
   status: {
@@ -1778,7 +1780,34 @@ const frFR: LocaleResource<typeof enUS> = {
         'Une fois que vous avez ajouté un service modèle, les Agents en ligne peuvent répondre via celui-ci.',
       readOnly: "Demandez à un administrateur d'ajouter un service modèle.",
     },
+    usage: {
+      title: 'Utilisation',
+      agents_one: '{{count}} agent l’utilise :',
+      agents_other: '{{count}} agents l’utilisent :',
+      agents_many: '{{count}} agents l’utilisent :',
+      none: 'Aucun agent ne l’utilise.',
+      cost: '30 derniers jours {{cost}}',
+    },
     add: {
+      description:
+        'Une fois connecté, les agents peuvent utiliser ses modèles.',
+      keyHint: 'Chiffrée à l’enregistrement et jamais réaffichée.',
+      refused: 'Le fournisseur a refusé : {{message}}',
+      more: 'Nom et URL de base (facultatif)',
+      fetch: 'Tester et récupérer les modèles',
+      fetchHint: 'Saisissez la clé, puis récupérez les modèles du fournisseur.',
+      fetched_one: 'Connecté · {{count}} modèle trouvé',
+      fetched_other: 'Connecté · {{count}} modèles trouvés',
+      fetched_many: 'Connecté · {{count}} modèles trouvés',
+      chosenHint_one: '{{count}} modèle courant coché ; modifiable plus tard.',
+      chosenHint_other:
+        '{{count}} modèles courants cochés ; modifiables plus tard.',
+      chosenHint_many:
+        '{{count}} modèles courants cochés ; modifiables plus tard.',
+      save: 'Ajouter le service',
+      saveWith_one: 'Ajouter le service · {{count}} modèle',
+      saveWith_other: 'Ajouter le service · {{count}} modèles',
+      saveWith_many: 'Ajouter le service · {{count}} modèles',
       open: 'Ajouter un service',
       title: 'Ajouter un service modèle',
       provider: 'Type de fournisseur',
@@ -1810,6 +1839,15 @@ const frFR: LocaleResource<typeof enUS> = {
       deleted: '{{title}} supprimé.',
     },
     connection: {
+      refused: 'Le fournisseur a refusé la clé : {{message}}',
+      keyKeptHint:
+        'Seuls les quatre derniers caractères restent visibles. Pour la remplacer, collez une nouvelle clé.',
+      retest: 'Tester à nouveau',
+      testHint:
+        'Vérifie seulement la clé et l’adresse ; aucun modèle à choisir avant.',
+      listed_one: 'Connecté · le fournisseur propose {{count}} modèle',
+      listed_other: 'Connecté · le fournisseur propose {{count}} modèles',
+      listed_many: 'Connecté · le fournisseur propose {{count}} modèles',
       apiKey: 'Touche API',
       keyPlaceholder: 'Collez la clé API',
       baseUrl: 'URL de base',
@@ -1826,6 +1864,8 @@ const frFR: LocaleResource<typeof enUS> = {
         "OpenCode envoie x-opencode-session à chaque requête (un identifiant de session par conversation). Il dessert chaque famille de modèles à travers son propre API : DeepSeek, GLM, Kimi et MiMo jusqu'à DeepSeek ou OpenAI-compatible, Claude, MiniMax et Qwen jusqu'à Anthropic, GPT et Grok jusqu'à OpenAI. Ajoutez un service de chaque type dont vous avez besoin, le tout avec cette base URL.",
     },
     models: {
+      filter: 'Types de modèles',
+      all: 'Tous',
       title: 'Modèles',
       description:
         "Vérifiez les modèles proposés par ce service et indiquez à quoi chacun sert : les modèles de chat répondent aux Agents, intègrent le texte d'index des modèles pour la recherche, reclassent les modèles dans l'ordre des résultats de recherche. Un modèle d'intégration peut demander des vecteurs d'une taille.",

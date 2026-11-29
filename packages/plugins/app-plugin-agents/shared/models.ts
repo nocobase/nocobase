@@ -302,6 +302,8 @@ export interface ModelServiceView {
   readonly baseUrl: string | null;
   /** Whether an API key is set; the key itself is never answered. */
   readonly apiKeySet: boolean;
+  /** The key's last four characters, to tell keys apart; absent without a key or for a key shorter than 12. */
+  readonly apiKeyLast4?: string;
   readonly enabled: boolean;
   /** The models it offers, in order. */
   readonly models: readonly ModelOption[];

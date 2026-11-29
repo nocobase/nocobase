@@ -55,6 +55,8 @@ const deDE: LocaleResource<typeof enUS> = {
     notFound: 'Es existiert nicht mehr.',
     requestFailed: 'Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.',
     retry: 'Erneut versuchen',
+    secretKeptTail:
+      'Gesetzt, endet auf {{tail}} – leer lassen, um ihn zu behalten',
     secretKept: 'Festlegen – leer lassen, um es zu behalten',
   },
   status: {
@@ -1762,7 +1764,29 @@ const deDE: LocaleResource<typeof enUS> = {
       readOnly:
         'Bitten Sie einen Administrator, einen Modelldienst hinzuzufügen.',
     },
+    usage: {
+      title: 'Nutzung',
+      agents_one: '{{count}} Agent nutzt ihn:',
+      agents_other: '{{count}} Agenten nutzen ihn:',
+      none: 'Kein Agent nutzt ihn.',
+      cost: 'letzte 30 Tage {{cost}}',
+    },
     add: {
+      description: 'Nach dem Verbinden können Agenten seine Modelle nutzen.',
+      keyHint: 'Wird verschlüsselt gespeichert und nie wieder angezeigt.',
+      refused: 'Der Anbieter hat abgelehnt: {{message}}',
+      more: 'Name und Base-URL (optional)',
+      fetch: 'Testen und Modelle abrufen',
+      fetchHint: 'Schlüssel eintragen, dann die Modelle des Anbieters abrufen.',
+      fetched_one: 'Verbunden · {{count}} Modell gefunden',
+      fetched_other: 'Verbunden · {{count}} Modelle gefunden',
+      chosenHint_one:
+        '{{count}} gängiges Modell ausgewählt; später jederzeit änderbar.',
+      chosenHint_other:
+        '{{count}} gängige Modelle ausgewählt; später jederzeit änderbar.',
+      save: 'Dienst hinzufügen',
+      saveWith_one: 'Dienst hinzufügen · {{count}} Modell',
+      saveWith_other: 'Dienst hinzufügen · {{count}} Modelle',
       open: 'Dienst hinzufügen',
       title: 'Fügen Sie einen Modelldienst hinzu',
       provider: 'Anbietertyp',
@@ -1794,6 +1818,14 @@ const deDE: LocaleResource<typeof enUS> = {
       deleted: '{{title}} gelöscht.',
     },
     connection: {
+      refused: 'Der Anbieter hat den Schlüssel abgelehnt: {{message}}',
+      keyKeptHint:
+        'Nach dem Speichern sind nur die letzten vier Zeichen sichtbar. Zum Ersetzen einen neuen Schlüssel einfügen.',
+      retest: 'Erneut testen',
+      testHint:
+        'Prüft nur Schlüssel und Adresse; vorher muss kein Modell gewählt werden.',
+      listed_one: 'Verbunden · der Anbieter bietet {{count}} Modell',
+      listed_other: 'Verbunden · der Anbieter bietet {{count}} Modelle',
       apiKey: 'API-Taste',
       keyPlaceholder: 'Fügen Sie den API-Schlüssel ein',
       baseUrl: 'Basis-URL',
@@ -1810,6 +1842,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'OpenCode sendet x-opencode-session bei jeder Anfrage (eine Sitzungs-ID pro Konversation). Es bedient jede Modellfamilie über einen eigenen API: DeepSeek, GLM, Kimi und MiMo bis DeepSeek oder OpenAI-compatible, Claude, MiniMax und Qwen bis Anthropic, GPT und Grok bis OpenAI. Fügen Sie mit diesem Basisgerät URL einen Service jeder Art hinzu, den Sie benötigen.',
     },
     models: {
+      filter: 'Modellarten',
+      all: 'Alle',
       title: 'Modelle',
       description:
         'Sehen Sie sich die Modelle an, die dieser Dienst anbietet, und geben Sie an, wofür sie jeweils gedacht sind: Chat-Modelle, Antworten auf Agents, Einbetten von Modellindextexten für die Suche, Neuordnen von Modellen in der Reihenfolge der Suchergebnisse. Ein Einbettungsmodell kann nach Vektoren einer Größe fragen.',

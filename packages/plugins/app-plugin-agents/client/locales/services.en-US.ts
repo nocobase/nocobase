@@ -41,7 +41,28 @@ const servicesEnUS = {
         'Once you add a model service, online agents can answer through it.',
       readOnly: 'Ask an administrator to add a model service.',
     },
+    usage: {
+      title: 'Usage',
+      agents_one: '{{count}} agent uses it:',
+      agents_other: '{{count}} agents use it:',
+      none: 'No agent uses it.',
+      cost: 'last 30 days {{cost}}',
+    },
     add: {
+      description: 'Once connected, agents can use its models.',
+      keyHint: 'Encrypted when saved and never shown again.',
+      refused: 'The provider refused: {{message}}',
+      more: 'Name and base URL (optional)',
+      fetch: 'Test and fetch models',
+      fetchHint: 'Fill in the key, then fetch the provider’s models.',
+      fetched_one: 'Connected · {{count}} model found',
+      fetched_other: 'Connected · {{count}} models found',
+      chosenHint_one: '{{count}} common model ticked; add or drop any later.',
+      chosenHint_other:
+        '{{count}} common models ticked; add or drop any later.',
+      save: 'Add service',
+      saveWith_one: 'Add service · {{count}} model',
+      saveWith_other: 'Add service · {{count}} models',
       open: 'Add service',
       title: 'Add a model service',
       provider: 'Provider type',
@@ -72,6 +93,14 @@ const servicesEnUS = {
       deleted: '{{title}} deleted.',
     },
     connection: {
+      refused: 'The provider refused the key: {{message}}',
+      keyKeptHint:
+        'Only the last four characters show once saved. To replace it, paste a new key.',
+      retest: 'Test again',
+      testHint:
+        'Checks the key and address only; no model needs choosing first.',
+      listed_one: 'Connected · the provider offers {{count}} model',
+      listed_other: 'Connected · the provider offers {{count}} models',
       apiKey: 'API key',
       keyPlaceholder: 'Paste the API key',
       baseUrl: 'Base URL',
@@ -87,6 +116,8 @@ const servicesEnUS = {
         'OpenCode sends x-opencode-session with every request (one session id per conversation). It serves each model family through its own API: DeepSeek, GLM, Kimi and MiMo through DeepSeek or OpenAI-compatible, Claude, MiniMax and Qwen through Anthropic, GPT and Grok through OpenAI. Add a service of each type you need, all with this base URL.',
     },
     models: {
+      filter: 'Model kinds',
+      all: 'All',
       title: 'Models',
       description:
         'Check the models this service offers, and say what each is for: chat models answer agents, embedding models index text for search, rerank models order search results. An embedding model may ask for vectors of a size.',

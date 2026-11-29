@@ -510,6 +510,20 @@ export function createModelServices(deps: {
     return deps.box.open(record.apiKeyEncrypted, [record.name]);
   }
 
+  /** A service as it is answered, with its key's last four characters when the key is long enough to keep them hidden. */
+  function shown(record: ServiceRecord): ModelServiceView {
+    let key: string | null = null;
+    try {
+      key = keyOf(record);
+    } catch {
+      // A key that no longer opens shows as set, without its end.
+    }
+    return {
+      ...view(record),
+      ...(key && key.length >= 12 ? { apiKeyLast4: key.slice(-4) } : {}),
+    };
+  }
+
   /** A key is bound to its service's name, which never changes. */
   function sealed(
     name: string,
@@ -625,7 +639,7 @@ export function createModelServices(deps: {
 
   const services: ModelServices = {
     async list() {
-      return (await all(deps.tx.read())).map(view);
+      return (await all(deps.tx.read())).map(shown);
     },
 
     create(input) {
@@ -637,7 +651,7 @@ export function createModelServices(deps: {
           name = `${base}-${suffix}`;
         await insert(conn, name, input);
         await ensureDefault(conn);
-        return view(await stored(conn, name));
+        return shown(await stored(conn, name));
       });
     },
 
@@ -669,7 +683,7 @@ export function createModelServices(deps: {
           },
         });
         await ensureDefault(conn);
-        return view(await stored(conn, name));
+        return shown(await stored(conn, name));
       });
     },
 

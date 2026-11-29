@@ -53,6 +53,8 @@ const esES: LocaleResource<typeof enUS> = {
     notFound: 'Ya no existe.',
     requestFailed: 'La solicitud falló. Intentar otra vez.',
     retry: 'Reintentar',
+    secretKeptTail:
+      'Definida, termina en {{tail}}; déjela vacía para conservarla',
     secretKept: 'Establecer: déjelo vacío para conservarlo',
   },
   status: {
@@ -1772,7 +1774,34 @@ const esES: LocaleResource<typeof enUS> = {
         'Una vez que agrega un servicio modelo, los Agents en línea pueden responder a través de él.',
       readOnly: 'Pídale a un administrador que añada un servicio modelo.',
     },
+    usage: {
+      title: 'Uso',
+      agents_one: '{{count}} agente lo usa:',
+      agents_other: '{{count}} agentes lo usan:',
+      agents_many: '{{count}} agentes lo usan:',
+      none: 'Ningún agente lo usa.',
+      cost: 'últimos 30 días {{cost}}',
+    },
     add: {
+      description: 'Una vez conectado, los agentes pueden usar sus modelos.',
+      keyHint: 'Se guarda cifrada y no vuelve a mostrarse.',
+      refused: 'El proveedor lo rechazó: {{message}}',
+      more: 'Nombre y URL base (opcional)',
+      fetch: 'Probar y obtener modelos',
+      fetchHint: 'Introduzca la clave y obtenga los modelos del proveedor.',
+      fetched_one: 'Conectado · {{count}} modelo encontrado',
+      fetched_other: 'Conectado · {{count}} modelos encontrados',
+      fetched_many: 'Conectado · {{count}} modelos encontrados',
+      chosenHint_one:
+        '{{count}} modelo habitual marcado; puede cambiarlo después.',
+      chosenHint_other:
+        '{{count}} modelos habituales marcados; puede cambiarlos después.',
+      chosenHint_many:
+        '{{count}} modelos habituales marcados; puede cambiarlos después.',
+      save: 'Añadir servicio',
+      saveWith_one: 'Añadir servicio · {{count}} modelo',
+      saveWith_other: 'Añadir servicio · {{count}} modelos',
+      saveWith_many: 'Añadir servicio · {{count}} modelos',
       open: 'Añadir servicio',
       title: 'Añadir un servicio modelo',
       provider: 'Tipo de proveedor',
@@ -1804,6 +1833,15 @@ const esES: LocaleResource<typeof enUS> = {
       deleted: '{{title}} eliminado.',
     },
     connection: {
+      refused: 'El proveedor rechazó la clave: {{message}}',
+      keyKeptHint:
+        'Tras guardar solo se ven los cuatro últimos caracteres. Para cambiarla, pegue una clave nueva.',
+      retest: 'Probar de nuevo',
+      testHint:
+        'Solo comprueba la clave y la dirección; no hace falta elegir un modelo antes.',
+      listed_one: 'Conectado · el proveedor ofrece {{count}} modelo',
+      listed_other: 'Conectado · el proveedor ofrece {{count}} modelos',
+      listed_many: 'Conectado · el proveedor ofrece {{count}} modelos',
       apiKey: 'Tecla API',
       keyPlaceholder: 'Pegue la clave API',
       baseUrl: 'URL base',
@@ -1820,6 +1858,8 @@ const esES: LocaleResource<typeof enUS> = {
         'OpenCode envía x-opencode-session con cada solicitud (una identificación de sesión por conversación). Atiende a cada familia de modelos a través de su propio API: DeepSeek, GLM, Kimi y MiMo hasta DeepSeek o OpenAI-compatible, Claude, MiniMax y Qwen hasta Anthropic, GPT y Grok hasta OpenAI. Añade un servicio de cada tipo que necesites, todo con esta base URL.',
     },
     models: {
+      filter: 'Tipos de modelo',
+      all: 'Todos',
       title: 'Modelos',
       description:
         'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los Agents, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',

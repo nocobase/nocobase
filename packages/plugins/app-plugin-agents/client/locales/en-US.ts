@@ -63,6 +63,7 @@ const pages = {
     notFound: 'It no longer exists.',
     requestFailed: 'The request failed. Try again.',
     retry: 'Retry',
+    secretKeptTail: 'Set, ends in {{tail}} — leave empty to keep it',
     secretKept: 'Set — leave empty to keep it',
   },
   status: { loading: 'Loading' },

@@ -1697,6 +1697,10 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     apiKeySet: z.boolean().meta({
       description: 'Whether a key is stored; the key itself is never answered.',
     }),
+    apiKeyLast4: z.string().optional().meta({
+      description:
+        'The stored key’s last four characters, to tell keys apart; absent without a key or for a key shorter than 12 characters.',
+    }),
     enabled: z.boolean(),
     models: z.array(modelOption),
     lastCheckedAt: z.iso.datetime().nullable().optional().meta({

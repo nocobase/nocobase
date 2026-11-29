@@ -53,6 +53,8 @@ const idID: LocaleResource<typeof enUS> = {
     notFound: 'Ia sudah tidak ada lagi.',
     requestFailed: 'Permintaan gagal. Coba lagi.',
     retry: 'Coba lagi',
+    secretKeptTail:
+      'Sudah diatur, berakhiran {{tail}} — kosongkan untuk mempertahankannya',
     secretKept: 'Set — biarkan kosong untuk menyimpannya',
   },
   status: {
@@ -1721,7 +1723,27 @@ const idID: LocaleResource<typeof enUS> = {
         'Setelah Anda menambahkan layanan model, Agent online dapat menjawabnya.',
       readOnly: 'Minta administrator untuk menambahkan layanan model.',
     },
+    usage: {
+      title: 'Penggunaan',
+      agents_one: '{{count}} agen memakainya:',
+      agents_other: '{{count}} agen memakainya:',
+      none: 'Tidak ada agen yang memakainya.',
+      cost: '30 hari terakhir {{cost}}',
+    },
     add: {
+      description: 'Setelah terhubung, agen dapat memakai modelnya.',
+      keyHint: 'Disimpan terenkripsi dan tidak ditampilkan lagi.',
+      refused: 'Penyedia menolak: {{message}}',
+      more: 'Nama dan Base URL (opsional)',
+      fetch: 'Uji dan ambil model',
+      fetchHint: 'Isi kunci, lalu ambil model penyedia.',
+      fetched_one: 'Terhubung · {{count}} model ditemukan',
+      fetched_other: 'Terhubung · {{count}} model ditemukan',
+      chosenHint_one: '{{count}} model umum dicentang; bisa diubah nanti.',
+      chosenHint_other: '{{count}} model umum dicentang; bisa diubah nanti.',
+      save: 'Tambahkan layanan',
+      saveWith_one: 'Tambahkan layanan · {{count}} model',
+      saveWith_other: 'Tambahkan layanan · {{count}} model',
       open: 'Tambahkan layanan',
       title: 'Tambahkan layanan model',
       provider: 'Jenis penyedia',
@@ -1753,6 +1775,14 @@ const idID: LocaleResource<typeof enUS> = {
       deleted: '{{title}} dihapus.',
     },
     connection: {
+      refused: 'Penyedia menolak kunci: {{message}}',
+      keyKeptHint:
+        'Setelah disimpan hanya empat karakter terakhir yang tampil. Untuk mengganti, tempel kunci baru.',
+      retest: 'Uji lagi',
+      testHint:
+        'Hanya memeriksa kunci dan alamat; tidak perlu memilih model dulu.',
+      listed_one: 'Terhubung · penyedia menawarkan {{count}} model',
+      listed_other: 'Terhubung · penyedia menawarkan {{count}} model',
       apiKey: 'Kunci API',
       keyPlaceholder: 'Tempelkan kunci API',
       baseUrl: 'URL dasar',
@@ -1768,6 +1798,8 @@ const idID: LocaleResource<typeof enUS> = {
         'OpenCode mengirimkan x-opencode-session dengan setiap permintaan (satu id sesi per percakapan). Ini melayani setiap keluarga model melalui API-nya sendiri: DeepSeek, GLM, Kimi dan MiMo melalui DeepSeek atau OpenAI-compatible, Claude, MiniMax dan Qwen melalui Anthropic, GPT dan Grok melalui OpenAI. Tambahkan layanan dari setiap jenis yang Anda perlukan, semuanya dengan basis URL ini.',
     },
     models: {
+      filter: 'Jenis model',
+      all: 'Semua',
       title: 'Model',
       description:
         'Periksa model yang ditawarkan layanan ini, dan jelaskan kegunaan masing-masing model: Agent penjawab model obrolan, penyematan teks indeks model untuk pencarian, peringkat ulang model hasil pencarian pesanan. Model penyematan mungkin meminta vektor dengan ukuran tertentu.',

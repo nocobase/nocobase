@@ -52,6 +52,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     notFound: '現在は存在しません。',
     requestFailed: 'リクエストに失敗しました。もう一度お試しください。',
     retry: '再試行',
+    secretKeptTail: '設定済み（末尾 {{tail}}）— 空欄のままなら維持します',
     secretKept: '設定 — 空のままにしておきます',
   },
   status: {
@@ -1723,7 +1724,27 @@ const jaJP: LocaleResource<typeof enUS> = {
         'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
       readOnly: '管理者にモデル サービスの追加を依頼します。',
     },
+    usage: {
+      title: '使用状況',
+      agents_one: '{{count}} 個の Agent が使用中:',
+      agents_other: '{{count}} 個の Agent が使用中:',
+      none: '使用中の Agent はありません。',
+      cost: '過去 30 日 {{cost}}',
+    },
     add: {
+      description: '接続すると、Agent がこのサービスのモデルを使えます。',
+      keyHint: '暗号化して保存し、保存後は表示しません。',
+      refused: 'プロバイダーが拒否しました: {{message}}',
+      more: '名前と Base URL（任意）',
+      fetch: 'テストしてモデルを取得',
+      fetchHint: 'キーを入力してから、プロバイダーのモデルを取得します。',
+      fetched_one: '接続 OK · {{count}} 個のモデル',
+      fetched_other: '接続 OK · {{count}} 個のモデル',
+      chosenHint_one: 'よく使う {{count}} 個を選択済み。後から増減できます。',
+      chosenHint_other: 'よく使う {{count}} 個を選択済み。後から増減できます。',
+      save: 'サービスを追加',
+      saveWith_one: 'サービスを追加 · {{count}} 個のモデル',
+      saveWith_other: 'サービスを追加 · {{count}} 個のモデル',
       open: 'サービスの追加',
       title: 'モデルサービスの追加',
       provider: 'プロバイダーの種類',
@@ -1755,6 +1776,14 @@ const jaJP: LocaleResource<typeof enUS> = {
       deleted: '{{title}}を削除しました。',
     },
     connection: {
+      refused: 'プロバイダーがキーを拒否しました: {{message}}',
+      keyKeptHint:
+        '保存後は末尾 4 文字のみ表示します。変更するには新しいキーを貼り付けます。',
+      retest: '再テスト',
+      testHint:
+        'キーとアドレスだけを確認します。先にモデルを選ぶ必要はありません。',
+      listed_one: '接続 OK · プロバイダーのモデル {{count}} 個',
+      listed_other: '接続 OK · プロバイダーのモデル {{count}} 個',
       apiKey: 'APIキー',
       keyPlaceholder: 'APIキーを貼り付けます',
       baseUrl: 'ベース URL',
@@ -1770,6 +1799,8 @@ const jaJP: LocaleResource<typeof enUS> = {
         'OpenCode は、リクエストごとに x-opencode-session を送信します（会話ごとに 1 つのセッション ID）。モデルの種類に応じて API が異なります。DeepSeek、GLM、Kimi、MiMo は DeepSeek または OpenAI 互換 API、Claude、MiniMax、Qwen は Anthropic API、GPT、Grok は OpenAI API を使用します。必要な API の種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
     },
     models: {
+      filter: 'モデルの種類',
+      all: 'すべて',
       title: 'モデル',
       description:
         'このサービスが提供するモデルを確認し、それぞれの目的を説明します。チャット モデルはAgentsに応答し、埋め込みモデルは検索用のテキストにインデックスを付け、再ランク付けモデルは検索結果を並べ替えます。埋め込みモデルは、あるサイズのベクトルを要求する場合があります。',

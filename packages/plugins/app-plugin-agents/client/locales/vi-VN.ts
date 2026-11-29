@@ -53,6 +53,7 @@ const viVN: LocaleResource<typeof enUS> = {
     notFound: 'Nó không còn tồn tại.',
     requestFailed: 'Yêu cầu không thành công. Hãy thử lại.',
     retry: 'Thử lại',
+    secretKeptTail: 'Đã đặt, kết thúc bằng {{tail}} — để trống để giữ nguyên',
     secretKept: 'Set — để trống để giữ nó',
   },
   status: {
@@ -1719,7 +1720,28 @@ const viVN: LocaleResource<typeof enUS> = {
         'Sau khi bạn thêm dịch vụ mẫu, các Agents trực tuyến có thể trả lời thông qua dịch vụ đó.',
       readOnly: 'Yêu cầu quản trị viên thêm dịch vụ mẫu.',
     },
+    usage: {
+      title: 'Mức dùng',
+      agents_one: '{{count}} agent đang dùng:',
+      agents_other: '{{count}} agent đang dùng:',
+      none: 'Chưa có agent nào dùng.',
+      cost: '30 ngày qua {{cost}}',
+    },
     add: {
+      description:
+        'Sau khi kết nối, agent có thể dùng các mô hình của dịch vụ này.',
+      keyHint: 'Được mã hóa khi lưu và không hiển thị lại.',
+      refused: 'Nhà cung cấp từ chối: {{message}}',
+      more: 'Tên và Base URL (tùy chọn)',
+      fetch: 'Kiểm tra và lấy mô hình',
+      fetchHint: 'Nhập khóa rồi lấy danh sách mô hình của nhà cung cấp.',
+      fetched_one: 'Đã kết nối · tìm thấy {{count}} mô hình',
+      fetched_other: 'Đã kết nối · tìm thấy {{count}} mô hình',
+      chosenHint_one: 'Đã chọn {{count}} mô hình phổ biến; có thể đổi sau.',
+      chosenHint_other: 'Đã chọn {{count}} mô hình phổ biến; có thể đổi sau.',
+      save: 'Thêm dịch vụ',
+      saveWith_one: 'Thêm dịch vụ · {{count}} mô hình',
+      saveWith_other: 'Thêm dịch vụ · {{count}} mô hình',
       open: 'Thêm dịch vụ',
       title: 'Thêm dịch vụ mẫu',
       provider: 'Loại nhà cung cấp',
@@ -1751,6 +1773,13 @@ const viVN: LocaleResource<typeof enUS> = {
       deleted: '{{title}} đã bị xóa.',
     },
     connection: {
+      refused: 'Nhà cung cấp từ chối khóa: {{message}}',
+      keyKeptHint:
+        'Sau khi lưu chỉ hiển thị bốn ký tự cuối. Để thay, hãy dán khóa mới.',
+      retest: 'Kiểm tra lại',
+      testHint: 'Chỉ kiểm tra khóa và địa chỉ; không cần chọn mô hình trước.',
+      listed_one: 'Đã kết nối · nhà cung cấp có {{count}} mô hình',
+      listed_other: 'Đã kết nối · nhà cung cấp có {{count}} mô hình',
       apiKey: 'Phím API',
       keyPlaceholder: 'Dán phím API',
       baseUrl: 'URL cơ sở',
@@ -1766,6 +1795,8 @@ const viVN: LocaleResource<typeof enUS> = {
         'OpenCode gửi x-opencode-session với mọi yêu cầu (một id phiên cho mỗi cuộc trò chuyện). Nó phục vụ từng dòng mô hình thông qua DeepSeek, GLM, Kimi và MiMo thông qua DeepSeek hoặc OpenAI-compatible, Claude, MiniMax và Qwen thông qua Anthropic, GPT và Grok thông qua OpenAI. Thêm dịch vụ của từng loại bạn cần, tất cả đều có URL cơ sở này.',
     },
     models: {
+      filter: 'Loại mô hình',
+      all: 'Tất cả',
       title: 'Mô hình',
       description:
         'Kiểm tra các mô hình mà dịch vụ này cung cấp và cho biết mỗi mô hình dùng để làm gì: mô hình trò chuyện trả lời Agents, mô hình nhúng văn bản chỉ mục cho tìm kiếm, sắp xếp lại mô hình theo thứ tự kết quả tìm kiếm. Một mô hình nhúng có thể yêu cầu các vectơ có kích thước.',

@@ -141,6 +141,13 @@ describe('model services', () => {
     h = await createHarness();
     const services = h.services.models.services;
     await services.create(local());
+    // A short key shows nothing of itself; a long one its last four characters.
+    expect((await services.list())[0]).not.toHaveProperty('apiKeyLast4');
+    expect(
+      (await services.update('local', { apiKey: 'sk-proj-0123456789abcd' }))
+        .apiKeyLast4,
+    ).toBe('abcd');
+    expect((await services.list())[0]?.apiKeyLast4).toBe('abcd');
     expect((await services.update('local', { apiKey: null })).apiKeySet).toBe(
       false,
     );

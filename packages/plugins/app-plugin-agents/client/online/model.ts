@@ -211,3 +211,20 @@ export function serviceStatus(
   if (service.models.length === 0) return 'noModels';
   return 'on';
 }
+
+/** Words in a model id that mark a special-purpose variant nobody picks first: audio, images, previews and the like. */
+const SPECIAL =
+  /(audio|realtime|tts|transcribe|image|vision|search|preview|instruct|moderation|codex|computer|-\d{4}-?\d{2}-?\d{2})/u;
+
+/**
+ * The models to start a new service with, from what the provider lists: its two plainest chat models (the shortest ids
+ * that are not a special-purpose variant) and its first embedding model. People add or drop any of them afterwards.
+ */
+export function commonModels(listed: readonly ProviderModel[]): string[] {
+  const plain = (kind: ModelKind) =>
+    listed
+      .filter((model) => model.kind === kind && !SPECIAL.test(model.id))
+      .sort((a, b) => a.id.length - b.id.length || a.id.localeCompare(b.id))
+      .map((model) => model.id);
+  return [...plain('chat').slice(0, 2), ...plain('embedding').slice(0, 1)];
+}

@@ -51,6 +51,7 @@ const koKR: LocaleResource<typeof enUS> = {
     notFound: '더 이상 존재하지 않습니다.',
     requestFailed: '요청에 실패했습니다. 다시 시도하세요.',
     retry: '다시 시도',
+    secretKeptTail: '설정됨(끝 {{tail}}) — 비워 두면 유지됩니다',
     secretKept: '설정됨 — 유지하려면 비워 두세요',
   },
   status: {
@@ -1697,7 +1698,29 @@ const koKR: LocaleResource<typeof enUS> = {
         '모델 서비스를 추가하면 온라인 Agent가 이를 통해 답할 수 있습니다.',
       readOnly: '관리자에게 모델 서비스 추가를 요청하세요.',
     },
+    usage: {
+      title: '사용 현황',
+      agents_one: 'Agent {{count}}개가 사용 중:',
+      agents_other: 'Agent {{count}}개가 사용 중:',
+      none: '사용 중인 Agent가 없습니다.',
+      cost: '최근 30일 {{cost}}',
+    },
     add: {
+      description: '연결하면 Agent가 이 서비스의 모델을 사용할 수 있습니다.',
+      keyHint: '암호화해 저장하며 저장 후에는 표시하지 않습니다.',
+      refused: '공급자가 거부했습니다: {{message}}',
+      more: '이름 및 Base URL(선택)',
+      fetch: '테스트 후 모델 가져오기',
+      fetchHint: '키를 입력한 뒤 공급자의 모델을 가져옵니다.',
+      fetched_one: '연결됨 · 모델 {{count}}개',
+      fetched_other: '연결됨 · 모델 {{count}}개',
+      chosenHint_one:
+        '자주 쓰는 {{count}}개를 선택했습니다. 나중에 언제든 바꿀 수 있습니다.',
+      chosenHint_other:
+        '자주 쓰는 {{count}}개를 선택했습니다. 나중에 언제든 바꿀 수 있습니다.',
+      save: '서비스 추가',
+      saveWith_one: '서비스 추가 · 모델 {{count}}개',
+      saveWith_other: '서비스 추가 · 모델 {{count}}개',
       open: '서비스 추가',
       title: '모델 서비스 추가',
       provider: '제공자 유형',
@@ -1729,6 +1752,13 @@ const koKR: LocaleResource<typeof enUS> = {
       deleted: '{{title}}을(를) 삭제했습니다.',
     },
     connection: {
+      refused: '공급자가 키를 거부했습니다: {{message}}',
+      keyKeptHint:
+        '저장 후에는 마지막 네 글자만 표시됩니다. 바꾸려면 새 키를 붙여 넣으세요.',
+      retest: '다시 테스트',
+      testHint: '키와 주소만 확인하며 먼저 모델을 고를 필요가 없습니다.',
+      listed_one: '연결됨 · 공급자 모델 {{count}}개',
+      listed_other: '연결됨 · 공급자 모델 {{count}}개',
       apiKey: 'API 키',
       keyPlaceholder: 'API 키 붙여 넣기',
       baseUrl: '기본 URL',
@@ -1744,6 +1774,8 @@ const koKR: LocaleResource<typeof enUS> = {
         'OpenCode는 모든 요청에 x-opencode-session을 보냅니다(대화마다 세션 ID 하나). 모델 계열마다 자체 API로 제공합니다: DeepSeek, GLM, Kimi, MiMo는 DeepSeek 또는 OpenAI 호환, Claude, MiniMax, Qwen은 Anthropic, GPT와 Grok은 OpenAI. 필요한 유형마다 이 기본 URL로 서비스를 추가하세요.',
     },
     models: {
+      filter: '모델 종류',
+      all: '전체',
       title: '모델',
       description:
         '이 서비스가 제공하는 모델을 체크하고 각각의 용도를 지정하세요: 채팅 모델은 Agent에 답하고, 임베딩 모델은 검색용으로 텍스트를 인덱싱하며, 재순위 모델은 검색 결과를 정렬합니다. 임베딩 모델은 특정 크기의 벡터를 요구할 수 있습니다.',
