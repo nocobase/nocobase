@@ -29,6 +29,7 @@ import { agentsKeys } from '../../api/keys.js';
 import { AgentPromptCallout } from '../../components/agent-prompt-callout.js';
 import { CommandLine } from '../../components/command-line.js';
 import { RouteDialog } from '../../components/route-dialog.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import { Switch } from '../../components/ui/switch.js';
 import {
@@ -147,6 +148,10 @@ function AddRunnerSteps(): ReactElement {
 
   return (
     <form onSubmit={submit} className='space-y-4'>
+      <ConnectSteps current={1} />
+      <Alert>
+        <AlertDescription>{t('connect.riskHint')}</AlertDescription>
+      </Alert>
       {canShare ? (
         <FieldSet>
           <FieldLegend variant='label'>{t('runtimes.trust.label')}</FieldLegend>
@@ -264,6 +269,7 @@ function InstallStep({
 
   return (
     <div className='space-y-4'>
+      <ConnectSteps current={connected ? 3 : 2} />
       <Tabs
         value={system}
         onValueChange={(value) => {
@@ -479,5 +485,48 @@ function ConfirmTools({
         </Button>
       </div>
     </div>
+  );
+}
+
+/** Where "Add runtime" is: its purpose, installing it, then confirming the tools it found. */
+function ConnectSteps({
+  current,
+}: {
+  readonly current: 1 | 2 | 3;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <ol
+      className='flex flex-wrap items-center gap-2 text-xs'
+      aria-label={t('connect.steps.label')}
+    >
+      {([1, 2, 3] as const).map((step) => (
+        <li
+          key={step}
+          aria-current={step === current ? 'step' : undefined}
+          className={
+            step === current
+              ? 'flex items-center gap-1.5 font-medium text-foreground'
+              : 'flex items-center gap-1.5 text-muted-foreground'
+          }
+        >
+          <span
+            className={
+              step <= current
+                ? 'flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground'
+                : 'flex size-5 items-center justify-center rounded-full border'
+            }
+          >
+            {step}
+          </span>
+          {t(`connect.steps.s${step}`)}
+          {step < 3 ? (
+            <span aria-hidden='true' className='px-1'>
+              ›
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ol>
   );
 }

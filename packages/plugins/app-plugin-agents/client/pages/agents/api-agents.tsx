@@ -7,7 +7,8 @@ import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { BotIcon, MoreHorizontalIcon } from 'lucide-react';
-import { useState, type FormEvent, type ReactElement } from 'react';
+import { useEffect, useState, type FormEvent, type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
 
 import { agentsKeys } from '../../api/keys.js';
 import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
@@ -25,14 +26,6 @@ import {
 import { AgTag } from '../../components/ag-tag.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../components/ui/dialog.js';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -99,7 +92,13 @@ export function ApiAgentsSection({
     queryKey: apiAgentsKey,
     queryFn: () => api.onlineAgents(),
   });
-  const [editing, setEditing] = useState<ApiAgent | null>(null);
+  const navigate = useNavigate();
+  // "Add agent" chose a model API agent: its page is a child route.
+  useEffect(() => {
+    if (!creating) return;
+    onCreatingChange(false);
+    void navigate('new');
+  }, [creating, onCreatingChange, navigate]);
   const [deleting, setDeleting] = useState<ApiAgent | null>(null);
   const refresh = () =>
     void queryClient.invalidateQueries({ queryKey: apiAgentsKey });
@@ -162,7 +161,7 @@ export function ApiAgentsSection({
                     key={agent.id}
                     className='cursor-pointer'
                     data-testid={`api-agent-${agent.id}`}
-                    onClick={() => agent.canEdit && setEditing(agent)}
+                    onClick={() => void navigate(encodeURIComponent(agent.id))}
                   >
                     <TableCell>
                       <div className='flex min-w-0 items-center gap-2'>
@@ -242,7 +241,11 @@ export function ApiAgentsSection({
                             align='end'
                             className='w-auto min-w-40'
                           >
-                            <DropdownMenuItem onClick={() => setEditing(agent)}>
+                            <DropdownMenuItem
+                              onClick={() =>
+                                void navigate(encodeURIComponent(agent.id))
+                              }
+                            >
                               {t('agents.api.edit')}
                             </DropdownMenuItem>
                             {agent.builtIn ? null : (
@@ -263,14 +266,6 @@ export function ApiAgentsSection({
           </Table>
         </div>
       )}
-      <ApiAgentDialog
-        open={creating || editing !== null}
-        agent={editing}
-        onClose={() => {
-          setEditing(null);
-          onCreatingChange(false);
-        }}
-      />
       <AlertDialog
         open={deleting !== null}
         onOpenChange={(open) => {
@@ -308,39 +303,8 @@ export function ApiAgentsSection({
 
 const DEFAULT_MODEL = '__default__';
 
-/** Adds an agent answering through a model service (no `agent`), or changes one. */
-function ApiAgentDialog({
-  open,
-  agent,
-  onClose,
-}: {
-  readonly open: boolean;
-  readonly agent: ApiAgent | null;
-  readonly onClose: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent className='sm:max-w-xl'>
-        <DialogHeader>
-          <DialogTitle>
-            {agent ? t('agents.api.editTitle') : t('agents.api.newTitle')}
-          </DialogTitle>
-          <DialogDescription>{t('agents.api.formHint')}</DialogDescription>
-        </DialogHeader>
-        {open ? (
-          <ApiAgentForm
-            key={agent?.id ?? 'new'}
-            agent={agent}
-            onDone={onClose}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function ApiAgentForm({
+/** The fields of an agent answering through a model service: a new one (no `agent`) or an existing one. */
+export function ApiAgentForm({
   agent,
   onDone,
 }: {
@@ -457,7 +421,7 @@ function ApiAgentForm({
 
   return (
     <form onSubmit={submit} noValidate className='space-y-4'>
-      <FieldGroup className='max-h-[60vh] overflow-y-auto pr-1'>
+      <FieldGroup>
         <Field data-invalid={nameMissing ? true : undefined}>
           <FieldLabel htmlFor='api-agent-name'>
             {t('agents.api.name')}
@@ -549,7 +513,7 @@ function ApiAgentForm({
           </Field>
         )}
       </FieldGroup>
-      <DialogFooter className='gap-2 sm:justify-between'>
+      <div className='flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-between'>
         {agent?.builtIn ? (
           <Button
             type='button'
@@ -570,7 +534,7 @@ function ApiAgentForm({
             {agent ? t('actions.save') : t('agents.api.create')}
           </Button>
         </div>
-      </DialogFooter>
+      </div>
     </form>
   );
 }

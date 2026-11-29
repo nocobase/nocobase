@@ -347,6 +347,14 @@ const runtimesEnUS = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
     toolsDetected:
       'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
     toolsManual:

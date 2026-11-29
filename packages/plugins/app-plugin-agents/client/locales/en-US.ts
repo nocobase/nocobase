@@ -144,6 +144,9 @@ const pages = {
       },
     },
     api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
       heading: 'Model API agents',
       hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
       builtInName: 'Assistant',
@@ -445,6 +448,14 @@ const pages = {
   scopes: { workdir: 'Working directory' },
   subjects: { conversation: 'Conversation', consultation: 'Consultation' },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: 'Other model use',
       description:

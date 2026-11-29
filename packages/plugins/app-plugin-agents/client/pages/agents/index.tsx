@@ -6,6 +6,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { BotIcon, MonitorIcon, PlusIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { Outlet } from 'react-router';
 
 import { PageContainer } from '../../components/page-container.js';
 import { PageHeader } from '../../components/page-header.js';
@@ -127,6 +128,7 @@ export default function AgentsPage(): ReactElement {
           </div>
         </DialogContent>
       </Dialog>
+      <Outlet />
     </PageContainer>
   );
 }

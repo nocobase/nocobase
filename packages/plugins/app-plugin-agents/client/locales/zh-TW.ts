@@ -132,6 +132,9 @@ const zhTW: LocaleResource<typeof enUS> = {
       },
     },
     api: {
+      preview: '在对话中的显示',
+      newHint:
+        '创建后，这里显示它的名称、模型和能力。成员在 Agent 选择的「模型 API」分组里找到它。',
       heading: '模型 API Agent',
       hint: '通过模型服务回答。内置智能助手可以改名、换模型，但不能删除。',
       builtInName: '智能助手',
@@ -464,6 +467,14 @@ const zhTW: LocaleResource<typeof enUS> = {
     consultation: '諮詢',
   },
   usage: {
+    summary: {
+      cost: '费用',
+      tokens: 'Tokens',
+      runs: '运行次数',
+      failed: '失败次数',
+      change: '较上一周期 {{change}}',
+      noPrevious: '上一周期无数据',
+    },
     otherUse: {
       title: '其他型號使用',
       description: '模型呼叫外部Agent執行，例如索引和搜尋知識庫。',
@@ -1004,6 +1015,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    riskHint: 'Agent 对所在机器有完全访问权限，请使用虚拟机、容器或专用机器。',
+    steps: {
+      label: '步骤',
+      s1: '用途',
+      s2: '安装',
+      s3: '确认工具',
+    },
     toolsDetected:
       '这些是在它上面找到的编码工具。选择要启用的工具，点「完成」后才生效。',
     toolsManual: '这个 runner 不上报已安装的工具，请勾选要启用的编码工具。',

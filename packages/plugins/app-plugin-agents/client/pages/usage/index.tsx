@@ -749,6 +749,7 @@ function UsageView({
     const report = usage.data;
     content = (
       <div className='space-y-3'>
+        <UsageSummary report={report} params={params} />
         {report.rows.length > 0 ? (
           <TrendChart report={report} groupBy={report.groupBy} />
         ) : null}
@@ -798,5 +799,110 @@ function UsageView({
       />
       {content}
     </>
+  );
+}
+
+/** The period just before `from`–`to`, of the same number of days. */
+function previousPeriod(
+  from: string,
+  to: string,
+): { readonly from: string; readonly to: string } {
+  const day = 86_400_000;
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  const length = Math.max(0, Math.round((end - start) / day));
+  const previousTo = start - day;
+  const previousFrom = previousTo - length * day;
+  const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+  return { from: iso(previousFrom), to: iso(previousTo) };
+}
+
+/** Four numbers for the period with their change from the period before: cost, tokens, runs and failed runs. */
+function UsageSummary({
+  report,
+  params,
+}: {
+  readonly report: UsageReport;
+  readonly params: Parameters<ReturnType<typeof useAgentsApi>['usage']>[0];
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const api = useAgentsApi();
+  const previous = previousPeriod(report.from, report.to);
+  const before = useQuery({
+    queryKey: agentsKeys.usage({ ...params, ...previous }),
+    queryFn: () => api.usage({ ...params, ...previous }),
+  });
+  const currency = report.totals.cost
+    ? Object.keys(report.totals.cost)[0]
+    : undefined;
+  const amount = (totals: UsageReport['totals'] | undefined) =>
+    currency && totals?.cost ? (totals.cost[currency] ?? 0) : null;
+  const tokens = (totals: UsageReport['totals'] | undefined) =>
+    totals ? totals.inputTokens + totals.outputTokens : null;
+  const stats: {
+    key: string;
+    now: number | null;
+    then: number | null;
+    show: (value: number) => string;
+    worseWhenUp?: boolean;
+  }[] = [
+    {
+      key: 'cost',
+      now: amount(report.totals),
+      then: amount(before.data?.totals),
+      show: (value) =>
+        currency ? formatAmount(value, currency, locale) : String(value),
+    },
+    {
+      key: 'tokens',
+      now: tokens(report.totals),
+      then: tokens(before.data?.totals),
+      show: (value) => formatTokens(value, locale),
+    },
+    {
+      key: 'runs',
+      now: report.totals.runs,
+      then: before.data?.totals.runs ?? null,
+      show: (value) => value.toLocaleString(locale),
+    },
+    {
+      key: 'failed',
+      now: report.totals.failedRuns ?? null,
+      then: before.data?.totals.failedRuns ?? null,
+      show: (value) => value.toLocaleString(locale),
+      worseWhenUp: true,
+    },
+  ];
+  return (
+    <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+      {stats.map((stat) => {
+        const change =
+          stat.now !== null && stat.then !== null && stat.then > 0
+            ? Math.round(((stat.now - stat.then) / stat.then) * 100)
+            : null;
+        return (
+          <div
+            key={stat.key}
+            className='rounded-lg border bg-card p-3 sm:p-4'
+            data-testid={`usage-stat-${stat.key}`}
+          >
+            <div className='text-xs text-muted-foreground'>
+              {t(`usage.summary.${stat.key}`)}
+            </div>
+            <div className='mt-1 font-heading text-2xl font-semibold tabular-nums'>
+              {stat.now === null ? '—' : stat.show(stat.now)}
+            </div>
+            <div className='text-xs text-muted-foreground'>
+              {change === null
+                ? t('usage.summary.noPrevious')
+                : t('usage.summary.change', {
+                    change: `${change > 0 ? '+' : ''}${change}%`,
+                  })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

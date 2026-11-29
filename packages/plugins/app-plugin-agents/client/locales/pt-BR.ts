@@ -138,6 +138,9 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
     api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
       heading: 'Model API agents',
       hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
       builtInName: 'Assistant',
@@ -495,6 +498,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     consultation: 'Consulta',
   },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: 'Outro uso de modelo',
       description:
@@ -1081,6 +1092,14 @@ const ptBR: LocaleResource<typeof enUS> = {
     revokedList_many: '{{count}} ambientes de execução revogados',
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
     toolsDetected:
       'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
     toolsManual:

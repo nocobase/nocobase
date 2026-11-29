@@ -138,6 +138,9 @@ const zhCN: AgentsResource = {
       },
     },
     api: {
+      preview: '在对话中的显示',
+      newHint:
+        '创建后，这里显示它的名称、模型和能力。成员在 Agent 选择的「模型 API」分组里找到它。',
       heading: '模型 API Agent',
       hint: '通过模型服务回答。内置智能助手可以改名、换模型，但不能删除。',
       builtInName: '智能助手',
@@ -429,6 +432,14 @@ const zhCN: AgentsResource = {
   scopes: { workdir: '工作目录' },
   subjects: { conversation: '对话', consultation: '咨询' },
   usage: {
+    summary: {
+      cost: '费用',
+      tokens: 'Tokens',
+      runs: '运行次数',
+      failed: '失败次数',
+      change: '较上一周期 {{change}}',
+      noPrevious: '上一周期无数据',
+    },
     otherUse: {
       title: '其他模型用量',
       description: 'Agent 运行之外的模型调用，例如为知识库建立索引和搜索。',

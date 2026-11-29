@@ -335,6 +335,13 @@ const runtimesZhCN: RuntimesLocale = {
     },
   },
   connect: {
+    riskHint: 'Agent 对所在机器有完全访问权限，请使用虚拟机、容器或专用机器。',
+    steps: {
+      label: '步骤',
+      s1: '用途',
+      s2: '安装',
+      s3: '确认工具',
+    },
     toolsDetected:
       '这些是在它上面找到的编码工具。选择要启用的工具，点「完成」后才生效。',
     toolsManual: '这个 runner 不上报已安装的工具，请勾选要启用的编码工具。',

@@ -69,6 +69,24 @@ export const agentsRoute: AppClientRoutePageDefinition = {
   auth: 'required',
   authz: reads('agents.agents'),
   componentLoader: withPlugin(() => import('./pages/agents/index.js')),
+  children: [
+    {
+      name: 'agents-new',
+      path: 'new',
+      presentation: { kind: 'child-page' },
+      componentLoader: withPlugin(
+        () => import('./pages/agents/api-agent-page.js'),
+      ),
+    },
+    {
+      name: 'agents-detail',
+      path: ':agentId',
+      presentation: { kind: 'child-page' },
+      componentLoader: withPlugin(
+        () => import('./pages/agents/api-agent-page.js'),
+      ),
+    },
+  ],
 };
 
 /** `/runtimes`: the runtimes that run agents and the coding tools each reported; `connect` adds one. */
