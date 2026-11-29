@@ -21,6 +21,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
@@ -183,16 +184,11 @@ export function ApiAgentsSection({
                       : t('agents.api.everyone')}
                   </TableCell>
                   <TableCell>
-                    <Badge
-                      variant='outline'
-                      className={
-                        agent.status === 'enabled'
-                          ? 'text-status-success'
-                          : 'text-muted-foreground'
-                      }
+                    <AgTag
+                      tone={agent.status === 'enabled' ? 'success' : 'neutral'}
                     >
                       {t(`agents.api.status.${agent.status}`)}
-                    </Badge>
+                    </AgTag>
                   </TableCell>
                   <TableCell onClick={(event) => event.stopPropagation()}>
                     {agent.canEdit ? (

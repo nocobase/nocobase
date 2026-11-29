@@ -2,6 +2,7 @@ import type { RuntimesLocale } from './runtimes.en-US.js';
 
 const runtimesZhCN: RuntimesLocale = {
   runtimes: {
+    installed: '已安装：{{tools}}',
     pause: {
       label: '暂停接活',
       hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',

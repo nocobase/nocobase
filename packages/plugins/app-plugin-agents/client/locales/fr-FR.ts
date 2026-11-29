@@ -720,6 +720,7 @@ const frFR: LocaleResource<typeof enUS> = {
     unknown: "L'exécution a échoué.",
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

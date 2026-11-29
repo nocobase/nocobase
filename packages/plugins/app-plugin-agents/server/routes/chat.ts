@@ -366,7 +366,10 @@ export function createChatRoutes(
       ...(agent.instructions?.trim()
         ? { context: { systemPrompt: agent.instructions } }
         : {}),
-      ...(agent.capabilities.webSearch ? { webSearch: true } : {}),
+      // Web search where its model offers it; asking a model without it would refuse the conversation.
+      ...(agent.capabilities.webSearch && (await webSearchOffered(agent))
+        ? { webSearch: true }
+        : {}),
       ...(skills.length ? { skill: skills, tool: ['bash', 'skill'] } : {}),
     };
     return Object.keys(options).length ||
@@ -374,6 +377,17 @@ export function createChatRoutes(
       agent.id !== ONLINE_AGENT_ID
       ? options
       : null;
+  };
+  const webSearchOffered = async (agent: OnlineAgent): Promise<boolean> => {
+    const ref =
+      agent.modelService && agent.model
+        ? { modelService: agent.modelService, model: agent.model }
+        : ((await services.models.services.catalog()).defaultModel ?? null);
+    if (!ref) return false;
+    return (
+      (await services.models.services.capabilities(ref).catch(() => null))
+        ?.webSearch === true
+    );
   };
   /** Which agent a conversation started with, when it is not the built-in one: shown as its agent. */
   const rememberApiAgent = (conversationId: string, agentId: string) =>

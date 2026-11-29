@@ -690,6 +690,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     unknown: '実行に失敗しました。',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

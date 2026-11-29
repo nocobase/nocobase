@@ -1,6 +1,7 @@
 /** The runtimes page's and the "Add runtime" dialog's words, merged into this plugin's locale (`en-US.ts`). */
 const runtimesEnUS = {
   runtimes: {
+    installed: 'Installed: {{tools}}',
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

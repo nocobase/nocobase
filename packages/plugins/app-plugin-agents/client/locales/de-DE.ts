@@ -715,6 +715,7 @@ const deDE: LocaleResource<typeof enUS> = {
     unknown: 'Der Lauf ist fehlgeschlagen.',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',

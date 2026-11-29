@@ -42,7 +42,6 @@ import {
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
 import { Alert, AlertDescription } from '../../components/ui/alert.js';
-import { Badge } from '../../components/ui/badge.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Collapsible,
@@ -312,19 +311,25 @@ function RunnerTable({
                 <div className='flex flex-wrap items-center gap-1.5'>
                   <RunnerStatusCell runner={runner} />
                   {runner.paused ? (
-                    <Badge variant='outline' className='text-status-warning'>
-                      {t('runtimes.pause.badge')}
-                    </Badge>
+                    <AgTag tone='warning'>{t('runtimes.pause.badge')}</AgTag>
                   ) : null}
                   {needsToolConfirmation(runner) ? (
-                    <Badge variant='outline' className='text-status-info'>
-                      {t('runtimes.confirmTools')}
-                    </Badge>
+                    <AgTag tone='info'>{t('runtimes.confirmTools')}</AgTag>
                   ) : null}
                 </div>
               </TableCell>
               <TableCell className='whitespace-normal'>
-                <RunnerToolsCell runner={runner} />
+                {needsToolConfirmation(runner) ? (
+                  <span className='text-xs text-muted-foreground'>
+                    {t('runtimes.installed', {
+                      tools: (runner.installedTools ?? [])
+                        .map((tool) => t(`tools.${tool}`))
+                        .join(', '),
+                    })}
+                  </span>
+                ) : (
+                  <RunnerToolsCell runner={runner} />
+                )}
               </TableCell>
               <TableCell>
                 <AgTag tone={runner.trust === 'team' ? 'info' : 'neutral'}>

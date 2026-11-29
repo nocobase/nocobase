@@ -664,6 +664,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     unknown: '執行失敗。',
   },
   runtimes: {
+    installed: '已安装：{{tools}}',
     pause: {
       label: '暂停接活',
       hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',

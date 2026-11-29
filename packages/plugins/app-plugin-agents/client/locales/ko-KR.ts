@@ -678,6 +678,7 @@ const koKR: LocaleResource<typeof enUS> = {
     unknown: '실행에 실패했습니다.',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
     pause: {
       label: 'Pause taking new work',
       hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
