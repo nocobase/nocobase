@@ -243,7 +243,15 @@ export function runtimeModulesPlugin(options = {}) {
       const { assets, entries } = componentDeclarations(root, sources);
       for (const [fileName, source] of assets)
         this.emitFile({ type: 'asset', fileName, source });
-      const paths = Object.create(null);
+      const paths = Object.fromEntries(
+        [...entries]
+          .filter(([name]) => !path.isAbsolute(name))
+          .map(([name, loc]) => [
+            name,
+            ['./' + path.posix.relative('runtime-modules/types', loc)],
+          ]),
+      );
+      paths['*'] = ['./dependencies/*', './dependencies/@types/*'];
       for (const [id, ref] of chunks) {
         const chunk = bundle[this.getFileName(ref)];
         if (chunk?.type !== 'chunk')
@@ -297,7 +305,7 @@ export function runtimeModulesPlugin(options = {}) {
             source: declaration,
           });
         }
-        if (id !== source)
+        if (id !== source || entries.has(source))
           paths[id] = [
             './' + path.posix.relative('runtime-modules/types', types),
           ];

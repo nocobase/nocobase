@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
@@ -43,8 +43,24 @@ export function componentDeclarations(root, sources) {
     ts.sys,
     root,
   ).options;
-  const program = ts.createProgram(files, {
+  // Deployed applications prune development dependencies, including @types/react.
+  // Resolve the public packages in the build host and ship the declaration
+  // graph used by these entry points with the application.
+  const external = new Map();
+  for (const source of sources.values()) {
+    if (path.isAbsolute(source)) continue;
+    const resolved = ts.resolveModuleName(
+      source,
+      path.join(root, 'client/index.tsx'),
+      options,
+      ts.sys,
+    ).resolvedModule;
+    if (resolved && /\.d\.[cm]?ts$/u.test(resolved.resolvedFileName))
+      external.set(source, resolved.resolvedFileName);
+  }
+  const program = ts.createProgram([...files, ...external.values()], {
     ...options,
+    types: [],
     noEmit: false,
     noEmitOnError: false,
     declaration: true,
@@ -99,6 +115,98 @@ export function componentDeclarations(root, sources) {
       }
     }
     entries.set(source.fileName, location);
+  }
+  // Follow imports from emitted declarations. Implementation-only imports
+  // (including server types pulled in by a component) are outside the SDK.
+  const dependencyPaths = new Map();
+  const queue = new Set(external.values());
+  function follow(file, content) {
+    const info = ts.preProcessFile(content, true, true);
+    for (const { fileName: name } of info.importedFiles) {
+      const match = ts.resolveModuleName(
+        name,
+        file,
+        options,
+        ts.sys,
+      ).resolvedModule;
+      if (!match) continue;
+      const absolute = match.resolvedFileName;
+      if (
+        !absolute.includes(path.sep + 'node_modules' + path.sep) ||
+        !/\.d\.[cm]?ts$/u.test(absolute)
+      )
+        continue;
+      queue.add(absolute);
+      if (
+        !name.startsWith('.') &&
+        !path.isAbsolute(name) &&
+        !dependencyPaths.has(name)
+      )
+        dependencyPaths.set(name, absolute);
+    }
+    for (const ref of info.referencedFiles) {
+      const absolute = path.resolve(path.dirname(file), ref.fileName);
+      if (
+        absolute.includes(path.sep + 'node_modules' + path.sep) &&
+        /\.d\.[cm]?ts$/u.test(absolute) &&
+        existsSync(absolute)
+      )
+        queue.add(absolute);
+    }
+  }
+  for (const [file, location] of entries) follow(file, assets.get(location));
+  for (const file of queue) {
+    const pieces = file.split(path.sep);
+    const start = pieces.lastIndexOf('node_modules');
+    if (start < 0) continue;
+    const end = start + (pieces[start + 1].startsWith('@') ? 3 : 2);
+    const prefix = 'runtime-modules/types/dependencies/';
+    const location = prefix + pieces.slice(start + 1).join('/');
+    const dir = pieces.slice(0, end).join(path.sep);
+    const dest = prefix + pieces.slice(start + 1, end).join('/') + '/';
+    if (!assets.has(dest + 'package.json')) {
+      const {
+        name,
+        type,
+        types,
+        typings,
+        typesVersions,
+        exports: packageExports,
+        main,
+      } = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'));
+      assets.set(
+        dest + 'package.json',
+        JSON.stringify({
+          name,
+          type,
+          types,
+          typings,
+          typesVersions,
+          exports: packageExports,
+          main,
+        }),
+      );
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (
+          entry.isFile() &&
+          /^(?:licen[cs]e|notice|copyright)(?:[.-]|$)/iu.test(entry.name)
+        )
+          assets.set(
+            dest + entry.name,
+            readFileSync(path.join(dir, entry.name), 'utf8'),
+          );
+      }
+    }
+    const content = readFileSync(file, 'utf8');
+    if (assets.has(location) && assets.get(location) !== content)
+      throw new Error('Incompatible public declaration versions: ' + location);
+    entries.set(file, location);
+    assets.set(location, content);
+    follow(file, content);
+  }
+  for (const [source, file] of [...dependencyPaths, ...external]) {
+    const entry = entries.get(file);
+    if (entry) entries.set(source, entry);
   }
   return { assets, entries };
 }
