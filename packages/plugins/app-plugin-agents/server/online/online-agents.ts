@@ -160,6 +160,15 @@ export async function onlineAgentNames(
   return new Map(records.map((record) => [record.id, record.name]));
 }
 
+/** One agent answering through a model service, read on `conn` (inside a transaction when it is one); null when unknown. */
+export async function findOnlineAgent(
+  conn: DatabaseConnection,
+  id: string,
+): Promise<OnlineAgent | null> {
+  const record = await repo(conn).findOne({ filter: { id } });
+  return record ? toOnlineAgent(record) : null;
+}
+
 export interface OnlineAgentService {
   list(): Promise<OnlineAgent[]>;
   get(id: string): Promise<OnlineAgent | null>;

@@ -2,6 +2,7 @@
  * Who new conversations go to: the team's system default chat agent (`agSettings`, key `chat`) and each person's own
  * default (`agChatPreferences`), which also keeps the kind of runner their runs go to first (`runnerPreference`).
  */
+import { findOnlineAgent } from '../../online/online-agents.js';
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
@@ -108,10 +109,38 @@ export function createChatSettingsService(deps: {
     };
   }
 
+  /**
+   * Whether `id` is an agent answering through a model service that may be a default: enabled, and for the team's
+   * default open to everyone. False for any other id, which the runner agent checks then judge.
+   */
+  async function apiAgentDefault(
+    conn: DatabaseConnection,
+    id: string,
+    team: boolean,
+  ): Promise<boolean> {
+    const agent = await findOnlineAgent(conn, id);
+    if (!agent) return false;
+    if (!agent.enabled)
+      throw invalid('defaultAgentId names no enabled agent.', {
+        field: 'defaultAgentId',
+      });
+    if (team && agent.chatRoles?.length)
+      throw invalid(
+        'The team default agent must be one everyone may chat with.',
+        { field: 'defaultAgentId', reason: 'AGENT_CHAT_LIMITED' },
+      );
+    return true;
+  }
+
   async function validateOnlineDefault(
     patch: ChatSettingsPatch,
   ): Promise<void> {
-    if (patch.defaultAgentId === 'online' && !(await deps.nativeAvailable()))
+    // Read before any transaction: the model check reads on its own connection.
+    const native =
+      patch.defaultAgentId === 'online' ||
+      (typeof patch.defaultAgentId === 'string' &&
+        (await findOnlineAgent(tx.read(), patch.defaultAgentId)) !== null);
+    if (native && !(await deps.nativeAvailable()))
       throw invalid('No enabled chat model is configured.', {
         field: 'defaultAgentId',
       });
@@ -131,7 +160,8 @@ export function createChatSettingsService(deps: {
         if (
           patch.defaultAgentId !== undefined &&
           next.defaultAgentId !== null &&
-          next.defaultAgentId !== 'online'
+          next.defaultAgentId !== 'online' &&
+          !(await apiAgentDefault(conn, next.defaultAgentId, true))
         ) {
           // Making it the default races limiting who may chat with it (`agent.service.ts`): both lock the agent's row
           // before reading the other's state, so the later one sees what the earlier one saved.
@@ -180,7 +210,8 @@ export function createChatSettingsService(deps: {
         if (
           patch.defaultAgentId !== undefined &&
           next.defaultAgentId !== null &&
-          next.defaultAgentId !== 'online'
+          next.defaultAgentId !== 'online' &&
+          !(await apiAgentDefault(conn, next.defaultAgentId, false))
         ) {
           const agent = await findAgent(conn, next.defaultAgentId);
           if (!agent)

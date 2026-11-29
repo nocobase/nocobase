@@ -349,7 +349,9 @@ export function createChatRoutes(
     agentId: string | null | undefined,
   ): Promise<void> => {
     if (!agentId || agentId === 'online') return;
-    const agent = await findAgent(services.tx.read(), agentId);
+    const agent =
+      (await findAgent(services.tx.read(), agentId)) ??
+      (await services.onlineAgents.get(agentId));
     if (!agent?.chatRoles?.length) return;
     if (!mayChat(agent, await context.get('caller').chatAudience()))
       throw forbidden('You may not chat with this agent.');
@@ -370,7 +372,13 @@ export function createChatRoutes(
       ...(agent.capabilities.webSearch && (await webSearchOffered(agent))
         ? { webSearch: true }
         : {}),
-      ...(skills.length ? { skill: skills, tool: ['bash', 'skill'] } : {}),
+      // Application data is reached through the sandbox and the application CLI: without it the agent gets no
+      // tools, and so no skills, which run there.
+      ...(agent.capabilities.appData
+        ? skills.length
+          ? { skill: skills, tool: ['bash', 'skill'] }
+          : {}
+        : { tool: [] }),
     };
     return Object.keys(options).length ||
       (agent.modelService && agent.model) ||
@@ -388,6 +396,25 @@ export function createChatRoutes(
       (await services.models.services.capabilities(ref).catch(() => null))
         ?.webSearch === true
     );
+  };
+  /**
+   * Refuses attachments (400 `ATTACHMENTS_OFF`) in a conversation whose agent answering through a model service may not
+   * read them. One read of the conversation, and of its agent only when it names one.
+   */
+  const refuseAttachmentsIfOff = async (conversationId: string) => {
+    const record = await findConversation(services.tx.read(), conversationId);
+    const metadata = jsonObject(record?.metadata);
+    if (!metadata.onlineAgent) return;
+    const agentId =
+      typeof metadata.apiAgentId === 'string'
+        ? metadata.apiAgentId
+        : ONLINE_AGENT_ID;
+    const agent = await services.onlineAgents.get(agentId);
+    if (agent && !agent.capabilities.attachments)
+      throw invalid('This agent does not read attached files.', {
+        field: 'attachmentIds',
+        reason: 'ATTACHMENTS_OFF',
+      });
   };
   /** Which agent a conversation started with, when it is not the built-in one: shown as its agent. */
   const rememberApiAgent = (conversationId: string, agentId: string) =>
@@ -902,6 +929,8 @@ export function createChatRoutes(
         throw invalid('The message is too long.');
       if (!text.trim() && !request.attachmentIds?.length)
         throw invalid('A message or attachment is required.');
+      if (request.attachmentIds?.length)
+        await refuseAttachmentsIfOff(context.req.valid('param').conversationId);
       const workContext = request.context
         ? await conversations.contextKinds.resolve(
             services.tx.read(),
@@ -1007,6 +1036,8 @@ export function createChatRoutes(
         throw invalid('The message is too long.');
       if (!text.trim() && !request.attachmentIds?.length)
         throw invalid('A message or attachment is required.');
+      if (request.attachmentIds?.length)
+        await refuseAttachmentsIfOff(context.req.valid('param').conversationId);
       const workContext = request.context
         ? await conversations.contextKinds.resolve(
             services.tx.read(),

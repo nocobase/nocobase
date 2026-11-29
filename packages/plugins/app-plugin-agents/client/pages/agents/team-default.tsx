@@ -3,6 +3,8 @@
  * default of their own. Only an enabled agent every member may chat with can be it. Readers see it; managers of agents
  * change it.
  */
+import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { apiAgentsKey, useApiAgentName } from './api-agent-name.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -42,6 +44,13 @@ export function TeamDefaultAgent({
     queryKey: chatKeys.settings,
     queryFn: () => api.settings(),
   });
+  // Agents answering through a model service may be the default too.
+  const agentsApi = useAgentsApi();
+  const nameOf = useApiAgentName();
+  const apiAgents = useQuery({
+    queryKey: apiAgentsKey,
+    queryFn: () => agentsApi.onlineAgents(),
+  });
   const save = useMutation({
     mutationFn: (defaultAgentId: string | null) =>
       api.updateSettings({ defaultAgentId }),
@@ -60,6 +69,9 @@ export function TeamDefaultAgent({
   const current = settings.data.defaultAgentId ?? NONE;
   const items = [
     { value: NONE, label: t('agents.teamDefault.none') },
+    ...(apiAgents.data ?? [])
+      .filter((agent) => agent.status === 'enabled' && !agent.chatRoles?.length)
+      .map((agent) => ({ value: agent.id, label: nameOf(agent) })),
     ...eligible.map((agent) => ({ value: agent.id, label: agent.name })),
   ];
   return (

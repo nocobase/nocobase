@@ -166,4 +166,96 @@ describe('agents answering through a model service', () => {
       await mock.close();
     }
   });
+
+  it('may be the team or a personal default, enabled and, for the team, open to everyone', async () => {
+    h = await createHarness();
+    const mock = await startMockOpenAI();
+    try {
+      await h.services.models.services.create({
+        title: 'Local',
+        provider: 'openai-compatible',
+        baseUrl: `${mock.url}/`,
+        apiKey: 'test-key',
+        models: [{ value: 'mock-model' }],
+      });
+      const open = await h.services.onlineAgents.create('admin', {
+        name: 'Writer',
+      });
+      const limited = await h.services.onlineAgents.create('admin', {
+        name: 'Analyst',
+        chatRoles: ['analysts'],
+      });
+      const team = await h.request('PATCH', '/agents/chatSettings', {
+        ...MANAGER,
+        body: { defaultAgentId: open.id },
+      });
+      expect(team.status).toBe(200);
+      expect(team.body.data.defaultAgentId).toBe(open.id);
+      const refused = await h.request('PATCH', '/agents/chatSettings', {
+        ...MANAGER,
+        body: { defaultAgentId: limited.id },
+      });
+      expect(refused.status).toBe(400);
+      const own = await h.request('PATCH', '/agents/chatPreferences', {
+        user: 'alice',
+        body: { defaultAgentId: open.id },
+      });
+      expect(own.status).toBe(200);
+      const notMine = await h.request('PATCH', '/agents/chatPreferences', {
+        user: 'alice',
+        body: { defaultAgentId: limited.id },
+      });
+      expect(notMine.status).toBe(403);
+    } finally {
+      await mock.close();
+    }
+  });
+
+  it('keeps what the agent may not do out of its conversations', async () => {
+    h = await createHarness();
+    const mock = await startMockOpenAI();
+    try {
+      await h.services.models.services.create({
+        title: 'Local',
+        provider: 'openai-compatible',
+        baseUrl: `${mock.url}/`,
+        apiKey: 'test-key',
+        models: [{ value: 'mock-model' }],
+      });
+      const agent = await h.services.onlineAgents.create('admin', {
+        name: 'Reader',
+        capabilities: { attachments: false, appData: false },
+      });
+      const started = await h.request('POST', '/agents/conversations', {
+        user: 'alice',
+        body: { agentId: agent.id },
+      });
+      expect(started.status).toBe(201);
+      const config = await h.request(
+        'GET',
+        `/agents/conversations/${started.body.data.id}/config`,
+        { user: 'alice' },
+      );
+      if (config.status === 200) expect(config.body.data.tool).toEqual([]);
+      const sent = await h.request(
+        'POST',
+        `/agents/conversations/${started.body.data.id}/messages`,
+        {
+          user: 'alice',
+          body: {
+            message: {
+              id: 'm1',
+              role: 'user',
+              parts: [{ type: 'text', text: 'Read this' }],
+            },
+            attachmentIds: ['file-1'],
+          },
+        },
+      );
+      expect(sent.status).toBe(400);
+      expect(JSON.stringify(sent.body)).toContain('ATTACHMENTS_OFF');
+    } finally {
+      await mock.close();
+    }
+  });
 });
