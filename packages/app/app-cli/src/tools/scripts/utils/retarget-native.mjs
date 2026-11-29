@@ -174,6 +174,10 @@ function retargetFetched(native) {
  * does (`sqlite-vec-linux-x64`, `sqlite-vec-windows-x64`), which then means glibc on Linux.
  */
 function platformPackageCandidates(base, target) {
+  // esbuild publishes standalone Go executables, one per OS and architecture.
+  // Its Linux package runs on both libc variants and has no libc suffix.
+  if (base.startsWith('@esbuild/'))
+    return ['@esbuild/' + target.platform + '-' + target.arch];
   const names = [`${base}-${target.napiSuffix}`];
   if (target.platform === 'linux' && target.libc !== 'musl')
     names.push(`${base}-linux-${target.arch}`);
@@ -221,9 +225,13 @@ function retargetPlatformPackage(native) {
   for (const name of candidates) {
     fs.rmSync(staging, { recursive: true, force: true });
     fs.mkdirSync(staging, { recursive: true });
-    const packed = run('npm', ['pack', name, '--loglevel', 'error'], {
-      cwd: staging,
-    });
+    const packed = run(
+      'npm',
+      ['pack', name + '@' + native.manifest.version, '--loglevel', 'error'],
+      {
+        cwd: staging,
+      },
+    );
     if (packed.status === 0) {
       wanted = name;
       break;
