@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createTestApp } from '@nocobase/app-testing/server';
 import { JobsBackendNotRegisteredError } from '@nocobase/jobs';
 import { expect, it } from 'vitest';

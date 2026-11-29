@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The chat's headless parts against a fake API and realtime: the models of the timeline and the context, the
  * conversation hooks (fetching, sending, the actions), and the panel state `ChatProvider` keeps. The UI built on them is

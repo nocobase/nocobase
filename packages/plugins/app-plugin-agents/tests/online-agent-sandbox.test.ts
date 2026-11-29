@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { isToolUIPart } from 'ai';
 import { z } from 'zod';
 import {

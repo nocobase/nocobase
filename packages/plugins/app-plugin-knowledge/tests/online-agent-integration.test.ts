@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createAppTest } from '@nocobase/app-testing/server';
 import { expect, vi } from 'vitest';
 import { createStandaloneServer } from './fixtures/indexing-app/server/standalone.js';

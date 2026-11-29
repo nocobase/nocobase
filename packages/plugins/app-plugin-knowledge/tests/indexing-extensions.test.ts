@@ -1,4 +1,3 @@
-// @vitest-environment node
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { createAppTest } from '@nocobase/app-testing/server';

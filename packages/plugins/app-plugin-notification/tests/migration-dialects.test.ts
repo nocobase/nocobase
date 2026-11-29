@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { fileURLToPath } from 'node:url';
 
 import { createMigrator, type MigrationSource, type Row } from '@nocobase/db';

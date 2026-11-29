@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createLogger } from '@nocobase/logging';
 import { expect, it, vi } from 'vitest';
 import type {

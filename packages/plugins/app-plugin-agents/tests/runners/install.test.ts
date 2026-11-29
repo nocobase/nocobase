@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The install script, run for real against the distribution routes: a stand-in acme tarball is resolved, downloaded,
  * checked and unpacked into a temporary prefix, and the stand-in records what the script asked it to do. By default it

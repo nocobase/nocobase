@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /** The Usage page: one toolbar with the grouping as a select, and the daily chart above the table. */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';

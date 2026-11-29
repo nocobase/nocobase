@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import { resolve } from 'node:path';
 
 import {
