@@ -94,7 +94,7 @@ export function ApiAgentsSection({
   const [editing, setEditing] = useState<ApiAgent | null>(null);
   const [deleting, setDeleting] = useState<ApiAgent | null>(null);
   const refresh = () =>
-    void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
+    void queryClient.invalidateQueries({ queryKey: apiAgentsKey });
   const remove = useMutation({
     mutationFn: (agent: ApiAgent) => api.deleteOnlineAgent(agent.id),
     onSuccess: (_, agent) =>
@@ -405,7 +405,7 @@ function ApiAgentForm({
         : api.createOnlineAgent({ ...fields, enabled });
     },
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
+      await queryClient.invalidateQueries({ queryKey: apiAgentsKey });
       notify.success(agent ? t('agents.api.saved') : t('agents.api.created'));
       onDone();
     },

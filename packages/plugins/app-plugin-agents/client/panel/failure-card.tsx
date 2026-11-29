@@ -2,9 +2,16 @@
  * The one card a failed answer shows: what stopped it, in the provider's own words when it gave any, with what can be
  * done next. The conversation offers its actions on its latest failure only (`FailureActionsContext`).
  */
-import { useTranslation } from '@nocobase/i18n/client';
+import { useChatTranslation } from './chat-i18n.js';
 import { CircleAlertIcon } from 'lucide-react';
-import { useContext, type ReactElement } from 'react';
+import {
+  Component,
+  useContext,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { useSetting } from '../hooks/use-access.js';
 import { Link } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
@@ -17,7 +24,7 @@ export function FailureCard({
   readonly messageId: string;
   readonly detail?: string;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useChatTranslation();
   const actions = useContext(FailureActionsContext);
   const current = actions.messageId === messageId;
   return (
@@ -43,18 +50,49 @@ export function FailureCard({
               </Button>
             ) : null}
             {actions.servicesHref ? (
-              <Button
-                size='sm'
-                variant='ghost'
-                nativeButton={false}
-                render={<Link to={actions.servicesHref} />}
-              >
-                {t('chat.failure.checkServices')}
-              </Button>
+              <PermissionBoundary>
+                <ServicesLink href={actions.servicesHref} />
+              </PermissionBoundary>
             ) : null}
           </div>
         ) : null}
       </div>
     </div>
   );
+}
+
+/** "Check model services", for a manager of model services only. */
+function ServicesLink({
+  href,
+}: {
+  readonly href: string;
+}): ReactElement | null {
+  const { t } = useChatTranslation();
+  const canManage = useSetting('agents.services', 'manage');
+  return canManage ? (
+    <Button
+      size='sm'
+      variant='ghost'
+      nativeButton={false}
+      render={<Link to={href} />}
+    >
+      {t('chat.failure.checkServices')}
+    </Button>
+  ) : null;
+}
+
+/** Renders nothing where permissions cannot be read (a conversation shown outside the application). */
+class PermissionBoundary extends Component<
+  { readonly children: ReactNode },
+  { readonly failed: boolean }
+> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? null : this.props.children;
+  }
 }

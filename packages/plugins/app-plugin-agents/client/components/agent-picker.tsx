@@ -12,7 +12,7 @@
  * owns catalog loading, model selection and filtering online placeholders out of `agents`. `AgentIdentity` is the avatar,
  * dot and name on their own, for a picker that lists agents among other things.
  */
-import { useTranslation } from '@nocobase/i18n/client';
+import { useChatTranslation } from '../panel/chat-i18n.js';
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -427,7 +427,7 @@ export function AgentPicker({
   // A field holding no agent shows the words alone, as a select shows its choice.
   const avatarless = !toolbar && !shown && !chosen;
   const summary = modelTrigger && selectedModel ? models?.summary?.() : null;
-  const { t } = useTranslation();
+  const { t } = useChatTranslation();
   // Agents answering through a model service and those on machines, in two groups once the server says which is which.
   const grouped = !models && offered.some((agent) => agent.kind === 'api');
   const renderAgent = (agent: ChatAgent): ReactElement => (

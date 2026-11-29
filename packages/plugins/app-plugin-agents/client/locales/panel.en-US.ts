@@ -1,6 +1,13 @@
 export interface AgentChatLocale {
   readonly openAgentSettings: string;
   readonly chat: {
+    readonly failure: {
+      readonly title: string;
+      readonly unknown: string;
+      readonly resend: string;
+      readonly checkServices: string;
+    };
+    readonly agentGroups: { readonly api: string; readonly machine: string };
     readonly sharing: {
       readonly related: string;
       readonly title: string;
@@ -401,6 +408,17 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',

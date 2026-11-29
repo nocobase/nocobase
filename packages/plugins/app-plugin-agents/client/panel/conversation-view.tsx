@@ -1,4 +1,7 @@
-import { FailureActionsContext, type FailureActions } from './failure-actions.js';
+import {
+  FailureActionsContext,
+  type FailureActions,
+} from './failure-actions.js';
 import { SnapshotView } from './snapshot-view.js';
 /**
  * One conversation, the panel's main view: the messages as a log (older pages on demand), what an application adds
@@ -284,10 +287,6 @@ function ConversationBody({
   )
     setEditing(null);
   const nativeMessages = conversation?.mode === 'online';
-  const { can: canManageServices } = useCan({
-    resource: { type: 'settings', id: 'agents.services' },
-    action: 'manage',
-  });
   const resendDisabled =
     !nativeMessages ||
     !conversationId ||
@@ -795,7 +794,7 @@ function ConversationBody({
   const failureActions: FailureActions = {
     messageId: lastFailedId,
     ...(nativeMessages && !resendDisabled ? { onResend: resendLast } : {}),
-    ...(canManageServices ? { servicesHref: '/settings/models' } : {}),
+    servicesHref: '/settings/models',
   };
   return (
     <FailureActionsContext.Provider value={failureActions}>

@@ -2,6 +2,16 @@ import type { AgentChatLocale } from './panel.en-US.js';
 const agentChatZhCN: AgentChatLocale = {
   openAgentSettings: '前往 Agent 设置',
   chat: {
+    failure: {
+      title: 'Agent 没能完成回答',
+      unknown: '没有返回原因。可以重试，或请管理员检查模型服务。',
+      resend: '重新发送',
+      checkServices: '检查模型服务',
+    },
+    agentGroups: {
+      api: '模型 API',
+      machine: '机器上的 Agent',
+    },
     sharing: {
       related: '关联记录',
       title: '分享快照',

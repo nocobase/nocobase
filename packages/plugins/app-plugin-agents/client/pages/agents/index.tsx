@@ -17,13 +17,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '../../components/ui/dialog.js';
-import { useSetting } from '../../hooks/use-access.js';
 import { ApiAgentsSection } from './api-agents.js';
 import { RunnerAgentsSection } from './runner-agents.js';
 
 export default function AgentsPage(): ReactElement {
   const { t } = useTranslation();
-  const canManage = useSetting('agents.agents', 'manage');
   const [choosing, setChoosing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -38,15 +36,13 @@ export default function AgentsPage(): ReactElement {
         title={t('agents.title')}
         description={t('agents.description')}
         actions={
-          canManage ? (
-            <Button
-              onClick={() => setChoosing(true)}
-              data-testid='agents-available-open'
-            >
-              <PlusIcon data-icon='inline-start' />
-              {t('agents.add.open')}
-            </Button>
-          ) : null
+          <Button
+            onClick={() => setChoosing(true)}
+            data-testid='agents-available-open'
+          >
+            <PlusIcon data-icon='inline-start' />
+            {t('agents.add.open')}
+          </Button>
         }
       />
       <ApiAgentsSection creating={creating} onCreatingChange={setCreating} />
@@ -60,6 +56,7 @@ export default function AgentsPage(): ReactElement {
           <div className='grid gap-3 sm:grid-cols-2'>
             {(
               [
+                // Only a manager of agents adds one answering through a model service.
                 ['api', BotIcon],
                 ['machine', MonitorIcon],
               ] as const

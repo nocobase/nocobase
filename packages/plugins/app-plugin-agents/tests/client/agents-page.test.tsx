@@ -376,7 +376,12 @@ describe('the Agent page', () => {
           finishStale = resolve;
         });
       void client.invalidateQueries({ queryKey: agentsKeys.agents });
-      await waitFor(() => expect(callsTo('GET', 'agents')).toHaveLength(2));
+      // The runner agents' list only; the model API agents are read apart (`include=online`).
+      await waitFor(() =>
+        expect(
+          callsTo('GET', 'agents').filter((call) => !call.query?.include),
+        ).toHaveLength(2),
+      );
       const resolveStale = finishStale;
       const saved = { ...agents[0]!, description: draft, revision: 2 };
       api.routes['PATCH agents/sonnet'] = () => saved;
@@ -401,6 +406,8 @@ describe('the Agent page', () => {
   it('adds one model from the available models drawer through the confirm step, starting from the suggestion', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     // The claude group has one model, at or under the default-expand threshold, so it opens without a click.
     fireEvent.click(
@@ -438,6 +445,8 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
@@ -573,6 +582,8 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-needsSetup'),
@@ -599,6 +610,8 @@ describe('the Agent page', () => {
     };
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const row = await screen.findByTestId(
       'available-model-claude-claude-opus-5-5',
     );
@@ -640,6 +653,8 @@ describe('the Agent page', () => {
     availableGroups[0] = { ...availableGroups[0]!, modelCount: 12 };
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     const group = () =>
       within(drawer).getByTestId('available-models-group-claude');
@@ -731,6 +746,8 @@ describe('the Agent page', () => {
     availableRows = {};
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-available'),
@@ -758,6 +775,8 @@ describe('the Agent page', () => {
     availableGroups[0] = { ...availableGroups[0]!, modelCount: 52 };
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-failed'),
@@ -817,6 +836,8 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
@@ -869,6 +890,8 @@ describe('the Agent page', () => {
   it('keeps a failed row’s typed text and real error on screen instead of closing when every add fails', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
@@ -899,6 +922,8 @@ describe('the Agent page', () => {
   it('owns delayed submissions across both steps, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
@@ -970,6 +995,7 @@ describe('the Agent page', () => {
     );
     expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2);
     fireEvent.click(screen.getByTestId('agents-available-open'));
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     expect(
       await screen.findByTestId('available-models-add-selected'),
     ).toBeDisabled();
@@ -978,6 +1004,8 @@ describe('the Agent page', () => {
   it('discards cancelled selections and drafts when closing and entering the flow again', async () => {
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     fireEvent.click(
       await within(drawer).findByTestId(
@@ -1002,6 +1030,7 @@ describe('the Agent page', () => {
       ).not.toBeInTheDocument(),
     );
     fireEvent.click(screen.getByTestId('agents-available-open'));
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const reopened = await screen.findByTestId('available-models-drawer');
     expect(
       within(reopened).getByTestId('available-models-add-selected'),
@@ -1044,6 +1073,8 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
@@ -1145,6 +1176,8 @@ describe('the Agent page', () => {
     ];
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agents-available-open'));
+    // "Add agent" asks which kind first.
+    fireEvent.click(await screen.findByTestId('agents-add-machine'));
     const drawer = await screen.findByTestId('available-models-drawer');
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
