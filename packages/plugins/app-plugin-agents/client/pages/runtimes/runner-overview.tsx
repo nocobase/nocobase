@@ -367,7 +367,7 @@ function PolicyView({
             <dd className='flex min-w-0 flex-wrap gap-1'>
               {rule.kind === 'only' ? (
                 rule.patterns.map((pattern) => (
-                  <AgTag key={pattern} tone='grey' className='font-mono'>
+                  <AgTag key={pattern} tone='neutral' className='font-mono'>
                     {pattern}
                   </AgTag>
                 ))
@@ -405,7 +405,7 @@ function VariablesView({
   return (
     <div className='flex flex-wrap gap-1' data-runner-variables>
       {names.map((name) => (
-        <AgTag key={name} tone='grey' className='font-mono'>
+        <AgTag key={name} tone='neutral' className='font-mono'>
           {name}
         </AgTag>
       ))}

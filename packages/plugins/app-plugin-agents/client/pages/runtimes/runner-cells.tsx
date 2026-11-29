@@ -19,8 +19,7 @@ import {
   type ToolState,
 } from '../../../shared/runners.js';
 import { AgTag } from '../../components/ag-tag.js';
-import { TONE_CLASS, type Tone } from '../../components/ag-tag-tones.js';
-import { Badge } from '../../components/ui/badge.js';
+import type { Tone } from '../../components/ag-tag-tones.js';
 import { CommandLine } from '../../components/command-line.js';
 import {
   Popover,
@@ -37,14 +36,14 @@ import type { QuotaSource } from './quota-view.js';
 import { ToolQuota } from './tool-quota.js';
 
 const ACTIVITY_TONE: Readonly<Record<RunnerActivity, Tone>> = {
-  online: 'green',
-  busy: 'blue',
-  low_disk: 'amber',
-  offline: 'grey',
-  revoked: 'red',
-  upgrade_required: 'amber',
-  updatePending: 'amber',
-  pruning: 'amber',
+  online: 'success',
+  busy: 'info',
+  low_disk: 'warning',
+  offline: 'neutral',
+  revoked: 'danger',
+  upgrade_required: 'warning',
+  updatePending: 'warning',
+  pruning: 'warning',
 };
 
 /**
@@ -85,15 +84,15 @@ export function RunnerStatusCell({
       : t('runtimes.activity.offlineNever');
   else label = t(`runtimes.status.${activity}`);
   return badgeOnly ? (
-    <Badge
-      variant='secondary'
+    <AgTag
+      tone={ACTIVITY_TONE[activity]}
+      dot
       data-size='sm'
-      className={`tabular-nums ${TONE_CLASS[ACTIVITY_TONE[activity]]}`}
+      className='tabular-nums'
       title={format.dateTime(runner.lastSeenAt)}
     >
-      <span aria-hidden='true' className='size-1.5 rounded-full bg-current' />
       {label}
-    </Badge>
+    </AgTag>
   ) : (
     <AgTag
       tone={ACTIVITY_TONE[activity]}
@@ -107,12 +106,12 @@ export function RunnerStatusCell({
 }
 
 const TOOL_STATE_TONE: Readonly<Record<ToolState, Tone>> = {
-  off: 'grey',
-  checking: 'grey',
-  failed: 'red',
-  notInstalled: 'amber',
-  signedOut: 'amber',
-  signedIn: 'green',
+  off: 'neutral',
+  checking: 'neutral',
+  failed: 'danger',
+  notInstalled: 'warning',
+  signedOut: 'warning',
+  signedIn: 'success',
 };
 
 export function ToolStateTag({
@@ -271,7 +270,7 @@ export function RunnerVersionCell({
           />
         }
       >
-        <AgTag tone='amber'>{t('runtimes.upgrade.badge')}</AgTag>
+        <AgTag tone='warning'>{t('runtimes.upgrade.badge')}</AgTag>
       </PopoverTrigger>
       <PopoverContent className='w-96' align='start'>
         <PopoverHeader>
@@ -295,7 +294,7 @@ export function RunnerVersionCell({
   if (!plain)
     return (
       upgrade ?? (
-        <AgTag tone='grey' title={installed} aria-label={installed}>
+        <AgTag tone='neutral' title={installed} aria-label={installed}>
           {t('runtimes.upgrade.latest')}
         </AgTag>
       )
@@ -333,7 +332,7 @@ export function RunnerUpgradeRequired({
   return (
     <div
       role='status'
-      className='flex flex-col gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200'
+      className='flex flex-col gap-1.5 rounded-md border border-(--status-warning)/30 bg-(--status-warning-background) px-3 py-2 text-sm text-(--status-warning)'
     >
       <p className='font-medium'>{t('runtimes.upgradeRequired.title')}</p>
       <p>

@@ -11,10 +11,9 @@ import {
   compactDateTime,
 } from '../../lib/format.js';
 import { RUN_STATUS_TONE } from '../../lib/runs.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { failureDetailText } from '../../../shared/runs.js';
 import { Spinner } from '../../components/ui/spinner.js';
-import { TONE_CLASS } from '../../components/ag-tag-tones.js';
-import { Badge } from '../../components/ui/badge.js';
 import { QuotaLabel } from '../../components/quota-status.js';
 import { RunnerPagination } from './runner-pagination.js';
 import {
@@ -149,16 +148,9 @@ export function RunnerRuns({
                     </TableCell>
                     <TableCell>
                       <div className='flex flex-wrap items-center gap-1.5'>
-                        <Badge
-                          variant='secondary'
-                          className={TONE_CLASS[RUN_STATUS_TONE[run.status]]}
-                        >
-                          <span
-                            aria-hidden='true'
-                            className='size-1.5 rounded-full bg-current'
-                          />
+                        <AgTag tone={RUN_STATUS_TONE[run.status]} dot>
                           {t(`runs.status.${run.status}`)}
-                        </Badge>
+                        </AgTag>
                         {run.failureReason === 'toolQuota' ? (
                           <QuotaLabel usage warning />
                         ) : null}

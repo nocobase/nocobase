@@ -77,10 +77,10 @@ const PAGE_SIZE = 50;
 const REASON_CLAMP_LENGTH = 160;
 
 const STATUS_TONE: Readonly<Record<ModelAvailabilityStatus, Tone>> = {
-  available: 'green',
-  needsSetup: 'amber',
-  versionTooOld: 'amber',
-  failed: 'red',
+  available: 'success',
+  needsSetup: 'warning',
+  versionTooOld: 'warning',
+  failed: 'danger',
 };
 
 function rowKey(tool: AgentTool, model: string): string {
@@ -773,7 +773,7 @@ function ModelRow({
         </AgTag>
       ) : null}
       {added ? (
-        <AgTag tone='grey'>{t('agents.available.added')}</AgTag>
+        <AgTag tone='neutral'>{t('agents.available.added')}</AgTag>
       ) : (
         <Button
           type='button'

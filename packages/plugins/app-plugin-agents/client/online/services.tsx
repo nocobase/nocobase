@@ -44,7 +44,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../components/ui/alert-dialog.js';
-import { Badge } from '../components/ui/badge.js';
+import { AgTag, type Tone } from '../components/ag-tag.js';
 import { Button } from '../components/ui/button.js';
 import {
   DropdownMenu,
@@ -72,14 +72,11 @@ import {
 } from './model.js';
 import { ServiceDialog } from './service-editor.js';
 
-const STATUS_BADGE: Record<
-  ServiceStatus,
-  'secondary' | 'outline' | 'destructive'
-> = {
-  on: 'secondary',
-  off: 'outline',
-  noKey: 'destructive',
-  noModels: 'destructive',
+const STATUS_TONE: Readonly<Record<ServiceStatus, Tone>> = {
+  on: 'success',
+  off: 'neutral',
+  noKey: 'danger',
+  noModels: 'danger',
 };
 
 export function ModelServicesPage(): ReactElement {
@@ -269,9 +266,9 @@ function ServiceRow({
         </div>
       </TableCell>
       <TableCell>
-        <Badge variant={STATUS_BADGE[status]}>
+        <AgTag tone={STATUS_TONE[status]}>
           {t(`services.status.${status}`)}
-        </Badge>
+        </AgTag>
       </TableCell>
       {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
       <TableCell

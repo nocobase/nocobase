@@ -71,7 +71,7 @@ function ModelDetectionWarning({
       <PopoverTrigger
         openOnHover
         aria-label={title}
-        className='inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-amber-700 outline-none focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400'
+        className='inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-(--status-warning) outline-none focus-visible:ring-2 focus-visible:ring-ring'
       >
         <TriangleAlertIcon aria-hidden='true' className='size-3.5' />
       </PopoverTrigger>
@@ -79,7 +79,7 @@ function ModelDetectionWarning({
         align='start'
         className='gap-1 text-xs [overflow-wrap:anywhere]'
       >
-        <PopoverTitle className='text-xs font-semibold text-amber-700 dark:text-amber-400'>
+        <PopoverTitle className='text-xs font-semibold text-(--status-warning)'>
           {title}
         </PopoverTitle>
         {info.modelsDetectionDetail ? (

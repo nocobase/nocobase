@@ -9,7 +9,7 @@ import type { ReactElement } from 'react';
 
 import { quotaTargetLabel } from '../../../shared/model-catalog.js';
 import { QuotaLabel } from '../../components/quota-status.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import {
   Tooltip,
   TooltipContent,
@@ -105,14 +105,14 @@ export function ToolQuota({
     summary = <QuotaLabel resetsAt={lastReset(own.marks)} reset />;
   else if (blocked > 0)
     summary = (
-      <Badge variant='secondary' className='bg-destructive/10 text-destructive'>
+      <AgTag tone='danger'>
         {t(
           providerTool(tool)
             ? 'runtimes.quota.providers'
             : 'runtimes.quota.models',
           { count: blocked },
         )}
-      </Badge>
+      </AgTag>
     );
   else {
     const level =
@@ -124,7 +124,7 @@ export function ToolQuota({
     summary = (
       <span
         data-level={level}
-        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-amber-700 dark:data-[level=warn]:text-amber-300'
+        className='text-xs text-muted-foreground tabular-nums data-[level=full]:font-medium data-[level=full]:text-destructive data-[level=warn]:font-medium data-[level=warn]:text-(--status-warning)'
       >
         {t('runtimes.quota.percent', { percent: Math.round(highest) })}
       </span>

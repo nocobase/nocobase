@@ -40,17 +40,23 @@ import { AvailableModelsDrawer } from './available-models-drawer.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
-  enabled: 'green',
-  disabled: 'grey',
-  unreported: 'slate',
+  enabled: 'success',
+  disabled: 'neutral',
+  unreported: 'neutral',
 };
 
-export function RunnerAgentsSection(): ReactElement {
+/** The agents list; "Add agent" lives in the page header, which owns whether the available models drawer is open. */
+export function RunnerAgentsSection({
+  adding,
+  onAddingChange,
+}: {
+  readonly adding: boolean;
+  readonly onAddingChange: (open: boolean) => void;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
   const [editing, setEditing] = useState<AgentView | null>(null);
-  const [creatingOpen, setCreatingOpen] = useState(false);
   const agents = useQuery({
     queryKey: agentsKeys.agents,
     queryFn: () => api.agents(),
@@ -65,36 +71,24 @@ export function RunnerAgentsSection(): ReactElement {
         id='agents-runner-heading'
         title={t('agents.fromRunners')}
         actions={
-          <>
-            <Button
-              variant='outline'
-              onClick={() => setCreatingOpen(true)}
-              data-testid='agents-available-open'
-            >
-              {t('agents.available.open')}
-            </Button>
-            <Tabs
-              value={shown}
-              onValueChange={(value) =>
-                setShown(value === 'disabled' ? 'disabled' : 'enabled')
-              }
-            >
-              <TabsList aria-label={t('agents.filterLabel')}>
-                <TabsTrigger
-                  value='enabled'
-                  data-testid='agents-filter-enabled'
-                >
-                  {t('agents.filters.enabledOnly')}
-                </TabsTrigger>
-                <TabsTrigger
-                  value='disabled'
-                  data-testid='agents-filter-disabled'
-                >
-                  {t('agents.filters.disabled')}
-                </TabsTrigger>
-              </TabsList>
-            </Tabs>
-          </>
+          <Tabs
+            value={shown}
+            onValueChange={(value) =>
+              setShown(value === 'disabled' ? 'disabled' : 'enabled')
+            }
+          >
+            <TabsList aria-label={t('agents.filterLabel')}>
+              <TabsTrigger value='enabled' data-testid='agents-filter-enabled'>
+                {t('agents.filters.enabledOnly')}
+              </TabsTrigger>
+              <TabsTrigger
+                value='disabled'
+                data-testid='agents-filter-disabled'
+              >
+                {t('agents.filters.disabled')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         }
       />
       <TeamDefaultAgent agents={agents.data} />
@@ -117,8 +111,8 @@ export function RunnerAgentsSection(): ReactElement {
       <p className='text-sm text-muted-foreground'>{t('agents.howToAdd')}</p>
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
       <AvailableModelsDrawer
-        open={creatingOpen}
-        onClose={() => setCreatingOpen(false)}
+        open={adding}
+        onClose={() => onAddingChange(false)}
       />
     </section>
   );
@@ -279,7 +273,7 @@ function AgentRow({
           )}
           {agent.status === 'enabled' && agent.unusable && !quotaBlocked ? (
             <AgTag
-              tone='red'
+              tone='danger'
               title={t(
                 agent.unusable === 'othersPersonal'
                   ? 'agents.where.personalOnly'

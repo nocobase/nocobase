@@ -139,7 +139,7 @@ function DefaultAgentField({
                   `chat.availability.${chosen.availability.reason ?? 'noRunner'}`,
                 )}
             {chosen.personalOnly ? (
-              <AgTag tone='violet'>{t('chat.agents.personalOnly')}</AgTag>
+              <AgTag tone='info'>{t('chat.agents.personalOnly')}</AgTag>
             ) : null}
           </>
         ) : (

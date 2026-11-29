@@ -3,21 +3,33 @@
  * (`runner-agents.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { PlusIcon } from 'lucide-react';
+import { useState, type ReactElement } from 'react';
 
 import { PageContainer } from '../../components/page-container.js';
 import { PageHeader } from '../../components/page-header.js';
+import { Button } from '../../components/ui/button.js';
 import { RunnerAgentsSection } from './runner-agents.js';
 
 export default function AgentsPage(): ReactElement {
   const { t } = useTranslation();
+  const [adding, setAdding] = useState(false);
   return (
     <PageContainer>
       <PageHeader
         title={t('agents.title')}
         description={t('agents.description')}
+        actions={
+          <Button
+            onClick={() => setAdding(true)}
+            data-testid='agents-available-open'
+          >
+            <PlusIcon data-icon='inline-start' />
+            {t('agents.available.open')}
+          </Button>
+        }
       />
-      <RunnerAgentsSection />
+      <RunnerAgentsSection adding={adding} onAddingChange={setAdding} />
     </PageContainer>
   );
 }

@@ -91,7 +91,7 @@ export function QuotaCell({
                     (u.usedPercent ?? 0) >= 100
                       ? 'block h-full bg-destructive'
                       : (u.usedPercent ?? 0) >= 90
-                        ? 'block h-full bg-amber-600'
+                        ? 'block h-full bg-(--status-warning)'
                         : 'block h-full bg-primary'
                   }
                   style={{ width: `${u.usedPercent}%` }}
@@ -153,7 +153,7 @@ export function QuotaClearDialog({
       }}
     >
       {/* Opened from the runtime sheet, so its backdrop must be forced to cover the sheet. */}
-      <AlertDialogContent nested>
+      <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
             {t('runtimes.quota.confirmTitle', { target: name ?? '' })}

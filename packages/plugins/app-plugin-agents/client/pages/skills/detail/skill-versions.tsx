@@ -107,7 +107,7 @@ export function SkillVersions({
             >
               <span className='font-mono text-xs'>v{version.version}</span>
               {version.version === skill.version ? (
-                <AgTag tone='green'>{t('skills.versions.current')}</AgTag>
+                <AgTag tone='success'>{t('skills.versions.current')}</AgTag>
               ) : null}
               <span className='min-w-0 flex-1 truncate text-muted-foreground'>
                 {version.note || '—'}

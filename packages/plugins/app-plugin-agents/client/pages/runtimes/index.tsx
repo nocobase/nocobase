@@ -305,7 +305,7 @@ function RunnerTable({
                 <RunnerToolsCell runner={runner} />
               </TableCell>
               <TableCell>
-                <AgTag tone={runner.trust === 'team' ? 'violet' : 'grey'}>
+                <AgTag tone={runner.trust === 'team' ? 'info' : 'neutral'}>
                   {t(`runtimes.trust.${runner.trust}`)}
                 </AgTag>
               </TableCell>

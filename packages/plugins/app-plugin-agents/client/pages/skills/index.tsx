@@ -44,18 +44,32 @@ export default function SkillsPage(): ReactElement {
     queryFn: () => api.skills(),
   });
 
-  const newButton = () =>
-    canManage ? (
+  // The page header ends with its primary action; an empty state leads with it.
+  const newButton = (primaryFirst = false) => {
+    if (!canManage) return null;
+    const importButton = (
+      <ImportSkillButton
+        onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
+      />
+    );
+    const createButton = (
+      <Button nativeButton={false} render={<Link to='new' />}>
+        <PlusIcon data-icon='inline-start' />
+        {t('skills.new')}
+      </Button>
+    );
+    return primaryFirst ? (
       <>
-        <ImportSkillButton
-          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
-        />
-        <Button nativeButton={false} render={<Link to='new' />}>
-          <PlusIcon data-icon='inline-start' />
-          {t('skills.new')}
-        </Button>
+        {createButton}
+        {importButton}
       </>
-    ) : null;
+    ) : (
+      <>
+        {importButton}
+        {createButton}
+      </>
+    );
+  };
 
   let content: ReactElement;
   if (skills.isError && !skills.data)
@@ -75,7 +89,7 @@ export default function SkillsPage(): ReactElement {
         description={
           canManage ? t('skills.emptyDescription') : t('skills.emptyReadOnly')
         }
-        action={newButton()}
+        action={newButton(true)}
       />
     );
   else

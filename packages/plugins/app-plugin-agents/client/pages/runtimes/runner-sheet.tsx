@@ -10,7 +10,7 @@ import {
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgLoadError } from '../../components/ag-states.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Sheet,
@@ -159,13 +159,9 @@ function RunnerDetail({
         <div className='flex flex-wrap items-center gap-1.5'>
           <RunnerStatusCell runner={runner} badgeOnly />
           {marks.length ? (
-            <Badge
-              variant='secondary'
-              data-size='sm'
-              className='bg-amber-500/10 text-amber-700 dark:text-amber-300'
-            >
+            <AgTag tone='warning' data-size='sm'>
               {t('runtimes.quota.marks', { count: marks.length })}
-            </Badge>
+            </AgTag>
           ) : null}
         </div>
         <div className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>

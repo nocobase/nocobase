@@ -144,7 +144,7 @@ function SkillBody({
         title={
           <span className='inline-flex flex-wrap items-center gap-3'>
             <span className='font-mono'>{skill.name}</span>
-            <AgTag tone='grey' className='font-mono'>
+            <AgTag tone='neutral' className='font-mono'>
               v{skill.version}
             </AgTag>
           </span>

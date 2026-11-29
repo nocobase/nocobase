@@ -51,7 +51,7 @@ export function WorkspaceDiskTag({
   const { t } = useTranslation();
   const { low, stale } = workspaceDiskState(runner);
   return low ? (
-    <AgTag tone='amber'>
+    <AgTag tone='warning'>
       {t(stale ? 'runtimes.workspaces.previousLow' : 'runtimes.workspaces.low')}
     </AgTag>
   ) : null;
@@ -120,7 +120,7 @@ export function WorkspaceDiagnostics({
                 {usage.disk.minFreeBytes !== null ? (
                   <span
                     data-testid='minimum-free-marker'
-                    className='absolute -top-1 h-3.5 w-0.5 bg-amber-600'
+                    className='absolute -top-1 h-3.5 w-0.5 bg-(--status-warning)'
                     style={{
                       left: `${Math.max(0, Math.min(100, (1 - usage.disk.minFreeBytes / Math.max(1, usage.disk.totalBytes)) * 100))}%`,
                     }}
@@ -149,7 +149,7 @@ export function WorkspaceDiagnostics({
   return (
     <>
       {low ? (
-        <Alert className='border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-200'>
+        <Alert className='border-(--status-warning)/30 bg-(--status-warning-background) text-(--status-warning)'>
           <AlertTitle>{t('runtimes.workspaces.low')}</AlertTitle>
           <AlertDescription>{summary}</AlertDescription>
         </Alert>
@@ -232,7 +232,7 @@ export function WorkspaceDiagnostics({
                             ? t('runtimes.workspaces.unpushed')
                             : undefined
                         }
-                        tone={workspace.unpushed ? 'amber' : 'green'}
+                        tone={workspace.unpushed ? 'warning' : 'success'}
                       >
                         {t(
                           workspace.unpushed
@@ -287,7 +287,7 @@ function WorkspaceStatus({
   });
   return (
     <span
-      className={`block truncate text-xs ${category === 'active' ? 'text-blue-700 dark:text-blue-300' : category === 'ended' ? 'text-green-700 dark:text-green-300' : 'text-amber-700 dark:text-amber-300'}`}
+      className={`block truncate text-xs ${category === 'active' ? 'text-primary' : category === 'ended' ? 'text-(--status-success)' : 'text-(--status-warning)'}`}
       title={text}
     >
       {text}
