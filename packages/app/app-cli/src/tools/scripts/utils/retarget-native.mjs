@@ -168,6 +168,9 @@ function retargetFetched(native) {
   return false;
 }
 
+/** Platform package sets whose plain `linux-<arch>` member is statically linked and runs on musl as well. */
+const STATIC_LINUX_SETS = new Set(['@esbuild/']);
+
 /**
  * The names the target's member of a platform set may be published under, most likely first. Most sets follow the
  * napi-rs suffixes (`linux-x64-gnu`, `win32-x64-msvc`); some name only the platform and architecture, as sqlite-vec
@@ -178,9 +181,13 @@ function platformPackageCandidates(base, target) {
   const named = (suffix) =>
     base.endsWith('/') ? `${base}${suffix}` : `${base}-${suffix}`;
   const names = [named(target.napiSuffix)];
-  // On musl the plain name is tried last and kept only when its manifest admits musl, as esbuild's static
-  // `@esbuild/linux-x64` does: see `installsOn`.
-  if (target.platform === 'linux') names.push(named(`linux-${target.arch}`));
+  // The plain Linux name is a glibc build, except in a set known to link statically, such as esbuild's: a
+  // manifest without `libc` does not say which, so `sqlite-vec-linux-x64` must not reach a musl target.
+  if (
+    target.platform === 'linux' &&
+    (target.libc !== 'musl' || STATIC_LINUX_SETS.has(base))
+  )
+    names.push(named(`linux-${target.arch}`));
   if (target.platform === 'win32')
     names.push(named(`win32-${target.arch}`), named(`windows-${target.arch}`));
   return [...new Set(names)];

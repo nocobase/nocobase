@@ -372,7 +372,7 @@ describe('native module retargeting', () => {
     ]);
   });
 
-  it('keeps a Linux platform package that declares no libc for a musl target, as an install there would', () => {
+  it('keeps the statically linked esbuild Linux package for a musl target, as an install there would', () => {
     const { result, nodeModules, npmCalls } = retargetPackages(
       [
         {
@@ -394,7 +394,7 @@ describe('native module retargeting', () => {
     ).toBe(true);
   });
 
-  it('replaces a glibc platform package for a musl target, trying the musl member first', () => {
+  it('replaces a glibc platform package for a musl target, trying only the musl member', () => {
     const { result, nodeModules, npmCalls } = retargetPackages(
       [
         {
@@ -408,9 +408,9 @@ describe('native module retargeting', () => {
     );
 
     expect(result.status).toBe(0);
+    // The plain `linux-x64` name means glibc outside a statically linked set, so only the musl member is tried.
     expect(npmCalls).toEqual([
       'pack @tailwindcss/oxide-linux-x64-musl --loglevel error',
-      'pack @tailwindcss/oxide-linux-x64 --loglevel error',
     ]);
     expect(
       existsSync(path.join(nodeModules, '@tailwindcss/oxide-linux-x64-gnu')),
