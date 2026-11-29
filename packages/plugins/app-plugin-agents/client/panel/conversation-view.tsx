@@ -1,3 +1,4 @@
+import { AskCard } from './ask-card.js';
 import { EmptyStarters } from './empty-starters.js';
 import {
   FailureActionsContext,
@@ -796,6 +797,15 @@ function ConversationBody({
     messageId: lastFailedId,
     ...(nativeMessages && !resendDisabled ? { onResend: resendLast } : {}),
     servicesHref: '/settings/models',
+    onSwitchAgent: () => {
+      const lastUser = messages.items
+        .filter((message) => message.role === 'user')
+        .at(-1);
+      panel.openChat({
+        conversationId: null,
+        draft: lastUser ? appUIMessageText(lastUser) : '',
+      });
+    },
   };
   return (
     <FailureActionsContext.Provider value={failureActions}>
@@ -982,6 +992,17 @@ function ConversationBody({
                 {t('chat.retrySaving')}
               </Button>
             ) : null}
+          </div>
+        ) : null}
+        {conversation?.needsYou?.reason === 'confirm' &&
+        conversation.needsYou.text ? (
+          <div className={page ? cn(PAGE_COLUMN, 'pb-2') : undefined}>
+            <AskCard
+              question={conversation.needsYou.text}
+              onAnswer={(answer) =>
+                void send({ content: answer, context: undefined })
+              }
+            />
           </div>
         ) : null}
         {busyFeedback || lastFailedId ? null : feedbackNotice}

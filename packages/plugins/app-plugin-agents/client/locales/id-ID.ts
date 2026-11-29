@@ -1123,6 +1123,13 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
     starters: {
       summarize: 'Summarize what this page shows',
       draft: 'Draft a short update about this',
@@ -1135,6 +1142,7 @@ const idID: LocaleResource<typeof enUS> = {
         'No reason was given. Try again, or ask a manager to check the model service.',
       resend: 'Send again',
       checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
     },
     agentGroups: {
       api: 'Model API',

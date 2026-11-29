@@ -2,6 +2,13 @@ import type { ChatLocale } from './chat.en-US.js';
 
 const chatZhCN: ChatLocale = {
   chat: {
+    askCard: {
+      title: '需要你决定',
+      approve: '批准',
+      reject: '拒绝',
+      approved: '批准，继续吧。',
+      rejected: '拒绝，不要这样做。',
+    },
     starters: {
       summarize: '总结这个页面的内容',
       draft: '就此起草一段简短的说明',
@@ -13,6 +20,7 @@ const chatZhCN: ChatLocale = {
       unknown: '没有返回原因。可以重试，或请管理员检查模型服务。',
       resend: '重新发送',
       checkServices: '检查模型服务',
+      switchAgent: '换个 Agent 重新发送',
     },
     agentGroups: {
       api: '模型 API',
