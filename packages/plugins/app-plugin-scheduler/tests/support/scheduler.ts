@@ -30,7 +30,10 @@ import { schedulerMigrations } from './migrations.js';
  * Scheduler's migrations applied. `destroy()` closes and drops it.
  */
 export function createSchedulerDatabase(): Promise<TestDatabase> {
-  return createTestDatabase({ migrations: schedulerMigrations });
+  return createTestDatabase({
+    template: true,
+    migrations: schedulerMigrations,
+  });
 }
 
 export interface ScheduleServiceHarness {

@@ -84,7 +84,7 @@ describe('database', () => {
   });
 
   it('rolls its migrations back', async () => {
-    harness = await createHarness();
+    harness = await createHarness({ applyMigrationsSeparately: true });
     const { database } = harness;
     // This plugin's migrations are the last batch the harness applied.
     await database
