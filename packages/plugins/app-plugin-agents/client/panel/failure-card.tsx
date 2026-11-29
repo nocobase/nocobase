@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import { useSetting } from '../hooks/use-access.js';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { Link } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
@@ -68,7 +68,10 @@ function ServicesLink({
   readonly href: string;
 }): ReactElement | null {
   const { t } = useChatTranslation();
-  const canManage = useSetting('agents.services', 'manage');
+  const canManage = useCan({
+    resource: { type: 'settings', id: 'agents.services' },
+    action: 'manage',
+  }).can;
   return canManage ? (
     <Button
       size='sm'

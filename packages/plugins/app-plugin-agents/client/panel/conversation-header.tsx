@@ -3,7 +3,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '../components/ui/tooltip.js';
-import { IconButton } from '../components/icon-button.js';
+import { IconButton } from './icon-button.js';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { CONVERSATION_TITLE_MAX } from '../../shared/conversations.js';
 import {

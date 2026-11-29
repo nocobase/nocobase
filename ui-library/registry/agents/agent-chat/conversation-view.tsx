@@ -1,3 +1,8 @@
+import { EmptyStarters } from './empty-starters.js';
+import {
+  FailureActionsContext,
+  type FailureActions,
+} from './failure-actions.js';
 import { SnapshotView } from './snapshot-view.js';
 /**
  * One conversation, the panel's main view: the messages as a log (older pages on demand), what an application adds
@@ -770,341 +775,372 @@ function ConversationBody({
       }}
     />
   );
+  // The latest failed answer offers its actions in its own card; nothing else repeats the failure.
+  const lastFailedId =
+    feedback === 'failed'
+      ? (messages.items
+          .filter(
+            (item) =>
+              item.role === 'assistant' &&
+              item.parts.some(
+                (part) =>
+                  part.type === 'data-notice' && part.data.type === 'failed',
+              ),
+          )
+          .at(-1)?.id ?? null)
+      : null;
+  const resendLast = () => {
+    const lastUser = messages.items
+      .filter((message) => message.role === 'user')
+      .at(-1);
+    if (lastUser) void submitResend({ messageId: lastUser.id });
+  };
+  const failureActions: FailureActions = {
+    messageId: lastFailedId,
+    ...(nativeMessages && !resendDisabled ? { onResend: resendLast } : {}),
+    servicesHref: '/settings/models',
+  };
   return (
-    <section
-      className={cn(
-        'relative flex h-full min-h-0 min-w-0 flex-col',
-        page ? 'gap-0' : 'gap-3 px-4 py-3',
-        className,
-      )}
-      aria-label={conversation?.title ?? t('chat.newConversation')}
-      data-testid='chat-conversation'
-      onDragEnter={(event) => {
-        if (!carriesFiles(event)) return;
-        dragDepthRef.current += 1;
-        setDragging(true);
-      }}
-      onDragOver={(event) => {
-        if (!carriesFiles(event)) return;
-        event.preventDefault();
-        event.dataTransfer.dropEffect = 'copy';
-      }}
-      onDragLeave={(event) => {
-        if (!carriesFiles(event)) return;
-        dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
-        if (dragDepthRef.current === 0) setDragging(false);
-      }}
-      onDrop={(event) => {
-        dragDepthRef.current = 0;
-        setDragging(false);
-        if (!carriesFiles(event)) return;
-        event.preventDefault();
-        addFilesRef.current?.(Array.from(event.dataTransfer.files));
-      }}
-    >
-      {resendNotice ? (
-        <p role='alert' className='px-3 py-2 text-sm text-destructive'>
-          {t(`chat.resend.${resendNotice}`)}
-        </p>
-      ) : null}
-      {dragging ? (
-        <div
-          className='pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary/50 bg-background/80'
-          data-testid='chat-drop-zone'
-        >
-          <p className='flex items-center gap-2 text-sm font-medium'>
-            <PaperclipIcon className='size-4' aria-hidden='true' />
-            {t('chat.attachments.drop')}
-          </p>
-        </div>
-      ) : null}
-      {/* Positioned so absolutely placed content (sr-only text, live regions) stays inside the scroller instead of growing the page. */}
-      <div
-        ref={listRef}
-        className='relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto'
-        data-testid='chat-message-scroll'
+    <FailureActionsContext.Provider value={failureActions}>
+      <section
+        className={cn(
+          'relative flex h-full min-h-0 min-w-0 flex-col',
+          page ? 'gap-0' : 'gap-3 px-4 py-3',
+          className,
+        )}
+        aria-label={conversation?.title ?? t('chat.newConversation')}
+        data-testid='chat-conversation'
+        onDragEnter={(event) => {
+          if (!carriesFiles(event)) return;
+          dragDepthRef.current += 1;
+          setDragging(true);
+        }}
+        onDragOver={(event) => {
+          if (!carriesFiles(event)) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
+        }}
+        onDragLeave={(event) => {
+          if (!carriesFiles(event)) return;
+          dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+          if (dragDepthRef.current === 0) setDragging(false);
+        }}
+        onDrop={(event) => {
+          dragDepthRef.current = 0;
+          setDragging(false);
+          if (!carriesFiles(event)) return;
+          event.preventDefault();
+          addFilesRef.current?.(Array.from(event.dataTransfer.files));
+        }}
       >
-        <div
-          className={cn(
-            'flex min-h-full min-w-0 flex-col',
-            page && cn(PAGE_COLUMN, 'py-6'),
-          )}
-        >
-          {empty ? (
-            <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
-              <BotMessageSquareIcon
-                className='size-8 text-muted-foreground'
-                aria-hidden='true'
-              />
-              <p className='text-sm font-medium'>
-                {t('chat.emptyTitle', { name: currentName })}
-              </p>
-              <p className='text-sm text-muted-foreground'>
-                {t('chat.emptyDescription')}
-              </p>
-              <AgentSlotOutlet
-                name='emptyState'
-                props={{ agentId: target?.id ?? null, insertText }}
-              />
-            </div>
-          ) : (
-            <>
-              {messages.hasMore ? (
-                <div className='flex justify-center pb-2'>
-                  <Button
-                    variant='ghost'
-                    size='xs'
-                    disabled={messages.loadingOlder}
-                    onClick={messages.loadOlder}
-                  >
-                    {t('chat.olderMessages')}
-                  </Button>
-                </div>
-              ) : null}
-              <ol
-                role='log'
-                aria-label={t('chat.messages')}
-                className='flex min-w-0 flex-col gap-4 py-1'
-              >
-                {entries.map((entry) => entry.node)}
-                {messages.pending.map((message) => (
-                  <PendingItem
-                    key={message.clientId}
-                    message={message}
-                    onContinue={
-                      chatController.submissions
-                        .snapshot()
-                        .some(
-                          (record) =>
-                            record.clientId === message.clientId &&
-                            record.status === 'unknown' &&
-                            !record.released,
-                        )
-                        ? () => {
-                            chatController.submissions.releaseUnknown(
-                              message.clientId,
-                            );
-                            focusComposer();
-                          }
-                        : undefined
-                    }
-                    onCheck={() => {
-                      if (conversationId)
-                        void chatController.resume(conversationId);
-                    }}
-                    onDiscard={() =>
-                      messages.dispatch({
-                        type: 'discard',
-                        clientId: message.clientId,
-                      })
-                    }
-                    onRetry={() =>
-                      void send({
-                        content: message.content,
-                        context: message.context,
-                        ...(message.attachments
-                          ? { attachments: message.attachments }
-                          : {}),
-                        clientId: message.clientId,
-                      })
-                    }
-                  />
-                ))}
-                {run && !conversation?.execution ? (
-                  <li>
-                    <LiveSteps
-                      key={run.id}
-                      run={run}
-                      agentName={currentName}
-                      mode={conversation?.mode ?? 'runner'}
-                    />
-                  </li>
-                ) : null}
-                {/* Waiting belongs where the next reply will appear, not beside the composer. */}
-                {busyFeedback ? <li>{feedbackNotice}</li> : null}
-              </ol>
-            </>
-          )}
-        </div>
-      </div>
-      {stream?.error ? (
-        <div role='alert' className='px-3 py-2 text-sm text-muted-foreground'>
-          {t('chat.connectionUnknown')}{' '}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              messages.fetchNewer();
-              if (conversationId) void chatController.resume(conversationId);
-            }}
+        {resendNotice ? (
+          <p role='alert' className='px-3 py-2 text-sm text-destructive'>
+            {t(`chat.resend.${resendNotice}`)}
+          </p>
+        ) : null}
+        {dragging ? (
+          <div
+            className='pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary/50 bg-background/80'
+            data-testid='chat-drop-zone'
           >
-            {t('chat.refreshHistory')}
-          </Button>
-          {conversationId ? (
+            <p className='flex items-center gap-2 text-sm font-medium'>
+              <PaperclipIcon className='size-4' aria-hidden='true' />
+              {t('chat.attachments.drop')}
+            </p>
+          </div>
+        ) : null}
+        {/* Positioned so absolutely placed content (sr-only text, live regions) stays inside the scroller instead of growing the page. */}
+        <div
+          ref={listRef}
+          className='relative min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto'
+          data-testid='chat-message-scroll'
+        >
+          <div
+            className={cn(
+              'flex min-h-full min-w-0 flex-col',
+              page && cn(PAGE_COLUMN, 'py-6'),
+            )}
+          >
+            {empty ? (
+              <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
+                <BotMessageSquareIcon
+                  className='size-8 text-muted-foreground'
+                  aria-hidden='true'
+                />
+                <p className='text-sm font-medium'>
+                  {t('chat.emptyTitle', { name: currentName })}
+                </p>
+                <p className='text-sm text-muted-foreground'>
+                  {t('chat.emptyDescription')}
+                </p>
+                <AgentSlotOutlet
+                  name='emptyState'
+                  props={{ agentId: target?.id ?? null, insertText }}
+                />
+                <EmptyStarters insertText={insertText} />
+              </div>
+            ) : (
+              <>
+                {messages.hasMore ? (
+                  <div className='flex justify-center pb-2'>
+                    <Button
+                      variant='ghost'
+                      size='xs'
+                      disabled={messages.loadingOlder}
+                      onClick={messages.loadOlder}
+                    >
+                      {t('chat.olderMessages')}
+                    </Button>
+                  </div>
+                ) : null}
+                <ol
+                  role='log'
+                  aria-label={t('chat.messages')}
+                  className='flex min-w-0 flex-col gap-4 py-1'
+                >
+                  {entries.map((entry) => entry.node)}
+                  {messages.pending.map((message) => (
+                    <PendingItem
+                      key={message.clientId}
+                      message={message}
+                      onContinue={
+                        chatController.submissions
+                          .snapshot()
+                          .some(
+                            (record) =>
+                              record.clientId === message.clientId &&
+                              record.status === 'unknown' &&
+                              !record.released,
+                          )
+                          ? () => {
+                              chatController.submissions.releaseUnknown(
+                                message.clientId,
+                              );
+                              focusComposer();
+                            }
+                          : undefined
+                      }
+                      onCheck={() => {
+                        if (conversationId)
+                          void chatController.resume(conversationId);
+                      }}
+                      onDiscard={() =>
+                        messages.dispatch({
+                          type: 'discard',
+                          clientId: message.clientId,
+                        })
+                      }
+                      onRetry={() =>
+                        void send({
+                          content: message.content,
+                          context: message.context,
+                          ...(message.attachments
+                            ? { attachments: message.attachments }
+                            : {}),
+                          clientId: message.clientId,
+                        })
+                      }
+                    />
+                  ))}
+                  {run && !conversation?.execution ? (
+                    <li>
+                      <LiveSteps
+                        key={run.id}
+                        run={run}
+                        agentName={currentName}
+                        mode={conversation?.mode ?? 'runner'}
+                      />
+                    </li>
+                  ) : null}
+                  {/* Waiting belongs where the next reply will appear, not beside the composer. */}
+                  {busyFeedback ? <li>{feedbackNotice}</li> : null}
+                </ol>
+              </>
+            )}
+          </div>
+        </div>
+        {stream?.error ? (
+          <div role='alert' className='px-3 py-2 text-sm text-muted-foreground'>
+            {t('chat.connectionUnknown')}{' '}
             <Button
               variant='outline'
               size='sm'
-              onClick={() =>
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError)
-              }
+              onClick={() => {
+                messages.fetchNewer();
+                if (conversationId) void chatController.resume(conversationId);
+              }}
             >
-              {t('chat.retrySaving')}
+              {t('chat.refreshHistory')}
             </Button>
+            {conversationId ? (
+              <Button
+                variant='outline'
+                size='sm'
+                onClick={() =>
+                  void chatController
+                    .finalize(conversationId)
+                    .then(() => setSaveError(null), setSaveError)
+                }
+              >
+                {t('chat.retrySaving')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+        {busyFeedback || lastFailedId ? null : feedbackNotice}
+        {nativeMessages &&
+        !resendDisabled &&
+        !lastFailedId &&
+        (feedback === 'failed' || feedback === 'cancelled') &&
+        !messages.items.some(
+          (message) =>
+            message.role === 'assistant' &&
+            (message.metadata?.seq ?? Infinity) > afterUser &&
+            appUIMessageText(message).trim(),
+        ) ? (
+          <Button
+            variant='ghost'
+            className='self-start'
+            onClick={() => {
+              const lastUser = messages.items
+                .filter((message) => message.role === 'user')
+                .at(-1);
+              if (lastUser) void submitResend({ messageId: lastUser.id });
+            }}
+          >
+            {t('chat.resendConfirm')}
+          </Button>
+        ) : null}
+        <TurnAnnouncer running={running} />
+        <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}>
+          {nativeConversation && (configuration.error || selectModel.error) ? (
+            <LoadError
+              title={t(
+                selectModel.error
+                  ? 'chat.agents.modelChangeFailed'
+                  : 'chat.agents.modelLoadFailed',
+              )}
+              error={selectModel.error ?? configuration.error}
+              onRetry={() => {
+                selectModel.reset();
+                void configuration.refetch();
+              }}
+            />
           ) : null}
-        </div>
-      ) : null}
-      {busyFeedback ? null : feedbackNotice}
-      {nativeMessages &&
-      !resendDisabled &&
-      (feedback === 'failed' || feedback === 'cancelled') &&
-      !messages.items.some(
-        (message) =>
-          message.role === 'assistant' &&
-          (message.metadata?.seq ?? Infinity) > afterUser &&
-          appUIMessageText(message).trim(),
-      ) ? (
-        <Button
-          variant='ghost'
-          className='self-start'
-          onClick={() => {
-            const lastUser = messages.items
-              .filter((message) => message.role === 'user')
-              .at(-1);
-            if (lastUser) void submitResend({ messageId: lastUser.id });
-          }}
-        >
-          {t('chat.resendConfirm')}
-        </Button>
-      ) : null}
-      <TurnAnnouncer running={running} />
-      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}>
-        {nativeConversation && (configuration.error || selectModel.error) ? (
-          <LoadError
-            title={t(
-              selectModel.error
-                ? 'chat.agents.modelChangeFailed'
-                : 'chat.agents.modelLoadFailed',
-            )}
-            error={selectModel.error ?? configuration.error}
-            onRetry={() => {
-              selectModel.reset();
-              void configuration.refetch();
-            }}
-          />
-        ) : null}
-        {saveError ? (
-          <LoadError
-            title={t('chat.loadFailed')}
-            error={saveError}
-            onRetry={() => {
-              if (conversationId)
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError);
-            }}
-          />
-        ) : null}
-        <Composer
-          variant={variant}
-          disabled={
-            resend.isPending ||
-            modelChangeBlocked ||
-            (!conversation && target?.id === 'online' && !nativeReady) ||
-            running ||
-            Boolean(conversation && !conversation.availability.online) ||
-            chatController.submissions.blocked(
-              conversationId,
-              `registry:${source}:${conversationId ?? 'new'}`,
-            ) ||
-            Boolean(conversation && !conversation.execution)
-          }
-          running={running}
-          stopping={stopping}
-          onStop={() => {
-            if (conversationId) actions.stop.mutate(conversationId);
-          }}
-          onSend={(content, context, attachments) => {
-            if (modelChangeBlocked || resend.isPending) return false;
-            if (!conversation && target?.id === 'online' && !nativeReady)
-              return false;
-            const accepted = send({ content, context, attachments });
-            if (accepted) {
-              // The next new conversation starts with the agent this one went to.
-              if (target) panel.rememberAgent?.(target.id);
-              focusComposer();
+          {saveError ? (
+            <LoadError
+              title={t('chat.loadFailed')}
+              error={saveError}
+              onRetry={() => {
+                if (conversationId)
+                  void chatController
+                    .finalize(conversationId)
+                    .then(() => setSaveError(null), setSaveError);
+              }}
+            />
+          ) : null}
+          <Composer
+            variant={variant}
+            disabled={
+              resend.isPending ||
+              modelChangeBlocked ||
+              (!conversation && target?.id === 'online' && !nativeReady) ||
+              running ||
+              Boolean(conversation && !conversation.availability.online) ||
+              chatController.submissions.blocked(
+                conversationId,
+                `registry:${source}:${conversationId ?? 'new'}`,
+              ) ||
+              Boolean(conversation && !conversation.execution)
             }
-            return accepted;
-          }}
-          registerAddFiles={registerAddFiles}
-          registerInsert={registerInsert}
-          conversationId={conversationId}
-          agentId={conversation ? conversation.agent.id : (target?.id ?? null)}
-          toolbar={
-            <div className='flex min-w-0 flex-wrap items-center gap-1'>
-              {nativeConversation || target?.id === 'online' ? (
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  className={cn(
-                    'shrink-0 rounded-full',
-                    !searchEnabled && 'text-muted-foreground',
-                  )}
-                  aria-label={t('chat.webSearch.toggle')}
-                  variant={searchEnabled ? 'secondary' : 'ghost'}
-                  aria-pressed={searchEnabled}
-                  title={
-                    searchSupported
-                      ? t('chat.webSearch.toggle')
-                      : t('chat.webSearch.unsupported')
-                  }
-                  disabled={
-                    !searchSupported ||
-                    running ||
-                    resend.isPending ||
-                    stopping ||
-                    modelChangeBlocked ||
-                    catalog.isFetching ||
-                    !catalog.isSuccess ||
-                    chatController.submissions.blocked(
-                      conversationId,
-                      `registry:${source}:${conversationId ?? 'new'}`,
-                    )
-                  }
-                  onClick={() => {
-                    if (nativeConversation)
-                      selectModel.mutate({ webSearch: !searchEnabled });
-                    else setChosenSearch(!searchEnabled);
-                  }}
-                  data-testid='chat-web-search-toggle'
-                >
-                  <GlobeIcon aria-hidden='true' />
-                </Button>
-              ) : null}
-              {headerSlot ? null : choice}
-            </div>
-          }
-          notice={
-            conversation ? (
-              <AgentNotice conversation={conversation} />
-            ) : target === null && agents.isSuccess ? (
-              (offered?.length ?? 0) > 0 ? (
-                <p
-                  className='text-xs text-muted-foreground'
-                  data-testid='chat-choose-agent'
-                >
-                  {t('chat.chooseAgent')}
-                </p>
-              ) : (
-                <NoAgentNotice />
-              )
-            ) : null
-          }
-        />
-      </div>
-      {headerSlot && choice ? createPortal(choice, headerSlot) : null}
-    </section>
+            running={running}
+            stopping={stopping}
+            onStop={() => {
+              if (conversationId) actions.stop.mutate(conversationId);
+            }}
+            onSend={(content, context, attachments) => {
+              if (modelChangeBlocked || resend.isPending) return false;
+              if (!conversation && target?.id === 'online' && !nativeReady)
+                return false;
+              const accepted = send({ content, context, attachments });
+              if (accepted) {
+                // The next new conversation starts with the agent this one went to.
+                if (target) panel.rememberAgent?.(target.id);
+                focusComposer();
+              }
+              return accepted;
+            }}
+            registerAddFiles={registerAddFiles}
+            registerInsert={registerInsert}
+            conversationId={conversationId}
+            agentId={
+              conversation ? conversation.agent.id : (target?.id ?? null)
+            }
+            toolbar={
+              <div className='flex min-w-0 flex-wrap items-center gap-1'>
+                {nativeConversation || target?.id === 'online' ? (
+                  <Button
+                    type='button'
+                    size='icon-sm'
+                    className={cn(
+                      'shrink-0 rounded-full',
+                      !searchEnabled && 'text-muted-foreground',
+                    )}
+                    aria-label={t('chat.webSearch.toggle')}
+                    variant={searchEnabled ? 'secondary' : 'ghost'}
+                    aria-pressed={searchEnabled}
+                    title={
+                      searchSupported
+                        ? t('chat.webSearch.toggle')
+                        : t('chat.webSearch.unsupported')
+                    }
+                    disabled={
+                      !searchSupported ||
+                      running ||
+                      resend.isPending ||
+                      stopping ||
+                      modelChangeBlocked ||
+                      catalog.isFetching ||
+                      !catalog.isSuccess ||
+                      chatController.submissions.blocked(
+                        conversationId,
+                        `registry:${source}:${conversationId ?? 'new'}`,
+                      )
+                    }
+                    onClick={() => {
+                      if (nativeConversation)
+                        selectModel.mutate({ webSearch: !searchEnabled });
+                      else setChosenSearch(!searchEnabled);
+                    }}
+                    data-testid='chat-web-search-toggle'
+                  >
+                    <GlobeIcon aria-hidden='true' />
+                  </Button>
+                ) : null}
+                {headerSlot ? null : choice}
+              </div>
+            }
+            notice={
+              conversation ? (
+                <AgentNotice conversation={conversation} />
+              ) : target === null && agents.isSuccess ? (
+                (offered?.length ?? 0) > 0 ? (
+                  <p
+                    className='text-xs text-muted-foreground'
+                    data-testid='chat-choose-agent'
+                  >
+                    {t('chat.chooseAgent')}
+                  </p>
+                ) : (
+                  <NoAgentNotice />
+                )
+              ) : null
+            }
+          />
+        </div>
+        {headerSlot && choice ? createPortal(choice, headerSlot) : null}
+      </section>
+    </FailureActionsContext.Provider>
   );
 }
 
@@ -1126,11 +1162,11 @@ function NoAgentNotice(): ReactElement {
     action: 'read',
   });
   return (
-    <p className='text-xs text-destructive' data-testid='chat-no-agent'>
+    <p className='text-xs text-muted-foreground' data-testid='chat-no-agent'>
       {t('chat.noAgent')}
       {hasSettings && canReadSettings ? (
         <Link
-          className='ms-1 font-medium text-destructive underline underline-offset-2'
+          className='ms-1 font-medium text-foreground underline underline-offset-2'
           to='/settings/agents'
         >
           {t('openAgentSettings')}

@@ -400,6 +400,26 @@
           "target": "client/extensions/nocobase-agent-chat/workspace.tsx"
         },
         {
+          "path": "agent-chat/empty-starters.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/empty-starters.tsx"
+        },
+        {
+          "path": "agent-chat/failure-actions.ts",
+          "type": "registry:lib",
+          "target": "client/extensions/nocobase-agent-chat/failure-actions.ts"
+        },
+        {
+          "path": "agent-chat/failure-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/failure-card.tsx"
+        },
+        {
+          "path": "agent-chat/icon-button.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/icon-button.tsx"
+        },
+        {
           "path": "agent-chat/workspace-layout.ts",
           "type": "registry:lib",
           "target": "client/extensions/nocobase-agent-chat/workspace-layout.ts"

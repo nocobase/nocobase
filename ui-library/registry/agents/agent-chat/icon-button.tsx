@@ -1,7 +1,11 @@
 import type { ComponentProps, ReactElement } from 'react';
 
-import { Button } from './ui/button.js';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip.js';
+import { Button } from '#components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '#components/ui/tooltip';
 
 export interface IconButtonProps extends Omit<
   ComponentProps<typeof Button>,

@@ -1,4 +1,4 @@
-import { IconButton } from '../components/icon-button.js';
+import { IconButton } from './icon-button.js';
 import { useContext, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
