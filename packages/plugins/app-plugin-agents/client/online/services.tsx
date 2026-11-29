@@ -194,8 +194,14 @@ export function ModelServicesPage(): ReactElement {
                 <TableHead className='w-48'>
                   {t('services.columns.provider')}
                 </TableHead>
+                <TableHead className='hidden md:table-cell'>
+                  {t('services.usedBy.column')}
+                </TableHead>
                 <TableHead className='w-32'>
                   {t('services.columns.status')}
+                </TableHead>
+                <TableHead className='w-16'>
+                  {t('services.enabled.column')}
                 </TableHead>
                 <TableHead className='w-12' />
               </TableRow>
