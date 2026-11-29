@@ -654,6 +654,12 @@ const esES: LocaleResource<typeof enUS> = {
     loadFailed: 'No se pudo cargar el uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Grupo por {{group}}',
+    emptyState: {
+      title: 'Ninguna ejecución en este periodo',
+      hint: 'El uso aparece aquí cuando los miembros conversan con agentes o los agentes trabajan en máquinas. Pruebe otro periodo.',
+      wider: 'Ver los últimos 90 días',
+      chat: 'Ir al chat',
+    },
     empty: 'No se han realizado ejecuciones en este período.',
     total: 'Total',
     noGroup: 'Ninguno',

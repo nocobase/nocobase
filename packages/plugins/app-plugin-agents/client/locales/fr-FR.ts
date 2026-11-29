@@ -657,6 +657,12 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: "Impossible de charger l'utilisation",
     groupBy: 'Regrouper par',
     groupByValue: 'Groupe par {{group}}',
+    emptyState: {
+      title: 'Aucune exécution sur cette période',
+      hint: 'L’utilisation apparaît ici dès que des membres discutent avec des agents ou que des agents travaillent sur des machines. Essayez une autre période.',
+      wider: 'Afficher les 90 derniers jours',
+      chat: 'Aller à la conversation',
+    },
     empty: 'Aucune course sur cette période.',
     total: 'Total',
     noGroup: 'Aucun',

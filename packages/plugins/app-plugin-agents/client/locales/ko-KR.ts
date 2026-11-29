@@ -615,6 +615,12 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: '사용량을 불러올 수 없습니다',
     groupBy: '그룹 기준',
     groupByValue: '{{group}} 기준 그룹',
+    emptyState: {
+      title: '이 기간에 실행이 없습니다',
+      hint: '구성원이 Agent와 대화하거나 머신의 Agent가 작업하면 사용량이 여기에 표시됩니다. 기간을 바꿔 보세요.',
+      wider: '최근 90일 보기',
+      chat: '대화로 이동',
+    },
     empty: '이 기간에는 실행이 없습니다.',
     total: '합계',
     noGroup: '없음',

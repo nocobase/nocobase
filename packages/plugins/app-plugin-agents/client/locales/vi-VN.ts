@@ -629,6 +629,12 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải việc sử dụng',
     groupBy: 'Nhóm theo',
     groupByValue: 'Nhóm bởi {{group}}',
+    emptyState: {
+      title: 'Không có lần chạy nào trong khoảng này',
+      hint: 'Mức dùng sẽ hiện ở đây khi thành viên trò chuyện với agent hoặc agent trên máy chạy việc. Thử khoảng thời gian khác.',
+      wider: 'Xem 90 ngày qua',
+      chat: 'Đến trò chuyện',
+    },
     empty: 'Không có hoạt động nào trong giai đoạn này.',
     total: 'Tổng cộng',
     noGroup: 'Không có',

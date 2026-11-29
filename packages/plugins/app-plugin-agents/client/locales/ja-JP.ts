@@ -627,6 +627,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: '使用状況を読み込めませんでした',
     groupBy: 'グループ化',
     groupByValue: '{{group}} ごとにグループ化',
+    emptyState: {
+      title: 'この期間に実行はありません',
+      hint: 'メンバーが Agent と会話するか、マシン上の Agent が作業すると、使用量がここに表示されます。期間を変えてみてください。',
+      wider: '過去 90 日を表示',
+      chat: '会話へ',
+    },
     empty: 'この期間は走行なし。',
     total: '合計',
     noGroup: 'なし',

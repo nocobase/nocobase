@@ -644,6 +644,12 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Nutzung konnte nicht geladen werden',
     groupBy: 'Gruppieren nach',
     groupByValue: 'Gruppierung nach {{group}}',
+    emptyState: {
+      title: 'Keine Ausführung in diesem Zeitraum',
+      hint: 'Die Nutzung erscheint hier, sobald Mitglieder mit Agenten chatten oder Agenten auf Rechnern arbeiten. Versuchen Sie einen anderen Zeitraum.',
+      wider: 'Letzte 90 Tage anzeigen',
+      chat: 'Zum Chat',
+    },
     empty: 'Keine Läufe in diesem Zeitraum.',
     total: 'Insgesamt',
     noGroup: 'Keine',

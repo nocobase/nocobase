@@ -591,6 +591,12 @@ const pages = {
     loadFailed: 'Could not load the usage',
     groupBy: 'Group by',
     groupByValue: 'Group by {{group}}',
+    emptyState: {
+      title: 'No run in this period',
+      hint: 'Usage shows here once members chat with agents or agents on machines run work. Try another period.',
+      wider: 'Show the last 90 days',
+      chat: 'Go to chat',
+    },
     empty: 'No runs in this period.',
     total: 'Total',
     noGroup: 'None',

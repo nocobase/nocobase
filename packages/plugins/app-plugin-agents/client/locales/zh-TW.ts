@@ -603,6 +603,12 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadFailed: '無法載入使用情況',
     groupBy: '分組依據',
     groupByValue: '組 {{group}}',
+    emptyState: {
+      title: '這段時間沒有執行',
+      hint: '成員和 Agent 對話、或機器上的 Agent 執行工作後，用量會出現在這裡。可以換一個時間範圍看看。',
+      wider: '查看近 90 天',
+      chat: '去對話',
+    },
     empty: '此期間沒有執行。',
     total: '總計',
     noGroup: '無',

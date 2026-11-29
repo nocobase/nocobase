@@ -651,6 +651,12 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar o uso',
     groupBy: 'Agrupar por',
     groupByValue: 'Agrupar por {{group}}',
+    emptyState: {
+      title: 'Nenhuma execução neste período',
+      hint: 'O uso aparece aqui quando membros conversam com agentes ou agentes trabalham em máquinas. Tente outro período.',
+      wider: 'Ver os últimos 90 dias',
+      chat: 'Ir para o chat',
+    },
     empty: 'Não há corridas neste período.',
     total: 'Total',
     noGroup: 'Nenhum',

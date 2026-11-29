@@ -20,7 +20,15 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { CircleDollarSignIcon } from 'lucide-react';
+import { ChartColumnIcon, CircleDollarSignIcon } from 'lucide-react';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -753,11 +761,44 @@ function UsageView({
         {report.rows.length > 0 ? (
           <TrendChart report={report} groupBy={report.groupBy} />
         ) : null}
-        <UsageTable
-          report={report}
-          groupBy={report.groupBy}
-          groupLabel={groupLabel(report.groupBy)}
-        />
+        {report.rows.length === 0 && (otherUse.data?.rows.length ?? 0) === 0 ? (
+          <Empty className='border' data-testid='usage-empty'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <ChartColumnIcon />
+              </EmptyMedia>
+              <EmptyTitle>{t('usage.emptyState.title')}</EmptyTitle>
+              <EmptyDescription>{t('usage.emptyState.hint')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className='flex-row justify-center'>
+              <Button
+                variant='outline'
+                onClick={() => {
+                  const day = 24 * 3600 * 1000;
+                  const end = Date.parse(`${params.to}T00:00:00Z`);
+                  update({
+                    from: new Date(end - 89 * day).toISOString().slice(0, 10),
+                  });
+                }}
+              >
+                {t('usage.emptyState.wider')}
+              </Button>
+              <Button
+                variant='ghost'
+                nativeButton={false}
+                render={<Link to='../../chat' relative='path' />}
+              >
+                {t('usage.emptyState.chat')}
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <UsageTable
+            report={report}
+            groupBy={report.groupBy}
+            groupLabel={groupLabel(report.groupBy)}
+          />
+        )}
         {report.totals.pricedRuns < report.totals.runs ? (
           <p className='text-xs text-muted-foreground'>
             {t('usage.pricedNote', {

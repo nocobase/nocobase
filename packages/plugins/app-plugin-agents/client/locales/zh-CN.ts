@@ -568,6 +568,12 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载用量',
     groupBy: '汇总方式',
     groupByValue: '按 {{group}} 汇总',
+    emptyState: {
+      title: '这段时间没有运行',
+      hint: '成员和 Agent 对话、或机器上的 Agent 运行工作后，用量会出现在这里。可以换一个时间范围看看。',
+      wider: '查看近 90 天',
+      chat: '去对话',
+    },
     empty: '这段时间没有运行。',
     total: '合计',
     noGroup: '无',

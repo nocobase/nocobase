@@ -632,6 +632,12 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat penggunaan',
     groupBy: 'Kelompokkan menurut',
     groupByValue: 'Kelompokkan berdasarkan {{group}}',
+    emptyState: {
+      title: 'Tidak ada eksekusi pada periode ini',
+      hint: 'Penggunaan muncul di sini setelah anggota mengobrol dengan agen atau agen di mesin bekerja. Coba periode lain.',
+      wider: 'Tampilkan 90 hari terakhir',
+      chat: 'Buka obrolan',
+    },
     empty: 'Tidak ada proses berjalan pada periode ini.',
     total: 'Jumlah',
     noGroup: 'Tidak ada',
