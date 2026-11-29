@@ -1,7 +1,8 @@
 import { existsSync } from 'node:fs';
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
-import { parseSync, Visitor } from 'oxc-parser';
+import { parse } from '@babel/parser';
+import { traverseFast } from '@babel/types';
 import type { PluginUnregistrationPlan } from './plugin-registration.ts';
 import { resolveRegisteredPluginNames } from './skills-sync.ts';
 
@@ -68,49 +69,51 @@ function hasRuntimeReference(
   source: string,
   name: string,
 ): boolean {
-  const { program, errors } = parseSync(
-    file,
-    source,
-    /\.[cm]?js$/u.test(file) ? { lang: 'jsx' } : undefined,
-  );
-  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+  const typescript = /\.[cm]?tsx?$/u.test(file);
+  const jsx = !typescript || file.endsWith('.tsx');
+  const { program } = parse(source, {
+    sourceFilename: file,
+    sourceType: 'unambiguous',
+    createImportExpressions: true,
+    plugins: [
+      ...(typescript ? ['typescript' as const] : []),
+      ...(jsx ? ['jsx' as const] : []),
+    ],
+  });
   const matches = (specifier: unknown): boolean =>
     typeof specifier === 'string' &&
     (specifier === name || specifier.startsWith(name + '/'));
   let referenced = false;
-  new Visitor({
-    ImportDeclaration(node) {
-      if (node.importKind !== 'type' && matches(node.source.value))
-        referenced = true;
-    },
-    ExportNamedDeclaration(node) {
-      if (node.exportKind !== 'type' && matches(node.source?.value))
-        referenced = true;
-    },
-    ExportAllDeclaration(node) {
-      if (node.exportKind !== 'type' && matches(node.source.value))
-        referenced = true;
-    },
-    ImportExpression({ source }) {
-      if (source.type === 'Literal' && matches(source.value)) referenced = true;
-    },
-    TSImportEqualsDeclaration(node) {
-      if (
-        node.importKind !== 'type' &&
-        node.moduleReference.type === 'TSExternalModuleReference' &&
-        matches(node.moduleReference.expression.value)
-      )
-        referenced = true;
-    },
-    CallExpression({ callee, arguments: args }) {
-      if (
-        callee.type === 'Identifier' &&
-        callee.name === 'require' &&
-        args[0]?.type === 'Literal' &&
-        matches(args[0].value)
-      )
-        referenced = true;
-    },
-  }).visit(program);
+  traverseFast(program, (node) => {
+    if (referenced) return;
+    switch (node.type) {
+      case 'ImportDeclaration':
+        referenced = node.importKind !== 'type' && matches(node.source.value);
+        break;
+      case 'ExportNamedDeclaration':
+      case 'ExportAllDeclaration':
+        referenced = node.exportKind !== 'type' && matches(node.source?.value);
+        break;
+      case 'ImportExpression':
+        referenced =
+          node.source.type === 'StringLiteral' && matches(node.source.value);
+        break;
+      case 'TSImportEqualsDeclaration':
+        referenced =
+          node.importKind !== 'type' &&
+          node.moduleReference.type === 'TSExternalModuleReference' &&
+          matches(node.moduleReference.expression.value);
+        break;
+      case 'CallExpression': {
+        const { callee, arguments: args } = node;
+        referenced =
+          callee.type === 'Identifier' &&
+          callee.name === 'require' &&
+          args[0]?.type === 'StringLiteral' &&
+          matches(args[0].value);
+        break;
+      }
+    }
+  });
   return referenced;
 }

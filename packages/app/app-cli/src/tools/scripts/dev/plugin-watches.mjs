@@ -12,8 +12,13 @@ export const resolvePluginWatchIncludes = async (rootDir) => {
   // Installed applications have no local plugin sources to watch.
   if (![...workspacePackages.keys()].some((name) => text.includes(name)))
     return [];
-  const { parseSync, Visitor } = await import('oxc-parser');
-  const { program } = parseSync(file, text);
+  const { parse } = await import('@babel/parser');
+  const { traverseFast } = await import('@babel/types');
+  const { program } = parse(text, {
+    sourceFilename: file,
+    sourceType: 'module',
+    plugins: ['typescript'],
+  });
   const imports = new Map();
   for (const statement of program.body) {
     if (
@@ -28,23 +33,22 @@ export const resolvePluginWatchIncludes = async (rootDir) => {
     if (binding && match) imports.set(binding.local.name, match[1]);
   }
   const packages = new Set();
-  new Visitor({
-    CallExpression(node) {
-      const [array] = node.arguments;
-      if (
-        node.callee.type !== 'Identifier' ||
-        node.callee.name !== 'defineServerPlugins' ||
-        array?.type !== 'ArrayExpression'
-      )
-        return;
-      for (const element of array.elements) {
-        const identifier =
-          element?.type === 'CallExpression' ? element.callee : element;
-        if (identifier?.type === 'Identifier' && imports.has(identifier.name))
-          packages.add(imports.get(identifier.name));
-      }
-    },
-  }).visit(program);
+  traverseFast(program, (node) => {
+    if (node.type !== 'CallExpression') return;
+    const [array] = node.arguments;
+    if (
+      node.callee.type !== 'Identifier' ||
+      node.callee.name !== 'defineServerPlugins' ||
+      array?.type !== 'ArrayExpression'
+    )
+      return;
+    for (const element of array.elements) {
+      const identifier =
+        element?.type === 'CallExpression' ? element.callee : element;
+      if (identifier?.type === 'Identifier' && imports.has(identifier.name))
+        packages.add(imports.get(identifier.name));
+    }
+  });
   return [...packages].flatMap((packageName) => {
     const pluginDir = workspacePackages.get(packageName);
     if (!pluginDir) return [];

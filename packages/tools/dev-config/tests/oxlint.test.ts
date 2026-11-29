@@ -3,12 +3,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { ESLint, type Linter } from 'eslint';
 import type { DummyRuleMap } from 'oxlint';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApplicationConfig as createLegacyConfig } from '../eslint/index.ts';
-import { createApplicationConfig } from '../oxlint/index.ts';
+import { createApplicationConfig } from '../dist/oxlint/index.js';
 
 const require = createRequire(import.meta.url);
 const oxlintBin = path.join(
@@ -98,15 +97,6 @@ test('uses Node tests', () => assert.ok(true));
 `;
 
 beforeAll(() => {
-  // The source rule module is the same one that the package compiles to dist.
-  config.jsPlugins = [
-    {
-      name: 'nocobase',
-      specifier: fileURLToPath(
-        new URL('../oxlint/eslint-rules.ts', import.meta.url),
-      ),
-    },
-  ];
   write('.oxlintrc.json', JSON.stringify(config));
   write(
     'tsconfig.json',
@@ -165,7 +155,7 @@ export const unsafe = () => [
   write(
     'client/components/suppressed.jsx',
     `
-    /* eslint-disable @eslint-react/no-array-index-key -- Exercise the legacy JS plugin name. */
+    /* eslint-disable react/no-array-index-key -- Use the native React rule name. */
     ${indexedKeys}
   `,
   );
@@ -185,8 +175,8 @@ export const unsafe = () => [
   write('tests/checks/health.test.mjs', nodeTest + nodeGlobals);
   write('tests/server/node.spec.js', nodeTest);
   write(
-    'server/legacy.cjs',
-    'function run(a, a) { return a + 001; }\nmodule.exports = run;\n',
+    'server/optional.mjs',
+    'export const use = (value) => (value?.call)();\n',
   );
   for (const directory of [
     '.agents/skills',
@@ -203,31 +193,38 @@ export const unsafe = () => [
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 describe('Oxlint application preset', () => {
-  it('uses the legacy custom diagnostics in browser source and application commands', () => {
+  it('restricts runtime values to supported Vite literals in client source', () => {
+    const diagnostics = allDiagnostics.filter(
+      ({ filename }) => filename === 'client/env.jsx',
+    );
+    expect(
+      diagnostics.filter(({ code }) => code === 'nocobase(no-client-env)'),
+    ).toHaveLength(2);
+    expect(
+      diagnostics.filter(
+        ({ code }) => code === 'eslint(no-restricted-properties)',
+      ),
+    ).toHaveLength(8);
+  });
+
+  it('checks static and dynamic imports and command output only in CLI source', () => {
     const diagnostics = allDiagnostics.filter(({ filename }) =>
       [
-        'client/env.jsx',
         'cli/commands/sync.mjs',
         'server/sync.mjs',
         'tests/cli/sync.test.js',
       ].includes(filename),
     );
-    const legacy = new ESLint({
-      cwd: root,
-      overrideConfigFile: true,
-      overrideConfig: createLegacyConfig({ tsconfigRootDir: root }),
-    });
-    return legacy.lintFiles(['client/env.jsx', 'cli']).then((results) => {
-      const expected = results
-        .flatMap((file) => file.messages.map((message) => message.message))
-        .sort();
-      expect(expected).toHaveLength(16);
-      expect(
-        diagnostics
-          .map(({ message, help }) => [message, help].filter(Boolean).join(' '))
-          .sort(),
-      ).toEqual(expected);
-    });
+    expect(new Set(diagnostics.map(({ filename }) => filename))).toEqual(
+      new Set(['cli/commands/sync.mjs']),
+    );
+    for (const code of [
+      'eslint(no-restricted-imports)',
+      'eslint(no-restricted-properties)',
+      'nocobase(no-direct-command-output)',
+    ])
+      expect(diagnostics.filter((item) => item.code === code)).toHaveLength(2);
+    expect(diagnostics).toHaveLength(6);
   });
 
   it('enforces type-aware rules and accepts an existing TypeScript ESLint directive', () => {
@@ -264,7 +261,7 @@ describe('Oxlint application preset', () => {
     }
     expect(
       diagnostics
-        .filter(({ code }) => code === '@eslint-react(no-array-index-key)')
+        .filter(({ code }) => code === 'react(no-array-index-key)')
         .map(({ filename }) => filename)
         .sort(),
     ).toEqual(['client/components/rows.jsx', 'client/components/ui/rows.jsx']);
@@ -306,33 +303,36 @@ describe('Oxlint application preset', () => {
     ).toBe(false);
   });
 
-  it('rejects duplicate parameters and octal literals in CommonJS', () => {
+  it('rejects unsafe optional chains with the native rule', () => {
     expect(
-      allDiagnostics
-        .filter(({ filename }) => filename === 'server/legacy.cjs')
-        .map(({ code }) => code)
-        .sort(),
-    ).toEqual(
-      expect.arrayContaining(['nocobase(no-dupe-args)', 'nocobase(no-octal)']),
-    );
+      allDiagnostics.filter(
+        ({ filename }) => filename === 'server/optional.mjs',
+      ),
+    ).toEqual([
+      expect.objectContaining({ code: 'eslint(no-unsafe-optional-chaining)' }),
+    ]);
   });
 
   it('fails lint when only an existing React warning is reported', () => {
     const { status, diagnostics } = lint('client/components/rows.jsx');
     expect(status).toBe(1);
     expect(diagnostics).toEqual([
-      expect.objectContaining({ code: '@eslint-react(no-array-index-key)' }),
+      expect.objectContaining({ code: 'react(no-array-index-key)' }),
     ]);
   });
 });
 
-it('maps every active rule in the legacy application preset', async () => {
+it('retains legacy rules with a native equivalent and scopes both policy rules', async () => {
   const legacy = new ESLint({
     cwd: root,
     overrideConfigFile: true,
     overrideConfig: createLegacyConfig({ tsconfigRootDir: root }),
   });
+  expect(config.jsPlugins).toBeUndefined();
   const overrides = config.overrides ?? [];
+  expect(overrides.filter(({ jsPlugins }) => jsPlugins?.length)).toHaveLength(
+    2,
+  );
   const typescript = overrides.find(({ files }) =>
     files.includes('**/*.{ts,tsx,mts,cts}'),
   );
@@ -343,25 +343,12 @@ it('maps every active rule in the legacy application preset', async () => {
     ({ rules }) => rules?.['vitest/no-standalone-expect'],
   );
   const cli = overrides.find(
-    ({ rules }) => rules?.['nocobase/no-restricted-imports'],
+    ({ rules }) => rules?.['nocobase/no-direct-command-output'],
   );
   const browserApis = overrides.find(({ files }) =>
     files.includes('{client,shared,registry}/**/*.{js,jsx,ts,tsx}'),
   );
   const mapLegacyName = (rule: string) => {
-    if (
-      [
-        'no-restricted-syntax',
-        'no-restricted-imports',
-        'quotes',
-        'jsx-quotes',
-        'no-dupe-args',
-        'no-unsafe-optional-chaining',
-        'no-octal',
-      ].includes(rule)
-    ) {
-      return `nocobase/${rule}`;
-    }
     if (
       /^@typescript-eslint\/no-(array-constructor|unused-expressions|unused-vars)$/.test(
         rule,
@@ -396,8 +383,16 @@ it('maps every active rule in the legacy application preset', async () => {
       // Oxlint uses fixed compiler options and leaves gating disabled.
       if (
         severity === 0 ||
-        name === 'react-hooks/config' ||
-        name === 'react-hooks/gating'
+        name.startsWith('@eslint-react/') ||
+        [
+          'quotes',
+          'jsx-quotes',
+          'no-dupe-args',
+          'no-octal',
+          'no-restricted-syntax',
+          'react-hooks/config',
+          'react-hooks/gating',
+        ].includes(name)
       )
         continue;
       const configured = rules[mapLegacyName(name) as keyof DummyRuleMap];

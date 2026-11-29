@@ -315,7 +315,7 @@ describe('createApiKeySecurityFragment()', () => {
     });
     expect(
       (
-        fragment.components?.securitySchemes?.apiKeyAuth as {
+        fragment.components!.securitySchemes!.apiKeyAuth as {
           description: string;
         }
       ).description,

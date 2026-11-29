@@ -95,7 +95,7 @@ function useList<TItem>(load: () => Promise<readonly TItem[]>): {
       active = false;
     };
     // `load` is stable for a client; `attempt` reloads.
-    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attempt]);
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
   return { ...state, reload };

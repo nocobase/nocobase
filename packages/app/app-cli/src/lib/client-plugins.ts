@@ -10,14 +10,14 @@ import { existsSync, statSync } from 'node:fs';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import { parse as parseModule } from '@babel/parser';
 import {
-  parseSync,
-  Visitor,
+  traverseFast,
   type ArrayExpression,
-  type ArrayExpressionElement,
   type ImportDeclaration,
+  type Node,
   type Program,
-} from 'oxc-parser';
+} from '@babel/types';
 
 const PLUGIN_PACKAGE_PATTERN =
   /^@[a-z0-9][a-z0-9-]*\/app-(?:plugin|portal)-([a-z0-9][a-z0-9-]*)$/;
@@ -136,10 +136,22 @@ function parse(
   sourceText: string,
   definition: PluginSourceDefinition,
 ): Program {
-  const { program, errors } = parseSync(definition.fileLabel, sourceText);
-  if (errors.length)
-    throw new Error(`${definition.fileLabel}: ${errors[0].message}`);
-  return program;
+  try {
+    return parseModule(sourceText, {
+      sourceType: 'module',
+      plugins: ['typescript'],
+    }).program;
+  } catch (error) {
+    throw new Error(`${definition.fileLabel}: ${String(error)}`, {
+      cause: error,
+    });
+  }
+}
+
+function position(node: Node, edge: 'start' | 'end'): number {
+  const offset = node[edge];
+  if (offset == null) throw new Error('Missing plugin source offset.');
+  return offset;
 }
 
 function defaultBinding(statement: ImportDeclaration): string | undefined {
@@ -154,18 +166,17 @@ function findRegistrationArray(
   definition: PluginSourceDefinition,
 ): ArrayExpression {
   let found: ArrayExpression | undefined;
-  new Visitor({
-    CallExpression(node) {
-      if (
-        !found &&
-        node.callee.type === 'Identifier' &&
-        node.callee.name === definition.registerCallName &&
-        node.arguments.length === 1 &&
-        node.arguments[0].type === 'ArrayExpression'
-      )
-        found = node.arguments[0];
-    },
-  }).visit(sourceFile);
+  traverseFast(sourceFile, (node) => {
+    if (
+      !found &&
+      node.type === 'CallExpression' &&
+      node.callee.type === 'Identifier' &&
+      node.callee.name === definition.registerCallName &&
+      node.arguments.length === 1 &&
+      node.arguments[0].type === 'ArrayExpression'
+    )
+      found = node.arguments[0];
+  });
   if (!found)
     throw new Error(
       `${definition.fileLabel} must call ${definition.registerCallName}() with an array literal.`,
@@ -174,7 +185,7 @@ function findRegistrationArray(
 }
 
 function elementLocalName(
-  element: ArrayExpressionElement,
+  element: ArrayExpression['elements'][number],
   definition: PluginSourceDefinition,
 ): string | undefined {
   const candidate =
@@ -236,7 +247,7 @@ function insertionOffsetForImport(sourceFile: Program): number {
   const lastPackageImport = imports
     .filter((statement) => !statement.source.value.startsWith('.'))
     .at(-1);
-  if (lastPackageImport) return lastPackageImport.end;
+  if (lastPackageImport) return position(lastPackageImport, 'end');
   if (imports.length) return statementFullStart(sourceFile, imports[0]);
   return sourceFile.body[0]?.start ?? 0;
 }
@@ -246,7 +257,7 @@ function statementFullStart(
   statement: ImportDeclaration,
 ): number {
   const index = sourceFile.body.indexOf(statement);
-  return sourceFile.body[index - 1]?.end ?? sourceFile.hashbang?.end ?? 0;
+  return sourceFile.body[index - 1]?.end ?? sourceFile.interpreter?.end ?? 0;
 }
 
 /** Skip comments while locating the comma between two array slots. */
@@ -289,8 +300,11 @@ export function addPluginSourceEntry(
 
   // Append rather than sort: appending is predictable and preserves the contribution order arranged by the author.
   const last = array.elements[array.elements.length - 1];
-  const entryOffset =
-    last?.end ?? (array.elements.length ? array.end - 1 : array.start + 1);
+  const entryOffset = last
+    ? position(last, 'end')
+    : array.elements.length
+      ? position(array, 'end') - 1
+      : position(array, 'start') + 1;
   const expression =
     definition.entryKind === 'call' ? `${localName}()` : localName;
   const entryText = last ? `,\n  ${expression}` : `\n  ${expression},\n`;
@@ -329,20 +343,24 @@ export function removePluginSourceEntry(
     throw new Error(`Missing registration for ${target.localName}.`);
   let previousIndex = index - 1;
   while (previousIndex >= 0 && !array.elements[previousIndex]) previousIndex--;
-  const before = array.elements[previousIndex]?.end ?? array.start + 1;
-  // Oxc represents holes as null. Count their commas to recover the start of
+  const before =
+    array.elements[previousIndex]?.end ?? position(array, 'start') + 1;
+  // The parser represents holes as null. Count their commas to recover the start of
   // this slot without consuming any earlier elements or holes.
   let slotStart = before;
+  const elementStart = position(element, 'start');
+  const elementEnd = position(element, 'end');
+  const arrayEnd = position(array, 'end');
   for (let slot = Math.max(previousIndex, 0); slot < index; slot++) {
-    slotStart = commaEnd(sourceText, slotStart, element.start);
+    slotStart = commaEnd(sourceText, slotStart, elementStart);
   }
   let start = slotStart;
-  let end = element.end;
+  let end = elementEnd;
   if (index === 0 && array.elements.length === 1) {
-    end = array.end - 1;
+    end = arrayEnd - 1;
   } else if (index < array.elements.length - 1 || previousIndex !== index - 1) {
     // Keep the commas that belong to other slots, including holes.
-    end = commaEnd(sourceText, element.end, array.end);
+    end = commaEnd(sourceText, elementEnd, arrayEnd);
   } else {
     // The last entry follows a value. Take the separator before it and keep any trailing comma.
     start = before;
@@ -357,7 +375,7 @@ export function removePluginSourceEntry(
   let updated = sourceText.slice(0, start) + sourceText.slice(end);
   if (importStatement?.type === 'ImportDeclaration') {
     const importStart = statementFullStart(sourceFile, importStatement);
-    const importEnd = importStatement.end;
+    const importEnd = position(importStatement, 'end');
     const offset = start < importStart ? start - end : 0;
     updated =
       updated.slice(0, importStart + offset) +

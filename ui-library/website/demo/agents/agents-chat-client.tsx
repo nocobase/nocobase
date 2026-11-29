@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components, @eslint-react/no-unnecessary-use-prefix -- a stand-in for a
+/* eslint-disable react-refresh/only-export-components -- a stand-in for a
    module of components and hooks, under the names of the real ones whether or not the stand-in calls a hook */
 import type * as Chat from '@nocobase/app-plugin-agents/client/chat';
 import type * as Models from '@nocobase/app-plugin-agents/shared/models';

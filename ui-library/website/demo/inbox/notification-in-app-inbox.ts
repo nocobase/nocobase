@@ -94,7 +94,7 @@ export function useInboxUnreadByCategory(): UseQueryResult<
 }
 
 // The preview has no realtime connection to wait for.
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
+
 export const useInboxReadiness: typeof Inbox.useInboxReadiness = () => true;
 
 export function useInboxActions(): Inbox.InboxActions {
@@ -151,5 +151,5 @@ export function useInboxActions(): Inbox.InboxActions {
 }
 
 // Nothing arrives in the preview.
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
+
 export const useInboxRefresh: typeof Inbox.useInboxRefresh = () => undefined;

@@ -240,6 +240,7 @@
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
     "@hono/node-server": "catalog:",
     "@nocobase/app-websocket": "workspace:^",
     "@nocobase/backup": "workspace:^",
@@ -257,10 +258,10 @@
     "hono": "catalog:",
     "hono-openapi": "catalog:",
     "openapi-types": "^12.1.3",
-    "oxc-parser": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@babel/types": "catalog:",
     "@nocobase/db-mysql": "workspace:*",
     "@nocobase/db-mssql": "workspace:*",
     "@nocobase/db-oracle": "workspace:*",

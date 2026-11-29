@@ -175,7 +175,7 @@ These are optional peers: a deployment does not need them, and every template de
 | `tsc-alias`            | `build`, which rewrites server path aliases                       |
 | `@nocobase/dev-config` | `build`, for the database manifests                               |
 
-`oxc-parser` is an app-cli dependency used to read composition roots when watching sources or managing plugins. `pnpm` and `npm` come from the environment.
+`@babel/parser` is an app-cli dependency used to read composition roots when watching sources or managing plugins. `pnpm` and `npm` come from the environment.
 
 When a script starts spawning something new, add it here and declare it. Nothing else catches the omission: it resolves in this repository and in any application generated from a template, because both already install it, and is missing only in an application that does not.
 

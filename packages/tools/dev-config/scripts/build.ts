@@ -13,6 +13,7 @@
 import { spawnSync } from 'node:child_process';
 import { rename, rm } from 'node:fs/promises';
 import path from 'node:path';
+import { bundleEslint } from './bundle-eslint.ts';
 
 const packageRoot: string = path.resolve(import.meta.dirname, '..');
 const distDirectory: string = path.join(packageRoot, 'dist');
@@ -34,6 +35,8 @@ if (result.status !== 0) {
   await rm(stagingDirectory, { force: true, recursive: true });
   process.exit(result.status ?? 1);
 }
+
+await bundleEslint(packageRoot, stagingDirectory);
 
 await rm(distDirectory, { force: true, recursive: true });
 await rename(stagingDirectory, distDirectory);

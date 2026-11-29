@@ -1,7 +1,4 @@
-import { readFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { resolve } from 'import-meta-resolve';
 import type { DummyRuleMap, OxlintConfig, OxlintOverride } from 'oxlint';
 
 import {
@@ -10,11 +7,10 @@ import {
   applicationNodeFiles,
   browserApiFiles,
   browserApiRestrictions,
-  clientEnvRestrictions,
   commandFiles,
   commandImportRestrictions,
+  commandConsoleRestrictions,
   commandPropertyRestrictions,
-  commandSyntaxRestrictions,
   defaultIgnores,
   nonBrowserApiFiles,
   reactFiles,
@@ -34,29 +30,10 @@ import {
 
 const allFiles: string[] = ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'];
 const nodeTestFiles: string[] = ['**/tests/build/**/*.test.mjs'];
-const reactPlugin = fileURLToPath(
-  resolve('@eslint-react/eslint-plugin', import.meta.url),
-);
-
-function hasLegacyCompiler(): boolean {
-  let manifest: string;
-  try {
-    manifest = createRequire(reactPlugin).resolve('typescript/package.json');
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'MODULE_NOT_FOUND')
-      return false;
-    throw error;
-  }
-  const { version } = JSON.parse(readFileSync(manifest, 'utf8')) as {
-    version: string;
-  };
-  return /^[1-6]\./u.test(version);
-}
-
-// The legacy JSX plugin eagerly loads ts-api-utils, even for syntax rules.
-const reactRecommended = hasLegacyCompiler()
-  ? (await import('@eslint-react/eslint-plugin')).default.configs.recommended
-  : undefined;
+const policyPlugin = {
+  name: 'nocobase',
+  specifier: fileURLToPath(new URL('./policy-rules.js', import.meta.url)),
+};
 
 export interface SharedConfigOptions {
   ignores?: string[];
@@ -74,19 +51,11 @@ export const react: OxlintOverride[] = [
   {
     files: reactFiles,
     env: { browser: true },
-    ...(reactRecommended && {
-      jsPlugins: [{ name: '@eslint-react', specifier: reactPlugin }],
-    }),
+    jsPlugins: [policyPlugin],
     rules: {
       ...reactRules,
-      ...(reactRecommended
-        ? {
-            ...reactRecommended.rules,
-            '@eslint-react/no-context-provider': 'off',
-            '@eslint-react/no-use-context': 'off',
-          }
-        : nativeReactCompatibilityRules),
-      'nocobase/no-restricted-syntax': ['error', ...clientEnvRestrictions],
+      ...nativeReactCompatibilityRules,
+      'nocobase/no-client-env': 'error',
     },
   },
 ];
@@ -117,13 +86,6 @@ const createConfig = (
   categories: { correctness: 'off' },
   env: { es2024: true },
   options: { typeAware: true, reportUnusedDisableDirectives: 'warn' },
-  settings: reactRecommended?.settings,
-  jsPlugins: [
-    {
-      name: 'nocobase',
-      specifier: fileURLToPath(new URL('./eslint-rules.js', import.meta.url)),
-    },
-  ],
   ignorePatterns: [
     '**/node_modules/**',
     ...defaultIgnores,
@@ -134,18 +96,7 @@ const createConfig = (
     '**/vendor/**',
     ...(options.ignores ?? []),
   ],
-  rules: {
-    ...baseRules,
-    'nocobase/quotes': [
-      'error',
-      'single',
-      { avoidEscape: true, allowTemplateLiterals: true },
-    ],
-    'nocobase/jsx-quotes': ['error', 'prefer-single'],
-    'nocobase/no-dupe-args': 'error',
-    'nocobase/no-octal': 'error',
-    'nocobase/no-unsafe-optional-chaining': 'error',
-  },
+  rules: baseRules,
   overrides: [
     {
       files: typescriptFiles,
@@ -167,15 +118,15 @@ const createConfig = (
     {
       files: commandFiles,
       excludeFiles: testFiles,
+      jsPlugins: [policyPlugin],
       rules: {
-        'no-restricted-properties': ['error', ...commandPropertyRestrictions],
-        // Native no-restricted-imports also reports dynamic imports. Use the
-        // original static rule so each dynamic import is reported once by its selector.
-        'nocobase/no-restricted-imports': ['error', commandImportRestrictions],
-        'nocobase/no-restricted-syntax': [
+        'no-restricted-properties': [
           'error',
-          ...commandSyntaxRestrictions,
+          ...commandPropertyRestrictions,
+          ...commandConsoleRestrictions,
         ],
+        'no-restricted-imports': ['error', commandImportRestrictions],
+        'nocobase/no-direct-command-output': 'error',
       },
     },
     { files: allFiles, rules: options.rules },
@@ -208,20 +159,10 @@ export const createShadcnRegistryConfig = (
     rules: {
       'react/only-export-components': 'off',
       'react/set-state-in-effect': 'off',
-      ...(reactRecommended
-        ? {
-            '@eslint-react/set-state-in-effect': 'off',
-            '@eslint-react/no-nested-component-definitions': 'off',
-            '@eslint-react/no-array-index-key': 'off',
-            '@eslint-react/dom-no-dangerously-set-innerhtml': 'off',
-            '@eslint-react/use-state': 'off',
-          }
-        : {
-            'react/no-unstable-nested-components': 'off',
-            'react/no-array-index-key': 'off',
-            'react/no-danger': 'off',
-            'react/hook-use-state': 'off',
-          }),
+      'react/no-unstable-nested-components': 'off',
+      'react/no-array-index-key': 'off',
+      'react/no-danger': 'off',
+      'react/hook-use-state': 'off',
     },
   },
   {

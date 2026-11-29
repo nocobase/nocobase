@@ -95,6 +95,7 @@ function ActionForm({
   const { t } = useTranslation();
   // Kept from when the form opened: a page that rebuilds its actions on
   // every render would otherwise load the form's data again each time.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [form] = useState(action.form);
   const [values, setValues] = useState<ApprovalActionValues>(
     form?.initialValues ?? {},

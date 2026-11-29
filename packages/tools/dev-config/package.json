@@ -89,25 +89,25 @@
     "pack:check": "node ./scripts/pack-check.ts"
   },
   "dependencies": {
-    "@eslint-react/eslint-plugin": "catalog:",
     "@eslint/js": "catalog:",
-    "@vitest/eslint-plugin": "catalog:",
-    "eslint-config-prettier": "catalog:",
-    "eslint-plugin-react-hooks": "catalog:",
-    "eslint-plugin-react-refresh": "catalog:",
-    "globals": "catalog:",
     "import-meta-resolve": "^4.2.0",
-    "oxc-parser": "catalog:",
-    "typescript-eslint": "catalog:"
+    "oxc-parser": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@eslint-react/eslint-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/eslint-plugin": "catalog:",
+    "esbuild": "catalog:",
     "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "eslint-plugin-react-refresh": "catalog:",
+    "globals": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
@@ -115,6 +115,7 @@
     "react": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",
+    "typescript-eslint": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
@@ -144,6 +145,9 @@
       "optional": true
     },
     "@vitejs/plugin-react": {
+      "optional": true
+    },
+    "eslint": {
       "optional": true
     },
     "jsdom": {

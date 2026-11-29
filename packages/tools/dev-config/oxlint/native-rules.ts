@@ -2,12 +2,10 @@ import js from '@eslint/js';
 import type { DummyRuleMap } from 'oxlint';
 import { additionalTestBlockFunctions } from '../lint/policy.js';
 
-// Keep ESLint rule behavior where the native equivalent differs, along with
-// the legacy preset’s Prettier exceptions.
+// Syntax checks covered by strict mode or the compiler, and Prettier exceptions.
 const compatibilityRules = new Set([
   'no-dupe-args',
   'no-octal',
-  'no-unsafe-optional-chaining',
   // Prettier controls wrapping, including multiline computed property access.
   'no-unexpected-multiline',
 ]);
@@ -125,7 +123,7 @@ export const reactRules: DummyRuleMap = {
   ],
 };
 
-// These native JSX checks also run when the legacy plugin has no JS Compiler API.
+// Native JSX checks shared by all supported TypeScript versions.
 export const nativeReactCompatibilityRules: DummyRuleMap = {
   'react/hook-use-state': 'warn',
   'react/iframe-missing-sandbox': 'error',
@@ -144,7 +142,7 @@ export const nativeReactCompatibilityRules: DummyRuleMap = {
   'react/no-namespace': 'error',
   'react/no-render-return-value': 'error',
   'react/no-unsafe': 'error',
-  'react/no-unstable-nested-components': 'error',
+  'react/no-unstable-nested-components': ['error', { allowAsProps: true }],
   'react/no-will-update-set-state': 'error',
   'react/void-dom-elements-no-children': 'error',
 };

@@ -210,7 +210,7 @@ test('warm authorization does not issue database statements or inspect the schem
     knex.off('query', listener);
   }
   const described = await describeCollection(connection, 'documents');
-  (described?.fields as string[]).push('injected');
+  (described!.fields as string[]).push('injected');
   expect(
     (await describeCollection(connection, 'documents'))?.fields,
   ).not.toContain('injected');

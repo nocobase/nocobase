@@ -1287,6 +1287,7 @@ describe('unsaved values of a FeedbackForm, compared with the saved ones', () =>
   function ValuesEdit() {
     const navigate = useNavigate();
     const { search } = useLocation();
+    // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
     const [restored] = useState(() => {
       const draft = sessionStorage.getItem(draftKey);
       return draft ? (JSON.parse(draft) as typeof saved) : undefined;

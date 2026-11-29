@@ -83,6 +83,7 @@ export function usePageLeave(
   const { t } = useTranslation(USERS_NAMESPACE);
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [controller] = useState(() => new LeaveController(setOpen));
   useNavigationGuard(controller.guard);
   useLayoutEffect(() => {

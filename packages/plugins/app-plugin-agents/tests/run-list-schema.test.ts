@@ -5,7 +5,7 @@ import { RUN_STATUSES } from '@nocobase/agent-protocol';
 
 it('documents every allowed run status while accepting a single status or a combined filter', () => {
   const schema = z.toJSONSchema(RunListQuery, { io: 'input' });
-  const description = (schema.properties?.status as { description: string })
+  const description = (schema.properties!.status as { description: string })
     .description;
   for (const status of RUN_STATUSES) expect(description).toContain(status);
   expect(

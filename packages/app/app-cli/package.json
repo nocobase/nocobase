@@ -87,6 +87,8 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
+    "@babel/types": "catalog:",
     "@clack/prompts": "catalog:",
     "@nocobase/backup": "workspace:^",
     "@nocobase/cli-envelope": "workspace:^",
@@ -95,7 +97,6 @@
     "@oclif/core": "catalog:",
     "cross-spawn": "catalog:",
     "execa": "^10.0.1",
-    "oxc-parser": "catalog:",
     "yaml": "catalog:"
   },
   "peerDependencies": {

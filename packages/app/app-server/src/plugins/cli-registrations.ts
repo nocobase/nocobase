@@ -8,7 +8,7 @@
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import type { ArrayExpression, Expression, Program } from 'oxc-parser';
+import type { ArrayExpression, Expression, Program } from '@babel/types';
 
 /** The registration list `pnpm build` writes beside the compiled CLI, relative to the deployment's root. */
 export const CLI_PLUGIN_REGISTRATIONS_FILE = 'cli/plugins.json';
@@ -30,8 +30,12 @@ export async function listCliPluginRegistrations(
   sourceText: string,
   _options?: { readonly appRoot: string },
 ): Promise<string[]> {
-  const { parseSync } = await import('oxc-parser');
-  const { program } = parseSync('plugins.ts', sourceText);
+  const { parse } = await import('@babel/parser');
+  const { program } = parse(sourceText, {
+    sourceType: 'module',
+    createParenthesizedExpressions: true,
+    plugins: ['typescript'],
+  });
   const imports = new Map<string, string>();
   for (const statement of program.body) {
     if (statement.type !== 'ImportDeclaration') continue;
@@ -110,17 +114,20 @@ function defaultExport(program: Program): Expression | undefined {
       if (
         declaration.type !== 'FunctionDeclaration' &&
         declaration.type !== 'ClassDeclaration' &&
-        declaration.type !== 'TSInterfaceDeclaration'
+        declaration.type !== 'TSDeclareFunction'
       )
         return declaration;
     }
     if (statement.type === 'ExportNamedDeclaration' && !statement.source) {
-      const specifier = statement.specifiers.find(
-        ({ exported }) =>
+      const specifier = statement.specifiers.find((item) => {
+        if (item.type !== 'ExportSpecifier') return false;
+        const { exported } = item;
+        return (
           (exported.type === 'Identifier' ? exported.name : exported.value) ===
-          'default',
-      );
-      if (specifier?.local.type === 'Identifier') return specifier.local;
+          'default'
+        );
+      });
+      if (specifier?.type === 'ExportSpecifier') return specifier.local;
     }
   }
   return undefined;

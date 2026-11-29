@@ -122,6 +122,7 @@ export function PersonalSettingsBackground({
   readonly children: ReactNode;
 }): ReactElement {
   const location = useContext(UNSAFE_LocationContext);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [guards] = useState(() => new Set<NavigationGuard>());
   const current = location.location;
   const params = new URLSearchParams(current.search);

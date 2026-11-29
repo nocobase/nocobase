@@ -94,7 +94,7 @@ try {
   const runtimeEntries: string[] = [
     'eslint/index.js',
     'oxlint/index.js',
-    'oxlint/eslint-rules.js',
+    'oxlint/policy-rules.js',
     'prettier/index.js',
     'vitest/node.js',
     'vitest/react.js',
