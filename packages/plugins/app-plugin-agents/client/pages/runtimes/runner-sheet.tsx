@@ -179,6 +179,9 @@ function RunnerDetail({
             <TabsTrigger value='overview'>
               {t('runtimes.quota.overview')}
             </TabsTrigger>
+            <TabsTrigger value='tools'>
+              {t('runtimes.detail.tools')}
+            </TabsTrigger>
             <TabsTrigger value='workspaces'>
               {t('runtimes.quota.workspaces')}{' '}
               <span aria-hidden className='text-xs text-muted-foreground'>
@@ -193,10 +196,10 @@ function RunnerDetail({
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent
-          keepMounted
-          value='overview'
-          className='min-h-0 space-y-4 overflow-y-auto p-4'
+        {/* Overview and Coding tools are two views of one settings form, so Save takes both. */}
+        <div
+          hidden={tab !== 'overview' && tab !== 'tools'}
+          className='min-h-0 flex-1 space-y-4 overflow-y-auto p-4'
         >
           {runner.status === 'upgrade_required' ? (
             <RunnerUpgradeRequired runner={runner} />
@@ -220,9 +223,10 @@ function RunnerDetail({
             runner={runner}
             editable={editable}
             now={now}
+            view={tab === 'tools' ? 'tools' : 'overview'}
             onSave={(patch) => update.mutate(patch)}
           />
-        </TabsContent>
+        </div>
         <TabsContent value='workspaces' className='min-h-0 overflow-y-auto p-4'>
           <RunnerWorkspaces runner={runner} />
         </TabsContent>
@@ -231,7 +235,7 @@ function RunnerDetail({
         </TabsContent>
         {(editable || runner.canManageTools) &&
         runner.status !== 'revoked' &&
-        tab === 'overview' ? (
+        (tab === 'overview' || tab === 'tools') ? (
           <div
             data-fixed-sheet-footer
             className='flex shrink-0 justify-end gap-2 border-t bg-background p-4'

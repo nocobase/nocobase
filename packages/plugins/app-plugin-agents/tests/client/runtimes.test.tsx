@@ -113,6 +113,13 @@ describe('runtimes page', () => {
     return sheet;
   };
 
+  /** The sheet's Coding tools tab: the tools part of its settings form. */
+  const openTools = async (sheet: HTMLElement): Promise<void> => {
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: 'runtimes.detail.tools' }),
+    );
+  };
+
   const openWorkspaces = async (sheet: HTMLElement): Promise<void> => {
     await userEvent.click(
       within(sheet).getByRole('tab', { name: 'runtimes.quota.workspaces' }),
@@ -144,6 +151,7 @@ describe('runtimes page', () => {
     });
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const opencode = within(sheet).getByTestId('runner-tool-opencode');
     expect(
       within(sheet).queryByText(
@@ -565,6 +573,7 @@ describe('runtimes page', () => {
     };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const row = within(sheet).getByTestId('runner-tool-claude');
     const cells = row.querySelectorAll('td').length;
     expect(cells).toBe(6);
@@ -645,6 +654,7 @@ describe('runtimes page', () => {
     };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     expect(
       within(sheet).getByText('runtimes.quota.automatic'),
     ).toBeInTheDocument();
@@ -942,6 +952,7 @@ describe('runtimes page', () => {
         within(row).queryByRole('button', { name: 'runtimes.quota.clear' }),
       ).toBeNull();
       const sheet = await openSheet();
+      await openTools(sheet);
       expect(
         within(within(sheet).getByTestId('runner-tool-claude')).getByRole(
           'button',
@@ -1389,6 +1400,7 @@ describe('runtimes page', () => {
     within(row).getByText(/^runtimes\.activity\.online\(active=1,slots=2,/u);
     expect(within(row).queryByTestId(/^tool-concurrency-/u)).toBeNull();
     const sheet = await openSheet();
+    await openTools(sheet);
     expect(
       within(sheet).getByLabelText(
         'runtimes.toolSlots.inputLabel(tool=tools.claude)',
@@ -1406,6 +1418,7 @@ describe('runtimes page', () => {
     runners[0] = { ...runners[0]!, toolSlots: { codex: 1 } };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     // One table: each tool's switch, sign-in, limit and runs, in one row.
     const claudeRow = within(sheet).getByTestId('runner-tool-claude');
     within(claudeRow).getByRole('switch');
@@ -1631,6 +1644,7 @@ describe('runtimes page', () => {
     runners[0] = { ...runners[0]!, enabledTools: ['codex', 'pi'] };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const claude = within(sheet).getByTestId('runner-tool-claude');
     expect(claude).toHaveAttribute('data-enabled', 'false');
     expect(within(claude).getByText('runtimes.tool.off')).toBeInTheDocument();
@@ -1661,6 +1675,7 @@ describe('runtimes page', () => {
   it('turns one tool off out of every tool', async () => {
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const codex = within(sheet).getByTestId('runner-tool-codex');
     expect(codex).toHaveAttribute('data-enabled', 'true');
     fireEvent.click(within(codex).getByRole('switch'));
@@ -1688,6 +1703,7 @@ describe('runtimes page', () => {
       within(row).queryByRole('button', { name: /actionsFor/u }),
     ).toBeNull();
     const sheet = await openSheet();
+    await openTools(sheet);
     within(sheet).getByText('runtimes.detail.readOnly');
     expect(within(sheet).getByLabelText('runtimes.edit.name')).toBeDisabled();
     expect(

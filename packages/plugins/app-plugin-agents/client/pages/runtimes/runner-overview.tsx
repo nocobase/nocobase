@@ -50,11 +50,14 @@ export function RunnerOverview({
   editable,
   onSave,
   now,
+  view = 'overview',
 }: {
   readonly runner: RunnerSummary;
   readonly editable: boolean;
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
+  /** Which tab shows: the general settings and policy, or the coding tools. One form keeps both, so Save takes both. */
+  readonly view?: 'overview' | 'tools';
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -64,8 +67,10 @@ export function RunnerOverview({
         editable={editable}
         onSave={onSave}
         now={now}
+        view={view}
       />
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-policy'
         title={t('runtimes.policy.title')}
@@ -74,6 +79,7 @@ export function RunnerOverview({
         <PolicyView runner={runner} />
       </AgSection>
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-variables'
         title={t('runtimes.variables.title')}
@@ -96,11 +102,13 @@ function SettingsForm({
   editable,
   onSave,
   now,
+  view,
 }: {
   readonly runner: RunnerSummary;
   readonly editable: boolean;
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
+  readonly view: 'overview' | 'tools';
 }): ReactElement {
   const { t } = useTranslation();
   const [name, setName] = useState(runner.name);
@@ -171,6 +179,7 @@ function SettingsForm({
       className='space-y-6'
     >
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-general'
         title={t('runtimes.detail.general')}
@@ -287,6 +296,7 @@ function SettingsForm({
         </FieldGroup>
       </AgSection>
       <AgSection
+        hidden={view !== 'tools'}
         className='max-w-none'
         id='ag-runner-tools'
         title={t('runtimes.detail.tools')}
