@@ -6,8 +6,6 @@ import ts from 'typescript';
 import { runnerImport, type ConfigEnv, type PluginOption } from 'vite';
 import { fileURLToPath } from 'node:url';
 
-export type { Plugin as AppVitePlugin } from 'vite';
-
 export interface AppVitePluginRegistration {
   readonly packageName: string;
   /**

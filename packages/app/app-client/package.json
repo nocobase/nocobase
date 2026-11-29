@@ -23,14 +23,6 @@
     "./runtime": {
       "types": "./src/runtime/index.ts",
       "import": "./src/runtime/index.ts"
-    },
-    "./vite/runtime-modules": {
-      "types": "./vite/runtime-modules.d.mts",
-      "import": "./vite/runtime-modules.mjs"
-    },
-    "./runtime-modules": {
-      "types": "./src/runtime-modules.ts",
-      "import": "./src/runtime-modules.ts"
     }
   },
   "publishConfig": {
@@ -50,21 +42,12 @@
       "./runtime": {
         "types": "./dist/runtime/index.d.ts",
         "import": "./dist/runtime/index.js"
-      },
-      "./vite/runtime-modules": {
-        "types": "./vite/runtime-modules.d.mts",
-        "import": "./vite/runtime-modules.mjs"
-      },
-      "./runtime-modules": {
-        "types": "./dist/runtime-modules.d.ts",
-        "import": "./dist/runtime-modules.js"
       }
     },
     "access": "public"
   },
   "files": [
-    "dist",
-    "vite"
+    "dist"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",
@@ -86,14 +69,11 @@
     "react-dom": "^19.0.0",
     "react-i18next": "^17.0.0",
     "react-router": "^7.0.0",
-    "@noble/hashes": "2.3.0",
-    "@nocobase/dev-config": "workspace:^"
+    "@noble/hashes": "2.3.0"
   },
   "dependencies": {
     "@nocobase/api-client": "workspace:^",
-    "@nocobase/realtime": "workspace:^",
-    "postcss": "catalog:",
-    "typescript": "catalog:"
+    "@nocobase/realtime": "workspace:^"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
@@ -110,11 +90,7 @@
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:",
+    "typescript": "catalog:",
     "vitest": "catalog:"
-  },
-  "peerDependenciesMeta": {
-    "@nocobase/dev-config": {
-      "optional": true
-    }
   }
 }

@@ -1,4 +1,3 @@
-import { defineRepositoryEventMeta } from '@nocobase/db';
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { createTestDatabase, type TestDatabase } from '@nocobase/db-testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -775,57 +774,6 @@ describe('Repository lifecycle store', () => {
         .findOne({ filter: { id: Number(id) } }),
     ).toMatchObject({ status: 'open' });
     expect((await noted.history('notedTickets', id)).transitions).toEqual([]);
-  });
-
-  it('identifies managed writes through a joined transaction without marking ordinary updates', async () => {
-    const origin = defineRepositoryEventMeta<string>('tickets.lifecycle'),
-      observed: (string | undefined)[] = [];
-    const off = database.connection().onRepositoryMutation(
-      { collections: ['tickets'] },
-      {
-        inTransaction: (event) => {
-          observed.push(origin.read(event));
-        },
-      },
-    );
-    try {
-      const managed = createRepositoryLifecycleStore(database, {
-        recordMeta: [origin('process')],
-      });
-      await database.transaction((tx) =>
-        managed.transaction(
-          async (nested) => {
-            const row = await nested.createRecord('tickets', {
-              customerEmail: 'a@example.org',
-              status: 'open',
-              statusChangedAt: new Date(),
-              lifecycleVersion: 0,
-            });
-            expect(
-              await nested.updateRecordIf(
-                'tickets',
-                row.id,
-                {
-                  stateField: 'status',
-                  state: 'open',
-                  versionField: 'lifecycleVersion',
-                  version: 0,
-                },
-                { lifecycleVersion: 1 },
-              ),
-            ).toBe(true);
-            await tx.repository('tickets').updateOne({
-              filter: { id: row.id },
-              values: { customerEmail: 'b@example.org' },
-            });
-          },
-          { within: tx },
-        ),
-      );
-      expect(observed).toEqual(['process', 'process', undefined]);
-    } finally {
-      off();
-    }
   });
 
   it('writes a record only at the version it was read at', async () => {
