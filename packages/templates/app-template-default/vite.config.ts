@@ -1,3 +1,4 @@
+import { runtimeModulesPlugin } from '@nocobase/app-client/vite/runtime-modules';
 import { createAppViteConfig } from '@nocobase/dev-config/vite/app';
 import { loadAppVitePlugins } from '@nocobase/dev-config/vite/plugins';
 import path from 'path';
@@ -31,6 +32,7 @@ export default createAppViteConfig(async (environment) => {
     root: __dirname,
     ...(command === 'build' ? { base: env.CDN_BASE_URL?.trim() || './' } : {}),
     plugins: [
+      runtimeModulesPlugin(),
       ...(await loadAppVitePlugins({ appRoot: __dirname, environment })),
       ...(devClientConfig ? [devClientConfig] : []),
     ],

@@ -215,3 +215,25 @@ test('keeps the loader version when retargeting a scoped parser binding to musl'
   );
   assert.deepEqual(JSON.parse(manifest), { name: binding, version });
 });
+
+test('keeps the Linux esbuild executable when targeting Alpine', async (t) => {
+  const fixture = await platformSetFixture(t, []);
+  const dir = path.join(fixture.modules, '@esbuild/linux-x64');
+  await mkdir(path.join(dir, 'bin'), { recursive: true });
+  await writeFile(
+    path.join(dir, 'package.json'),
+    JSON.stringify({
+      name: '@esbuild/linux-x64',
+      version: '0.28.2',
+      os: ['linux'],
+      cpu: ['x64'],
+    }),
+  );
+  await writeFile(path.join(dir, 'bin/esbuild'), 'ELF');
+  const result = fixture.run('linux-x64-musl');
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.match(
+    result.stdout,
+    /@esbuild\/linux-x64: already the linux-x64-musl build/u,
+  );
+});
