@@ -84,6 +84,7 @@ export function DemoModeNotice({ children }: PropsWithChildren): ReactElement {
   const toaster = useToaster();
   const { t } = useTranslation(DEMO_MODE_NAMESPACE);
   const app = useClientApplication();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [enabled] = useState(
     () =>
       app.config.public.has('demoMode.enabled') &&

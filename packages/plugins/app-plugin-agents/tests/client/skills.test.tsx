@@ -503,7 +503,7 @@ describe('skill pages', () => {
         value={{
           Settings: ShownSettings,
           // A stand-in for the application's hook, which translates its note.
-          // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
+
           useReadOnlyNote: (shown) =>
             shown.id === 's1' ? 'Built in: read only.' : undefined,
         }}

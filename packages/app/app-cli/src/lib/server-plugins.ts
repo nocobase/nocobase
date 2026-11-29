@@ -10,7 +10,6 @@ import path from 'node:path';
 import {
   createPluginSourceEditor,
   formatPluginsFile,
-  localNameFor,
   type PluginSourceEditor,
   type PluginSourceDefinition,
 } from './client-plugins.ts';
@@ -39,13 +38,6 @@ export interface ServerPluginsFile {
   readonly exists: boolean;
   readonly filePath: string;
   readonly sourceText: string;
-}
-
-export interface ManualServerPluginEdit {
-  readonly entry: string;
-  readonly filePath: string;
-  readonly importStatement: string;
-  readonly localName: string;
 }
 
 export function serverPluginsPath(appRoot: string): string {
@@ -80,23 +72,8 @@ export async function writeServerPlugins(
   return filePath;
 }
 
-export function describeServerPluginEdit(
-  appRoot: string,
-  packageName: string,
-): ManualServerPluginEdit {
-  const localName = localNameFor(packageName);
-  return {
-    entry: `${localName},`,
-    filePath: serverPluginsPath(appRoot),
-    importStatement: `import ${localName} from '${serverPluginEntrySpecifier(packageName)}';`,
-    localName,
-  };
-}
-
-export async function createServerPluginsEditor(
-  appRoot: string,
-): Promise<PluginSourceEditor> {
-  return createPluginSourceEditor(appRoot, SERVER_SOURCE_DEFINITION);
+export function createServerPluginsEditor(): PluginSourceEditor {
+  return createPluginSourceEditor(SERVER_SOURCE_DEFINITION);
 }
 
 export async function formatServerPlugins(

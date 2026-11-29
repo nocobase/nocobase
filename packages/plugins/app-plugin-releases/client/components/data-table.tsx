@@ -25,7 +25,6 @@ import { cn } from 'cn';
 
 declare module '@tanstack/react-table' {
   // A column may give its header and cells a class, such as a fixed width or a truncating cell.
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   interface ColumnMeta<TData, TValue> {
     readonly className?: string;
   }

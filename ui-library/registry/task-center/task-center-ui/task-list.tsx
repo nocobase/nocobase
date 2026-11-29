@@ -46,6 +46,7 @@ export function TaskList({
   tasks,
 }: TaskListProps): ReactElement {
   const { t } = useTranslation();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [mounted] = useState(() => new Date());
   const reference = now ?? mounted;
   const names: Record<DayGroup, string> = {

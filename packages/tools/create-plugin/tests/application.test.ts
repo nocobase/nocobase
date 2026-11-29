@@ -46,7 +46,8 @@ const versions = {
   tailwindcss: '4.0.0',
   'tw-animate-css': '1.0.0',
   hono: '4.0.0',
-  eslint: '10.0.0',
+  oxlint: '1.95.0',
+  'oxlint-tsgolint': '7.0.2009',
   prettier: '3.0.0',
   typescript: '6.0.0',
   vitest: '4.0.0',
@@ -72,6 +73,9 @@ async function app(
     await json(path.join(root, 'node_modules', name, 'package.json'), {
       name,
       version,
+      ...(name === '@nocobase/dev-config' && {
+        exports: { './oxlint': './dist/oxlint/index.js' },
+      }),
     });
   return root;
 }
@@ -242,6 +246,8 @@ describe('creating plugins in an application', () => {
       devDependencies: {
         '@nocobase/app-testing': versions['@nocobase/app-testing'],
         typescript: versions.typescript,
+        oxlint: versions.oxlint,
+        'oxlint-tsgolint': versions['oxlint-tsgolint'],
       },
     });
     expect(JSON.stringify(plugin)).not.toMatch(/workspace:|catalog:/u);
@@ -366,6 +372,43 @@ describe('creating plugins in an application', () => {
     await expect(
       createPlugin({ directory: root, name: 'demo', empty: true }),
     ).rejects.toMatchObject({ code: 'DUPLICATE_WORKSPACE_PACKAGE' });
+  });
+
+  it('uses the scaffold linter and preset when an older application has no Oxlint', async () => {
+    const root = await app();
+    for (const name of ['oxlint', 'oxlint-tsgolint'])
+      await rm(path.join(root, 'node_modules', name), { recursive: true });
+
+    await json(
+      path.join(root, 'node_modules/@nocobase/dev-config/package.json'),
+      {
+        name: '@nocobase/dev-config',
+        version: versions['@nocobase/dev-config'],
+        exports: { './eslint': './dist/eslint/index.js' },
+      },
+    );
+    const { default: currentConfig } = await import(
+      '@nocobase/dev-config/package.json',
+      {
+        with: { type: 'json' },
+      }
+    );
+
+    const result = await createPlugin({
+      directory: root,
+      name: 'demo',
+      empty: true,
+      synchronize: vi.fn(),
+    });
+    const plugin = JSON.parse(
+      await readFile(path.join(result.targetDirectory, 'package.json'), 'utf8'),
+    );
+    expect(plugin.devDependencies).toMatchObject({
+      '@nocobase/dev-config': currentConfig.version,
+      oxlint: versions.oxlint,
+      'oxlint-tsgolint': versions['oxlint-tsgolint'],
+    });
+    expect(plugin.devDependencies).not.toHaveProperty('eslint');
   });
 
   it('fails before writing when a required dependency is missing or incompatible', async () => {

@@ -291,7 +291,7 @@ export function useInboxRefresh(extraTopics: readonly string[] = []): void {
             scheduled.request();
         },
       });
-      // eslint-disable-next-line @eslint-react/web-api-no-leaked-event-listener -- The shared owner's close releases this listener after the last surface unmounts.
+
       window.addEventListener('focus', scheduled.request);
       shared = {
         count: 0,

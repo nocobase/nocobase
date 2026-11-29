@@ -17,7 +17,7 @@ const foundation = [
   'AGENTS.md',
   'CHANGELOG.md',
   'CLAUDE.md',
-  'eslint.config.js',
+  'oxlint.config.ts',
   'package.json',
   'package.ts',
   'README.md',

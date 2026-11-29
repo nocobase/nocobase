@@ -500,6 +500,7 @@ function ResourceForm({
   readonly labels: ProjectDetailLabels;
 }): ReactElement {
   const words = labels.resourceForm;
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [start] = useState(() => valuesOf(initial));
   const [values, setValues] = useState(start);
   const [errors, setErrors] = useState<ResourceFormErrors>({});

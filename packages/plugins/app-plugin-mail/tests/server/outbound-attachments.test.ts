@@ -24,7 +24,6 @@ describe('outbound attachment cleanup', () => {
     const storage = new DriveMailOutboundAttachmentStorage(
       store,
       {
-        // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- DriveManager's public API names this method `use`.
         use: () => ({
           putStream: vi.fn(),
           getStream: vi.fn(),
@@ -72,7 +71,6 @@ describe('outbound attachment cleanup', () => {
         deleteOutboundAttachment,
       } as unknown as MailStore,
       {
-        // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- DriveManager's public API names this method `use`.
         use: () => ({
           putStream: vi.fn(),
           getStream: vi.fn(),

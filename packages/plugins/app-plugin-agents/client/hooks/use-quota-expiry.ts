@@ -94,6 +94,7 @@ export function useQuotaClock(
   ]
     .sort((a, b) => a - b)
     .join(',');
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [clock] = useState(() => createClock(signature));
   const subscribe = useCallback(
     (changed: () => void) => {

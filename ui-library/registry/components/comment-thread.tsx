@@ -396,6 +396,7 @@ function TimelineEntries({
 }): ReactElement {
   const [anchor, setAnchor] = useState<HTMLDivElement | null>(null);
   // Keep the browser's scroll anchor while entries arrive or history is loaded.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [virtual] = useState(() => entries.length > VIRTUALIZE_AFTER);
   if (!virtual)
     return (

@@ -55,7 +55,6 @@ describe('outbound attachment bytes and metadata', () => {
     storage = new DriveMailOutboundAttachmentStorage(
       store,
       {
-        // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- DriveManager's public API names this method use.
         use: () => disk,
       },
       'local',

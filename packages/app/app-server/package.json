@@ -232,14 +232,15 @@
     "build": "pnpm clean && tsc -p tsconfig.json && node ./scripts/copy-swagger-ui.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
     "@hono/node-server": "catalog:",
     "@nocobase/app-websocket": "workspace:^",
     "@nocobase/backup": "workspace:^",
@@ -260,6 +261,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "@babel/types": "catalog:",
     "@nocobase/db-mysql": "workspace:*",
     "@nocobase/db-mssql": "workspace:*",
     "@nocobase/db-oracle": "workspace:*",
@@ -269,11 +271,13 @@
     "@nocobase/api-client": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "swagger-ui-dist": "^5.33.1"
+    "swagger-ui-dist": "^5.33.1",
+    "typescript6": "catalog:"
   },
   "peerDependencies": {
     "@nocobase/i18n": "workspace:^",

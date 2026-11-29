@@ -78,6 +78,7 @@ export function usePageBreadcrumb(
   levels: readonly PageBreadcrumbLevel[] | null | undefined,
 ): void {
   const set = useContext(PageBreadcrumbSetterContext);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [order] = useState(() => ++nextOrder);
   // Pages build the array on every render; compare what it says, not its identity.
   const signature = levels ? JSON.stringify(levels) : null;

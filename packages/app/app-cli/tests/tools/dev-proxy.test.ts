@@ -822,7 +822,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     const tags = (await (
-      plugin?.transformIndexHtml as () => Promise<
+      plugin!.transformIndexHtml as () => Promise<
         { attrs: Record<string, string>; children: string; injectTo: string }[]
       >
     )()) as {
@@ -867,7 +867,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('answered 502 Bad Gateway');
   });
 
@@ -883,7 +883,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('redirected to https://login.example.com/?return=%2Fcrm');
   });
 
@@ -898,7 +898,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('served no client configuration');
   });
 });

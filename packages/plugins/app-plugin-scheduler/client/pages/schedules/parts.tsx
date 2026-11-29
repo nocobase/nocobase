@@ -113,7 +113,7 @@ export function Rich({ text }: { readonly text: string }): ReactElement {
     <>
       {parts.map((part, index) =>
         index % 2 === 1 ? (
-          // eslint-disable-next-line @eslint-react/no-array-index-key -- the parts of one fixed sentence never reorder
+          // eslint-disable-next-line react/no-array-index-key -- the parts of one fixed sentence never reorder
           <Code key={index}>{part}</Code>
         ) : (
           part

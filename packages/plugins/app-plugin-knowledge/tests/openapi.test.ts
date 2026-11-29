@@ -86,7 +86,7 @@ describe('knowledge API document', () => {
     expect(
       Object.keys(
         (
-          paths['/api/knowledge/docs/upload']?.post?.requestBody as {
+          paths['/api/knowledge/docs/upload']!.post!.requestBody as {
             content: Record<string, unknown>;
           }
         ).content,

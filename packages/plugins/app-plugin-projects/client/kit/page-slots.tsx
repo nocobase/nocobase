@@ -17,6 +17,7 @@ export function PageContextProvider({
 }: PropsWithChildren<{
   readonly store?: PageContextStore;
 }>): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [own] = useState(createPageContextStore);
   const store = given ?? own;
   return (
