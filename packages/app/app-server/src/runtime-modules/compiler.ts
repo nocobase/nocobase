@@ -323,6 +323,14 @@ export class RuntimeModuleCompiler {
     return (await this.options.manifest.load())?.manifest;
   }
 
+  /**
+   * A file of the application's runtime-module output, by its path relative to the manifest, such as
+   * `registry/calendar.json` of the UI Registry snapshot; none when it has no such file.
+   */
+  public async read(file: string): Promise<string | undefined> {
+    return this.options.manifest.read(file);
+  }
+
   private directory(key: string): string {
     return path.join(this.options.cacheDir, key.slice(0, 2), key);
   }
