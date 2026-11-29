@@ -1,6 +1,8 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import {
+  cpSync,
   mkdtempSync,
+  realpathSync,
   rmSync,
   writeFileSync,
   readdirSync,
@@ -44,11 +46,7 @@ export const FAST_TIMINGS = {
 
 export function tempDir(prefix = 'nocobase-runner-'): string {
   // realpath: macOS's /var is a link to /private/var, and the policy resolves links.
-  return execFileSync(
-    'realpath',
-    [mkdtempSync(path.join(os.tmpdir(), prefix))],
-    { encoding: 'utf8' },
-  ).trim();
+  return realpathSync(mkdtempSync(path.join(os.tmpdir(), prefix)));
 }
 
 export function removeDir(dir: string): void {
@@ -251,17 +249,32 @@ export function git(args: string[], cwd?: string): string {
   }).trim();
 }
 
-/** A bare "remote" with one commit on main. Returns its file URL. */
-export function makeRemote(root: string, name = 'origin-repo'): string {
+/** A bare "remote" with one commit on main and a working seed for tests that publish changes. */
+export function makeRemote(
+  root: string,
+  name = 'origin-repo',
+  template?: string,
+): string {
   const bare = path.join(root, `${name}.git`);
   const seed = path.join(root, `${name}-seed`);
-  git(['init', '--quiet', '--initial-branch=main', seed]);
-  writeFileSync(path.join(seed, 'README.md'), '# seed\n');
-  git(['add', '.'], seed);
-  git(['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'seed'], seed);
-  // A clone rather than a push, so the fixture does not depend on the pre-push hooks of whoever runs the tests.
-  git(['clone', '--quiet', '--bare', seed, bare]);
-  git(['remote', 'add', 'origin', bare], seed);
+  if (template === undefined) {
+    git(['init', '--quiet', '--initial-branch=main', seed]);
+    writeFileSync(path.join(seed, 'README.md'), '# seed\n');
+    git(['add', '.'], seed);
+    git(
+      ['-c', 'commit.gpgsign=false', 'commit', '--quiet', '-m', 'seed'],
+      seed,
+    );
+    // Cloning avoids the user's pre-push hooks.
+    git(['clone', '--quiet', '--bare', seed, bare]);
+    git(['remote', 'add', 'origin', bare], seed);
+  } else {
+    // Copy both repositories so each test can independently change the work tree, refs and config.
+    cpSync(path.join(template, `${name}.git`), bare, { recursive: true });
+    cpSync(path.join(template, `${name}-seed`), seed, { recursive: true });
+    git(['config', '--local', 'remote.origin.url', seed], bare);
+    git(['config', '--local', 'remote.origin.url', bare], seed);
+  }
   return `file://${bare}`;
 }
 

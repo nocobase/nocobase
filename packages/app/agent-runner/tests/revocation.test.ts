@@ -41,7 +41,7 @@ describe('permanent runner revocation', () => {
       const server = new FakeServer();
       await server.listen();
       try {
-        await registerRunner(server.url, env);
+        await server.seedRunner(home);
         server.authFailure = { route, reason };
         const daemon = startDaemon(env);
         expect(await daemon.exited).toBe(3);
@@ -59,17 +59,19 @@ describe('permanent runner revocation', () => {
         if (route === RUNNER_ROUTES.heartbeat)
           expect(daemon.output()).not.toContain('gc:');
         const before = server.requests;
-        for (const args of [['start', '--foreground'], ['start']]) {
-          const result = await cli(args, env);
+        const [foreground, background, status, supervised] = await Promise.all([
+          cli(['start', '--foreground'], env),
+          cli(['start'], env),
+          cli(['status', '--json'], env),
+          cli(['service', 'run'], env),
+        ]);
+        for (const result of [foreground, background]) {
           expect(result.code).toBe(3);
           expect(result.stderr).toContain('register again');
         }
-        expect(server.requests).toBe(before);
-        const status = JSON.parse(
-          (await cli(['status', '--json'], env)).stdout,
+        expect(JSON.parse(status.stdout).result.apps[0].revoked).toEqual(
+          registration.revoked,
         );
-        expect(status.result.apps[0].revoked).toEqual(registration.revoked);
-        const supervised = await cli(['service', 'run'], env);
         expect(supervised.code).toBe(process.platform === 'darwin' ? 0 : 3);
         const logsDir = path.join(home, 'logs');
         const journals = readdirSync(logsDir).filter((name) =>
@@ -101,8 +103,8 @@ describe('permanent runner revocation', () => {
     await second.listen();
     let daemon: ReturnType<typeof startDaemon> | undefined;
     try {
-      await registerRunner(first.url, env);
-      await registerRunner(second.url, env);
+      await first.seedRunner(home);
+      await second.seedRunner(home);
       first.authFailure = {
         route: RUNNER_ROUTES.heartbeat,
         reason: 'RUNNER_REVOKED',
@@ -167,7 +169,7 @@ describe('permanent runner revocation', () => {
     const server = new FakeServer();
     await server.listen();
     try {
-      await registerRunner(server.url, cliEnv(home));
+      await server.seedRunner(home);
       const connections = await readConnections(paths);
       connections[0]!.registration.revoked = {
         at: new Date().toISOString(),

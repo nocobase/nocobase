@@ -8,7 +8,16 @@ import { workspaceHolders } from '../src/core/process-tree.ts';
 import * as fsPromises from 'node:fs/promises';
 import * as checkoutModule from '../src/core/checkout.ts';
 import { collectWorkspaces } from '../src/core/workspaces.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { runnerPaths, type RunnerPaths } from '../src/lib/home.ts';
 import {
   readWorkspaceMeta,
@@ -46,6 +55,13 @@ describe('per-attempt worktrees', () => {
   let root: string;
   let paths: RunnerPaths;
   let remote: string;
+  let template: string;
+
+  beforeAll(() => {
+    template = tempDir('run-worktrees-template-');
+    makeRemote(template);
+  });
+  afterAll(() => removeDir(template));
   beforeEach(() => {
     root = tempDir('run-worktrees-');
     const config = path.join(root, 'gitconfig');
@@ -53,7 +69,7 @@ describe('per-attempt worktrees', () => {
     vi.stubEnv('GIT_CONFIG_GLOBAL', config);
     vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
     paths = runnerPaths(path.join(root, 'home'), path.join(root, 'work'));
-    remote = makeRemote(root);
+    remote = makeRemote(root, 'origin-repo', template);
   });
   afterEach(() => {
     vi.unstubAllEnvs();

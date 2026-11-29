@@ -5,11 +5,21 @@ import type { DiagnosticsRequest } from '../src/protocol/index.ts';
 import { serve, type ServerType } from '@hono/node-server';
 import { Hono, type Context } from 'hono';
 import { createHash } from 'node:crypto';
+import { hostname } from 'node:os';
+import {
+  appKey,
+  readSettings,
+  writeConnection,
+  writeSettings,
+} from '../src/lib/config.ts';
+import { runnerPaths } from '../src/lib/home.ts';
+import { runnerHost } from '../src/host.ts';
 import type { AddressInfo } from 'node:net';
 
 import {
   ERROR_API_STATUS,
   HEADERS,
+  PROTOCOL_VERSION,
   CLI_ROUTES,
   DIST_ROUTES,
   RUNNER_ROUTES,
@@ -266,6 +276,80 @@ export class FakeServer {
     const address = this.server?.address() as AddressInfo;
     this.url = `http://127.0.0.1:${address.port}`;
     return this.url;
+  }
+
+  private addRunner(body: RegisterRequest) {
+    const id = `runner-${this.runners.size + 1}`;
+    const runner: FakeRunner = {
+      id,
+      key: `runner-key-${id}`,
+      register: body,
+      heartbeats: [],
+      revoked: false,
+      claims: 0,
+      claimBodies: [],
+      heartbeatsSent: 0,
+    };
+    this.runners.set(id, runner);
+    return {
+      ...(this.options.app === undefined ? {} : { app: this.options.app }),
+      enabledTools: this.enabledTools,
+      runnerId: id,
+      runnerKey: runner.key,
+      heartbeatIntervalMs: this.options.heartbeatIntervalMs,
+      pollTimeoutMs: this.options.pollTimeoutMs,
+      leaseRenewMs: 15_000,
+      serverTime: new Date().toISOString(),
+      slots: body.slots ?? this.tokenSlots ?? 1,
+    };
+  }
+
+  /** Set up an already-registered runner for tests that start at the next daemon launch. */
+  async seedRunner(
+    home: string,
+    cli: Record<string, string> = {},
+  ): Promise<void> {
+    const { version, product } = runnerHost();
+    const response = this.addRunner({
+      registrationToken: 'reg-token',
+      name: 'test-runner',
+      hostname: hostname(),
+      os: process.platform,
+      arch: process.arch,
+      version,
+      product,
+      protocolVersion: PROTOCOL_VERSION,
+      features: [],
+      tools: [],
+      variables: [],
+    });
+    const server = this.url;
+    const key = appKey(server, response.app);
+    const paths = runnerPaths(home);
+    await writeSettings(
+      { ...(await readSettings(paths)), name: 'test-runner' },
+      paths,
+    );
+    await writeConnection(
+      {
+        runnerKey: response.runnerKey,
+        registration: {
+          key,
+          app: response.app ?? { id: key, name: new URL(server).host },
+          server,
+          runnerId: response.runnerId,
+          heartbeatIntervalMs: response.heartbeatIntervalMs,
+          pollTimeoutMs: response.pollTimeoutMs,
+          variables: {},
+          cli,
+          registeredAt: response.serverTime,
+          ...(response.enabledTools
+            ? { enabledTools: response.enabledTools }
+            : {}),
+        },
+      },
+      paths,
+    );
   }
 
   async close(): Promise<void> {
@@ -525,29 +609,7 @@ export class FakeServer {
       const body = (await c.req.json()) as RegisterRequest;
       if (!this.registrationTokens.delete(body.registrationToken))
         return error(c, 401, 'REGISTRATION_TOKEN_INVALID');
-      const id = `runner-${this.runners.size + 1}`;
-      const runner: FakeRunner = {
-        id,
-        key: `runner-key-${id}`,
-        register: body,
-        heartbeats: [],
-        revoked: false,
-        claims: 0,
-        claimBodies: [],
-        heartbeatsSent: 0,
-      };
-      this.runners.set(id, runner);
-      return ok(c, {
-        ...(this.options.app === undefined ? {} : { app: this.options.app }),
-        enabledTools: this.enabledTools,
-        runnerId: id,
-        runnerKey: runner.key,
-        heartbeatIntervalMs: this.options.heartbeatIntervalMs,
-        pollTimeoutMs: this.options.pollTimeoutMs,
-        leaseRenewMs: 15_000,
-        serverTime: new Date().toISOString(),
-        slots: body.slots ?? this.tokenSlots ?? 1,
-      });
+      return ok(c, this.addRunner(body));
     });
 
     app.use('/api/agents/runners/*', async (c, next) => {

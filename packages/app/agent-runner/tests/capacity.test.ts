@@ -6,7 +6,6 @@ import { FakeServer, waitFor } from './fake-server.ts';
 import {
   cli,
   cliEnv,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -28,8 +27,8 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
   let daemon: Daemon | undefined;
   try {
     const fake = writeFakeCli(home);
-    await registerRunner(first.url, env, ['--cli', 'appcli=' + fake]);
-    await registerRunner(second.url, env, ['--cli', 'appcli=' + fake]);
+    await first.seedRunner(home, { appcli: fake });
+    await second.seedRunner(home, { appcli: fake });
     const settingsPath = path.join(home, 'settings.json');
     writeFileSync(
       settingsPath,
@@ -126,11 +125,8 @@ it('retains legacy settings across restarts until the last old server upgrades',
   const env = cliEnv(home);
   let daemon: Daemon | undefined;
   try {
-    await registerRunner(server.url, env, [
-      '--cli',
-      'appcli=' + writeFakeCli(home),
-    ]);
-    await registerRunner(modern.url, env);
+    await server.seedRunner(home, { appcli: writeFakeCli(home) });
+    await modern.seedRunner(home);
     const file = path.join(home, 'settings.json');
     writeFileSync(
       file,

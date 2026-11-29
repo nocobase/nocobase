@@ -4,7 +4,15 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 
 import { buildJobEnv } from '../src/core/jobs/env.ts';
 import { LineChunker } from '../src/core/jobs/process.ts';
@@ -13,8 +21,9 @@ import { FakeServer, waitFor, type FakeJob } from './fake-server.ts';
 import {
   cliEnv,
   git,
+  makeRemote,
+  publishSeed,
   groupAlive,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -70,8 +79,22 @@ describe('jobs', () => {
   let scratch: string;
   let env: NodeJS.ProcessEnv;
   let remote: string;
-  let seed: string;
+  let template: string;
+  let head: string;
   const daemons: Daemon[] = [];
+
+  beforeAll(() => {
+    template = tempDir('runner-jobs-template-');
+    makeRemote(template, 'app');
+    const seed = path.join(template, 'app-seed');
+    writeFileSync(path.join(seed, 'build.sh'), BUILD_SCRIPT);
+    writeFileSync(path.join(seed, 'VERSION'), '1.0.0\n');
+    git(['add', '.'], seed);
+    git([...COMMIT, 'build'], seed);
+    publishSeed(template, 'app');
+    head = git(['rev-parse', 'HEAD'], seed);
+  });
+  afterAll(() => removeDir(template));
 
   beforeEach(async () => {
     server = new FakeServer();
@@ -82,20 +105,9 @@ describe('jobs', () => {
       NOCOBASE_RUNNER_LEAK_CHECK: 'should-not-leak',
       SSH_AUTH_SOCK: '/tmp/should-not-leak.sock',
     });
-    await registerRunner(server.url, env);
+    await server.seedRunner(home);
 
-    // A bare "remote" with a tiny project: a build script and a version file, on `main` and a side branch.
-    const bare = path.join(scratch, 'app.git');
-    seed = path.join(scratch, 'seed');
-    git(['init', '--quiet', '--bare', '--initial-branch=main', bare]);
-    git(['init', '--quiet', '--initial-branch=main', seed]);
-    writeFileSync(path.join(seed, 'build.sh'), BUILD_SCRIPT);
-    writeFileSync(path.join(seed, 'VERSION'), '1.0.0\n');
-    git(['add', '.'], seed);
-    git([...COMMIT, 'build'], seed);
-    git(['remote', 'add', 'origin', bare], seed);
-    git(['push', '--quiet', 'origin', 'main'], seed);
-    remote = `file://${bare}`;
+    remote = makeRemote(scratch, 'app', template);
   });
 
   afterEach(async () => {
@@ -112,10 +124,8 @@ describe('jobs', () => {
     return started;
   };
 
-  const head = (): string => git(['rev-parse', 'HEAD'], seed);
-
   const build = (overrides: Partial<BuildJobSpec> = {}): BuildJobSpec => ({
-    repo: { url: remote, ref: 'main', sha: head() },
+    repo: { url: remote, ref: 'main', sha: head },
     command: { argv: ['sh', 'build.sh'] },
     env: [
       { name: 'BUILD_FLAVOR', value: 'preview' },
@@ -183,7 +193,7 @@ describe('jobs', () => {
     expect(upload?.headers).not.toHaveProperty('x-nocobase-runner-key');
     expect(job.result).toEqual({
       kind: 'build',
-      sha: head(),
+      sha: head,
       exitCode: 0,
       durationMs: expect.any(Number),
       outputs: [
@@ -276,7 +286,7 @@ describe('jobs', () => {
     });
     daemon();
     await ended(byRef);
-    expect(byRef.result).toMatchObject({ kind: 'build', sha: head() });
+    expect(byRef.result).toMatchObject({ kind: 'build', sha: head });
     await ended(missing);
     expect(missing.fail).toMatchObject({ reason: 'checkoutFailed' });
   });
@@ -295,13 +305,13 @@ describe('jobs', () => {
     expect(failing.fail).toMatchObject({
       reason: 'commandFailed',
       exitCode: 3,
-      sha: head(),
+      sha: head,
       detail: expect.stringContaining('broken'),
     });
     await ended(noOutput);
     expect(noOutput.fail).toMatchObject({
       reason: 'outputMissing',
-      sha: head(),
+      sha: head,
     });
     expect(server.uploads).toHaveLength(0);
   });

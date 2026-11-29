@@ -13,7 +13,6 @@ import {
   cli,
   cliEnv,
   FAST_TIMINGS,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -33,7 +32,7 @@ describe('cleaning up working directories', () => {
     await server.listen();
     home = tempDir('nocobase-runner-gc-home-');
     env = cliEnv(home);
-    await registerRunner(server.url, env);
+    await server.seedRunner(home);
   });
   afterEach(async () => {
     await server.close();
@@ -292,7 +291,11 @@ describe('cleaning up working directories', () => {
       }),
     );
     try {
-      await new Promise((resolve) => setTimeout(resolve, 2_000));
+      await waitFor(
+        () => daemon.output().includes('gc: collection finished'),
+        15_000,
+        'the daemon to finish a collection',
+      );
       expect(server.workspaceReports).toEqual([]);
       expect(existsSync(kept)).toBe(true);
     } finally {
