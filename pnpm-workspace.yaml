@@ -134,11 +134,6 @@ catalog:
   yaml: ^2.9.0
   zod: ^4.6.6
 
-catalogs:
-  # Astro and the legacy ESLint preset still call the JavaScript compiler API.
-  typescript-js-api:
-    typescript: 6.0.3
-
 # Which dependencies may run install scripts: true compiles a native addon, false skips a script
 # nothing here needs. tesseract.js arrives through officeparser and its postinstall only prints a
 # donation notice. A package left out entirely stops the install with ERR_PNPM_IGNORED_BUILDS.

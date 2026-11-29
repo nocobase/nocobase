@@ -22,13 +22,12 @@ const stagingDirectory: string = path.join(packageRoot, 'dist.build');
 await rm(stagingDirectory, { force: true, recursive: true });
 
 const result = spawnSync(
-  'pnpm',
+  process.execPath,
   [
-    '-w',
-    'exec',
-    'tsc',
+    // The canonical TypeScript dependency serves the legacy ESLint JavaScript API.
+    path.join(packageRoot, 'node_modules', 'typescript7', 'bin', 'tsc'),
     '-p',
-    path.join(packageRoot, 'tsconfig.build.json'),
+    'tsconfig.build.json',
     '--outDir',
     stagingDirectory,
   ],

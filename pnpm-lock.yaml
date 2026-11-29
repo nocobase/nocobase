@@ -354,10 +354,6 @@ catalogs:
     zod:
       specifier: ^4.6.6
       version: 4.6.7
-  typescript-js-api:
-    typescript:
-      specifier: 6.0.3
-      version: 6.0.3
 
 overrides:
   argparse@>=1.0.0 <1.0.10: ^1.0.10
@@ -556,7 +552,7 @@ importers:
         specifier: 1.103.1
         version: 1.103.1
       typescript:
-        specifier: catalog:typescript-js-api
+        specifier: 6.0.3
         version: 6.0.3
       typescript-eslint:
         specifier: 'catalog:'
@@ -7541,11 +7537,14 @@ importers:
         specifier: 'catalog:'
         version: 19.2.8(react@19.2.8)
       typescript:
-        specifier: catalog:typescript-js-api
+        specifier: 6.0.3
         version: 6.0.3
       typescript-eslint:
         specifier: 'catalog:'
         version: 8.67.0(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)
+      typescript7:
+        specifier: 'catalog:'
+        version: typescript@7.0.2
       vite:
         specifier: 'catalog:'
         version: 6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0)
