@@ -45,10 +45,13 @@ export interface UsageRecord {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly reasoningTokens: number;
+  /** The run's status; a run counts in `failedRuns` when it is `failed`. */
+  readonly status?: string;
 }
 
 interface Accumulator {
   readonly runs: Map<string, number>;
+  readonly failed: Set<string>;
   readonly unpriced: Set<string>;
   inputTokens: number;
   outputTokens: number;
@@ -61,6 +64,7 @@ interface Accumulator {
 function accumulator(): Accumulator {
   return {
     runs: new Map(),
+    failed: new Set(),
     unpriced: new Set(),
     inputTokens: 0,
     outputTokens: 0,
@@ -77,6 +81,7 @@ function add(
   price: ModelPrice | null,
 ): void {
   acc.runs.set(record.runId, record.durationMs);
+  if (record.status === 'failed') acc.failed.add(record.runId);
   acc.inputTokens += record.inputTokens;
   acc.outputTokens += record.outputTokens;
   acc.cacheReadTokens += record.cacheReadTokens;
@@ -108,6 +113,7 @@ function toRow(key: string, name: string | null, acc: Accumulator): UsageRow {
     key,
     name,
     runs: acc.runs.size,
+    failedRuns: acc.failed.size,
     durationMs,
     inputTokens: acc.inputTokens,
     outputTokens: acc.outputTokens,

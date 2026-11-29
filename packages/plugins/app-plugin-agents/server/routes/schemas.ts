@@ -137,6 +137,7 @@ import {
 import type {
   Skill,
   SkillDetail,
+  SkillListItem,
   SkillUpload,
   SkillVersion,
   SkillVersionDetail,
@@ -1143,6 +1144,26 @@ const skillFile = z.object({
 
 export const SkillSchema: z.ZodType<Skill> = skillObject;
 
+export const SkillListItemSchema: z.ZodType<SkillListItem> = skillObject
+  .extend({
+    usage: z
+      .object({
+        global: z.boolean().meta({
+          description: 'It is a team default: every run gets it.',
+        }),
+        targets: z.number().int().nonnegative().meta({
+          description:
+            'How many other targets (application scopes, working directories) it is attached to.',
+        }),
+      })
+      .optional()
+      .meta({
+        description:
+          'Where it is used, summarized from its attachments; the detail read lists them.',
+      }),
+  })
+  .meta({ ref: 'AgentsSkillListItem' });
+
 const skillDetailObject = skillObject.extend({
   content: z.string().meta({
     description: 'SKILL.md as written: its front matter and body.',
@@ -1480,6 +1501,10 @@ const usageRow = z.object({
   key: z.string(),
   name: z.string().nullable(),
   runs: z.number().int(),
+  failedRuns: z.number().int().nonnegative().optional().meta({
+    description:
+      'Of `runs`, those that failed. By model, tool or day a run counts in each group it used.',
+  }),
   durationMs: z.number(),
   inputTokens: z.number(),
   outputTokens: z.number(),
@@ -1644,6 +1669,14 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     }),
     enabled: z.boolean(),
     models: z.array(modelOption),
+    lastCheckedAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'When the saved service was last tested (`checkConnection` or `discoverModels` naming it without changes) or last refused a run; null when never since this was kept.',
+    }),
+    lastCheckError: z.string().nullable().optional().meta({
+      description:
+        'The provider’s redacted words, in one line, when that check failed; null when it answered or was never checked.',
+    }),
   })
   .meta({ ref: 'AgentsModelService' });
 
@@ -1784,6 +1817,10 @@ const availability = z.object({
 });
 
 const conversationSummaryObject = z.object({
+  preview: z.string().max(140).optional().meta({
+    description:
+      "The last message's text, redacted, in one line of at most 140 characters. Only on the conversation list, which lists the caller's own conversations; absent when it has no message yet.",
+  }),
   links: z.array(ConversationLinkSchema).optional(),
   projectId: z.string().nullable().optional(),
   execution: z
@@ -1898,6 +1935,10 @@ const notice = z.discriminatedUnion('code', [
     code: z.literal('runFailed'),
     runId: z.string(),
     reason: FailureReasonSchema.nullable(),
+    detail: z.string().max(300).optional().meta({
+      description:
+        'What went wrong in the failure’s own words: one redacted line of at most 300 characters; absent when unknown (and on notices written before it was kept).',
+    }),
   }),
   z.object({ code: z.literal('runCancelled'), runId: z.string() }),
   z.object({

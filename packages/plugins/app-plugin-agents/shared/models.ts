@@ -305,6 +305,10 @@ export interface ModelServiceView {
   readonly enabled: boolean;
   /** The models it offers, in order. */
   readonly models: readonly ModelOption[];
+  /** When it was last tested by hand, or last refused a run; null when never since this was kept. */
+  readonly lastCheckedAt?: string | null;
+  /** The provider's redacted words when that check failed; null when it answered or was never checked. */
+  readonly lastCheckError?: string | null;
 }
 
 export interface ModelInput {

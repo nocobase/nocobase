@@ -112,6 +112,9 @@ describe('model services', () => {
           dimensions: null,
         },
       ],
+      // Optional additions: a new service was never checked.
+      lastCheckedAt: null,
+      lastCheckError: null,
     });
     // Several services of one provider, the second named apart.
     expect((await services.create(local())).name).toBe('local-2');
@@ -233,6 +236,43 @@ describe('model services', () => {
         model: 'mock-model',
       }),
     ).toEqual({ ok: false, message: 'Incorrect API key.' });
+  });
+
+  it('keeps the last check of a saved service, not of a connection being edited', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create(local());
+    // Never checked: an old record reads as before.
+    expect((await services.list())[0]).toMatchObject({
+      lastCheckedAt: null,
+      lastCheckError: null,
+    });
+    mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
+    await services.check({ service: 'local', model: 'mock-model' });
+    const failed = (await services.list())[0]!;
+    expect(failed.lastCheckError).toBe('Incorrect API key.');
+    expect(failed.lastCheckedAt).toEqual(expect.any(String));
+    // Testing an edited key says nothing about the saved one.
+    mock.answer({ text: ['ok'] });
+    await services.check({
+      service: 'local',
+      apiKey: 'other-key',
+      model: 'mock-model',
+    });
+    expect((await services.list())[0]?.lastCheckError).toBe(
+      'Incorrect API key.',
+    );
+    // Fetching the saved service's models clears it.
+    expect(await services.models({ service: 'local' })).toMatchObject({
+      ok: true,
+    });
+    expect((await services.list())[0]?.lastCheckError).toBeNull();
+    // A run the provider refused is kept the same way, and shown by the list route.
+    await services.recordCheck('local', 'Rate limit reached.\nTry later.');
+    const listed = await h.request('GET', '/agents/services', ADMIN);
+    expect(listed.body.data[0]).toMatchObject({
+      lastCheckError: 'Rate limit reached. Try later.',
+    });
   });
 
   it('says a model looks like another kind when it answers as that kind instead', async () => {

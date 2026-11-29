@@ -640,6 +640,14 @@ export function createAgents(deps: AgentsDeps): Agents {
       (await modelServices.catalog()).defaultModel ?? null,
     onError: (error) =>
       onError('OnlineAgent execution or finalization failed.', error),
+    // Shown on the services page as the service's last check; a write only when a provider refuses a call.
+    onProviderRefusal: (modelService, detail) => {
+      modelServices
+        .recordCheck(modelService, detail)
+        .catch((error: unknown) =>
+          onError('Recording a model service refusal failed.', error),
+        );
+    },
   });
   subjects.register(conversations.binding);
   registerCoreContextKinds(conversations, agents, runs);

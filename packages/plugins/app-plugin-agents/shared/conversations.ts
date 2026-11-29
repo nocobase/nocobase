@@ -238,7 +238,15 @@ export interface ConversationRun {
 }
 
 /** A conversation in the history list. */
+/** The most a conversation list preview holds. */
+export const CONVERSATION_PREVIEW_MAX = 140;
+
 export interface ConversationSummary {
+  /**
+   * The last message's text, redacted, in one line of at most `CONVERSATION_PREVIEW_MAX` characters: only on the
+   * conversation list, which lists the caller's own conversations. Absent when it has no message yet.
+   */
+  readonly preview?: string;
   /** Linked work resolved for this conversation's owner in the list/detail snapshot. */
   readonly links?: readonly ConversationLink[];
   /** The optional project whose code this Runner conversation uses. */
@@ -452,6 +460,8 @@ export type ConversationNotice =
       readonly code: 'runFailed';
       readonly runId: string;
       readonly reason: FailureReason | null;
+      /** What went wrong in the failure's own words: one redacted line of at most 300 characters; absent when unknown. */
+      readonly detail?: string;
     }
   /** Cancellation was requested; this notice does not confirm the run has ended. */
   | { readonly code: 'runCancelled'; readonly runId: string }

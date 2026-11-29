@@ -50,6 +50,8 @@ export class OnlineAgentService {
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       defaultModel(): Promise<ModelRef | null>;
       uiStreams?: OnlineAgentUIStreams;
+      /** The provider refused a call to `modelService`; `detail` is its redacted words in one line. */
+      onProviderRefusal?(modelService: string, detail: string): void;
       onError(error: unknown): void;
     },
   ) {

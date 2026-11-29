@@ -126,7 +126,7 @@ import {
   SkillDetailSchema,
   SkillFileQuery,
   SkillUploadSchema,
-  SkillSchema,
+  SkillListItemSchema,
   SkillVersionDetailSchema,
   SkillVersionSchema,
   SkillViewSchema,
@@ -923,11 +923,22 @@ export function createAdminRoutes(
         command: 'skill list',
         columns: ['id', 'name', 'version', 'updatedAt'],
       }),
-      description: 'The skill library. Needs `agents.skills` read.',
-      responses: { 200: listResponse(SkillSchema), ...apiErrorResponses },
+      description:
+        'The skill library, each skill with where it is used (`usage`). Needs `agents.skills` read.',
+      responses: {
+        200: listResponse(SkillListItemSchema),
+        ...apiErrorResponses,
+      },
     }),
     async (context) => {
-      const data = await services.skills.list();
+      const [skills, usage] = await Promise.all([
+        services.skills.list(),
+        services.skills.usageSummaries(),
+      ]);
+      const data = skills.map((skill) => ({
+        ...skill,
+        usage: usage.get(skill.id) ?? { global: false, targets: 0 },
+      }));
       return context.json({ data, meta: { total: data.length } });
     },
   );
