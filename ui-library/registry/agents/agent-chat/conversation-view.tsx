@@ -1002,9 +1002,17 @@ function ConversationBody({
           <div className={page ? cn(PAGE_COLUMN, 'pb-2') : undefined}>
             <AskCard
               question={conversation.needsYou.text}
-              onAnswer={(answer) =>
-                void send({ content: answer, context: undefined })
-              }
+              onAnswer={(answer) => {
+                // While the agent still works on the conversation the answer joins that work; otherwise it is sent.
+                if (running && conversationId)
+                  void chatController
+                    .queue(conversationId, {
+                      clientId: `answer-${Date.now()}`,
+                      content: answer,
+                    })
+                    .catch(() => send({ content: answer, context: undefined }));
+                else void send({ content: answer, context: undefined });
+              }}
             />
           </div>
         ) : null}
