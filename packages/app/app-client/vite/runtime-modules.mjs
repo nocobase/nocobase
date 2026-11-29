@@ -98,10 +98,8 @@ export function runtimeModulesPlugin(options = {}) {
       ]);
     },
     configureServer(server) {
-      development = developmentAssets(
-        server,
-        () => runtimeModulesPlugin({ ...options, modules: allContributions }),
-        Object.keys(allContributions).length > 0,
+      development = developmentAssets(server, () =>
+        runtimeModulesPlugin({ ...options, modules: allContributions }),
       );
     },
     buildStart() {
