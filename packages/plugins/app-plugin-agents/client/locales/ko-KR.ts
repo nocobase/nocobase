@@ -144,7 +144,7 @@ const koKR: LocaleResource<typeof enUS> = {
       noDescription: 'No description',
       defaultModel: 'Default chat model',
       everyone: 'Everyone',
-      someRoles_one: '{{count}} role',
+      someRoles_one: '{{count}} roles',
       someRoles_other: '{{count}} roles',
       status: { enabled: 'Enabled', disabled: 'Disabled' },
       columns: {
@@ -713,7 +713,7 @@ const koKR: LocaleResource<typeof enUS> = {
         'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
     },
     offlineAlert_one:
-      '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     offlineAlert_other:
       '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     quota: {
@@ -1766,7 +1766,7 @@ const koKR: LocaleResource<typeof enUS> = {
     usedBy: {
       column: 'Used by',
       global: 'Every run',
-      targets_one: '{{count}} place',
+      targets_one: '{{count}} places',
       targets_other: '{{count}} places',
       unused: 'Not used',
     },

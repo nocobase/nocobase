@@ -150,6 +150,7 @@ const frFR: LocaleResource<typeof enUS> = {
       everyone: 'Everyone',
       someRoles_one: '{{count}} role',
       someRoles_other: '{{count}} roles',
+      someRoles_many: '{{count}} roles',
       status: { enabled: 'Enabled', disabled: 'Disabled' },
       columns: {
         agent: 'Agent',
@@ -757,6 +758,8 @@ const frFR: LocaleResource<typeof enUS> = {
     offlineAlert_one:
       '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
     offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_many:
       '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     pathHint:
       'Le runner trouve les outils de développement avec son propre PATH. Dans un terminal où which codex / which claude fonctionne, relancez nocobase-runner service install et redémarrez le service (ou relancez nocobase-runner start) pour qu’il obtienne le bon PATH.',
@@ -1848,6 +1851,7 @@ const frFR: LocaleResource<typeof enUS> = {
       global: 'Every run',
       targets_one: '{{count}} place',
       targets_other: '{{count}} places',
+      targets_many: '{{count}} places',
       unused: 'Not used',
     },
     attachments: 'Pièces jointes',

@@ -18,7 +18,7 @@ const runtimesZhCN: RuntimesLocale = {
         '等待运行环境的运行：通常是运行环境都在忙、离线或已暂停，或没有它需要的编码工具。',
     },
     offlineAlert_one:
-      '{{count}} 个运行环境离线，只能由它领取的运行会继续排队。',
+      '{{count}} 个运行环境离线，只能由它们领取的运行会继续排队。',
     offlineAlert_other:
       '{{count}} 个运行环境离线，只能由它们领取的运行会继续排队。',
     quota: {

@@ -268,8 +268,7 @@ export function createModelRoutes(
         ...apiErrorResponses,
       },
     }),
-    async (context) =>
-      context.json({ data: await online.services.defaults() }),
+    async (context) => context.json({ data: await online.services.defaults() }),
   );
   router.put(
     '/modelDefaults/chat',

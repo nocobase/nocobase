@@ -149,6 +149,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       everyone: 'Everyone',
       someRoles_one: '{{count}} role',
       someRoles_other: '{{count}} roles',
+      someRoles_few: '{{count}} roles',
+      someRoles_many: '{{count}} roles',
       status: { enabled: 'Enabled', disabled: 'Disabled' },
       columns: {
         agent: 'Agent',
@@ -760,6 +762,10 @@ const ruRU: LocaleResource<typeof enUS> = {
     offlineAlert_one:
       '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
     offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_few:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_many:
       '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     quota: {
       ceilingReached: 'Порог квоты достигнут',
@@ -1836,6 +1842,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       global: 'Every run',
       targets_one: '{{count}} place',
       targets_other: '{{count}} places',
+      targets_few: '{{count}} places',
+      targets_many: '{{count}} places',
       unused: 'Not used',
     },
     attachments: 'Подключения',

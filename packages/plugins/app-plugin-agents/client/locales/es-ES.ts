@@ -150,6 +150,7 @@ const esES: LocaleResource<typeof enUS> = {
       everyone: 'Everyone',
       someRoles_one: '{{count}} role',
       someRoles_other: '{{count}} roles',
+      someRoles_many: '{{count}} roles',
       status: { enabled: 'Enabled', disabled: 'Disabled' },
       columns: {
         agent: 'Agent',
@@ -757,6 +758,8 @@ const esES: LocaleResource<typeof enUS> = {
     offlineAlert_one:
       '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
     offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_many:
       '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     pathHint:
       'El runner busca las herramientas de programación con su propio PATH. En un terminal donde funcione which codex / which claude, vuelve a ejecutar nocobase-runner service install y reinicia el servicio (o vuelve a ejecutar nocobase-runner start) para que obtenga el PATH correcto.',
@@ -1844,6 +1847,7 @@ const esES: LocaleResource<typeof enUS> = {
       global: 'Every run',
       targets_one: '{{count}} place',
       targets_other: '{{count}} places',
+      targets_many: '{{count}} places',
       unused: 'Not used',
     },
     attachments: 'Adjuntos',
