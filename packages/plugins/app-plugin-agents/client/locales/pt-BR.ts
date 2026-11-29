@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const ptBR: LocaleResource<typeof enUS> = {
+const ptBR: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Abrir configurações de agentes',
   myConversations: 'Minhas conversas',
   fileUsage: 'Anexos do chat',
@@ -1522,108 +1522,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Agents on-line sem modelos próprios de resposta, como um novo Agent ou um que veio com o aplicativo.',
     none: 'Nenhum modelo de chat está ativado ainda. Adicione um serviço de modelo e ative um modelo de chat: o primeiro se torna o padrão.',
     saved: 'O modelo de chat padrão agora é {{model}}.',
-  },
-  services: {
-    list: 'Serviços modelo',
-    columns: {
-      name: 'Nome',
-      provider: 'Tipo de provedor',
-      status: 'Status',
-    },
-    loadFailed: 'Não foi possível carregar os serviços do modelo',
-    empty: {
-      title: 'Nenhum serviço modelo ainda',
-      description:
-        'Depois de adicionar um serviço modelo, os Agents online poderão responder por meio dele.',
-      readOnly: 'Peça a um administrador para adicionar um serviço modelo.',
-    },
-    add: {
-      open: 'Adicionar serviço',
-      title: 'Adicionar um serviço de modelo',
-      provider: 'Tipo de provedor',
-      created: '{{title}} adicionado.',
-    },
-    status: {
-      on: 'Ligado',
-      off: 'Desligado',
-      noKey: 'Nenhuma chave API',
-      noModels: 'Nenhum modelo em',
-    },
-    service: {
-      edit: 'Editar {{title}}',
-      defaultHost: 'Padrão do provedor',
-      actions: 'Mais ações para {{title}}',
-      turnOn: 'Ligar',
-      turnOff: 'Desligue',
-      turnedOn: '{{title}} está ativado.',
-      turnedOff: '{{title}} está desligado.',
-      name: 'Nome',
-      enabled: 'Habilitado',
-      enabledHint:
-        'Os Agents online podem usar seus modelos somente enquanto ele estiver ativado.',
-      saved: '{{title}} salvo.',
-      delete: 'Excluir',
-      deleteTitle: 'Excluir {{title}}?',
-      deleteDescription:
-        'Os agentes que usam seus modelos param de responder até receberem outro, e seus preços de modelo são excluídos.',
-      deleted: '{{title}} excluído.',
-    },
-    connection: {
-      apiKey: 'Chave API',
-      keyPlaceholder: 'Cole a chave API',
-      baseUrl: 'URL base',
-      baseUrlHint: 'Vazio usa o padrão do provedor, {{url}}.',
-      baseUrlRequired: 'O endereço do API do provedor.',
-      baseUrlInvalid: 'A base URL começa com http:// ou https://.',
-      test: 'Testar conexão',
-      testing: 'Testando…',
-      testOk: 'Conectado: {{model}} atendido.',
-      testFailed: '{{model}} não respondeu: {{message}}',
-      testNeedsModel: 'Verifique um modelo para testar a conexão.',
-      openCodeHint:
-        'OpenCode envia x-opencode-session com cada solicitação (um ID de sessão por conversa). Atende cada família de modelos através de seu próprio API: DeepSeek, GLM, Kimi e MiMo através de DeepSeek ou OpenAI-compatible, Claude, MiniMax e Qwen através de Anthropic, GPT e Grok através OpenAI. Adicione um serviço de cada tipo que você precisar, tudo com esta base URL.',
-    },
-    models: {
-      title: 'Modelos',
-      description:
-        'Verifique os modelos que este serviço oferece e diga para que serve cada um: modelos de chat respondem a Agents, incorporação de texto de índice de modelos para pesquisa, reclassificação de modelos ordenam resultados de pesquisa. Um modelo de incorporação pode solicitar vetores de um tamanho.',
-      fetching: 'Buscando os modelos do provedor…',
-      fetchFailed: 'O provedor não listou seus modelos: {{message}}',
-      fetch: 'Buscar modelos',
-      search: 'Pesquisar modelos',
-      noMatch: 'Nenhum modelo corresponde.',
-      empty:
-        'Nenhum modelo ainda. Obtenha-os do provedor ou adicione um por seu ID.',
-      add: 'Adicionar modelo',
-      addPlaceholder: 'ID do modelo',
-      kind: 'Para que serve {{model}}',
-      kinds: {
-        chat: 'Bate-papo',
-        embedding: 'Incorporação',
-        rerank: 'Reclassificar',
-      },
-      test: 'Teste {{model}}',
-      testOk: 'Respondido como {{kind}}.',
-      testFailed: 'Não respondeu: {{message}}',
-      notKind: {
-        chat: 'Este modelo não se parece com um modelo de chat',
-        embedding: 'Este modelo não se parece com um modelo de incorporação',
-        rerank: 'Este modelo não se parece com um modelo de reclassificação',
-      },
-      looksLike: '{{notKind}}: responde como {{kind}}.',
-      kindNouns: {
-        chat: 'um modelo de bate-papo',
-        embedding: 'um modelo de incorporação',
-        rerank: 'um modelo de reclassificação',
-      },
-      dimensions: 'Tamanho do vetor de {{model}}',
-      dimensionsPlaceholder: 'Padrão',
-      counts: {
-        chat: 'Bate-papo {{count}}',
-        embedding: 'Incorporação {{count}}',
-        rerank: '{{count}} reclassificação',
-      },
-    },
   },
   prices: {
     loadFailed: 'Não foi possível carregar os preços dos modelos',

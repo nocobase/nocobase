@@ -293,6 +293,8 @@ export interface ModelSource {
     kind: ModelKind,
     options?: { readonly allowUnlistedModel?: boolean },
   ): Promise<ModelEndpoint>;
+  /** Hears of a call its service's provider failed, to remember a refused key; never throws. */
+  noteFailure?(modelService: string, error: ModelError): Promise<void>;
 }
 
 /** A check, with the code of its failure for the server to reason about; `ModelCheck` itself never carries it. */
@@ -697,7 +699,9 @@ export function createModelGateway(
             break;
         }
     } catch (error) {
-      throw classify(error, signal);
+      const failure = classify(error, signal);
+      await source.noteFailure?.(request.model.modelService, failure);
+      throw failure;
     }
     for (const call of calls) yield { type: 'toolCall', call };
     yield {
@@ -959,7 +963,9 @@ export function createModelGateway(
       });
       return { text: result.text };
     } catch (error) {
-      throw classify(error, signal);
+      const failure = classify(error, signal);
+      await source.noteFailure?.(request.model.modelService, failure);
+      throw failure;
     }
   }
 

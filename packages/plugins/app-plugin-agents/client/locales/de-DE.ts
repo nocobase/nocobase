@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const deDE: LocaleResource<typeof enUS> = {
+const deDE: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Agenteneinstellungen öffnen',
   myConversations: 'Meine Unterhaltungen',
   fileUsage: 'Chat-Anhänge',
@@ -1521,111 +1521,6 @@ const deDE: LocaleResource<typeof enUS> = {
       'Online-Agents ohne eigene Modelle antworten damit, z. B. ein neuer Agent oder einer, der mit der Anwendung geliefert wurde.',
     none: 'Es ist noch kein Chat-Modell aktiviert. Fügen Sie einen Modelldienst hinzu und aktivieren Sie ein Chat-Modell: Das erste wird zum Standard.',
     saved: 'Das Standard-Chat-Modell ist jetzt {{model}}.',
-  },
-  services: {
-    list: 'Musterdienste',
-    columns: {
-      name: 'Name',
-      provider: 'Anbietertyp',
-      status: 'Status',
-    },
-    loadFailed: 'Die Modelldienste konnten nicht geladen werden',
-    empty: {
-      title: 'Noch kein Modellservice',
-      description:
-        'Sobald Sie einen Modelldienst hinzufügen, können Online-Agents über diesen antworten.',
-      readOnly:
-        'Bitten Sie einen Administrator, einen Modelldienst hinzuzufügen.',
-    },
-    add: {
-      open: 'Dienst hinzufügen',
-      title: 'Fügen Sie einen Modelldienst hinzu',
-      provider: 'Anbietertyp',
-      created: '{{title}} hinzugefügt.',
-    },
-    status: {
-      on: 'An',
-      off: 'Aus',
-      noKey: 'Kein API-Schlüssel',
-      noModels: 'Kein Modell vorhanden',
-    },
-    service: {
-      edit: '{{title}} bearbeiten',
-      defaultHost: 'Provider-Standard',
-      actions: 'Weitere Aktionen für {{title}}',
-      turnOn: 'Einschalten',
-      turnOff: 'Ausschalten',
-      turnedOn: '{{title}} ist eingeschaltet.',
-      turnedOff: '{{title}} ist ausgeschaltet.',
-      name: 'Name',
-      enabled: 'Aktiviert',
-      enabledHint:
-        'Online-Agents dürfen ihre Modelle nur verwenden, solange sie aktiv sind.',
-      saved: '{{title}} gespeichert.',
-      delete: 'Löschen',
-      deleteTitle: '{{title}} löschen?',
-      deleteDescription:
-        'Agenten, die seine Modelle verwenden, antworten nicht mehr, bis ihnen ein anderes gegeben wird, und seine Modellpreise werden gelöscht.',
-      deleted: '{{title}} gelöscht.',
-    },
-    connection: {
-      apiKey: 'API-Taste',
-      keyPlaceholder: 'Fügen Sie den API-Schlüssel ein',
-      baseUrl: 'Basis-URL',
-      baseUrlHint:
-        'Empty verwendet die Standardeinstellung des Anbieters, {{url}}.',
-      baseUrlRequired: 'Die Adresse des Anbieters API.',
-      baseUrlInvalid: 'Die Basis URL beginnt mit http:// oder https://.',
-      test: 'Testverbindung',
-      testing: 'Testen…',
-      testOk: 'Verbunden: {{model}} hat geantwortet.',
-      testFailed: '{{model}} hat nicht geantwortet: {{message}}',
-      testNeedsModel: 'Überprüfen Sie ein Modell, um die Verbindung zu testen.',
-      openCodeHint:
-        'OpenCode sendet x-opencode-session bei jeder Anfrage (eine Sitzungs-ID pro Konversation). Es bedient jede Modellfamilie über einen eigenen API: DeepSeek, GLM, Kimi und MiMo bis DeepSeek oder OpenAI-compatible, Claude, MiniMax und Qwen bis Anthropic, GPT und Grok bis OpenAI. Fügen Sie mit diesem Basisgerät URL einen Service jeder Art hinzu, den Sie benötigen.',
-    },
-    models: {
-      title: 'Modelle',
-      description:
-        'Sehen Sie sich die Modelle an, die dieser Dienst anbietet, und geben Sie an, wofür sie jeweils gedacht sind: Chat-Modelle, Antworten auf Agents, Einbetten von Modellindextexten für die Suche, Neuordnen von Modellen in der Reihenfolge der Suchergebnisse. Ein Einbettungsmodell kann nach Vektoren einer Größe fragen.',
-      fetching: 'Die Modelle des Anbieters werden abgerufen…',
-      fetchFailed:
-        'Der Anbieter würde seine Modelle nicht auflisten: {{message}}',
-      fetch: 'Modelle abrufen',
-      search: 'Modelle suchen',
-      noMatch: 'Keine Modellübereinstimmungen.',
-      empty:
-        'Noch kein Modell. Rufen Sie sie vom Anbieter ab oder fügen Sie sie anhand ihrer ID hinzu.',
-      add: 'Modell hinzufügen',
-      addPlaceholder: 'Modell-ID',
-      kind: 'Wofür {{model}} ist',
-      kinds: {
-        chat: 'Chatten',
-        embedding: 'Einbettung',
-        rerank: 'Neu einstufen',
-      },
-      test: 'Test {{model}}',
-      testOk: 'Beantwortet als {{kind}}.',
-      testFailed: 'Nicht geantwortet: {{message}}',
-      notKind: {
-        chat: 'Dieses Modell sieht nicht wie ein Chat-Modell aus',
-        embedding: 'Dieses Modell sieht nicht wie ein Einbettungsmodell aus',
-        rerank: 'Dieses Modell sieht nicht wie ein Rerank-Modell aus',
-      },
-      looksLike: '{{notKind}}: Es antwortet als {{kind}}.',
-      kindNouns: {
-        chat: 'ein Chat-Modell',
-        embedding: 'ein Einbettungsmodell',
-        rerank: 'ein Reranking-Modell',
-      },
-      dimensions: 'Vektorgröße von {{model}}',
-      dimensionsPlaceholder: 'Standard',
-      counts: {
-        chat: '{{count}}-Chat',
-        embedding: '{{count}}-Einbettung',
-        rerank: '{{count}} neu eingestuft',
-      },
-    },
   },
   prices: {
     loadFailed: 'Die Modellpreise konnten nicht geladen werden',

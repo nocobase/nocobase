@@ -1638,6 +1638,14 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     }),
     enabled: z.boolean(),
     models: z.array(modelOption),
+    lastCheckedAt: z.string().nullable().optional().meta({
+      description:
+        'When its connection was last checked: a person testing it, or a run its provider refused for its key; null when never.',
+    }),
+    lastCheckError: z.string().nullable().optional().meta({
+      description:
+        'What the provider said at the last check when it failed; null when it answered.',
+    }),
   })
   .meta({ ref: 'AgentsModelService' });
 

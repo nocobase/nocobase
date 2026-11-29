@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const viVN: LocaleResource<typeof enUS> = {
+const viVN: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
   myConversations: 'Cuộc trò chuyện của tôi',
   fileUsage: 'Tệp đính kèm trò chuyện',
@@ -1479,109 +1479,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'Các Agents trực tuyến không có mô hình trả lời riêng của họ với nó, chẳng hạn như một Agent mới hoặc một Agent đi kèm với ứng dụng.',
     none: 'Chưa có mô hình trò chuyện nào được bật. Thêm dịch vụ mô hình và bật mô hình trò chuyện: mô hình đầu tiên trở thành mặc định.',
     saved: 'Mô hình trò chuyện mặc định hiện là {{model}}.',
-  },
-  services: {
-    list: 'Dịch vụ kiểu mẫu',
-    columns: {
-      name: 'Tên',
-      provider: 'Loại nhà cung cấp',
-      status: 'Trạng thái',
-    },
-    loadFailed: 'Không thể tải các dịch vụ mô hình',
-    empty: {
-      title: 'Chưa có dịch vụ mẫu',
-      description:
-        'Sau khi bạn thêm dịch vụ mẫu, các Agents trực tuyến có thể trả lời thông qua dịch vụ đó.',
-      readOnly: 'Yêu cầu quản trị viên thêm dịch vụ mẫu.',
-    },
-    add: {
-      open: 'Thêm dịch vụ',
-      title: 'Thêm dịch vụ mẫu',
-      provider: 'Loại nhà cung cấp',
-      created: 'Đã thêm {{title}}.',
-    },
-    status: {
-      on: 'Bật',
-      off: 'Tắt',
-      noKey: 'Không có phím API',
-      noModels: 'Không có mô hình trên',
-    },
-    service: {
-      edit: 'Chỉnh sửa {{title}}',
-      defaultHost: 'Nhà cung cấp mặc định',
-      actions: 'Thêm hành động cho {{title}}',
-      turnOn: 'Bật',
-      turnOff: 'Tắt',
-      turnedOn: '{{title}} đang bật.',
-      turnedOff: '{{title}} tắt.',
-      name: 'Tên',
-      enabled: 'Đã bật',
-      enabledHint:
-        'Các Agents trực tuyến chỉ có thể sử dụng các mô hình của nó khi nó đang bật.',
-      saved: '{{title}} đã được lưu.',
-      delete: 'Xóa',
-      deleteTitle: 'Xóa {{title}}?',
-      deleteDescription:
-        'Các đại lý sử dụng mô hình của nó sẽ ngừng trả lời cho đến khi họ được cung cấp một mô hình khác và giá mô hình của nó sẽ bị xóa.',
-      deleted: '{{title}} đã bị xóa.',
-    },
-    connection: {
-      apiKey: 'Phím API',
-      keyPlaceholder: 'Dán phím API',
-      baseUrl: 'URL cơ sở',
-      baseUrlHint: 'Empty sử dụng mặc định của nhà cung cấp, {{url}}.',
-      baseUrlRequired: 'Địa chỉ API của nhà cung cấp.',
-      baseUrlInvalid: 'URL cơ sở bắt đầu bằng http:// hoặc https://.',
-      test: 'Kiểm tra kết nối',
-      testing: 'Thử nghiệm…',
-      testOk: 'Đã kết nối: {{model}} đã trả lời.',
-      testFailed: '{{model}} không trả lời: {{message}}',
-      testNeedsModel: 'Kiểm tra mô hình để kiểm tra kết nối.',
-      openCodeHint:
-        'OpenCode gửi x-opencode-session với mọi yêu cầu (một id phiên cho mỗi cuộc trò chuyện). Nó phục vụ từng dòng mô hình thông qua DeepSeek, GLM, Kimi và MiMo thông qua DeepSeek hoặc OpenAI-compatible, Claude, MiniMax và Qwen thông qua Anthropic, GPT và Grok thông qua OpenAI. Thêm dịch vụ của từng loại bạn cần, tất cả đều có URL cơ sở này.',
-    },
-    models: {
-      title: 'Mô hình',
-      description:
-        'Kiểm tra các mô hình mà dịch vụ này cung cấp và cho biết mỗi mô hình dùng để làm gì: mô hình trò chuyện trả lời Agents, mô hình nhúng văn bản chỉ mục cho tìm kiếm, sắp xếp lại mô hình theo thứ tự kết quả tìm kiếm. Một mô hình nhúng có thể yêu cầu các vectơ có kích thước.',
-      fetching: 'Đang tìm nạp mô hình của nhà cung cấp…',
-      fetchFailed:
-        'Nhà cung cấp sẽ không liệt kê các model của mình: {{message}}',
-      fetch: 'Tìm nạp mô hình',
-      search: 'Tìm kiếm mô hình',
-      noMatch: 'Không có mô hình nào phù hợp.',
-      empty:
-        'Chưa có mô hình nào. Tìm nạp chúng từ nhà cung cấp hoặc thêm một nhà cung cấp bằng ID của nhà cung cấp đó.',
-      add: 'Thêm mô hình',
-      addPlaceholder: 'ID mẫu',
-      kind: '{{model}} dùng để làm gì',
-      kinds: {
-        chat: 'Trò chuyện',
-        embedding: 'Nhúng',
-        rerank: 'Sắp xếp lại',
-      },
-      test: 'Kiểm tra {{model}}',
-      testOk: 'Đã trả lời là {{kind}}.',
-      testFailed: 'Không trả lời: {{message}}',
-      notKind: {
-        chat: 'Mô hình này trông không giống mô hình trò chuyện',
-        embedding: 'Mô hình này trông không giống mô hình nhúng',
-        rerank: 'Mô hình này trông không giống mô hình xếp hạng lại',
-      },
-      looksLike: '{{notKind}}: nó trả lời là {{kind}}.',
-      kindNouns: {
-        chat: 'mô hình trò chuyện',
-        embedding: 'một mô hình nhúng',
-        rerank: 'mô hình xếp hạng lại',
-      },
-      dimensions: 'Kích thước vectơ của {{model}}',
-      dimensionsPlaceholder: 'Mặc định',
-      counts: {
-        chat: 'Trò chuyện {{count}}',
-        embedding: 'Nhúng {{count}}',
-        rerank: '{{count}} xếp hạng lại',
-      },
-    },
   },
   prices: {
     loadFailed: 'Không thể tải giá mô hình',

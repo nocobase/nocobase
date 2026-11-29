@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const esES: LocaleResource<typeof enUS> = {
+const esES: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Abrir la configuración de agentes',
   myConversations: 'Mis conversaciones',
   fileUsage: 'Adjuntos del chat',
@@ -1528,109 +1528,6 @@ const esES: LocaleResource<typeof enUS> = {
       'Los Agents en línea que no tienen modelos propios responden con ella, como un Agent nuevo o uno que viene con la aplicación.',
     none: 'Aún no hay ningún modelo de chat activado. Añada un servicio modelo y active un modelo de chat: el primero se convierte en el predeterminado.',
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
-  },
-  services: {
-    list: 'Servicios modelo',
-    columns: {
-      name: 'Nombre',
-      provider: 'Tipo de proveedor',
-      status: 'Estado',
-    },
-    loadFailed: 'No se pudieron cargar los servicios del modelo.',
-    empty: {
-      title: 'Aún no hay servicio de modelo',
-      description:
-        'Una vez que agrega un servicio modelo, los Agents en línea pueden responder a través de él.',
-      readOnly: 'Pídale a un administrador que añada un servicio modelo.',
-    },
-    add: {
-      open: 'Añadir servicio',
-      title: 'Añadir un servicio modelo',
-      provider: 'Tipo de proveedor',
-      created: 'Se agregó {{title}}.',
-    },
-    status: {
-      on: 'En',
-      off: 'Desactivado',
-      noKey: 'Sin clave API',
-      noModels: 'Ningún modelo en',
-    },
-    service: {
-      edit: 'Editar {{title}}',
-      defaultHost: 'Proveedor predeterminado',
-      actions: 'Más acciones para {{title}}',
-      turnOn: 'Activar',
-      turnOff: 'Apagar',
-      turnedOn: '{{title}} está activado.',
-      turnedOff: '{{title}} está apagado.',
-      name: 'Nombre',
-      enabled: 'Habilitado',
-      enabledHint:
-        'Los Agents en línea pueden usar sus modelos solo mientras está activado.',
-      saved: '{{title}} guardado.',
-      delete: 'Eliminar',
-      deleteTitle: '¿Eliminar {{title}}?',
-      deleteDescription:
-        'Los agentes que utilizan sus modelos dejan de responder hasta que se les proporciona otro y se eliminan los precios de sus modelos.',
-      deleted: '{{title}} eliminado.',
-    },
-    connection: {
-      apiKey: 'Tecla API',
-      keyPlaceholder: 'Pegue la clave API',
-      baseUrl: 'URL base',
-      baseUrlHint:
-        'Vacío utiliza el valor predeterminado del proveedor, {{url}}.',
-      baseUrlRequired: 'La dirección del API del proveedor.',
-      baseUrlInvalid: 'La base URL comienza con http:// o https://.',
-      test: 'Conexión de prueba',
-      testing: 'Probando…',
-      testOk: 'Conectado: Respondió {{model}}.',
-      testFailed: '{{model}} no respondió: {{message}}',
-      testNeedsModel: 'Verifique un modelo para probar la conexión.',
-      openCodeHint:
-        'OpenCode envía x-opencode-session con cada solicitud (una identificación de sesión por conversación). Atiende a cada familia de modelos a través de su propio API: DeepSeek, GLM, Kimi y MiMo hasta DeepSeek o OpenAI-compatible, Claude, MiniMax y Qwen hasta Anthropic, GPT y Grok hasta OpenAI. Añade un servicio de cada tipo que necesites, todo con esta base URL.',
-    },
-    models: {
-      title: 'Modelos',
-      description:
-        'Verifique los modelos que ofrece este servicio y diga para qué sirve cada uno: modelos de chat que responden a los Agents, incrustación de texto de índice de modelos para búsqueda, modelos de reclasificación para ordenar resultados de búsqueda. Un modelo de incrustación puede solicitar vectores de un tamaño.',
-      fetching: 'Obteniendo los modelos del proveedor…',
-      fetchFailed: 'El proveedor no lista sus modelos: {{message}}',
-      fetch: 'Obtener modelos',
-      search: 'Modelos de búsqueda',
-      noMatch: 'Ningún modelo coincide.',
-      empty:
-        'Ningún modelo todavía. Consígalos del proveedor o añada uno por su ID.',
-      add: 'Añadir modelo',
-      addPlaceholder: 'Identificación del modelo',
-      kind: 'Para qué sirve {{model}}',
-      kinds: {
-        chat: 'Charla',
-        embedding: 'Incrustación',
-        rerank: 'Reclasificación',
-      },
-      test: 'Prueba {{model}}',
-      testOk: 'Respondido como {{kind}}.',
-      testFailed: 'No respondió: {{message}}',
-      notKind: {
-        chat: 'Este modelo no parece un modelo de chat',
-        embedding: 'Este modelo no parece un modelo incrustado',
-        rerank: 'Este modelo no parece un modelo de reordenación',
-      },
-      looksLike: '{{notKind}}: responde como {{kind}}.',
-      kindNouns: {
-        chat: 'un modelo de chat',
-        embedding: 'un modelo de incrustación',
-        rerank: 'un modelo de reordenamiento',
-      },
-      dimensions: 'Tamaño del vector de {{model}}',
-      dimensionsPlaceholder: 'Predeterminado',
-      counts: {
-        chat: 'charla {{count}}',
-        embedding: 'Incrustación {{count}}',
-        rerank: 'Reordenamiento {{count}}',
-      },
-    },
   },
   prices: {
     loadFailed: 'No se pudieron cargar los precios de los modelos.',

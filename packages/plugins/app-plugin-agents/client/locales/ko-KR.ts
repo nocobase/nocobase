@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const koKR: LocaleResource<typeof enUS> = {
+const koKR: PartialTranslation<typeof enUS> = {
   openAgentSettings: '에이전트 설정 열기',
   myConversations: '내 대화',
   fileUsage: '채팅 첨부 파일',
@@ -1457,107 +1457,6 @@ const koKR: LocaleResource<typeof enUS> = {
       '새 Agent나 애플리케이션과 함께 제공된 Agent처럼 자체 모델이 없는 온라인 Agent가 이 모델로 답합니다.',
     none: '아직 켜진 채팅 모델이 없습니다. 모델 서비스를 추가하고 채팅 모델을 켜세요. 첫 번째 모델이 기본값이 됩니다.',
     saved: '이제 기본 채팅 모델은 {{model}}입니다.',
-  },
-  services: {
-    list: '모델 서비스',
-    columns: {
-      name: '이름',
-      provider: '제공자 유형',
-      status: '상태',
-    },
-    loadFailed: '모델 서비스를 불러올 수 없습니다',
-    empty: {
-      title: '아직 모델 서비스가 없습니다',
-      description:
-        '모델 서비스를 추가하면 온라인 Agent가 이를 통해 답할 수 있습니다.',
-      readOnly: '관리자에게 모델 서비스 추가를 요청하세요.',
-    },
-    add: {
-      open: '서비스 추가',
-      title: '모델 서비스 추가',
-      provider: '제공자 유형',
-      created: '{{title}}을(를) 추가했습니다.',
-    },
-    status: {
-      on: '켬',
-      off: '끔',
-      noKey: 'API 키 없음',
-      noModels: '켜진 모델 없음',
-    },
-    service: {
-      edit: '{{title}} 편집',
-      defaultHost: '제공자 기본값',
-      actions: '{{title}} 추가 작업',
-      turnOn: '켜기',
-      turnOff: '끄기',
-      turnedOn: '{{title}}을(를) 켰습니다.',
-      turnedOff: '{{title}}을(를) 껐습니다.',
-      name: '이름',
-      enabled: '사용',
-      enabledHint:
-        '켜져 있는 동안에만 온라인 Agent가 이 서비스의 모델을 사용할 수 있습니다.',
-      saved: '{{title}}을(를) 저장했습니다.',
-      delete: '삭제',
-      deleteTitle: '{{title}}을(를) 삭제할까요?',
-      deleteDescription:
-        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 받을 때까지 답하지 않으며, 모델 가격도 삭제됩니다.',
-      deleted: '{{title}}을(를) 삭제했습니다.',
-    },
-    connection: {
-      apiKey: 'API 키',
-      keyPlaceholder: 'API 키 붙여 넣기',
-      baseUrl: '기본 URL',
-      baseUrlHint: '비워 두면 제공자 기본값 {{url}}을(를) 사용합니다.',
-      baseUrlRequired: '제공자 API의 주소입니다.',
-      baseUrlInvalid: '기본 URL은 http:// 또는 https://로 시작합니다.',
-      test: '연결 테스트',
-      testing: '테스트하는 중…',
-      testOk: '연결됨: {{model}}이(가) 응답했습니다.',
-      testFailed: '{{model}}이(가) 응답하지 않았습니다: {{message}}',
-      testNeedsModel: '연결을 테스트하려면 모델을 체크하세요.',
-      openCodeHint:
-        'OpenCode는 모든 요청에 x-opencode-session을 보냅니다(대화마다 세션 ID 하나). 모델 계열마다 자체 API로 제공합니다: DeepSeek, GLM, Kimi, MiMo는 DeepSeek 또는 OpenAI 호환, Claude, MiniMax, Qwen은 Anthropic, GPT와 Grok은 OpenAI. 필요한 유형마다 이 기본 URL로 서비스를 추가하세요.',
-    },
-    models: {
-      title: '모델',
-      description:
-        '이 서비스가 제공하는 모델을 체크하고 각각의 용도를 지정하세요: 채팅 모델은 Agent에 답하고, 임베딩 모델은 검색용으로 텍스트를 인덱싱하며, 재순위 모델은 검색 결과를 정렬합니다. 임베딩 모델은 특정 크기의 벡터를 요구할 수 있습니다.',
-      fetching: '제공자의 모델을 가져오는 중…',
-      fetchFailed: '제공자가 모델 목록을 제공하지 않았습니다: {{message}}',
-      fetch: '모델 가져오기',
-      search: '모델 검색',
-      noMatch: '일치하는 모델이 없습니다.',
-      empty: '아직 모델이 없습니다. 제공자에서 가져오거나 ID로 추가하세요.',
-      add: '모델 추가',
-      addPlaceholder: '모델 ID',
-      kind: '{{model}}의 용도',
-      kinds: {
-        chat: '채팅',
-        embedding: '임베딩',
-        rerank: '재순위',
-      },
-      test: '{{model}} 테스트',
-      testOk: '{{kind}}(으)로 응답했습니다.',
-      testFailed: '응답하지 않았습니다: {{message}}',
-      notKind: {
-        chat: '채팅 모델이 아닌 것 같습니다',
-        embedding: '임베딩 모델이 아닌 것 같습니다',
-        rerank: '재순위 모델이 아닌 것 같습니다',
-      },
-      looksLike: '{{notKind}}: {{kind}}(으)로 응답합니다.',
-      kindNouns: {
-        chat: '채팅 모델',
-        embedding: '임베딩 모델',
-        rerank: '재순위 모델',
-      },
-      dimensions: '{{model}}의 벡터 크기',
-      dimensionsPlaceholder: '기본값',
-      counts: {
-        chat: '채팅 {{count}}',
-        embedding: '임베딩 {{count}}',
-        rerank: '재순위 {{count}}',
-      },
-    },
   },
   prices: {
     loadFailed: '모델 가격을 불러올 수 없습니다',

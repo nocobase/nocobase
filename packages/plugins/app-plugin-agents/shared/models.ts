@@ -305,6 +305,13 @@ export interface ModelServiceView {
   readonly enabled: boolean;
   /** The models it offers, in order. */
   readonly models: readonly ModelOption[];
+  /**
+   * When its connection was last checked: a person testing it, or a run its provider refused for its key. Null or
+   * absent when never (absent from older servers).
+   */
+  readonly lastCheckedAt?: string | null;
+  /** What the provider said at the last check when it failed; null or absent when it answered. */
+  readonly lastCheckError?: string | null;
 }
 
 export interface ModelInput {

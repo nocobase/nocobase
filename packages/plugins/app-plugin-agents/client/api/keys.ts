@@ -17,6 +17,7 @@ export const agentsKeys: {
   readonly users: readonly ['agents', 'users'];
   readonly models: readonly ['agents', 'models'];
   readonly services: readonly ['agents', 'services'];
+  readonly defaultModels: readonly ['agents', 'default-models'];
   readonly modelProviders: readonly ['agents', 'model-providers'];
   readonly chatRoles: readonly ['agents', 'chat-roles'];
   readonly prices: readonly ['agents', 'prices'];
@@ -95,6 +96,7 @@ export const agentsKeys: {
   modelProviders: ['agents', 'model-providers'],
   chatRoles: ['agents', 'chat-roles'],
   prices: ['agents', 'prices'],
+  defaultModels: ['agents', 'default-models'],
   providerModels: (service) => ['agents', 'provider-models', service],
   vocabulary: ['agents', 'vocabulary'],
   usage: (query) => ['agents', 'usage', query],

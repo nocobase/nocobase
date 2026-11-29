@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const jaJP: LocaleResource<typeof enUS> = {
+const jaJP: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'エージェント設定を開く',
   myConversations: '自分の会話',
   fileUsage: 'チャットの添付ファイル',
@@ -1483,108 +1483,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       '新しいAgentsやアプリケーションに付属のAgentなど、独自の応答モデルを持たないオンライン Agent。',
     none: 'チャット モデルはまだオンになっていません。モデル サービスを追加し、チャット モデルをオンにします。最初のモデルがデフォルトになります。',
     saved: 'デフォルトのチャットモデルは{{model}}になりました。',
-  },
-  services: {
-    list: 'モデルサービス',
-    columns: {
-      name: '名前',
-      provider: 'プロバイダーの種類',
-      status: '状態',
-    },
-    loadFailed: 'モデルサービスをロードできませんでした',
-    empty: {
-      title: 'モデルサービスはまだありません',
-      description:
-        'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
-      readOnly: '管理者にモデル サービスの追加を依頼します。',
-    },
-    add: {
-      open: 'サービスの追加',
-      title: 'モデルサービスの追加',
-      provider: 'プロバイダーの種類',
-      created: '{{title}} を追加しました。',
-    },
-    status: {
-      on: 'オン',
-      off: 'オフ',
-      noKey: 'APIキーなし',
-      noModels: 'モデルなし',
-    },
-    service: {
-      edit: '{{title}}を編集',
-      defaultHost: 'プロバイダーのデフォルト',
-      actions: '{{title}} のその他のアクション',
-      turnOn: 'オンにする',
-      turnOff: 'オフにする',
-      turnedOn: '{{title}} がオンです。',
-      turnedOff: '{{title}} がオフです。',
-      name: '名前',
-      enabled: '有効',
-      enabledHint:
-        'オンラインAgentsは、そのモデルがオンになっている間のみ使用できます。',
-      saved: '{{title}} が保存されました。',
-      delete: '削除',
-      deleteTitle: '{{title}}を削除しますか？',
-      deleteDescription:
-        'そのモデルを使用するエージェントは、別のモデルが与えられるまで応答を停止し、そのモデルの価格は削除されます。',
-      deleted: '{{title}}を削除しました。',
-    },
-    connection: {
-      apiKey: 'APIキー',
-      keyPlaceholder: 'APIキーを貼り付けます',
-      baseUrl: 'ベース URL',
-      baseUrlHint: 'Empty はプロバイダーのデフォルトの {{url}} を使用します。',
-      baseUrlRequired: 'プロバイダーのアドレス API。',
-      baseUrlInvalid: 'ベースの URL は http:// または https://. で始まります',
-      test: 'テスト接続',
-      testing: 'テスト中…',
-      testOk: '接続しました: {{model}} が応答しました。',
-      testFailed: '{{model}} は応答しませんでした: {{message}}',
-      testNeedsModel: '接続をテストするにはモデルを確認してください。',
-      openCodeHint:
-        'OpenCode は、リクエストごとに x-opencode-session を送信します（会話ごとに 1 つのセッション ID）。モデルの種類に応じて API が異なります。DeepSeek、GLM、Kimi、MiMo は DeepSeek または OpenAI 互換 API、Claude、MiniMax、Qwen は Anthropic API、GPT、Grok は OpenAI API を使用します。必要な API の種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
-    },
-    models: {
-      title: 'モデル',
-      description:
-        'このサービスが提供するモデルを確認し、それぞれの目的を説明します。チャット モデルはAgentsに応答し、埋め込みモデルは検索用のテキストにインデックスを付け、再ランク付けモデルは検索結果を並べ替えます。埋め込みモデルは、あるサイズのベクトルを要求する場合があります。',
-      fetching: 'プロバイダーのモデルを取得しています…',
-      fetchFailed: 'プロバイダーはモデルをリストしません: {{message}}',
-      fetch: 'モデルのフェッチ',
-      search: 'モデルの検索',
-      noMatch: '一致するモデルはありません。',
-      empty:
-        'モデルはまだありません。プロバイダーからそれらを取得するか、その ID によって追加します。',
-      add: 'モデルの追加',
-      addPlaceholder: 'モデルID',
-      kind: '{{model}} の目的',
-      kinds: {
-        chat: 'チャット',
-        embedding: '埋め込み',
-        rerank: 'リランク',
-      },
-      test: 'テスト {{model}}',
-      testOk: '{{kind}}と回答しました。',
-      testFailed: '回答しませんでした: {{message}}',
-      notKind: {
-        chat: 'このモデルはチャットモデルのようには見えません',
-        embedding: 'このモデルは埋め込みモデルのように見えません',
-        rerank: 'このモデルはリランクモデルとは思えません',
-      },
-      looksLike: '{{notKind}}: {{kind}}と応答します。',
-      kindNouns: {
-        chat: 'チャットモデル',
-        embedding: '埋め込みモデル',
-        rerank: 'リランクモデル',
-      },
-      dimensions: '{{model}}のベクトルサイズ',
-      dimensionsPlaceholder: 'デフォルト',
-      counts: {
-        chat: '{{count}} チャット',
-        embedding: '{{count}}埋め込み',
-        rerank: '{{count}} リランク',
-      },
-    },
   },
   prices: {
     loadFailed: 'モデル価格をロードできませんでした',

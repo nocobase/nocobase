@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const zhTW: LocaleResource<typeof enUS> = {
+const zhTW: PartialTranslation<typeof enUS> = {
   openAgentSettings: '前往 Agent 設定',
   myConversations: '我的會話',
   fileUsage: '對話附件',
@@ -1407,105 +1407,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       '沒有自己答案模型的線上Agents，例如新Agent或隨應用程式附帶的Agent。',
     none: '尚未開啟聊天模式。新增模型服務並開啟聊天模型：第一個模型成為預設模型。',
     saved: '預設聊天模型現在為 {{model}}。',
-  },
-  services: {
-    list: '模特兒服務',
-    columns: {
-      name: '名稱',
-      provider: '提供者型別',
-      status: '狀態',
-    },
-    loadFailed: '無法載入模型服務',
-    empty: {
-      title: '尚無模型服務',
-      description: '新增樣板服務後，線上客服即可透過該服務進行解答。',
-      readOnly: '請求管理員新增模型服務。',
-    },
-    add: {
-      open: '新增服務',
-      title: '新增模型服務',
-      provider: '提供者型別',
-      created: '{{title}}。',
-    },
-    status: {
-      on: '開啟',
-      off: '關閉',
-      noKey: '無 API 鑰匙',
-      noModels: '沒有型號',
-    },
-    service: {
-      edit: '編輯{{title}}',
-      defaultHost: '提供者預設',
-      actions: '{{title}} 的更多操作',
-      turnOn: '開啟',
-      turnOff: '關閉',
-      turnedOn: '{{title}} 已開啟。',
-      turnedOff: '{{title}} 已關閉。',
-      name: '名稱',
-      enabled: '已啟用',
-      enabledHint: '線上Agents只能在其模型開啟時使用其模型。',
-      saved: '{{title}} 已儲存。',
-      delete: '刪除',
-      deleteTitle: '刪除{{title}}？',
-      deleteDescription:
-        '使用其模型的代理將停止回答，直到獲得另一個模型，並且其模型價格將被刪除。',
-      deleted: '{{title}} 已刪除。',
-    },
-    connection: {
-      apiKey: 'API 鑰匙',
-      keyPlaceholder: '貼上API金鑰',
-      baseUrl: '基底 URL',
-      baseUrlHint: '空使用提供者的預設值 {{url}}。',
-      baseUrlRequired: '提供者 API 的地址。',
-      baseUrlInvalid: '基本 URL 以 http:// 或 https://. 開頭',
-      test: '測試連線',
-      testing: '測試...',
-      testOk: '已連線：{{model}} 已接聽。',
-      testFailed: '{{model}} 未回答：{{message}}',
-      testNeedsModel: '檢查型號以測試連線。',
-      openCodeHint:
-        'OpenCode 會在每個請求中傳送 x-opencode-session（每段對話一個工作階段 ID）。它透過各模型系列專用的 API 提供服務：DeepSeek、GLM、Kimi 和 MiMo 使用 DeepSeek 或 OpenAI-compatible 介面；Claude、MiniMax 和 Qwen 使用 Anthropic；GPT 和 Grok 使用 OpenAI。請依需求新增各型別的服務，並全部使用此基底 URL。',
-    },
-    models: {
-      title: '模型',
-      description:
-        '檢查此服務提供的模型，並說明每個模型的用途：聊天模型回答Agents、嵌入模型索引文字以進行搜尋、重新排列模型順序搜尋結果。嵌入模型可能需要一定大小的向量。',
-      fetching: '正在取得提供者的模型...',
-      fetchFailed: '供應商不會列出其型號：{{message}}',
-      fetch: '取得模型',
-      search: '搜尋型號',
-      noMatch: '沒有型號匹配。',
-      empty: '尚無型號。從提供者處取得它們，或透過其 ID 新增一個。',
-      add: '新增型號',
-      addPlaceholder: '型號 ID',
-      kind: '{{model}} 的用途',
-      kinds: {
-        chat: '聊天',
-        embedding: '嵌入',
-        rerank: '重新排名',
-      },
-      test: '測試{{model}}',
-      testOk: '回答為{{kind}}。',
-      testFailed: '未回答：{{message}}',
-      notKind: {
-        chat: '這個模型看起來不像聊天模型',
-        embedding: '這個模型看起來不像嵌入模型',
-        rerank: '該模型看起來不像重新排序模型',
-      },
-      looksLike: '{{notKind}}：答案為{{kind}}。',
-      kindNouns: {
-        chat: '聊天模型',
-        embedding: '嵌入模型',
-        rerank: '重新排序模型',
-      },
-      dimensions: '{{model}} 的向量大小',
-      dimensionsPlaceholder: '預設',
-      counts: {
-        chat: '{{count}} 聊天',
-        embedding: '{{count}} 嵌入',
-        rerank: '{{count}} 重新排名',
-      },
-    },
   },
   prices: {
     loadFailed: '無法載入型號價格',

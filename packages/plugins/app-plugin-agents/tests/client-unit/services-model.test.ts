@@ -165,8 +165,22 @@ describe('the model services UI model', () => {
     expect(hostOf(service('c', 'openai-compatible'))).toBeNull();
   });
 
-  it('tells what a service lacks', () => {
-    expect(serviceStatus(service('a', 'openai'))).toBe('on');
+  it('tells what a service lacks, and how its last check went', () => {
+    // Never checked yet.
+    expect(serviceStatus(service('a', 'openai'))).toBe('unchecked');
+    expect(
+      serviceStatus(
+        service('a', 'openai', { lastCheckedAt: '2026-11-29T00:00:00.000Z' }),
+      ),
+    ).toBe('on');
+    expect(
+      serviceStatus(
+        service('a', 'openai', {
+          lastCheckedAt: '2026-11-29T00:00:00.000Z',
+          lastCheckError: 'Unauthorized',
+        }),
+      ),
+    ).toBe('failed');
     expect(serviceStatus(service('a', 'openai', { enabled: false }))).toBe(
       'off',
     );
@@ -175,7 +189,7 @@ describe('the model services UI model', () => {
     );
     // A provider that needs no key is on without one.
     expect(serviceStatus(service('a', 'ollama', { apiKeySet: false }))).toBe(
-      'on',
+      'unchecked',
     );
     expect(serviceStatus(service('a', 'openai', { models: [] }))).toBe(
       'noModels',

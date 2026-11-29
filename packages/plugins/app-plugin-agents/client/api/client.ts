@@ -29,6 +29,7 @@ import type { PricesAnswer, PricesInput } from '../../shared/reports.js';
 import type {
   CreateModelServiceRequest,
   ModelCatalog,
+  DefaultModels,
   ModelCheck,
   ModelConnectionCheckRequest,
   ModelConnectionRequest,
@@ -162,6 +163,15 @@ export class AgentsApi {
 
   public deleteService(name: string): Promise<void> {
     return this.send(`services/${id(name)}`, 'DELETE');
+  }
+
+  /** The default chat model, as set and as used now. */
+  public defaultModels(): Promise<DefaultModels> {
+    return this.get('defaultModels');
+  }
+
+  public setDefaultChatModel(chat: ModelRef): Promise<DefaultModels> {
+    return this.send('defaultModels', 'PATCH', { chat });
   }
 
   /** The models a provider lists over a connection being edited or saved. */

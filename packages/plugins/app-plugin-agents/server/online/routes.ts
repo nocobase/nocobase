@@ -15,6 +15,7 @@ import {
   listResponse,
 } from '@nocobase/app-server/router';
 import type { Hono, MiddlewareHandler } from 'hono';
+import { z } from 'zod';
 
 import type { SettingsAction } from '../../shared/access.js';
 import type { Agents } from '../composition.js';
@@ -23,6 +24,7 @@ import { domainRouter } from '../kernel/http.js';
 import type { AdminEnv } from '../routes/admin.js';
 import { tags } from '../routes/openapi.js';
 import {
+  DefaultModelsSchema,
   ModelCatalogQuery,
   ModelCatalogServiceSchema,
   ModelCheckSchema,
@@ -171,6 +173,51 @@ export function createModelRoutes(
       const data = await online.services.list();
       return context.json({ data, meta: { total: data.length } });
     },
+  );
+  // The default chat model the Models page sets: what new agents and agents with no model of their own answer with.
+  router.get(
+    '/defaultModels',
+    scoped,
+    allow('agents.services', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Get the default models',
+      operationId: 'agentsGetDefaultModels',
+      ...cliRoute({ command: 'service defaults' }),
+      description:
+        'Needs `agents.services` read. The default chat model as set, and the one used now.',
+      responses: {
+        200: dataResponse(DefaultModelsSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    async (context) =>
+      context.json({ data: await online.services.defaults() }),
+  );
+  router.patch(
+    '/defaultModels',
+    scoped,
+    allow('agents.services', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Set the default models',
+      operationId: 'agentsUpdateDefaultModels',
+      ...cliRoute({ command: 'service set-default', bodyFile: 'file' }),
+      description:
+        'Needs `agents.services` manage. The chat model must be one an enabled service offers.',
+      responses: {
+        200: dataResponse(DefaultModelsSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', z.strictObject({ chat: ModelRefSchema })),
+    async (context) =>
+      context.json({
+        data: await online.services.setDefaultChat(
+          context.req.valid('json').chat,
+          context.get('caller').userId,
+        ),
+      }),
   );
   router.post(
     '/services',

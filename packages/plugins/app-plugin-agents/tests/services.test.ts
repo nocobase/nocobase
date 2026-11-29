@@ -112,6 +112,8 @@ describe('model services', () => {
           dimensions: null,
         },
       ],
+      lastCheckedAt: null,
+      lastCheckError: null,
     });
     // Several services of one provider, the second named apart.
     expect((await services.create(local())).name).toBe('local-2');
@@ -235,6 +237,41 @@ describe('model services', () => {
     ).toEqual({ ok: false, message: 'Incorrect API key.' });
   });
 
+  it('remembers the last check of a saved service, by hand or by a refused run', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    const saved = await services.create(local());
+    // Never checked yet: older services read the same way.
+    expect(saved).toMatchObject({ lastCheckedAt: null, lastCheckError: null });
+    // A connection being edited says nothing about the saved one.
+    await services.models({ service: 'local', apiKey: 'bad-key' });
+    expect((await services.list())[0]).toMatchObject({ lastCheckedAt: null });
+    await services.models({ service: 'local' });
+    const checked = (await services.list())[0];
+    expect(checked?.lastCheckedAt).toEqual(expect.any(String));
+    expect(checked?.lastCheckError).toBeNull();
+    // A model's own failure is not the service's.
+    mock.answer({ status: 404, error: { message: 'No such model.' } });
+    await services.check({ service: 'local', model: 'mock-model' });
+    expect((await services.list())[0]?.lastCheckError).toBeNull();
+    // A run the provider refuses for the key is remembered.
+    mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
+    await expect(
+      h.services.models.gateway.generate({
+        model: { modelService: 'local', model: 'mock-model' },
+        prompt: 'hello',
+        source: 'test',
+      }),
+    ).rejects.toMatchObject({ code: 'auth' });
+    expect((await services.list())[0]?.lastCheckError).toBe(
+      'Incorrect API key.',
+    );
+    // Testing it again by hand clears it.
+    mock.answer({ text: ['ok'] });
+    await services.check({ service: 'local', model: 'mock-model' });
+    expect((await services.list())[0]?.lastCheckError).toBeNull();
+  });
+
   it('says a model looks like another kind when it answers as that kind instead', async () => {
     h = await createHarness();
     const services = h.services.models.services;
@@ -351,6 +388,40 @@ describe('model services', () => {
         dimensions: null,
       },
     ]);
+  });
+
+  it('reads and sets the default chat model behind agents.services', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      ...local(),
+      models: [{ value: 'mock-model' }, { value: 'mock-mini' }],
+    });
+    const reader = { user: 'bob', can: ['agents.services/read'] };
+    const read = await h.request('GET', '/agents/defaultModels', reader);
+    expect(read.status).toBe(200);
+    expect(read.body.data).toMatchObject({
+      chat: { modelService: 'local', model: 'mock-model' },
+      effectiveChat: { modelService: 'local', model: 'mock-model' },
+    });
+    const body = { chat: { modelService: 'local', model: 'mock-mini' } };
+    expect(
+      (await h.request('PATCH', '/agents/defaultModels', { ...reader, body }))
+        .status,
+    ).toBe(403);
+    const set = await h.request('PATCH', '/agents/defaultModels', {
+      ...ADMIN,
+      body,
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.data.effectiveChat).toMatchObject({ model: 'mock-mini' });
+    expect(
+      (
+        await h.request('PATCH', '/agents/defaultModels', {
+          ...ADMIN,
+          body: { chat: { modelService: 'local', model: 'nope' } },
+        })
+      ).status,
+    ).toBe(400);
   });
 
   it('serves the routes behind agents.services read and manage', async () => {

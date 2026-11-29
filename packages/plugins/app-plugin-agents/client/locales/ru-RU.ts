@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const ruRU: LocaleResource<typeof enUS> = {
+const ruRU: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Открыть настройки агентов',
   myConversations: 'Мои беседы',
   fileUsage: 'Вложения чата',
@@ -1524,108 +1524,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Ею отвечают онлайн-Agent без собственных моделей, например новый Agent или поставляемый с приложением.',
     none: 'Ни одна модель чата ещё не включена. Добавьте сервис модели и включите модель чата: первая станет моделью по умолчанию.',
     saved: 'Модель чата по умолчанию теперь {{model}}.',
-  },
-  services: {
-    list: 'Сервисы моделей',
-    columns: {
-      name: 'Название',
-      provider: 'Тип провайдера',
-      status: 'Статус',
-    },
-    loadFailed: 'Не удалось загрузить сервисы моделей',
-    empty: {
-      title: 'Сервисов моделей пока нет',
-      description:
-        'После добавления сервиса модели онлайн-Agent смогут отвечать через него.',
-      readOnly: 'Попросите администратора добавить сервис модели.',
-    },
-    add: {
-      open: 'Добавить сервис',
-      title: 'Добавить сервис модели',
-      provider: 'Тип провайдера',
-      created: '{{title}} добавлен.',
-    },
-    status: {
-      on: 'Вкл.',
-      off: 'Выкл.',
-      noKey: 'Нет API-ключа',
-      noModels: 'Нет включённых моделей',
-    },
-    service: {
-      edit: 'Изменить {{title}}',
-      defaultHost: 'По умолчанию провайдера',
-      actions: 'Другие действия для {{title}}',
-      turnOn: 'Включить',
-      turnOff: 'Выключить',
-      turnedOn: '{{title}} включён.',
-      turnedOff: '{{title}} выключен.',
-      name: 'Название',
-      enabled: 'Включён',
-      enabledHint:
-        'Онлайн-Agent могут использовать его модели, только пока он включён.',
-      saved: '{{title}} сохранён.',
-      delete: 'Удалить',
-      deleteTitle: 'Удалить {{title}}?',
-      deleteDescription:
-        'Agent, использующие его модели, перестанут отвечать, пока им не назначат другие, а цены его моделей будут удалены.',
-      deleted: '{{title}} удалён.',
-    },
-    connection: {
-      apiKey: 'API-ключ',
-      keyPlaceholder: 'Вставьте API-ключ',
-      baseUrl: 'Базовый URL',
-      baseUrlHint:
-        'Если пусто, используется адрес провайдера по умолчанию: {{url}}.',
-      baseUrlRequired: 'Адрес API провайдера.',
-      baseUrlInvalid: 'Базовый URL начинается с http:// или https://.',
-      test: 'Проверить подключение',
-      testing: 'Проверка…',
-      testOk: 'Подключено: {{model}} ответила.',
-      testFailed: '{{model}} не ответила: {{message}}',
-      testNeedsModel: 'Отметьте модель, чтобы проверить подключение.',
-      openCodeHint:
-        'OpenCode отправляет x-opencode-session с каждым запросом (один id сеанса на разговор). Каждое семейство моделей обслуживается через свой API: DeepSeek, GLM, Kimi и MiMo — через DeepSeek или OpenAI-совместимый, Claude, MiniMax и Qwen — через Anthropic, GPT и Grok — через OpenAI. Добавьте сервис каждого нужного типа, все с этим базовым URL.',
-    },
-    models: {
-      title: 'Модели',
-      description:
-        'Отметьте модели, которые предлагает этот сервис, и укажите назначение каждой: модели чата отвечают за Agent, модели эмбеддингов индексируют текст для поиска, модели переранжирования упорядочивают результаты поиска. Модель эмбеддингов может запрашивать векторы определённого размера.',
-      fetching: 'Получение моделей провайдера…',
-      fetchFailed: 'Провайдер не выдал список моделей: {{message}}',
-      fetch: 'Получить модели',
-      search: 'Поиск моделей',
-      noMatch: 'Нет подходящих моделей.',
-      empty: 'Моделей пока нет. Получите их от провайдера или добавьте по ID.',
-      add: 'Добавить модель',
-      addPlaceholder: 'ID модели',
-      kind: 'Назначение {{model}}',
-      kinds: {
-        chat: 'Чат',
-        embedding: 'Эмбеддинги',
-        rerank: 'Переранжирование',
-      },
-      test: 'Проверить {{model}}',
-      testOk: 'Ответила как {{kind}}.',
-      testFailed: 'Не ответила: {{message}}',
-      notKind: {
-        chat: 'Эта модель не похожа на модель чата',
-        embedding: 'Эта модель не похожа на модель эмбеддингов',
-        rerank: 'Эта модель не похожа на модель переранжирования',
-      },
-      looksLike: '{{notKind}}: она отвечает как {{kind}}.',
-      kindNouns: {
-        chat: 'модель чата',
-        embedding: 'модель эмбеддингов',
-        rerank: 'модель переранжирования',
-      },
-      dimensions: 'Размер вектора {{model}}',
-      dimensionsPlaceholder: 'По умолчанию',
-      counts: {
-        chat: 'Чат: {{count}}',
-        embedding: 'Эмбеддинги: {{count}}',
-        rerank: 'Переранжирование: {{count}}',
-      },
-    },
   },
   prices: {
     loadFailed: 'Не удалось загрузить цены моделей',

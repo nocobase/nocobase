@@ -1,8 +1,8 @@
-import type { LocaleResource } from '@nocobase/i18n';
+import type { PartialTranslation } from './partial.js';
 
 import type enUS from './en-US.js';
 
-const idID: LocaleResource<typeof enUS> = {
+const idID: PartialTranslation<typeof enUS> = {
   openAgentSettings: 'Buka pengaturan agen',
   myConversations: 'Percakapan saya',
   fileUsage: 'Lampiran obrolan',
@@ -1481,108 +1481,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Agent online yang tidak memiliki model jawaban sendiri, seperti Agent baru atau yang disertakan dengan aplikasi.',
     none: 'Belum ada model obrolan yang diaktifkan. Tambahkan layanan model dan aktifkan model obrolan: yang pertama menjadi default.',
     saved: 'Model obrolan default sekarang adalah {{model}}.',
-  },
-  services: {
-    list: 'Layanan model',
-    columns: {
-      name: 'Nama',
-      provider: 'Jenis penyedia',
-      status: 'Status',
-    },
-    loadFailed: 'Tidak dapat memuat layanan model',
-    empty: {
-      title: 'Belum ada layanan model',
-      description:
-        'Setelah Anda menambahkan layanan model, Agent online dapat menjawabnya.',
-      readOnly: 'Minta administrator untuk menambahkan layanan model.',
-    },
-    add: {
-      open: 'Tambahkan layanan',
-      title: 'Tambahkan layanan model',
-      provider: 'Jenis penyedia',
-      created: '{{title}} ditambahkan.',
-    },
-    status: {
-      on: 'Aktif',
-      off: 'Mati',
-      noKey: 'Tidak ada kunci API',
-      noModels: 'Tidak ada model yang aktif',
-    },
-    service: {
-      edit: 'Sunting {{title}}',
-      defaultHost: 'Default penyedia',
-      actions: 'Tindakan lainnya untuk {{title}}',
-      turnOn: 'Nyalakan',
-      turnOff: 'Matikan',
-      turnedOn: '{{title}} aktif.',
-      turnedOff: '{{title}} mati.',
-      name: 'Nama',
-      enabled: 'Aktif',
-      enabledHint:
-        'Agent online hanya dapat menggunakan modelnya saat modelnya aktif.',
-      saved: '{{title}} disimpan.',
-      delete: 'Hapus',
-      deleteTitle: 'Hapus {{title}}?',
-      deleteDescription:
-        'Agen yang menggunakan modelnya berhenti menjawab sampai mereka diberikan model lain, dan harga modelnya dihapus.',
-      deleted: '{{title}} dihapus.',
-    },
-    connection: {
-      apiKey: 'Kunci API',
-      keyPlaceholder: 'Tempelkan kunci API',
-      baseUrl: 'URL dasar',
-      baseUrlHint: 'Kosong menggunakan default penyedia, {{url}}.',
-      baseUrlRequired: 'Alamat API penyedia.',
-      baseUrlInvalid: 'Basis URL dimulai dengan http:// atau https://.',
-      test: 'Uji koneksi',
-      testing: 'Pengujian…',
-      testOk: 'Terhubung: {{model}} menjawab.',
-      testFailed: '{{model}} tidak menjawab: {{message}}',
-      testNeedsModel: 'Periksa model untuk menguji koneksi.',
-      openCodeHint:
-        'OpenCode mengirimkan x-opencode-session dengan setiap permintaan (satu id sesi per percakapan). Ini melayani setiap keluarga model melalui API-nya sendiri: DeepSeek, GLM, Kimi dan MiMo melalui DeepSeek atau OpenAI-compatible, Claude, MiniMax dan Qwen melalui Anthropic, GPT dan Grok melalui OpenAI. Tambahkan layanan dari setiap jenis yang Anda perlukan, semuanya dengan basis URL ini.',
-    },
-    models: {
-      title: 'Model',
-      description:
-        'Periksa model yang ditawarkan layanan ini, dan jelaskan kegunaan masing-masing model: Agent penjawab model obrolan, penyematan teks indeks model untuk pencarian, peringkat ulang model hasil pencarian pesanan. Model penyematan mungkin meminta vektor dengan ukuran tertentu.',
-      fetching: 'Mengambil model penyedia…',
-      fetchFailed: 'Penyedia tidak akan mencantumkan modelnya: {{message}}',
-      fetch: 'Ambil model',
-      search: 'Model pencarian',
-      noMatch: 'Tidak ada model yang cocok.',
-      empty:
-        'Belum ada model. Ambil dari penyedia, atau tambahkan berdasarkan ID-nya.',
-      add: 'Tambahkan model',
-      addPlaceholder: 'ID Model',
-      kind: 'Untuk apa {{model}}',
-      kinds: {
-        chat: 'Obrolan',
-        embedding: 'Penyematan',
-        rerank: 'Ubah peringkat',
-      },
-      test: 'Uji {{model}}',
-      testOk: 'Dijawab sebagai {{kind}}.',
-      testFailed: 'Tidak menjawab: {{message}}',
-      notKind: {
-        chat: 'Model ini tidak terlihat seperti model obrolan',
-        embedding: 'Model ini tidak terlihat seperti model penyematan',
-        rerank: 'Model ini tidak terlihat seperti model rerank',
-      },
-      looksLike: '{{notKind}}: dijawab sebagai {{kind}}.',
-      kindNouns: {
-        chat: 'model obrolan',
-        embedding: 'model penyematan',
-        rerank: 'model pemeringkatan ulang',
-      },
-      dimensions: 'Ukuran vektor {{model}}',
-      dimensionsPlaceholder: 'Default',
-      counts: {
-        chat: 'Obrolan {{count}}',
-        embedding: 'penyematan {{count}}',
-        rerank: 'peringkat ulang {{count}}',
-      },
-    },
   },
   prices: {
     loadFailed: 'Tidak dapat memuat harga model',

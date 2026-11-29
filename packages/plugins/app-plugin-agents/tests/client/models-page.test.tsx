@@ -1,13 +1,15 @@
 /**
- * The Models page: the model services in a table, a service per row, several of one provider. Adding one and clicking
- * one open the same dialog: one form (provider type when adding, name, base URL, write-only key, connection test, checked models, on
- * or off) saved at once. A row's menu edits it, turns it on or off or deletes it. The prices are the Usage page's.
+ * The Models page: a failure alert for a service its provider refused, the default chat model, then the services in a
+ * table with their models, users, last check and switch. A row opens its editor in a side sheet: the key replaced only
+ * on request, a connection test that needs no model, the models filtered by kind with their own tests, and models added
+ * from the provider's list. "Add service" fetches the provider's models and ticks the common ones.
  */
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ModelServiceView } from '../../shared/models.js';
+import { commonModels } from '../../client/online/model.js';
 import { callsTo, clientMocks, resetApi } from './fake-client.js';
 import { renderPage } from './render.js';
 
@@ -35,13 +37,18 @@ function serve(permissions: readonly string[] = ALL): void {
       'agents/services': () => state.services,
       'POST agents/services': () => ({ ...state.services[0], name: 'new' }),
       'PATCH agents/services/team': () => state.services[0],
-      'POST agents/discoverModels': () => ({
-        ok: true,
-        items: [
-          { id: 'mock-mini', kind: 'chat' },
-          { id: 'mock-model', kind: 'chat' },
-        ],
-      }),
+      'POST agents/discoverModels': (request) =>
+        (request.json as { apiKey?: string }).apiKey === 'bad-key'
+          ? { ok: false, message: 'Incorrect API key.' }
+          : {
+              ok: true,
+              items: [
+                { id: 'mock-mini', kind: 'chat' },
+                { id: 'mock-model', kind: 'chat' },
+                { id: 'mock-2-preview', kind: 'chat' },
+                { id: 'mock-embed', kind: 'embedding' },
+              ],
+            },
       'POST agents/checkConnection': (request) => {
         const { model, kind } = request.json as { model: string; kind: string };
         // mock-mini is a chat model, whatever it is checked as.
@@ -67,13 +74,18 @@ function serve(permissions: readonly string[] = ALL): void {
             }
           : null,
       }),
-      'PUT agents/defaultModels/chat': (request) => ({
-        chat: request.json,
-        effectiveChat: {
-          ...(request.json as object),
-          serviceTitle: 'Lab',
-          modelLabel: 'lab-model',
-        },
+      'PATCH agents/defaultModels': (request) => ({
+        chat: (request.json as { chat: unknown }).chat,
+        effectiveChat: null,
+      }),
+      'agents/usage': () => ({
+        from: '2026-11-01',
+        to: '2026-11-30',
+        groupBy: 'model',
+        rows: [{ key: 'mock-model', cost: { CNY: 12.5 } }],
+        totals: {},
+        daily: [],
+        unpricedModels: [],
       }),
     },
     permissions,
@@ -99,6 +111,8 @@ function service(extra: Partial<ModelServiceView> = {}): ModelServiceView {
         dimensions: null,
       },
     ],
+    lastCheckedAt: null,
+    lastCheckError: null,
     ...extra,
   };
 }
@@ -106,15 +120,25 @@ function service(extra: Partial<ModelServiceView> = {}): ModelServiceView {
 const servicesList = () =>
   screen.findByRole('table', { name: 'services.list' });
 
+async function openSheet(title = 'Team'): Promise<HTMLElement> {
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: `services.service.edit(title=${title})`,
+    }),
+  );
+  return screen.findByRole('dialog');
+}
+
 describe('Agent management › Models', () => {
   beforeEach(() => {
     state.services = [];
     serve();
   });
 
-  it('lists every service, several of one provider, with its provider type, host and status', async () => {
+  it('lists every service with its host, models, users, last check and switch', async () => {
+    const checked = new Date(Date.now() - 5 * 60_000).toISOString();
     state.services = [
-      service(),
+      service({ lastCheckedAt: checked }),
       service({
         name: 'lab',
         title: 'Lab',
@@ -128,6 +152,20 @@ describe('Agent management › Models', () => {
         provider: 'openai',
         baseUrl: null,
         enabled: false,
+        models: [
+          {
+            value: 'gpt-x',
+            label: 'gpt-x',
+            kind: 'chat',
+            dimensions: null,
+          },
+          {
+            value: 'embed-x',
+            label: 'embed-x',
+            kind: 'embedding',
+            dimensions: null,
+          },
+        ],
       }),
     ];
     renderPage(<ModelsPage />);
@@ -140,15 +178,83 @@ describe('Agent management › Models', () => {
       'Team',
     ]);
     expect(rows[0]).toHaveTextContent('api.openai.com');
+    expect(rows[0]).toHaveTextContent('gpt-x、embed-x');
+    expect(rows[0]).toHaveTextContent('services.models.kinds.chat 1');
+    expect(rows[0]).toHaveTextContent('services.models.kinds.embedding 1');
     expect(rows[0]).toHaveTextContent('services.status.off');
-    expect(rows[1]).toHaveTextContent('DeepSeek');
     expect(rows[1]).toHaveTextContent('10.0.0.2:8000');
     expect(rows[1]).toHaveTextContent('services.status.noKey');
     expect(rows[2]).toHaveTextContent('127.0.0.1:9999');
     expect(rows[2]).toHaveTextContent('services.status.on');
+    expect(rows[2]).toHaveTextContent('services.checkedAgo');
+    // The default chat model is Team's: the built-in assistant uses it.
+    await waitFor(() =>
+      expect(rows[2]).toHaveTextContent('services.usage.builtinAgent'),
+    );
+    expect(rows[1]).toHaveTextContent('services.unused');
+    expect(
+      within(rows[0]!).getByRole('switch', {
+        name: 'services.service.toggle(title=OpenAI)',
+      }),
+    ).not.toBeChecked();
+    expect(screen.getByText('services.offNote')).toBeInTheDocument();
   });
 
-  it('adds a service in one dialog: provider type, name, key, base URL and models', async () => {
+  it('alerts a service its provider refused, and opens it ready to replace the key', async () => {
+    state.services = [
+      service({
+        lastCheckedAt: new Date().toISOString(),
+        lastCheckError: '401 invalid x-api-key',
+      }),
+    ];
+    renderPage(<ModelsPage />);
+    const alert = await screen.findByRole('alert', { name: 'Team' });
+    expect(alert).toHaveTextContent('services.failure.title(title=Team)');
+    expect(alert).toHaveTextContent(
+      'services.failure.description(message=401 invalid x-api-key)',
+    );
+    const [row] = within(await servicesList())
+      .getAllByRole('row')
+      .slice(1);
+    expect(row).toHaveTextContent('services.status.failed');
+    await userEvent.click(
+      within(alert).getByRole('button', { name: 'services.failure.replaceKey' }),
+    );
+    const sheet = await screen.findByRole('dialog');
+    expect(
+      within(sheet).getByLabelText('services.connection.apiKey'),
+    ).toHaveAttribute('type', 'password');
+    expect(within(sheet).getAllByRole('alert')[0]).toHaveTextContent(
+      'services.connection.lastFailed',
+    );
+  });
+
+  it('sets the default chat model', async () => {
+    state.services = [
+      service({
+        models: [
+          { value: 'mock-model', label: 'mock-model', kind: 'chat', dimensions: null },
+          { value: 'mock-mini', label: 'mock-mini', kind: 'chat', dimensions: null },
+        ],
+      }),
+    ];
+    renderPage(<ModelsPage />);
+    const select = await screen.findByRole('combobox', {
+      name: 'defaultModel.title',
+    });
+    await waitFor(() => expect(select).toHaveTextContent('Team / mock-model'));
+    await userEvent.click(select);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Team / mock-mini' }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/defaultModels')).toEqual([
+        { chat: { modelService: 'team', model: 'mock-mini' } },
+      ]),
+    );
+  });
+
+  it('adds a service: provider card, key, then the fetched models with the common ones ticked', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
     await servicesList();
@@ -157,31 +263,48 @@ describe('Agent management › Models', () => {
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
-      within(dialog).getByRole('combobox', { name: 'services.add.provider' }),
+      within(dialog).getByRole('radio', { name: 'OpenAI-compatible' }),
     );
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'OpenAI-compatible' }),
+    const add = within(dialog).getByRole('button', {
+      name: 'services.add.submit',
+    });
+    expect(add).toBeDisabled();
+    await userEvent.type(
+      within(dialog).getByLabelText('services.connection.apiKey'),
+      'mock-key',
     );
-    expect(within(dialog).getByLabelText('services.service.name')).toHaveValue(
-      'OpenAI-compatible',
-    );
-    const key = within(dialog).getByLabelText('services.connection.apiKey');
-    expect(key).toHaveAttribute('type', 'password');
-    expect(key).toHaveAttribute(
-      'placeholder',
-      'services.connection.keyPlaceholder',
-    );
-    await userEvent.type(key, 'mock-key');
+    await userEvent.click(within(dialog).getByText('services.add.advanced'));
     await userEvent.type(
       within(dialog).getByLabelText('services.connection.baseUrl'),
       'http://127.0.0.1:9998/v1',
     );
-    await userEvent.type(
-      within(dialog).getByLabelText('services.models.addPlaceholder'),
-      'mock-model{Enter}',
-    );
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'actions.save' }),
+      within(dialog).getByRole('button', { name: 'services.add.fetch' }),
+    );
+    expect(
+      await within(dialog).findByText('services.add.fetched(count=4)'),
+    ).toBeInTheDocument();
+    expect(sent('POST', 'agents/discoverModels')).toEqual([
+      {
+        provider: 'openai-compatible',
+        baseUrl: 'http://127.0.0.1:9998/v1',
+        apiKey: 'mock-key',
+      },
+    ]);
+    // The newest general chat models and an embedding model start ticked; a preview does not.
+    const ticked = (id: string) =>
+      within(within(dialog).getByRole('listitem', { name: id })).getByRole(
+        'checkbox',
+      );
+    expect(ticked('mock-model')).toBeChecked();
+    expect(ticked('mock-mini')).toBeChecked();
+    expect(ticked('mock-embed')).toBeChecked();
+    expect(ticked('mock-2-preview')).not.toBeChecked();
+    await userEvent.click(ticked('mock-mini'));
+    await userEvent.click(
+      within(dialog).getByRole('button', {
+        name: 'services.add.submitWithModels(count=2)',
+      }),
     );
     await waitFor(() =>
       expect(sent('POST', 'agents/services')).toEqual([
@@ -197,6 +320,12 @@ describe('Agent management › Models', () => {
               kind: 'chat',
               dimensions: null,
             },
+            {
+              value: 'mock-embed',
+              label: 'mock-embed',
+              kind: 'embedding',
+              dimensions: null,
+            },
           ],
           enabled: true,
         },
@@ -204,113 +333,33 @@ describe('Agent management › Models', () => {
     );
   });
 
-  it('lets a listed model take another kind before it is checked, and tests each model as its kind', async () => {
+  it('tests the saved connection without choosing a model', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
+    const sheet = await openSheet();
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'services.service.edit(title=Team)',
-      }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    const mini = await within(dialog).findByRole('listitem', {
-      name: 'mock-mini',
-    });
-    // Not checked yet, its kind is already a choice.
-    await userEvent.click(
-      within(mini).getByRole('combobox', {
-        name: 'services.models.kind(model=mock-mini)',
-      }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', {
-        name: 'services.models.kinds.embedding',
-      }),
-    );
-    await userEvent.click(
-      within(mini).getByRole('button', {
-        name: 'services.models.test(model=mock-mini)',
-      }),
+      within(sheet).getByRole('button', { name: 'services.connection.test' }),
     );
     expect(
-      await within(mini).findByText(
-        'services.models.looksLike(notKind=services.models.notKind.embedding,kind=services.models.kindNouns.chat)',
-      ),
+      await within(sheet).findByText(/services\.connection\.testOk\(count=4/u),
     ).toBeInTheDocument();
-    expect(sent('POST', 'agents/checkConnection').at(-1)).toMatchObject({
+    expect(sent('POST', 'agents/discoverModels').at(-1)).toEqual({
       service: 'team',
-      model: 'mock-mini',
-      kind: 'embedding',
+      provider: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:9999/v1',
     });
-    // The checked model is tested as its own kind.
-    const own = within(dialog).getByRole('listitem', { name: 'mock-model' });
-    await userEvent.click(
-      within(own).getByRole('button', {
-        name: 'services.models.test(model=mock-model)',
-      }),
-    );
-    expect(
-      await within(own).findByText(
-        'services.models.testOk(kind=services.models.kindNouns.chat)',
-      ),
-    ).toBeInTheDocument();
-    // Checking it keeps the kind chosen.
-    await userEvent.click(within(mini).getByRole('checkbox'));
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'actions.save' }),
-    );
-    await waitFor(() =>
-      expect(sent('PATCH', 'agents/services/team').at(-1)).toMatchObject({
-        models: [
-          expect.objectContaining({ value: 'mock-model', kind: 'chat' }),
-          expect.objectContaining({ value: 'mock-mini', kind: 'embedding' }),
-        ],
-      }),
-    );
   });
 
-  it('edits a service in one dialog and keeps its key when the key field is left empty', async () => {
+  it('keeps the key unless it is replaced, and saves the sheet at once', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'services.service.edit(title=Team)',
-      }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).queryByLabelText('services.add.provider')).toBeNull();
-    expect(
-      within(dialog).getByLabelText('services.connection.apiKey'),
-    ).toHaveAttribute('placeholder', 'common.secretKept');
-    await waitFor(() =>
-      expect(sent('POST', 'agents/discoverModels')).toEqual([
-        {
-          service: 'team',
-          provider: 'openai-compatible',
-          baseUrl: 'http://127.0.0.1:9999/v1',
-        },
-      ]),
-    );
-
-    const name = within(dialog).getByLabelText('services.service.name');
+    const sheet = await openSheet();
+    expect(within(sheet).getByText('services.connection.keySaved')).toBeInTheDocument();
+    const name = within(sheet).getByLabelText('services.service.name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Team EU');
-    const models = await within(dialog).findByRole('list', {
-      name: 'services.models.title',
-    });
-    const off = await within(models).findByRole('listitem', {
-      name: 'mock-mini',
-    });
-    // Every model says its kind, which can be changed: a listed one the kind discovery guessed.
-    expect(
-      within(off).getByRole('combobox', {
-        name: 'services.models.kind(model=mock-mini)',
-      }),
-    ).toHaveTextContent('services.models.kinds.chat');
-    await userEvent.click(within(off).getByRole('checkbox'));
-    expect(sent('PATCH', 'agents/services/team')).toEqual([]);
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'actions.save' }),
+      within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
       expect(sent('PATCH', 'agents/services/team')).toEqual([
@@ -324,12 +373,6 @@ describe('Agent management › Models', () => {
               kind: 'chat',
               dimensions: null,
             },
-            {
-              value: 'mock-mini',
-              label: 'mock-mini',
-              kind: 'chat',
-              dimensions: null,
-            },
           ],
           enabled: true,
         },
@@ -337,45 +380,19 @@ describe('Agent management › Models', () => {
     );
   });
 
-  it('notes an OpenCode base URL, whose session header is sent automatically', async () => {
-    state.services = [service({ baseUrl: 'https://opencode.ai/zen/go/v1' })];
-    renderPage(<ModelsPage />);
-    await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'services.service.edit(title=Team)',
-      }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText('services.connection.openCodeHint'),
-    ).toBeInTheDocument();
-    // Nothing on the form sets the session header up: the server sends it.
-    expect(within(dialog).queryAllByTestId('ag-service-header')).toEqual([]);
-    expect(
-      within(dialog).queryByRole('button', {
-        name: 'services.connection.addHeader',
-      }),
-    ).toBeNull();
-  });
-
   it('replaces the key with what is typed', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
+    const sheet = await openSheet();
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'services.service.actions(title=Team)',
-      }),
+      within(sheet).getByRole('button', { name: 'services.connection.replace' }),
     );
-    await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'actions.edit' }),
-    );
-    const dialog = await screen.findByRole('dialog');
     await userEvent.type(
-      within(dialog).getByLabelText('services.connection.apiKey'),
+      within(sheet).getByLabelText('services.connection.apiKey'),
       'new-key',
     );
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'actions.save' }),
+      within(sheet).getByRole('button', { name: 'actions.save' }),
     );
     await waitFor(() =>
       expect(sent('PATCH', 'agents/services/team')[0]).toEqual(
@@ -384,21 +401,138 @@ describe('Agent management › Models', () => {
     );
   });
 
-  it('turns a service off from its menu', async () => {
+  it('adds a model from the provider list, changes its kind and tests each model as its kind', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
+    const sheet = await openSheet();
     await userEvent.click(
-      await screen.findByRole('button', {
-        name: 'services.service.actions(title=Team)',
+      within(sheet).getByRole('button', { name: 'services.models.add' }),
+    );
+    const picker = await screen.findByRole('list', {
+      name: 'services.models.add',
+    });
+    const offered = await within(picker).findByRole('listitem', {
+      name: 'mock-model',
+    });
+    expect(within(offered).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await userEvent.click(
+      within(
+        within(picker).getByRole('listitem', { name: 'mock-mini' }),
+      ).getByRole('checkbox'),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'services.models.confirmAdd' }),
+    );
+    const mini = await within(sheet).findByRole('listitem', {
+      name: 'mock-mini',
+    });
+    await userEvent.click(
+      within(mini).getByRole('combobox', {
+        name: 'services.models.kind(model=mock-mini)',
       }),
     );
     await userEvent.click(
-      await screen.findByRole('menuitem', { name: 'services.service.turnOff' }),
+      await screen.findByRole('option', {
+        name: 'services.models.kinds.embedding',
+      }),
+    );
+    await userEvent.click(
+      within(mini).getByRole('button', {
+        name: 'services.models.testLabel(model=mock-mini)',
+      }),
+    );
+    expect(
+      await within(mini).findByText(
+        'services.models.looksLike(notKind=services.models.notKind.embedding,kind=services.models.kindNouns.chat)',
+      ),
+    ).toBeInTheDocument();
+    expect(sent('POST', 'agents/checkConnection').at(-1)).toMatchObject({
+      service: 'team',
+      model: 'mock-mini',
+      kind: 'embedding',
+    });
+    const own = within(sheet).getByRole('listitem', { name: 'mock-model' });
+    await userEvent.click(
+      within(own).getByRole('button', {
+        name: 'services.models.testLabel(model=mock-model)',
+      }),
+    );
+    expect(
+      await within(own).findByText('services.models.available'),
+    ).toBeInTheDocument();
+    // Filtered by kind, the embedding tab shows the model given that kind.
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: /services\.models\.kinds\.embedding/u }),
+    );
+    expect(
+      within(sheet).queryByRole('listitem', { name: 'mock-model' }),
+    ).toBeNull();
+    await userEvent.click(
+      within(sheet).getByRole('button', { name: 'actions.save' }),
+    );
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/services/team').at(-1)).toMatchObject({
+        models: [
+          expect.objectContaining({ value: 'mock-model', kind: 'chat' }),
+          expect.objectContaining({ value: 'mock-mini', kind: 'embedding' }),
+        ],
+      }),
+    );
+  });
+
+  it('notes an OpenCode base URL, whose session header is sent automatically', async () => {
+    state.services = [service({ baseUrl: 'https://opencode.ai/zen/go/v1' })];
+    renderPage(<ModelsPage />);
+    const sheet = await openSheet();
+    expect(
+      within(sheet).getByText('services.connection.openCodeHint'),
+    ).toBeInTheDocument();
+  });
+
+  it('turns a service off with its switch, and deletes it naming who uses it', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    const [row] = within(await servicesList())
+      .getAllByRole('row')
+      .slice(1);
+    await userEvent.click(
+      within(row!).getByRole('switch', {
+        name: 'services.service.toggle(title=Team)',
+      }),
     );
     await waitFor(() =>
       expect(sent('PATCH', 'agents/services/team')).toEqual([
         { enabled: false },
       ]),
+    );
+    await waitFor(() =>
+      expect(row).toHaveTextContent('services.usage.builtinAgent'),
+    );
+    await userEvent.click(
+      within(row!).getByRole('button', {
+        name: 'services.service.actions(title=Team)',
+      }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'services.service.delete' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    expect(confirm).toHaveTextContent(
+      'services.service.deleteUsed(count=1,names=services.usage.builtinAgent)',
+    );
+  });
+
+  it('shows the usage of a service with its last 30 days cost', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    const sheet = await openSheet();
+    await waitFor(() =>
+      expect(within(sheet).getByText(/services\.usage\.agents/u)).toHaveTextContent(
+        /services\.usage\.cost/u,
+      ),
     );
   });
 
@@ -423,15 +557,31 @@ describe('Agent management › Models', () => {
         name: 'services.service.actions(title=Team)',
       }),
     ).toBeNull();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'services.service.edit(title=Team)' }),
-    );
-    const dialog = await screen.findByRole('dialog');
+    const sheet = await openSheet();
+    expect(within(sheet).getByLabelText('services.service.name')).toBeDisabled();
     expect(
-      within(dialog).getByLabelText('services.service.name'),
-    ).toBeDisabled();
-    expect(
-      within(dialog).queryByRole('button', { name: 'actions.save' }),
+      within(sheet).queryByRole('button', { name: 'actions.save' }),
     ).toBeNull();
+    expect(
+      within(sheet).queryByRole('button', { name: 'services.connection.test' }),
+    ).toBeNull();
+  });
+});
+
+describe('commonModels', () => {
+  it('starts with the two newest general chat models and the newest embedding model', () => {
+    expect(
+      commonModels([
+        { id: 'gpt-4o-2024-08-06', kind: 'chat' },
+        { id: 'gpt-5-nano', kind: 'chat' },
+        { id: 'gpt-5.1', kind: 'chat' },
+        { id: 'gpt-5.2', kind: 'chat' },
+        { id: 'gpt-5.2-mini', kind: 'chat' },
+        { id: 'gpt-5.2-pro', kind: 'chat' },
+        { id: 'text-embedding-3-large', kind: 'embedding' },
+        { id: 'text-embedding-3-small', kind: 'embedding' },
+        { id: 'tts-1', kind: 'chat' },
+      ]),
+    ).toEqual(['gpt-5.2', 'gpt-5.2-mini', 'text-embedding-3-large']);
   });
 });

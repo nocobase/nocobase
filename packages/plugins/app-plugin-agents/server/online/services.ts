@@ -79,6 +79,9 @@ interface ServiceRecord {
   readonly sort: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /** Absent before the migration that adds them has run. */
+  readonly lastCheckedAt?: string | Date | null;
+  readonly lastCheckError?: string | null;
 }
 
 const KindSchema = z.enum(MODEL_KINDS as [ModelKind, ...ModelKind[]]);
@@ -371,6 +374,10 @@ function view(record: ServiceRecord): ModelServiceView {
     apiKeySet: record.apiKeyEncrypted !== null,
     enabled: Boolean(record.enabled),
     models: outputModels(record),
+    lastCheckedAt: record.lastCheckedAt
+      ? new Date(record.lastCheckedAt).toISOString()
+      : null,
+    lastCheckError: record.lastCheckError ?? null,
   };
 }
 
@@ -594,6 +601,35 @@ export function createModelServices(deps: {
   const names = async (conn: DatabaseConnection) =>
     new Set((await all(conn)).map((service) => service.name));
 
+  /**
+   * Records the result of checking a saved service's own connection. Never fails the caller: the check's answer
+   * matters more than remembering it.
+   */
+  async function noteCheck(name: string, error: string | null): Promise<void> {
+    try {
+      await deps.tx.run(({ conn }) =>
+        repo(conn).updateMany({
+          filter: { name },
+          values: {
+            lastCheckedAt: deps.clock.now().toISOString(),
+            lastCheckError: error === null ? null : error.slice(0, 500),
+          },
+        }),
+      );
+    } catch {
+      // The service may be gone, or the columns not migrated yet.
+    }
+  }
+
+  /** The saved service whose own connection a request tries; null when it edits any of it. */
+  const savedOnly = (request: ModelConnectionRequest): string | null =>
+    request.service &&
+    request.provider === undefined &&
+    request.baseUrl === undefined &&
+    request.apiKey === undefined
+      ? request.service
+      : null;
+
   return {
     async list() {
       return (await all(deps.tx.read())).map(view);
@@ -656,16 +692,18 @@ export function createModelServices(deps: {
 
     async models(request) {
       const connection = await tried(request);
+      const saved = savedOnly(request);
+      let result: ProviderModels;
       try {
         const kinds = modelProviderOf(connection.provider)?.kinds ?? ['chat'];
-        return {
+        result = {
           ok: true,
           items: (
             await listModels(connection, AbortSignal.timeout(CHECK_TIMEOUT_MS))
           ).map((id) => ({ id, kind: guessModelKind(id, kinds) })),
         };
       } catch (error) {
-        return {
+        result = {
           ok: false,
           message: (error instanceof Error
             ? error.message
@@ -673,6 +711,12 @@ export function createModelServices(deps: {
           ).slice(0, 500),
         };
       }
+      if (saved) await noteCheck(saved, result.ok ? null : result.message);
+      return result;
+    },
+
+    async noteFailure(name, error) {
+      if (error.code === 'auth') await noteCheck(name, error.message);
     },
 
     async check(request) {
@@ -704,6 +748,10 @@ export function createModelServices(deps: {
         }
       };
       const checked = await as(kind);
+      const saved = savedOnly(request);
+      // Only a refused connection says something about the service; a model's own failure does not.
+      if (saved && (checked.ok || checked.code === 'auth'))
+        await noteCheck(saved, checked.ok ? null : checked.message);
       // A model that answers as another kind its provider serves was given the wrong kind; tried at once, unless the
       // failure is the connection's or the account's rather than the model's.
       if (checked.ok || !WRONG_KIND_CODES.has(checked.code ?? 'unknown'))
