@@ -82,6 +82,8 @@ export interface RunRecord {
 }
 
 export interface Timings {
+  /** Initial delay before a standalone launcher retries a failed daemon. */
+  launcherRetryBaseMs?: number;
   heartbeatIntervalMs?: number;
   pollTimeoutMs?: number;
   /** An empty claim answered sooner than this means the server does not long-poll: wait out the rest. */
