@@ -5,6 +5,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import ConfigSet from '../src/commands/config/set.ts';
+import Gc from '../src/commands/gc.ts';
+import { localCommand } from './command-fixture.ts';
 import { RunnerDaemon } from '../src/core/loop.ts';
 import { readConnections, readSettings } from '../src/lib/config.ts';
 import { runnerPaths } from '../src/lib/home.ts';
@@ -83,11 +86,12 @@ describe('cleaning up working directories', () => {
     };
 
   /** Keeps no free space, so what goes does not depend on the disk the tests run on. */
-  const keepNoFreeSpace = () =>
-    cli(['config', 'set', 'min-free-disk', 'off'], env);
+  const configureSpace = async (value: string) =>
+    (await localCommand(ConfigSet, home, ['min-free-disk', value])).run();
+  const list = async () => (await localCommand(Gc, home)).run();
 
   it('shows what would go without removing it, and removes it with --apply', async () => {
-    await keepNoFreeSpace();
+    await configureSpace('off');
     server.workspaceReporting = { intervalMs: 60_000 };
     server.workspaceAnswer = { remove: ['run-1'], keep: ['run-2'] };
     const ended = workspace('TASK-1', 'run-1');
@@ -141,7 +145,7 @@ describe('cleaning up working directories', () => {
     const ended = workspace('TASK-1', 'run-1');
     const ongoing = workspace('TASK-2', 'run-2');
     // More than any disk has free.
-    await cli(['config', 'set', 'min-free-disk', '99.9%'], env);
+    await configureSpace('99.9%');
     const applied = await cli(['gc', '--apply', '--json'], env);
     expect(applied.code).toBe(0);
     const { low, workspaces } = json(applied.stdout).result;
@@ -184,7 +188,7 @@ describe('cleaning up working directories', () => {
         workspaceLimit?: number;
       };
     expect(stored()).not.toHaveProperty('minFreeDisk');
-    const byDefault = json((await cli(['gc', '--json'], env)).stdout).result;
+    const byDefault = await list();
     expect(byDefault.minFreeBytes).toBe(5 * 1024 ** 3);
     const set = await cli(
       ['config', 'set', 'min-free-disk', '20G', '--json'],
@@ -192,17 +196,15 @@ describe('cleaning up working directories', () => {
     );
     expect(set.code).toBe(0);
     expect(stored().minFreeDisk).toEqual({ bytes: 20 * 1024 ** 3 });
-    const listed = await cli(['gc', '--json'], env);
-    expect(json(listed.stdout).result.minFreeBytes).toBe(20 * 1024 ** 3);
-    await cli(['config', 'set', 'min-free-disk', '5%'], env);
+    const listed = await list();
+    expect(listed.minFreeBytes).toBe(20 * 1024 ** 3);
+    await configureSpace('5%');
     expect(stored().minFreeDisk).toEqual({ percent: 5 });
     const bad = await cli(['config', 'set', 'min-free-disk', 'lots'], env);
     expect(bad.code).toBe(5);
-    await cli(['config', 'set', 'min-free-disk', 'off'], env);
+    await configureSpace('off');
     expect(stored().minFreeDisk).toBeNull();
-    expect(
-      json((await cli(['gc', '--json'], env)).stdout).result.minFreeBytes,
-    ).toBeNull();
+    expect((await list()).minFreeBytes).toBeNull();
     const old = await cli(
       ['config', 'set', 'workspace-limit', '40G', '--json'],
       env,
@@ -279,7 +281,7 @@ describe('cleaning up working directories', () => {
   });
 
   it('sends no report to an application that does not announce reports', async () => {
-    await keepNoFreeSpace();
+    await configureSpace('off');
     const kept = workspace('TASK-1', 'run-1');
     const daemon = startDaemon(
       cliEnv(home, {

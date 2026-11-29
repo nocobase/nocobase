@@ -38,7 +38,14 @@ import {
   markDirsPrepared,
   listSubmodules,
 } from '../src/core/checkout.ts';
-import { git, makeRemote, publishSeed, removeDir, tempDir } from './helpers.ts';
+import {
+  git,
+  makeRemote,
+  makeRemoteTemplate,
+  publishSeed,
+  removeDir,
+  tempDir,
+} from './helpers.ts';
 
 const COMMIT = [
   '-c',
@@ -57,7 +64,7 @@ describe('checkout', () => {
 
   beforeAll(() => {
     template = tempDir('checkout-template-');
-    makeRemote(template);
+    makeRemoteTemplate(template);
   });
   afterAll(() => removeDir(template));
 

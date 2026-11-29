@@ -171,6 +171,8 @@ export class FakeServer {
   /** Answer events with the run's unhandled input, as the application does once some arrived. */
   inputsOnEvents = false;
   onCancelAck?: (run: FakeRun) => void;
+  onAcceptedEvents?: (run: FakeRun) => void;
+  beforeComplete?: (run: FakeRun) => void;
   eventsFailures = 0;
   /** Skill bundles by slug, served at `RUNNER_ROUTES.skill`. */
   readonly skillBundles = new Map<string, SkillBundle>();
@@ -819,6 +821,7 @@ export class FakeServer {
           job.events.set(event.seq, event);
           accepted += 1;
         }
+      this.onAcceptedEvents?.(run);
       return ok(c, {
         accepted,
         duplicates: body.events.length - accepted,
@@ -944,6 +947,7 @@ export class FakeServer {
           run.events.set(event.seq, event);
           accepted += 1;
         }
+      this.onAcceptedEvents?.(run);
       return ok(c, {
         accepted,
         duplicates: body.events.length - accepted,
@@ -971,6 +975,7 @@ export class FakeServer {
       if (run instanceof Response) return run;
       if (!active(run)) return error(c, 400, 'RUN_NOT_ACTIVE');
       if (run.cancelRequested) return error(c, 400, 'RUN_CANCEL_REQUESTED');
+      this.beforeComplete?.(run);
       const covered = new Set(body.handledInputIds);
       if (run.withdrawnPending) {
         run.withdrawnPending = false;

@@ -22,6 +22,7 @@ import {
   cliEnv,
   git,
   makeRemote,
+  makeRemoteTemplate,
   publishSeed,
   groupAlive,
   removeDir,
@@ -85,7 +86,7 @@ describe('jobs', () => {
 
   beforeAll(() => {
     template = tempDir('runner-jobs-template-');
-    makeRemote(template, 'app');
+    makeRemoteTemplate(template, 'app');
     const seed = path.join(template, 'app-seed');
     writeFileSync(path.join(seed, 'build.sh'), BUILD_SCRIPT);
     writeFileSync(path.join(seed, 'VERSION'), '1.0.0\n');

@@ -2,6 +2,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 
+import Status from '../src/commands/status.ts';
+import { localCommand } from './command-fixture.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
 import {
   cli,
@@ -60,9 +62,8 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
       'independent occupied application slots',
     );
     expect(a.filter((run) => run.status === 'queued')).toHaveLength(2);
-    const before = JSON.parse(
-      (await cli(['status', '--json'], env)).stdout,
-    ).result;
+    const status = await localCommand(Status, home);
+    const before = await status.run();
     const changedAt = Date.now();
     first.capacity = { slots: 8, toolSlots: { claude: 20 } };
     await waitFor(
@@ -71,9 +72,7 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
       'eight running tasks without completing the first six',
     );
     expect(Date.now() - changedAt).toBeLessThan(60_000);
-    const after = JSON.parse(
-      (await cli(['status', '--json'], env)).stdout,
-    ).result;
+    const after = await status.run();
     expect(after.pid).toBe(before.pid);
     expect(
       after.apps.find((app: { key: string }) => app.key === 'test-app')

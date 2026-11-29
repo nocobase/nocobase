@@ -3,6 +3,8 @@ import { existsSync, rmSync, writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { expect, it } from 'vitest';
 
+import Stop from '../src/commands/stop.ts';
+import { localCommand } from './command-fixture.ts';
 import { launcherPidPath, readLauncherPid } from '../src/core/launcher.ts';
 import { readDaemonPid } from '../src/core/loop.ts';
 import { runnerPaths } from '../src/lib/home.ts';
@@ -52,14 +54,14 @@ it.concurrent(
     await server.listen();
     try {
       await server.seedRunner(home);
+      // Load and prepare the stop command before starting the retry clock.
+      const stop = await localCommand(Stop, home);
       launcher = startFailingLauncher(paths, env);
       const { log, closed } = launcher;
       await waitFor(() =>
         log().includes(`retrying in ${RETRY_MS / 1_000} seconds`),
       );
-      const stopped = await cli(['stop', '--json'], env);
-      expect(stopped.code).toBe(0);
-      expect(JSON.parse(stopped.stdout).result).toEqual({
+      expect(await stop.run()).toEqual({
         stopped: true,
         pid: launcher.child.pid,
       });
@@ -79,7 +81,7 @@ it.concurrent(
       expect(restarted.stdout.trim().endsWith(`Logs: ${paths.logsDir}`)).toBe(
         true,
       );
-      expect((await cli(['stop'], env)).code).toBe(0);
+      expect((await stop.run()).stopped).toBe(true);
     } finally {
       if (await readLauncherPid(paths))
         await cli(['stop', '--timeout', '0'], env);

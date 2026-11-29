@@ -35,7 +35,14 @@ import {
   updateContinuationState,
   readContinuationState,
 } from '../src/core/run-worktrees.ts';
-import { git, makeRemote, publishSeed, removeDir, tempDir } from './helpers.ts';
+import {
+  git,
+  makeRemote,
+  makeRemoteTemplate,
+  publishSeed,
+  removeDir,
+  tempDir,
+} from './helpers.ts';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
@@ -59,7 +66,7 @@ describe('per-attempt worktrees', () => {
 
   beforeAll(() => {
     template = tempDir('run-worktrees-template-');
-    makeRemote(template);
+    makeRemoteTemplate(template);
   });
   afterAll(() => removeDir(template));
   beforeEach(() => {

@@ -273,10 +273,21 @@ export function makeRemote(
     // Copy both repositories so each test can independently change the work tree, refs and config.
     cpSync(path.join(template, `${name}.git`), bare, { recursive: true });
     cpSync(path.join(template, `${name}-seed`), seed, { recursive: true });
-    git(['config', '--local', 'remote.origin.url', seed], bare);
-    git(['config', '--local', 'remote.origin.url', bare], seed);
   }
   return `file://${bare}`;
+}
+
+/** Build the pair once with sibling URLs so copies need no Git setup. */
+export function makeRemoteTemplate(root: string, name = 'origin-repo'): void {
+  makeRemote(root, name);
+  git(
+    ['config', '--local', 'remote.origin.url', `../${name}-seed`],
+    path.join(root, `${name}.git`),
+  );
+  git(
+    ['config', '--local', 'remote.origin.url', `../${name}.git`],
+    path.join(root, `${name}-seed`),
+  );
 }
 
 /** Publishes the seed's `main` (`makeRemote`) to its remote, by fetching rather than pushing for the same reason. */

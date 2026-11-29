@@ -14,6 +14,8 @@ import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { runnerPaths } from '../src/lib/home.ts';
+import ConfigSet from '../src/commands/config/set.ts';
+import { localCommand } from './command-fixture.ts';
 import { readRecords } from '../src/core/supervisor.ts';
 import { PROTOCOL_VERSION } from '../src/protocol/index.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
@@ -517,9 +519,11 @@ describe('runner end to end', () => {
   });
 
   it("leaves the machine's Node.js and pnpm to agents with agent-tools system", async () => {
-    expect(
-      (await cli(['config', 'set', 'agent-tools', 'system'], env)).code,
-    ).toBe(0);
+    const config = await localCommand(ConfigSet, home, [
+      'agent-tools',
+      'system',
+    ]);
+    expect(await config.run()).toMatchObject({ agentTools: 'system' });
     const run = server.enqueue({
       prompt: { system: '', session: 'fresh', turn: 'bash env\nsay done' },
     });
@@ -632,48 +636,58 @@ describe('runner end to end', () => {
       prompt: {
         system: '',
         session: 'fresh',
-        turn: `say ready\n${'sleep 100\nsay tick\n'.repeat(30)}wait-input\nsay finished`,
+        turn: 'say ready\nwait-input\nsay finished',
       },
     });
-    await daemon();
     const id = run.payload.run.id;
-    await waitFor(
-      () => server.events(id).some((event) => event.content === 'ready'),
+    let input: ReturnType<typeof server.addInput> | undefined;
+    // Add the input after the first text arrives, before that events request receives its response.
+    server.onAcceptedEvents = () => {
+      if (
+        !input &&
+        server.events(id).some((event) => event.content === 'ready')
+      )
+        input = server.addInput(id, 'one more thing');
+    };
+    await daemon();
+    const pending = await waitFor(
+      () => input,
       15_000,
-      'ready',
+      'first text and pending input',
     );
-    const input = server.addInput(id, 'one more thing');
     await waitFor(
       () =>
         server
           .events(id)
           .some(
             (event) =>
-              event.type === 'input' && event.meta?.inputId === input.id,
+              event.type === 'input' && event.meta?.inputId === pending.id,
           ),
       2_500,
       'the input to reach the agent',
     );
     await waitFor(() => run.status === 'completed', 15_000, 'completion');
-    expect(run.complete?.handledInputIds).toEqual([input.id]);
+    expect(run.complete?.handledInputIds).toEqual([pending.id]);
   });
 
   it('starts another turn when complete answers RUN_INPUT_PENDING', async () => {
     const run = server.enqueue({
-      prompt: { system: '', session: 'fresh', turn: 'say one\nsleep 600' },
+      prompt: { system: '', session: 'fresh', turn: 'say one' },
     });
-    await daemon();
     const id = run.payload.run.id;
-    // An input added right as the turn ends may miss both the steer and the turn boundary; the complete fence
-    // catches it.
-    await waitFor(
-      () => server.events(id).some((event) => event.content === 'one'),
-      15_000,
-      'first text',
-    );
-    const input = server.addInput(id, 'late comment');
+    let input: ReturnType<typeof server.addInput> | undefined;
+    server.beforeComplete = () => {
+      input ??= server.addInput(id, 'late comment');
+    };
+    await daemon();
     await waitFor(() => run.status === 'completed', 15_000, 'completion');
-    expect(run.complete?.handledInputIds).toContain(input.id);
+    expect(input).toBeDefined();
+    expect(run.complete?.handledInputIds).toContain(input?.id);
+    expect(
+      run.reports
+        .filter((report) => report.kind === 'complete')
+        .map((report) => report.status),
+    ).toEqual([409, 200]);
   });
 
   it('completes again instead of starting an empty turn when pending input is withdrawn', async () => {
@@ -1490,8 +1504,8 @@ describe('one runner, several applications', () => {
     const fake = writeFakeCli(scratch);
     const started: Daemon[] = [];
     try {
-      await registerRunner(first.url, env, ['--cli', `appcli=${fake}`]);
-      await registerRunner(second.url, env, ['--cli', `appcli=${fake}`]);
+      await first.seedRunner(home, { appcli: fake });
+      await second.seedRunner(home, { appcli: fake });
       const runs = [
         first.enqueue({ run: { id: 'a-1' } }),
         second.enqueue({ run: { id: 'b-1' } }),
