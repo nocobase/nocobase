@@ -66,6 +66,7 @@ export function runtimeModulesPlugin(options = {}) {
   let root;
   let sources;
   let building;
+  let publicBase;
   let resolveStyle;
   let development;
   let allContributions;
@@ -78,6 +79,8 @@ export function runtimeModulesPlugin(options = {}) {
     async configResolved(config) {
       root = config.root;
       building = config.command === 'build';
+      publicBase =
+        building && /^https?:\/\//u.test(config.base) ? config.base : undefined;
       resolveStyle = config.createResolver({
         conditions: ['style'],
         mainFields: ['style'],
@@ -310,7 +313,7 @@ export function runtimeModulesPlugin(options = {}) {
       this.emitFile({
         type: 'asset',
         fileName: 'runtime-modules/manifest.json',
-        source: JSON.stringify({ modules, styles, registry }),
+        source: JSON.stringify({ modules, styles, registry, publicBase }),
       });
     },
   };
