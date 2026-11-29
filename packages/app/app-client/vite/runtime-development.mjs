@@ -5,7 +5,7 @@ import { URL, pathToFileURL } from 'node:url';
 import { randomUUID } from 'node:crypto';
 
 /** Vite serves browser modules directly in development. Build their export metadata using the same linker as production. */
-export function developmentAssets(server, createPlugin) {
+export function developmentAssets(server, createPlugin, warm) {
   const { root, resolve, base } = server.config;
   const cache = path.join(root, 'node_modules/.cache/nocobase-runtime-ui');
   let snapshot;
@@ -73,6 +73,13 @@ export function developmentAssets(server, createPlugin) {
     }
     return build;
   }
+  // A plugin can publish its first module before anyone has requested a browser adapter.
+  if (warm)
+    server.httpServer?.once('listening', () => {
+      void ready().catch((error) =>
+        server.config.logger.error('Runtime module metadata: ' + error.message),
+      );
+    });
   function invalidate(file) {
     if (
       file.startsWith(root + path.sep) &&
