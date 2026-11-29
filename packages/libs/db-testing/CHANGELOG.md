@@ -1,5 +1,18 @@
 # @nocobase/db-testing
 
+## 0.1.0-beta.4
+
+### Patch Changes
+
+- 3c1a5ab: Reuse migrated and seeded SQLite test databases across isolated Vitest files and workers while giving each test its own database copy.
+- Updated dependencies [bb3f461]
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-mssql@0.1.0-beta.6
+  - @nocobase/db-mysql@0.1.0-beta.5
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-postgres@0.1.0-beta.5
+  - @nocobase/db-sqlite@0.1.0-beta.6
+
 ## 0.1.0-beta.3
 
 ### Minor Changes

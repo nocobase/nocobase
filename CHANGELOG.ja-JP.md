@@ -2,6 +2,29 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
+
+### 🎉 新機能
+
+- **[CLI]** `nocobase screenshot` を使って、独立した開発環境で複数の画面幅、言語、カラーモードのスクリーンショットを撮影できます。 ([#11767](https://github.com/nocobase/nocobase/pull/11767))
+- **[クライアント]** Default テンプレートに日付選択用のカレンダーが追加されました。 ([#11771](https://github.com/nocobase/nocobase/pull/11771))
+
+### 🚀 改善
+
+- **[アプリテンプレート]** Default と Examples テンプレートでは、サイドバーまたはモバイルのナビゲーションドロワーの下部からシステム設定を開けます。 ([#11758](https://github.com/nocobase/nocobase/pull/11758))
+- **[Agent]**
+  - 個別のタスクの全期間の使用量を確認でき、アクセス権を失ったタスクは匿名の合計にのみ含まれます。 ([#11764](https://github.com/nocobase/nocobase/pull/11764))
+  - 使用量ページを開いたときや日付範囲を変更したときに、レポートがより速く表示されます。 ([#11769](https://github.com/nocobase/nocobase/pull/11769))
+- **[通知]** アプリを閉じている間も、プッシュ通知でインストール済みアプリのアイコンバッジを更新できます。 ([#11765](https://github.com/nocobase/nocobase/pull/11765))
+- **[CLI]** ネイティブ TypeScript と増分型チェックで、NocoBase アプリのビルドと型チェックが高速になります。 ([#11766](https://github.com/nocobase/nocobase/pull/11766))
+- **[開発ツール]**
+  - 新しいプラグインでは型情報を使う Oxlint が標準となり、アプリのプラグイン用ツールは TypeScript 6 と 7 に対応します。 ([#11770](https://github.com/nocobase/nocobase/pull/11770))
+  - 新規アプリとプラグインはネイティブの TypeScript 7 を使い、ビルドと型チェックを高速化します。 ([#11775](https://github.com/nocobase/nocobase/pull/11775))
+
+### 🐛 不具合修正
+
+- **[通知]** ブラウザーのプッシュ通知の購読を修正し、専用プロキシと端末テストのエラー表示に対応し、通知をクリックすると確実に対象ページが開くようにしました。 ([#11763](https://github.com/nocobase/nocobase/pull/11763))
+
 ## [nocobase-v3-beta/2026-11-27.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.3)
 
 ### 🎉 新機能

@@ -2,6 +2,29 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
+
+### 🎉 新特性
+
+- **[命令行]** 使用 `nocobase screenshot` 在隔离开发实例中按不同宽度、语言和主题截取应用页面。 ([#11767](https://github.com/nocobase/nocobase/pull/11767))
+- **[客户端]** 默认应用模板提供可用于选择日期的日历组件。 ([#11771](https://github.com/nocobase/nocobase/pull/11771))
+
+### 🚀 优化
+
+- **[应用模板]** 在 Default 和 Examples 模板中，可从桌面侧栏或手机导航抽屉的底部打开系统设置。 ([#11758](https://github.com/nocobase/nocobase/pull/11758))
+- **[Agent]**
+  - 可查看单个任务全周期的用量，已无权查看的任务只计入匿名汇总。 ([#11764](https://github.com/nocobase/nocobase/pull/11764))
+  - 打开用量页或切换日期范围时，报表加载更快。 ([#11769](https://github.com/nocobase/nocobase/pull/11769))
+- **[通知]** 推送通知可在应用关闭时更新已安装应用的图标角标。 ([#11765](https://github.com/nocobase/nocobase/pull/11765))
+- **[命令行]** 使用原生 TypeScript 和增量类型检查，加快 NocoBase 应用的构建和类型检查。 ([#11766](https://github.com/nocobase/nocobase/pull/11766))
+- **[开发工具]**
+  - 新插件默认使用类型感知的 Oxlint，应用插件工具兼容 TypeScript 6 和 7。 ([#11770](https://github.com/nocobase/nocobase/pull/11770))
+  - 新建应用和插件使用原生 TypeScript 7，加快构建和类型检查。 ([#11775](https://github.com/nocobase/nocobase/pull/11775))
+
+### 🐛 修复
+
+- **[通知]** 修复浏览器推送订阅，支持专用出站代理，并在设备测试失败时显示原因；点击通知能稳定打开对应页面。 ([#11763](https://github.com/nocobase/nocobase/pull/11763))
+
 ## [nocobase-v3-beta/2026-11-27.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.3)
 
 ### 🎉 新特性
