@@ -74,6 +74,18 @@ const SOURCE_MATERIAL_DIRECTORIES = new Map([
   ],
 ]);
 
+// The dev-config build bundles the legacy preset and its adapters into
+// dist/eslint/index.js. Only ESLint, TypeScript and @eslint/js stay external.
+const BUNDLED_ESLINT_ADAPTERS = new Set([
+  '@eslint-react/eslint-plugin',
+  '@vitest/eslint-plugin',
+  'eslint-config-prettier',
+  'eslint-plugin-react-hooks',
+  'eslint-plugin-react-refresh',
+  'globals',
+  'typescript-eslint',
+]);
+
 /**
  * Top-level directories a package publishes, derived from `files`.
  *
@@ -335,12 +347,22 @@ export async function findViolations(
 
   const offenders = new Map();
   for (const file of files) {
+    const relative = path.relative(packageDirectory, file);
+    const legacyPreset =
+      manifest.name === '@nocobase/dev-config' &&
+      relative === path.join('eslint', 'index.ts');
     const source = await readFile(file, 'utf8');
     for (const specifier of collectRuntimeSpecifiers(source, file)) {
       const name = packageNameOf(specifier, builtinModules);
       if (!name || name === manifest.name || declared.has(name)) continue;
+      if (
+        legacyPreset &&
+        devDependencies.has(name) &&
+        BUNDLED_ESLINT_ADAPTERS.has(name)
+      )
+        continue;
       if (!offenders.has(name)) {
-        offenders.set(name, path.relative(packageDirectory, file));
+        offenders.set(name, relative);
       }
     }
   }
