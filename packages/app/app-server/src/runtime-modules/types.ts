@@ -12,6 +12,8 @@ export interface RuntimeHostModule {
 }
 export interface RuntimeHostManifest {
   readonly modules: Readonly<Record<string, RuntimeHostModule>>;
+  /** Absolute Vite asset root recorded by CDN builds. Relative builds resolve against the host application's mount. */
+  readonly publicBase?: string;
   readonly styles?: string;
   /** Offline shadcn registry items, keyed by component or transitive recipe name. */
   readonly registry?: Readonly<Record<string, string>>;

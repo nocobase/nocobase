@@ -160,7 +160,7 @@ export class RuntimeModuleCompiler {
     const bundled = await bundleModules(
       { ...source, entries: [...source.entries].sort() },
       manifest,
-      this.options.publicBase,
+      manifest.publicBase ?? this.options.publicBase,
     );
     const css = manifest.styles
       ? await compileModuleStyles(
