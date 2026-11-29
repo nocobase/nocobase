@@ -13,7 +13,15 @@ rmSync(path.join(packageRoot, 'dist'), { force: true, recursive: true });
 for (const config of ['tsconfig.json', 'tsconfig.scripts.json']) {
   const compile = spawnSync(
     process.execPath,
-    [require.resolve('typescript/bin/tsc'), '-p', config],
+    [
+      path.join(
+        path.dirname(require.resolve('typescript/package.json')),
+        'bin',
+        'tsc',
+      ),
+      '-p',
+      config,
+    ],
     { cwd: packageRoot, stdio: 'inherit' },
   );
   if (compile.status !== 0) process.exit(compile.status ?? 1);

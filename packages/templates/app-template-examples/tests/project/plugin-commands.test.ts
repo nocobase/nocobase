@@ -40,7 +40,9 @@ describe('application scripts', () => {
   });
 
   it('keeps typecheck as a standalone quality script', () => {
-    expect(scripts['typecheck']).toBe('nocobase-typecheck');
+    expect(scripts['typecheck']).toBe(
+      'tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1',
+    );
   });
 
   it('keeps no alias for a CLI command', () => {

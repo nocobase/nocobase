@@ -49,7 +49,7 @@ const versions = {
   oxlint: '1.95.0',
   'oxlint-tsgolint': '7.0.2009',
   prettier: '3.0.0',
-  typescript: '6.0.0',
+  typescript: '6.0.3',
   vitest: '4.0.0',
 };
 
@@ -245,7 +245,7 @@ describe('creating plugins in an application', () => {
       peerDependencies: { '@nocobase/app-cli': versions['@nocobase/app-cli'] },
       devDependencies: {
         '@nocobase/app-testing': versions['@nocobase/app-testing'],
-        typescript: versions.typescript,
+        typescript: '^7.0.2',
         oxlint: versions.oxlint,
         'oxlint-tsgolint': versions['oxlint-tsgolint'],
       },
@@ -413,15 +413,15 @@ describe('creating plugins in an application', () => {
 
   it('fails before writing when a required dependency is missing or incompatible', async () => {
     const root = await app();
-    await rm(path.join(root, 'node_modules/typescript'), { recursive: true });
+    const oclifManifest = path.join(
+      root,
+      'node_modules/@oclif/core/package.json',
+    );
+    await rm(oclifManifest);
     await expect(
       createPlugin({ directory: root, name: 'demo', capabilities: ['cli'] }),
     ).rejects.toMatchObject({ code: 'DEPENDENCY_NOT_INSTALLED' });
     expect(await readdir(root)).not.toContain('packages');
-    await json(path.join(root, 'node_modules/typescript/package.json'), {
-      name: 'typescript',
-      version: versions.typescript,
-    });
     await json(path.join(root, 'node_modules/@oclif/core/package.json'), {
       name: '@oclif/core',
       version: '3.0.0',

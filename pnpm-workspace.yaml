@@ -123,7 +123,7 @@ catalog:
   tedious: ^20.0.0
   tsx: ^4.21.0
   tw-animate-css: ^1.2.5
-  typescript: ^6.0.3
+  typescript: ^7.0.2
   typescript6: npm:typescript@6.0.3
   typescript7: npm:typescript@7.0.2
   typescript-eslint: ^8.67.0
@@ -133,6 +133,11 @@ catalog:
   ws: ^8.21.3
   yaml: ^2.9.0
   zod: ^4.6.6
+
+catalogs:
+  # Astro and the legacy ESLint preset still call the JavaScript compiler API.
+  typescript-js-api:
+    typescript: 6.0.3
 
 # Which dependencies may run install scripts: true compiles a native addon, false skips a script
 # nothing here needs. tesseract.js arrives through officeparser and its postinstall only prints a

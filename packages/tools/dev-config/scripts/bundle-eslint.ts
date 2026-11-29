@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { readFile, readdir, writeFile } from 'node:fs/promises';
+import { readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'esbuild';
 
@@ -26,6 +26,8 @@ export async function bundleEslint(
     },
     metafile: true,
   });
+  // The TypeScript source map describes the unbundled intermediate file.
+  await rm(path.join(directory, 'index.js.map'), { force: true });
 
   const packages = new Set<string>();
   for (const input of Object.keys(metafile?.inputs ?? {})) {

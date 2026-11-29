@@ -8,7 +8,11 @@ import test from 'node:test';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 const require = createRequire(import.meta.url);
-const compiler = require.resolve('typescript/bin/tsc');
+const compiler = path.join(
+  path.dirname(require.resolve('typescript/package.json')),
+  'bin',
+  'tsc',
+);
 const clientConfig = path.join(
   repoRoot,
   'packages/templates/app-template-default/tsconfig.json',

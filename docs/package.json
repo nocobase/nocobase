@@ -44,7 +44,7 @@
     "remark-gfm": "catalog:",
     "remark-parse": "11.0.0",
     "sass": "1.103.1",
-    "typescript": "catalog:",
+    "typescript": "catalog:typescript-js-api",
     "typescript-eslint": "catalog:",
     "unified": "11.0.5",
     "unist-util-visit": "5.1.0",

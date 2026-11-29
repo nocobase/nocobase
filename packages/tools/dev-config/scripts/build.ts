@@ -23,7 +23,15 @@ await rm(stagingDirectory, { force: true, recursive: true });
 
 const result = spawnSync(
   'pnpm',
-  ['exec', 'tsc', '-p', 'tsconfig.build.json', '--outDir', stagingDirectory],
+  [
+    '-w',
+    'exec',
+    'tsc',
+    '-p',
+    path.join(packageRoot, 'tsconfig.build.json'),
+    '--outDir',
+    stagingDirectory,
+  ],
   { cwd: packageRoot, stdio: 'inherit' },
 );
 

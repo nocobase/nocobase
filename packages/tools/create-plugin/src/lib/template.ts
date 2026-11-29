@@ -510,7 +510,11 @@ export async function renderManifest(
   if (context.resolveDependency) {
     for (const entries of [dependencies, peerDependencies, devDependencies]) {
       for (const [name, range] of Object.entries(entries)) {
-        entries[name] = await context.resolveDependency(name, range);
+        // A plugin owns its compiler and can use TS 7 in a TS 6 application.
+        entries[name] =
+          name === 'typescript'
+            ? '^7.0.2'
+            : await context.resolveDependency(name, range);
       }
     }
   }
