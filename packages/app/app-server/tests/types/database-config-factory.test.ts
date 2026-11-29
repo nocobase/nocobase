@@ -133,27 +133,31 @@ it('rejects missing, unrelated, and incorrectly typed connection fields', () => 
       },
     },
   }));
-  // @ts-expect-error Driver option value types are preserved.
-  defineAppDatabaseConfig(() => ({
+  const invalidPort = { main: { dialect: 'postgres', port: '5432' } } as const;
+  const configWithInvalidPort = () => ({
     drivers: { postgres },
-    connections: { main: { dialect: 'postgres', port: '5432' } },
-  }));
+    connections: invalidPort,
+  });
+  // @ts-expect-error Driver option value types are preserved.
+  defineAppDatabaseConfig(configWithInvalidPort);
   defineAppDatabaseConfig(() => ({
     drivers: { custom },
     // @ts-expect-error Third-party connection fields remain required.
     connections: { main: { dialect: 'custom' } },
   }));
-  // @ts-expect-error Host and socket targets are mutually exclusive.
-  defineAppDatabaseConfig(() => ({
-    drivers: { mysql },
-    connections: {
-      main: {
-        dialect: 'mysql',
-        host: 'localhost',
-        socketPath: '/tmp/mysql.sock',
-      },
+  const conflictingTarget = {
+    main: {
+      dialect: 'mysql',
+      host: 'localhost',
+      socketPath: '/tmp/mysql.sock',
     },
-  }));
+  } as const;
+  const configWithConflictingTarget = () => ({
+    drivers: { mysql },
+    connections: conflictingTarget,
+  });
+  // @ts-expect-error Host and socket targets are mutually exclusive.
+  defineAppDatabaseConfig(configWithConflictingTarget);
   // @ts-expect-error Unknown top-level configuration fields are rejected.
   defineAppDatabaseConfig(() => ({
     drivers: { sqlite },

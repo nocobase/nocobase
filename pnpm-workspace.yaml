@@ -123,7 +123,7 @@ catalog:
   tedious: ^20.0.0
   tsx: ^4.21.0
   tw-animate-css: ^1.2.5
-  typescript: ^6.0.3
+  typescript: ^7.0.2
   typescript6: npm:typescript@6.0.3
   typescript7: npm:typescript@7.0.2
   typescript-eslint: ^8.67.0

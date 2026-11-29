@@ -93,7 +93,7 @@
     "@nocobase/api-client": "workspace:^",
     "@nocobase/realtime": "workspace:^",
     "postcss": "catalog:",
-    "typescript": "catalog:"
+    "typescript6": "catalog:"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
@@ -111,6 +111,7 @@
     "react-dom": "catalog:",
     "react-i18next": "catalog:",
     "react-router": "catalog:",
+    "typescript": "catalog:",
     "vitest": "catalog:"
   },
   "peerDependenciesMeta": {

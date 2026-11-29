@@ -193,6 +193,7 @@ it('filters online history before all usage aggregates and restores it when mode
         modelService: type === 'online' ? 'local' : null,
         model: type,
         inputTokens: type === 'online' ? 200 : 100,
+        day: h.clock.now().toISOString().slice(0, 10),
         createdAt: h.clock.now().toISOString(),
       },
     });

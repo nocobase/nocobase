@@ -77,7 +77,7 @@
   "scripts": {
     "clean": "node ./scripts/clean-dist.ts",
     "build": "node ./scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node ./node_modules/typescript7/bin/tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
@@ -114,8 +114,9 @@
     "publint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "6.0.3",
     "typescript-eslint": "catalog:",
+    "typescript7": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },

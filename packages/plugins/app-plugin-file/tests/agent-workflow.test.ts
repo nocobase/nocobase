@@ -164,7 +164,11 @@ it('builds a business attachment feature from the shipped Skill and UI Library',
     execFileSync(
       process.execPath,
       [
-        templateRequire.resolve('typescript/bin/tsc'),
+        path.join(
+          path.dirname(templateRequire.resolve('typescript/package.json')),
+          'bin',
+          'tsc',
+        ),
         '-p',
         path.join(appRoot, 'tsconfig.json'),
         '--noEmit',
@@ -184,7 +188,11 @@ it('builds a business attachment feature from the shipped Skill and UI Library',
     execFileSync(
       process.execPath,
       [
-        templateRequire.resolve('typescript/bin/tsc'),
+        path.join(
+          path.dirname(templateRequire.resolve('typescript/package.json')),
+          'bin',
+          'tsc',
+        ),
         '-p',
         path.join(appRoot, 'tsconfig.server.json'),
         '--emitDeclarationOnly',

@@ -76,6 +76,9 @@ export async function finishRun(
   const values: Record<string, unknown> = {
     status: outcome.status,
     finishedAt: now,
+    durationMs: run.startedAt
+      ? Math.max(0, Date.parse(now) - Date.parse(run.startedAt))
+      : null,
     leaseExpiresAt: null,
     availableAt: null,
     updatedAt: now,
@@ -294,6 +297,7 @@ export async function requeueRun(
       leaseExpiresAt: null,
       dispatchedAt: null,
       startedAt: null,
+      durationMs: null,
       acceptsInput: false,
       claimFailures: 0,
       failureParams: null,

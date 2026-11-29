@@ -1,11 +1,3 @@
-/**
- * Grouping usage records into report rows, with cost worked out from the prices as they are now. Pure: the service
- * reads the records and names, this adds them up.
- *
- * A record is one model's tokens in one run. A run counts once in a group however many records it has; its working
- * time (start to finish) counts once too. A record without a matching price adds no cost: a group with no priced record
- * has `cost: null`, and `pricedRuns` counts the runs whose every record was priced.
- */
 import {
   priceFor,
   sourceLabel,
@@ -18,36 +10,9 @@ import {
   type UsageSeriesPoint,
 } from '../../../shared/reports.js';
 import { costOf } from './prices.js';
+import type { RunBucket, SourceBucket, TokenBucket } from './usage-query.js';
 
-export interface UsageRecord {
-  readonly runId: string;
-  readonly agentId: string;
-  /** The agent's type, `online` or `runner`. */
-  readonly type: string;
-  /** Who woke the agent. */
-  readonly userId: string;
-  readonly tool: string;
-  /** The model service of an online model call; null for a coding tool's usage. */
-  readonly modelService: string | null;
-  readonly model: string | null;
-  readonly subjectKind: string;
-  readonly subjectId: string;
-  /** The group of the run's subject, when its domain names one. */
-  readonly groupId: string | null;
-  /** `YYYY-MM-DD` (UTC) the usage was reported. */
-  readonly day: string;
-  /** The run's start to finish, or 0 when it never started. */
-  readonly durationMs: number;
-  readonly inputTokens: number;
-  readonly outputTokens: number;
-  readonly cacheReadTokens: number;
-  readonly cacheWriteTokens: number;
-  readonly reasoningTokens: number;
-}
-
-interface Accumulator {
-  readonly runs: Map<string, number>;
-  readonly unpriced: Set<string>;
+interface TokenTotals {
   inputTokens: number;
   outputTokens: number;
   cacheReadTokens: number;
@@ -56,10 +21,8 @@ interface Accumulator {
   readonly cost: Map<string, number>;
 }
 
-function accumulator(): Accumulator {
+function tokenTotals(): TokenTotals {
   return {
-    runs: new Map(),
-    unpriced: new Set(),
     inputTokens: 0,
     outputTokens: 0,
     cacheReadTokens: 0,
@@ -69,23 +32,28 @@ function accumulator(): Accumulator {
   };
 }
 
-function add(
-  acc: Accumulator,
-  record: UsageRecord,
+function addTokens(
+  acc: TokenTotals,
+  row: TokenBucket,
   price: ModelPrice | null,
 ): void {
-  acc.runs.set(record.runId, record.durationMs);
-  acc.inputTokens += record.inputTokens;
-  acc.outputTokens += record.outputTokens;
-  acc.cacheReadTokens += record.cacheReadTokens;
-  acc.cacheWriteTokens += record.cacheWriteTokens;
-  acc.reasoningTokens += record.reasoningTokens;
+  const counts = {
+    inputTokens: Number(row.inputTokens),
+    outputTokens: Number(row.outputTokens),
+    cacheReadTokens: Number(row.cacheReadTokens),
+    cacheWriteTokens: Number(row.cacheWriteTokens),
+    reasoningTokens: Number(row.reasoningTokens),
+  };
+  acc.inputTokens += counts.inputTokens;
+  acc.outputTokens += counts.outputTokens;
+  acc.cacheReadTokens += counts.cacheReadTokens;
+  acc.cacheWriteTokens += counts.cacheWriteTokens;
+  acc.reasoningTokens += counts.reasoningTokens;
   if (price)
     acc.cost.set(
       price.currency,
-      (acc.cost.get(price.currency) ?? 0) + costOf(price, record),
+      (acc.cost.get(price.currency) ?? 0) + costOf(price, counts),
     );
-  else acc.unpriced.add(record.runId);
 }
 
 /** Amounts rounded to a millionth, or null when nothing was priced. */
@@ -99,49 +67,13 @@ export function costs(amounts: ReadonlyMap<string, number>): Costs | null {
   );
 }
 
-function toRow(key: string, name: string | null, acc: Accumulator): UsageRow {
-  let durationMs = 0;
-  for (const duration of acc.runs.values()) durationMs += duration;
-  return {
-    key,
-    name,
-    runs: acc.runs.size,
-    durationMs,
-    inputTokens: acc.inputTokens,
-    outputTokens: acc.outputTokens,
-    cacheReadTokens: acc.cacheReadTokens,
-    cacheWriteTokens: acc.cacheWriteTokens,
-    reasoningTokens: acc.reasoningTokens,
-    cost: costs(acc.cost),
-    pricedRuns: [...acc.runs.keys()].filter((id) => !acc.unpriced.has(id))
-      .length,
-  };
-}
-
-/** The group a record falls in; `''` for a record without a group (or model). */
-export function keyOf(record: UsageRecord, groupBy: UsageGroupBy): string {
-  switch (groupBy) {
-    case 'agent':
-      return record.agentId;
-    case 'person':
-      return record.userId;
-    case 'group':
-      return record.groupId ?? '';
-    case 'subject':
-      // A subject left out of the caller's view (`subjectKind` emptied) adds to one unnamed row.
-      return record.subjectKind
-        ? `${record.subjectKind}:${record.subjectId}`
-        : '';
-    case 'day':
-      return record.day;
-    case 'model':
-      return record.model ?? '';
-    case 'tool':
-      return record.tool;
-    case 'type':
-      return record.type;
-  }
-}
+const tokensAndCost = (acc: TokenTotals): Omit<UsageSeriesPoint, 'key'> => ({
+  inputTokens: acc.inputTokens,
+  outputTokens: acc.outputTokens,
+  cacheReadTokens: acc.cacheReadTokens,
+  cacheWriteTokens: acc.cacheWriteTokens,
+  cost: costs(acc.cost),
+});
 
 /** The first cost of a row, for ordering (rows of one currency compare as expected). */
 const firstCost = (row: UsageRow): number =>
@@ -153,64 +85,148 @@ const tokensOf = (row: UsageRow): number =>
   row.cacheReadTokens +
   row.cacheWriteTokens;
 
-export interface AggregatedUsage {
-  readonly rows: UsageRow[];
-  readonly totals: UsageRow;
-  readonly daily: UsagePoint[];
+const sourceKey = (row: SourceBucket): string =>
+  JSON.stringify([row.tool, row.modelService, row.model]);
+
+interface BucketPrices {
+  readonly of: (row: SourceBucket) => ModelPrice | null;
+  readonly unpriced: readonly SourceBucket[];
+  readonly allUnpriced: boolean;
   readonly unpricedModels: string[];
 }
 
-const tokensAndCost = (acc: Accumulator): Omit<UsageSeriesPoint, 'key'> => ({
-  inputTokens: acc.inputTokens,
-  outputTokens: acc.outputTokens,
-  cacheReadTokens: acc.cacheReadTokens,
-  cacheWriteTokens: acc.cacheWriteTokens,
-  cost: costs(acc.cost),
-});
-
-/**
- * Groups `records`; `names` gives a group key its display name. Rows come by cost (unpriced last) then tokens; by
- * day, in date order. With `series`, each day is also broken down by group, in the rows' order.
- */
-export function aggregateUsage(
-  records: readonly UsageRecord[],
-  groupBy: UsageGroupBy,
+export function priceBuckets(
+  rows: readonly TokenBucket[],
   book: PriceBook,
-  names: ReadonlyMap<string, string> = new Map(),
-  series = false,
-): AggregatedUsage {
-  const groups = new Map<string, Accumulator>();
-  const days = new Map<string, Accumulator>();
-  const dayGroups = new Map<string, Map<string, Accumulator>>();
-  const total = accumulator();
+): BucketPrices {
+  const prices = new Map<string, ModelPrice | null>();
+  const byLabel = new Map<string, ModelPrice | null>();
+  const unpriced: SourceBucket[] = [];
   const unpricedModels = new Set<string>();
-  const priceOf = new Map<string, ModelPrice | null>();
-  for (const record of records) {
-    const source = sourceLabel(record);
-    if (!priceOf.has(source)) priceOf.set(source, priceFor(book, record));
-    const price = priceOf.get(source) ?? null;
-    if (!price) unpricedModels.add(record.model ? source : '');
-    const key = keyOf(record, groupBy);
-    const group = groups.get(key) ?? accumulator();
-    groups.set(key, group);
-    add(group, record, price);
-    const day = days.get(record.day) ?? accumulator();
-    days.set(record.day, day);
-    add(day, record, price);
-    if (series) {
-      const byKey = dayGroups.get(record.day) ?? new Map<string, Accumulator>();
-      dayGroups.set(record.day, byKey);
-      const cell = byKey.get(key) ?? accumulator();
-      byKey.set(key, cell);
-      add(cell, record, price);
-    }
-    add(total, record, price);
+  for (const { tool, modelService, model } of rows) {
+    const source = { tool, modelService, model };
+    const key = sourceKey(source);
+    if (prices.has(key)) continue;
+    const label = sourceLabel(source);
+    // Legacy prices are resolved by the first appearance of a display source.
+    if (!byLabel.has(label)) byLabel.set(label, priceFor(book, source));
+    const price = byLabel.get(label) ?? null;
+    prices.set(key, price);
+    if (price) continue;
+    unpriced.push(source);
+    unpricedModels.add(model ? label : '');
   }
-  const rows = [...groups].map(([key, acc]) =>
-    toRow(key, names.get(key) ?? null, acc),
+  return {
+    of: (row: SourceBucket) => prices.get(sourceKey(row)) ?? null,
+    unpriced,
+    allUnpriced: unpriced.length === prices.size,
+    unpricedModels: [...unpricedModels].sort(),
+  };
+}
+
+interface RunTotals {
+  runs: number;
+  durationMs: number;
+}
+
+function runTotals(
+  rows: readonly RunBucket[],
+  keyOf: (row: RunBucket) => string,
+): Map<string, RunTotals> {
+  const totals = new Map<string, RunTotals>();
+  const seen = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const key = keyOf(row);
+    if (row.runId !== undefined) {
+      const identities = seen.get(key) ?? new Set<string>();
+      if (identities.has(row.runId)) continue;
+      identities.add(row.runId);
+      seen.set(key, identities);
+    }
+    const total = totals.get(key) ?? { runs: 0, durationMs: 0 };
+    total.runs += Number(row.runs ?? 1);
+    total.durationMs += Number(row.durationMs ?? 0);
+    totals.set(key, total);
+  }
+  return totals;
+}
+
+function totalsFor(map: Map<string, TokenTotals>, key: string): TokenTotals {
+  const found = map.get(key);
+  if (found) return found;
+  const entry = tokenTotals();
+  map.set(key, entry);
+  return entry;
+}
+
+interface AggregatedUsage {
+  readonly rows: UsageRow[];
+  readonly daily: UsagePoint[];
+  readonly totals: UsageRow;
+  readonly unpricedModels: string[];
+}
+
+/** Price and merge the database buckets once their subject visibility and group keys are known. */
+export function aggregateUsage(options: {
+  readonly groupBy: UsageGroupBy;
+  readonly tokens: readonly TokenBucket[];
+  readonly daily: readonly TokenBucket[];
+  readonly runs: readonly RunBucket[];
+  readonly totalRuns: readonly RunBucket[];
+  readonly unpriced: readonly RunBucket[];
+  readonly totalUnpriced: readonly RunBucket[];
+  readonly price: BucketPrices;
+  readonly keyOf: (row: TokenBucket | RunBucket) => string;
+  readonly series: boolean;
+}): AggregatedUsage {
+  const groups = new Map<string, TokenTotals>();
+  const days = new Map<string, TokenTotals>();
+  const dayGroups = new Map<string, Map<string, TokenTotals>>();
+  const total = tokenTotals();
+  for (const row of options.tokens) {
+    const key = options.keyOf(row);
+    const price = options.price.of(row);
+    addTokens(totalsFor(groups, key), row, price);
+    addTokens(total, row, price);
+    if (options.series && row.day) {
+      const byKey = dayGroups.get(row.day) ?? new Map<string, TokenTotals>();
+      dayGroups.set(row.day, byKey);
+      addTokens(totalsFor(byKey, key), row, price);
+    }
+  }
+  for (const row of options.daily) {
+    if (row.day)
+      addTokens(totalsFor(days, row.day), row, options.price.of(row));
+  }
+
+  const runs = runTotals(options.runs, options.keyOf);
+  const unpriced = runTotals(options.unpriced, options.keyOf);
+  const totalRuns = runTotals(options.totalRuns, () => 'total');
+  const totalUnpriced = runTotals(options.totalUnpriced, () => 'total');
+  const rowOf = (
+    key: string,
+    tokens: TokenTotals,
+    runCount: ReturnType<typeof runTotals>,
+    unpricedCount: ReturnType<typeof runTotals>,
+  ): UsageRow => {
+    const count = runCount.get(key);
+    return {
+      key,
+      name: null,
+      ...tokensAndCost(tokens),
+      reasoningTokens: tokens.reasoningTokens,
+      runs: count?.runs ?? 0,
+      durationMs: count?.durationMs ?? 0,
+      pricedRuns: options.price.allUnpriced
+        ? 0
+        : (count?.runs ?? 0) - (unpricedCount.get(key)?.runs ?? 0),
+    };
+  };
+  const rows = [...groups].map(([key, tokens]) =>
+    rowOf(key, tokens, runs, unpriced),
   );
   rows.sort((a, b) =>
-    groupBy === 'day'
+    options.groupBy === 'day'
       ? a.key.localeCompare(b.key)
       : firstCost(b) - firstCost(a) || tokensOf(b) - tokensOf(a),
   );
@@ -218,22 +234,20 @@ export function aggregateUsage(
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([day, acc]): UsagePoint => {
       const point = { day, ...tokensAndCost(acc) };
-      if (!series) return point;
-      const byKey = dayGroups.get(day) ?? new Map<string, Accumulator>();
+      if (!options.series) return point;
+      const byKey = dayGroups.get(day)!;
       return {
         ...point,
-        series: rows
-          .filter((row) => byKey.has(row.key))
-          .map((row) => ({
-            key: row.key,
-            ...tokensAndCost(byKey.get(row.key) ?? accumulator()),
-          })),
+        series: rows.flatMap((row) => {
+          const tokens = byKey.get(row.key);
+          return tokens ? [{ key: row.key, ...tokensAndCost(tokens) }] : [];
+        }),
       };
     });
   return {
     rows,
-    totals: toRow('total', null, total),
     daily,
-    unpricedModels: [...unpricedModels].sort(),
+    totals: rowOf('total', total, totalRuns, totalUnpriced),
+    unpricedModels: options.price.unpricedModels,
   };
 }

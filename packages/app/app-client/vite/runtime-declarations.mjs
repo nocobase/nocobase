@@ -15,8 +15,7 @@ function packageRoot(file) {
 
 /** Emit the host's component types with their relative imports intact. */
 export function componentDeclarations(root, sources) {
-  const require = createRequire(path.join(root, 'package.json'));
-  const ts = require('typescript');
+  const ts = createRequire(import.meta.url)('typescript6');
   const roots = new Map();
   const files = [
     ...new Set(
