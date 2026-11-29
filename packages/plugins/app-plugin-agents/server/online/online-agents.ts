@@ -14,13 +14,79 @@ import {
   type OnlineAgentCapabilities,
   type OnlineAgentInput,
 } from '../../shared/online-agents.js';
+import type {
+  AgentChange,
+  AgentChangeAction,
+  AgentFieldChange,
+} from '../../shared/agents.js';
 import type { Clock } from '../kernel/clock.js';
 import { conflict, invalid, notFound } from '../kernel/errors.js';
 import type { IdSource } from '../kernel/ids.js';
+import type { People } from '../kernel/people.js';
 import type { TxRunner } from '../kernel/tx.js';
 import { asJson, jsonObject, stringArray } from '../kernel/values.js';
 
 const ONLINE_AGENTS = 'agOnlineAgents';
+const CHANGES = 'agOnlineAgentChanges';
+
+interface ChangeRecord {
+  readonly id: string;
+  readonly agentId: string;
+  readonly revision: number;
+  readonly action: string;
+  readonly actorUserId: string | null;
+  readonly changes: unknown;
+  readonly createdAt: string | Date;
+}
+
+/** The fields an agent's history records, in the order it shows them; the model service and model read as one. */
+const HISTORY_FIELDS = [
+  'name',
+  'description',
+  'model',
+  'instructions',
+  'capabilities',
+  'skillIds',
+  'chatRoles',
+  'enabled',
+] as const;
+
+const CHANGE_ACTIONS: readonly AgentChangeAction[] = [
+  'created',
+  'updated',
+  'enabled',
+  'disabled',
+  'restored',
+];
+
+function historyValue(
+  agent: OnlineAgent,
+  field: (typeof HISTORY_FIELDS)[number],
+): unknown {
+  if (field === 'model')
+    return agent.modelService && agent.model
+      ? `${agent.modelService} / ${agent.model}`
+      : null;
+  if (field === 'skillIds') return [...agent.skillIds].sort();
+  if (field === 'chatRoles')
+    return agent.chatRoles ? [...agent.chatRoles].sort() : null;
+  return agent[field] ?? null;
+}
+
+/** The fields that differ between two states of an agent answering through a model service. */
+export function diffOnlineAgents(
+  before: OnlineAgent,
+  after: OnlineAgent,
+): AgentFieldChange[] {
+  const changes: AgentFieldChange[] = [];
+  for (const field of HISTORY_FIELDS) {
+    const from = historyValue(before, field);
+    const to = historyValue(after, field);
+    if (JSON.stringify(from) !== JSON.stringify(to))
+      changes.push({ field, before: from, after: to });
+  }
+  return changes;
+}
 
 interface OnlineAgentRecord {
   readonly id: string;
@@ -144,6 +210,8 @@ export interface OnlineAgentPatch extends Partial<OnlineAgentInput> {
   readonly expectedRevision: number;
   /** The built-in agent only: back to its default name, model, instructions and capabilities. */
   readonly restoreDefaults?: boolean;
+  /** Who changes it, for its history. */
+  readonly actorUserId?: string | null;
 }
 
 /** The names of agents answering through a model service, by id, in one query; unknown ids are left out. */
@@ -178,14 +246,44 @@ export interface OnlineAgentService {
   update(id: string, patch: OnlineAgentPatch): Promise<OnlineAgent>;
   /** Deletes one that is not built in (400 `AGENT_BUILT_IN` for the built-in one). */
   remove(id: string): Promise<void>;
+  /** Its history, newest first, a page at a time (`cursor`: the last change of the previous page). */
+  history(
+    id: string,
+    options?: {
+      readonly afterRevision?: number;
+      readonly limit?: number;
+      readonly cursor?: {
+        readonly createdAt: string;
+        readonly revision: number;
+        readonly id: string;
+      };
+    },
+  ): Promise<AgentChange[]>;
 }
 
 export function createOnlineAgents(deps: {
   readonly tx: TxRunner;
   readonly clock: Clock;
   readonly ids: IdSource;
+  readonly people?: People;
 }): OnlineAgentService {
   const { tx, clock, ids } = deps;
+
+  async function recordChange(
+    conn: DatabaseConnection,
+    entry: Omit<ChangeRecord, 'id' | 'createdAt'> & {
+      readonly changes: readonly AgentFieldChange[];
+    },
+  ): Promise<void> {
+    await conn.repository<ChangeRecord>(CHANGES).createOne({
+      values: {
+        ...entry,
+        id: ids.next(),
+        changes: asJson(entry.changes),
+        createdAt: clock.now().toISOString(),
+      },
+    });
+  }
 
   async function required(
     conn: DatabaseConnection,
@@ -261,6 +359,13 @@ export function createOnlineAgents(deps: {
             updatedAt: now,
           },
         });
+        await recordChange(conn, {
+          agentId: id,
+          revision: 1,
+          action: 'created',
+          actorUserId: userId,
+          changes: [],
+        });
         return toOnlineAgent(await required(conn, id));
       });
     },
@@ -325,7 +430,23 @@ export function createOnlineAgents(deps: {
             updatedAt: clock.now().toISOString(),
           },
         });
-        return toOnlineAgent(await required(conn, id));
+        const saved = toOnlineAgent(await required(conn, id));
+        const changes = diffOnlineAgents(toOnlineAgent(current), saved);
+        if (changes.length > 0 || patch.restoreDefaults)
+          await recordChange(conn, {
+            agentId: id,
+            revision: saved.revision,
+            action: patch.restoreDefaults
+              ? 'restored'
+              : changes.length === 1 && changes[0]!.field === 'enabled'
+                ? saved.enabled
+                  ? 'enabled'
+                  : 'disabled'
+                : 'updated',
+            actorUserId: patch.actorUserId ?? null,
+            changes,
+          });
+        return saved;
       });
     },
 
@@ -336,7 +457,58 @@ export function createOnlineAgents(deps: {
           throw invalid('The built-in agent cannot be deleted.', {
             reason: 'AGENT_BUILT_IN',
           });
+        await conn
+          .repository<ChangeRecord>(CHANGES)
+          .deleteMany({ filter: { agentId: id } });
         await repo(conn).deleteMany({ filter: { id } });
+      });
+    },
+
+    async history(id, options = {}) {
+      const conn = tx.read();
+      const { afterRevision } = options;
+      const records = await conn.repository<ChangeRecord>(CHANGES).findMany({
+        filter: (f) =>
+          f.and([
+            f.string('agentId').eq(id),
+            ...(afterRevision === undefined
+              ? []
+              : [f.number('revision').gt(afterRevision)]),
+          ]),
+        sort: (sort) => [
+          sort.field('createdAt').desc(),
+          sort.field('revision').desc(),
+          sort.field('id').desc(),
+        ],
+        limit: options.limit ?? 200,
+        ...(options.cursor ? { cursor: options.cursor } : {}),
+      });
+      const actors = records.flatMap((record) =>
+        record.actorUserId ? [record.actorUserId] : [],
+      );
+      const names =
+        deps.people && actors.length > 0
+          ? await deps.people.names(conn, actors)
+          : new Map<string, string>();
+      return records.map((record) => {
+        const parsed: unknown =
+          typeof record.changes === 'string'
+            ? JSON.parse(record.changes)
+            : record.changes;
+        return {
+          id: record.id,
+          agentId: record.agentId,
+          revision: Number(record.revision),
+          action: CHANGE_ACTIONS.includes(record.action as AgentChangeAction)
+            ? (record.action as AgentChangeAction)
+            : 'updated',
+          actorUserId: record.actorUserId,
+          actorName: record.actorUserId
+            ? (names.get(record.actorUserId) ?? null)
+            : null,
+          changes: Array.isArray(parsed) ? (parsed as AgentFieldChange[]) : [],
+          createdAt: iso(record.createdAt),
+        };
       });
     },
   };

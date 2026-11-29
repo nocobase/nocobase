@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { createModelUsageRecorder } from '../server/core/reports/index.js';
 import { createHarness, type Harness } from './harness.js';
 import { startMockOpenAI } from './mock-openai.js';
 
@@ -257,5 +258,164 @@ describe('agents answering through a model service', () => {
     } finally {
       await mock.close();
     }
+  });
+
+  it('keeps a history of who changed which of its fields', async () => {
+    h = await createHarness();
+    const created = await h.request('POST', '/agents', {
+      ...MANAGER,
+      body: { name: 'Writer' },
+    });
+    const id = created.body.data.id as string;
+    await h.request('PATCH', `/agents/${id}`, {
+      ...MANAGER,
+      body: { name: 'Editor', instructions: 'Be brief.', expectedRevision: 1 },
+    });
+    await h.request('PATCH', `/agents/${id}`, {
+      ...MANAGER,
+      body: { enabled: false, expectedRevision: 2 },
+    });
+    // Saving nothing new records nothing.
+    await h.request('PATCH', `/agents/${id}`, {
+      ...MANAGER,
+      body: { name: 'Editor', expectedRevision: 3 },
+    });
+    const history = await h.request('GET', `/agents/${id}/history`, {
+      user: 'bob',
+      can: ['agents.agents/read'],
+    });
+    expect(history.status).toBe(200);
+    expect(
+      history.body.data.map((change: { action: string }) => change.action),
+    ).toEqual(['disabled', 'updated', 'created']);
+    expect(history.body.data[1]).toMatchObject({
+      actorUserId: 'admin',
+      changes: [
+        { field: 'name', before: 'Writer', after: 'Editor' },
+        { field: 'instructions', before: null, after: 'Be brief.' },
+      ],
+    });
+    // The built-in agent's restore is recorded too.
+    await h.request('PATCH', '/agents/online', {
+      ...MANAGER,
+      body: { name: 'Helper', expectedRevision: 1 },
+    });
+    await h.request('PATCH', '/agents/online', {
+      ...MANAGER,
+      body: { restoreDefaults: true, expectedRevision: 2 },
+    });
+    const builtIn = await h.request('GET', '/agents/online/history', MANAGER);
+    expect(
+      builtIn.body.data.map((change: { action: string }) => change.action),
+    ).toEqual(['restored', 'updated']);
+    // A runner agent's history reads as before.
+    const runner = await h.createAgent({ name: 'Coder', source: 'runner' });
+    const before = await h.request('GET', `/agents/${runner}/history`, MANAGER);
+    expect(before.status).toBe(200);
+  });
+
+  it('reports its conversations and usage, the titles only to who manages agents', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      title: 'Local',
+      provider: 'openai-compatible',
+      baseUrl: 'http://127.0.0.1:9/',
+      apiKey: 'test-key',
+      models: [{ value: 'mock-model' }],
+    });
+    const writer = await h.services.onlineAgents.create('admin', {
+      name: 'Writer',
+    });
+    const started: string[] = [];
+    for (const user of ['alice', 'bob', 'alice']) {
+      const response = await h.request('POST', '/agents/conversations', {
+        user,
+        body: { agentId: writer.id, title: `From ${user}` },
+      });
+      expect(response.status).toBe(201);
+      started.push(response.body.data.id as string);
+    }
+    // One with the built-in agent, which is not the writer's.
+    const builtIn = await h.request('POST', '/agents/conversations', {
+      user: 'carol',
+      body: {},
+    });
+    const usage = createModelUsageRecorder({
+      tx: h.services.tx,
+      ids: { next: () => `u-${Math.random().toString(36).slice(2)}` },
+      clock: h.services.clock,
+    });
+    await usage.record({
+      purpose: 'text',
+      source: 'agents.online',
+      modelService: 'local',
+      model: 'mock-model',
+      inputTokens: 100,
+      outputTokens: 40,
+      units: 1,
+      conversationId: started[0],
+    });
+    await usage.record({
+      purpose: 'text',
+      source: 'agents.online',
+      modelService: 'local',
+      model: 'mock-model',
+      inputTokens: 7,
+      outputTokens: 3,
+      units: 1,
+      conversationId: builtIn.body.data.id as string,
+    });
+    await h.services.prices.replace({
+      prices: [
+        {
+          tool: 'online',
+          modelService: 'local',
+          model: 'mock-model',
+          inputPerM: 1_000_000,
+          outputPerM: 1_000_000,
+        },
+      ],
+      subscriptions: [],
+    });
+    const managed = await h.request(
+      'GET',
+      `/agents/${writer.id}/activity`,
+      MANAGER,
+    );
+    expect(managed.status).toBe(200);
+    expect(managed.body.data).toMatchObject({
+      conversations: 3,
+      members: 2,
+      capped: false,
+      inputTokens: 100,
+      outputTokens: 40,
+      cost: { USD: 140 },
+    });
+    expect(managed.body.data.recent).toHaveLength(3);
+    expect(Object.keys(managed.body.data.recent[0]).sort()).toEqual([
+      'id',
+      'lastMessageAt',
+      'title',
+      'userId',
+      'userName',
+    ]);
+    const read = await h.request('GET', `/agents/${writer.id}/activity`, {
+      user: 'bob',
+      can: ['agents.agents/read'],
+    });
+    expect(read.body.data.recent).toBeUndefined();
+    const online = await h.request('GET', '/agents/online/activity', MANAGER);
+    expect(online.body.data).toMatchObject({
+      conversations: 1,
+      inputTokens: 7,
+    });
+    const runner = await h.createAgent({ name: 'Coder', source: 'runner' });
+    expect(
+      (await h.request('GET', `/agents/${runner}/activity`, MANAGER)).status,
+    ).toBe(404);
+    expect(
+      (await h.request('GET', `/agents/${writer.id}/activity`, { user: 'eve' }))
+        .status,
+    ).toBe(403);
   });
 });

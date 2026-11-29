@@ -626,7 +626,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     config: deps.fileInputs,
     onWarning: (message) => onError(message, new Error(message)),
   });
-  const onlineAgents = createOnlineAgents({ tx, clock, ids });
+  const onlineAgents = createOnlineAgents({ tx, clock, ids, people });
   const onlineAgent = new OnlineAgentService({
     nativeEnabled: modelServicesEnabled,
     configurator,

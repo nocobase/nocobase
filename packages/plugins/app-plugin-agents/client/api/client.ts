@@ -5,6 +5,7 @@
  */
 import type { DefaultModels } from '../../shared/models.js';
 import type {
+  OnlineAgentActivity,
   OnlineAgentFields,
   OnlineAgentInput,
 } from '../../shared/online-agents.js';
@@ -296,6 +297,14 @@ export class AgentsApi {
       `${id(agentId)}/history`,
       afterRevision === undefined ? {} : { afterRevision },
     );
+  }
+
+  /** What an agent answering through a model service did over a period (the last 30 days by default). */
+  public agentActivity(
+    agentId: string,
+    query: { readonly from?: string; readonly to?: string } = {},
+  ): Promise<OnlineAgentActivity> {
+    return this.get(`${id(agentId)}/activity`, { ...query });
   }
 
   /** What a run of the agent would be sent now in `scenario` (a subject kind), on a made-up subject; the first by default. */

@@ -630,6 +630,7 @@ export class NativeOnlineAgent {
           model: selected.model,
           ...usage,
           units: 1,
+          conversationId: id,
         })
         .catch((error: unknown) => this.deps.onError(error));
     await Promise.allSettled(pending);

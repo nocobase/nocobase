@@ -7,13 +7,24 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { BotIcon } from 'lucide-react';
 import { useEffect, type ReactElement } from 'react';
-import { useNavigate, useParams, useResolvedPath } from 'react-router';
+import {
+  useNavigate,
+  useParams,
+  useResolvedPath,
+  useSearchParams,
+} from 'react-router';
 
 import { AgListSkeleton } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { PageContainer } from '../../components/page-container.js';
 import { PageHeader } from '../../components/page-header.js';
 import { RouteChildPage } from '../../components/route-child-page.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../components/ui/tabs.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import {
   apiAgentsKey,
@@ -21,6 +32,10 @@ import {
   type ApiAgent,
 } from './api-agent-name.js';
 import { ApiAgentForm } from './api-agent-form.js';
+import { ApiAgentActivity, ApiAgentHistory } from './api-agent-tabs.js';
+
+const TABS = ['settings', 'activity', 'history'] as const;
+type Tab = (typeof TABS)[number];
 
 export default function ApiAgentPage(): ReactElement {
   return (
@@ -52,6 +67,25 @@ function ApiAgentScreen(): ReactElement {
     if (missing) void navigate(listPath, { replace: true });
   }, [missing, navigate, listPath]);
   const leave = () => void navigate(listPath);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab: Tab = (TABS as readonly string[]).includes(asked ?? '')
+    ? (asked as Tab)
+    : 'settings';
+  const showTab = (next: Tab) => {
+    const search = new URLSearchParams(params);
+    if (next === 'settings') search.delete('tab');
+    else search.set('tab', next);
+    setParams(search, { replace: true });
+  };
+  const settings = (
+    <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
+      <div className='min-w-0 rounded-lg border p-4 sm:p-6'>
+        <ApiAgentForm key={agent?.id ?? 'new'} agent={agent} onDone={leave} />
+      </div>
+      {agent ? <AgentPreview agent={agent} /> : <NewAgentHint />}
+    </div>
+  );
 
   return (
     <PageContainer>
@@ -68,17 +102,35 @@ function ApiAgentScreen(): ReactElement {
       />
       {!creating && !agent ? (
         <AgListSkeleton rows={3} />
+      ) : creating || !agent ? (
+        settings
       ) : (
-        <div className='grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]'>
-          <div className='min-w-0 rounded-lg border p-4 sm:p-6'>
-            <ApiAgentForm
-              key={agent?.id ?? 'new'}
-              agent={agent}
-              onDone={leave}
-            />
-          </div>
-          {agent ? <AgentPreview agent={agent} /> : <NewAgentHint />}
-        </div>
+        <Tabs
+          value={tab}
+          onValueChange={(next: string) => showTab(next as Tab)}
+          className='gap-4'
+        >
+          <TabsList variant='line' aria-label={t('agents.api.tabs.label')}>
+            <TabsTrigger value='settings' data-testid='api-agent-tab-settings'>
+              {t('agents.api.tabs.settings')}
+            </TabsTrigger>
+            <TabsTrigger value='activity' data-testid='api-agent-tab-activity'>
+              {t('agents.api.tabs.activity')}
+            </TabsTrigger>
+            <TabsTrigger value='history' data-testid='api-agent-tab-history'>
+              {t('agents.api.tabs.history')}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value='settings'>{settings}</TabsContent>
+          <TabsContent value='activity'>
+            {tab === 'activity' ? (
+              <ApiAgentActivity agentId={agent.id} />
+            ) : null}
+          </TabsContent>
+          <TabsContent value='history'>
+            {tab === 'history' ? <ApiAgentHistory agentId={agent.id} /> : null}
+          </TabsContent>
+        </Tabs>
       )}
     </PageContainer>
   );

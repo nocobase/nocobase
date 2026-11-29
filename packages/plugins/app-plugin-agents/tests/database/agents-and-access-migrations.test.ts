@@ -571,3 +571,47 @@ describeMigration('202611290003_ag_online_agents', {
     await expectCollection('agOnlineAgents').not.toExist();
   },
 });
+
+describeMigration('202611290004_ag_online_agent_activity', {
+  sources,
+  before: async ({ connection }) => {
+    // A model call recorded before calls named the agent they answered as.
+    await connection.repository('agModelUsage').createOne({
+      values: {
+        id: 'u-old',
+        purpose: 'text',
+        source: 'agents.online',
+        modelService: 'openai',
+        model: 'gpt-x',
+        inputTokens: 10,
+        outputTokens: 5,
+        cacheReadTokens: 0,
+        cacheWriteTokens: 0,
+        reasoningTokens: 0,
+        units: 1,
+        createdAt: new Date(),
+      },
+    });
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('agModelUsage').toHaveField('agentId', {
+      nullable: true,
+    });
+    await expectCollection('agOnlineAgentChanges').toExist();
+    // The older call reads as before, naming no agent.
+    const old = await connection
+      .repository('agModelUsage')
+      .findOne({ filter: { id: 'u-old' } });
+    expect(Number(old?.inputTokens)).toBe(10);
+    expect(Number(old?.outputTokens)).toBe(5);
+    expect(old?.agentId ?? null).toBeNull();
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('agOnlineAgentChanges').not.toExist();
+    const old = await connection
+      .repository('agModelUsage')
+      .findOne({ filter: { id: 'u-old' } });
+    expect(Number(old?.inputTokens)).toBe(10);
+    expect(old).not.toHaveProperty('agentId');
+  },
+});
