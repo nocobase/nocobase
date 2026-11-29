@@ -1893,6 +1893,7 @@ const koKR: LocaleResource<typeof enUS> = {
       noPreview: '이 형식의 파일은 미리 볼 수 없습니다.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'SKILL.md의 머리말을 수정하세요',
       reasons: {
         missing:

@@ -1916,6 +1916,7 @@ const viVN: LocaleResource<typeof enUS> = {
       noPreview: 'Không có bản xem trước cho loại tập tin này.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Sửa lỗi mặt trước của SKILL.md',
       reasons: {
         missing:

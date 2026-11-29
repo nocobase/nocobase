@@ -1821,6 +1821,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       noPreview: '此類檔案沒有預覽。',
     },
     frontMatter: {
+      line: '第 {{line}} 行：',
       title: '修正SKILL.md前面的問題',
       reasons: {
         missing:

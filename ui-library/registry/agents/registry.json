@@ -400,6 +400,11 @@
           "target": "client/extensions/nocobase-agent-chat/workspace.tsx"
         },
         {
+          "path": "agent-chat/ask-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/ask-card.tsx"
+        },
+        {
           "path": "agent-chat/empty-starters.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/empty-starters.tsx"

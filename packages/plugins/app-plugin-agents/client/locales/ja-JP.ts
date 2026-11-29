@@ -1924,6 +1924,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       noPreview: 'この種類のファイルにはプレビューがありません。',
     },
     frontMatter: {
+      line: '{{line}} 行目：',
       title: 'SKILL.mdの前付を修正',
       reasons: {
         missing:

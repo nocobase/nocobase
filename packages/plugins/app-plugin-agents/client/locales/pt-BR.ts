@@ -1964,6 +1964,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       noPreview: 'Nenhuma prévia deste tipo de arquivo.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Corrija o assunto frontal de SKILL.md',
       reasons: {
         missing:

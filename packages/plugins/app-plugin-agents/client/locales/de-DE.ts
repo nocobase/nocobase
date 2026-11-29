@@ -1969,6 +1969,7 @@ const deDE: LocaleResource<typeof enUS> = {
       noPreview: 'Keine Vorschau für diese Art von Datei.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Korrigieren Sie die vordere Angelegenheit von SKILL.md',
       reasons: {
         missing:

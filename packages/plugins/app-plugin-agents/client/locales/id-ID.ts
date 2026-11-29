@@ -1920,6 +1920,7 @@ const idID: LocaleResource<typeof enUS> = {
       noPreview: 'Tidak ada pratinjau untuk file semacam ini.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Perbaiki bagian depan SKILL.md',
       reasons: {
         missing:

@@ -42,11 +42,21 @@ export function FailureCard({
         <p className='break-words text-muted-foreground'>
           {detail ?? t('chat.failure.unknown')}
         </p>
-        {current && (actions.onResend || actions.servicesHref) ? (
+        {current &&
+        (actions.onResend || actions.onSwitchAgent || actions.servicesHref) ? (
           <div className='flex flex-wrap gap-2 pt-1'>
             {actions.onResend ? (
               <Button size='sm' variant='outline' onClick={actions.onResend}>
                 {t('chat.failure.resend')}
+              </Button>
+            ) : null}
+            {actions.onSwitchAgent ? (
+              <Button
+                size='sm'
+                variant='outline'
+                onClick={actions.onSwitchAgent}
+              >
+                {t('chat.failure.switchAgent')}
               </Button>
             ) : null}
             {actions.servicesHref ? (

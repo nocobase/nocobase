@@ -4,6 +4,7 @@
  * binary file: its preview when it is an image or a PDF, and its size with Download and Replace. Read-only, each shows
  * what it renders to.
  */
+import { problemLine } from './problem-line.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { AlertCircleIcon, DownloadIcon, RefreshCwIcon } from 'lucide-react';
@@ -115,8 +116,14 @@ function SplitEditor({
 /** The front matter's problems, worded for the reader, with what the server refused. */
 export function FrontMatterProblems({
   problems,
+  content,
+  editorId,
 }: {
   readonly problems: readonly SkillFrontMatterProblem[];
+  /** SKILL.md as written, to say on which line each problem is. */
+  readonly content?: string;
+  /** The editor a problem's line opens in. */
+  readonly editorId?: string;
 }): ReactElement | null {
   const { t } = useTranslation();
   if (problems.length === 0) return null;
@@ -128,6 +135,13 @@ export function FrontMatterProblems({
         <ul className='list-disc pl-4'>
           {problems.map((item) => (
             <li key={`${item.field}:${item.reason}`}>
+              {content !== undefined ? (
+                <LineLink
+                  line={problemLine(content, item.field)}
+                  content={content}
+                  editorId={editorId}
+                />
+              ) : null}
               {t(`skills.frontMatter.reasons.${item.reason}`, {
                 field: item.field,
                 ...(item.max === undefined ? {} : { max: item.max }),
@@ -302,7 +316,11 @@ export function FilePane({
         </PaneHeader>
         {editable ? (
           <>
-            <FrontMatterProblems problems={problems} />
+            <FrontMatterProblems
+              problems={problems}
+              content={content}
+              editorId='ag-skill-content'
+            />
             <SplitEditor
               id='ag-skill-content'
               label={t('skills.content')}
@@ -403,5 +421,37 @@ export function FilePane({
         </pre>
       )}
     </div>
+  );
+}
+
+/** "Line N": selects that line in the editor, so the problem is where the cursor is. */
+function LineLink({
+  line,
+  content,
+  editorId,
+}: {
+  readonly line: number;
+  readonly content: string;
+  readonly editorId?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const label = t('skills.frontMatter.line', { line });
+  if (!editorId) return <span className='mr-1 font-mono'>{label}</span>;
+  return (
+    <button
+      type='button'
+      className='mr-1 font-mono underline underline-offset-2'
+      onClick={() => {
+        const editor = document.getElementById(editorId);
+        if (!(editor instanceof HTMLTextAreaElement)) return;
+        const lines = content.split('\n');
+        const start =
+          lines.slice(0, line - 1).join('\n').length + (line > 1 ? 1 : 0);
+        editor.focus();
+        editor.setSelectionRange(start, start + (lines[line - 1]?.length ?? 0));
+      }}
+    >
+      {label}
+    </button>
   );
 }

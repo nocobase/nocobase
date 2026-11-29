@@ -129,6 +129,7 @@ const skillsEnUS = {
       noPreview: 'No preview for this kind of file.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Fix the front matter of SKILL.md',
       reasons: {
         missing:

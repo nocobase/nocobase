@@ -123,6 +123,7 @@ const skillsZhCN: typeof skillsEnUS = {
       noPreview: '这类文件无法预览。',
     },
     frontMatter: {
+      line: '第 {{line}} 行：',
       title: '请修正 SKILL.md 的文件头',
       reasons: {
         missing:

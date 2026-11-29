@@ -1982,6 +1982,7 @@ const frFR: LocaleResource<typeof enUS> = {
       noPreview: "Pas d'aperçu pour ce genre de fichier.",
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Correction de la façade de SKILL.md',
       reasons: {
         missing:

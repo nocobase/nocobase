@@ -1970,6 +1970,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       noPreview: 'Для этого типа файлов предпросмотра нет.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Исправьте заголовочный блок SKILL.md',
       reasons: {
         missing:

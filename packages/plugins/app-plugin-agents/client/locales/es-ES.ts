@@ -1974,6 +1974,7 @@ const esES: LocaleResource<typeof enUS> = {
       noPreview: 'No hay vista previa para este tipo de archivo.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Arreglar la portada de SKILL.md',
       reasons: {
         missing:
