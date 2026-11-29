@@ -418,17 +418,22 @@ describe('creating plugins in an application', () => {
       'node_modules/@oclif/core/package.json',
     );
     await rm(oclifManifest);
-    await expect(
-      createPlugin({ directory: root, name: 'demo', capabilities: ['cli'] }),
-    ).rejects.toMatchObject({ code: 'DEPENDENCY_NOT_INSTALLED' });
-    expect(await readdir(root)).not.toContain('packages');
-    await json(path.join(root, 'node_modules/@oclif/core/package.json'), {
-      name: '@oclif/core',
-      version: '3.0.0',
+    const missing = runCliPlugin(root);
+    expect(missing.status).toBe(1);
+    expect(JSON.parse(String(missing.stdout))).toMatchObject({
+      ok: false,
+      error: { code: 'DEPENDENCY_NOT_INSTALLED' },
     });
-    await expect(
-      createPlugin({ directory: root, name: 'demo', capabilities: ['cli'] }),
-    ).rejects.toMatchObject({ code: 'INCOMPATIBLE_DEPENDENCY' });
+    expect(await readdir(root)).not.toContain('packages');
+
+    await json(oclifManifest, { name: '@oclif/core', version: '3.0.0' });
+    const incompatible = runCliPlugin(root);
+    expect(incompatible.status).toBe(1);
+    expect(JSON.parse(String(incompatible.stdout))).toMatchObject({
+      ok: false,
+      error: { code: 'INCOMPATIBLE_DEPENDENCY' },
+    });
+    expect(await readdir(root)).not.toContain('packages');
   });
 
   it('keeps generated files and application edits after an install failure', async () => {
