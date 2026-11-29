@@ -110,6 +110,7 @@ export async function salvageUsage(
         cacheReadTokens: usage.cacheReadTokens ?? 0,
         cacheWriteTokens: usage.cacheWriteTokens ?? 0,
         reasoningTokens: usage.reasoningTokens ?? 0,
+        day: now.slice(0, 10),
         createdAt: now,
       },
     });

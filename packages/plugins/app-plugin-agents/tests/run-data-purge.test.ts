@@ -154,6 +154,7 @@ describe('run process data retention', () => {
         tool: 'claude',
         inputTokens: 42,
         outputTokens: 17,
+        day: OLD.slice(0, 10),
         createdAt: OLD,
       })
       .execute();
