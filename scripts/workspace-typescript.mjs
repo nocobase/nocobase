@@ -327,31 +327,33 @@ const selectedProjects = [...projects.values()].filter(({ name }) =>
   selected.has(name),
 );
 
-writeJson(solution, {
-  files: [],
-  references: references(
-    solution,
-    selectedProjects.flatMap(({ buildProjects }) =>
-      buildProjects.map(({ file }) => file),
-    ),
+const buildReferences = references(
+  solution,
+  selectedProjects.flatMap(({ buildProjects }) =>
+    buildProjects.map(({ file }) => file),
   ),
-});
-writeJson(checkSolution, {
-  files: [],
-  references: references(
-    checkSolution,
-    names.flatMap(
-      (name) => projects.get(name)?.checkProjects.map(({ file }) => file) ?? [],
-    ),
+);
+const checkReferences = references(
+  checkSolution,
+  names.flatMap(
+    (name) => projects.get(name)?.checkProjects.map(({ file }) => file) ?? [],
   ),
-});
+);
+writeJson(solution, { files: [], references: buildReferences });
+writeJson(checkSolution, { files: [], references: checkReferences });
+
+// A scoped plan can have no emitting projects or no additional check projects.
+// tsc -b rejects a solution that has neither source files nor references.
+const compilerSolutions = [];
+if (buildReferences.length) compilerSolutions.push(solution);
+if ((checking || mode === 'references') && checkReferences.length)
+  compilerSolutions.push(checkSolution);
 
 const tsc = path.join(root, 'node_modules/typescript/bin/tsc');
 const workers = Math.min(availableParallelism(), 4);
 const compilerArgs = [
   '-b',
-  solution,
-  ...(checking || mode === 'references' ? [checkSolution] : []),
+  ...compilerSolutions,
   '--builders',
   String(workers),
   '--checkers',
@@ -359,7 +361,8 @@ const compilerArgs = [
   '--stopBuildOnErrors',
 ];
 if (mode === 'references') {
-  await run(process.execPath, [tsc, ...compilerArgs, '--dry']);
+  if (compilerSolutions.length)
+    await run(process.execPath, [tsc, ...compilerArgs, '--dry']);
 } else {
   await run('pnpm', ['dev-config:build']);
   await mapWithConcurrency(selectedProjects, workers, resetStaleOutputs);
@@ -377,7 +380,8 @@ if (mode === 'references') {
   console.log(
     `Building ${sourceCount} source projects and checking ${checkCount} additional projects with ${workers} TypeScript builders.`,
   );
-  await run(process.execPath, [tsc, ...compilerArgs]);
+  if (compilerSolutions.length)
+    await run(process.execPath, [tsc, ...compilerArgs]);
 
   await mapWithConcurrency(selectedProjects, workers, async (info) => {
     for (const step of info.after ?? []) {

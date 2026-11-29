@@ -4,6 +4,7 @@ import {
   mkdir,
   readFile,
   rm,
+  stat,
   utimes,
   writeFile,
 } from 'node:fs/promises';
@@ -124,6 +125,44 @@ describe('database task build manifests', () => {
         ),
       ),
     ).toEqual({ version: 1, files: {} });
+  });
+
+  it('reuses sealed output and its manifest after a source timestamp changes', async () => {
+    const options = await fixture();
+    const sourcePath = path.join(options.sourceDir, 'main/migrations/001.ts');
+    const outputPath = path.join(options.outputDir, 'main/migrations/001.js');
+    const manifestPath = path.join(
+      options.outputDir,
+      'main/migrations/.manifest.json',
+    );
+    await writeFile(sourcePath, 'export {};');
+    await writeFile(outputPath, 'export {};');
+    await generateDatabaseManifests(options);
+
+    const timestamp = new Date(1000);
+    await utimes(outputPath, timestamp, timestamp);
+    await utimes(manifestPath, timestamp, timestamp);
+    const later = new Date(2000);
+    await utimes(sourcePath, later, later);
+    const manifest = await readFile(manifestPath, 'utf8');
+
+    await generateDatabaseManifests(options);
+
+    expect(await readFile(manifestPath, 'utf8')).toBe(manifest);
+    expect((await stat(outputPath)).mtimeMs).toBe(timestamp.getTime());
+    expect((await stat(manifestPath)).mtimeMs).toBe(timestamp.getTime());
+  });
+
+  it('rejects older unsealed output', async () => {
+    const options = await fixture();
+    const sourcePath = path.join(options.sourceDir, 'main/migrations/001.ts');
+    const outputPath = path.join(options.outputDir, 'main/migrations/001.js');
+    await writeFile(sourcePath, 'export {};');
+    await writeFile(outputPath, 'export {};');
+    await utimes(outputPath, new Date(0), new Date(0));
+    await expect(generateDatabaseManifests(options)).rejects.toThrow(
+      'is newer than its compiled output',
+    );
   });
 
   it('rejects output left after deleting an entire source tree', async () => {
