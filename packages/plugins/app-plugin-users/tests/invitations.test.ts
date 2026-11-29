@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import type {
   AdministratedUser,
   UserAdministrationService,
@@ -9,10 +7,10 @@ import {
   type TestDatabase,
 } from '@nocobase/app-testing/server';
 import {
-  createMigrator,
-  type DatabaseConnection,
-  type DatabaseManager,
-} from '@nocobase/db';
+  authenticationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
+import { type DatabaseConnection, type DatabaseManager } from '@nocobase/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { InvitationEmail } from '../server/invitations/mail.js';
@@ -41,18 +39,11 @@ describe('user invitations', () => {
   let accepted: UserInvitationAcceptedContext[];
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
+    testDatabase = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, usersMigrations],
+    });
     database = testDatabase.database;
-    await migratePackage(
-      database,
-      '@nocobase/app-plugin-authentication',
-      '../../app-plugin-authentication/database/migrations',
-    );
-    await migratePackage(
-      database,
-      '@nocobase/app-plugin-users',
-      '../database/migrations',
-    );
     mail = [];
     failMail = false;
     roles = new Map();
@@ -764,16 +755,4 @@ function userAdministration(
     revokeSessions: () => Promise.reject(new Error('not used')),
   });
   return create(initialConnection);
-}
-
-async function migratePackage(
-  database: DatabaseManager,
-  packageName: string,
-  directory: string,
-): Promise<void> {
-  await createMigrator({
-    database,
-    packageName,
-    directory: fileURLToPath(new URL(directory, import.meta.url)),
-  }).latest();
 }

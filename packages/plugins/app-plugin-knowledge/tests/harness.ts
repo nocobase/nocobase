@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import { ServerFileRepositoryManager } from '@nocobase/app-plugin-file/server';
-import { createTestDatabase } from '@nocobase/app-testing/server';
+import { createKnowledgeDatabase } from './fixtures/database.js';
 import type { DatabaseManager } from '@nocobase/db';
 import { createDriveManager } from '@nocobase/drive';
 
@@ -103,14 +103,8 @@ const NONE: KnowledgeAccess = {
 export async function createKnowledgeHarness(
   options: HarnessOptions = {},
 ): Promise<KnowledgeHarness> {
-  const testDatabase = await createTestDatabase();
+  const testDatabase = await createKnowledgeDatabase();
   const database = testDatabase.database;
-  await database
-    .createMigrator({
-      directory: path.resolve(import.meta.dirname, '../database/migrations'),
-      packageName: '@nocobase/app-plugin-knowledge',
-    })
-    .latest();
   const levels = new Map<string, Levels>();
   const roles = new Map<string, string[]>();
   const projects = new Map<string, ProjectFacts>();

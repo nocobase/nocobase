@@ -12,7 +12,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator, databaseManagerToken } from '@nocobase/db';
+import { databaseManagerToken } from '@nocobase/db';
 import { Hono } from 'hono';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -141,24 +141,27 @@ async function signedInUser(cookie: string): Promise<string | null> {
 }
 
 beforeAll(async () => {
-  testDatabase = await createTestDatabase();
-  const database = testDatabase.database;
-  for (const [packageName, directory] of [
-    [
-      '@nocobase/app-plugin-authentication',
-      path.join(
-        path.dirname(
-          require.resolve('@nocobase/app-plugin-authentication/package.json'),
+  testDatabase = await createTestDatabase({
+    template: true,
+    migrations: [
+      {
+        packageName: '@nocobase/app-plugin-authentication',
+        directory: path.join(
+          path.dirname(
+            require.resolve('@nocobase/app-plugin-authentication/package.json'),
+          ),
+          'database/migrations',
         ),
-        'database/migrations',
-      ),
+      },
+      {
+        packageName: '@nocobase/app-plugin-demo-mode',
+        directory: fileURLToPath(
+          new URL('../../database/migrations', import.meta.url),
+        ),
+      },
     ],
-    [
-      '@nocobase/app-plugin-demo-mode',
-      fileURLToPath(new URL('../../database/migrations', import.meta.url)),
-    ],
-  ] as const)
-    await createMigrator({ database, packageName, directory }).latest();
+  });
+  const database = testDatabase.database;
   auth = new Auth({
     connection: database.connection(),
     baseURL: `${ORIGIN}/api/auth`,
