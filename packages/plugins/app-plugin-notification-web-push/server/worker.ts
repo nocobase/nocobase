@@ -6,12 +6,19 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { Hono } from 'hono';
 export interface PushWorkerOptions {
   title?: string;
+  /** The notification's large image, relative to the worker scope. */
   icon?: string;
+  /**
+   * A monochrome image with a transparent background, relative to the worker scope. Android draws its alpha channel as
+   * the small status bar and notification header icon; without one it shows the browser's icon there.
+   */
+  badge?: string;
 }
 export function workerSource(input: PushWorkerOptions = {}): string {
   const options = {
     title: input.title ?? 'Notification',
     icon: input.icon,
+    badge: input.badge,
   };
   return (
     `const options = ${JSON.stringify(options)};\n` +
@@ -125,6 +132,7 @@ self.addEventListener('push', (event) => {
         tag: String(data.dedupeKey || 'web-push'),
         body: String(data.body || ''),
         ...(options.icon ? { icon: new URL(options.icon, self.registration.scope).href } : {}),
+        ...(options.badge ? { badge: new URL(options.badge, self.registration.scope).href } : {}),
         data: { url: target(data.url) },
       });
     })(),
