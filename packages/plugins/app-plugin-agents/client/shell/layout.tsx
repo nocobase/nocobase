@@ -48,6 +48,7 @@ function IdentityChat({
   readonly userId: string;
   readonly options: ResolvedAgentsOptions;
 }>): ReactElement | null {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [pageDrafts] = useState(() => new PageDraftStore());
   const { detail } = useChatPages(options.chatPath);
   const [ready, setReady] = useState(false);

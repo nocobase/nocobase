@@ -331,7 +331,7 @@ function TransitionLabel({
           ? flowLabelLines(label).map((line, index, lines) => (
               <tspan
                 // Label lines have no state; duplicate text needs a position key.
-                // eslint-disable-next-line @eslint-react/no-array-index-key
+                // eslint-disable-next-line react/no-array-index-key
                 key={`${index}:${line}`}
                 x={0}
                 y={(index - (lines.length - 1) / 2) * 16}

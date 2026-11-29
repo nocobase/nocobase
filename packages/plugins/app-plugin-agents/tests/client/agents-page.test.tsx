@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
  * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several

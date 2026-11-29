@@ -12,7 +12,7 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 

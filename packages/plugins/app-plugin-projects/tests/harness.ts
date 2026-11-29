@@ -63,7 +63,9 @@ export interface Harness {
 }
 
 export async function createHarness(
-  options: Parameters<typeof createTestDatabase>[0] = {},
+  options: Parameters<typeof createTestDatabase>[0] & {
+    readonly applyMigrationsSeparately?: boolean;
+  } = {},
   driveConfig: AppDriveConfig = {
     default: 'local',
     disks: {
@@ -72,32 +74,53 @@ export async function createHarness(
   },
 ): Promise<Harness> {
   const drive = createDriveManager(driveConfig);
-  const testDatabase = await createTestDatabase(options);
-  const database = testDatabase.database;
-  for (const [directory, packageName] of [
-    [
-      path.join(
+  const { applyMigrationsSeparately, ...databaseOptions } = options;
+  const migrations = [
+    {
+      directory: path.join(
         packageRoot('@nocobase/app-plugin-authentication'),
         'database/migrations',
       ),
-      '@nocobase/app-plugin-authentication',
-    ],
-    [
-      path.join(
+      packageName: '@nocobase/app-plugin-authentication',
+    },
+    {
+      directory: path.join(
         packageRoot('@nocobase/app-plugin-authorization'),
         'database/migrations',
       ),
-      '@nocobase/app-plugin-authorization',
-    ],
-    [path.join(ROOT, 'database/migrations'), '@nocobase/app-plugin-projects'],
-  ] as const)
-    await database.createMigrator({ directory, packageName }).latest();
-  await database
-    .createSeeder({
-      directory: path.join(ROOT, 'database/seeds'),
+      packageName: '@nocobase/app-plugin-authorization',
+    },
+    {
+      directory: path.join(ROOT, 'database/migrations'),
       packageName: '@nocobase/app-plugin-projects',
-    })
-    .run();
+    },
+  ];
+  const seed = {
+    directory: path.join(ROOT, 'database/seeds'),
+    packageName: '@nocobase/app-plugin-projects',
+  };
+  const testDatabase = await createTestDatabase(
+    applyMigrationsSeparately
+      ? databaseOptions
+      : {
+          template: true,
+          ...databaseOptions,
+          migrations,
+          seeds: [seed],
+        },
+  );
+  const database = testDatabase.database;
+  if (applyMigrationsSeparately) {
+    try {
+      for (const source of migrations) {
+        await database.createMigrator(source).latest();
+      }
+      await database.createSeeder(seed).run();
+    } catch (error) {
+      await testDatabase.destroy();
+      throw error;
+    }
+  }
 
   let next = 0;
   const admitted: string[] = [];
@@ -164,7 +187,7 @@ export async function createHarness(
     }),
     disks: () => ({
       // Drive's own method name, not a hook.
-      // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
+
       use: () => ({
         getBytes: (key) => Promise.resolve(stored.get(key) ?? new Uint8Array()),
         getStream: async (key) => {

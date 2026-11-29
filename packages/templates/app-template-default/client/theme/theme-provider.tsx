@@ -61,6 +61,7 @@ export function AppThemeProvider({
   storageKey = themeStorageKeys(resolveAppBase()).mode,
   ...props
 }: ThemeProviderProps): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [defaults] = useState(() =>
     readThemeDefaults(themePresets.map(({ id }) => id)),
   );

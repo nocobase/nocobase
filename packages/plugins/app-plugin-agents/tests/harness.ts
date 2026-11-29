@@ -32,7 +32,7 @@ import {
   type ToolPolicy,
 } from '@nocobase/agent-protocol';
 import { createTestDatabase } from '@nocobase/app-testing/server';
-import type { DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager, MigrationSource } from '@nocobase/db';
 import { type MiddlewareHandler, Hono } from 'hono';
 
 import type {
@@ -296,6 +296,7 @@ export function testSecrets(
 
 export async function createHarness(
   options: {
+    readonly migrations?: readonly MigrationSource[];
     readonly modelServices?: boolean;
     readonly uiRecovery?: OnlineAgentRecoveryConfig;
     readonly drive?: AppDriveConfig;
@@ -311,10 +312,14 @@ export async function createHarness(
     readonly usagePolicy?: UsagePolicy;
   } = {},
 ): Promise<Harness> {
-  const { database, drop } = await openDatabase();
-  await database
-    .createMigrator({ directory: MIGRATIONS, packageName: PACKAGE })
-    .latest();
+  const testDatabase = await createTestDatabase({
+    template: true,
+    migrations: [
+      { directory: MIGRATIONS, packageName: PACKAGE },
+      ...(options.migrations ?? []),
+    ],
+  });
+  const { database, destroy: drop } = testDatabase;
 
   let current = Date.parse('2026-10-01T00:00:00.000Z');
   const clock: FakeClock = {

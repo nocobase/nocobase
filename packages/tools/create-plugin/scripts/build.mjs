@@ -14,7 +14,15 @@ rmSync(path.join(packageRoot, 'dist'), { force: true, recursive: true });
 
 const compile = spawnSync(
   process.execPath,
-  [require.resolve('typescript/bin/tsc'), '-p', packageRoot],
+  [
+    path.join(
+      path.dirname(require.resolve('typescript/package.json')),
+      'bin',
+      'tsc',
+    ),
+    '-p',
+    packageRoot,
+  ],
   {
     cwd: packageRoot,
     stdio: 'inherit',

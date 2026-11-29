@@ -63,7 +63,7 @@ const records: InboxCollectionCategory = {
   param: 'record',
   params: ['status'],
   after: 'decision',
-  // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- the category's hook, which needs no other hook here
+
   useCollection: () => ({ count: 0, loaded: true, group: null, list: null }),
   Detail: () => null,
 };
@@ -401,7 +401,7 @@ describe('the inbox list', () => {
     const onSelect = vi.fn();
     renderList(entries, { onSelect });
     fireEvent.click(screen.getByText('Title a'));
-    expect((onSelect.mock.calls[0]?.[0] as InboxEntry).item.id).toBe('a');
+    expect((onSelect.mock.calls[0]![0] as InboxEntry).item.id).toBe('a');
   });
 });
 
@@ -430,7 +430,7 @@ const qaRenderer = defineInboxRenderer<{ readonly build: string }>({
     const build = String(entry.notice?.data?.build);
     return useMemo(() => ({ build }), [build]);
   },
-  // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- the renderer's hook, which needs no other hook here
+
   useCanAct: (entry) =>
     entry.notice?.resolvedAt ? { state: 'none' } : { state: 'yes' },
   Actions: ({ entry, onDecided }) => (

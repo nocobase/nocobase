@@ -8,6 +8,7 @@
     "outDir": "dist"
   },
   "include": [
+    "locales/**/*.ts",
     "server/**/*.ts",
     "shared/**/*.ts",
     "client/**/*.ts",

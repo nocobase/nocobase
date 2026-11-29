@@ -1,5 +1,59 @@
 # @nocobase/app-template-default
 
+## 2.0.0-beta.7
+
+### Patch Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+- de299d9: Restore the System settings shortcut to the bottom of the application sidebar on desktop and in the mobile navigation drawer.
+- Updated dependencies [f4903ea]
+- Updated dependencies [6c48b5d]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-agents@2.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-mail@1.0.0-beta.32
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.29
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.31
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
 ## 2.0.0-beta.6
 
 ### Patch Changes

@@ -287,8 +287,8 @@ async function inspectComposition(
   }
   const editor =
     kind === 'client'
-      ? await createClientPluginsEditor(appRoot)
-      : await createServerPluginsEditor(appRoot);
+      ? createClientPluginsEditor()
+      : createServerPluginsEditor();
   const entries = editor.list(file.sourceText);
   const order = entries.findIndex((entry) => entry.packageName === packageName);
   return order === -1

@@ -12,7 +12,16 @@ import {
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'node:http';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 
 import { isInside } from '../src/lib/paths.ts';
 import { buildAgentEnv } from '../src/agent/env.ts';
@@ -29,7 +38,14 @@ import {
   markDirsPrepared,
   listSubmodules,
 } from '../src/core/checkout.ts';
-import { git, makeRemote, publishSeed, removeDir, tempDir } from './helpers.ts';
+import {
+  git,
+  makeRemote,
+  makeRemoteTemplate,
+  publishSeed,
+  removeDir,
+  tempDir,
+} from './helpers.ts';
 
 const COMMIT = [
   '-c',
@@ -44,11 +60,18 @@ describe('checkout', () => {
   let root: string;
   let paths: RunnerPaths;
   let remote: string;
+  let template: string;
+
+  beforeAll(() => {
+    template = tempDir('checkout-template-');
+    makeRemoteTemplate(template);
+  });
+  afterAll(() => removeDir(template));
 
   beforeEach(() => {
     root = tempDir('nocobase-runner-checkout-');
     paths = runnerPaths(path.join(root, 'home'), path.join(root, 'work'));
-    remote = makeRemote(root);
+    remote = makeRemote(root, 'origin-repo', template);
   });
   afterEach(() => removeDir(root));
 

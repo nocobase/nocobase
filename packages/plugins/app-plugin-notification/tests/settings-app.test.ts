@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { signIn } from '@nocobase/app-plugin-authentication/testing';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import {

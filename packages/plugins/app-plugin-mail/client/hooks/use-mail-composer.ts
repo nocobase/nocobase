@@ -76,6 +76,7 @@ export function useMailComposer({
     field: RecipientField;
   }>();
 
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [initialRecovery] = useState(() =>
     request.value.mode === 'new'
       ? readComposerRecovery(request.accountId)
@@ -182,6 +183,7 @@ export function useMailComposer({
   const failedFingerprintRef = useRef<string | undefined>(undefined);
   const composerSessionRef = useRef(0);
   const pendingSaveRef = useRef<Promise<MailMessage> | undefined>(undefined);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [initialDraftKey] = useState(
     () => initialRecovery?.draftKey ?? createUuid(),
   );

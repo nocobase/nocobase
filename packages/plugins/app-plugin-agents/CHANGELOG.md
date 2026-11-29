@@ -1,5 +1,34 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.23
+
+### Minor Changes
+
+- f4903ea: Narrow the usage report to one subject with `subjectKind` and `subjectId`, covering every day of that subject's runs unless a start is given. Subjects the caller may no longer see are no longer named in the report: runs they woke or own there still count, under one unnamed row.
+
+### Patch Changes
+
+- 6c48b5d: Load run usage reports faster and fetch group filter options without generating a second report.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 2.0.0-beta.22
 
 ### Patch Changes

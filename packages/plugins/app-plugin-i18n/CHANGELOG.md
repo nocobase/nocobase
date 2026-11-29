@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-i18n
 
+## 1.0.0-beta.26
+
+### Patch Changes
+
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [bb3f461]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/i18n@2.0.0-beta.2
+
 ## 1.0.0-beta.25
 
 ### Patch Changes

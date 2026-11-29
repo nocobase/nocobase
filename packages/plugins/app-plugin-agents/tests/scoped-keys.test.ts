@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The production route contribution with scoped API keys: the command manifest accepts them and carries the key's
  * scope into the caller the gate is asked about, the admin API accepts them only where a settings check decides everything, and refuses them on

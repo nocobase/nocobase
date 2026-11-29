@@ -3,7 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 const packageDirectory = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

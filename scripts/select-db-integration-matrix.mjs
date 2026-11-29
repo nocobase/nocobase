@@ -7,6 +7,7 @@ export const databases = ['sqlite', 'postgres', 'mysql', 'oracle', 'mssql'];
 const sharedDirectories = [
   'packages/libs/db/',
   'packages/libs/db-testkit/',
+  'packages/libs/db-testing/',
   'packages/libs/service-provider/',
   'packages/libs/repository-input/',
   'packages/tools/dev-config/',

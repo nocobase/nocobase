@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/dev-config",
-  "version": "0.1.0-beta.26",
-  "description": "Shared TypeScript, ESLint, Prettier, Vitest, and Vite configuration for NocoBase packages.",
+  "version": "0.1.0-beta.27",
+  "description": "Shared TypeScript, Oxlint, ESLint, Prettier, Vitest, and Vite configuration for NocoBase packages.",
   "type": "module",
   "sideEffects": [
     "./dist/vitest/react-setup.js"
@@ -20,6 +20,7 @@
     "docs",
     "dist",
     "eslint/README.md",
+    "oxlint/README.md",
     "prettier/README.md",
     "tsconfig",
     "vite/README.md",
@@ -36,6 +37,10 @@
     "./eslint": {
       "types": "./dist/eslint/index.d.ts",
       "import": "./dist/eslint/index.js"
+    },
+    "./oxlint": {
+      "types": "./dist/oxlint/index.d.ts",
+      "import": "./dist/oxlint/index.js"
     },
     "./prettier": {
       "types": "./dist/prettier/index.d.ts",
@@ -72,10 +77,10 @@
   "scripts": {
     "clean": "node ./scripts/clean-dist.ts",
     "build": "node ./scripts/build.ts",
-    "typecheck": "tsc -p tsconfig.json",
+    "typecheck": "node ./node_modules/typescript7/bin/tsc -p tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings=0",
-    "lint:fix": "eslint . --fix --max-warnings=0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "fix": "pnpm lint:fix && pnpm format",
@@ -85,28 +90,33 @@
   },
   "dependencies": {
     "@eslint/js": "catalog:",
-    "@eslint-react/eslint-plugin": "catalog:",
-    "@vitest/eslint-plugin": "catalog:",
-    "eslint-config-prettier": "catalog:",
-    "eslint-plugin-react-hooks": "catalog:",
-    "eslint-plugin-react-refresh": "catalog:",
-    "globals": "catalog:",
     "import-meta-resolve": "^4.2.0",
-    "typescript-eslint": "catalog:"
+    "oxc-parser": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",
+    "@eslint-react/eslint-plugin": "catalog:",
     "@tailwindcss/vite": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@vitejs/plugin-react": "catalog:",
+    "@vitest/eslint-plugin": "catalog:",
+    "esbuild": "catalog:",
     "eslint": "catalog:",
+    "eslint-config-prettier": "catalog:",
+    "eslint-plugin-react-hooks": "catalog:",
+    "eslint-plugin-react-refresh": "catalog:",
+    "globals": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "6.0.3",
+    "typescript-eslint": "catalog:",
+    "typescript7": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
@@ -117,10 +127,11 @@
     "@vitejs/plugin-react": "catalog:",
     "eslint": "catalog:",
     "jsdom": "catalog:",
+    "oxlint": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "^6.0.3 || ^7.0.0",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
@@ -137,7 +148,13 @@
     "@vitejs/plugin-react": {
       "optional": true
     },
+    "eslint": {
+      "optional": true
+    },
     "jsdom": {
+      "optional": true
+    },
+    "oxlint": {
       "optional": true
     },
     "react": {

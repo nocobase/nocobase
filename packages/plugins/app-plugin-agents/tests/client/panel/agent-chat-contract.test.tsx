@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { appResources } from './fixtures/i18n.js';
 import {
   ChatExtensionsContext,

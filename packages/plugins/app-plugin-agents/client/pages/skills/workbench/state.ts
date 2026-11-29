@@ -32,6 +32,7 @@ export interface Workbench {
 }
 
 export function useWorkbench(initial: SkillDraft): Workbench {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [start] = useState(initial);
   const [draft, setDraft] = useState(initial);
   const [selected, setSelected] = useState(SKILL_MD);

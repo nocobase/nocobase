@@ -12,7 +12,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { PluginCapability } from '../src/lib/capabilities.ts';
@@ -370,7 +370,7 @@ describe('createPlugin', () => {
       _name,
       capabilities,
       tsconfigPreset,
-      eslintFactory,
+      oxlintFactory,
       expectsNodeEngine,
       expectsNodeTypes,
     ) => {
@@ -393,13 +393,13 @@ describe('createPlugin', () => {
         extends: string;
         compilerOptions: { lib?: string[] };
       };
-      const eslintConfig = await readFile(
-        path.join(result.targetDirectory, 'eslint.config.js'),
+      const oxlintConfig = await readFile(
+        path.join(result.targetDirectory, 'oxlint.config.ts'),
         'utf8',
       );
 
       expect(tsconfig.extends).toBe(tsconfigPreset);
-      expect(eslintConfig).toContain(eslintFactory);
+      expect(oxlintConfig).toContain(oxlintFactory);
       expect(manifest.engines?.node !== undefined).toBe(expectsNodeEngine);
       expect('@types/node' in manifest.devDependencies).toBe(expectsNodeTypes);
       if (_name === 'full-stack') {
@@ -435,7 +435,7 @@ describe('createPlugin', () => {
       'AGENTS.md',
       'CHANGELOG.md',
       'CLAUDE.md',
-      'eslint.config.js',
+      'oxlint.config.ts',
       'package.json',
       'package.ts',
       'README.md',

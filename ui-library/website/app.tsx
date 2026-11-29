@@ -947,6 +947,7 @@ function PreviewCanvas({
         backgroundSize: '16px 16px',
       }}
     >
+      {/* oxlint-disable-next-line react/iframe-missing-sandbox -- The first-party demo runs the app and shares its theme with the host. */}
       <iframe
         className='block shrink-0 rounded-lg border border-border bg-background shadow-sm transition-[width] duration-300'
         loading='lazy'

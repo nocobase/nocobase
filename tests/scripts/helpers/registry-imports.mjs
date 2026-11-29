@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import ts from 'typescript';
+import ts from 'typescript6';
 
 // Parse syntax rather than matching text: comments and ordinary strings are not imports.
 export function importsOf(file, content) {

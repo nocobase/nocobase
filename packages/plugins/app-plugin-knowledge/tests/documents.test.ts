@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** Knowledge documents: spaces and inheritance, versions under an optimistic lock, the tree, archiving, and access. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

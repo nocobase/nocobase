@@ -144,7 +144,7 @@ describe('CollectionBuilder relation fields', () => {
         columns: [{ name: 'id' }],
       },
     });
-    expect((result.schemaOperations?.[0] as any).table.columns).toHaveLength(1);
+    expect((result.schemaOperations![0] as any).table.columns).toHaveLength(1);
   });
 
   it('drops a metadata-only relation field without touching the table', async () => {

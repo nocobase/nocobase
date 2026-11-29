@@ -1,12 +1,4 @@
-import {
-  mkdir,
-  mkdtemp,
-  readFile,
-  rm,
-  symlink,
-  writeFile,
-} from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -19,7 +11,6 @@ import {
 } from '../src/lib/server-plugins.ts';
 
 const created: string[] = [];
-const require = createRequire(import.meta.url);
 
 afterEach(async () => {
   await Promise.all(
@@ -29,22 +20,12 @@ afterEach(async () => {
   );
 });
 
-function moduleDirectory(packageName: string): string {
-  return path.dirname(require.resolve(`${packageName}/package.json`));
-}
-
 async function createApp(): Promise<string> {
   const appRoot = await mkdtemp(path.join(os.tmpdir(), 'nb3-server-'));
   created.push(appRoot);
   await writeFile(
     path.join(appRoot, 'package.json'),
     JSON.stringify({ name: 'demo-app' }),
-  );
-  await mkdir(path.join(appRoot, 'node_modules'), { recursive: true });
-  await symlink(
-    moduleDirectory('typescript'),
-    path.join(appRoot, 'node_modules', 'typescript'),
-    'junction',
   );
   return appRoot;
 }
@@ -77,8 +58,8 @@ describe('server plugin source editor', () => {
     );
   });
 
-  it('adds a bare plugin definition to the composition array', async () => {
-    const editor = await createServerPluginsEditor(await createApp());
+  it('adds a bare plugin definition to the composition array', () => {
+    const editor = createServerPluginsEditor();
     const added = editor.add(
       sourceWith('alpha'),
       '@nocobase/app-plugin-audit-log',
@@ -98,8 +79,8 @@ describe('server plugin source editor', () => {
     ]);
   });
 
-  it('is idempotent and round-trips through removal', async () => {
-    const editor = await createServerPluginsEditor(await createApp());
+  it('is idempotent and round-trips through removal', () => {
+    const editor = createServerPluginsEditor();
     const original = sourceWith('alpha', 'beta');
     const added = editor.add(original, '@nocobase/app-plugin-audit-log');
 
@@ -112,8 +93,8 @@ describe('server plugin source editor', () => {
     ).toBe(original);
   });
 
-  it('preserves a generic defineServerPlugins call', async () => {
-    const editor = await createServerPluginsEditor(await createApp());
+  it('preserves a generic defineServerPlugins call', () => {
+    const editor = createServerPluginsEditor();
     const source = sourceWith('alpha').replace(
       'defineServerPlugins([',
       'defineServerPlugins<AppConfig>([',
@@ -124,8 +105,8 @@ describe('server plugin source editor', () => {
     expect(added.sourceText).toContain('defineServerPlugins<AppConfig>([');
   });
 
-  it('keeps package imports before relative imports', async () => {
-    const editor = await createServerPluginsEditor(await createApp());
+  it('keeps package imports before relative imports', () => {
+    const editor = createServerPluginsEditor();
     const source = sourceWith('alpha').replace(
       '\nconst serverPlugins:',
       "\n\nimport type { AppConfig } from './config/index.js';\n\nconst serverPlugins:",
@@ -148,7 +129,7 @@ describe('readServerPlugins', () => {
   it('provides an editable default when the file is absent', async () => {
     const appRoot = await createApp();
     const file = await readServerPlugins(appRoot);
-    const editor = await createServerPluginsEditor(appRoot);
+    const editor = createServerPluginsEditor();
 
     expect(file.exists).toBe(false);
     expect(file.filePath).toBe(serverPluginsPath(appRoot));

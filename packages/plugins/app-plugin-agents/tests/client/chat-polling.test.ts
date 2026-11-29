@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { sdkController } from './sdk-controller.js';
 import { agentsQueryClient } from '../../client/query.js';

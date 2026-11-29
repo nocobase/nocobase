@@ -51,83 +51,61 @@ function checkContract(configurator: OnlineAgentConfigurator): void {
       },
     },
   });
+  const inputSchema = z.unknown();
   configurator.registerTool('date', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Dates must be converted explicitly inside execute.
-      execute: () => new Date(0),
-    },
+    // @ts-expect-error Dates must be converted explicitly inside execute.
+    definition: { inputSchema, execute: () => new Date(0) },
   });
   configurator.registerTool('bigint', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error BigInt is not a JSON tool result.
-      execute: () => 1n,
-    },
+    // @ts-expect-error BigInt is not a JSON tool result.
+    definition: { inputSchema, execute: () => 1n },
   });
   configurator.registerTool('binary', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Binary is not a JSON tool result.
-      execute: () => new Uint8Array([1]),
-    },
+    // @ts-expect-error Binary is not a JSON tool result.
+    definition: { inputSchema, execute: () => new Uint8Array([1]) },
   });
   configurator.registerTool('promised_date', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Resolving a Promise does not make Date JSON-safe.
-      execute: async () => new Date(0),
-    },
+    // @ts-expect-error Resolving a Promise does not make Date JSON-safe.
+    definition: { inputSchema, execute: async () => new Date(0) },
   });
   configurator.registerTool('promised_bigint', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Promised BigInt remains invalid.
-      execute: async () => 1n,
-    },
+    // @ts-expect-error Promised BigInt remains invalid.
+    definition: { inputSchema, execute: async () => 1n },
   });
   configurator.registerTool('promised_binary', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Promised binary remains invalid.
-      execute: async () => new Uint8Array([1]),
-    },
+    // @ts-expect-error Promised binary remains invalid.
+    definition: { inputSchema, execute: async () => new Uint8Array([1]) },
   });
+
+  async function* streamDate() {
+    yield new Date(0);
+  }
+  async function* streamBigint() {
+    yield 1n;
+  }
+  async function* streamBinary() {
+    yield new Uint8Array([1]);
+  }
   configurator.registerTool('streamed_date', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Every streamed output must satisfy the JSON contract.
-      execute: async function* () {
-        yield new Date(0);
-      },
-    },
+    // @ts-expect-error Every streamed output must satisfy the JSON contract.
+    definition: { inputSchema, execute: streamDate },
   });
   configurator.registerTool('streamed_bigint', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error BigInt emissions are not JSON values.
-      execute: async function* () {
-        yield 1n;
-      },
-    },
+    // @ts-expect-error BigInt emissions are not JSON values.
+    definition: { inputSchema, execute: streamBigint },
   });
   configurator.registerTool('streamed_binary', {
     version: '1',
-    definition: {
-      inputSchema: z.unknown(),
-      // @ts-expect-error Binary emissions are not JSON values.
-      execute: async function* () {
-        yield new Uint8Array([1]);
-      },
-    },
+    // @ts-expect-error Binary emissions are not JSON values.
+    definition: { inputSchema, execute: streamBinary },
   });
   configurator.registerTool('factory_date', {
     version: '1',

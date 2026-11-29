@@ -1,0 +1,535 @@
+import path from 'node:path';
+
+import { describeMigration } from '@nocobase/app-testing/server';
+import type { DatabaseConnection } from '@nocobase/db';
+import { expect } from 'vitest';
+
+const sources = [
+  {
+    packageName: '@nocobase/app-plugin-agents',
+    directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+  },
+];
+
+const NOW = new Date('2026-10-20T00:00:00.000Z');
+
+describeMigration('202610240020_ag_runner_agents', {
+  sources,
+  before: async ({ connection }) => {
+    for (const [id, type] of [
+      ['lead', 'runner'],
+      ['assistant', 'online'],
+    ] as const)
+      await connection.repository('agAgents').createOne({
+        values: {
+          id,
+          name: id,
+          type,
+          ownerUserId: 'owner',
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      });
+    for (const [id, status] of [
+      ['queued-run', 'queued'],
+      ['done-run', 'completed'],
+    ])
+      await connection.repository('agRuns').createOne({
+        values: {
+          id,
+          agentId: 'lead',
+          status,
+          subjectKind: 'issue',
+          subjectId: '1',
+          threadScope: 'main',
+          actorUserId: 'owner',
+          createdAt: NOW,
+          updatedAt: NOW,
+        },
+      });
+    await connection.repository('agRunRequests').createOne({
+      values: {
+        id: 'pending-request',
+        agentId: 'lead',
+        subjectKind: 'issue',
+        subjectId: '1',
+        threadScope: 'main',
+        responsibleUserId: 'owner',
+        requestedByUserId: 'other',
+        inputType: 'comment',
+        inputActorKind: 'user',
+        inputActorId: 'other',
+        inputActorName: 'Other',
+        inputText: 'Review',
+        expiresAt: NOW,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    });
+    await connection.repository('agChatPreferences').createOne({
+      values: { userId: 'owner', defaultAgentId: 'assistant', updatedAt: NOW },
+    });
+    await connection.repository('agSettings').createOne({
+      values: {
+        key: 'chat',
+        value: {
+          defaultAgentId: 'assistant',
+          onlineFallbackAgentId: 'assistant',
+        },
+        updatedAt: NOW,
+      },
+    });
+  },
+  up: async ({ connection, expectCollection }) => {
+    for (const field of [
+      'source',
+      'status',
+      'tool',
+      'model',
+      'lastReportedAt',
+      'deletedAt',
+    ])
+      await expectCollection('agAgents').toHaveField(field);
+    await expectCollection('agRunners').toHaveField('unavailableModels');
+    // Every agent kept so far is removed, its row kept for the names runs show.
+    for (const id of ['lead', 'assistant']) {
+      const agent = await connection
+        .repository('agAgents')
+        .findOne({ filter: { id } });
+      expect(agent).toMatchObject({ name: id, status: 'disabled' });
+      expect(agent?.deletedAt).toBeTruthy();
+    }
+    expect(
+      await connection.repository('agRuns').findOne({
+        filter: { id: 'queued-run' },
+      }),
+    ).toMatchObject({ status: 'cancelled', failureReason: 'cancelled' });
+    expect(
+      await connection.repository('agRuns').findOne({
+        filter: { id: 'done-run' },
+      }),
+    ).toMatchObject({ status: 'completed' });
+    expect(
+      await connection.repository('agRunRequests').findOne({
+        filter: { id: 'pending-request' },
+      }),
+    ).toMatchObject({ status: 'withdrawn' });
+    expect(
+      await connection.repository('agChatPreferences').findOne({
+        filter: { userId: 'owner' },
+      }),
+    ).toMatchObject({ defaultAgentId: null });
+    const settings = await connection
+      .repository('agSettings')
+      .findOne({ filter: { key: 'chat' } });
+    const value =
+      typeof settings?.value === 'string'
+        ? JSON.parse(settings.value)
+        : settings?.value;
+    expect(value).toEqual({ defaultAgentId: null });
+  },
+  down: async ({ expectCollection }) => {
+    for (const field of ['source', 'status', 'deletedAt'])
+      await expectCollection('agAgents').not.toHaveField(field);
+    await expectCollection('agRunners').not.toHaveField('unavailableModels');
+  },
+});
+
+describeMigration('202610240040_ag_discovery_preferences', {
+  sources,
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('agDiscoveryPreferences').toHaveField('ignored');
+    await connection.repository('agDiscoveryPreferences').createOne({
+      values: {
+        key: 'pi:gpt-6-astra',
+        ignored: true,
+        revision: 1,
+        updatedAt: new Date(),
+      },
+    });
+    expect(
+      await connection
+        .repository('agDiscoveryPreferences')
+        .findOne({ filter: { key: 'pi:gpt-6-astra' } }),
+    ).toMatchObject({ ignored: true, revision: 1 });
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('agDiscoveryPreferences').not.toExist();
+  },
+});
+
+describeMigration('202610270001_ag_online_agent', {
+  sources,
+  before: async ({ connection }) => {
+    await connection.repository('agConversations').createOne({
+      values: {
+        id: 'legacy-online',
+        userId: 'alice',
+        agentId: 'legacy-agent',
+        mode: 'online',
+        titleSource: 'auto',
+        category: 'chat',
+        source: 'chat',
+        lastMessageAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('agConversations').toHaveField('metadata', {
+      type: 'json',
+      nullable: true,
+    });
+    await expectCollection('agConversations').toHaveField('agentId', {
+      type: 'string',
+      nullable: false,
+    });
+    await expectCollection('agChatPreferences').toHaveField('onlineAgent', {
+      type: 'json',
+      nullable: true,
+    });
+    const values = {
+      id: 'online-default',
+      userId: 'alice',
+      mode: 'online',
+      titleSource: 'auto',
+      category: 'chat',
+      source: 'chat',
+      lastMessageAt: new Date(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    };
+    // Use Query so this verifies the database default, independently of Repository default insertion.
+    await connection.query
+      .insertInto('agConversations')
+      .values(values)
+      .execute();
+    expect(
+      await connection
+        .repository('agConversations')
+        .findOne({ filter: { id: values.id } }),
+    ).toMatchObject({ agentId: '0' });
+    await connection.query
+      .deleteFrom('agConversations')
+      .where('id', '=', values.id)
+      .execute();
+    const row = await connection
+      .repository('agConversations')
+      .findOne({ filter: { id: 'legacy-online' } });
+    expect(row).toMatchObject({
+      id: 'legacy-online',
+      agentId: 'legacy-agent',
+      metadata: null,
+    });
+  },
+  down: async ({ connection, expectCollection }) => {
+    await expectCollection('agConversations').not.toHaveField('metadata');
+    await expectCollection('agConversations').toHaveField('agentId', {
+      type: 'string',
+      nullable: false,
+    });
+    expect(
+      (
+        await connection
+          .repository('agConversations')
+          .findOne({ filter: { id: 'legacy-online' } })
+      )?.agentId,
+    ).toBe('legacy-agent');
+  },
+});
+
+const migration = '202610290001_ag_repair_runner_agents';
+const now = '2026-10-22T00:00:00.000Z';
+
+describeMigration(migration, {
+  sources,
+  before: async ({ connection }) => {
+    for (const [
+      id,
+      source,
+      status,
+      tool,
+      model,
+      modelEntries,
+      archivedAt,
+      deletedAt,
+    ] of [
+      [
+        'deleted-runner',
+        'runner',
+        'enabled',
+        'claude',
+        'claude-sonnet-5',
+        [{ tool: 'claude', model: 'claude-sonnet-5', effort: 'high' }],
+        null,
+        now,
+      ],
+      [
+        'archived-runner',
+        'runner',
+        'disabled',
+        'codex',
+        'gpt-5-codex',
+        [{ tool: 'codex', model: 'gpt-5-codex', effort: 'xhigh' }],
+        now,
+        null,
+      ],
+      ['empty-runner', 'runner', 'pending', 'claude', null, [], null, null],
+      [
+        'combined-runner',
+        'runner',
+        'disabled',
+        'pi',
+        'claude-sonnet-5',
+        [],
+        now,
+        now,
+      ],
+      ['archived-system', 'system', 'enabled', null, null, [], now, null],
+      ['archived-legacy', null, 'disabled', null, null, [], now, now],
+    ] as const) {
+      await connection.repository('agAgents').createOne({
+        values: {
+          id,
+          name: `Keep ${id}`,
+          description: `Description for ${id}`,
+          type: 'runner',
+          source,
+          status,
+          tool,
+          model,
+          modelEntries,
+          instructions: `Instructions for ${id}`,
+          ownerUserId: 'system',
+          archivedAt,
+          deletedAt,
+          createdAt: now,
+          updatedAt: now,
+        },
+      });
+    }
+    await connection.repository('agAgentChanges').createOne({
+      values: {
+        id: 'prior-history',
+        agentId: 'deleted-runner',
+        revision: 1,
+        action: 'created',
+        actorUserId: null,
+        changes: [],
+        createdAt: now,
+      },
+    });
+  },
+  up: async ({ connection }) => {
+    const agents = connection.repository('agAgents');
+    expect(
+      await agents.findOne({ filter: { id: 'deleted-runner' } }),
+    ).toMatchObject({
+      status: 'enabled',
+      deletedAt: null,
+      archivedAt: null,
+      modelEntries: [
+        { tool: 'claude', model: 'claude-sonnet-5', effort: 'high' },
+      ],
+    });
+    expect(
+      await agents.findOne({ filter: { id: 'archived-runner' } }),
+    ).toMatchObject({
+      status: 'disabled',
+      deletedAt: null,
+      archivedAt: null,
+      modelEntries: [{ tool: 'codex', model: 'gpt-5-codex', effort: 'xhigh' }],
+    });
+    expect(
+      await agents.findOne({ filter: { id: 'empty-runner' } }),
+    ).toMatchObject({
+      status: 'pending',
+      modelEntries: [{ tool: 'claude', model: null, effort: 'medium' }],
+    });
+    expect(
+      await agents.findOne({ filter: { id: 'combined-runner' } }),
+    ).toMatchObject({
+      status: 'disabled',
+      deletedAt: null,
+      archivedAt: null,
+      modelEntries: [
+        { tool: 'pi', model: 'claude-sonnet-5', effort: 'medium' },
+      ],
+    });
+    expect(
+      await agents.findOne({ filter: { id: 'archived-system' } }),
+    ).toMatchObject({ status: 'enabled', archivedAt: expect.anything() });
+    expect(
+      await agents.findOne({ filter: { id: 'archived-legacy' } }),
+    ).toMatchObject({
+      status: 'disabled',
+      archivedAt: expect.anything(),
+      deletedAt: expect.anything(),
+    });
+    expect(
+      await connection
+        .repository('agAgentChanges')
+        .findMany({ filter: { agentId: 'deleted-runner' } }),
+    ).toHaveLength(1);
+  },
+  down: async ({ connection }) => {
+    // Rolling back the release leaves repaired data and every original status in place.
+    expect(
+      await connection
+        .repository('agAgents')
+        .findOne({ filter: { id: 'combined-runner' } }),
+    ).toMatchObject({
+      status: 'disabled',
+      archivedAt: null,
+      deletedAt: null,
+      modelEntries: [
+        { tool: 'pi', model: 'claude-sonnet-5', effort: 'medium' },
+      ],
+    });
+  },
+});
+
+interface Grant {
+  readonly resource: { readonly type: string; readonly id: string };
+  readonly actions: readonly { readonly action: string }[];
+}
+
+const settings = (id: string, ...actions: string[]): Grant => ({
+  resource: { type: 'settings', id },
+  actions: actions.map((action) => ({ action })),
+});
+const page = (id: string): Grant => ({
+  resource: { type: 'page', id },
+  actions: [{ action: 'access' }],
+});
+
+const SETS: Record<string, readonly Grant[]> = {
+  'agent-reader': [settings('agents.agents', 'read'), page('agents')],
+  'agent-manager': [settings('agents.agents', 'read', 'manage')],
+  'usage-reader': [page('usage'), settings('agents.prices', 'manage')],
+  'usage-only': [page('usage')],
+  'price-reader': [page('usage'), settings('agents.prices', 'read')],
+  unrelated: [settings('agents.runners', 'read'), page('runtimes')],
+  'already-upgraded': [
+    settings('agents.agents', 'read'),
+    settings('agents.skills', 'read'),
+  ],
+};
+
+async function grantsOf(
+  connection: DatabaseConnection,
+): Promise<Record<string, { grants: Grant[]; revision: string }>> {
+  const rows = await connection.query
+    .selectFrom('authorizationPermissionSets')
+    .select(['key', 'grants', 'revision'])
+    .execute();
+  return Object.fromEntries(
+    rows.map((row) => [
+      row.key as string,
+      {
+        grants: (typeof row.grants === 'string'
+          ? JSON.parse(row.grants)
+          : row.grants) as Grant[],
+        revision: row.revision as string,
+      },
+    ]),
+  );
+}
+
+const actions = (grants: readonly Grant[], type: string, id: string) =>
+  grants
+    .filter((grant) => grant.resource.type === type && grant.resource.id === id)
+    .flatMap((grant) => grant.actions.map((entry) => entry.action))
+    .sort();
+
+describeMigration('202611210001_ag_settings_grants', {
+  sources: [
+    {
+      packageName: '@nocobase/app-plugin-authorization',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../../app-plugin-authorization/database/migrations',
+      ),
+    },
+    {
+      packageName: '@nocobase/app-plugin-agents',
+      directory: path.resolve(import.meta.dirname, '../../database/migrations'),
+    },
+  ],
+  before: async ({ connection }) => {
+    for (const [key, grants] of Object.entries(SETS))
+      await connection.query
+        .insertInto('authorizationPermissionSets')
+        .values({
+          id: key,
+          key,
+          title: null,
+          grants: JSON.stringify(grants),
+          revision: 'before',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .execute();
+  },
+  up: async ({ connection }) => {
+    const sets = await grantsOf(connection);
+    // Skills follow agents at the same actions.
+    expect(
+      actions(sets['agent-reader'].grants, 'settings', 'agents.skills'),
+    ).toEqual(['read']);
+    expect(
+      actions(sets['agent-manager'].grants, 'settings', 'agents.skills'),
+    ).toEqual(['manage', 'read']);
+    // Opening the usage page becomes reading usage, added to the prices grant the set holds.
+    expect(
+      actions(sets['usage-reader'].grants, 'settings', 'agents.prices'),
+    ).toEqual(['manage', 'read']);
+    expect(
+      sets['usage-reader'].grants.filter(
+        (grant) => grant.resource.id === 'agents.prices',
+      ),
+    ).toHaveLength(1);
+    expect(
+      actions(sets['usage-only'].grants, 'settings', 'agents.prices'),
+    ).toEqual(['read']);
+    expect(sets['price-reader']).toEqual({
+      grants: SETS['price-reader'],
+      revision: 'before',
+    });
+    // The page grants stay; sets with nothing to add are left alone, revision included.
+    expect(
+      actions(sets['already-upgraded'].grants, 'settings', 'agents.skills'),
+    ).toEqual(['read']);
+    expect(actions(sets['agent-reader'].grants, 'page', 'agents')).toEqual([
+      'access',
+    ]);
+    expect(sets.unrelated).toEqual({
+      grants: SETS.unrelated,
+      revision: 'before',
+    });
+    expect(sets['agent-reader'].revision).not.toBe('before');
+  },
+  down: async ({ connection }) => {
+    const sets = await grantsOf(connection);
+    for (const key of ['agent-reader', 'agent-manager', 'already-upgraded'])
+      expect(actions(sets[key].grants, 'settings', 'agents.skills')).toEqual(
+        [],
+      );
+    expect(
+      actions(sets['agent-manager'].grants, 'settings', 'agents.agents'),
+    ).toEqual(['manage', 'read']);
+    expect(sets.unrelated.grants).toEqual(SETS.unrelated);
+    // Only the prices read it added goes: what a set held before stays as it was.
+    expect(sets['usage-only'].grants).toEqual(SETS['usage-only']);
+    expect(sets['usage-reader'].grants).toEqual(SETS['usage-reader']);
+    expect(sets['price-reader'].grants).toEqual(SETS['price-reader']);
+    expect(
+      await connection.query
+        .selectFrom('agSettings')
+        .select(['key'])
+        .where('key', '=', '202611210001_ag_settings_grants')
+        .execute(),
+    ).toEqual([]);
+  },
+});

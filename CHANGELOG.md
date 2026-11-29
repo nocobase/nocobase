@@ -2,6 +2,29 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
+
+### 🎉 New Features
+
+- **[CLI]** Capture routes at multiple widths, languages, and color modes from an isolated development application with `nocobase screenshot`. ([#11767](https://github.com/nocobase/nocobase/pull/11767))
+- **[Client]** The Default application template includes a Calendar component for date selection. ([#11771](https://github.com/nocobase/nocobase/pull/11771))
+
+### 🚀 Improvements
+
+- **[App templates]** Open System settings from the bottom of the sidebar or the mobile navigation drawer in the Default and Examples templates. ([#11758](https://github.com/nocobase/nocobase/pull/11758))
+- **[Agents]**
+  - View usage for a single task over its whole life, with tasks you can no longer access shown only in anonymous totals. ([#11764](https://github.com/nocobase/nocobase/pull/11764))
+  - Usage reports load faster when you open the page or change the date range. ([#11769](https://github.com/nocobase/nocobase/pull/11769))
+- **[Notifications]** Push notifications can update the installed app's icon badge while the app is closed. ([#11765](https://github.com/nocobase/nocobase/pull/11765))
+- **[CLI]** Build and type-check NocoBase applications faster with native TypeScript and reusable type-check results. ([#11766](https://github.com/nocobase/nocobase/pull/11766))
+- **[Development tooling]**
+  - New plugins use type-aware Oxlint, and application plugin tooling works with TypeScript 6 and 7. ([#11770](https://github.com/nocobase/nocobase/pull/11770))
+  - New applications and plugins use native TypeScript 7 for faster builds and type checks. ([#11775](https://github.com/nocobase/nocobase/pull/11775))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Fix browser push subscription, support a dedicated outbound proxy, and explain device test failures; clicking a notification reliably opens its target. ([#11763](https://github.com/nocobase/nocobase/pull/11763))
+
 ## [nocobase-v3-beta/2026-11-27.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.3)
 
 ### 🎉 New Features

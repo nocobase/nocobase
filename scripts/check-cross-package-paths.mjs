@@ -18,7 +18,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 import { readWorkspace } from './select-quality-scope.mjs';
 

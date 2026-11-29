@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The plugin's API document: every route declares itself, the schemas are sound, every operation is listed under the
  * `Agents` tag with a unique `agents…` operationId, and the routes that take another credential than a session or an

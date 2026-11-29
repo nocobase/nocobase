@@ -546,19 +546,19 @@ export async function resolveRegisteredPluginNames(
   const names = new Set<string>();
   const client = await readClientPlugins(appRoot);
   if (client.exists) {
-    const editor = await createClientPluginsEditor(appRoot);
+    const editor = createClientPluginsEditor();
     for (const entry of editor.list(client.sourceText))
       names.add(entry.packageName);
   }
   const server = await readServerPlugins(appRoot);
   if (server.exists) {
-    const editor = await createServerPluginsEditor(appRoot);
+    const editor = createServerPluginsEditor();
     for (const entry of editor.list(server.sourceText))
       names.add(entry.packageName);
   }
   const cli = await readCliPlugins(appRoot);
   if (cli.exists) {
-    const editor = await createCliPluginsEditor(appRoot);
+    const editor = createCliPluginsEditor();
     for (const entry of editor.list(cli.sourceText))
       names.add(entry.packageName);
   }
