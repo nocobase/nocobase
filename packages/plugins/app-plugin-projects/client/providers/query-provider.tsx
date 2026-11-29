@@ -156,6 +156,7 @@ export function PmQueryProvider({
   children,
   realtime = true,
 }: PropsWithChildren<{ realtime?: boolean }>): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [client] = useState(
     () =>
       new PmQueryClient({

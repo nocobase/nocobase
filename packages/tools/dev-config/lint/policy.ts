@@ -62,12 +62,18 @@ interface PropertyRestriction {
 }
 
 // The server renders runtime values into the page's client configuration. These four values are Vite build literals.
+export const clientEnvKeys: readonly string[] = [
+  'PROD',
+  'DEV',
+  'MODE',
+  'BASE_URL',
+];
+export const clientEnvMessage =
+  'Read runtime values from the client configuration (resolveAppUrl, useClientApplication().config); use resolveAssetUrl for built assets. import.meta.env is limited to PROD, DEV, MODE and BASE_URL.';
 export const clientEnvRestrictions: SyntaxRestriction[] = [
   {
-    selector:
-      "MemberExpression[object.type='MemberExpression'][object.object.type='MetaProperty'][object.property.name='env']:not([property.name=/^(PROD|DEV|MODE|BASE_URL)$/])",
-    message:
-      'Read runtime values from the client configuration (resolveAppUrl, useClientApplication().config); use resolveAssetUrl for built assets. import.meta.env is limited to PROD, DEV, MODE and BASE_URL.',
+    selector: `MemberExpression[object.type='MemberExpression'][object.object.type='MetaProperty'][object.property.name='env']:not([property.name=/^(${clientEnvKeys.join('|')})$/])`,
+    message: clientEnvMessage,
   },
 ];
 export const browserApiRestrictions: PropertyRestriction[] = [
@@ -100,29 +106,35 @@ export const commandPropertyRestrictions: PropertyRestriction[] = [
       'Use this.rootDir for application files, or an appPath() flag for paths the user passes.',
   },
 ];
+const consoleMethods = ['log', 'info', 'debug', 'table'];
+const consoleMessage =
+  'Use this.log for text and return the result from run(); console output bypasses --json.';
+export const commandConsoleRestrictions: PropertyRestriction[] =
+  consoleMethods.map((property) => ({
+    object: 'console',
+    property,
+    message: consoleMessage,
+  }));
+
+export const commandOutputMessages: Readonly<Record<string, string>> = {
+  exit: 'Return the result or throw CommandError instead of calling exit().',
+  logJson:
+    'Return the result from run(); AppCommand prints the --json document.',
+};
+
 export const commandSyntaxRestrictions: SyntaxRestriction[] = [
   {
     selector: `ImportExpression[source.value='${appServerNode}']`,
     message: useWithApp,
   },
   {
-    selector:
-      "CallExpression[callee.object.name='console'][callee.property.name=/^(log|info|debug|table)$/]",
-    message:
-      'Use this.log for text and return the result from run(); console output bypasses --json.',
+    selector: `CallExpression[callee.object.name='console'][callee.property.name=/^(${consoleMethods.join('|')})$/]`,
+    message: consoleMessage,
   },
-  {
-    selector:
-      "CallExpression[callee.object.type='ThisExpression'][callee.property.name='exit']",
-    message:
-      'Return the result or throw CommandError instead of calling exit().',
-  },
-  {
-    selector:
-      "CallExpression[callee.object.type='ThisExpression'][callee.property.name='logJson']",
-    message:
-      'Return the result from run(); AppCommand prints the --json document.',
-  },
+  ...Object.entries(commandOutputMessages).map(([name, message]) => ({
+    selector: `CallExpression[callee.object.type='ThisExpression'][callee.property.name='${name}']`,
+    message,
+  })),
 ];
 export const additionalTestBlockFunctions: string[] = [
   'test',

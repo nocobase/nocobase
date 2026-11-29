@@ -23,7 +23,7 @@ A hybrid Node/DOM package such as `app-host` should use `server-library` and add
 
 ### Oxlint, ESLint, Prettier, Vitest, and Vite
 
-- Application templates use a thin `oxlint.config.ts` with `createApplicationConfig` from `@nocobase/dev-config/oxlint`. Run `pnpm lint <paths>` or `pnpm lint:fix <paths>` for a scoped check. See the [Oxlint preset](../../packages/tools/dev-config/oxlint/README.md).
+- Framework packages use a thin `oxlint.config.ts` with the Node or client library preset from `@nocobase/dev-config/oxlint`. Application templates use `createApplicationConfig`. Run `pnpm lint <paths>` or `pnpm lint:fix <paths>` for a scoped check. See the [Oxlint preset](../../packages/tools/dev-config/oxlint/README.md).
 - For packages using ESLint, use a thin `eslint.config.js`. Node libraries call `createNodeLibraryConfig`, browser libraries call `createClientLibraryConfig`, and applications call `createApplicationConfig`.
 - A package may add precise `ignores` or documented, narrowly scoped rule exceptions. Do not disable type-aware linting across an entire package merely to complete a migration.
 - Inherit Prettier through `"prettier": "@nocobase/dev-config/prettier"` in `package.json`.

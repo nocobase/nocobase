@@ -20,6 +20,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   const api = actual.createApiClient({
     baseURL: '/custom/api',
     fetch: async (url) => {
+      // oxlint-disable-next-line vitest/no-standalone-expect -- The test invokes this mock.
       expect(String(url)).toBe('/custom/api/notifications/logs?pageSize=100');
       return Response.json({ data: [] });
     },

@@ -27,6 +27,7 @@ export function useAgentAttention(): AppClientBadge | undefined {
     },
     client,
   );
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [refresh] = useState(() => coalescedInvalidation(client, 500));
   useEffect(() => refresh.stop, [refresh]);
   useRealtimeTopic(CONVERSATIONS_TOPIC, (payload) => {

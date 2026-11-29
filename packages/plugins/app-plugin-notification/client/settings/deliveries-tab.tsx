@@ -81,6 +81,7 @@ export function DeliveriesTab({
   const range: Range = RANGES.includes(filter.range as Range)
     ? (filter.range as Range)
     : '7d';
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [now] = useState(() => Date.now());
   const span = RANGE_MS[range];
   const query: NotificationDeliveryFilter = {

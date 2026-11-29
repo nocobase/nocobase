@@ -86,6 +86,7 @@ export function FilePreviewContent(
       );
     case 'pdf':
       return (
+        // oxlint-disable-next-line react/iframe-missing-sandbox -- The browser PDF viewer needs an unsandboxed frame for the fetched PDF blob.
         <iframe
           title={file.filename}
           src={url}
@@ -205,6 +206,7 @@ function OfficePreview(inputProps: {
     );
   }
   return (
+    // oxlint-disable-next-line react/iframe-missing-sandbox -- Office Online requires its embedded viewer to run in its own origin.
     <iframe
       ref={iframeRef}
       title={file.filename}

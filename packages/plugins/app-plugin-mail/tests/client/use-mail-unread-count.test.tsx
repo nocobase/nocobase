@@ -123,7 +123,9 @@ class TestHttp {
   >[] = [];
   public readonly fetch: typeof globalThis.fetch = (input, init) => {
     const request = new Request(input, init);
+    // oxlint-disable-next-line vitest/no-standalone-expect -- The test invokes this mock.
     expect(request.method).toBe('GET');
+    // oxlint-disable-next-line vitest/no-standalone-expect -- The test invokes this mock.
     expect(new URL(request.url).pathname).toBe(
       '/api/mail/messages/countUnread',
     );

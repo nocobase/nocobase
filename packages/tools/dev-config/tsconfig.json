@@ -1,7 +1,7 @@
 {
   "extends": "./tsconfig/node-tooling.json",
   "include": [
-    "eslint.config.ts",
+    "oxlint.config.ts",
     "prettier.config.ts",
     "eslint/**/*.ts",
     "lint/**/*.ts",

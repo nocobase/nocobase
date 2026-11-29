@@ -109,6 +109,7 @@ export function PushPreferences(): React.ReactElement | null {
   const ios =
     /iPad|iPhone|iPod/u.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [standalone] = useState(
     () =>
       window.matchMedia('(display-mode: standalone)').matches ||

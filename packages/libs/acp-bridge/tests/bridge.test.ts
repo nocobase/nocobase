@@ -553,7 +553,7 @@ describe('runBridge', () => {
     const { done, stop } = await run();
     const latest = () =>
       (
-        registers().at(-1)?.body.computer as {
+        registers().at(-1)!.body.computer as {
           agents: { id: string; problem?: string; detail?: string }[];
         }
       ).agents;
@@ -1026,7 +1026,7 @@ describe('runBridge', () => {
       );
       const latest = () =>
         (
-          registers().at(-1)?.body.computer as {
+          registers().at(-1)!.body.computer as {
             agents: {
               id: string;
               version: string | null;

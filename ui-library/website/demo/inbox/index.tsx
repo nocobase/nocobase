@@ -18,6 +18,7 @@ function PreviewFrame({
   readonly path: string;
   readonly children: ReactElement;
 }): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [client] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );

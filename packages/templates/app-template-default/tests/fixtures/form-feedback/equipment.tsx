@@ -50,6 +50,7 @@ export default function EquipmentFixture(): ReactElement {
   >();
   const [saved, setSaved] = useState(false);
   const [record, setRecord] = useState<unknown>();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [feedback] = useState(
     () =>
       new FormFeedback({

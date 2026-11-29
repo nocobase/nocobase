@@ -1,6 +1,4 @@
 import { fileURLToPath } from 'node:url';
-import eslintReact from '@eslint-react/eslint-plugin';
-import { resolve } from 'import-meta-resolve';
 import type { DummyRuleMap, OxlintConfig, OxlintOverride } from 'oxlint';
 
 import {
@@ -9,11 +7,10 @@ import {
   applicationNodeFiles,
   browserApiFiles,
   browserApiRestrictions,
-  clientEnvRestrictions,
   commandFiles,
   commandImportRestrictions,
+  commandConsoleRestrictions,
   commandPropertyRestrictions,
-  commandSyntaxRestrictions,
   defaultIgnores,
   nonBrowserApiFiles,
   reactFiles,
@@ -24,6 +21,7 @@ import {
 import {
   baseRules,
   reactRules,
+  nativeReactCompatibilityRules,
   typeAwareRules,
   typescriptRules,
   untypedRules,
@@ -32,7 +30,10 @@ import {
 
 const allFiles: string[] = ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'];
 const nodeTestFiles: string[] = ['**/tests/build/**/*.test.mjs'];
-const reactRecommended = eslintReact.configs.recommended;
+const policyPlugin = {
+  name: 'nocobase',
+  specifier: fileURLToPath(new URL('./policy-rules.js', import.meta.url)),
+};
 
 export interface SharedConfigOptions {
   ignores?: string[];
@@ -50,20 +51,11 @@ export const react: OxlintOverride[] = [
   {
     files: reactFiles,
     env: { browser: true },
-    jsPlugins: [
-      {
-        name: '@eslint-react',
-        specifier: fileURLToPath(
-          resolve('@eslint-react/eslint-plugin', import.meta.url),
-        ),
-      },
-    ],
+    jsPlugins: [policyPlugin],
     rules: {
       ...reactRules,
-      ...reactRecommended.rules,
-      '@eslint-react/no-context-provider': 'off',
-      '@eslint-react/no-use-context': 'off',
-      'nocobase/no-restricted-syntax': ['error', ...clientEnvRestrictions],
+      ...nativeReactCompatibilityRules,
+      'nocobase/no-client-env': 'error',
     },
   },
 ];
@@ -94,14 +86,8 @@ const createConfig = (
   categories: { correctness: 'off' },
   env: { es2024: true },
   options: { typeAware: true, reportUnusedDisableDirectives: 'warn' },
-  settings: reactRecommended.settings,
-  jsPlugins: [
-    {
-      name: 'nocobase',
-      specifier: fileURLToPath(new URL('./eslint-rules.js', import.meta.url)),
-    },
-  ],
   ignorePatterns: [
+    '**/node_modules/**',
     ...defaultIgnores,
     // Node's build tests are sources, unlike the build output that the shared ignore covers.
     '!**/tests/build/**',
@@ -110,17 +96,7 @@ const createConfig = (
     '**/vendor/**',
     ...(options.ignores ?? []),
   ],
-  rules: {
-    ...baseRules,
-    'nocobase/quotes': [
-      'error',
-      'single',
-      { avoidEscape: true, allowTemplateLiterals: true },
-    ],
-    'nocobase/jsx-quotes': ['error', 'prefer-single'],
-    'nocobase/no-dupe-args': 'error',
-    'nocobase/no-octal': 'error',
-  },
+  rules: baseRules,
   overrides: [
     {
       files: typescriptFiles,
@@ -142,15 +118,15 @@ const createConfig = (
     {
       files: commandFiles,
       excludeFiles: testFiles,
+      jsPlugins: [policyPlugin],
       rules: {
-        'no-restricted-properties': ['error', ...commandPropertyRestrictions],
-        // Native no-restricted-imports also reports dynamic imports. Use the
-        // original static rule so each dynamic import is reported once by its selector.
-        'nocobase/no-restricted-imports': ['error', commandImportRestrictions],
-        'nocobase/no-restricted-syntax': [
+        'no-restricted-properties': [
           'error',
-          ...commandSyntaxRestrictions,
+          ...commandPropertyRestrictions,
+          ...commandConsoleRestrictions,
         ],
+        'no-restricted-imports': ['error', commandImportRestrictions],
+        'nocobase/no-direct-command-output': 'error',
       },
     },
     { files: allFiles, rules: options.rules },
@@ -183,11 +159,10 @@ export const createShadcnRegistryConfig = (
     rules: {
       'react/only-export-components': 'off',
       'react/set-state-in-effect': 'off',
-      '@eslint-react/set-state-in-effect': 'off',
-      '@eslint-react/no-nested-component-definitions': 'off',
-      '@eslint-react/no-array-index-key': 'off',
-      '@eslint-react/dom-no-dangerously-set-innerhtml': 'off',
-      '@eslint-react/use-state': 'off',
+      'react/no-unstable-nested-components': 'off',
+      'react/no-array-index-key': 'off',
+      'react/no-danger': 'off',
+      'react/hook-use-state': 'off',
     },
   },
   {

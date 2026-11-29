@@ -56,7 +56,7 @@ export function fakeFiles(database?: DatabaseManager): {
   };
   const disks = {
     // Drive's own name for choosing a disk, not a hook.
-    // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
+
     use: (disk: string) => ({
       getBytes: (key: string) => {
         const bytes = objects.get(key);

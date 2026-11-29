@@ -306,7 +306,7 @@ function Conversation({
     if (collapsed && target < 0) {
       // Restore the expanded header before paint; retry only once native scrolling can pay for the full shrink.
       pendingShrinkRef.current = before.height - height;
-      // eslint-disable-next-line @eslint-react/set-state-in-effect -- Restore an unpayable measured shrink before the browser paints.
+
       setCollapsed(false);
       return;
     }

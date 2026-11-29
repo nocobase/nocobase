@@ -87,6 +87,7 @@ export function HeaderActionBar({
   // Each action's component and badge hook stay mounted once, whether the action sits in the bar, in the More popover
   // or nowhere: the component renders into an element of its own, which moves between those places as plain DOM, so
   // moving it never remounts the component or calls its hooks twice.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [hosts] = useState(() => new Map<string, HTMLElement>());
   const hostOf = (name: string): HTMLElement => {
     let host = hosts.get(name);

@@ -194,14 +194,14 @@ function platformPackageCandidates(base, target) {
  *
  * These packages are the binary: `@napi-rs/canvas-darwin-arm64` and `@napi-rs/canvas-linux-x64-gnu` are separate
  * npm packages, and the parent picks one through `optionalDependencies`. Fetching the right one is an ordinary
- * download, so `npm pack` is enough and no build step is involved.
+ * download. Keep the installed version so the binding matches its JavaScript loader.
  *
  * When the set publishes no member for the target at all (npm answers 404 for every name), the stale package is
  * removed and the build goes on, as an install on that platform would leave the optional dependency out: the parent
  * then runs without it, which is its own decision to report. Any other failure to fetch still fails the build.
  */
 function retargetPlatformPackage(native) {
-  const currentName = native.manifest.name;
+  const { name: currentName, version } = native.manifest;
   // The set shares a prefix; the trailing platform segment is what differs.
   const base = currentName.replace(
     /-(darwin|linux|win32|windows|android)(-[a-z0-9]+)*(-(gnu|musl|msvc|gnueabihf))?$/u,
@@ -227,7 +227,7 @@ function retargetPlatformPackage(native) {
     fs.mkdirSync(staging, { recursive: true });
     const packed = run(
       'npm',
-      ['pack', name + '@' + native.manifest.version, '--loglevel', 'error'],
+      ['pack', `${name}@${version}`, '--loglevel', 'error'],
       {
         cwd: staging,
       },
@@ -250,7 +250,7 @@ function retargetPlatformPackage(native) {
       return true;
     }
     console.error(
-      `  ${currentName}: could not fetch ${candidates.join(' or ')} for ${target.label}.`,
+      `  ${currentName}: could not fetch version ${version} of ${candidates.join(' or ')} for ${target.label}.`,
     );
     return false;
   }

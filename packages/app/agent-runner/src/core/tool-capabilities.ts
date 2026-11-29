@@ -209,6 +209,7 @@ export class ToolCapabilitiesCache {
     };
     this.pending = Promise.all([inspectNext(), inspectNext()])
       .then(() => undefined)
+      // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
       .finally(async () => {
         await this.cleanup();
         this.pending = undefined;

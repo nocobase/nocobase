@@ -164,7 +164,7 @@ export async function createHarness(
     }),
     disks: () => ({
       // Drive's own method name, not a hook.
-      // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix
+
       use: () => ({
         getBytes: (key) => Promise.resolve(stored.get(key) ?? new Uint8Array()),
         getStream: async (key) => {

@@ -2,8 +2,13 @@ import js from '@eslint/js';
 import type { DummyRuleMap } from 'oxlint';
 import { additionalTestBlockFunctions } from '../lint/policy.js';
 
-// The pinned parser accepts these forms in scripts, so the preset uses ESLint rules for them.
-const compatibilityRules = new Set(['no-dupe-args', 'no-octal']);
+// Syntax checks covered by strict mode or the compiler, and Prettier exceptions.
+const compatibilityRules = new Set([
+  'no-dupe-args',
+  'no-octal',
+  // Prettier controls wrapping, including multiline computed property access.
+  'no-unexpected-multiline',
+]);
 
 export const baseRules: DummyRuleMap = Object.fromEntries(
   Object.entries(js.configs.recommended.rules).filter(
@@ -116,6 +121,30 @@ export const reactRules: DummyRuleMap = {
       allowConstantExport: true,
     },
   ],
+};
+
+// Native JSX checks shared by all supported TypeScript versions.
+export const nativeReactCompatibilityRules: DummyRuleMap = {
+  'react/hook-use-state': 'warn',
+  'react/iframe-missing-sandbox': 'error',
+  'react/jsx-key': 'error',
+  'react/jsx-no-comment-textnodes': 'error',
+  'react/jsx-no-script-url': 'error',
+  'react/no-array-index-key': 'warn',
+  'react/no-children-prop': 'error',
+  'react/no-clone-element': 'warn',
+  'react/no-danger': 'warn',
+  'react/no-danger-with-children': 'error',
+  'react/no-did-mount-set-state': 'error',
+  'react/no-did-update-set-state': 'error',
+  'react/no-direct-mutation-state': 'error',
+  'react/no-find-dom-node': 'error',
+  'react/no-namespace': 'error',
+  'react/no-render-return-value': 'error',
+  'react/no-unsafe': 'error',
+  'react/no-unstable-nested-components': ['error', { allowAsProps: true }],
+  'react/no-will-update-set-state': 'error',
+  'react/void-dom-elements-no-children': 'error',
 };
 
 // Extended database tests and migration callbacks contain valid Vitest assertions.

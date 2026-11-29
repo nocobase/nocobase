@@ -461,7 +461,7 @@ function ExpenseEditor({
         {rows.map((row, index) => (
           <div
             // Rows have no identity of their own until saved.
-            // eslint-disable-next-line @eslint-react/no-array-index-key
+            // eslint-disable-next-line react/no-array-index-key
             key={index}
             className='grid grid-cols-[1fr_1fr_2rem] gap-2 @xl:grid-cols-[8.5rem_8rem_1fr_7rem_2rem]'
           >
@@ -910,7 +910,7 @@ function ExpenseView({
                 </thead>
                 <tbody>
                   {items.map((item, index) => (
-                    // eslint-disable-next-line @eslint-react/no-array-index-key
+                    // eslint-disable-next-line react/no-array-index-key
                     <tr key={index} className='border-t'>
                       <td className='py-1.5 pr-3 whitespace-nowrap tabular-nums'>
                         {item.date}

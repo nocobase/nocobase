@@ -342,6 +342,7 @@ export class Supervisor {
       );
       supervised.tool = payload.tool.kind;
       void supervised.exited
+        // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
         .finally(() => Promise.all(releases.map((release) => release())))
         .catch((error: unknown) => this.options.log(String(error)));
       return supervised;
@@ -464,6 +465,7 @@ export class Supervisor {
                 `${noun} ${label}: killed ${left} process(es) the run left behind`,
               );
           })
+          // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
           .finally(async () => {
             if (code === 0 && signal === null)
               await removeEmptyStderr(rawFile).catch((error: unknown) =>

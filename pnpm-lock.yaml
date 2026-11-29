@@ -39,6 +39,12 @@ catalogs:
     '@arethetypeswrong/cli':
       specifier: ^0.18.5
       version: 0.18.5
+    '@babel/parser':
+      specifier: ^7.29.8
+      version: 7.29.8
+    '@babel/types':
+      specifier: ^7.29.8
+      version: 7.29.8
     '@base-ui/react':
       specifier: ^1.6.0
       version: 1.7.0
@@ -252,6 +258,9 @@ catalogs:
     oracledb:
       specifier: ^6.10.0
       version: 6.10.0
+    oxc-parser:
+      specifier: 0.160.0
+      version: 0.160.0
     oxlint:
       specifier: 1.95.0
       version: 1.95.0
@@ -324,6 +333,9 @@ catalogs:
     typescript-eslint:
       specifier: ^8.67.0
       version: 8.67.0
+    typescript6:
+      specifier: npm:typescript@6.0.3
+      version: 6.0.3
     typescript7:
       specifier: npm:typescript@7.0.2
       version: 7.0.2
@@ -428,6 +440,12 @@ importers:
       lint-staged:
         specifier: 'catalog:'
         version: 17.3.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -440,6 +458,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vite:
         specifier: 'catalog:'
         version: 6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0)
@@ -503,6 +524,12 @@ importers:
       mdast-util-to-string:
         specifier: 4.0.0
         version: 4.0.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       pagefind:
         specifier: 1.5.2
         version: 1.5.2
@@ -588,12 +615,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -606,6 +636,12 @@ importers:
 
   packages/app/app-cli:
     dependencies:
+      '@babel/parser':
+        specifier: 'catalog:'
+        version: 7.29.8
+      '@babel/types':
+        specifier: 'catalog:'
+        version: 7.29.8
       '@clack/prompts':
         specifier: 'catalog:'
         version: 1.7.0
@@ -667,9 +703,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -685,6 +724,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript7:
+        specifier: 'catalog:'
+        version: typescript@7.0.2
       vite:
         specifier: 'catalog:'
         version: 6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0)
@@ -725,12 +767,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -765,9 +810,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -820,12 +868,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -875,12 +926,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       koa:
         specifier: ^3.2.1
         version: 3.2.1
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -918,9 +972,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -939,6 +996,9 @@ importers:
 
   packages/app/app-server:
     dependencies:
+      '@babel/parser':
+        specifier: 'catalog:'
+        version: 7.29.8
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.1.1(hono@4.13.2)
@@ -1027,6 +1087,9 @@ importers:
         specifier: 'catalog:'
         version: 4.6.7
     devDependencies:
+      '@babel/types':
+        specifier: 'catalog:'
+        version: 7.29.8
       '@nocobase/api-client':
         specifier: workspace:*
         version: link:../../libs/api-client
@@ -1054,9 +1117,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1066,11 +1132,18 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
 
   packages/app/app-skills:
+    dependencies:
+      oxc-parser:
+        specifier: 'catalog:'
+        version: 0.160.0
     devDependencies:
       '@nocobase/dev-config':
         specifier: workspace:*
@@ -1150,15 +1223,18 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1199,9 +1275,12 @@ importers:
       '@types/ws':
         specifier: 'catalog:'
         version: 8.18.2
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1305,12 +1384,15 @@ importers:
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.0.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1351,9 +1433,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1379,9 +1464,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1452,12 +1540,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1528,12 +1619,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1631,12 +1725,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1680,9 +1777,12 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1723,12 +1823,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1799,15 +1902,18 @@ importers:
       cn:
         specifier: 'catalog:'
         version: 0.4.0
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
       lucide-react:
         specifier: 'catalog:'
         version: 0.487.0(react@19.2.8)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1893,12 +1999,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -1939,9 +2048,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2033,12 +2145,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2127,12 +2242,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2206,9 +2324,12 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2255,9 +2376,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2298,9 +2422,12 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2401,9 +2528,12 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2432,9 +2562,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2460,9 +2593,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2482,9 +2618,12 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2528,9 +2667,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2556,9 +2698,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2599,9 +2744,12 @@ importers:
       '@types/pg':
         specifier: ^8.20.0
         version: 8.23.1
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2630,9 +2778,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2651,9 +2802,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2672,9 +2826,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2700,9 +2857,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2734,15 +2894,21 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 4.1.10(vitest@4.1.10)
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
@@ -2768,9 +2934,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2802,9 +2971,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2836,9 +3008,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2873,9 +3048,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2907,9 +3085,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2950,9 +3131,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -2981,15 +3165,21 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       knex:
         specifier: 'catalog:'
         version: 3.3.0(pg-query-stream@4.17.0(pg@8.23.0))(pg@8.23.0)(tedious@20.0.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
 
   packages/libs/document-extractor:
     dependencies:
@@ -3015,9 +3205,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3061,9 +3254,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3101,15 +3297,18 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3141,15 +3340,21 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
@@ -3184,12 +3389,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3221,9 +3429,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3249,9 +3460,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3283,12 +3497,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3316,9 +3533,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3337,9 +3557,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3358,9 +3581,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3376,9 +3602,12 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3397,9 +3626,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3415,9 +3647,12 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3449,9 +3684,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3467,9 +3705,12 @@ importers:
       '@nocobase/dev-config':
         specifier: workspace:*
         version: link:../../tools/dev-config
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3567,12 +3808,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -3793,9 +4037,6 @@ importers:
       esbuild:
         specifier: 'catalog:'
         version: 0.28.2
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
@@ -3805,6 +4046,12 @@ importers:
       knex:
         specifier: 'catalog:'
         version: 3.3.0(better-sqlite3@13.0.3)(pg-query-stream@4.17.0(pg@8.23.0))(pg@8.23.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       pg:
         specifier: ^8.23.0
         version: 8.23.0
@@ -3920,12 +4167,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4026,12 +4276,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4147,15 +4400,18 @@ importers:
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.0.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
       knex:
         specifier: 'catalog:'
         version: 3.3.0(better-sqlite3@13.0.3)(pg-query-stream@4.17.0(pg@8.23.0))(pg@8.23.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4226,12 +4482,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4293,12 +4552,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4360,12 +4622,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4403,12 +4668,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4455,9 +4723,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4558,12 +4829,15 @@ importers:
       ai:
         specifier: 'catalog:'
         version: 7.0.128(zod@4.6.7)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4652,12 +4926,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4673,6 +4950,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
@@ -4752,12 +5032,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4766,7 +5049,7 @@ importers:
         version: 19.2.8(react@19.2.8)
       shadcn:
         specifier: 'catalog:'
-        version: 4.18.0(@cfworker/json-schema@4.1.1)(typescript@6.0.3)
+        version: 4.18.0(@cfworker/json-schema@4.1.1)(typescript@7.0.2)
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.3
@@ -4816,12 +5099,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -4955,12 +5241,15 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5076,9 +5365,12 @@ importers:
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 4.1.10(vitest@4.1.10)
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5134,9 +5426,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5225,9 +5520,12 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5328,12 +5626,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5395,12 +5696,15 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       nodemailer:
         specifier: ^10.1.4
         version: 10.5.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5501,12 +5805,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5685,15 +5992,18 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
       knex:
         specifier: 'catalog:'
         version: 3.3.0(pg-query-stream@4.17.0(pg@8.23.0))(pg@8.23.0)(tedious@20.0.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5815,15 +6125,18 @@ importers:
       '@types/react':
         specifier: 'catalog:'
         version: 19.2.18
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
       knex:
         specifier: 'catalog:'
         version: 3.3.0(pg-query-stream@4.17.0(pg@8.23.0))(pg@8.23.0)(tedious@20.0.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -5906,15 +6219,18 @@ importers:
       cn:
         specifier: 'catalog:'
         version: 0.4.0
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
       lucide-react:
         specifier: 'catalog:'
         version: 0.487.0(react@19.2.8)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -6033,12 +6349,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -6118,12 +6437,15 @@ importers:
       '@types/react-dom':
         specifier: 'catalog:'
         version: 19.2.4(@types/react@19.2.18)
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -6967,9 +7289,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -7049,15 +7374,18 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       hono:
         specifier: 'catalog:'
         version: 4.13.2
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -7076,6 +7404,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
@@ -7101,9 +7432,12 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 24.13.3
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -7141,55 +7475,46 @@ importers:
       '@types/semver':
         specifier: ^7.7.1
         version: 7.8.0
-      eslint:
+      oxlint:
         specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       publint:
         specifier: 'catalog:'
         version: 0.3.24
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vitest:
         specifier: 'catalog:'
         version: 4.1.10(@opentelemetry/api@1.9.0)(@types/node@24.13.3)(@vitest/coverage-v8@4.1.10)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.33.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
 
   packages/tools/dev-config:
     dependencies:
-      '@eslint-react/eslint-plugin':
-        specifier: 'catalog:'
-        version: 5.18.6(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)
       '@eslint/js':
         specifier: 'catalog:'
         version: 10.0.1(eslint@10.8.1(jiti@2.7.0))
-      '@vitest/eslint-plugin':
-        specifier: 'catalog:'
-        version: 1.6.27(@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3))(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3))(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)(vitest@4.1.10)
-      eslint-config-prettier:
-        specifier: 'catalog:'
-        version: 10.1.8(eslint@10.8.1(jiti@2.7.0))
-      eslint-plugin-react-hooks:
-        specifier: 'catalog:'
-        version: 7.1.1(eslint@10.8.1(jiti@2.7.0))
-      eslint-plugin-react-refresh:
-        specifier: 'catalog:'
-        version: 0.5.6(eslint@10.8.1(jiti@2.7.0))
-      globals:
-        specifier: 'catalog:'
-        version: 17.11.0
       import-meta-resolve:
         specifier: ^4.2.0
         version: 4.2.0
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
-      typescript-eslint:
+      oxc-parser:
         specifier: 'catalog:'
-        version: 8.67.0(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)
+        version: 0.160.0
     devDependencies:
       '@arethetypeswrong/cli':
         specifier: 'catalog:'
         version: 0.18.5
+      '@eslint-react/eslint-plugin':
+        specifier: 'catalog:'
+        version: 5.18.6(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)
       '@tailwindcss/vite':
         specifier: 'catalog:'
         version: 4.3.3(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
@@ -7205,9 +7530,27 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
+      '@vitest/eslint-plugin':
+        specifier: 'catalog:'
+        version: 1.6.27(@typescript-eslint/eslint-plugin@8.67.0(@typescript-eslint/parser@8.67.0(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3))(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3))(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)(vitest@4.1.10)
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       eslint:
         specifier: 'catalog:'
         version: 10.8.1(jiti@2.7.0)
+      eslint-config-prettier:
+        specifier: 'catalog:'
+        version: 10.1.8(eslint@10.8.1(jiti@2.7.0))
+      eslint-plugin-react-hooks:
+        specifier: 'catalog:'
+        version: 7.1.1(eslint@10.8.1(jiti@2.7.0))
+      eslint-plugin-react-refresh:
+        specifier: 'catalog:'
+        version: 0.5.6(eslint@10.8.1(jiti@2.7.0))
+      globals:
+        specifier: 'catalog:'
+        version: 17.11.0
       oxlint:
         specifier: 'catalog:'
         version: 1.95.0(oxlint-tsgolint@7.0.2009)
@@ -7229,6 +7572,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript-eslint:
+        specifier: 'catalog:'
+        version: 8.67.0(eslint@10.8.1(jiti@2.7.0))(typescript@6.0.3)
       vite:
         specifier: 'catalog:'
         version: 6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0)
@@ -7419,12 +7765,15 @@ importers:
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 4.7.0(vite@6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0))
-      eslint:
-        specifier: 'catalog:'
-        version: 10.8.1(jiti@2.7.0)
       jsdom:
         specifier: 'catalog:'
         version: 30.0.1(@noble/hashes@2.3.0)
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.95.0(oxlint-tsgolint@7.0.2009)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2009
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
@@ -7437,6 +7786,9 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 6.0.3
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
       vite:
         specifier: 'catalog:'
         version: 6.4.4(@types/node@24.13.3)(jiti@2.7.0)(lightningcss@1.32.0)(sass-embedded@1.103.1)(sass@1.103.1)(tsx@4.23.12)(yaml@2.9.0)
@@ -9437,8 +9789,133 @@ packages:
   '@oslojs/encoding@1.1.0':
     resolution: {integrity: sha512-70wQhgYmndg4GCPxPPxPGevRKqTIJ2Nh4OkiMWmDAVYsTQ+Ta7Sq+rPevXyXGdzr30/qZBnyOalCszoMxlyldQ==}
 
+  '@oxc-parser/binding-android-arm-eabi@0.160.0':
+    resolution: {integrity: sha512-IGhHufQ5uRhivrpzCcUJ92Mj4kYyFVhghaWk9hgZP/b+7WxdzdhFqBbH+PwEcfssDdIW10YHXcFvWib3kMX4Zg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm]
+    os: [android]
+
+  '@oxc-parser/binding-android-arm64@0.160.0':
+    resolution: {integrity: sha512-VxqVDFdTJG/QrJJ5pc/JIocKExtxCGcKf9qBsjIMS2VymVnHNdDu58d35pkgxIMFhxJ92YD79+66SBv86GXfCw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [android]
+
+  '@oxc-parser/binding-darwin-arm64@0.160.0':
+    resolution: {integrity: sha512-W5ULJkX2YAZAi6h2gkWCZCq1Ws5ZTIejBXjQP3tdf/UOeJaNQes4Vo5659/szYrFoBTef+WWcOU4HaY3TT4OYQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@oxc-parser/binding-darwin-x64@0.160.0':
+    resolution: {integrity: sha512-NNV6qakT/DX8SLqpe/gJ2ab2yDVJ+y6DKdJrbyTAdkpMjTP1KljiUxtAwoKVlHVPqfGMFPpSHIU9yL3FAWG/3w==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [darwin]
+
+  '@oxc-parser/binding-freebsd-x64@0.160.0':
+    resolution: {integrity: sha512-P1Ay7bTnFJarHefoBOOrzZ8ynRluk0w92p/+PwkAYgg38Fh5Z2eQN2slzYqODyNQRDd2YrdecLV038V6KmqfXw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [freebsd]
+
+  '@oxc-parser/binding-linux-arm-gnueabihf@0.160.0':
+    resolution: {integrity: sha512-jw16rzFMeyaGRTVoHTiKAe5qHa6T5v54GX0TGoAvbEskN+hQcK0pZQ+pi5n3yGZ7b1+vTF2eBuqQP98mgcd6XA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm]
+    os: [linux]
+
+  '@oxc-parser/binding-linux-arm-musleabihf@0.160.0':
+    resolution: {integrity: sha512-B55bnJn8XMC8NDBbEsL6Za2ZuFx6RIG49GMSlHYfpIc2pWQ6sbJRwarP+iKXnPgpJ1N7wfOAotMp58NUYjzQaQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm]
+    os: [linux]
+
+  '@oxc-parser/binding-linux-arm64-gnu@0.160.0':
+    resolution: {integrity: sha512-YKVHxONDpWXTPfilLv2MKvaI7VbYnKHARr5wJ3KKKGk0OkauDc0tVFyZlKFwIy9+br46fh8AjTVCnz6+9gKxVA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oxc-parser/binding-linux-arm64-musl@0.160.0':
+    resolution: {integrity: sha512-uiVA0AemCVB3+oZ3JmjQCSEqiGIgl+o3+bLqORIfviJbyYlVUChoRh6cVbyyDG6zm4fW0RtQIdKq3fVYuNTA3Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [linux]
+    libc: [musl]
+
+  '@oxc-parser/binding-linux-ppc64-gnu@0.160.0':
+    resolution: {integrity: sha512-h/tr4lWGdRXs4rUktl84Z0CprQhdDlxN4D82/cCcoKr0Kb4TEIJriXZVqHPznp12/uBWcV+BiihUBPbeyZm1KQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [ppc64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oxc-parser/binding-linux-riscv64-gnu@0.160.0':
+    resolution: {integrity: sha512-bA/Ba24KZYxorIUBHF2NbXM0OVY24xowGu4L0YBzpXhivt+ks1z8BT/c+BYGSfdFFqWrfNkC5TJjQGWdRkUHWQ==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oxc-parser/binding-linux-riscv64-musl@0.160.0':
+    resolution: {integrity: sha512-1uI9RghjO7/JQzkL9M/EDnG0Egy5z4v3k5TCUbPESZVUawHEmC52MMnCLe7f2CjMtiLjsm879CnO2HkRtsECNA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [riscv64]
+    os: [linux]
+    libc: [musl]
+
+  '@oxc-parser/binding-linux-s390x-gnu@0.160.0':
+    resolution: {integrity: sha512-1gaVKLXjT+UML8w8ypK93KUJurvUUmegqgQ/7qijDNpGCuogmTOIu0KgsYqL2hH//amY3AtfQhTTMlw9l363wA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [s390x]
+    os: [linux]
+    libc: [glibc]
+
+  '@oxc-parser/binding-linux-x64-gnu@0.160.0':
+    resolution: {integrity: sha512-v44/JCrzpIof2jAJwF9W1j9l7mZKEaKihd8vBECBaNyIPcOiO4dtkeGX51MxnGmrJbsltdvTJb60VXLyMyAD2w==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [glibc]
+
+  '@oxc-parser/binding-linux-x64-musl@0.160.0':
+    resolution: {integrity: sha512-NOT9x+x27Aitn+z6PggidaeHiKOpbglRXwzcHg+3VqbMT7nv/C3fnXKeVESy4o0u3Yb3mEocwPrtzlT5O53JSA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [linux]
+    libc: [musl]
+
+  '@oxc-parser/binding-openharmony-arm64@0.160.0':
+    resolution: {integrity: sha512-kXFdUqEkbB1E66dfqu7sk65w0CaDVp+uPeJ4eOacxBuVgKk/poy+b8/XpFfV443UNB8LUUvzgTzyWLxDQte2Dw==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [openharmony]
+
+  '@oxc-parser/binding-win32-arm64-msvc@0.160.0':
+    resolution: {integrity: sha512-tzYHz6BOwmKCY2c8txeV06CkMzwEVQhFwug8OR75q2UVRMfksf9yD5UBjAeauPEiFhzNogg1RRyk8UZ0bjMXvg==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [arm64]
+    os: [win32]
+
+  '@oxc-parser/binding-win32-ia32-msvc@0.160.0':
+    resolution: {integrity: sha512-vyYZ4gcWUPuPANDj66eBnZ7+CFzUU0pzX28a5armxejWxM7onM3awHkM4PB/al8eEZ3MH8l0AprX/1jXrfGh7Q==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [ia32]
+    os: [win32]
+
+  '@oxc-parser/binding-win32-x64-msvc@0.160.0':
+    resolution: {integrity: sha512-KvENUAjmLfLBJBTF9yQ2wb5/DH41+FPM45oM7NMTgW0R3kN49NUj314SaDqqqkba+4cNTBt8NA2Ux5dekZB68w==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+    cpu: [x64]
+    os: [win32]
+
   '@oxc-project/types@0.154.0':
     resolution: {integrity: sha512-KYOUGQFlLWR+s4QMV2Q9ko38TZm7EdO87Qm7rvZLqk/webse/cDjtyxKhg/47l0byCbs/k46LT8qc4PKjAikzA==}
+
+  '@oxc-project/types@0.160.0':
+    resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
 
   '@oxlint-tsgolint/darwin-arm64@7.0.2009':
     resolution: {integrity: sha512-yPUFODKwEHNvSI54M6samyEAkjwe+Tt+MgPy5k6f2tojZ1YIEufwubkY7B8Ry2EJ3uOBGwO+lrHTfd3d3/LNeg==}
@@ -14434,6 +14911,10 @@ packages:
     engines: {node: '>=0.10.0'}
     hasBin: true
 
+  oxc-parser@0.160.0:
+    resolution: {integrity: sha512-IIc9PydmdnTcH1hucWCHfTUbAuHWPDEs8+WlmW7td3jJnaYrbzvPQgcc99FEJc0gURrVU8EskpAr2VMyJ8VbzA==}
+    engines: {node: ^20.19.0 || >=22.12.0}
+
   oxlint-tsgolint@7.0.2009:
     resolution: {integrity: sha512-KlIxq6cR8+O71Q9iUyFbkFat98FPfKwXMUIYXl91sdD2Cb4vBCDzviB9Yafk9OyUmYMGpqiDegn+aaGwHYCiog==}
     hasBin: true
@@ -16937,7 +17418,7 @@ snapshots:
       '@alicloud/endpoint-util': 0.0.1
       '@alicloud/openapi-client': 0.4.15
       '@alicloud/openapi-util': 0.3.3
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       '@alicloud/tea-util': 1.4.11(supports-color@8.1.1)
     transitivePeerDependencies:
       - bufferutil
@@ -16946,8 +17427,8 @@ snapshots:
 
   '@alicloud/credentials@2.4.7':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
-      httpx: 2.3.3(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
+      httpx: 2.3.3
       ini: 1.3.8
       kitx: 2.2.0
     transitivePeerDependencies:
@@ -16955,7 +17436,7 @@ snapshots:
 
   '@alicloud/endpoint-util@0.0.1':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       kitx: 2.2.0
     transitivePeerDependencies:
       - supports-color
@@ -16963,7 +17444,7 @@ snapshots:
   '@alicloud/gateway-spi@0.0.8':
     dependencies:
       '@alicloud/credentials': 2.4.7
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
     transitivePeerDependencies:
       - supports-color
 
@@ -16972,7 +17453,7 @@ snapshots:
       '@alicloud/credentials': 2.4.7
       '@alicloud/gateway-spi': 0.0.8
       '@alicloud/openapi-util': 0.3.3
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       '@alicloud/tea-util': 1.4.9
       '@alicloud/tea-xml': 0.0.3
     transitivePeerDependencies:
@@ -16982,7 +17463,7 @@ snapshots:
 
   '@alicloud/openapi-util@0.3.3':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       '@alicloud/tea-util': 1.4.11(supports-color@8.1.1)
       kitx: 2.2.0
       sm3: 1.0.3
@@ -16991,16 +17472,16 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@alicloud/tea-typescript@1.8.0(supports-color@8.1.1)':
+  '@alicloud/tea-typescript@1.8.0':
     dependencies:
       '@types/node': 12.20.55
-      httpx: 2.3.3(supports-color@8.1.1)
+      httpx: 2.3.3
     transitivePeerDependencies:
       - supports-color
 
   '@alicloud/tea-util@1.4.11(supports-color@8.1.1)':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       '@darabonba/typescript': 1.0.5(supports-color@8.1.1)
       kitx: 2.2.0
     transitivePeerDependencies:
@@ -17010,14 +17491,14 @@ snapshots:
 
   '@alicloud/tea-util@1.4.9':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       kitx: 2.2.0
     transitivePeerDependencies:
       - supports-color
 
   '@alicloud/tea-xml@0.0.3':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       '@types/xml2js': 0.4.14
       xml2js: 0.6.2
     transitivePeerDependencies:
@@ -18133,10 +18614,10 @@ snapshots:
 
   '@darabonba/typescript@1.0.5(supports-color@8.1.1)':
     dependencies:
-      '@alicloud/tea-typescript': 1.8.0(supports-color@8.1.1)
+      '@alicloud/tea-typescript': 1.8.0
       http-proxy-agent: 5.0.0(supports-color@8.1.1)
       https-proxy-agent: 5.0.1(supports-color@8.1.1)
-      httpx: 2.3.3(supports-color@8.1.1)
+      httpx: 2.3.3
       lodash: 4.18.1
       moment: 2.30.1
       moment-timezone: 0.5.48
@@ -18995,7 +19476,66 @@ snapshots:
 
   '@oslojs/encoding@1.1.0': {}
 
+  '@oxc-parser/binding-android-arm-eabi@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-android-arm64@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-darwin-arm64@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-darwin-x64@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-freebsd-x64@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-arm-gnueabihf@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-arm-musleabihf@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-arm64-gnu@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-arm64-musl@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-ppc64-gnu@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-riscv64-gnu@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-riscv64-musl@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-s390x-gnu@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-x64-gnu@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-linux-x64-musl@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-openharmony-arm64@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-win32-arm64-msvc@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-win32-ia32-msvc@0.160.0':
+    optional: true
+
+  '@oxc-parser/binding-win32-x64-msvc@0.160.0':
+    optional: true
+
   '@oxc-project/types@0.154.0': {}
+
+  '@oxc-project/types@0.160.0': {}
 
   '@oxlint-tsgolint/darwin-arm64@7.0.2009':
     optional: true
@@ -21297,6 +21837,15 @@ snapshots:
     optionalDependencies:
       typescript: 6.0.3
 
+  cosmiconfig@9.0.2(typescript@7.0.2):
+    dependencies:
+      env-paths: 2.2.1
+      import-fresh: 3.3.1
+      js-yaml: 4.3.2
+      parse-json: 5.2.0
+    optionalDependencies:
+      typescript: 7.0.2
+
   cpu-features@0.0.10:
     dependencies:
       buildcheck: 0.0.7
@@ -22812,7 +23361,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  httpx@2.3.3(supports-color@8.1.1):
+  httpx@2.3.3:
     dependencies:
       '@types/node': 20.19.43
       debug: 4.4.3(supports-color@8.1.1)
@@ -24367,6 +24916,30 @@ snapshots:
     dependencies:
       minimist: 1.2.8
 
+  oxc-parser@0.160.0:
+    dependencies:
+      '@oxc-project/types': 0.160.0
+    optionalDependencies:
+      '@oxc-parser/binding-android-arm-eabi': 0.160.0
+      '@oxc-parser/binding-android-arm64': 0.160.0
+      '@oxc-parser/binding-darwin-arm64': 0.160.0
+      '@oxc-parser/binding-darwin-x64': 0.160.0
+      '@oxc-parser/binding-freebsd-x64': 0.160.0
+      '@oxc-parser/binding-linux-arm-gnueabihf': 0.160.0
+      '@oxc-parser/binding-linux-arm-musleabihf': 0.160.0
+      '@oxc-parser/binding-linux-arm64-gnu': 0.160.0
+      '@oxc-parser/binding-linux-arm64-musl': 0.160.0
+      '@oxc-parser/binding-linux-ppc64-gnu': 0.160.0
+      '@oxc-parser/binding-linux-riscv64-gnu': 0.160.0
+      '@oxc-parser/binding-linux-riscv64-musl': 0.160.0
+      '@oxc-parser/binding-linux-s390x-gnu': 0.160.0
+      '@oxc-parser/binding-linux-x64-gnu': 0.160.0
+      '@oxc-parser/binding-linux-x64-musl': 0.160.0
+      '@oxc-parser/binding-openharmony-arm64': 0.160.0
+      '@oxc-parser/binding-win32-arm64-msvc': 0.160.0
+      '@oxc-parser/binding-win32-ia32-msvc': 0.160.0
+      '@oxc-parser/binding-win32-x64-msvc': 0.160.0
+
   oxlint-tsgolint@7.0.2009:
     optionalDependencies:
       '@oxlint-tsgolint/darwin-arm64': 7.0.2009
@@ -25598,6 +26171,47 @@ snapshots:
       browserslist: 4.28.8
       commander: 14.0.3
       cosmiconfig: 9.0.2(typescript@6.0.3)
+      dedent: 1.7.2
+      deepmerge: 4.3.1
+      diff: 8.0.4
+      execa: 9.6.1
+      fast-glob: 3.3.3
+      fs-extra: 11.4.0
+      fuzzysort: 3.1.0
+      kleur: 4.1.5
+      open: 11.0.1
+      ora: 8.2.0
+      postcss: 8.5.26
+      postcss-selector-parser: 7.1.5
+      prompts: 2.4.2
+      recast: 0.23.21
+      socks: 2.8.10
+      stringify-object: 5.0.0
+      tailwind-merge: 3.6.0
+      ts-morph: 26.0.0
+      tsconfig-paths: 4.2.0
+      undici: 7.30.2
+      validate-npm-package-name: 7.0.2
+      zod: 3.25.76
+      zod-to-json-schema: 3.25.2(zod@3.25.76)
+    transitivePeerDependencies:
+      - '@cfworker/json-schema'
+      - babel-plugin-macros
+      - supports-color
+      - typescript
+
+  shadcn@4.18.0(@cfworker/json-schema@4.1.1)(typescript@7.0.2):
+    dependencies:
+      '@babel/core': 7.29.7
+      '@babel/parser': 7.29.8
+      '@babel/plugin-transform-typescript': 7.29.7(@babel/core@7.29.7)
+      '@babel/preset-typescript': 7.29.7(@babel/core@7.29.7)
+      '@dotenvx/dotenvx': 1.75.1
+      '@modelcontextprotocol/sdk': 1.32.2(@cfworker/json-schema@4.1.1)(zod@3.25.76)
+      '@types/validate-npm-package-name': 4.0.2
+      browserslist: 4.28.8
+      commander: 14.0.3
+      cosmiconfig: 9.0.2(typescript@7.0.2)
       dedent: 1.7.2
       deepmerge: 4.3.1
       diff: 8.0.4
