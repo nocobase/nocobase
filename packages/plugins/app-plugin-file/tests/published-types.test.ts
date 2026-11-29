@@ -44,7 +44,11 @@ it('typechecks published Server declarations with only declared consumer depende
     execFileSync(
       process.execPath,
       [
-        require.resolve('typescript/bin/tsc'),
+        path.join(
+          path.dirname(require.resolve('typescript/package.json')),
+          'bin',
+          'tsc',
+        ),
         '-p',
         path.join(packageRoot, 'tsconfig.json'),
         '--emitDeclarationOnly',

@@ -50,6 +50,21 @@ describe('application compiler selection', () => {
     });
   });
 
+  it('prefers native tsc when the application kept the compatibility package', async () => {
+    await installCompiler();
+    const compiler = path.join(rootDir, 'node_modules/typescript');
+    await mkdir(compiler, { recursive: true });
+    await writeFile(
+      path.join(compiler, 'package.json'),
+      JSON.stringify({ version: '7.0.2' }),
+    );
+
+    expect(resolveTypeScript(rootDir)).toMatchObject({
+      command: 'pnpm',
+      args: ['exec', 'tsc'],
+    });
+  });
+
   it('uses the existing tsc command when explicitly requested', async () => {
     await installCompiler();
     vi.stubEnv('NOCOBASE_TSC', 'tsc');
