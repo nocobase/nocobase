@@ -533,3 +533,41 @@ describeMigration('202611210001_ag_settings_grants', {
     ).toEqual([]);
   },
 });
+
+describeMigration('202611290003_ag_online_agents', {
+  sources,
+  before: async ({ connection }) => {
+    // A preference naming the online agent, from before it was kept as a record.
+    await connection.repository('agChatPreferences').createOne({
+      values: {
+        userId: 'alice',
+        defaultAgentId: 'online',
+        updatedAt: new Date(),
+      },
+    });
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('agOnlineAgents').toExist();
+    await expectCollection('agOnlineAgents').toHaveField('builtIn', {
+      type: 'boolean',
+      nullable: false,
+    });
+    // The online agent conversations always had becomes the built-in one, under the id they name.
+    const builtIn = await connection
+      .repository('agOnlineAgents')
+      .findOne({ filter: { id: 'online' } });
+    expect(builtIn).toMatchObject({ name: 'Assistant' });
+    expect(Boolean(builtIn?.builtIn)).toBe(true);
+    expect(Boolean(builtIn?.enabled)).toBe(true);
+    expect(
+      (
+        await connection
+          .repository('agChatPreferences')
+          .findOne({ filter: { userId: 'alice' } })
+      )?.defaultAgentId,
+    ).toBe('online');
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('agOnlineAgents').not.toExist();
+  },
+});

@@ -85,6 +85,8 @@ import {
 import { runnerTakesAgent, type Runner } from '../../../shared/runners.js';
 import { CONSULT_MAX_DEPTH, type Run } from '../../../shared/runs.js';
 import { failureLine } from '../runs/failure-message.js';
+import { onlineAgentNames } from '../../online/online-agents.js';
+import { ONLINE_AGENT_ID } from '../../../shared/online-agents.js';
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
 import { sampleValue } from '../../../shared/briefs.js';
 import type { Clock } from '../../kernel/clock.js';
@@ -561,6 +563,15 @@ export function createConversationService(
     records: readonly ConversationRecord[],
   ): Promise<ConversationSummary[]> {
     const linked = await links.summaries(conn, records);
+    // Online conversations show the name of the agent they started with: the built-in one unless another is kept.
+    const onlineNames = records.some(
+      (record) => jsonObject(record.metadata).onlineAgent,
+    )
+      ? await onlineAgentNames(conn, [
+          ONLINE_AGENT_ID,
+          ...records.flatMap((record) => apiAgentOf(record) ?? []),
+        ])
+      : new Map<string, string>();
     const agents = new Map<string, Agent | null>();
     for (const record of records)
       for (const id of [
@@ -609,7 +620,9 @@ export function createConversationService(
         agent: jsonObject(record.metadata).onlineAgent
           ? {
               id: 'online',
-              name: 'Online agent',
+              name:
+                onlineNames.get(apiAgentOf(record) ?? ONLINE_AGENT_ID) ??
+                'Online agent',
               nameText: null,
               avatar: null,
               archived: false,
@@ -834,7 +847,12 @@ export function createConversationService(
       agent: jsonObject(record.metadata).onlineAgent
         ? {
             id: 'online',
-            name: 'Online agent',
+            name:
+              (
+                await onlineAgentNames(conn, [
+                  apiAgentOf(record) ?? ONLINE_AGENT_ID,
+                ])
+              ).get(apiAgentOf(record) ?? ONLINE_AGENT_ID) ?? 'Online agent',
             nameText: null,
             avatar: null,
             archived: false,
@@ -3325,4 +3343,10 @@ export function createConversationService(
     },
   };
   return service;
+}
+
+/** The agent answering through a model service a conversation started with, when it is not the built-in one. */
+function apiAgentOf(record: ConversationRecord): string | null {
+  const id = jsonObject(record.metadata).apiAgentId;
+  return typeof id === 'string' && id ? id : null;
 }

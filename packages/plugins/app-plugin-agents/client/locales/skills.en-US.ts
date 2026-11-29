@@ -1,6 +1,20 @@
 /** The skill library (`client/pages/skills/`): the list, a skill's workbench and its versions. */
 const skillsEnUS = {
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} place',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Attachments',
     globalMount: 'Global attachment',
     globalMountDescription:

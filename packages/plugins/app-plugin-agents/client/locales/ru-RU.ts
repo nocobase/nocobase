@@ -112,6 +112,69 @@ const ruRU: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    add: {
+      open: 'Add agent',
+      title: 'Add an agent',
+      description:
+        'Choose how it answers. You can change its settings afterwards.',
+      api: {
+        title: 'Through a model API',
+        description:
+          'Answers with a model service you set up, with its own name, instructions and skills.',
+      },
+      machine: {
+        title: 'On a machine',
+        description:
+          'A coding tool and model a runtime runs, such as Claude Code or Codex.',
+      },
+    },
+    api: {
+      heading: 'Model API agents',
+      hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
+      builtInName: 'Assistant',
+      builtIn: 'Built-in',
+      noDescription: 'No description',
+      defaultModel: 'Default chat model',
+      everyone: 'Everyone',
+      someRoles_one: '{{count}} role',
+      someRoles_other: '{{count}} roles',
+      status: { enabled: 'Enabled', disabled: 'Disabled' },
+      columns: {
+        agent: 'Agent',
+        model: 'Model',
+        who: 'Who can chat',
+        status: 'Status',
+      },
+      actionsFor: 'Actions for {{name}}',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleted: '{{name}} deleted.',
+      deleteTitle: 'Delete {{name}}?',
+      deleteHint:
+        'People can no longer start conversations with it. Its conversations stay.',
+      newTitle: 'New model API agent',
+      editTitle: 'Edit agent',
+      formHint:
+        'What people chat with: its name, the model it calls, what it is told and what it may do.',
+      name: 'Name',
+      description: 'What it is for',
+      model: 'Model',
+      modelHint: 'The default chat model follows the model services page.',
+      instructions: 'Instructions',
+      instructionsPlaceholder: 'What it is told before every conversation',
+      capabilitiesLabel: 'What it may do',
+      capabilities: {
+        webSearch: 'Search the web',
+        attachments: 'Read attached files',
+        appData: 'Read and change application data',
+      },
+      skills: 'Skills',
+      enabled: 'Enabled',
+      restore: 'Restore defaults',
+      create: 'Create',
+      created: 'Agent created.',
+      saved: 'Agent saved.',
+    },
     unavailableNow: 'Сейчас недоступен',
     title: 'Agent',
     description:
@@ -495,6 +558,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       type: 'Тип Agent',
     },
     columns: {
+      failed: 'Сбои',
       runs: 'Запуски',
       duration: 'Длительность',
       input: 'Ввод',
@@ -659,6 +723,24 @@ const ruRU: LocaleResource<typeof enUS> = {
     unknown: 'Запуск завершился ошибкой.',
   },
   runtimes: {
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     quota: {
       ceilingReached: 'Порог квоты достигнут',
       ceilingLabel: 'Приостановить при',
@@ -997,6 +1079,11 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     title: 'Добавить среду выполнения',
     description:
       'Выберите инструменты для программирования и область использования, затем настройте runner на целевой машине.',
@@ -1526,6 +1613,13 @@ const ruRU: LocaleResource<typeof enUS> = {
     saved: 'Модель чата по умолчанию теперь {{model}}.',
   },
   services: {
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'Сервисы моделей',
     columns: {
       name: 'Название',
@@ -1677,6 +1771,20 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} place',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Подключения',
     globalMount: 'Глобальное подключение',
     globalMountDescription:

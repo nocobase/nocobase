@@ -781,8 +781,38 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
+    modelService: z.string().nullable().optional().meta({
+      description:
+        'An agent answering through a model service (`source: online`): the service it calls; null for the default chat model.',
+    }),
+    capabilities: z
+      .object({
+        webSearch: z.boolean(),
+        attachments: z.boolean(),
+        appData: z.boolean(),
+      })
+      .optional()
+      .meta({
+        description:
+          'An agent answering through a model service: whether it may search the web, read attached files, and read and change application data.',
+      }),
+    skillIds: z.array(z.string()).optional().meta({
+      description: 'An agent answering through a model service: its skills.',
+    }),
+    builtIn: z.boolean().optional().meta({
+      description:
+        'The built-in agent answering through a model service: it may be renamed and given another model, never deleted.',
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
+
+export const AgentIncludeQuery: z.ZodType<{ include?: 'online' | undefined }> =
+  z.object({
+    include: z.enum(['online']).optional().meta({
+      description:
+        '`online` also lists the agents answering through a model service (`source: online`), the built-in one first. Without it the list is the runner and application agents only, as before.',
+    }),
+  });
 
 export const AgentNameSchema: z.ZodType<AgentName> = z
   .object({
@@ -2062,6 +2092,14 @@ export const SendMessageResultSchema: z.ZodType<SendMessageResult> = z
   .meta({ ref: 'AgentsSendMessageResult' });
 
 export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
+  kind: z.enum(['api', 'machine']).optional().meta({
+    description:
+      'How it answers: through a model service (`api`) or on a runner (`machine`).',
+  }),
+  modelService: z.string().nullable().optional().meta({
+    description:
+      'An agent answering through a model service: the service of its own model; null for the default chat model.',
+  }),
   efforts: z.array(z.string()).optional(),
   effort: z.string().nullable().optional(),
   runnerNames: z

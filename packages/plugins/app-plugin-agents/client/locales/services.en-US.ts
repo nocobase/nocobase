@@ -13,6 +13,13 @@ const servicesEnUS = {
     saved: 'The default chat model is now {{model}}.',
   },
   services: {
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'Model services',
     columns: {
       name: 'Name',

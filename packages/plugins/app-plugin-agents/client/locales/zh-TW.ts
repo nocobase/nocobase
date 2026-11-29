@@ -109,6 +109,65 @@ const zhTW: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    add: {
+      open: '添加 Agent',
+      title: '添加 Agent',
+      description: '选择它的接入方式，之后还可以修改设置。',
+      api: {
+        title: '通过模型 API',
+        description: '用你配置的模型服务回答，有自己的名称、指令和技能。',
+      },
+      machine: {
+        title: '机器上的 Agent',
+        description:
+          '由运行环境运行的编码工具和模型，例如 Claude Code、Codex。',
+      },
+    },
+    api: {
+      heading: '模型 API Agent',
+      hint: '通过模型服务回答。内置智能助手可以改名、换模型，但不能删除。',
+      builtInName: '智能助手',
+      builtIn: '内置',
+      noDescription: '暂无说明',
+      defaultModel: '默认对话模型',
+      everyone: '所有人',
+      someRoles_one: '{{count}} 个角色',
+      someRoles_other: '{{count}} 个角色',
+      status: { enabled: '已启用', disabled: '已停用' },
+      columns: {
+        agent: 'Agent',
+        model: '模型',
+        who: '谁可以对话',
+        status: '状态',
+      },
+      actionsFor: '{{name}} 的操作',
+      edit: '编辑',
+      delete: '删除',
+      deleted: '已删除 {{name}}。',
+      deleteTitle: '删除 {{name}}？',
+      deleteHint: '删除后不能再用它开始对话，已有对话会保留。',
+      newTitle: '新建模型 API Agent',
+      editTitle: '编辑 Agent',
+      formHint: '对话中看到的名称、调用的模型、它收到的指令和可以做的事。',
+      name: '名称',
+      description: '用途',
+      model: '模型',
+      modelHint: '默认对话模型跟随模型服务页的设置。',
+      instructions: '指令',
+      instructionsPlaceholder: '每次对话前告诉它的话',
+      capabilitiesLabel: '能力',
+      capabilities: {
+        webSearch: '联网搜索',
+        attachments: '读取附件',
+        appData: '读写应用数据',
+      },
+      skills: '技能',
+      enabled: '启用',
+      restore: '恢复默认设置',
+      create: '创建',
+      created: '已创建 Agent。',
+      saved: '已保存。',
+    },
     unavailableNow: '目前無法使用',
     title: '代理',
     description:
@@ -459,6 +518,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       type: '代理型別',
     },
     columns: {
+      failed: '失敗',
       runs: '執行記錄',
       duration: '持續時間',
       input: '輸入',
@@ -604,6 +664,24 @@ const zhTW: LocaleResource<typeof enUS> = {
     unknown: '執行失敗。',
   },
   runtimes: {
+    pause: {
+      label: '暂停接活',
+      hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',
+      badge: '已暂停',
+    },
+    confirmTools: '待确认工具',
+    summary: {
+      online: '在线',
+      running: '正在运行',
+      queued: '排队',
+      free: '空闲并发',
+      queuedHint:
+        '等待运行环境的运行：通常是运行环境都在忙、离线或已暂停，或没有它需要的编码工具。',
+    },
+    offlineAlert_one:
+      '{{count}} 个运行环境离线，只能由它领取的运行会继续排队。',
+    offlineAlert_other:
+      '{{count}} 个运行环境离线，只能由它们领取的运行会继续排队。',
     pathHint:
       'runner 會依自己的 PATH 尋找程式設計工具。請在可執行 which codex / which claude 的終端機中重新執行 nocobase-runner service install 並重新啟動服務（或重新執行 nocobase-runner start），讓它取得正確的 PATH。',
     quota: {
@@ -917,6 +995,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    toolsDetected:
+      '这些是在它上面找到的编码工具。选择要启用的工具，点「完成」后才生效。',
+    toolsManual: '这个 runner 不上报已安装的工具，请勾选要启用的编码工具。',
+    later: '稍后再选',
     manual: '或自行安裝',
     promptTitle: '讓 Agent 幫你設定',
     promptCopy: '複製給 Agent 的提示',
@@ -1409,6 +1491,13 @@ const zhTW: LocaleResource<typeof enUS> = {
     saved: '預設聊天模型現在為 {{model}}。',
   },
   services: {
+    check: {
+      failed: '连接失败',
+      at: '{{time}}检查',
+      never: '未检查',
+      alertTitle: '有模型服务在最近一次检查时被拒绝',
+      replaceKey: '更换密钥',
+    },
     list: '模特兒服務',
     columns: {
       name: '名稱',
@@ -1552,6 +1641,20 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: '全部',
+      global: '全局',
+      unused: '未使用',
+      search: '搜索技能',
+      none: '没有匹配的技能。',
+    },
+    usedBy: {
+      column: '用于',
+      global: '所有运行',
+      targets_one: '{{count}} 处',
+      targets_other: '{{count}} 处',
+      unused: '未使用',
+    },
     attachments: '附件',
     globalMount: '全域附件',
     globalMountDescription: '立即儲存。所有未來的運作都會獲得此技能。',

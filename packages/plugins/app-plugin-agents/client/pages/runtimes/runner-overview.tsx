@@ -107,6 +107,7 @@ function SettingsForm({
   const [slots, setSlots] = useState(String(runner.slots));
   const [trust, setTrust] = useState<RunnerTrust>(runner.trust);
   const [acceptJobs, setAcceptJobs] = useState(runner.acceptJobs);
+  const [paused, setPaused] = useState(Boolean(runner.paused));
   const [toolSlots, setToolSlots] = useState<ToolSlotsDraft>(() =>
     toolSlotsDraft(runner.toolSlots ?? null),
   );
@@ -145,6 +146,7 @@ function SettingsForm({
         : { toolSlots: limits }),
       ...(trust === runner.trust ? {} : { trust }),
       ...(acceptJobs === runner.acceptJobs ? {} : { acceptJobs }),
+      ...(paused === Boolean(runner.paused) ? {} : { paused }),
       ...(JSON.stringify(enabledToolsOf(runner, switched)) ===
       JSON.stringify(
         enabledToolsOf(
@@ -246,6 +248,20 @@ function SettingsForm({
               {t('runtimes.trust.isolationHint')}
             </FieldDescription>
           </FieldSet>
+          <Field orientation='horizontal'>
+            <Switch
+              id='ag-runner-paused'
+              checked={paused}
+              disabled={!editable}
+              onCheckedChange={setPaused}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor='ag-runner-paused'>
+                {t('runtimes.pause.label')}
+              </FieldLabel>
+              <FieldDescription>{t('runtimes.pause.hint')}</FieldDescription>
+            </FieldContent>
+          </Field>
           {runner.offersJobs ? (
             <Field orientation='horizontal'>
               <Switch

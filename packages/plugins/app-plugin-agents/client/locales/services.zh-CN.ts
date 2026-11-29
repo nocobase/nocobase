@@ -14,6 +14,13 @@ const servicesZhCN: ServicesLocale = {
     saved: '默认对话模型已改为 {{model}}。',
   },
   services: {
+    check: {
+      failed: '连接失败',
+      at: '{{time}}检查',
+      never: '未检查',
+      alertTitle: '有模型服务在最近一次检查时被拒绝',
+      replaceKey: '更换密钥',
+    },
     list: '模型服务',
     columns: {
       name: '名称',

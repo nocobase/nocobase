@@ -2,6 +2,24 @@ import type { RuntimesLocale } from './runtimes.en-US.js';
 
 const runtimesZhCN: RuntimesLocale = {
   runtimes: {
+    pause: {
+      label: '暂停接活',
+      hint: '暂停后不再领取新的运行和作业，已经领取的会继续跑完。',
+      badge: '已暂停',
+    },
+    confirmTools: '待确认工具',
+    summary: {
+      online: '在线',
+      running: '正在运行',
+      queued: '排队',
+      free: '空闲并发',
+      queuedHint:
+        '等待运行环境的运行：通常是运行环境都在忙、离线或已暂停，或没有它需要的编码工具。',
+    },
+    offlineAlert_one:
+      '{{count}} 个运行环境离线，只能由它领取的运行会继续排队。',
+    offlineAlert_other:
+      '{{count}} 个运行环境离线，只能由它们领取的运行会继续排队。',
     quota: {
       ceilingReached: '已达额度阈值',
       ceilingLabel: '暂停接活阈值',
@@ -316,6 +334,10 @@ const runtimesZhCN: RuntimesLocale = {
     },
   },
   connect: {
+    toolsDetected:
+      '这些是在它上面找到的编码工具。选择要启用的工具，点「完成」后才生效。',
+    toolsManual: '这个 runner 不上报已安装的工具，请勾选要启用的编码工具。',
+    later: '稍后再选',
     title: '添加运行环境',
     description: '选择编码工具和使用范围，然后在目标机器上安装运行环境。',
     createCredential: '生成安装命令',

@@ -20,8 +20,11 @@ import {
 
 import type { I18nText } from './i18n.js';
 
-/** Where an agent comes from: discovered from what runners report, or kept by the application. */
-export const AGENT_SOURCES = ['runner', 'system'] as const;
+/**
+ * Where an agent comes from: discovered from what runners report, kept by the application, or answering through a
+ * model service (`online`, listed only when asked for with `include=online`).
+ */
+export const AGENT_SOURCES = ['runner', 'system', 'online'] as const;
 
 export type AgentSource = (typeof AGENT_SOURCES)[number];
 
@@ -223,6 +226,19 @@ export interface AgentPatch {
   readonly enabled?: boolean;
   /** Who may chat with it: null (or an empty list) for everyone, else permission set keys. */
   readonly chatRoles?: readonly string[] | null;
+  /** An agent answering through a model service only (`source: 'online'`). */
+  readonly name?: string;
+  readonly instructions?: string | null;
+  readonly modelService?: string | null;
+  readonly model?: string | null;
+  readonly capabilities?: {
+    readonly webSearch?: boolean;
+    readonly attachments?: boolean;
+    readonly appData?: boolean;
+  };
+  readonly skillIds?: readonly string[];
+  /** The built-in agent only: back to its defaults. */
+  readonly restoreDefaults?: boolean;
   readonly expectedRevision: number;
 }
 

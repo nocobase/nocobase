@@ -99,6 +99,7 @@ const ALL = '__all__';
 
 const COLUMNS = [
   'runs',
+  'failed',
   'duration',
   'input',
   'output',
@@ -456,6 +457,15 @@ function UsageTable({
   const cells = (row: UsageRow) => (
     <>
       <TableCell className='text-right tabular-nums'>{row.runs}</TableCell>
+      <TableCell
+        className={
+          (row.failedRuns ?? 0) > 0
+            ? 'text-right text-status-danger tabular-nums'
+            : 'text-right text-muted-foreground tabular-nums'
+        }
+      >
+        {row.failedRuns ?? '—'}
+      </TableCell>
       <TableCell className='text-right tabular-nums'>
         {formatDuration(row.durationMs, locale)}
       </TableCell>

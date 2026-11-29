@@ -89,6 +89,40 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
       description:
         'Who may chat with it: null or an empty list for every signed-in person, else the keys of the permission sets (roles) whose members may. Managers of agents always may.',
     }),
+  name: z.string().trim().min(1).max(200).optional().meta({
+    description: 'An agent answering through a model service only: its name.',
+  }),
+  instructions: z.string().max(20_000).nullable().optional().meta({
+    description:
+      'An agent answering through a model service only: what it is told before every conversation.',
+  }),
+  modelService: z.string().trim().min(1).max(64).nullable().optional().meta({
+    description:
+      'An agent answering through a model service only: the service it calls; null with `model` for the default chat model.',
+  }),
+  model: z.string().trim().min(1).max(200).nullable().optional().meta({
+    description:
+      'An agent answering through a model service only: the chat model of `modelService`.',
+  }),
+  capabilities: z
+    .strictObject({
+      webSearch: z.boolean().optional(),
+      attachments: z.boolean().optional(),
+      appData: z.boolean().optional(),
+    })
+    .optional()
+    .meta({
+      description:
+        'An agent answering through a model service only: whether it may search the web, read attached files, and read and change application data.',
+    }),
+  skillIds: z.array(z.string().min(1).max(64)).max(100).optional().meta({
+    description:
+      'An agent answering through a model service only: the skills it reads.',
+  }),
+  restoreDefaults: z.boolean().optional().meta({
+    description:
+      'The built-in agent only: back to its default name, model, instructions and capabilities.',
+  }),
   expectedRevision: z
     .number()
     .int()

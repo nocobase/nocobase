@@ -3,6 +3,10 @@
  * unwrapped from `{ data }`. Failures throw `ApiClientError` (`status`, `reason`, `domain`). Runners and registration
  * tokens go through the runners' API (`RunnersApi`, `/api/agents/runners`).
  */
+import type {
+  OnlineAgentFields,
+  OnlineAgentInput,
+} from '../../shared/online-agents.js';
 import type { QuotaMarkTarget } from '../../shared/quota.js';
 import type { RunnerWorkspacePage } from '../../shared/runners.js';
 
@@ -50,7 +54,7 @@ import type {
 } from '../../shared/runners.js';
 import type { Run, RunDetail, RunEventPage } from '../../shared/runs.js';
 import type {
-  Skill,
+  SkillListItem,
   SkillDetail,
   SkillImport,
   SkillInput,
@@ -199,6 +203,24 @@ export class AgentsApi {
     return this.list('');
   }
 
+  /** The agents answering through a model service, the built-in one first (`include=online`). */
+  public async onlineAgents(): Promise<(AgentView & OnlineAgentFields)[]> {
+    const all = await this.list<AgentView & OnlineAgentFields>('', {
+      include: 'online',
+    });
+    return all.filter((agent) => agent.source === 'online');
+  }
+
+  public createOnlineAgent(
+    input: OnlineAgentInput,
+  ): Promise<AgentView & OnlineAgentFields> {
+    return this.send('', 'POST', input);
+  }
+
+  public deleteOnlineAgent(agentId: string): Promise<void> {
+    return this.send(id(agentId), 'DELETE');
+  }
+
   /** One row per tool a runner has selected, with its model count and aggregated availability. */
   public availableModelGroups(
     filter: {
@@ -278,6 +300,10 @@ export class AgentsApi {
   }
 
   // Runners
+
+  public runnersOverview(): ReturnType<RunnersApi['runnersOverview']> {
+    return this.runnersApi.runnersOverview();
+  }
 
   public runners(): Promise<RunnerListItem[]> {
     return this.runnersApi.runners();
@@ -420,7 +446,7 @@ export class AgentsApi {
 
   // Skills
 
-  public skills(): Promise<Skill[]> {
+  public skills(): Promise<SkillListItem[]> {
     return this.list('skills');
   }
 

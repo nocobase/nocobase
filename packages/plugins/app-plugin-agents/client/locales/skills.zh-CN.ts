@@ -2,6 +2,20 @@ import type skillsEnUS from './skills.en-US.js';
 
 const skillsZhCN: typeof skillsEnUS = {
   skills: {
+    filter: {
+      all: '全部',
+      global: '全局',
+      unused: '未使用',
+      search: '搜索技能',
+      none: '没有匹配的技能。',
+    },
+    usedBy: {
+      column: '用于',
+      global: '所有运行',
+      targets_one: '{{count}} 处',
+      targets_other: '{{count}} 处',
+      unused: '未使用',
+    },
     attachments: '挂载范围',
     globalMount: '全局挂载',
     globalMountDescription: '立即保存，之后所有项目的运行都会默认带上此技能。',

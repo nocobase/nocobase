@@ -8,6 +8,8 @@
  * empty. The menu also turns a service on or off or deletes it. It reads and manages behind `agents.services`: who
  * only reads sees the same rows and forms, unchangeable.
  */
+import { useFormatters } from '../lib/format.js';
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert.js';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -129,32 +131,62 @@ export function ModelServicesPage(): ReactElement {
     );
   else
     content = (
-      <div className='rounded-lg border'>
-        <Table aria-label={t('services.list')}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('services.columns.name')}</TableHead>
-              <TableHead className='w-48'>
-                {t('services.columns.provider')}
-              </TableHead>
-              <TableHead className='w-32'>
-                {t('services.columns.status')}
-              </TableHead>
-              <TableHead className='w-12' />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {sortServices(services.data, providers).map((service) => (
-              <ServiceRow
-                key={service.name}
-                service={service}
-                providers={providers}
-                canManage={canManage}
-                onEdit={() => openEditor(service.name)}
-              />
-            ))}
-          </TableBody>
-        </Table>
+      <div className='space-y-3'>
+        {services.data.some((service) => service.lastCheckError) ? (
+          <Alert variant='destructive'>
+            <AlertTitle>{t('services.check.alertTitle')}</AlertTitle>
+            <AlertDescription>
+              <ul className='space-y-1'>
+                {services.data
+                  .filter((service) => service.lastCheckError)
+                  .map((service) => (
+                    <li key={service.name}>
+                      <span className='font-medium'>{service.title}</span>
+                      {': '}
+                      {service.lastCheckError}
+                      {canManage ? (
+                        <Button
+                          variant='link'
+                          size='sm'
+                          className='ml-1 h-auto px-0'
+                          onClick={() => openEditor(service.name)}
+                        >
+                          {t('services.check.replaceKey')}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+              </ul>
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        <div className='rounded-lg border'>
+          <Table aria-label={t('services.list')}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('services.columns.name')}</TableHead>
+                <TableHead className='w-48'>
+                  {t('services.columns.provider')}
+                </TableHead>
+                <TableHead className='w-32'>
+                  {t('services.columns.status')}
+                </TableHead>
+                <TableHead className='w-12' />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sortServices(services.data, providers).map((service) => (
+                <ServiceRow
+                  key={service.name}
+                  service={service}
+                  providers={providers}
+                  canManage={canManage}
+                  onEdit={() => openEditor(service.name)}
+                />
+              ))}
+            </TableBody>
+          </Table>
+        </div>
       </div>
     );
 
@@ -202,6 +234,7 @@ function ServiceRow({
   const queryClient = useQueryClient();
   const [deleting, setDeleting] = useState(false);
   const status = serviceStatus(service, providers);
+  const format = useFormatters();
   const host = hostOf(service, providers);
   // A service's models are the catalog's, and its default chat model's and the agents' state follow from them.
   const refresh = () =>
@@ -266,9 +299,23 @@ function ServiceRow({
         </div>
       </TableCell>
       <TableCell>
-        <AgTag tone={STATUS_TONE[status]}>
-          {t(`services.status.${status}`)}
-        </AgTag>
+        <div className='flex flex-col items-start gap-1'>
+          <AgTag tone={service.lastCheckError ? 'danger' : STATUS_TONE[status]}>
+            {service.lastCheckError
+              ? t('services.check.failed')
+              : t(`services.status.${status}`)}
+          </AgTag>
+          <span
+            className='text-xs text-muted-foreground'
+            title={service.lastCheckError ?? undefined}
+          >
+            {service.lastCheckedAt
+              ? t('services.check.at', {
+                  time: format.relative(service.lastCheckedAt),
+                })
+              : t('services.check.never')}
+          </span>
+        </div>
       </TableCell>
       {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
       <TableCell

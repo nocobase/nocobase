@@ -38,6 +38,21 @@ export class RunnersApi {
     return this.list('');
   }
 
+  /** The runner list with how many runs wait in the queue (`meta.queuedRuns`; null from an application without it). */
+  public async runnersOverview(): Promise<{
+    readonly runners: RunnerListItem[];
+    readonly queuedRuns: number | null;
+  }> {
+    const answer = await this.api.request<{
+      readonly data: RunnerListItem[];
+      readonly meta?: { readonly queuedRuns?: number };
+    }>({ path: pathOf('') });
+    return {
+      runners: answer.data,
+      queuedRuns: answer.meta?.queuedRuns ?? null,
+    };
+  }
+
   public clearQuota(runnerId: string, target: QuotaMarkTarget): Promise<void> {
     return this.send(`${id(runnerId)}/quota/clear`, 'POST', target);
   }

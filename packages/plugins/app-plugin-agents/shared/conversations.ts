@@ -824,6 +824,13 @@ export interface StartConversationRequest {
 
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
+  /**
+   * How it answers: through a model service (`api`) or on a runner (`machine`). Optional so lists built by other code
+   * need none; the chat agents route always sets it.
+   */
+  readonly kind?: 'api' | 'machine';
+  /** An agent answering through a model service: its model, when it has one of its own. */
+  readonly modelService?: string | null;
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */
   readonly efforts?: readonly string[];
   /** The Agent default; it can become unsupported after a capability update. */
