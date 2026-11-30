@@ -1534,7 +1534,10 @@ function validateDeploymentSet(deploymentSet: HostDeploymentSet): void {
       );
     }
     const basePath = spec.basePath ?? `/${spec.appId}`;
-    if (!/^\/[a-zA-Z0-9_-]+$/.test(basePath) || basePath.startsWith('/__')) {
+    if (
+      !/^\/[a-zA-Z0-9_-]+(?:\/[a-zA-Z0-9_-]+)*$/.test(basePath) ||
+      basePath.startsWith('/__')
+    ) {
       throw new Error(`Invalid deployment base path "${basePath}"`);
     }
     if (basePaths.has(basePath)) {
