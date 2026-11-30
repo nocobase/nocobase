@@ -11,5 +11,20 @@
   "Title of each CC item in tasks center. Could use variables in string template. Default to node title.": "Заголовок каждого элемента копии в Центре задач. Можно использовать переменные в шаблоне строки. По умолчанию - заголовок узла.",
   "Unread": "Не прочитано",
   "User interface": "Пользовательский интерфейс",
-  "View user interface": "Просмотр пользовательского интерфейса"
+  "View user interface": "Просмотр пользовательского интерфейса",
+  "Before using the v2 UI, you must delete the existing v1 UI. Are you sure you want to delete the v1 UI?": "Перед использованием интерфейса v2 необходимо удалить существующий интерфейс v1. Вы уверены, что хотите удалить интерфейс v1?",
+  "CC information": "Информация о копии",
+  "Configure v2 UI": "Настроить интерфейс v2",
+  "Created at": "Создано",
+  "Delete v1 configuration": "Удалить конфигурацию v1",
+  "Deleted successfully": "Успешно удалено",
+  "Filter": "Фильтр",
+  "Go to configure": "Перейти к настройке",
+  "Read at": "Время прочтения",
+  "Refresh": "Обновить",
+  "Task card": "Карточка задачи",
+  "Task title": "Заголовок задачи",
+  "Updated at": "Обновлено",
+  "v1 (Legacy)": "v1 (устаревшая версия)",
+  "v2": "v2"
 }
