@@ -1508,37 +1508,40 @@ describe('managed host reconciliation', () => {
     });
   });
 
-  it('routes a managed deployment by its configured base path', async () => {
-    const { deploymentsDir, volumesDir, artifact, artifactDir } =
-      await createFixture();
-    const host = createAppHost({
-      mode: 'managed',
-      host: '127.0.0.1',
-      port: 0,
-      appRevisionsDir: deploymentsDir,
-      appVolumesDir: volumesDir,
-      artifact: fsArtifact(artifactDir),
-      evictionIntervalMs: 0,
-    });
-    hosts.push(host);
-    await host.start();
-    await host.management.applyDeploymentSet(
-      deploymentSet(1, artifact, {
-        activation: 'eager',
-        basePath: '/workspace',
-      }),
-    );
+  it.each(['/workspace', '/workspace/customer'])(
+    'routes a managed deployment at %s',
+    async (basePath) => {
+      const { deploymentsDir, volumesDir, artifact, artifactDir } =
+        await createFixture();
+      const host = createAppHost({
+        mode: 'managed',
+        host: '127.0.0.1',
+        port: 0,
+        appRevisionsDir: deploymentsDir,
+        appVolumesDir: volumesDir,
+        artifact: fsArtifact(artifactDir),
+        evictionIntervalMs: 0,
+      });
+      hosts.push(host);
+      await host.start();
+      await host.management.applyDeploymentSet(
+        deploymentSet(1, artifact, {
+          activation: 'eager',
+          basePath,
+        }),
+      );
 
-    const address = host.server.address();
-    if (!address || typeof address !== 'object') {
-      throw new Error('App host did not expose a TCP address');
-    }
-    const response = await fetch(
-      `http://127.0.0.1:${address.port}/workspace/api/health`,
-    );
-    expect(response.status).toBe(200);
-    await expect(response.text()).resolves.toBe('ok');
-  });
+      const address = host.server.address();
+      if (!address || typeof address !== 'object') {
+        throw new Error('App host did not expose a TCP address');
+      }
+      const response = await fetch(
+        `http://127.0.0.1:${address.port}${basePath}/api/health`,
+      );
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe('ok');
+    },
+  );
 
   it('rejects changed payloads that reuse a revision', async () => {
     const { deploymentsDir, volumesDir, artifact, artifactDir } =
