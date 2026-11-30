@@ -45,6 +45,7 @@ import {
   type ConversationChanged,
   type ConversationDetail,
   type ConversationListQuery,
+  type ReceivedConversationShare,
   type ConversationPage,
   type ConversationSource,
   type MessageAttachment,
@@ -212,6 +213,22 @@ export function useConversationList(
       initialPageParam: null as string | null,
       getNextPageParam: (last) => last.nextCursor ?? undefined,
       placeholderData: keepPreviousData,
+    },
+    agentsQueryClient(),
+  );
+}
+
+/** The snapshots other people shared with the viewer, for the chat page's list. */
+export function useSharedConversations(
+  enabled = true,
+): UseQueryResult<ReceivedConversationShare[]> {
+  const api = useChatApi();
+  return useQuery(
+    {
+      queryKey: [...chatKeys.all, 'shared'],
+      queryFn: () => api.sharedConversations(),
+      enabled,
+      staleTime: 15_000,
     },
     agentsQueryClient(),
   );

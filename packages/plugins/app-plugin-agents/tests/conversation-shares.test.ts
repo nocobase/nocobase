@@ -161,6 +161,62 @@ describe('conversation snapshots', () => {
     });
   });
 
+  it("lists what was shared with a recipient, and a preview only in the owner's own list when asked", async () => {
+    const f = await setup();
+    const run = await f.start('First question');
+    await f.finish(run, 'First **answer** with sk-abcdefghijklmnopqrstuvwxyz0123');
+    expect(
+      (await h.request('GET', '/agents/sharedConversations', { user: 'bob' }))
+        .body.data,
+    ).toEqual([]);
+    await f.grant();
+    const received = await h.request('GET', '/agents/sharedConversations', {
+      user: 'bob',
+    });
+    expect(received.status).toBe(200);
+    expect(received.body.data).toEqual([
+      expect.objectContaining({
+        conversationId: f.id,
+        title: expect.any(String),
+      }),
+    ]);
+    expect(received.body.data[0]).toHaveProperty('sharedBy');
+    // The owner received nothing; the recipient's own list never carries the shared one.
+    expect(
+      (await h.request('GET', '/agents/sharedConversations', { user: 'alice' }))
+        .body.data,
+    ).toEqual([]);
+    const theirs = await h.request(
+      'GET',
+      '/agents/conversations?include=preview',
+      { user: 'bob' },
+    );
+    expect(
+      theirs.body.data.map((item: { id: string }) => item.id),
+    ).not.toContain(f.id);
+    const plain = await h.request('GET', '/agents/conversations', {
+      user: 'alice',
+    });
+    expect(plain.body.data[0]).not.toHaveProperty('preview');
+    const mine = await h.request(
+      'GET',
+      '/agents/conversations?include=preview',
+      { user: 'alice' },
+    );
+    const preview = mine.body.data.find(
+      (item: { id: string }) => item.id === f.id,
+    ).preview as string;
+    expect(preview).toContain('First answer with');
+    expect(preview).not.toContain('abcdefghijklmnop');
+    expect(preview).not.toContain('**');
+    // Revoking takes it off the recipient's list.
+    await h.request('DELETE', `${f.base}/shares/bob`, { user: 'alice' });
+    expect(
+      (await h.request('GET', '/agents/sharedConversations', { user: 'bob' }))
+        .body.data,
+    ).toEqual([]);
+  });
+
   it('excludes the entire open turn, new messages and files; sharing again advances and revocation applies on the next read', async () => {
     const f = await setup();
     const firstFile = await f.file('finished.txt');

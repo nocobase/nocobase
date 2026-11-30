@@ -4,6 +4,7 @@ import type { DatabaseConnection, Repository } from '@nocobase/db';
 import type {
   ConversationShare,
   ConversationShareCandidate,
+  ReceivedConversationShare,
 } from '../../../shared/conversations.js';
 import type { IdSource } from '../../kernel/ids.js';
 import type { People } from '../../kernel/people.js';
@@ -11,6 +12,7 @@ import type { TxRunner } from '../../kernel/tx.js';
 import { invalid, notFound } from '../../kernel/errors.js';
 import { jsonObject } from '../../kernel/values.js';
 import {
+  conversationsRepo,
   findConversation,
   lockConversation,
   messagesRepo,
@@ -73,7 +75,11 @@ export interface ConversationShares {
     conversationId: string,
     userId: string,
   ): Promise<void>;
+  /** The snapshots shared with `userId`, most recently shared first, at most `RECEIVED_SHARES_MAX`. */
+  received(userId: string): Promise<readonly ReceivedConversationShare[]>;
 }
+
+export const RECEIVED_SHARES_MAX = 50;
 
 export function createConversationShares(deps: {
   tx: TxRunner;
@@ -261,6 +267,35 @@ export function createConversationShares(deps: {
           person.name,
         );
       });
+    },
+    async received(userId) {
+      const conn = deps.tx.read();
+      const rows = await sharesRepo(conn).findMany({
+        filter: { userId },
+        sort: (s) => [s.field('updatedAt').desc(), s.field('id').desc()],
+        limit: RECEIVED_SHARES_MAX,
+      });
+      if (!rows.length) return [];
+      const ids = [...new Set(rows.map((row) => row.conversationId))];
+      const owners = new Map(
+        (
+          await conversationsRepo(conn).findMany({
+            filter: (f) => f.or(ids.map((id) => f.string('id').eq(id))),
+          })
+        ).map((record) => [record.id, record.userId]),
+      );
+      const names = await deps.people.names(conn, [
+        ...new Set(owners.values()),
+      ]);
+      return rows
+        .filter((row) => owners.has(row.conversationId))
+        .map((row) => ({
+          conversationId: row.conversationId,
+          title: row.title,
+          sharedBy: names.get(owners.get(row.conversationId)!) ?? null,
+          snapshotAt: row.snapshotAt,
+          updatedAt: row.updatedAt,
+        }));
     },
     async revoke(ownerId, id, userId) {
       await deps.tx.run(async ({ conn }) => {

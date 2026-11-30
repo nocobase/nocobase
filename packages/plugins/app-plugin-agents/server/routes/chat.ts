@@ -395,6 +395,7 @@ export function createChatRoutes(
         ...(query.source ? { source: query.source } : {}),
         ...(query.linkKind ? { linkKind: query.linkKind } : {}),
         ...(query.linkTargetId ? { linkTargetId: query.linkTargetId } : {}),
+        ...(query.include ? { include: query.include } : {}),
         ...(query.pageToken ? { pageToken: query.pageToken } : {}),
         pageSize: query.pageSize,
       });
@@ -565,6 +566,34 @@ export function createChatRoutes(
       return c.json({
         data: await conversations.shares.list(me(c), conversationId(c)),
       });
+    },
+  );
+  router.get(
+    '/sharedConversations',
+    guard,
+    describeRoute({
+      tags,
+      summary: 'List the conversation snapshots shared with the caller',
+      description:
+        'The snapshots other people shared with the caller, most recently shared first, at most 50: the title as it was when shared and who shared it. Open one with `GET /conversations/{conversationId}`.',
+      operationId: 'agentsListReceivedConversationShares',
+      ...cliRoute(false),
+      responses: {
+        200: listResponse(
+          z.object({
+            conversationId: z.string(),
+            title: z.string().nullable(),
+            sharedBy: z.string().nullable(),
+            snapshotAt: z.string(),
+            updatedAt: z.string(),
+          }),
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    async (c) => {
+      c.header('Cache-Control', 'private, no-store');
+      return c.json({ data: await conversations.shares.received(me(c)) });
     },
   );
   const ShareParams = z.object({

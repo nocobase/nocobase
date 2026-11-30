@@ -1,3 +1,4 @@
+import { conversationPreviews } from './preview.js';
 import {
   conversationAccess,
   createConversationShares,
@@ -2263,8 +2264,18 @@ export function createConversationService(
         : rows;
       const page = after.slice(0, limit);
       const last = page[page.length - 1];
+      const items = await summaries(conn, page);
+      const previews =
+        query.include === 'preview'
+          ? await conversationPreviews(conn, page)
+          : null;
       return {
-        items: await summaries(conn, page),
+        items: previews
+          ? items.map((item) => ({
+              ...item,
+              preview: previews.get(item.id) ?? null,
+            }))
+          : items,
         nextCursor:
           after.length > limit && last
             ? encodeCursor(last.lastMessageAt, last.id)

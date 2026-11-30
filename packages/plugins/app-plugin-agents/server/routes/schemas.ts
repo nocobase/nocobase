@@ -496,8 +496,15 @@ export const ConversationListQuerySchema: z.ZodType<
     readonly source?: string | undefined;
     readonly linkKind?: string | undefined;
     readonly linkTargetId?: string | undefined;
+    readonly include?: 'preview' | undefined;
   }
 > = z.object({
+  include: z
+    .enum(['preview'])
+    .optional()
+    .describe(
+      "preview: each conversation's newest message with text, on one line and redacted.",
+    ),
   linkKind: z
     .string()
     .regex(CONVERSATION_LINK_KIND_PATTERN)
@@ -2018,6 +2025,10 @@ const conversationSummaryObject = z.object({
   needsYou: ConversationNeedsYouSchema.nullable().optional().meta({
     description:
       'What waits for the owner: a reply or failure until they see it, a question until they write.',
+  }),
+  preview: z.string().nullable().optional().meta({
+    description:
+      "The newest message with text, on one line and redacted; only in the owner's list asked with include=preview.",
   }),
 });
 

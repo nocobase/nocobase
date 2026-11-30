@@ -33,6 +33,7 @@ import {
   type MessageListQuery,
   type ConversationUsage,
   type PageContext,
+  type ReceivedConversationShare,
 } from '../../shared/conversations.js';
 
 import type { ModelService } from '../../shared/models.js';
@@ -72,6 +73,10 @@ export class ChatApi {
     id: string,
   ): Promise<ConversationShareCandidate[]> {
     return this.get(`${chatPath('conversation', id)}/shareCandidates`);
+  }
+  /** The snapshots other people shared with the caller, most recently shared first. */
+  public async sharedConversations(): Promise<ReceivedConversationShare[]> {
+    return this.get(chatPath('sharedConversations'));
   }
   public async shares(id: string): Promise<ConversationShare[]> {
     return this.get(`${chatPath('conversation', id)}/shares`);
@@ -203,6 +208,7 @@ export class ChatApi {
         agentId: query.agentId,
         mode: query.mode,
         source: query.source,
+        include: query.include,
         pageToken: query.pageToken,
         pageSize: query.pageSize,
       },

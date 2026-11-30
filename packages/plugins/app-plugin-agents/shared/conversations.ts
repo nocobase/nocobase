@@ -283,6 +283,8 @@ export interface ConversationSummary {
   readonly seenSeq?: number;
   /** What waits for the owner, until they see it (a reply, a failure) or answer it (a question). */
   readonly needsYou?: ConversationNeedsYou | null;
+  /** The newest message with text, on one line, redacted; only in the owner's list asked with `include=preview`. */
+  readonly preview?: string | null;
 }
 
 /** A conversation's bound runner, as its owner sees it. */
@@ -378,6 +380,16 @@ export interface ConversationShare {
   readonly userId: string;
   readonly name: string | null;
   readonly cutoffSeq: number;
+  readonly snapshotAt: string;
+  readonly updatedAt: string;
+}
+/** A snapshot someone shared with the viewer, as listed beside their own conversations (`GET sharedConversations`). */
+export interface ReceivedConversationShare {
+  readonly conversationId: string;
+  /** The snapshot's title, as it was when shared. */
+  readonly title: string | null;
+  /** Who shared it; null when the person is gone. */
+  readonly sharedBy: string | null;
   readonly snapshotAt: string;
   readonly updatedAt: string;
 }
@@ -606,6 +618,7 @@ export interface ConversationMessage {
  */
 export const CHAT_ROUTES = {
   conversations: 'agents/conversations',
+  sharedConversations: 'agents/sharedConversations',
   conversation: 'agents/conversations/:conversationId',
   messages: 'agents/conversations/:conversationId/messages',
   queue: 'agents/conversations/:conversationId/queue',
@@ -667,6 +680,8 @@ export interface ConversationListQuery {
   /** Only the conversations tied to this target (`linkKind` with `linkTargetId`). */
   readonly linkKind?: string;
   readonly linkTargetId?: string;
+  /** `preview`: each conversation's newest message, on one line (`ConversationSummary.preview`). */
+  readonly include?: 'preview';
   /** The `meta.nextPageToken` of the previous page. */
   readonly pageToken?: string;
   /** `CONVERSATION_PAGE_DEFAULT`, at most `CONVERSATION_PAGE_MAX`. */

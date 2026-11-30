@@ -105,6 +105,7 @@ export {
   useConversation,
   useConversationActions,
   useConversationList,
+  useSharedConversations,
   useConversationMessages,
   useChatAttachments,
   useSendMessage,
