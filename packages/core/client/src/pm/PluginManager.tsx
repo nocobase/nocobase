@@ -166,25 +166,6 @@ function BulkEnableButton({ plugins = [] }) {
   );
 }
 
-const pluginCategories = [
-  'Data model tools',
-  'Data sources',
-  'Collections',
-  'Collection fields',
-  'Blocks',
-  'Actions',
-  'Workflow',
-  'Users & permissions',
-  'AI',
-  'Authentication',
-  'Notification',
-  'System management',
-  'Security',
-  'Architecture',
-  'Logging and monitoring',
-  'Others',
-];
-
 const LocalPlugins = () => {
   const { t } = useTranslation();
   const { theme } = useStyles();
@@ -226,10 +207,29 @@ const LocalPlugins = () => {
   const screens = Grid.useBreakpoint();
   const isWide = !!screens.md;
 
+  const keyWordlists = [
+    'Data model tools',
+    'Data sources',
+    'Collections',
+    'Collection fields',
+    'Blocks',
+    'Actions',
+    'Workflow',
+    'Users & permissions',
+    'AI',
+    'Authentication',
+    'Notification',
+    'System management',
+    'Security',
+    'Architecture',
+    'Logging and monitoring',
+    'Others',
+  ];
+
   const keyWordsfilterList = useMemo(() => {
-    const list = pluginCategories.map((i) => {
+    const list = keyWordlists.map((i) => {
       if (i === 'Others') {
-        const result = data?.data.filter((v) => !hasIntersection(v.keywords, pluginCategories));
+        const result = data?.data.filter((v) => !hasIntersection(v.keywords, keyWordlists));
         return {
           key: i,
           list: result,
@@ -242,7 +242,7 @@ const LocalPlugins = () => {
       };
     });
     return list;
-  }, [data?.data]);
+  }, [keyWordlists]);
 
   const pluginList = useMemo(() => {
     let list = filterList[filterIndex]?.list || [];
@@ -266,7 +266,7 @@ const LocalPlugins = () => {
       );
     }
     return list.sort((a, b) => a.displayName.localeCompare(b.displayName));
-  }, [filterIndex, filterList, debouncedSearchValue, keyword, keyWordsfilterList]);
+  }, [filterIndex, filterList, debouncedSearchValue, keyword]);
 
   const handleSearch = (value: string) => {
     setSearchValue(value);
