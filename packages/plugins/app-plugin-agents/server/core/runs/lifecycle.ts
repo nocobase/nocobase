@@ -35,6 +35,7 @@ import {
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 import type { RunEffortReport } from '../../../shared/runs.js';
+import { CONVERSATION_SUBJECT } from '../../../shared/conversations.js';
 
 import { runnersRepo } from '../../runners/runner.store.js';
 import type { Runner } from '../../../shared/runners.js';
@@ -65,10 +66,12 @@ import {
   isTerminal,
   markDelivered,
   reposRepo,
+  runContextValues,
   runsRepo,
   sessionsRepo,
   toInput,
   usageRepo,
+  type RunContextRecord,
   type RunRecord,
 } from './run.store.js';
 import { finishRun, requeueRun, type TransitionDeps } from './transitions.js';
@@ -554,6 +557,7 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
         let lastSeq = 0;
         const reportedUsage: Usage[] = [];
         const efforts: RunEffortReport[] = [];
+        const contexts: RunContextRecord[] = [];
         let checkoutSshFailure: GitSshFailure | undefined;
         for (const event of request.events) {
           lastSeq = Math.max(lastSeq, event.seq);
@@ -574,9 +578,11 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
                   redact.text(event.output),
                   MAX_STORED_EVENT_BYTES,
                 );
+          const eventId = ids.next();
+          const meta = asJson(redact.value(event.meta));
           await eventsRepo(conn).createOne({
             values: {
-              id: ids.next(),
+              id: eventId,
               runId: run.id,
               seq: event.seq,
               at: Number.isNaN(Date.parse(event.at))
@@ -587,7 +593,7 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
               content: content?.text ?? null,
               input: asJson(redact.value(event.input)),
               output: output?.text ?? null,
-              meta: asJson(redact.value(event.meta)),
+              meta,
               truncated:
                 Boolean(event.truncated) ||
                 Boolean(content?.truncated) ||
@@ -595,6 +601,18 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
               createdAt: now,
             },
           });
+          if (
+            run.subjectKind === CONVERSATION_SUBJECT &&
+            event.type === 'status' &&
+            content?.text === 'context'
+          )
+            contexts.push({
+              eventId,
+              runId: run.id,
+              seq: event.seq,
+              createdAt: now,
+              ...runContextValues(meta),
+            });
           if (outputBlock(event.meta)?.phase === 'end')
             completed.push({
               ...event,
@@ -631,6 +649,11 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
               });
           }
         }
+        if (contexts.length)
+          await conn.query
+            .insertInto('agRunContexts')
+            .values(contexts)
+            .execute();
         await runsRepo(conn).updateMany({
           filter:
             checkoutSshFailure === undefined

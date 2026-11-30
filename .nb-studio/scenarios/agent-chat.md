@@ -67,8 +67,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.usage",
-    "title": "A user checks the cost of a resumed agent conversation",
-    "expected": "Conversation usage shows the estimated cost of recorded tokens once at the configured model prices.",
+    "title": "A user checks usage for a resumed agent conversation",
+    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",
     "permission": true,
     "requires": ["runner"]
   },

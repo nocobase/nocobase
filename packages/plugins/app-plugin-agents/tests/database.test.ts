@@ -11,6 +11,7 @@ const TABLES = [
   'agRuns',
   'agRunInputs',
   'agRunEvents',
+  'agRunContexts',
   'agRunUsage',
   'agRunTokens',
   'agRunRepos',

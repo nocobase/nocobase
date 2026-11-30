@@ -1,4 +1,5 @@
 import { afterEach, expect, it } from 'vitest';
+import type { Knex } from 'knex';
 
 import { runnerMessages } from '../server/online/agent/runner/projection.js';
 import { toMessage } from '../server/core/conversations/conversation.store.js';
@@ -150,9 +151,18 @@ it("sums a conversation's tokens over its runs, keeps the latest context window,
     costUsd: 0.0035,
   };
   const route = `/agents/conversations/${id}/usage`;
-  const responseUsage = await h.request('GET', route, { user: ALICE });
+  const queries: string[] = [];
+  const client = await h.database.connection().client<Knex>();
+  const capture = ({ sql }: { sql: string }) => queries.push(sql);
+  client.on('query', capture);
+  const responseUsage = await h
+    .request('GET', route, { user: ALICE })
+    .finally(() => client.off('query', capture));
   expect(responseUsage.status).toBe(200);
   expect(responseUsage.body).toEqual({ data: expected });
+  expect(queries.filter((sql) => /ag_run_contexts/i.test(sql))).toHaveLength(1);
+  expect(queries.some((sql) => /ag_run_events/i.test(sql))).toBe(false);
+  expect(queries.length).toBeLessThanOrEqual(6);
   expect((await h.request('GET', route, { user: 'bob' })).status).toBe(404);
   const report = await h.services.reporting.usage(
     { userId: ALICE, allRuns: true },
@@ -196,6 +206,69 @@ it("sums a conversation's tokens over its runs, keeps the latest context window,
       outcome: 'completed',
     },
   });
+});
+
+it('uses server receipt time then sequence for retained context reports', async () => {
+  h = await createHarness();
+  const runner = await h.registerRunner();
+  const agentId = await h.createAgent();
+  const id = (await h.services.conversations.create(ALICE, { agentId })).id;
+  const sent = await h.services.conversations.send(ALICE, id, {
+    content: 'Report the context window.',
+  });
+  expect(await claim(h, runner)).toHaveLength(1);
+  const runId = sent.run!.id;
+  const path = `/agents/runners/runs/${runId}`;
+  expect(
+    (
+      await h.request('POST', `${path}/start`, {
+        runnerKey: runner.key,
+        body: {
+          workDir: '/work/chat',
+          adapter: { kind: 'claude' },
+          acceptsInput: true,
+        },
+      })
+    ).status,
+  ).toBe(200);
+  const at = h.clock.now().toISOString();
+  const event = (seq: number, used: string | number, size: number) => ({
+    seq,
+    at,
+    type: 'status',
+    content: 'context',
+    meta: { context: { used, size } },
+  });
+  const post = async (...events: ReturnType<typeof event>[]) => {
+    const response = await h.request('POST', `${path}/events`, {
+      runnerKey: runner.key,
+      body: { events },
+    });
+    expect(response.status).toBe(200);
+    return response.body.data;
+  };
+  const usage = () => h.services.conversations.usage(ALICE, id);
+  await post(event(8, '24', 100), event(7, 12, 100));
+  expect((await usage()).context).toEqual({ used: 24, size: 100 });
+
+  h.clock.advance(1000);
+  expect(await post(event(8, 99, 100))).toMatchObject({
+    accepted: 0,
+    duplicates: 1,
+  });
+  expect((await usage()).context).toEqual({ used: 24, size: 100 });
+
+  // A later accepted batch can have a smaller sequence and an older tool timestamp.
+  await post({ ...event(6, 13, 0), at: new Date(0).toISOString() });
+  expect((await usage()).context).toBeNull();
+
+  await h.database
+    .connection()
+    .query.deleteFrom('agRunEvents')
+    .where('runId', '=', runId)
+    .where('seq', '=', 6)
+    .execute();
+  expect((await usage()).context).toEqual({ used: 24, size: 100 });
 });
 
 it('prices Codex usage without an event cost and does not add non-USD amounts to costUsd', async () => {

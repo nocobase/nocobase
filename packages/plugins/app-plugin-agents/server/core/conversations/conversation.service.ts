@@ -114,7 +114,6 @@ import {
   type SubjectBinding,
 } from '../runs/index.js';
 import {
-  eventsRepo,
   findRunRecord,
   inputsRepo,
   runsRepo,
@@ -2669,21 +2668,22 @@ export function createConversationService(
         .innerJoin('agRuns as run', 'run.id', 'usage.runId')
         .where('run.subjectKind', '=', CONVERSATION_SUBJECT)
         .where('run.subjectId', '=', id);
-      const [rows, count, runs] = await Promise.all([
+      const [rows, count, context] = await Promise.all([
         groupUsageTokens(usage),
         usage
           .select((eb) => [
             eb.fn.count<number>('usage.runId').distinct().as('runs'),
           ])
           .executeTakeFirst(),
-        runsRepo(conn).findMany({
-          select: (s) => s.fields('id'),
-          filter: (f) =>
-            f.and([
-              f.string('subjectKind').eq(CONVERSATION_SUBJECT),
-              f.string('subjectId').eq(id),
-            ]),
-        }),
+        conn.query
+          .selectFrom('agRuns as run')
+          .innerJoin('agRunContexts as snapshot', 'snapshot.runId', 'run.id')
+          .where('run.subjectKind', '=', CONVERSATION_SUBJECT)
+          .where('run.subjectId', '=', id)
+          .select(['snapshot.contextUsed', 'snapshot.contextSize'])
+          .orderBy('snapshot.createdAt', 'desc')
+          .orderBy('snapshot.seq', 'desc')
+          .executeTakeFirst(),
       ]);
       // Older Claude event costs can include earlier runs. Price the persisted
       // token counts with the same PriceBook as the usage report.
@@ -2693,31 +2693,15 @@ export function createConversationService(
           ? await listPrices(conn)
           : { prices: [], subscriptions: [] },
       );
-      // The Repository handles text comparisons on dialects such as Oracle.
-      const [latest] = runs.length
-        ? await eventsRepo(conn).findMany({
-            filter: (f) =>
-              f.and([
-                f.or(runs.map((run) => f.string('runId').eq(String(run.id)))),
-                f.string('type').eq('status'),
-                f.text('content').eq('context'),
-              ]),
-            sort: (sort) => [
-              sort.field('createdAt').desc(),
-              sort.field('seq').desc(),
-            ],
-            limit: 1,
-          })
-        : [];
-      const context = jsonObject(jsonObject(latest?.meta).context);
-      const used = Number(context.used);
-      const size = Number(context.size);
       return {
         ...tokens,
         runs: Number(count?.runs ?? 0),
         context:
-          Number.isFinite(used) && Number.isFinite(size) && size > 0
-            ? { used, size }
+          context?.contextUsed != null && context.contextSize != null
+            ? {
+                used: Number(context.contextUsed),
+                size: Number(context.contextSize),
+              }
             : null,
         costUsd: cost?.[DEFAULT_CURRENCY] ?? null,
       } satisfies ConversationUsage;

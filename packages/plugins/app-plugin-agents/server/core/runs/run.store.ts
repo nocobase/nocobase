@@ -121,6 +121,31 @@ export interface EventRecord {
   readonly createdAt: string;
 }
 
+export type RunContextRecord = {
+  readonly eventId: string;
+  readonly runId: string;
+  readonly seq: number;
+  readonly createdAt: string;
+  readonly contextUsed: number | null;
+  readonly contextSize: number | null;
+};
+
+/** A malformed latest snapshot still supersedes older snapshots. */
+export function runContextValues(
+  meta: JsonColumn,
+): Pick<RunContextRecord, 'contextUsed' | 'contextSize'> {
+  const context = jsonObject(jsonObject(meta).context);
+  try {
+    const used = Number(context.used);
+    const size = Number(context.size);
+    if (Number.isFinite(used) && Number.isFinite(size) && size > 0)
+      return { contextUsed: used, contextSize: size };
+  } catch {
+    // An arbitrary JSON object need not be coercible to a number.
+  }
+  return { contextUsed: null, contextSize: null };
+}
+
 export interface UsageRecord {
   readonly id: string;
   readonly runId: string;
