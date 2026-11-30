@@ -499,6 +499,10 @@ export function noticeText(
         );
       if (notice.type === 'failed' && notice.title === 'Interrupted')
         return t('chat.executionFailed');
+      if (notice.type === 'cancelled' && notice.title === 'Stopped')
+        return t('chat.panel.run.stopped');
+      if (notice.type === 'approval' && notice.title === 'Waiting for approval')
+        return t('chat.panel.run.waitingApproval');
       if (notice.type === 'thinkingAdjusted' && notice.params?.requested) {
         const used = notice.params.used ?? 'default';
         return used === 'default'

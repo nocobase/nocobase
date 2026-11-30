@@ -5,6 +5,7 @@
  */
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useChatModels } from '@nocobase/app-plugin-agents/client/chat';
 import {
   CircleAlertIcon,
   ExternalLinkIcon,
@@ -43,6 +44,11 @@ export function FailureCard({
       return route.id === MODELS_ROUTE_ID || !!route.children?.some(visit);
     });
   const detail = params?.detail;
+  const serviceName = params?.modelService ?? '';
+  // The service's title as the administrator named it, read only when there is a detail to name it in.
+  const service =
+    useChatModels(!!detail).data?.find((item) => item.name === serviceName)
+      ?.title || serviceName;
   return (
     <div
       role='alert'
@@ -56,7 +62,7 @@ export function FailureCard({
       <p className='text-foreground wrap-anywhere'>
         {detail
           ? t('chat.panel.failure.detail', {
-              service: params?.modelService ?? '',
+              service,
               detail,
             })
           : t('chat.panel.failure.generic')}

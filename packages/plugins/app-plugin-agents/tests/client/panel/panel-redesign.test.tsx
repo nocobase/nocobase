@@ -118,7 +118,7 @@ describe('NewChatIntro', () => {
 });
 
 describe('FailureCard', () => {
-  const params = { detail: '401 invalid x-api-key', modelService: 'Claude' };
+  const params = { detail: '401 invalid x-api-key', modelService: 'demo' };
 
   it.each([true, false])(
     'says what the service answered, and offers the model services to who manages them (%s)',
@@ -136,7 +136,9 @@ describe('FailureCard', () => {
         </Shell>,
       );
       const card = screen.getByTestId('chat-failure-card');
-      expect(card).toHaveTextContent('Claude returned 401 invalid x-api-key');
+      expect(card).toHaveTextContent(
+        'Demo models returned 401 invalid x-api-key',
+      );
       fireEvent.click(within(card).getByRole('button', { name: 'Send again' }));
       expect(retry).toHaveBeenCalledOnce();
       fireEvent.click(
@@ -264,5 +266,20 @@ describe('history helpers', () => {
     expect(elapsedText(-5)).toBe('0:00');
     expect(elapsedText(65_000)).toBe('1:05');
     expect(elapsedText(3_725_000)).toBe('1:02:05');
+  });
+});
+
+describe('execution notices', () => {
+  it('names a stopped answer and one waiting for approval in the viewer’s language', async () => {
+    const { noticeText } = await vi.importActual<
+      typeof import('../../../client/chat/message-model.js')
+    >('../../../client/chat/message-model.js');
+    const t = ((key: string) => key) as never;
+    const text = (type: string, title: string) =>
+      noticeText(t, { code: 'news', type, title } as never, title, () => '');
+    expect(text('cancelled', 'Stopped')).toBe('chat.panel.run.stopped');
+    expect(text('approval', 'Waiting for approval')).toBe(
+      'chat.panel.run.waitingApproval',
+    );
   });
 });

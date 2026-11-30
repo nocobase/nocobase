@@ -1132,7 +1132,11 @@ function ConversationBody({
           }
           notice={
             conversation ? (
-              <AgentNotice conversation={conversation} />
+              // The failure card already says the answer failed and what to do.
+              failedAnswer &&
+              conversation.execution?.outcome === 'failed' ? null : (
+                <AgentNotice conversation={conversation} />
+              )
             ) : target === null && agents.isSuccess && !noAgents ? (
               <p
                 className='text-xs text-muted-foreground'

@@ -55,6 +55,8 @@ const agentChatZhCN: AgentChatLocale = {
         hint: '也可以在下面输入其他要求',
       },
       run: {
+        stopped: '已停止',
+        waitingApproval: '等待你批准',
         running: '运行中',
         elapsed: '{{time}}',
         stop: '停止',

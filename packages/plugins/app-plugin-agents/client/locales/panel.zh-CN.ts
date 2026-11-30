@@ -22,7 +22,8 @@ const agentChatZhCN: AgentChatLocale = {
       },
       noAgents: {
         title: '还没有可以对话的 Agent',
-        admin: '先连接一个模型服务，再添加 Agent。内置的智能助手配好模型就能用。',
+        admin:
+          '先连接一个模型服务，再添加 Agent。内置的智能助手配好模型就能用。',
         member: '管理员添加 Agent 并允许你使用后，就可以在这里提问和安排工作。',
         models: '配置模型服务',
         add: '添加 Agent',
@@ -54,6 +55,8 @@ const agentChatZhCN: AgentChatLocale = {
         hint: '也可以在下面输入其他要求',
       },
       run: {
+        stopped: '已停止',
+        waitingApproval: '等待你批准',
         running: '运行中',
         elapsed: '{{time}}',
         stop: '停止',

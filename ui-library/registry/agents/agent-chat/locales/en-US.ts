@@ -54,6 +54,9 @@ export interface AgentChatLocale {
         readonly hint: string;
       };
       readonly run: {
+        /** An online agent's answer the person stopped, under the partial answer. */
+        readonly stopped: string;
+        readonly waitingApproval: string;
         readonly running: string;
         readonly elapsed: string;
         readonly stop: string;
@@ -527,6 +530,8 @@ const agentChatEnUS: AgentChatLocale = {
         hint: 'You can also type other instructions below',
       },
       run: {
+        stopped: 'Stopped',
+        waitingApproval: 'Waiting for your approval',
         running: 'Running',
         elapsed: '{{time}}',
         stop: 'Stop',
