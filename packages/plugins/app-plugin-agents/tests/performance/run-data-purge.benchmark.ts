@@ -11,9 +11,10 @@ import { createHarness } from '../harness.js';
 import { createRunDataPurge } from '../../server/core/runs/run-data-purge.js';
 import { createTxRunner, type TxRunner } from '../../server/kernel/tx.js';
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
+import { RUN_DATA_TIERS, seedRunData } from './run-data-seed.js';
 
 /** Run with NOCOBASE_TEST_DB_DIALECT=postgres, POSTGRES_PORT and PM386_REPORT_DIR. */
-test('measures the production cleanup on synthetic PostgreSQL data and shared Redis scheduling', async () => {
+test('measures the production cleanup on synthetic PostgreSQL data', async () => {
   expect(testDatabaseDialect()).toBe('postgres');
   const report: Record<string, unknown> = {
     cpu: cpus()[0]?.model,
@@ -22,10 +23,13 @@ test('measures the production cleanup on synthetic PostgreSQL data and shared Re
     cache: 'Warm after synthetic data insertion; OS caches were not flushed.',
     scenarios: [],
   };
-  for (const scenario of [
-    { name: 'uniform', runs: 3500, perRun: 80, oversized: 0 },
-    { name: 'skewed', runs: 500, perRun: 80, oversized: 140000 },
-  ]) {
+  for (const tier of RUN_DATA_TIERS) {
+    const scenario = {
+      name: tier.name,
+      runs: tier.runs,
+      perRun: tier.perRun,
+      oversized: tier.oversized,
+    };
     const h = await createHarness();
     const monitor = new Client({
       host: process.env.POSTGRES_HOST ?? '127.0.0.1',
@@ -44,52 +48,16 @@ test('measures the production cleanup on synthetic PostgreSQL data and shared Re
       );
       const q = `"${schema}"`;
       report.postgres = (await knex.raw('select version()')).rows[0].version;
-      const agent = await h.createAgent();
-      const id = await h.enqueue(agent);
-      const template = await conn.query
-        .selectFrom('agRuns')
-        .selectAll()
-        .where('id', '=', id)
-        .executeTakeFirstOrThrow();
-      const old = '2026-09-01T00:00:00Z';
-      await conn.query
-        .updateTable('agRuns')
-        .set({ status: 'completed', finishedAt: old })
-        .where('id', '=', id)
-        .execute();
-      for (let start = 1; start < scenario.runs; start += 100)
-        await conn.query
-          .insertInto('agRuns')
-          .values(
-            Array.from(
-              { length: Math.min(100, scenario.runs - start) },
-              (_, offset) => ({
-                ...template,
-                id: `bench-${String(start + offset).padStart(5, '0')}`,
-                status: 'completed',
-                finishedAt: old,
-              }),
-            ),
-          )
-          .execute();
-      await knex.raw(`insert into ${q}.ag_run_events (id,run_id,seq,at,type,output,created_at)
-        select r.id || '-' || s, r.id, s, now(), 'toolResult',
-          (select string_agg(md5(r.id || '-' || s || '-' || k),'') from generate_series(1,48) k), now()
-        from ${q}.ag_runs r cross join generate_series(1,${scenario.perRun}) s`);
-      if (scenario.oversized)
-        await knex.raw(`insert into ${q}.ag_run_events (id,run_id,seq,at,type,output,created_at)
-          select '${id}-' || s, '${id}', s, now(), 'toolResult',
-            (select string_agg(md5('skew-' || s || '-' || k),'') from generate_series(1,48) k), now()
-          from generate_series(${scenario.perRun + 1},${scenario.perRun + scenario.oversized}) s`);
-      await knex.raw(`insert into ${q}.ag_run_briefs (id,run_id,attempt,system,task,context,agent,turn,prompt,created_at)
-        select 'brief-' || r.id,r.id,1,'','','','','',
-          (select string_agg(md5(r.id || '-' || k),'') from generate_series(1,1875) k),now() from ${q}.ag_runs r`);
-      await knex.raw(`analyze ${q}.ag_runs`);
-      await knex.raw(`analyze ${q}.ag_run_events`);
-      await knex.raw(`analyze ${q}.ag_run_briefs`);
+      const manifest = await seedRunData(h, tier);
+      expect(manifest.counts.snapshots).toBe(tier.runs);
+      await writeFile(
+        `${process.env.PM386_REPORT_DIR}/seed-${tier.name}.json`,
+        JSON.stringify(manifest, null, 2),
+      );
       const size = (
         await knex.raw(`select pg_total_relation_size('${q}.ag_run_events') as events_bytes,
-        pg_total_relation_size('${q}.ag_run_briefs') as briefs_bytes`)
+        pg_total_relation_size('${q}.ag_run_briefs') as briefs_bytes,
+        pg_total_relation_size('${q}.ag_run_contexts') as snapshots_bytes`)
       ).rows[0];
       const plan = (
         await knex.raw(`explain (analyze,buffers,format json) select id,finished_at from ${q}.ag_runs r
@@ -183,9 +151,16 @@ test('measures the production cleanup on synthetic PostgreSQL data and shared Re
       expect(count).toBe(Math.min(2000, scenario.runs));
       expect(remaining).toHaveLength(scenario.runs - count);
       expect(lockWaits).toHaveLength(0);
+      // Deleting the events cascades to their context snapshots.
+      const snapshots = Number(
+        (await knex.raw(`select count(*)::int as n from ${q}.ag_run_contexts`))
+          .rows[0].n,
+      );
+      expect(snapshots).toBe(scenario.runs - count);
       (report.scenarios as unknown[]).push({
         ...scenario,
-        events: scenario.runs * scenario.perRun + scenario.oversized,
+        events: manifest.counts.events,
+        snapshots: { seeded: manifest.counts.snapshots, remaining: snapshots },
         size,
         batches,
         count,
@@ -206,6 +181,10 @@ test('measures the production cleanup on synthetic PostgreSQL data and shared Re
       await h.close();
     }
   }
+});
+
+/** Run with REDIS_PORT and PM386_REPORT_DIR. */
+test('fires the cleanup schedule once per interval across instances sharing Redis', async () => {
   const services = [0, 1].map(() =>
     createJobExecutorService(
       {
@@ -245,9 +224,8 @@ test('measures the production cleanup on synthetic PostgreSQL data and shared Re
     await Promise.all(services.map((s) => s.shutdown()));
   }
   expect(new Set(firings.map((f) => f.jobId)).size).toBe(firings.length);
-  report.redisFirings = firings;
   await writeFile(
-    `${process.env.PM386_REPORT_DIR}/postgres-retention.json`,
-    JSON.stringify(report, null, 2),
+    `${process.env.PM386_REPORT_DIR}/redis-firings.json`,
+    JSON.stringify(firings, null, 2),
   );
 });
