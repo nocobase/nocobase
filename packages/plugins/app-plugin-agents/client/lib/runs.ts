@@ -8,12 +8,12 @@ import type { Run } from '../../shared/runs.js';
 import type { Tone } from '../components/ag-tag.js';
 
 export const RUN_STATUS_TONE: Readonly<Record<RunStatus, Tone>> = {
-  queued: 'grey',
-  dispatched: 'blue',
-  running: 'blue',
-  completed: 'green',
-  failed: 'red',
-  cancelled: 'slate',
+  queued: 'neutral',
+  dispatched: 'info',
+  running: 'info',
+  completed: 'success',
+  failed: 'danger',
+  cancelled: 'neutral',
 };
 
 /** Still waiting or working: a run that may still change, and may be cancelled. */

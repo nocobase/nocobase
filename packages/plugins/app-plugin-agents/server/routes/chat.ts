@@ -48,9 +48,16 @@ import {
 } from '../core/conversations/index.js';
 import { RUN_SELF_ACTION } from '../core/callers/index.js';
 import { findAgent } from '../core/agents/index.js';
-import { findConversation } from '../core/conversations/conversation.store.js';
+import {
+  conversationsRepo,
+  findConversation,
+} from '../core/conversations/conversation.store.js';
+import type { OnlineAgent } from '../../shared/online-agents.js';
 import { mayChat } from '../../shared/agents.js';
+import type { ChatAgent } from '../../shared/conversations.js';
+import { ONLINE_AGENT_ID } from '../../shared/online-agents.js';
 import { forbidden, invalid } from '../kernel/errors.js';
+import { asJson, jsonObject } from '../kernel/values.js';
 import {
   decodePageToken,
   domainRouter,
@@ -342,11 +349,88 @@ export function createChatRoutes(
     agentId: string | null | undefined,
   ): Promise<void> => {
     if (!agentId || agentId === 'online') return;
-    const agent = await findAgent(services.tx.read(), agentId);
+    const agent =
+      (await findAgent(services.tx.read(), agentId)) ??
+      (await services.onlineAgents.get(agentId));
     if (!agent?.chatRoles?.length) return;
     if (!mayChat(agent, await context.get('caller').chatAudience()))
       throw forbidden('You may not chat with this agent.');
   };
+  /**
+   * What an agent answering through a model service adds to the native online agent: its instructions, web search
+   * and skills; null when it adds nothing (the built-in agent as it comes), so the browser's request goes as before.
+   */
+  const apiAgentOptions = async (agent: OnlineAgent) => {
+    const skills = agent.skillIds.length
+      ? (await services.skills.list(agent.skillIds)).map((skill) => skill.slug)
+      : [];
+    const options = {
+      ...(agent.instructions?.trim()
+        ? { context: { systemPrompt: agent.instructions } }
+        : {}),
+      // Web search where its model offers it; asking a model without it would refuse the conversation.
+      ...(agent.capabilities.webSearch && (await webSearchOffered(agent))
+        ? { webSearch: true }
+        : {}),
+      // Application data is reached through the sandbox and the application CLI: without it the agent gets no
+      // tools, and so no skills, which run there.
+      ...(agent.capabilities.appData
+        ? skills.length
+          ? { skill: skills, tool: ['bash', 'skill'] }
+          : {}
+        : { tool: [] }),
+    };
+    return Object.keys(options).length ||
+      (agent.modelService && agent.model) ||
+      agent.id !== ONLINE_AGENT_ID
+      ? options
+      : null;
+  };
+  const webSearchOffered = async (agent: OnlineAgent): Promise<boolean> => {
+    const ref =
+      agent.modelService && agent.model
+        ? { modelService: agent.modelService, model: agent.model }
+        : ((await services.models.services.catalog()).defaultModel ?? null);
+    if (!ref) return false;
+    return (
+      (await services.models.services.capabilities(ref).catch(() => null))
+        ?.webSearch === true
+    );
+  };
+  /**
+   * Refuses attachments (400 `ATTACHMENTS_OFF`) in a conversation whose agent answering through a model service may not
+   * read them. One read of the conversation, and of its agent only when it names one.
+   */
+  const refuseAttachmentsIfOff = async (conversationId: string) => {
+    const record = await findConversation(services.tx.read(), conversationId);
+    const metadata = jsonObject(record?.metadata);
+    if (!metadata.onlineAgent) return;
+    const agentId =
+      typeof metadata.apiAgentId === 'string'
+        ? metadata.apiAgentId
+        : ONLINE_AGENT_ID;
+    const agent = await services.onlineAgents.get(agentId);
+    if (agent && !agent.capabilities.attachments)
+      throw invalid('This agent does not read attached files.', {
+        field: 'attachmentIds',
+        reason: 'ATTACHMENTS_OFF',
+      });
+  };
+  /** Which agent a conversation started with, when it is not the built-in one: shown as its agent. */
+  const rememberApiAgent = (conversationId: string, agentId: string) =>
+    services.tx.run(async ({ conn }) => {
+      const record = await findConversation(conn, conversationId);
+      if (!record) return;
+      await conversationsRepo(conn).updateMany({
+        filter: { id: conversationId },
+        values: {
+          metadata: asJson({
+            ...jsonObject(record.metadata),
+            apiAgentId: agentId,
+          }),
+        },
+      });
+    });
   /** The agent of a conversation the caller owns, read after the service checked the owner. */
   const conversationAgentId = async (id: string): Promise<string | null> =>
     (await findConversation(services.tx.read(), id))?.agentId ?? null;
@@ -451,29 +535,72 @@ export function createChatRoutes(
             )
               throw invalid('Only Runner conversations can select a project.');
             const requested = request.agentId ?? request.config?.agentId;
+            let target: string | null | undefined = requested;
             if (requested) await mayChatWith(context, requested);
             else {
               // The default it will go to: the caller's own, else the team's.
               const own = await chat.preferences(me(context));
-              await mayChatWith(
-                context,
-                own.defaultAgentId ?? (await chat.settings()).defaultAgentId,
-              );
+              target =
+                own.defaultAgentId ?? (await chat.settings()).defaultAgentId;
+              await mayChatWith(context, target);
             }
-            const agent = await services.onlineAgent.realtime(
-              trusted(context),
-              {
-                ...request.config,
-                ...(request.agentId ? { agentId: request.agentId } : {}),
-                selectedModel: request.selectedModel,
-                projectId: request.projectId,
-                effort: request.effort,
-                source: request.source ?? 'panel',
-                title: title?.text || undefined,
-                showInChatList: request.showInChatList,
-              },
-              'http',
+            // An agent answering through a model service: the native online agent, configured as that agent says.
+            const api = await services.onlineAgents.get(
+              target ?? ONLINE_AGENT_ID,
             );
+            if (api && requested && api.id === requested) {
+              if (!api.enabled) throw invalid('This agent is disabled.');
+              if (
+                api.chatRoles?.length &&
+                !mayChat(api, await context.get('caller').chatAudience())
+              )
+                throw forbidden('You may not chat with this agent.');
+            }
+            const configured = api ? await apiAgentOptions(api) : null;
+            const agent = configured
+              ? // Built on the server from the agent's stored settings: trusted, unlike the browser's configuration.
+                await services.onlineAgent.realtime(trusted(context), {
+                  ...(request.config?.context?.variable === undefined
+                    ? {}
+                    : {
+                        context: { variable: request.config.context.variable },
+                      }),
+                  ...(request.config?.scope
+                    ? { scope: request.config.scope }
+                    : {}),
+                  ...(request.config?.thinking
+                    ? { thinking: request.config.thinking }
+                    : {}),
+                  ...configured,
+                  agentId: ONLINE_AGENT_ID,
+                  selectedModel:
+                    api!.modelService && api!.model
+                      ? { modelService: api!.modelService, model: api!.model }
+                      : request.selectedModel,
+                  source: request.source ?? 'panel',
+                  title: title?.text || undefined,
+                  showInChatList: request.showInChatList,
+                })
+              : await services.onlineAgent.realtime(
+                  trusted(context),
+                  {
+                    ...request.config,
+                    ...(request.agentId && !(api && api.id === request.agentId)
+                      ? { agentId: request.agentId }
+                      : api
+                        ? { agentId: ONLINE_AGENT_ID }
+                        : {}),
+                    selectedModel: request.selectedModel,
+                    projectId: request.projectId,
+                    effort: request.effort,
+                    source: request.source ?? 'panel',
+                    title: title?.text || undefined,
+                    showInChatList: request.showInChatList,
+                  },
+                  'http',
+                );
+            if (api && api.id !== ONLINE_AGENT_ID)
+              await rememberApiAgent(agent.sessionId, api.id);
             return conversations.get(me(context), agent.sessionId);
           })(),
         },
@@ -802,6 +929,8 @@ export function createChatRoutes(
         throw invalid('The message is too long.');
       if (!text.trim() && !request.attachmentIds?.length)
         throw invalid('A message or attachment is required.');
+      if (request.attachmentIds?.length)
+        await refuseAttachmentsIfOff(context.req.valid('param').conversationId);
       const workContext = request.context
         ? await conversations.contextKinds.resolve(
             services.tx.read(),
@@ -907,6 +1036,8 @@ export function createChatRoutes(
         throw invalid('The message is too long.');
       if (!text.trim() && !request.attachmentIds?.length)
         throw invalid('A message or attachment is required.');
+      if (request.attachmentIds?.length)
+        await refuseAttachmentsIfOff(context.req.valid('param').conversationId);
       const workContext = request.context
         ? await conversations.contextKinds.resolve(
             services.tx.read(),
@@ -1535,9 +1666,49 @@ export function createChatRoutes(
     }),
     async (context) => {
       // Agents limited to roles the caller has none of are left out; the roles are read only when one is limited.
-      const data = await services.conversations.chatAgents(me(context), () =>
+      const catalog = await services.conversations.chatAgents(me(context), () =>
         context.get('caller').chatAudience(),
       );
+      // The online agent stands for every agent answering through a model service, the built-in one first.
+      const native = catalog.find((agent) => agent.id === ONLINE_AGENT_ID);
+      const online = native
+        ? (await services.onlineAgents.list()).filter((agent) => agent.enabled)
+        : [];
+      const audience = online.some((agent) => agent.chatRoles?.length)
+        ? await context.get('caller').chatAudience()
+        : 'all';
+      const [teamDefault, ownDefault] = online.some(
+        (agent) => agent.id !== ONLINE_AGENT_ID,
+      )
+        ? await Promise.all([
+            chat.settings().then((value) => value.defaultAgentId),
+            chat.preferences(me(context)).then((value) => value.defaultAgentId),
+          ])
+        : [null, null];
+      const data: ChatAgent[] = [
+        ...online
+          .filter((agent) => mayChat(agent, audience))
+          .map((agent): ChatAgent => ({
+            ...native!,
+            kind: 'api',
+            id: agent.id,
+            name: agent.name,
+            description: agent.description,
+            modelService: agent.modelService,
+            ...(agent.model ? { model: agent.model } : {}),
+            isSystemDefault:
+              agent.id === ONLINE_AGENT_ID
+                ? native!.isSystemDefault
+                : agent.id === teamDefault,
+            isMyDefault:
+              agent.id === ONLINE_AGENT_ID
+                ? native!.isMyDefault
+                : agent.id === ownDefault,
+          })),
+        ...catalog
+          .filter((agent) => agent.id !== ONLINE_AGENT_ID)
+          .map((agent): ChatAgent => ({ ...agent, kind: 'machine' })),
+      ];
       return context.json({ data, meta: { total: data.length } });
     },
   );

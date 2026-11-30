@@ -143,6 +143,8 @@ export interface TokenBucket extends UsageBucket, SourceBucket {
 
 export interface RunBucket extends UsageBucket {
   readonly runs?: string | number;
+  /** The runs' status: on a run's own row, or on a bucket grouped by it as well. */
+  readonly status?: string | null;
   readonly durationMs?: string | number | null;
   readonly runId?: string;
 }
@@ -321,7 +323,7 @@ export function createUsageQueries(
             .execute<RunBucket>(),
           // QueryAdapter cannot sum a derived table in FROM.
           runIdentities(scoped, projection, groupBy)
-            .select('run.durationMs')
+            .select(['run.durationMs', 'run.status as status'])
             .execute<RunBucket>(),
         ]);
         return [
@@ -332,7 +334,12 @@ export function createUsageQueries(
           })),
         ];
       }
-      return group(project(scope.runs(online), projection, groupBy, false))
+      // Grouped by status too, so failed runs are counted by the same statement.
+      const projected = project(scope.runs(online), projection, groupBy, false);
+      return group({
+        query: projected.query.select('run.status as status'),
+        columns: [...projected.columns, 'run.status'],
+      })
         .select(({ fn }) => [
           fn.countAll().as('runs'),
           fn.sum('run.durationMs').as('durationMs'),

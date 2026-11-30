@@ -1,6 +1,29 @@
 /** The runtimes page's and the "Add runtime" dialog's words, merged into this plugin's locale (`en-US.ts`). */
 const runtimesEnUS = {
   runtimes: {
+    installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Last heartbeat {{time}}',
+      hint: 'Last online {{at}}. Run {{command}} on the machine to see why; once restarted it reconnects and queued conversations continue.',
+    },
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     quota: {
       ceilingReached: 'Quota threshold reached',
       ceilingLabel: 'Pause at',
@@ -328,9 +351,22 @@ const runtimesEnUS = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     title: 'Add runtime',
     description:
-      'Choose the coding tools and usage scope, then set up the runtime on the target machine.',
+      'Choose its usage scope, install it on the target machine, then confirm the coding tools it found.',
     createCredential: 'Generate install command',
     advanced: 'Advanced: limits per coding tool',
     run: "Run this on that host. It downloads the runtime (nocobase-runner) and this application's CLI from this application, registers the runtime and starts it at login:",

@@ -1022,7 +1022,9 @@ describe('admin API', () => {
       user: 'bob',
       body: { enabledTools: [] },
     });
-    expect(none.status).toBe(400);
+    // Connecting first and choosing tools afterwards: an empty choice is accepted.
+    expect(none.status).toBe(201);
+    expect(none.body.data.enabledTools).toEqual([]);
     const unknown = await h.request(
       'POST',
       '/agents/runners/registrationTokens',

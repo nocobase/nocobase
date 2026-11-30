@@ -5,10 +5,14 @@
  * disabled one offers "Edit" (`agent-dialog.tsx`), for someone who manages agents; everyone else reads. The header's
  * "Add agent" opens the live available models drawer (`available-models-drawer.tsx`).
  */
+import { cn } from 'cn';
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
+import { MonitorIcon } from 'lucide-react';
+import { Link } from 'react-router';
 import { useState, type ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
@@ -20,6 +24,14 @@ import {
 } from '../../components/ag-states.js';
 import { AgTag, type Tone } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import {
   Table,
@@ -36,21 +48,33 @@ import { AgentDialog } from './agent-dialog.js';
 import { useChatRoles, useRoleTitle } from './chat-roles.js';
 import { TeamDefaultAgent } from './team-default.js';
 import { agentModelOf } from '../../../shared/model-catalog.js';
-import { AvailableModelsDrawer } from './available-models-drawer.js';
+import { AddMachineAgentsDialog } from './add-machine/index.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
-  enabled: 'green',
-  disabled: 'grey',
-  unreported: 'slate',
+  enabled: 'success',
+  disabled: 'neutral',
+  unreported: 'neutral',
 };
 
-export function RunnerAgentsSection(): ReactElement {
+/** The agents list; "Add agent" lives in the page header, which owns whether the available models drawer is open. */
+export function RunnerAgentsSection({
+  adding,
+  onAddingChange,
+  search = '',
+  onlyDisabled = false,
+}: {
+  readonly adding: boolean;
+  readonly onAddingChange: (open: boolean) => void;
+  /** Narrows the list to agents whose name or description has this text. */
+  readonly search?: string;
+  /** The page's "Disabled" tab: only disabled agents, without this section's own tabs. */
+  readonly onlyDisabled?: boolean;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
   const [editing, setEditing] = useState<AgentView | null>(null);
-  const [creatingOpen, setCreatingOpen] = useState(false);
   const agents = useQuery({
     queryKey: agentsKeys.agents,
     queryFn: () => api.agents(),
@@ -65,14 +89,7 @@ export function RunnerAgentsSection(): ReactElement {
         id='agents-runner-heading'
         title={t('agents.fromRunners')}
         actions={
-          <>
-            <Button
-              variant='outline'
-              onClick={() => setCreatingOpen(true)}
-              data-testid='agents-available-open'
-            >
-              {t('agents.available.open')}
-            </Button>
+          onlyDisabled ? null : (
             <Tabs
               value={shown}
               onValueChange={(value) =>
@@ -94,7 +111,7 @@ export function RunnerAgentsSection(): ReactElement {
                 </TabsTrigger>
               </TabsList>
             </Tabs>
-          </>
+          )
         }
       />
       <TeamDefaultAgent agents={agents.data} />
@@ -106,19 +123,39 @@ export function RunnerAgentsSection(): ReactElement {
         />
       ) : !agents.data ? (
         <AgListSkeleton />
+      ) : agents.data.length === 0 ? (
+        <Empty className='border' data-testid='agents-runner-empty'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <MonitorIcon />
+            </EmptyMedia>
+            <EmptyTitle>{t('agents.runnerEmpty.title')}</EmptyTitle>
+            <EmptyDescription>{t('agents.runnerEmpty.hint')}</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button variant='outline' onClick={() => onAddingChange(true)}>
+              <MonitorIcon data-icon='inline-start' />
+              {t('agents.runnerEmpty.add')}
+            </Button>
+          </EmptyContent>
+        </Empty>
       ) : (
         <AgentTable
           agents={ordered(
-            agents.data.filter((agent) => agent.status === shown),
+            agents.data.filter(
+              (agent) =>
+                agent.status === (onlyDisabled ? 'disabled' : shown) &&
+                matches(agent, search),
+            ),
           )}
           onEdit={setEditing}
         />
       )}
       <p className='text-sm text-muted-foreground'>{t('agents.howToAdd')}</p>
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
-      <AvailableModelsDrawer
-        open={creatingOpen}
-        onClose={() => setCreatingOpen(false)}
+      <AddMachineAgentsDialog
+        open={adding}
+        onClose={() => onAddingChange(false)}
       />
     </section>
   );
@@ -136,7 +173,7 @@ function AgentTable({
   const roleTitle = useRoleTitle(roles.data);
   return (
     <div className='min-w-0 max-w-full overflow-x-auto rounded-lg border'>
-      <Table className='min-w-[48rem]'>
+      <Table className={cn('sm:min-w-[48rem]', PHONE_CARD_TABLE)}>
         <TableHeader>
           <TableRow>
             <TableHead>{t('agents.columns.agent')}</TableHead>
@@ -214,7 +251,14 @@ function AgentRow({
     >
       <TableCell>
         <div className='min-w-0 leading-tight'>
-          <div className='truncate font-medium'>{agent.name}</div>
+          <Link
+            to={encodeURIComponent(agent.id)}
+            relative='path'
+            className='block truncate font-medium hover:underline'
+            data-testid={`agent-page-${agent.id}`}
+          >
+            {agent.name}
+          </Link>
           {qualifiedModel ? (
             <div
               className='truncate font-mono text-xs text-muted-foreground'
@@ -279,7 +323,7 @@ function AgentRow({
           )}
           {agent.status === 'enabled' && agent.unusable && !quotaBlocked ? (
             <AgTag
-              tone='red'
+              tone='danger'
               title={t(
                 agent.unusable === 'othersPersonal'
                   ? 'agents.where.personalOnly'
@@ -315,5 +359,18 @@ function AgentRow({
         )}
       </TableCell>
     </TableRow>
+  );
+}
+
+/** Whether an agent's name or description has `search`, ignoring case; every agent when it is empty. */
+function matches(
+  agent: Pick<AgentView, 'name' | 'description'>,
+  search: string,
+): boolean {
+  const query = search.trim().toLowerCase();
+  return (
+    !query ||
+    agent.name.toLowerCase().includes(query) ||
+    (agent.description ?? '').toLowerCase().includes(query)
   );
 }

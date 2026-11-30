@@ -20,7 +20,15 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
-import { CircleDollarSignIcon } from 'lucide-react';
+import { ChartColumnIcon, CircleDollarSignIcon } from 'lucide-react';
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '../../components/ui/empty.js';
 import { useState, type ReactElement } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
@@ -99,6 +107,7 @@ const ALL = '__all__';
 
 const COLUMNS = [
   'runs',
+  'failed',
   'duration',
   'input',
   'output',
@@ -456,6 +465,15 @@ function UsageTable({
   const cells = (row: UsageRow) => (
     <>
       <TableCell className='text-right tabular-nums'>{row.runs}</TableCell>
+      <TableCell
+        className={
+          (row.failedRuns ?? 0) > 0
+            ? 'text-right text-status-danger tabular-nums'
+            : 'text-right text-muted-foreground tabular-nums'
+        }
+      >
+        {row.failedRuns ?? '—'}
+      </TableCell>
       <TableCell className='text-right tabular-nums'>
         {formatDuration(row.durationMs, locale)}
       </TableCell>
@@ -739,14 +757,48 @@ function UsageView({
     const report = usage.data;
     content = (
       <div className='space-y-3'>
+        <UsageSummary report={report} params={params} />
         {report.rows.length > 0 ? (
           <TrendChart report={report} groupBy={report.groupBy} />
         ) : null}
-        <UsageTable
-          report={report}
-          groupBy={report.groupBy}
-          groupLabel={groupLabel(report.groupBy)}
-        />
+        {report.rows.length === 0 && (otherUse.data?.rows.length ?? 0) === 0 ? (
+          <Empty className='border' data-testid='usage-empty'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <ChartColumnIcon />
+              </EmptyMedia>
+              <EmptyTitle>{t('usage.emptyState.title')}</EmptyTitle>
+              <EmptyDescription>{t('usage.emptyState.hint')}</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent className='flex-row justify-center'>
+              <Button
+                variant='outline'
+                onClick={() => {
+                  const day = 24 * 3600 * 1000;
+                  const end = Date.parse(`${params.to}T00:00:00Z`);
+                  update({
+                    from: new Date(end - 89 * day).toISOString().slice(0, 10),
+                  });
+                }}
+              >
+                {t('usage.emptyState.wider')}
+              </Button>
+              <Button
+                variant='ghost'
+                nativeButton={false}
+                render={<Link to='../../chat' relative='path' />}
+              >
+                {t('usage.emptyState.chat')}
+              </Button>
+            </EmptyContent>
+          </Empty>
+        ) : (
+          <UsageTable
+            report={report}
+            groupBy={report.groupBy}
+            groupLabel={groupLabel(report.groupBy)}
+          />
+        )}
         {report.totals.pricedRuns < report.totals.runs ? (
           <p className='text-xs text-muted-foreground'>
             {t('usage.pricedNote', {
@@ -788,5 +840,115 @@ function UsageView({
       />
       {content}
     </>
+  );
+}
+
+/** The period just before `from`–`to`, of the same number of days. */
+function previousPeriod(
+  from: string,
+  to: string,
+): { readonly from: string; readonly to: string } {
+  const day = 86_400_000;
+  const start = Date.parse(`${from}T00:00:00Z`);
+  const end = Date.parse(`${to}T00:00:00Z`);
+  const length = Math.max(0, Math.round((end - start) / day));
+  const previousTo = start - day;
+  const previousFrom = previousTo - length * day;
+  const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+  return { from: iso(previousFrom), to: iso(previousTo) };
+}
+
+/** Four numbers for the period with their change from the period before: cost, tokens, runs and failed runs. */
+function UsageSummary({
+  report,
+  params,
+}: {
+  readonly report: UsageReport;
+  readonly params: Parameters<ReturnType<typeof useAgentsApi>['usage']>[0];
+}): ReactElement {
+  const { t } = useTranslation();
+  const { locale } = useLocale();
+  const api = useAgentsApi();
+  // The period before, totals only (no daily series): one more report read.
+  const previousParams = {
+    ...params,
+    ...previousPeriod(report.from, report.to),
+    series: false,
+  };
+  const before = useQuery({
+    queryKey: agentsKeys.usage(previousParams),
+    queryFn: () => api.usage(previousParams),
+  });
+  const currency = report.totals.cost
+    ? Object.keys(report.totals.cost)[0]
+    : undefined;
+  const amount = (totals: UsageReport['totals'] | undefined) =>
+    currency && totals?.cost ? (totals.cost[currency] ?? 0) : null;
+  const tokens = (totals: UsageReport['totals'] | undefined) =>
+    totals ? totals.inputTokens + totals.outputTokens : null;
+  const stats: {
+    key: string;
+    now: number | null;
+    then: number | null;
+    show: (value: number) => string;
+    worseWhenUp?: boolean;
+  }[] = [
+    {
+      key: 'cost',
+      now: amount(report.totals),
+      then: amount(before.data?.totals),
+      show: (value) =>
+        currency ? formatAmount(value, currency, locale) : String(value),
+    },
+    {
+      key: 'tokens',
+      now: tokens(report.totals),
+      then: tokens(before.data?.totals),
+      show: (value) => formatTokens(value, locale),
+    },
+    {
+      key: 'runs',
+      now: report.totals.runs,
+      then: before.data?.totals.runs ?? null,
+      show: (value) => value.toLocaleString(locale),
+    },
+    {
+      key: 'failed',
+      now: report.totals.failedRuns ?? null,
+      then: before.data?.totals.failedRuns ?? null,
+      show: (value) => value.toLocaleString(locale),
+      worseWhenUp: true,
+    },
+  ];
+  return (
+    <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+      {stats.map((stat) => {
+        const change =
+          stat.now !== null && stat.then !== null && stat.then > 0
+            ? Math.round(((stat.now - stat.then) / stat.then) * 100)
+            : null;
+        return (
+          <div
+            key={stat.key}
+            className='rounded-lg border bg-card p-3 sm:p-4'
+            data-testid={`usage-stat-${stat.key}`}
+          >
+            <div className='text-xs text-muted-foreground'>
+              {t(`usage.summary.${stat.key}`)}
+            </div>
+            <div className='mt-1 font-heading text-2xl font-semibold tabular-nums'>
+              {stat.now === null ? '—' : stat.show(stat.now)}
+            </div>
+            <div className='text-xs text-muted-foreground'>
+              {change === null
+                ? t('usage.summary.noPrevious')
+                : t('usage.summary.change', {
+                    change: `${change > 0 ? '+' : ''}${change}%`,
+                  })}
+            </div>
+          </div>
+        );
+      })}
+    </div>
   );
 }

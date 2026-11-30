@@ -13,8 +13,10 @@ it.each([1, 10, 50])(
       ['/agents', 5],
       ['/agents/available', 5],
       // Native chat also reads model services and the configured default once per catalog.
+      // The agents answering through a model service are read only when native chat is offered.
       ['/agents/chatAgents', 8],
-      ['/agents/runners', 4],
+      // And one count of the queued runs.
+      ['/agents/runners', 5],
       ['/agents/runners/:id', 5],
       // Empty history probes dated and never-started ranges, reads runner visibility, and counts all runs once.
       ['/agents/runners/:id/runs', 4],

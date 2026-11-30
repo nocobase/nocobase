@@ -1,3 +1,4 @@
+import { IconButton } from './icon-button.js';
 import { useContext, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
@@ -202,14 +203,13 @@ export function PanelHistoryHeader(): ReactElement {
       </h2>
       <NewConversationButton />
       {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
-        <Button
-          variant='ghost'
-          size='icon-sm'
-          aria-label={t('chat.close')}
+        <IconButton
+          label={t('chat.close')}
+
           onClick={panel.closeChat}
         >
           <XIcon />
-        </Button>
+        </IconButton>
       )}
     </header>
   );

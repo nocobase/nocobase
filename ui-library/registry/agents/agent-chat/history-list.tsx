@@ -101,6 +101,7 @@ export function HistoryList({
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const [archived, setArchived] = useState(false);
+  const [status, setStatus] = useState<'all' | 'waiting' | 'active'>('all');
   const [agentId, setAgentId] = useState(ALL);
   const [source, setSource] = useState(ALL);
   // A filter of the other mode's agent would hide every row.
@@ -122,7 +123,21 @@ export function HistoryList({
     ...(bySource && source !== ALL ? { source } : {}),
   };
   const pages = useConversationList(query);
-  const items = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  const all = pages.data?.pages.flatMap((page) => page.items) ?? [];
+  // Waiting on the person (an answer unread, a question, a failure) or still working.
+  const needsMe = (item: (typeof all)[number]) =>
+    Boolean(item.needsYou) || !item.read;
+  const counts = {
+    waiting: all.filter(needsMe).length,
+    active: all.filter((item) => chatIsRunning(item)).length,
+  };
+  const items = all.filter((item) =>
+    status === 'waiting'
+      ? needsMe(item)
+      : status === 'active'
+        ? chatIsRunning(item)
+        : true,
+  );
   const listed = mode
     ? agentsOfMode(agents.data ?? [], mode)
     : (agents.data ?? []);
@@ -141,7 +156,10 @@ export function HistoryList({
     ...sources.map((source) => ({ value: source.key, label: source.label })),
   ];
   const filtered =
-    Boolean(q) || agentId !== ALL || (bySource && source !== ALL);
+    Boolean(q) ||
+    agentId !== ALL ||
+    (bySource && source !== ALL) ||
+    status !== 'all';
 
   return (
     <div
@@ -165,6 +183,37 @@ export function HistoryList({
             onChange={(event) => setText(event.target.value)}
           />
         </div>
+        {archived ? null : (
+          <div
+            className='flex flex-wrap gap-1'
+            role='group'
+            aria-label={t('chat.list.filters')}
+            data-testid='chat-history-status'
+          >
+            {(['all', 'waiting', 'active'] as const).map((value) => {
+              const label =
+                value === 'all'
+                  ? t('chat.list.all')
+                  : t(`chat.list.${value}`, { count: counts[value] });
+              return (
+                <button
+                  key={value}
+                  type='button'
+                  aria-pressed={status === value}
+                  onClick={() => setStatus(value)}
+                  className={cn(
+                    'h-7 max-w-full truncate rounded-full border px-2.5 text-xs whitespace-nowrap',
+                    status === value
+                      ? 'border-transparent bg-accent font-medium text-accent-foreground'
+                      : 'text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {byAgent || bySource ? (
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             {byAgent ? (
@@ -414,6 +463,11 @@ export function DefaultConversationListItem({
               {agentText.name(item.agent) ?? t('chat.agentGone')}
             </span>
           </span>
+          {item.preview ? (
+            <span className='line-clamp-1 w-full text-left text-xs text-muted-foreground'>
+              {item.preview}
+            </span>
+          ) : null}
         </button>
       )}
       <DropdownMenu>

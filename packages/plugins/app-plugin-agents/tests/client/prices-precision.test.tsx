@@ -27,7 +27,7 @@ import type {
 const label = 'Team · tiny-chat';
 const inputName = `Input price of ${label}, per million tokens`;
 const outputName = `Output price of ${label}, per million tokens`;
-const saveName = `Save the price of ${label}`;
+const saveName = 'Save prices';
 
 function price(extra: Partial<ModelPrice> = {}): ModelPrice {
   return {

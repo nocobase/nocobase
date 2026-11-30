@@ -137,6 +137,7 @@ import {
 import type {
   Skill,
   SkillDetail,
+  SkillListItem,
   SkillUpload,
   SkillVersion,
   SkillVersionDetail,
@@ -583,6 +584,11 @@ export const RunnerPatchInput: z.ZodType<RunnerPatch> = z
       .nullable()
       .describe('The agent tools this runner accepts.'),
     acceptJobs: z.boolean().describe('Whether the runner accepts new work.'),
+    paused: z
+      .boolean()
+      .describe(
+        'Pause the runner: it takes no new runs or jobs, while the work it already holds runs to the end. False takes work again.',
+      ),
   })
   .partial();
 
@@ -596,11 +602,12 @@ export const RegistrationTokenInputSchema: z.ZodType<RegistrationTokenInput> =
       ),
     enabledTools: z
       .array(AgentToolSchema)
-      .min(1)
       .max(AGENT_TOOLS.length)
       .nullable()
       .optional()
-      .describe('The agent tools this runner accepts.'),
+      .describe(
+        'The agent tools this runner accepts. Omitted for Codex and Claude Code; an empty list connects the runner with no tool enabled, for the tools to be chosen afterwards from those it reports installed (`installedTools`).',
+      ),
     slots: z.number().int().min(1).max(64).nullable().optional().meta({
       description:
         'How many runs at once the runner takes from this application; omitted or null registers it with 3. The application keeps this setting and sends it to the runner in heartbeat answers.',
@@ -774,8 +781,38 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
+    modelService: z.string().nullable().optional().meta({
+      description:
+        'An agent answering through a model service (`source: online`): the service it calls; null for the default chat model.',
+    }),
+    capabilities: z
+      .object({
+        webSearch: z.boolean(),
+        attachments: z.boolean(),
+        appData: z.boolean(),
+      })
+      .optional()
+      .meta({
+        description:
+          'An agent answering through a model service: whether it may search the web, read attached files, and read and change application data.',
+      }),
+    skillIds: z.array(z.string()).optional().meta({
+      description: 'An agent answering through a model service: its skills.',
+    }),
+    builtIn: z.boolean().optional().meta({
+      description:
+        'The built-in agent answering through a model service: it may be renamed and given another model, never deleted.',
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
+
+export const AgentIncludeQuery: z.ZodType<{ include?: 'online' | undefined }> =
+  z.object({
+    include: z.enum(['online']).optional().meta({
+      description:
+        '`online` also lists the agents answering through a model service (`source: online`), the built-in one first. Without it the list is the runner and application agents only, as before.',
+    }),
+  });
 
 export const AgentNameSchema: z.ZodType<AgentName> = z
   .object({
@@ -1137,6 +1174,26 @@ const skillFile = z.object({
 
 export const SkillSchema: z.ZodType<Skill> = skillObject;
 
+export const SkillListItemSchema: z.ZodType<SkillListItem> = skillObject
+  .extend({
+    usage: z
+      .object({
+        global: z.boolean().meta({
+          description: 'It is a team default: every run gets it.',
+        }),
+        targets: z.number().int().nonnegative().meta({
+          description:
+            'How many other targets (application scopes, working directories) it is attached to.',
+        }),
+      })
+      .optional()
+      .meta({
+        description:
+          'Where it is used, summarized from its attachments; the detail read lists them.',
+      }),
+  })
+  .meta({ ref: 'AgentsSkillListItem' });
+
 const skillDetailObject = skillObject.extend({
   content: z.string().meta({
     description: 'SKILL.md as written: its front matter and body.',
@@ -1474,6 +1531,10 @@ const usageRow = z.object({
   key: z.string(),
   name: z.string().nullable(),
   runs: z.number().int(),
+  failedRuns: z.number().int().nonnegative().optional().meta({
+    description:
+      'Of `runs`, those that failed. By model, tool or day a run counts in each group it used.',
+  }),
   durationMs: z.number(),
   inputTokens: z.number(),
   outputTokens: z.number(),
@@ -1636,8 +1697,20 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     apiKeySet: z.boolean().meta({
       description: 'Whether a key is stored; the key itself is never answered.',
     }),
+    apiKeyLast4: z.string().optional().meta({
+      description:
+        'The stored key’s last four characters, to tell keys apart; absent without a key or for a key shorter than 12 characters.',
+    }),
     enabled: z.boolean(),
     models: z.array(modelOption),
+    lastCheckedAt: z.iso.datetime().nullable().optional().meta({
+      description:
+        'When the saved service was last tested (`checkConnection` or `discoverModels` naming it without changes) or last refused a run; null when never since this was kept.',
+    }),
+    lastCheckError: z.string().nullable().optional().meta({
+      description:
+        'The provider’s redacted words, in one line, when that check failed; null when it answered or was never checked.',
+    }),
   })
   .meta({ ref: 'AgentsModelService' });
 
@@ -1778,6 +1851,10 @@ const availability = z.object({
 });
 
 const conversationSummaryObject = z.object({
+  preview: z.string().max(140).optional().meta({
+    description:
+      "The last message's text, redacted, in one line of at most 140 characters. Only on the conversation list, which lists the caller's own conversations; absent when it has no message yet.",
+  }),
   links: z.array(ConversationLinkSchema).optional(),
   projectId: z.string().nullable().optional(),
   execution: z
@@ -1892,6 +1969,10 @@ const notice = z.discriminatedUnion('code', [
     code: z.literal('runFailed'),
     runId: z.string(),
     reason: FailureReasonSchema.nullable(),
+    detail: z.string().max(300).optional().meta({
+      description:
+        'What went wrong in the failure’s own words: one redacted line of at most 300 characters; absent when unknown (and on notices written before it was kept).',
+    }),
   }),
   z.object({ code: z.literal('runCancelled'), runId: z.string() }),
   z.object({
@@ -2015,6 +2096,14 @@ export const SendMessageResultSchema: z.ZodType<SendMessageResult> = z
   .meta({ ref: 'AgentsSendMessageResult' });
 
 export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
+  kind: z.enum(['api', 'machine']).optional().meta({
+    description:
+      'How it answers: through a model service (`api`) or on a runner (`machine`).',
+  }),
+  modelService: z.string().nullable().optional().meta({
+    description:
+      'An agent answering through a model service: the service of its own model; null for the default chat model.',
+  }),
   efforts: z.array(z.string()).optional(),
   effort: z.string().nullable().optional(),
   runnerNames: z
@@ -2185,6 +2274,14 @@ const runnerObject = z.object({
       'Actual tool capacity and free slots from the latest heartbeat; updated runners report this application only.',
   }),
   acceptJobs: z.boolean(),
+  paused: z.boolean().optional().meta({
+    description:
+      'Its owner or a manager of runners paused it: it takes no new runs or jobs, while the work it holds runs to the end.',
+  }),
+  installedTools: z.array(AgentToolSchema).nullable().optional().meta({
+    description:
+      'The coding tools it last found installed, enabled or not (only whether each program exists); null when it does not report them.',
+  }),
   policy: RunnerPolicySchema.nullable(),
   variables: z.array(z.string()).nullable().optional().meta({
     description:
@@ -2325,6 +2422,19 @@ const runnerSummaryObject = runnerObject
 
 export const RunnerSummarySchema: z.ZodType<RunnerSummary> =
   runnerSummaryObject;
+export const RunnerListMetaSchema: z.ZodType<{
+  total: number;
+  queuedRuns?: number;
+}> = z
+  .object({
+    total: z.number().int().nonnegative(),
+    queuedRuns: z.number().int().nonnegative().optional().meta({
+      description:
+        "How many runs wait in the queue: every queued run for a reader of runners or of agents, otherwise the caller's own.",
+    }),
+  })
+  .meta({ ref: 'AgentsRunnerListMeta' });
+
 export const RunnerListItemSchema: z.ZodType<RunnerListItem> =
   runnerSummaryObject
     .pick(RUNNER_LIST_FIELDS)

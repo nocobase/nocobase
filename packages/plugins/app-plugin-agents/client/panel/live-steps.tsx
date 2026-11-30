@@ -7,7 +7,7 @@ import { liveStepsView, stepLineText, useLiveRunEvents } from '../chat.js';
 import type { ConversationRun } from '../../shared/conversations.js';
 import { useLocale } from '@nocobase/i18n/client';
 import { ChevronRightIcon } from 'lucide-react';
-import { useState, type ReactElement } from 'react';
+import { useEffect, useState, type ReactElement } from 'react';
 
 import { RunTranscriptRow } from './components/agent-run-history.js';
 import {
@@ -56,6 +56,62 @@ export function LiveSteps({
         <RunSteps runId={run.id} />
       )}
     </div>
+  );
+}
+
+/** How long since `since`, as "6 min 12 sec" in the reader's language, counting each second; undefined without it. */
+function useElapsed(since: string | undefined): string | undefined {
+  const { locale } = useLocale();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!since) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [since]);
+  const start = since ? Date.parse(since) : Number.NaN;
+  if (!Number.isFinite(start)) return undefined;
+  return elapsedText(Math.max(0, Math.floor((now - start) / 1000)), locale);
+}
+
+/** Seconds as hours, minutes and seconds in `locale`, leaving out leading zero units: "1 hr 2 min", "6 min 12 sec". */
+function elapsedText(total: number, locale: string): string {
+  const unit = (value: number, name: 'hour' | 'minute' | 'second') =>
+    new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: name,
+      unitDisplay: 'short',
+    }).format(value);
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+  if (hours > 0) return `${unit(hours, 'hour')} ${unit(minutes, 'minute')}`;
+  if (minutes > 0)
+    return `${unit(minutes, 'minute')} ${unit(seconds, 'second')}`;
+  return unit(seconds, 'second');
+}
+
+/**
+ * Above the composer while the agent works: how long the turn has run, counting each second from the message it
+ * answers. Nothing without that message's time.
+ */
+export function RunningTime({
+  since,
+}: {
+  readonly since: string | undefined;
+}): ReactElement | null {
+  const { t } = useChatTranslation();
+  const elapsed = useElapsed(since);
+  if (!elapsed) return null;
+  return (
+    <p
+      className='flex items-center gap-1.5 px-1 pb-1.5 text-xs text-muted-foreground'
+      data-testid='chat-run-elapsed'
+    >
+      <Pulse />
+      <span className='tabular-nums'>
+        {t('chat.steps.elapsed', { time: elapsed })}
+      </span>
+    </p>
   );
 }
 

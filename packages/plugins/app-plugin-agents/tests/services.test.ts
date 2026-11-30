@@ -112,6 +112,9 @@ describe('model services', () => {
           dimensions: null,
         },
       ],
+      // Optional additions: a new service was never checked.
+      lastCheckedAt: null,
+      lastCheckError: null,
     });
     // Several services of one provider, the second named apart.
     expect((await services.create(local())).name).toBe('local-2');
@@ -138,6 +141,13 @@ describe('model services', () => {
     h = await createHarness();
     const services = h.services.models.services;
     await services.create(local());
+    // A short key shows nothing of itself; a long one its last four characters.
+    expect((await services.list())[0]).not.toHaveProperty('apiKeyLast4');
+    expect(
+      (await services.update('local', { apiKey: 'sk-proj-0123456789abcd' }))
+        .apiKeyLast4,
+    ).toBe('abcd');
+    expect((await services.list())[0]?.apiKeyLast4).toBe('abcd');
     expect((await services.update('local', { apiKey: null })).apiKeySet).toBe(
       false,
     );
@@ -233,6 +243,76 @@ describe('model services', () => {
         model: 'mock-model',
       }),
     ).toEqual({ ok: false, message: 'Incorrect API key.' });
+  });
+
+  it('keeps the last check of a saved service, not of a connection being edited', async () => {
+    h = await createHarness();
+    const services = h.services.models.services;
+    await services.create(local());
+    // Never checked: an old record reads as before.
+    expect((await services.list())[0]).toMatchObject({
+      lastCheckedAt: null,
+      lastCheckError: null,
+    });
+    mock.answer({ status: 401, error: { message: 'Incorrect API key.' } });
+    await services.check({ service: 'local', model: 'mock-model' });
+    const failed = (await services.list())[0]!;
+    expect(failed.lastCheckError).toBe('Incorrect API key.');
+    expect(failed.lastCheckedAt).toEqual(expect.any(String));
+    // Testing an edited key says nothing about the saved one.
+    mock.answer({ text: ['ok'] });
+    await services.check({
+      service: 'local',
+      apiKey: 'other-key',
+      model: 'mock-model',
+    });
+    expect((await services.list())[0]?.lastCheckError).toBe(
+      'Incorrect API key.',
+    );
+    // Fetching the saved service's models clears it.
+    expect(await services.models({ service: 'local' })).toMatchObject({
+      ok: true,
+    });
+    expect((await services.list())[0]?.lastCheckError).toBeNull();
+    // A run the provider refused is kept the same way, and shown by the list route.
+    await services.recordCheck('local', 'Rate limit reached.\nTry later.');
+    const listed = await h.request('GET', '/agents/services', ADMIN);
+    expect(listed.body.data[0]).toMatchObject({
+      lastCheckError: 'Rate limit reached. Try later.',
+    });
+  });
+
+  it('reads and sets the default chat model over HTTP, managers only setting it', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      ...local(),
+      models: [{ value: 'mock-model' }, { value: 'mock-mini' }],
+    });
+    const read = await h.request('GET', '/agents/modelDefaults', ADMIN);
+    expect(read.body.data.effectiveChat).toMatchObject({
+      modelService: 'local',
+      model: 'mock-model',
+    });
+    const reader = await h.request('PUT', '/agents/modelDefaults/chat', {
+      user: 'reader',
+      can: ['agents.services/read'],
+      body: { modelService: 'local', model: 'mock-mini' },
+    });
+    expect(reader.status).toBe(403);
+    const set = await h.request('PUT', '/agents/modelDefaults/chat', {
+      ...ADMIN,
+      body: { modelService: 'local', model: 'mock-mini' },
+    });
+    expect(set.status).toBe(200);
+    expect(set.body.data.chat).toEqual({
+      modelService: 'local',
+      model: 'mock-mini',
+    });
+    const unknown = await h.request('PUT', '/agents/modelDefaults/chat', {
+      ...ADMIN,
+      body: { modelService: 'local', model: 'missing' },
+    });
+    expect(unknown.status).toBe(400);
   });
 
   it('says a model looks like another kind when it answers as that kind instead', async () => {

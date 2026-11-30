@@ -29,8 +29,9 @@ import { agentsKeys } from '../../api/keys.js';
 import { AgentPromptCallout } from '../../components/agent-prompt-callout.js';
 import { CommandLine } from '../../components/command-line.js';
 import { RouteDialog } from '../../components/route-dialog.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
-import { Checkbox } from '../../components/ui/checkbox.js';
+import { Switch } from '../../components/ui/switch.js';
 import {
   Collapsible,
   CollapsibleContent,
@@ -96,8 +97,8 @@ function AddRunnerSteps(): ReactElement {
   const { close } = useRouteOverlay();
   const canShare = useSetting('agents.runners', 'manage');
   const [trust, setTrust] = useState<RunnerTrust>('ownerOnly');
-  const [tools, setTools] = useState<readonly AgentTool[]>(DEFAULT_AGENT_TOOLS);
-  const [toolsMissing, setToolsMissing] = useState(false);
+  // Tools are chosen once the runtime connected and said which it has; the limits per tool may name any.
+  const tools: readonly AgentTool[] = AGENT_TOOLS;
   const [slots, setSlots] = useState('3');
   const [slotsInvalid, setSlotsInvalid] = useState(false);
   const [toolSlots, setToolSlots] = useState<ToolSlotsDraft>({});
@@ -112,7 +113,8 @@ function AddRunnerSteps(): ReactElement {
       const before = await api.runners();
       const token = await api.createRegistrationToken({
         trust: canShare ? trust : 'ownerOnly',
-        enabledTools: tools,
+        // Connect first, enable nothing yet: the last step enables what the runtime found (an empty list).
+        enabledTools: [],
         slots: Number(slots),
         ...(limits ? { toolSlots: limits } : {}),
       });
@@ -136,17 +138,20 @@ function AddRunnerSteps(): ReactElement {
     const count = Number(slots);
     const badSlots = !(Number.isInteger(count) && count >= 1 && count <= 64);
     const badToolSlots = readToolSlots(toolSlots, tools) === undefined;
-    setToolsMissing(tools.length === 0);
     setSlotsInvalid(badSlots);
     setToolSlotsInvalid(badToolSlots);
     // An invalid limit is in the advanced options: open them so it shows.
     if (badToolSlots) setAdvanced(true);
-    if (tools.length === 0 || badSlots || badToolSlots) return;
+    if (badSlots || badToolSlots) return;
     create.mutate();
   }
 
   return (
     <form onSubmit={submit} className='space-y-4'>
+      <ConnectSteps current={1} />
+      <Alert>
+        <AlertDescription>{t('connect.riskHint')}</AlertDescription>
+      </Alert>
       {canShare ? (
         <FieldSet>
           <FieldLegend variant='label'>{t('runtimes.trust.label')}</FieldLegend>
@@ -180,37 +185,6 @@ function AddRunnerSteps(): ReactElement {
       <p className='text-sm text-muted-foreground'>
         {t('runtimes.trust.isolationHint')}
       </p>
-      <FieldSet data-invalid={toolsMissing ? true : undefined}>
-        <FieldLegend variant='label'>{t('connect.tools')}</FieldLegend>
-        <FieldDescription>{t('connect.toolsHint')}</FieldDescription>
-        <div className='grid gap-2 sm:grid-cols-2'>
-          {AGENT_TOOLS.map((tool) => (
-            <Field key={tool} orientation='horizontal'>
-              <Checkbox
-                id={`ag-add-tool-${tool}`}
-                checked={tools.includes(tool)}
-                onCheckedChange={(checked) => {
-                  setToolsMissing(false);
-                  setTools(
-                    AGENT_TOOLS.filter((candidate) =>
-                      candidate === tool ? checked : tools.includes(candidate),
-                    ),
-                  );
-                }}
-              />
-              <FieldLabel
-                htmlFor={`ag-add-tool-${tool}`}
-                className='font-normal'
-              >
-                {t(`tools.${tool}`)}
-              </FieldLabel>
-            </Field>
-          ))}
-        </div>
-        {toolsMissing ? (
-          <FieldError>{t('connect.toolsRequired')}</FieldError>
-        ) : null}
-      </FieldSet>
       <Field data-invalid={slotsInvalid ? true : undefined}>
         <FieldLabel htmlFor='ag-add-slots'>{t('connect.slots')}</FieldLabel>
         <Input
@@ -295,6 +269,7 @@ function InstallStep({
 
   return (
     <div className='space-y-4'>
+      <ConnectSteps current={connected ? 3 : 2} />
       <Tabs
         value={system}
         onValueChange={(value) => {
@@ -367,11 +342,6 @@ function InstallStep({
           trust: t(`runtimes.trust.${token.trust}`),
           time: format.dateTime(token.expiresAt),
         })}{' '}
-        {t('connect.tokenTools', {
-          tools: (token.enabledTools ?? AGENT_TOOLS)
-            .map((tool) => t(`tools.${tool}`))
-            .join(', '),
-        })}
         {token.slots
           ? ` ${t('connect.tokenSlots', { slots: token.slots })}`
           : null}
@@ -394,13 +364,16 @@ function InstallStep({
       >
         {connected ? (
           <>
-            <CheckCircle2Icon className='mt-0.5 size-4 shrink-0 text-[oklch(0.5_0.12_155)]' />
+            <CheckCircle2Icon className='mt-0.5 size-4 shrink-0 text-(--status-success)' />
             <div className='min-w-0 space-y-1.5'>
               <p className='text-sm font-medium'>
                 {t('connect.connected', { name: connected.name })}
               </p>
-              <RunnerToolsCell runner={connected} />
-              {noCodingToolsFound(connected) ? (
+              {(connected.enabledTools?.length ?? 0) > 0 ? (
+                <RunnerToolsCell runner={connected} />
+              ) : null}
+              {noCodingToolsFound(connected) &&
+              (connected.enabledTools?.length ?? 0) > 0 ? (
                 <p className='text-sm text-muted-foreground'>
                   {t('runtimes.pathHint')}
                 </p>
@@ -416,11 +389,13 @@ function InstallStep({
           </>
         )}
       </div>
-      <div className='flex justify-end'>
-        <Button onClick={onClose}>
-          {connected ? t('connect.done') : t('actions.close')}
-        </Button>
-      </div>
+      {connected ? (
+        <ConfirmTools runner={connected} onDone={onClose} />
+      ) : (
+        <div className='flex justify-end'>
+          <Button onClick={onClose}>{t('actions.close')}</Button>
+        </div>
+      )}
     </div>
   );
 }
@@ -431,4 +406,127 @@ function connectedRunner(
   known: ReadonlySet<string>,
 ): RunnerListItem | undefined {
   return runners?.find((runner) => !known.has(runner.id));
+}
+
+/**
+ * The last step: which coding tools the new runtime runs. A runtime that reports what is installed has those ticked
+ * (a newer runner); one that does not (an older runner) offers every tool, Codex and Claude Code ticked. Nothing is
+ * enabled until Done; closing the dialog instead leaves it marked "Tools to confirm" on the list.
+ */
+function ConfirmTools({
+  runner,
+  onDone,
+}: {
+  readonly runner: RunnerListItem;
+  readonly onDone: () => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const notify = useNotify();
+  const installed = runner.installedTools ?? null;
+  const offered: readonly AgentTool[] =
+    installed && installed.length > 0 ? installed : AGENT_TOOLS;
+  const [chosen, setChosen] = useState<readonly AgentTool[]>(() =>
+    installed && installed.length > 0
+      ? installed
+      : DEFAULT_AGENT_TOOLS.filter((tool) => offered.includes(tool)),
+  );
+  const save = useMutation({
+    mutationFn: () =>
+      api.updateRunner(runner.id, {
+        enabledTools: AGENT_TOOLS.filter((tool) => chosen.includes(tool)),
+      }),
+    onSuccess: () => onDone(),
+    onError: (error) => notify.error(error),
+  });
+  return (
+    <div className='space-y-3'>
+      <FieldSet>
+        <FieldLegend variant='label'>{t('connect.tools')}</FieldLegend>
+        <FieldDescription>
+          {installed && installed.length > 0
+            ? t('connect.toolsDetected')
+            : t('connect.toolsManual')}
+        </FieldDescription>
+        <div className='grid gap-2 sm:grid-cols-2'>
+          {offered.map((tool) => (
+            <Field key={tool} orientation='horizontal'>
+              <Switch
+                id={`ag-confirm-tool-${tool}`}
+                checked={chosen.includes(tool)}
+                onCheckedChange={(checked) =>
+                  setChosen(
+                    offered.filter((candidate) =>
+                      candidate === tool ? checked : chosen.includes(candidate),
+                    ),
+                  )
+                }
+              />
+              <FieldLabel
+                htmlFor={`ag-confirm-tool-${tool}`}
+                className='font-normal'
+              >
+                {t(`tools.${tool}`)}
+              </FieldLabel>
+            </Field>
+          ))}
+        </div>
+      </FieldSet>
+      <div className='flex justify-end gap-2'>
+        <Button variant='outline' onClick={onDone}>
+          {t('connect.later')}
+        </Button>
+        <Button
+          disabled={chosen.length === 0 || save.isPending}
+          onClick={() => save.mutate()}
+        >
+          {save.isPending ? <Spinner data-icon='inline-start' /> : null}
+          {t('connect.done')}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/** Where "Add runtime" is: its purpose, installing it, then confirming the tools it found. */
+function ConnectSteps({
+  current,
+}: {
+  readonly current: 1 | 2 | 3;
+}): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <ol
+      className='flex flex-wrap items-center gap-2 text-xs'
+      aria-label={t('connect.steps.label')}
+    >
+      {([1, 2, 3] as const).map((step) => (
+        <li
+          key={step}
+          aria-current={step === current ? 'step' : undefined}
+          className={
+            step === current
+              ? 'flex items-center gap-1.5 font-medium text-foreground'
+              : 'flex items-center gap-1.5 text-muted-foreground'
+          }
+        >
+          <span
+            className={
+              step <= current
+                ? 'flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground'
+                : 'flex size-5 items-center justify-center rounded-full border'
+            }
+          >
+            {step}
+          </span>
+          {t(`connect.steps.s${step}`)}
+          {step < 3 ? (
+            <span aria-hidden='true' className='px-1'>
+              ›
+            </span>
+          ) : null}
+        </li>
+      ))}
+    </ol>
+  );
 }

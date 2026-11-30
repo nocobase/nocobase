@@ -92,13 +92,8 @@ export function AgentNotice({
         <AlertTitle>{t('chat.historicalReadOnly')}</AlertTitle>
       </Alert>
     );
-  if (conversation.execution.outcome === 'failed')
-    return (
-      <Alert>
-        <UnplugIcon />
-        <AlertTitle>{t('chat.executionFailed')}</AlertTitle>
-      </Alert>
-    );
+  // A failed answer shows its own card in the transcript (`FailureCard`), with the reason; nothing repeats it here.
+  if (conversation.execution.outcome === 'failed') return null;
   if (conversation.execution.requiresEffectReview)
     return (
       <Alert>

@@ -6,7 +6,11 @@ import {
 import { runnerUIPage } from '../../online/agent/runner/projection.js';
 import { NativeMessages } from '../../online/agent/messages/projection.js';
 import { OnlineAgentConfigurator } from '../../online/agent/configuration.js';
-import { outputBlock, TERMINAL_RUN_STATUSES } from '@nocobase/agent-protocol';
+import {
+  outputBlock,
+  redactPatterns,
+  TERMINAL_RUN_STATUSES,
+} from '@nocobase/agent-protocol';
 import {
   historicalPageContext,
   hasContent,
@@ -53,6 +57,7 @@ import {
   CONVERSATION_PAGE_MAX,
   CONVERSATION_SOURCE_PATTERN,
   CONVERSATION_SUBJECT,
+  CONVERSATION_PREVIEW_MAX,
   CONVERSATION_TITLE_AGENT_MAX,
   CONVERSATION_TITLE_AUTO_CHARS,
   CONVERSATION_TITLE_MAX,
@@ -79,6 +84,9 @@ import {
 } from '../../../shared/conversations.js';
 import { runnerTakesAgent, type Runner } from '../../../shared/runners.js';
 import { CONSULT_MAX_DEPTH, type Run } from '../../../shared/runs.js';
+import { failureLine } from '../runs/failure-message.js';
+import { onlineAgentNames } from '../../online/online-agents.js';
+import { ONLINE_AGENT_ID } from '../../../shared/online-agents.js';
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
 import { sampleValue } from '../../../shared/briefs.js';
 import type { Clock } from '../../kernel/clock.js';
@@ -500,11 +508,72 @@ export function createConversationService(
       : null;
   }
 
+  /**
+   * The last person's or agent's message of each conversation, redacted, in one line: two queries for a page (the
+   * latest sequence of each, then those messages).
+   */
+  async function latestPreviews(
+    conn: DatabaseConnection,
+    records: readonly ConversationRecord[],
+  ): Promise<Map<string, string>> {
+    if (records.length === 0) return new Map();
+    const latest = await conn.query
+      .selectFrom('agConversationMessages')
+      .select('conversationId')
+      .select(({ fn }) => [fn.max('seq').as('seq')])
+      .where(
+        'conversationId',
+        'in',
+        records.map((record) => record.id),
+      )
+      .where('role', 'in', ['user', 'assistant'])
+      // A failed or tool-only answer has no text: the preview is the last message that says something.
+      .where('searchText', '!=', '')
+      .groupBy('conversationId')
+      .execute<{ conversationId: string; seq: number | string }>();
+    if (latest.length === 0) return new Map();
+    const rows = await messagesRepo(conn).findMany({
+      filter: (f) =>
+        f.or(
+          latest.map((item) =>
+            f.and([
+              f.string('conversationId').eq(item.conversationId),
+              f.number('seq').eq(Number(item.seq)),
+            ]),
+          ),
+        ),
+      select: (s) => s.fields('conversationId', 'searchText'),
+    });
+    const previews = new Map<string, string>();
+    for (const row of rows) {
+      const line = redactPatterns(row.searchText ?? '')
+        .replace(/\s+/gu, ' ')
+        .trim();
+      if (line)
+        previews.set(
+          row.conversationId,
+          line.length > CONVERSATION_PREVIEW_MAX
+            ? `${line.slice(0, CONVERSATION_PREVIEW_MAX - 1)}…`
+            : line,
+        );
+    }
+    return previews;
+  }
+
   async function summaries(
     conn: DatabaseConnection,
     records: readonly ConversationRecord[],
   ): Promise<ConversationSummary[]> {
     const linked = await links.summaries(conn, records);
+    // Online conversations show the name of the agent they started with: the built-in one unless another is kept.
+    const onlineNames = records.some(
+      (record) => jsonObject(record.metadata).onlineAgent,
+    )
+      ? await onlineAgentNames(conn, [
+          ONLINE_AGENT_ID,
+          ...records.flatMap((record) => apiAgentOf(record) ?? []),
+        ])
+      : new Map<string, string>();
     const agents = new Map<string, Agent | null>();
     for (const record of records)
       for (const id of [
@@ -553,7 +622,9 @@ export function createConversationService(
         agent: jsonObject(record.metadata).onlineAgent
           ? {
               id: 'online',
-              name: 'Online agent',
+              name:
+                onlineNames.get(apiAgentOf(record) ?? ONLINE_AGENT_ID) ??
+                'Online agent',
               nameText: null,
               avatar: null,
               archived: false,
@@ -778,7 +849,12 @@ export function createConversationService(
       agent: jsonObject(record.metadata).onlineAgent
         ? {
             id: 'online',
-            name: 'Online agent',
+            name:
+              (
+                await onlineAgentNames(conn, [
+                  apiAgentOf(record) ?? ONLINE_AGENT_ID,
+                ])
+              ).get(apiAgentOf(record) ?? ONLINE_AGENT_ID) ?? 'Online agent',
             nameText: null,
             avatar: null,
             archived: false,
@@ -1644,7 +1720,14 @@ export function createConversationService(
           await notice(
             unit,
             record,
-            { code: 'runFailed', runId: run.id, reason: run.failureReason },
+            {
+              code: 'runFailed',
+              runId: run.id,
+              reason: run.failureReason,
+              ...(failureLine(run.failureDetail)
+                ? { detail: failureLine(run.failureDetail)! }
+                : {}),
+            },
             run.id,
           );
         // The run's response now closes with its turn's footer, one revision on: a page showing it rereads it.
@@ -2238,8 +2321,16 @@ export function createConversationService(
         : rows;
       const page = after.slice(0, limit);
       const last = page[page.length - 1];
+      const [items, previews] = await Promise.all([
+        summaries(conn, page),
+        latestPreviews(conn, page),
+      ]);
       return {
-        items: await summaries(conn, page),
+        items: items.map((item) =>
+          previews.has(item.id)
+            ? { ...item, preview: previews.get(item.id)! }
+            : item,
+        ),
         nextCursor:
           after.length > limit && last
             ? encodeCursor(last.lastMessageAt, last.id)
@@ -3254,4 +3345,10 @@ export function createConversationService(
     },
   };
   return service;
+}
+
+/** The agent answering through a model service a conversation started with, when it is not the built-in one. */
+function apiAgentOf(record: ConversationRecord): string | null {
+  const id = jsonObject(record.metadata).apiAgentId;
+  return typeof id === 'string' && id ? id : null;
 }

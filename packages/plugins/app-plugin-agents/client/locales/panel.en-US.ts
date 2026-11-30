@@ -1,6 +1,27 @@
 export interface AgentChatLocale {
   readonly openAgentSettings: string;
   readonly chat: {
+    readonly askCard: {
+      readonly title: string;
+      readonly approve: string;
+      readonly reject: string;
+      readonly approved: string;
+      readonly rejected: string;
+    };
+    readonly starters: {
+      readonly summarize: string;
+      readonly draft: string;
+      readonly find: string;
+      readonly recent: string;
+    };
+    readonly failure: {
+      readonly title: string;
+      readonly unknown: string;
+      readonly resend: string;
+      readonly checkServices: string;
+      readonly switchAgent: string;
+    };
+    readonly agentGroups: { readonly api: string; readonly machine: string };
     readonly sharing: {
       readonly related: string;
       readonly title: string;
@@ -197,6 +218,7 @@ export interface AgentChatLocale {
     readonly steps: {
       readonly title: string;
       readonly waiting: string;
+      readonly elapsed: string;
       readonly starting: string;
       readonly thinking: string;
       readonly reading: string;
@@ -401,6 +423,31 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      recent: 'Recent conversations',
+    },
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',
@@ -638,6 +685,7 @@ const agentChatEnUS: AgentChatLocale = {
     steps: {
       title: 'Steps',
       waiting: 'Waiting for a runtime to pick this up…',
+      elapsed: 'Running · {{time}}',
       starting: 'Starting…',
       thinking: 'Thinking…',
       reading: 'Looking at {{subject}}',

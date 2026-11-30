@@ -2,6 +2,30 @@ import type { AgentChatLocale } from './en-US.js';
 const agentChatZhCN: AgentChatLocale = {
   openAgentSettings: '前往 Agent 设置',
   chat: {
+    askCard: {
+      title: '需要你决定',
+      approve: '批准',
+      reject: '拒绝',
+      approved: '批准，继续吧。',
+      rejected: '拒绝，不要这样做。',
+    },
+    starters: {
+      summarize: '总结这个页面的内容',
+      draft: '就此起草一段简短的说明',
+      find: '找出我今天需要处理的记录',
+      recent: '最近的对话',
+    },
+    failure: {
+      title: 'Agent 没能完成回答',
+      unknown: '没有返回原因。可以重试，或请管理员检查模型服务。',
+      resend: '重新发送',
+      checkServices: '检查模型服务',
+      switchAgent: '换个 Agent 重新发送',
+    },
+    agentGroups: {
+      api: '模型 API',
+      machine: '机器上的 Agent',
+    },
     sharing: {
       related: '关联记录',
       title: '分享快照',
@@ -217,6 +241,7 @@ const agentChatZhCN: AgentChatLocale = {
     steps: {
       title: '步骤',
       waiting: '正在等运行环境接手…',
+      elapsed: '运行中 · {{time}}',
       starting: '正在开始…',
       thinking: '正在思考…',
       reading: '正在查 {{subject}}',

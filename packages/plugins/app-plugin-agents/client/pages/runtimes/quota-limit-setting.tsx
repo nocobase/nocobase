@@ -89,7 +89,7 @@ function QuotaLimitForm({ runner, tool, now }: QuotaLimitProps) {
         <span>%</span>
         {paused ? (
           <AgTag
-            tone='amber'
+            tone='warning'
             dot
             role='status'
             title={t('runtimes.quota.ceilingPaused')}

@@ -3,6 +3,12 @@
  * unwrapped from `{ data }`. Failures throw `ApiClientError` (`status`, `reason`, `domain`). Runners and registration
  * tokens go through the runners' API (`RunnersApi`, `/api/agents/runners`).
  */
+import type { DefaultModels } from '../../shared/models.js';
+import type {
+  OnlineAgentActivity,
+  OnlineAgentFields,
+  OnlineAgentInput,
+} from '../../shared/online-agents.js';
 import type { QuotaMarkTarget } from '../../shared/quota.js';
 import type { RunnerWorkspacePage } from '../../shared/runners.js';
 
@@ -50,7 +56,7 @@ import type {
 } from '../../shared/runners.js';
 import type { Run, RunDetail, RunEventPage } from '../../shared/runs.js';
 import type {
-  Skill,
+  SkillListItem,
   SkillDetail,
   SkillImport,
   SkillInput,
@@ -142,6 +148,15 @@ export class AgentsApi {
     return this.list('services');
   }
 
+  /** The default chat model as set, and the one used now. */
+  public modelDefaults(): Promise<DefaultModels> {
+    return this.get('modelDefaults');
+  }
+
+  public setDefaultChatModel(ref: ModelRef): Promise<DefaultModels> {
+    return this.send('modelDefaults/chat', 'PUT', ref);
+  }
+
   /** The providers a service can use: the built-in ones, then those other plugins registered. */
   public modelProviders(): Promise<ModelProviderOption[]> {
     return this.list('modelProviders');
@@ -197,6 +212,24 @@ export class AgentsApi {
 
   public agents(): Promise<AgentView[]> {
     return this.list('');
+  }
+
+  /** The agents answering through a model service, the built-in one first (`include=online`). */
+  public async onlineAgents(): Promise<(AgentView & OnlineAgentFields)[]> {
+    const all = await this.list<AgentView & OnlineAgentFields>('', {
+      include: 'online',
+    });
+    return all.filter((agent) => agent.source === 'online');
+  }
+
+  public createOnlineAgent(
+    input: OnlineAgentInput,
+  ): Promise<AgentView & OnlineAgentFields> {
+    return this.send('', 'POST', input);
+  }
+
+  public deleteOnlineAgent(agentId: string): Promise<void> {
+    return this.send(id(agentId), 'DELETE');
   }
 
   /** One row per tool a runner has selected, with its model count and aggregated availability. */
@@ -266,6 +299,14 @@ export class AgentsApi {
     );
   }
 
+  /** What an agent answering through a model service did over a period (the last 30 days by default). */
+  public agentActivity(
+    agentId: string,
+    query: { readonly from?: string; readonly to?: string } = {},
+  ): Promise<OnlineAgentActivity> {
+    return this.get(`${id(agentId)}/activity`, { ...query });
+  }
+
   /** What a run of the agent would be sent now in `scenario` (a subject kind), on a made-up subject; the first by default. */
   public briefPreview(
     agentId: string,
@@ -278,6 +319,10 @@ export class AgentsApi {
   }
 
   // Runners
+
+  public runnersOverview(): ReturnType<RunnersApi['runnersOverview']> {
+    return this.runnersApi.runnersOverview();
+  }
 
   public runners(): Promise<RunnerListItem[]> {
     return this.runnersApi.runners();
@@ -420,7 +465,7 @@ export class AgentsApi {
 
   // Skills
 
-  public skills(): Promise<Skill[]> {
+  public skills(): Promise<SkillListItem[]> {
     return this.list('skills');
   }
 

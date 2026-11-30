@@ -61,7 +61,18 @@ import {
   type SkillView,
 } from '../../shared/skills.js';
 import { CONVERSATION_SUBJECT } from '../../shared/conversations.js';
-import type { ChatAudience } from '../../shared/agents.js';
+import type { AgentView, ChatAudience } from '../../shared/agents.js';
+import type {
+  OnlineAgent,
+  OnlineAgentFields,
+} from '../../shared/online-agents.js';
+import {
+  ACTIVITY_RECENT,
+  ACTIVITY_SCAN_LIMIT,
+  onlineAgentActivity,
+  type OnlineAgentActivity,
+} from '../online/agent-activity.js';
+import { OnlineAgentInputSchema } from '../online/online-agents.js';
 import type { Run } from '../../shared/runs.js';
 import type { VariableScope } from '../../shared/variables.js';
 import type { AgentsVocabulary } from '../../shared/vocabulary.js';
@@ -73,7 +84,7 @@ import {
   availableModelGroups,
   availableModelRows,
 } from '../core/agents/index.js';
-import { ModelPricesSchema } from '../core/reports/index.js';
+import { listPrices, ModelPricesSchema } from '../core/reports/index.js';
 import {
   runMachineViewerFor,
   runForViewer,
@@ -107,6 +118,7 @@ import {
   AgentNameSchema,
   AgentSchema,
   AgentViewSchema,
+  AgentIncludeQuery,
   AvailableModelSchema,
   AvailableModelGroupSchema,
   AvailableModelsQuerySchema,
@@ -126,7 +138,7 @@ import {
   SkillDetailSchema,
   SkillFileQuery,
   SkillUploadSchema,
-  SkillSchema,
+  SkillListItemSchema,
   SkillVersionDetailSchema,
   SkillVersionSchema,
   SkillViewSchema,
@@ -153,6 +165,42 @@ import {
   WorkspaceParams,
 } from './schemas.js';
 import type { OnlineAgentContext } from '../online/agent/types.js';
+
+/** `GET /api/agents/:agentId/activity`: what an agent answering through a model service did over a period. */
+const OnlineAgentActivitySchema: z.ZodType<OnlineAgentActivity> = z.object({
+  from: z.string().describe('The first day of the period, `YYYY-MM-DD`.'),
+  to: z.string().describe('The last day of the period, `YYYY-MM-DD`.'),
+  conversations: z
+    .number()
+    .int()
+    .describe('Conversations with the agent active in the period.'),
+  members: z.number().int().describe('The people who had those conversations.'),
+  capped: z
+    .boolean()
+    .describe(
+      'More conversations fell in the period than are read: the counts are of the latest ones.',
+    ),
+  inputTokens: z.number().int(),
+  outputTokens: z.number().int(),
+  cost: z
+    .record(z.string(), z.number())
+    .nullable()
+    .describe(
+      'The cost per currency at the current prices; null when no turn had a price.',
+    ),
+  recent: z
+    .array(
+      z.object({
+        id: z.string(),
+        title: z.string().nullable(),
+        userId: z.string(),
+        userName: z.string().nullable(),
+        lastMessageAt: z.string(),
+      }),
+    )
+    .optional()
+    .describe('The latest conversations, title only; for who manages agents.'),
+});
 
 /** A multipart body of one file, as `file`. */
 const skillUploadBody: OpenAPIV3_1.RequestBodyObject = {
@@ -923,11 +971,22 @@ export function createAdminRoutes(
         command: 'skill list',
         columns: ['id', 'name', 'version', 'updatedAt'],
       }),
-      description: 'The skill library. Needs `agents.skills` read.',
-      responses: { 200: listResponse(SkillSchema), ...apiErrorResponses },
+      description:
+        'The skill library, each skill with where it is used (`usage`). Needs `agents.skills` read.',
+      responses: {
+        200: listResponse(SkillListItemSchema),
+        ...apiErrorResponses,
+      },
     }),
     async (context) => {
-      const data = await services.skills.list();
+      const [skills, usage] = await Promise.all([
+        services.skills.list(),
+        services.skills.usageSummaries(),
+      ]);
+      const data = skills.map((skill) => ({
+        ...skill,
+        usage: usage.get(skill.id) ?? { global: false, targets: 0 },
+      }));
       return context.json({ data, meta: { total: data.length } });
     },
   );
@@ -2045,18 +2104,86 @@ export function createAdminRoutes(
         examples: ['agent list-all', 'agent list-all --json'],
       }),
       description:
-        'Every agent discovered from runners: one for each coding tool and model they report, with whether it is enabled, what it is good at, where it can run now (team and personal runners, the caller’s own among them), why it cannot take the caller’s work, and whether the caller may change it. Anyone signed in may read them; only a manager of agents (`agents.agents` manage) changes them.',
+        'Every agent discovered from runners: one for each coding tool and model they report, with whether it is enabled, what it is good at, where it can run now (team and personal runners, the caller’s own among them), why it cannot take the caller’s work, and whether the caller may change it. With `include=online`, the agents answering through a model service come first (`source: online`). Anyone signed in may read them; only a manager of agents (`agents.agents` manage) changes them.',
       responses: {
         200: listResponse(AgentViewSchema),
         ...apiErrorResponses,
       },
     }),
+    apiValidator('query', AgentIncludeQuery),
     async (context) => {
       const who = caller(context);
+      const canEdit = await who.can('agents.agents', 'manage');
       const data = await services.views(services.tx.read(), who.userId, {
-        canEdit: await who.can('agents.agents', 'manage'),
+        canEdit,
       });
-      return context.json({ data, meta: { total: data.length } });
+      if (context.req.valid('query').include !== 'online')
+        return context.json({ data, meta: { total: data.length } });
+      const online = (await services.onlineAgents.list()).map((agent) =>
+        onlineView(agent, canEdit),
+      );
+      const all = [...online, ...data];
+      return context.json({ data: all, meta: { total: all.length } });
+    },
+  );
+  router.post(
+    '/',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Create an agent answering through a model service',
+      operationId: 'agentsCreateOnlineAgent',
+      ...cliRoute({
+        command: 'agent create',
+        flags: { instructions: { contentFile: true } },
+        examples: [
+          'agent create --name Writer --model-service openai --model gpt-5.5',
+        ],
+      }),
+      description:
+        'Adds an agent that answers through a model service (`source: online`): its name, instructions, model (none for the default chat model), capabilities, skills and who may chat with it. Agents discovered from runners are added from the available models instead. Needs `agents.agents` manage.',
+      responses: {
+        201: dataResponse(AgentViewSchema, 'Created.'),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', OnlineAgentInputSchema),
+    async (context) => {
+      const created = await services.onlineAgents.create(
+        caller(context).userId,
+        context.req.valid('json'),
+      );
+      return context.json({ data: onlineView(created, true) }, 201);
+    },
+  );
+  router.delete(
+    '/:agentId',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Delete an agent answering through a model service',
+      operationId: 'agentsDeleteOnlineAgent',
+      ...cliRoute({
+        command: 'agent delete',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+        confirm: 'Delete this agent? Its conversations stay.',
+      }),
+      description:
+        'Deletes an agent answering through a model service. The built-in one cannot be deleted (400 `AGENT_BUILT_IN`); an agent discovered from runners is disabled instead (404 here). Its conversations stay. Needs `agents.agents` manage.',
+      responses: {
+        204: emptyResponse(),
+        400: apiErrorResponse(400, 'The built-in agent (`AGENT_BUILT_IN`).'),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    async (context) => {
+      await services.onlineAgents.remove(context.req.valid('param').agentId);
+      return context.body(null, 204);
     },
   );
   router.get(
@@ -2082,9 +2209,13 @@ export function createAdminRoutes(
     agentParam,
     async (context) => {
       const who = caller(context);
-      const agent = await services.agents.get(
-        context.req.valid('param').agentId,
-      );
+      const id = context.req.valid('param').agentId;
+      const online = await services.onlineAgents.get(id);
+      if (online)
+        return context.json({
+          data: onlineView(online, await who.can('agents.agents', 'manage')),
+        });
+      const agent = await services.agents.get(id);
       const [data] = await agentViews(services.tx.read(), [agent], {
         availability: services.availability,
         suggestion: services.agents.suggestion,
@@ -2114,7 +2245,7 @@ export function createAdminRoutes(
         columns: ['revision', 'action', 'actorName', 'createdAt'],
       }),
       description:
-        "The changes to the agent's configuration, newest first; `afterRevision` reads only those after a revision. A variable is named, never its value. Needs `agents.agents` read.",
+        "The changes to the agent's configuration, newest first; `afterRevision` reads only those after a revision. A variable is named, never its value. An agent answering through a model service (`GET /api/agents?include=online`) lists its own changes: its fields `name`, `description`, `model` (`service / model`), `instructions`, `capabilities`, `skillIds`, `chatRoles` and `enabled`. Needs `agents.agents` read.",
       responses: {
         200: listResponse(AgentChangeSchema, PageTokenMetaSchema),
         404: noAgent,
@@ -2125,16 +2256,20 @@ export function createAdminRoutes(
     apiValidator('query', AgentHistoryQuery),
     async (context) => {
       const { afterRevision, pageSize, pageToken } = context.req.valid('query');
-      const rows = await services.agents.history(
-        context.req.valid('param').agentId,
-        {
-          ...(afterRevision === undefined ? {} : { afterRevision }),
-          limit: pageSize + 1,
-          ...(pageToken === undefined
-            ? {}
-            : { cursor: decodePageToken(pageToken, ChangePosition) }),
-        },
-      );
+      const agentId = context.req.valid('param').agentId;
+      const options = {
+        ...(afterRevision === undefined ? {} : { afterRevision }),
+        limit: pageSize + 1,
+        ...(pageToken === undefined
+          ? {}
+          : { cursor: decodePageToken(pageToken, ChangePosition) }),
+      };
+      // An agent answering through a model service keeps its own history; a runner agent's reads as before.
+      const rows =
+        !(await services.agents.get(agentId).catch(() => null)) &&
+        (await services.onlineAgents.get(agentId))
+          ? await services.onlineAgents.history(agentId, options)
+          : await services.agents.history(agentId, options);
       const data = rows.slice(0, pageSize);
       const last = data.at(-1);
       return context.json({
@@ -2150,6 +2285,49 @@ export function createAdminRoutes(
               }
             : {},
       });
+    },
+  );
+  router.get(
+    '/:agentId/activity',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: "Get an agent's conversations and usage",
+      operationId: 'agentsGetAgentActivity',
+      ...cliRoute({
+        command: 'agent activity',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+      }),
+      description: `What an agent answering through a model service (\`GET /api/agents?include=online\`) did over a period (the last 30 days by default): its conversations and the people who had them (the latest ${ACTIVITY_SCAN_LIMIT} at most, \`capped\` past that), the tokens its turns used since they were recorded per agent, and their cost at the current prices. Who manages agents also gets the latest ${ACTIVITY_RECENT} conversations by title (\`recent\`), never their messages. 404 for any other agent. Needs \`agents.agents\` read.`,
+      responses: {
+        200: dataResponse(OnlineAgentActivitySchema),
+        400: apiErrorResponse(
+          400,
+          'A period that is not dates, out of order or longer than 366 days.',
+        ),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    apiValidator('query', UsageRangeQuery),
+    async (context) => {
+      const agentId = context.req.valid('param').agentId;
+      if (!(await services.onlineAgents.get(agentId))) throw notFound('Agent');
+      const who = caller(context);
+      const range = services.reporting.range(context.req.valid('query'));
+      const conn = services.tx.read();
+      const data = await onlineAgentActivity(
+        conn,
+        services.people,
+        agentId,
+        range,
+        await listPrices(conn),
+        await who.can('agents.agents', 'manage'),
+      );
+      return context.json({ data });
     },
   );
   router.patch(
@@ -2190,14 +2368,31 @@ export function createAdminRoutes(
     }),
     agentParam,
     apiValidator('json', AgentPatchSchema),
-    async (context) =>
-      context.json({
-        data: await services.agents.update(
-          context.req.valid('param').agentId,
-          caller(context).userId,
-          context.req.valid('json'),
-        ),
-      }),
+    async (context) => {
+      const id = context.req.valid('param').agentId;
+      const patch = context.req.valid('json');
+      if (await services.onlineAgents.get(id)) {
+        const { effort: _effort, enabled, ...rest } = patch;
+        const saved = await services.onlineAgents.update(id, {
+          ...rest,
+          ...(enabled === undefined ? {} : { enabled }),
+          actorUserId: caller(context).userId,
+        });
+        return context.json({ data: onlineView(saved, true) });
+      }
+      if (
+        ONLINE_ONLY_FIELDS.some(
+          (field) =>
+            (patch as unknown as Record<string, unknown>)[field] !== undefined,
+        )
+      )
+        throw invalid(
+          'Only an agent answering through a model service takes these fields.',
+        );
+      return context.json({
+        data: await services.agents.update(id, caller(context).userId, patch),
+      });
+    },
   );
   router.get(
     '/:agentId/previewBrief',
@@ -2268,5 +2463,59 @@ interface ScopedEnv {
       readonly scopeId: string;
       readonly manage: boolean;
     };
+  };
+}
+
+/** The patch fields only an agent answering through a model service takes. */
+const ONLINE_ONLY_FIELDS = [
+  'name',
+  'instructions',
+  'modelService',
+  'model',
+  'capabilities',
+  'skillIds',
+  'restoreDefaults',
+] as const;
+
+/** An agent answering through a model service as the Agent page lists it. */
+function onlineView(
+  agent: OnlineAgent,
+  canEdit: boolean,
+): AgentView & OnlineAgentFields {
+  return {
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    source: 'online',
+    status: agent.enabled ? 'enabled' : 'disabled',
+    tool: null,
+    model: agent.model,
+    modelEntries: [],
+    instructions: agent.instructions,
+    actions: [],
+    maxConcurrentRuns: 0,
+    maxAttempts: 1,
+    toolPolicy: null,
+    chatRoles: agent.chatRoles,
+    lastReportedAt: null,
+    revision: agent.revision,
+    createdAt: agent.createdAt,
+    updatedAt: agent.updatedAt,
+    effort: null,
+    efforts: [],
+    reported: true,
+    runners: { team: 0, personal: 0, mine: 0, names: [] },
+    personalOnly: false,
+    unusable: null,
+    busy: 0,
+    suggestion: null,
+    canEdit,
+    modelService: agent.modelService,
+    capabilities: agent.capabilities,
+    skillIds: agent.skillIds,
+    builtIn: agent.builtIn,
   };
 }

@@ -50,3 +50,19 @@ export function redactFailureMessage(message: string): string {
     entropy(candidate) >= 3.5 ? REDACTED : candidate,
   );
 }
+
+/** The most a one-line failure detail holds. */
+export const FAILURE_LINE_MAX = 300;
+
+/**
+ * A failure's own words as one redacted line of at most `FAILURE_LINE_MAX` characters, for a conversation to show
+ * beside its generic text; null when there are none.
+ */
+export function failureLine(message: string | null | undefined): string | null {
+  if (!message) return null;
+  const line = redactFailureMessage(message).replace(/\s+/gu, ' ').trim();
+  if (!line) return null;
+  return line.length > FAILURE_LINE_MAX
+    ? `${line.slice(0, FAILURE_LINE_MAX - 1)}…`
+    : line;
+}

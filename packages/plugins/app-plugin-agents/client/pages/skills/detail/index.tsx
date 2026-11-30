@@ -10,7 +10,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DownloadIcon, PencilIcon, Trash2Icon } from 'lucide-react';
 import { useContext, useState, type ReactElement } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { SkillView as SkillViewData } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
@@ -32,6 +32,15 @@ import {
 } from '../../../components/ui/alert-dialog.js';
 import { Badge } from '../../../components/ui/badge.js';
 import { Button } from '../../../components/ui/button.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../../../components/ui/tabs.js';
+
+const SKILL_TABS = ['content', 'use', 'versions'] as const;
+type SkillTab = (typeof SKILL_TABS)[number];
 import { useSetting } from '../../../hooks/use-access.js';
 import { useSkillsListPath } from '../paths.js';
 import {
@@ -126,6 +135,17 @@ function SkillBody({
   const queryClient = useQueryClient();
   const listPath = useSkillsListPath();
   const [editing, setEditing] = useState(false);
+  const [params, setParams] = useSearchParams();
+  const asked = params.get('tab');
+  const tab: SkillTab = (SKILL_TABS as readonly string[]).includes(asked ?? '')
+    ? (asked as SkillTab)
+    : 'content';
+  const showTab = (next: SkillTab) => {
+    const search = new URLSearchParams(params);
+    if (next === 'content') search.delete('tab');
+    else search.set('tab', next);
+    setParams(search, { replace: true });
+  };
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const remove = useMutation({
     mutationFn: () => api.deleteSkill(skill.id),
@@ -144,7 +164,7 @@ function SkillBody({
         title={
           <span className='inline-flex flex-wrap items-center gap-3'>
             <span className='font-mono'>{skill.name}</span>
-            <AgTag tone='grey' className='font-mono'>
+            <AgTag tone='neutral' className='font-mono'>
               v{skill.version}
             </AgTag>
           </span>
@@ -205,10 +225,33 @@ function SkillBody({
           }}
         />
       ) : (
-        <SkillFiles skill={skill} />
+        <Tabs
+          value={tab}
+          onValueChange={(next: string) => showTab(next as SkillTab)}
+          className='gap-4'
+        >
+          <TabsList variant='line' aria-label={t('skills.tabs.label')}>
+            <TabsTrigger value='content' data-testid='skill-tab-content'>
+              {t('skills.tabs.content')}
+            </TabsTrigger>
+            <TabsTrigger value='use' data-testid='skill-tab-use'>
+              {t('skills.tabs.use')}
+            </TabsTrigger>
+            <TabsTrigger value='versions' data-testid='skill-tab-versions'>
+              {t('skills.tabs.versions', { version: skill.version })}
+            </TabsTrigger>
+          </TabsList>
+          <TabsContent value='content'>
+            <SkillFiles skill={skill} />
+          </TabsContent>
+          <TabsContent value='use' keepMounted>
+            <SkillAttachments skill={skill} canManage={canManage} />
+          </TabsContent>
+          <TabsContent value='versions' keepMounted>
+            <SkillVersions skill={skill} canEdit={canEdit} />
+          </TabsContent>
+        </Tabs>
       )}
-      <SkillAttachments skill={skill} canManage={canManage} />
-      <SkillVersions skill={skill} canEdit={canEdit} />
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>

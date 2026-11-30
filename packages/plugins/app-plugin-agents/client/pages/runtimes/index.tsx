@@ -9,6 +9,7 @@
  * Mirrors NocoProject's runtimes page (`nocoproject/client/pages/np/runtimes/index.tsx`): a runner is now both the
  * runtime and its key.
  */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -41,6 +42,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../components/ui/alert-dialog.js';
+import { Alert, AlertDescription } from '../../components/ui/alert.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Collapsible,
@@ -87,10 +89,12 @@ export default function RuntimesPage(): ReactElement {
   );
   const [confirming, setConfirming] = useState<Confirming | null>(null);
 
-  const runners = useQuery({
-    queryKey: agentsKeys.runners,
-    queryFn: () => api.runners(),
+  // Under the runner list's key, so everything that refreshes runners refreshes it too.
+  const overview = useQuery({
+    queryKey: [...agentsKeys.runners, 'overview'],
+    queryFn: () => api.runnersOverview(),
   });
+  const runners = { ...overview, data: overview.data?.runners };
   const settled = (): void => {
     void queryClient.invalidateQueries({ queryKey: agentsKeys.runners });
     void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -198,6 +202,12 @@ export default function RuntimesPage(): ReactElement {
         description={t('runtimes.description')}
         actions={runners.data && runners.data.length > 0 ? addButton : null}
       />
+      {overview.data && overview.data.runners.length > 0 ? (
+        <RuntimeSummary
+          runners={overview.data.runners}
+          queuedRuns={overview.data.queuedRuns}
+        />
+      ) : null}
       {content}
       <RunnerSheet runner={opened} onClose={() => setOpenId(null)} />
       <AlertDialog
@@ -258,7 +268,7 @@ function RunnerTable({
   const format = useFormatters();
   return (
     <div className='rounded-lg border'>
-      <Table>
+      <Table className={PHONE_CARD_TABLE}>
         <TableHeader>
           <TableRow>
             <TableHead>{t('runtimes.columns.name')}</TableHead>
@@ -299,13 +309,31 @@ function RunnerTable({
                 </div>
               </TableCell>
               <TableCell>
-                <RunnerStatusCell runner={runner} />
+                <div className='flex flex-wrap items-center gap-1.5'>
+                  <RunnerStatusCell runner={runner} />
+                  {runner.paused ? (
+                    <AgTag tone='warning'>{t('runtimes.pause.badge')}</AgTag>
+                  ) : null}
+                  {needsToolConfirmation(runner) ? (
+                    <AgTag tone='info'>{t('runtimes.confirmTools')}</AgTag>
+                  ) : null}
+                </div>
               </TableCell>
               <TableCell className='whitespace-normal'>
-                <RunnerToolsCell runner={runner} />
+                {needsToolConfirmation(runner) ? (
+                  <span className='text-xs text-muted-foreground'>
+                    {t('runtimes.installed', {
+                      tools: (runner.installedTools ?? [])
+                        .map((tool) => t(`tools.${tool}`))
+                        .join(', '),
+                    })}
+                  </span>
+                ) : (
+                  <RunnerToolsCell runner={runner} />
+                )}
               </TableCell>
               <TableCell>
-                <AgTag tone={runner.trust === 'team' ? 'violet' : 'grey'}>
+                <AgTag tone={runner.trust === 'team' ? 'info' : 'neutral'}>
                   {t(`runtimes.trust.${runner.trust}`)}
                 </AgTag>
               </TableCell>
@@ -382,5 +410,73 @@ function RunnerActions({
         )}
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+/** Connected with no tool enabled, while it reports tools installed: someone still has to choose them. */
+function needsToolConfirmation(runner: RunnerListItem): boolean {
+  return (
+    runner.status !== 'revoked' &&
+    (runner.enabledTools?.length ?? 0) === 0 &&
+    (runner.installedTools?.length ?? 0) > 0
+  );
+}
+
+/** Four numbers above the list, and an alert when runtimes are offline. */
+function RuntimeSummary({
+  runners,
+  queuedRuns,
+}: {
+  readonly runners: readonly RunnerListItem[];
+  readonly queuedRuns: number | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const live = runners.filter((runner) => runner.status !== 'revoked');
+  const online = live.filter((runner) => runner.status === 'online');
+  const offline = live.filter((runner) => runner.status === 'offline');
+  const running = live.reduce((sum, runner) => sum + runner.activeRuns, 0);
+  const free = online
+    .filter((runner) => !runner.paused)
+    .reduce(
+      (sum, runner) =>
+        sum + Math.max(0, runner.slots - runner.activeRuns - runner.activeJobs),
+      0,
+    );
+  const stats: { key: string; value: number | null; hint?: string }[] = [
+    { key: 'online', value: online.length },
+    { key: 'running', value: running },
+    {
+      key: 'queued',
+      value: queuedRuns,
+      hint: t('runtimes.summary.queuedHint'),
+    },
+    { key: 'free', value: free },
+  ];
+  return (
+    <div className='space-y-3'>
+      <div className='grid grid-cols-2 gap-3 md:grid-cols-4'>
+        {stats.map((stat) => (
+          <div
+            key={stat.key}
+            className='rounded-lg border bg-card p-3 sm:p-4'
+            title={stat.hint}
+          >
+            <div className='text-xs text-muted-foreground'>
+              {t(`runtimes.summary.${stat.key}`)}
+            </div>
+            <div className='mt-1 font-heading text-2xl font-semibold tabular-nums'>
+              {stat.value ?? '—'}
+            </div>
+          </div>
+        ))}
+      </div>
+      {offline.length > 0 ? (
+        <Alert>
+          <AlertDescription>
+            {t('runtimes.offlineAlert', { count: offline.length })}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+    </div>
   );
 }

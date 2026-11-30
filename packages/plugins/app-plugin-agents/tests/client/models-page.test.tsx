@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ModelServiceView } from '../../shared/models.js';
-import { callsTo, clientMocks, resetApi } from './fake-client.js';
+import { api, callsTo, clientMocks, resetApi } from './fake-client.js';
 import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -148,7 +148,7 @@ describe('Agent management › Models', () => {
     expect(rows[2]).toHaveTextContent('services.status.on');
   });
 
-  it('adds a service in one dialog: provider type, name, key, base URL and models', async () => {
+  it('adds a service in one dialog: provider card, key, then the models fetched with the common ones ticked', async () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
     await servicesList();
@@ -157,32 +157,30 @@ describe('Agent management › Models', () => {
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(
-      within(dialog).getByRole('combobox', { name: 'services.add.provider' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'OpenAI-compatible' }),
-    );
-    expect(within(dialog).getByLabelText('services.service.name')).toHaveValue(
-      'OpenAI-compatible',
+      within(dialog).getByRole('radio', { name: 'OpenAI-compatible' }),
     );
     const key = within(dialog).getByLabelText('services.connection.apiKey');
     expect(key).toHaveAttribute('type', 'password');
-    expect(key).toHaveAttribute(
-      'placeholder',
-      'services.connection.keyPlaceholder',
-    );
     await userEvent.type(key, 'mock-key');
+    await userEvent.click(within(dialog).getByText('services.add.more'));
+    expect(
+      within(dialog).getByLabelText('services.service.name'),
+    ).toHaveAttribute('placeholder', 'OpenAI-compatible');
     await userEvent.type(
       within(dialog).getByLabelText('services.connection.baseUrl'),
       'http://127.0.0.1:9998/v1',
     );
-    await userEvent.type(
-      within(dialog).getByLabelText('services.models.addPlaceholder'),
-      'mock-model{Enter}',
-    );
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'actions.save' }),
-    );
+    expect(within(dialog).getByTestId('new-service-save')).toBeDisabled();
+    await userEvent.click(within(dialog).getByTestId('new-service-fetch'));
+    const models = await within(dialog).findByTestId('new-service-models');
+    const box = (name: string) =>
+      models.querySelector<HTMLElement>(
+        `[role="checkbox"][aria-label="${name}"]`,
+      )!;
+    expect(box('mock-model')).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(box('mock-mini'));
+    expect(box('mock-mini')).toHaveAttribute('aria-checked', 'false');
+    await userEvent.click(within(dialog).getByTestId('new-service-save'));
     await waitFor(() =>
       expect(sent('POST', 'agents/services')).toEqual([
         {
@@ -202,6 +200,76 @@ describe('Agent management › Models', () => {
         },
       ]),
     );
+    expect(sent('POST', 'agents/discoverModels').at(-1)).toMatchObject({
+      provider: 'openai-compatible',
+      apiKey: 'mock-key',
+    });
+  });
+
+  it('says why the provider refused a new service’s key, under the key', async () => {
+    state.services = [service()];
+    renderPage(<ModelsPage />);
+    await servicesList();
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: false,
+      message: '401 invalid x-api-key',
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'services.add.open' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText('services.connection.apiKey'),
+      'bad-key',
+    );
+    await userEvent.click(within(dialog).getByTestId('new-service-fetch'));
+    expect(
+      await within(dialog).findByTestId('new-service-refused'),
+    ).toHaveTextContent('401 invalid x-api-key');
+    expect(within(dialog).getByTestId('new-service-save')).toBeDisabled();
+  });
+
+  it('shows a refused key with the provider’s words until a new test passes, and the key’s last four', async () => {
+    state.services = [
+      service({
+        apiKeyLast4: '7Qx2',
+        lastCheckedAt: '2026-10-01T00:00:00.000Z',
+        lastCheckError: '401 invalid x-api-key',
+      }),
+    ];
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: false,
+      message: '401 invalid x-api-key',
+    });
+    renderPage(<ModelsPage />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'services.service.edit(title=Team)',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const key = within(dialog).getByLabelText('services.connection.apiKey');
+    expect(key).toHaveAttribute(
+      'placeholder',
+      'common.secretKeptTail(tail=7Qx2)',
+    );
+    expect(
+      await within(dialog).findByTestId('service-refusal'),
+    ).toHaveTextContent('401 invalid x-api-key');
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: true,
+      items: [{ id: 'mock-model', kind: 'chat' }],
+    });
+    await userEvent.click(
+      within(dialog).getByTestId('service-test-connection'),
+    );
+    await waitFor(() =>
+      expect(within(dialog).queryByTestId('service-refusal')).toBeNull(),
+    );
+    expect(
+      within(dialog).getByText('services.connection.listed(count=1)'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByTestId('service-usage')).toBeInTheDocument();
   });
 
   it('lets a listed model take another kind before it is checked, and tests each model as its kind', async () => {

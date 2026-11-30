@@ -302,9 +302,15 @@ export interface ModelServiceView {
   readonly baseUrl: string | null;
   /** Whether an API key is set; the key itself is never answered. */
   readonly apiKeySet: boolean;
+  /** The key's last four characters, to tell keys apart; absent without a key or for a key shorter than 12. */
+  readonly apiKeyLast4?: string;
   readonly enabled: boolean;
   /** The models it offers, in order. */
   readonly models: readonly ModelOption[];
+  /** When it was last tested by hand, or last refused a run; null when never since this was kept. */
+  readonly lastCheckedAt?: string | null;
+  /** The provider's redacted words when that check failed; null when it answered or was never checked. */
+  readonly lastCheckError?: string | null;
 }
 
 export interface ModelInput {

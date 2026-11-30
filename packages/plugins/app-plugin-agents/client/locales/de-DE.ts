@@ -55,6 +55,8 @@ const deDE: LocaleResource<typeof enUS> = {
     notFound: 'Es existiert nicht mehr.',
     requestFailed: 'Die Anfrage ist fehlgeschlagen. Versuchen Sie es erneut.',
     retry: 'Erneut versuchen',
+    secretKeptTail:
+      'Gesetzt, endet auf {{tail}} – leer lassen, um ihn zu behalten',
     secretKept: 'Festlegen – leer lassen, um es zu behalten',
   },
   status: {
@@ -116,6 +118,136 @@ const deDE: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
+    add: {
+      open: 'Add agent',
+      title: 'Add an agent',
+      description:
+        'Choose how it answers. You can change its settings afterwards.',
+      api: {
+        title: 'Through a model API',
+        description:
+          'Answers with a model service you set up, with its own name, instructions and skills.',
+      },
+      machine: {
+        title: 'On a machine',
+        description:
+          'A coding tool and model a runtime runs, such as Claude Code or Codex.',
+      },
+    },
+    api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
+      heading: 'Model API agents',
+      hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
+      builtInName: 'Assistant',
+      builtIn: 'Built-in',
+      noDescription: 'No description',
+      defaultModel: 'Default chat model',
+      everyone: 'Everyone',
+      someRoles_one: '{{count}} role',
+      someRoles_other: '{{count}} roles',
+      status: { enabled: 'Enabled', disabled: 'Disabled' },
+      columns: {
+        agent: 'Agent',
+        model: 'Model',
+        who: 'Who can chat',
+        status: 'Status',
+      },
+      actionsFor: 'Actions for {{name}}',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleted: '{{name}} deleted.',
+      deleteTitle: 'Delete {{name}}?',
+      deleteHint:
+        'People can no longer start conversations with it. Its conversations stay.',
+      newTitle: 'New model API agent',
+      editTitle: 'Edit agent',
+      formHint:
+        'What people chat with: its name, the model it calls, what it is told and what it may do.',
+      name: 'Name',
+      description: 'What it is for',
+      model: 'Model',
+      newService: 'Neuer Modelldienst …',
+      tabs: {
+        label: 'Agent-Bereiche',
+        settings: 'Einstellungen',
+        activity: 'Unterhaltungen und Nutzung',
+        history: 'Änderungsverlauf',
+      },
+      activity: {
+        loadFailed: 'Unterhaltungen und Nutzung konnten nicht geladen werden',
+        conversations: 'Unterhaltungen, 30 Tage',
+        members: 'Mitglieder',
+        tokens: 'Token',
+        cost: 'Geschätzte Kosten',
+        capped: 'Nur die neuesten Unterhaltungen gezählt.',
+        none: 'Keine Unterhaltung in den letzten 30 Tagen',
+        title: 'Unterhaltung',
+        member: 'Mitglied',
+        time: 'Letzte Nachricht',
+        untitled: 'Ohne Titel',
+        privacy:
+          'Nur Titel: Die Nachrichten einer Unterhaltung sieht nur, wer sie geführt hat. Die gesamte Nutzung steht auf der Seite „Nutzung“.',
+        usageLink: 'Nutzung öffnen',
+      },
+      history: {
+        loadFailed: 'Änderungsverlauf konnte nicht geladen werden',
+        empty: 'Noch keine Änderung aufgezeichnet',
+        emptyHint: 'Ab jetzt gespeicherte Änderungen erscheinen hier.',
+        someone: 'Jemand',
+        on: 'An',
+        off: 'Aus',
+        none: 'Keine',
+        skills_one: '{{count}} Skill',
+        skills_other: '{{count}} Skills',
+        actions: {
+          created: 'hat ihn erstellt',
+          updated: 'hat ihn geändert',
+          enabled: 'hat ihn aktiviert',
+          disabled: 'hat ihn deaktiviert',
+          restored: 'hat die Standardwerte wiederhergestellt',
+          variables: 'hat die Variablen geändert',
+          archived: 'hat ihn archiviert',
+        },
+        fields: {
+          name: 'Name',
+          description: 'Zweck',
+          model: 'Modell',
+          instructions: 'Anweisungen',
+          capabilities: 'Fähigkeiten',
+          skillIds: 'Skills',
+          chatRoles: 'Wer chatten darf',
+          enabled: 'Aktiviert',
+        },
+      },
+      builtInTitle: 'In die Anwendung eingebaut',
+      builtInHint:
+        'Er kann nicht gelöscht werden. Name, Modell, Anweisungen und wer chatten darf, lassen sich ändern; „Standard wiederherstellen“ setzt sie zurück.',
+      modelHint: 'The default chat model follows the model services page.',
+      instructions: 'Instructions',
+      instructionsPlaceholder: 'What it is told before every conversation',
+      capabilitiesLabel: 'What it may do',
+      capabilities: {
+        webSearch: 'Search the web',
+        attachments: 'Read attached files',
+        appData: 'Read and change application data',
+      },
+      skills: 'Skills',
+      enabled: 'Enabled',
+      restore: 'Restore defaults',
+      create: 'Create',
+      created: 'Agent created.',
+      saved: 'Agent saved.',
+    },
     unavailableNow: 'Derzeit nicht verfügbar',
     title: 'Agenten',
     description:
@@ -201,7 +333,68 @@ const deDE: LocaleResource<typeof enUS> = {
       done: '{{name}} gespeichert',
       model: 'Modell',
     },
+    runnerEmpty: {
+      title: 'Noch keine Agenten auf Rechnern',
+      hint: 'Fügen Sie einen aus den gemeldeten Werkzeugen und Modellen hinzu; Mitglieder wählen ihn dann im Chat.',
+      add: 'Agenten auf Rechnern hinzufügen',
+    },
+    why: {
+      summary_one: '{{count}} Agent kann gerade nicht richtig chatten',
+      summary_other: '{{count}} Agenten können gerade nicht richtig chatten',
+      separator: ': ',
+      more_one: 'und {{count}} weiterer.',
+      more_other: 'und {{count}} weitere.',
+      view: 'Ansehen',
+      queuedTitle: 'Neue Unterhaltungen warten',
+      cannotTitle: 'Er kann gerade nicht chatten',
+      noRunner:
+        'Keine Laufzeitumgebung mit ihm ist online; neue Unterhaltungen warten.',
+      othersPersonal:
+        'Nur persönliche Laufzeitumgebungen anderer haben ihn, und sie nehmen nur Arbeit ihrer Besitzer an.',
+      unreported:
+        'In letzter Zeit hat keine Laufzeitumgebung sein Werkzeug und Modell gemeldet.',
+      noDefault:
+        'Er nutzt das Standard-Chatmodell, aber keines ist festgelegt.',
+      service: {
+        refused:
+          'sein Modelldienst {{service}} hat den Schlüssel abgelehnt: {{message}}',
+        off: 'sein Modelldienst {{service}} ist ausgeschaltet.',
+        missing: 'sein Modelldienst {{service}} existiert nicht mehr.',
+      },
+      fix: {
+        runtimes: 'Laufzeitumgebungen öffnen',
+        defaultModel: 'Standard-Chatmodell festlegen',
+        chooseModel: 'Anderes Modell wählen',
+        replaceKey: 'Schlüssel ersetzen',
+        turnOn: 'Dienst einschalten',
+      },
+    },
+    machine: {
+      description:
+        'Läuft auf den Rechnern des Teams: wofür er gut ist, wer chatten darf und wo er läuft.',
+      toolModel: 'Werkzeug und Modell',
+      toolModelHint:
+        'Nach dem Hinzufügen fest. Für ein anderes Modell einen weiteren Agenten hinzufügen.',
+      advanced: 'Erweitert',
+      whereTitle: 'Wo er läuft',
+      whereAny:
+        'Jede verfügbare Laufzeitumgebung, auf der Werkzeug und Modell angemeldet sind. Eine Unterhaltung bleibt auf einer Laufzeitumgebung; eine persönliche nimmt nur Unterhaltungen ihres Besitzers an.',
+      noneOnline: 'Gerade ist keine online.',
+      more_one: 'und {{count}} weitere',
+      more_other: 'und {{count}} weitere',
+    },
     available: {
+      dialogTitle: 'Agenten auf Rechnern hinzufügen',
+      dialogDescription:
+        'Wählen Sie aus den Werkzeugen und Modellen, die Ihre Laufzeitumgebungen gemeldet haben. Jeder Agent ist „Werkzeug / Modell“ und läuft auf jeder Laufzeitumgebung, die es hat.',
+      refresh: 'Erneut prüfen',
+      missingTool: 'Werkzeug oder Rechner fehlt?',
+      missingToolHint:
+        'Installieren Sie das Werkzeug auf einem Rechner und verbinden Sie ihn als Laufzeitumgebung; seine Werkzeuge erscheinen hier, sobald er sie meldet.',
+      connectRuntime: 'Laufzeitumgebung hinzufügen',
+      noRuntimeTitle: 'Noch keine Laufzeitumgebung online',
+      noRuntimeHint:
+        'Verbinden Sie einen Rechner mit Claude Code, Codex oder einem anderen Werkzeug; seine Werkzeuge und Modelle erscheinen hier, sobald er online ist.',
       open: 'Agent hinzufügen',
       title: 'Verfügbare Modelle',
       description:
@@ -422,6 +615,14 @@ const deDE: LocaleResource<typeof enUS> = {
     consultation: 'Konsultation',
   },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: 'Andere Modellverwendung',
       description:
@@ -443,6 +644,12 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Nutzung konnte nicht geladen werden',
     groupBy: 'Gruppieren nach',
     groupByValue: 'Gruppierung nach {{group}}',
+    emptyState: {
+      title: 'Keine Ausführung in diesem Zeitraum',
+      hint: 'Die Nutzung erscheint hier, sobald Mitglieder mit Agenten chatten oder Agenten auf Rechnern arbeiten. Versuchen Sie einen anderen Zeitraum.',
+      wider: 'Letzte 90 Tage anzeigen',
+      chat: 'Zum Chat',
+    },
     empty: 'Keine Läufe in diesem Zeitraum.',
     total: 'Insgesamt',
     noGroup: 'Keine',
@@ -486,6 +693,7 @@ const deDE: LocaleResource<typeof enUS> = {
       type: 'Agententyp',
     },
     columns: {
+      failed: 'Fehlgeschlagen',
       runs: 'Ausführungen',
       duration: 'Dauer',
       input: 'Eingabe',
@@ -651,6 +859,29 @@ const deDE: LocaleResource<typeof enUS> = {
     unknown: 'Der Lauf ist fehlgeschlagen.',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Kein Lebenszeichen seit {{time}}',
+      hint: 'Zuletzt online {{at}}. Führen Sie {{command}} auf dem Rechner aus, um den Grund zu sehen; nach dem Neustart verbindet er sich wieder und wartende Unterhaltungen gehen weiter.',
+    },
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     pathHint:
       'Der Runner findet Coding-Tools über seinen eigenen PATH. Führen Sie in einem Terminal, in dem which codex / which claude funktioniert, nocobase-runner service install erneut aus und starten Sie den Dienst neu (oder führen Sie nocobase-runner start erneut aus), damit er den richtigen PATH erhält.',
     quota: {
@@ -988,6 +1219,19 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     manual: 'Oder selbst installieren',
     promptTitle: 'Von einem Agent einrichten lassen',
     promptCopy: 'Anweisung für den Agent kopieren',
@@ -1038,6 +1282,35 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      all: 'Alle',
+      waiting: 'Wartet auf Sie',
+      running: 'Läuft',
+      untitled: 'Ohne Titel',
+      recent: 'Recent conversations',
+    },
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     thinking: {
       levels: {
         'provider-default': 'Standard',
@@ -1166,6 +1439,7 @@ const deDE: LocaleResource<typeof enUS> = {
       },
       title: 'Schritte',
       waiting: 'Warten auf eine Laufzeitumgebung, die den Auftrag übernimmt …',
+      elapsed: 'Läuft · {{time}}',
       starting: 'Wird gestartet…',
       started: 'Der Agent antwortet.',
       finished: 'Der Agent hat die Antwort abgeschlossen.',
@@ -1523,6 +1797,21 @@ const deDE: LocaleResource<typeof enUS> = {
     saved: 'Das Standard-Chat-Modell ist jetzt {{model}}.',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'Musterdienste',
     columns: {
       name: 'Name',
@@ -1537,7 +1826,29 @@ const deDE: LocaleResource<typeof enUS> = {
       readOnly:
         'Bitten Sie einen Administrator, einen Modelldienst hinzuzufügen.',
     },
+    usage: {
+      title: 'Nutzung',
+      agents_one: '{{count}} Agent nutzt ihn:',
+      agents_other: '{{count}} Agenten nutzen ihn:',
+      none: 'Kein Agent nutzt ihn.',
+      cost: 'letzte 30 Tage {{cost}}',
+    },
     add: {
+      description: 'Nach dem Verbinden können Agenten seine Modelle nutzen.',
+      keyHint: 'Wird verschlüsselt gespeichert und nie wieder angezeigt.',
+      refused: 'Der Anbieter hat abgelehnt: {{message}}',
+      more: 'Name und Base-URL (optional)',
+      fetch: 'Testen und Modelle abrufen',
+      fetchHint: 'Schlüssel eintragen, dann die Modelle des Anbieters abrufen.',
+      fetched_one: 'Verbunden · {{count}} Modell gefunden',
+      fetched_other: 'Verbunden · {{count}} Modelle gefunden',
+      chosenHint_one:
+        '{{count}} gängiges Modell ausgewählt; später jederzeit änderbar.',
+      chosenHint_other:
+        '{{count}} gängige Modelle ausgewählt; später jederzeit änderbar.',
+      save: 'Dienst hinzufügen',
+      saveWith_one: 'Dienst hinzufügen · {{count}} Modell',
+      saveWith_other: 'Dienst hinzufügen · {{count}} Modelle',
       open: 'Dienst hinzufügen',
       title: 'Fügen Sie einen Modelldienst hinzu',
       provider: 'Anbietertyp',
@@ -1569,6 +1880,14 @@ const deDE: LocaleResource<typeof enUS> = {
       deleted: '{{title}} gelöscht.',
     },
     connection: {
+      refused: 'Der Anbieter hat den Schlüssel abgelehnt: {{message}}',
+      keyKeptHint:
+        'Nach dem Speichern sind nur die letzten vier Zeichen sichtbar. Zum Ersetzen einen neuen Schlüssel einfügen.',
+      retest: 'Erneut testen',
+      testHint:
+        'Prüft nur Schlüssel und Adresse; vorher muss kein Modell gewählt werden.',
+      listed_one: 'Verbunden · der Anbieter bietet {{count}} Modell',
+      listed_other: 'Verbunden · der Anbieter bietet {{count}} Modelle',
       apiKey: 'API-Taste',
       keyPlaceholder: 'Fügen Sie den API-Schlüssel ein',
       baseUrl: 'Basis-URL',
@@ -1585,6 +1904,8 @@ const deDE: LocaleResource<typeof enUS> = {
         'OpenCode sendet x-opencode-session bei jeder Anfrage (eine Sitzungs-ID pro Konversation). Es bedient jede Modellfamilie über einen eigenen API: DeepSeek, GLM, Kimi und MiMo bis DeepSeek oder OpenAI-compatible, Claude, MiniMax und Qwen bis Anthropic, GPT und Grok bis OpenAI. Fügen Sie mit diesem Basisgerät URL einen Service jeder Art hinzu, den Sie benötigen.',
     },
     models: {
+      filter: 'Modellarten',
+      all: 'Alle',
       title: 'Modelle',
       description:
         'Sehen Sie sich die Modelle an, die dieser Dienst anbietet, und geben Sie an, wofür sie jeweils gedacht sind: Chat-Modelle, Antworten auf Agents, Einbetten von Modellindextexten für die Suche, Neuordnen von Modellen in der Reihenfolge der Suchergebnisse. Ein Einbettungsmodell kann nach Vektoren einer Größe fragen.',
@@ -1629,7 +1950,14 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Die Modellpreise konnten nicht geladen werden',
+    page: {
+      hint: 'Preise je Million Token, nur zur Kostenschätzung. Zeigt aktivierte und in den letzten 90 Tagen genutzte Modelle.',
+      currency: 'Währung',
+    },
     section: {
+      onlineHint: 'Abrechnung nach Token',
+      runnerHint: 'Nur von Laufzeitumgebungen gemeldete Werkzeuge',
+      noTools: 'Noch keine Laufzeitumgebung hat ein Werkzeug gemeldet.',
       title: 'Modellpreise',
       description:
         'Pro Million Token, Input/Output. Daraus ermitteln die Berichte die Kosten.',
@@ -1639,6 +1967,12 @@ const deDE: LocaleResource<typeof enUS> = {
       runner: 'Runner (Codierungstools)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Cache-Lesen / 1M',
+      cacheReadOf: 'Cache-Lesepreis von {{model}} je Million Token',
+      recent: 'Letzte 30 Tage',
+      tokens: '{{tokens}} Token',
+      priced: 'Mit Preis',
       model: 'Modell',
       state: 'Preisquelle und Aktionen',
       input: 'Eingabe / 1M',
@@ -1658,7 +1992,24 @@ const deDE: LocaleResource<typeof enUS> = {
       invalid: 'Preise sind Zahlen von 0 oder mehr.',
       readOnly: 'Nur wer Modellpreise verwaltet, darf diese ändern.',
     },
+    bar: {
+      label: 'Nicht gespeicherte Preisänderungen',
+      changed_one:
+        '{{count}} Preis geändert. Beim Speichern werden alle bisherigen Kosten neu geschätzt.',
+      changed_other:
+        '{{count}} Preise geändert. Beim Speichern werden alle bisherigen Kosten neu geschätzt.',
+      invalid: 'Korrigieren Sie vor dem Speichern die rot markierten Beträge.',
+      undo: 'Rückgängig',
+      save: 'Preise speichern',
+      saved: 'Preise gespeichert.',
+    },
     tool: {
+      byTokens: 'Nach Token',
+      bySubscription: 'Abo, keine Schätzung',
+      billing: 'Abrechnung von {{tool}}',
+      summary: '{{models}} · {{tokens}} Token in 30 Tagen',
+      models_one: '{{count}} Modell',
+      models_other: '{{count}} Modelle',
       description:
         'Welche Läufe von {{tool}} kosten, der Preis richtet sich nach dem Modell, das jeder Lauf meldet.',
       subscription: 'Abonnement (nicht in Rechnung gestellt)',
@@ -1678,6 +2029,20 @@ const deDE: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} place',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Anhänge',
     globalMount: 'Globale Bindung',
     globalMountDescription:
@@ -1690,6 +2055,34 @@ const deDE: LocaleResource<typeof enUS> = {
     title: 'Skills',
     description:
       'Wiederverwendbare Anweisungen mit unterstützenden Dateien. Hängen Sie Teamstandards global oder an ein Projekt oder Arbeitsverzeichnis an.',
+    newDialog: {
+      title: 'Neuer Skill',
+      description:
+        'Name und Zweck landen im Front Matter von SKILL.md; kein YAML nötig.',
+      start: 'Ausgangspunkt',
+      template: 'Vorlage',
+      templateHint: 'Mit „Wann verwenden“, Schritten und Beispielen',
+      zip: 'Zip importieren',
+      zipHint: 'Ein vorhandenes Skill-Verzeichnis mit SKILL.md',
+      name: 'Name',
+      nameHint:
+        'Kleinbuchstaben, Ziffern und Bindestriche; benennt das Verzeichnis.',
+      nameInvalid:
+        'Nur Kleinbuchstaben, Ziffern und einzelne Bindestriche, nicht am Anfang oder Ende.',
+      what: 'Beschreibung',
+      whatHint:
+        'Was er tut und wann er gilt; Agenten entscheiden danach, ob sie ihn lesen.',
+      whatRequired: 'Bitte den Zweck angeben.',
+      zipNote:
+        'Die SKILL.md im Zip benennt und beschreibt den Skill; Datei wählen, um zu importieren.',
+      create: 'Erstellen und bearbeiten',
+    },
+    tabs: {
+      label: 'Skill-Bereiche',
+      content: 'Inhalt',
+      use: 'Verwendet von',
+      versions: 'Versionen · v{{version}}',
+    },
     new: 'Neue Fähigkeit',
     newTitle: 'Neue Fähigkeit',
     newDescription:
@@ -1800,6 +2193,7 @@ const deDE: LocaleResource<typeof enUS> = {
       noPreview: 'Keine Vorschau für diese Art von Datei.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Korrigieren Sie die vordere Angelegenheit von SKILL.md',
       reasons: {
         missing:

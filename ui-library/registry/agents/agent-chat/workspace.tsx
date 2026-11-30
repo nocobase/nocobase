@@ -259,7 +259,11 @@ export function ChatWorkspace({
     <WorkspaceContext.Provider value={state}>
       <div
         ref={rootRef}
-        className={cn('relative flex h-full min-h-0 min-w-0 flex-1', className)}
+        className={cn(
+          // Its own plain surface: the shell's decorative watermark stays out of the conversation.
+          'relative flex h-full min-h-0 min-w-0 flex-1 bg-background',
+          className,
+        )}
         data-testid='chat-workspace'
         data-layout={layout}
       >

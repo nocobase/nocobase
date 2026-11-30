@@ -1,0 +1,283 @@
+/**
+ * The agents answering through a model service, on the Agent page: the built-in assistant and those people added, each
+ * with its own name, instructions, model, capabilities and skills. Added and changed in a dialog; the built-in one can
+ * be renamed, given another model and restored to its defaults, never deleted.
+ */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { BotIcon, MoreHorizontalIcon } from 'lucide-react';
+import { useEffect, useState, type ReactElement } from 'react';
+import { useNavigate } from 'react-router';
+
+import { AgListSkeleton, AgLoadError } from '../../components/ag-states.js';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '../../components/ui/alert-dialog.js';
+import { AgTag } from '../../components/ag-tag.js';
+import { Badge } from '../../components/ui/badge.js';
+import { Button } from '../../components/ui/button.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../../components/ui/dropdown-menu.js';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '../../components/ui/table.js';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../../components/ui/tooltip.js';
+import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import {
+  apiAgentsKey,
+  useApiAgentName,
+  type ApiAgent,
+} from './api-agent-name.js';
+import { useNotify } from '../../hooks/use-notify.js';
+
+export function ApiAgentsSection({
+  creating,
+  onCreatingChange,
+  search = '',
+  onlyDisabled = false,
+}: {
+  readonly creating: boolean;
+  readonly onCreatingChange: (open: boolean) => void;
+  /** Narrows the list to agents whose name or description has this text. */
+  readonly search?: string;
+  /** The page's "Disabled" tab: only disabled agents. */
+  readonly onlyDisabled?: boolean;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const notify = useNotify();
+  const queryClient = useQueryClient();
+  const nameOf = useApiAgentName();
+  const agents = useQuery({
+    queryKey: apiAgentsKey,
+    queryFn: () => api.onlineAgents(),
+  });
+  const navigate = useNavigate();
+  // "Add agent" chose a model API agent: its page is a child route.
+  useEffect(() => {
+    if (!creating) return;
+    onCreatingChange(false);
+    void navigate('new');
+  }, [creating, onCreatingChange, navigate]);
+  const [deleting, setDeleting] = useState<ApiAgent | null>(null);
+  const refresh = () =>
+    void queryClient.invalidateQueries({ queryKey: apiAgentsKey });
+  const remove = useMutation({
+    mutationFn: (agent: ApiAgent) => api.deleteOnlineAgent(agent.id),
+    onSuccess: (_, agent) =>
+      notify.success(t('agents.api.deleted', { name: nameOf(agent) })),
+    onError: (error) => notify.error(error),
+    onSettled: refresh,
+  });
+
+  return (
+    <section className='min-w-0 space-y-3' aria-labelledby='agents-api-heading'>
+      <div>
+        <h2
+          id='agents-api-heading'
+          className='font-heading text-base font-semibold'
+        >
+          {t('agents.api.heading')}
+        </h2>
+        <p className='text-sm text-muted-foreground'>{t('agents.api.hint')}</p>
+      </div>
+      {agents.isError && !agents.data ? (
+        <AgLoadError
+          title={t('agents.loadFailed')}
+          error={agents.error}
+          onRetry={() => void agents.refetch()}
+        />
+      ) : !agents.data ? (
+        <AgListSkeleton rows={1} />
+      ) : (
+        <div className='rounded-lg border'>
+          <Table
+            aria-label={t('agents.api.heading')}
+            className={PHONE_CARD_TABLE}
+          >
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('agents.api.columns.agent')}</TableHead>
+                <TableHead>{t('agents.api.columns.model')}</TableHead>
+                <TableHead className='hidden sm:table-cell'>
+                  {t('agents.api.columns.who')}
+                </TableHead>
+                <TableHead>{t('agents.api.columns.status')}</TableHead>
+                <TableHead className='w-10' />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {agents.data
+                .filter(
+                  (agent) =>
+                    (!onlyDisabled || agent.status === 'disabled') &&
+                    (!search.trim() ||
+                      `${nameOf(agent)} ${agent.description ?? ''}`
+                        .toLowerCase()
+                        .includes(search.trim().toLowerCase())),
+                )
+                .map((agent) => (
+                  <TableRow
+                    key={agent.id}
+                    className='cursor-pointer'
+                    data-testid={`api-agent-${agent.id}`}
+                    onClick={() => void navigate(encodeURIComponent(agent.id))}
+                  >
+                    <TableCell>
+                      <div className='flex min-w-0 items-center gap-2'>
+                        <span className='flex size-8 shrink-0 items-center justify-center rounded-full bg-muted'>
+                          <BotIcon className='size-4' aria-hidden='true' />
+                        </span>
+                        <div className='min-w-0'>
+                          <div className='flex items-center gap-1.5 font-medium'>
+                            <span className='truncate'>{nameOf(agent)}</span>
+                            {agent.builtIn ? (
+                              <Badge variant='secondary'>
+                                {t('agents.api.builtIn')}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <div className='line-clamp-1 text-xs text-muted-foreground'>
+                            {agent.description || t('agents.api.noDescription')}
+                          </div>
+                        </div>
+                      </div>
+                    </TableCell>
+                    <TableCell className='text-sm'>
+                      {agent.model ? (
+                        <span className='font-mono text-xs'>
+                          {agent.modelService} / {agent.model}
+                        </span>
+                      ) : (
+                        <span className='text-muted-foreground'>
+                          {t('agents.api.defaultModel')}
+                        </span>
+                      )}
+                    </TableCell>
+                    <TableCell className='hidden text-sm sm:table-cell'>
+                      {agent.chatRoles?.length
+                        ? t('agents.api.someRoles', {
+                            count: agent.chatRoles.length,
+                          })
+                        : t('agents.api.everyone')}
+                    </TableCell>
+                    <TableCell>
+                      <AgTag
+                        tone={
+                          agent.status === 'enabled' ? 'success' : 'neutral'
+                        }
+                      >
+                        {t(`agents.api.status.${agent.status}`)}
+                      </AgTag>
+                    </TableCell>
+                    <TableCell onClick={(event) => event.stopPropagation()}>
+                      {agent.canEdit ? (
+                        <DropdownMenu>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant='ghost'
+                                      size='icon-sm'
+                                      aria-label={t('agents.api.actionsFor', {
+                                        name: nameOf(agent),
+                                      })}
+                                    />
+                                  }
+                                />
+                              }
+                            >
+                              <MoreHorizontalIcon />
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              {t('agents.api.actionsFor', {
+                                name: nameOf(agent),
+                              })}
+                            </TooltipContent>
+                          </Tooltip>
+                          <DropdownMenuContent
+                            align='end'
+                            className='w-auto min-w-40'
+                          >
+                            <DropdownMenuItem
+                              onClick={() =>
+                                void navigate(encodeURIComponent(agent.id))
+                              }
+                            >
+                              {t('agents.api.edit')}
+                            </DropdownMenuItem>
+                            {agent.builtIn ? null : (
+                              <DropdownMenuItem
+                                variant='destructive'
+                                onClick={() => setDeleting(agent)}
+                              >
+                                {t('agents.api.delete')}
+                              </DropdownMenuItem>
+                            )}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+      <AlertDialog
+        open={deleting !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleting(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {t('agents.api.deleteTitle', {
+                name: deleting ? nameOf(deleting) : '',
+              })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {t('agents.api.deleteHint')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              variant='destructive'
+              onClick={() => {
+                if (deleting) remove.mutate(deleting);
+                setDeleting(null);
+              }}
+            >
+              {t('agents.api.delete')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </section>
+  );
+}

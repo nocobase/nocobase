@@ -157,8 +157,8 @@ function AgentDetail({
   );
 }
 
-/** The dialog's content for one agent, its fields starting from what the agent has. */
-function AgentForm({
+/** The dialog's content for one agent, its fields starting from what the agent has; also its page's settings. */
+export function AgentForm({
   agent,
   onClose,
 }: {

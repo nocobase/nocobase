@@ -127,6 +127,7 @@ export function priceBuckets(
 interface RunTotals {
   runs: number;
   durationMs: number;
+  failedRuns: number;
 }
 
 function runTotals(
@@ -143,9 +144,12 @@ function runTotals(
       identities.add(row.runId);
       seen.set(key, identities);
     }
-    const total = totals.get(key) ?? { runs: 0, durationMs: 0 };
+    const total = totals.get(key) ?? { runs: 0, durationMs: 0, failedRuns: 0 };
     total.runs += Number(row.runs ?? 1);
     total.durationMs += Number(row.durationMs ?? 0);
+    // A run's own row counts it once; a bucket grouped by status counts its runs.
+    if (row.status === 'failed')
+      total.failedRuns += row.runId !== undefined ? 1 : Number(row.runs ?? 1);
     totals.set(key, total);
   }
   return totals;
@@ -216,6 +220,7 @@ export function aggregateUsage(options: {
       ...tokensAndCost(tokens),
       reasoningTokens: tokens.reasoningTokens,
       runs: count?.runs ?? 0,
+      failedRuns: count?.failedRuns ?? 0,
       durationMs: count?.durationMs ?? 0,
       pricedRuns: options.price.allUnpriced
         ? 0

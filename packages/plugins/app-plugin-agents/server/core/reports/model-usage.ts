@@ -11,6 +11,7 @@ import {
   type ModelUsageRow,
   type PriceBook,
 } from '../../../shared/reports.js';
+import { ONLINE_AGENT_ID } from '../../../shared/online-agents.js';
 import type { Clock } from '../../kernel/clock.js';
 import type { IdSource } from '../../kernel/ids.js';
 import type { TxRunner } from '../../kernel/tx.js';
@@ -32,15 +33,52 @@ export interface ModelUsageEntry {
   readonly cacheWriteTokens?: number;
   readonly reasoningTokens?: number;
   readonly units: number;
+  /**
+   * The conversation a native online turn answered in: the agent it answered as is read from it and recorded
+   * (`agentId`), so an agent's page can show what it used. Absent for every other call.
+   */
+  readonly conversationId?: string;
 }
 
 export interface ModelUsageRecorder {
   record(entry: ModelUsageEntry): Promise<void>;
 }
 
-interface ModelUsageRecord extends ModelUsageEntry {
+interface ModelUsageRecord extends Omit<ModelUsageEntry, 'conversationId'> {
   readonly id: string;
+  readonly agentId: string | null;
   readonly createdAt: string | Date;
+}
+
+/**
+ * The agent a conversation answering through a model service talks to: the one it started with (`apiAgentId`), else
+ * the built-in one; null for a conversation with a runner agent or none found.
+ */
+async function answeringAgent(
+  conn: DatabaseConnection,
+  conversationId: string,
+): Promise<string | null> {
+  const record = await conn
+    .repository<{
+      readonly id: string;
+      readonly agentId: string;
+      readonly metadata: unknown;
+    }>('agConversations')
+    .findOne({
+      filter: { id: conversationId },
+      select: (s) => s.fields('agentId', 'metadata'),
+    });
+  // The conversation store keeps every conversation answered through a model service under agent `0`.
+  if (!record || record.agentId !== '0') return null;
+  const metadata: unknown =
+    typeof record.metadata === 'string'
+      ? JSON.parse(record.metadata)
+      : record.metadata;
+  const apiAgentId =
+    metadata && typeof metadata === 'object'
+      ? (metadata as { apiAgentId?: unknown }).apiAgentId
+      : undefined;
+  return typeof apiAgentId === 'string' ? apiAgentId : ONLINE_AGENT_ID;
 }
 
 const count = (value: unknown): number => {
@@ -55,25 +93,27 @@ export function createModelUsageRecorder(deps: {
 }): ModelUsageRecorder {
   return {
     async record(entry) {
-      await deps.tx
-        .read()
-        .repository<ModelUsageRecord>(TABLE)
-        .createOne({
-          values: {
-            id: deps.ids.next(),
-            purpose: entry.purpose,
-            source: entry.source.slice(0, 64),
-            modelService: entry.modelService,
-            model: entry.model.slice(0, 200),
-            inputTokens: count(entry.inputTokens),
-            outputTokens: count(entry.outputTokens),
-            cacheReadTokens: count(entry.cacheReadTokens),
-            cacheWriteTokens: count(entry.cacheWriteTokens),
-            reasoningTokens: count(entry.reasoningTokens),
-            units: count(entry.units),
-            createdAt: deps.clock.now().toISOString(),
-          },
-        });
+      const conn = deps.tx.read();
+      const agentId = entry.conversationId
+        ? await answeringAgent(conn, entry.conversationId)
+        : null;
+      await conn.repository<ModelUsageRecord>(TABLE).createOne({
+        values: {
+          id: deps.ids.next(),
+          purpose: entry.purpose,
+          source: entry.source.slice(0, 64),
+          modelService: entry.modelService,
+          model: entry.model.slice(0, 200),
+          inputTokens: count(entry.inputTokens),
+          outputTokens: count(entry.outputTokens),
+          cacheReadTokens: count(entry.cacheReadTokens),
+          cacheWriteTokens: count(entry.cacheWriteTokens),
+          reasoningTokens: count(entry.reasoningTokens),
+          units: count(entry.units),
+          agentId,
+          createdAt: deps.clock.now().toISOString(),
+        },
+      });
     },
   };
 }

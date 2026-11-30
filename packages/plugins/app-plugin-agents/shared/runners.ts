@@ -107,6 +107,16 @@ export interface Runner {
    */
   readonly acceptJobs: boolean;
   /**
+   * Its owner or a manager of runners paused it: it takes no new runs or jobs, and what it holds runs to the end.
+   * Optional so a runner built by other code than this plugin's server needs none; the server always sets it.
+   */
+  readonly paused?: boolean;
+  /**
+   * The coding tools it last found installed, enabled or not (only whether each program exists). Null or absent for a
+   * runner that does not report them: the tools to enable are then chosen without its help.
+   */
+  readonly installedTools?: readonly AgentTool[] | null;
+  /**
    * What its owner's local policy lets it take, as it reported it (protocol 7): the agents, subjects and repositories
    * it accepts. Null when it reported none: it takes anything it is registered for. Work kinds it refuses outright are
    * missing from its `features` instead.
@@ -408,6 +418,8 @@ export const RUNNER_LIST_FIELDS = {
   activeByTool: true,
   lastSeenAt: true,
   draining: true,
+  paused: true,
+  installedTools: true,
   canManage: true,
   canManageTools: true,
   canChangeTrust: true,
@@ -499,6 +511,8 @@ export interface RunnerPatch {
   readonly redetectTools?: boolean;
   readonly enabledTools?: readonly AgentTool[] | null;
   readonly acceptJobs?: boolean;
+  /** Stop taking new work (true) or take it again (false); work it holds is unaffected. */
+  readonly paused?: boolean;
 }
 
 export interface RegistrationTokenInput {

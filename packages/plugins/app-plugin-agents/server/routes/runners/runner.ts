@@ -413,7 +413,8 @@ export function createRunnerRoutes(
     scan: ClaimScan,
     signal: AbortSignal,
   ) => {
-    if (signal.aborted) return { runs: [], jobs: [] };
+    // A paused runner takes nothing new; what it holds is untouched. The post-wait claim reads the runner again.
+    if (signal.aborted || runner.paused) return { runs: [], jobs: [] };
     const { free } = request;
     const jobs = await services.jobs.runner.claim(runner, free);
     const runs =

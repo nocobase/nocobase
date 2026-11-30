@@ -69,7 +69,7 @@ export function OverTotalHint({
     <p
       role='status'
       data-testid='tool-slots-over-total'
-      className='text-xs text-amber-700 dark:text-amber-400'
+      className='text-xs text-(--status-warning)'
     >
       {t('runtimes.toolSlots.overTotal', {
         tools: over.map((tool) => t(`tools.${tool}`)).join(', '),

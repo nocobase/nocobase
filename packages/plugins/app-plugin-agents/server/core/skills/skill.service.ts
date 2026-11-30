@@ -45,6 +45,7 @@ import {
   type SkillSave,
   type SkillScope,
   type SkillUpload,
+  type SkillUsageSummary,
   type SkillVersion,
   type SkillVersionDetail,
 } from '../../../shared/skills.js';
@@ -174,6 +175,8 @@ export interface SkillTarget {
 export interface SkillService {
   /** Every skill, or only those with these ids (unknown ids are left out): two queries whatever their number. */
   list(ids?: readonly string[]): Promise<Skill[]>;
+  /** Where each attached skill is used, by skill id, in one query; a skill attached nowhere is left out. */
+  usageSummaries(): Promise<Map<string, SkillUsageSummary>>;
   get(id: string): Promise<SkillDetail>;
   create(userId: string | null, input: SkillInput): Promise<SkillDetail>;
   /**
@@ -730,6 +733,27 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
               },
         ),
       );
+    },
+
+    async usageSummaries() {
+      const rows = await attachmentsRepo(tx.read()).findMany({
+        select: (s) => s.fields('skillId', 'scope', 'scopeId'),
+      });
+      const summaries = new Map<string, SkillUsageSummary>();
+      for (const row of rows) {
+        const current = summaries.get(row.skillId) ?? {
+          global: false,
+          targets: 0,
+        };
+        summaries.set(
+          row.skillId,
+          row.scope === GLOBAL_SKILL_TARGET.scope &&
+            row.scopeId === GLOBAL_SKILL_TARGET.scopeId
+            ? { ...current, global: true }
+            : { ...current, targets: current.targets + 1 },
+        );
+      }
+      return summaries;
     },
 
     get: (id) => detail(tx.read(), id),

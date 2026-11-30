@@ -5,11 +5,17 @@
  *
  * Mirrors NocoProject's skills page (`nocoproject/client/pages/np/skills/index.tsx`), with each skill's version.
  */
+import { PHONE_CARD_TABLE } from '../../lib/table-cards.js';
+import { useState } from 'react';
+import { Badge } from '../../components/ui/badge.js';
+import { Input } from '../../components/ui/input.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
 import { PlusIcon, PuzzleIcon } from 'lucide-react';
 import type { ReactElement } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router';
+import { NewSkillDialog } from './new-skill-dialog.js';
 
 import { agentsKeys } from '../../api/keys.js';
 import {
@@ -43,19 +49,53 @@ export default function SkillsPage(): ReactElement {
     queryKey: agentsKeys.skills,
     queryFn: () => api.skills(),
   });
+  const [filter, setFilter] = useState<'all' | 'global' | 'unused'>('all');
+  const [search, setSearch] = useState('');
+  const [creating, setCreating] = useState(false);
+  const shown = (skills.data ?? []).filter((skill) => {
+    const query = search.trim().toLowerCase();
+    if (
+      query &&
+      !skill.name.toLowerCase().includes(query) &&
+      !skill.description.toLowerCase().includes(query)
+    )
+      return false;
+    if (filter === 'global') return skill.usage?.global === true;
+    if (filter === 'unused')
+      return (
+        skill.usage !== undefined &&
+        !skill.usage.global &&
+        skill.usage.targets === 0
+      );
+    return true;
+  });
 
-  const newButton = () =>
-    canManage ? (
+  // The page header ends with its primary action; an empty state leads with it.
+  const newButton = (primaryFirst = false) => {
+    if (!canManage) return null;
+    const importButton = (
+      <ImportSkillButton
+        onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
+      />
+    );
+    const createButton = (
+      <Button onClick={() => setCreating(true)} data-testid='skills-new'>
+        <PlusIcon data-icon='inline-start' />
+        {t('skills.new')}
+      </Button>
+    );
+    return primaryFirst ? (
       <>
-        <ImportSkillButton
-          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
-        />
-        <Button nativeButton={false} render={<Link to='new' />}>
-          <PlusIcon data-icon='inline-start' />
-          {t('skills.new')}
-        </Button>
+        {createButton}
+        {importButton}
       </>
-    ) : null;
+    ) : (
+      <>
+        {importButton}
+        {createButton}
+      </>
+    );
+  };
 
   let content: ReactElement;
   if (skills.isError && !skills.data)
@@ -75,76 +115,129 @@ export default function SkillsPage(): ReactElement {
         description={
           canManage ? t('skills.emptyDescription') : t('skills.emptyReadOnly')
         }
-        action={newButton()}
+        action={newButton(true)}
       />
     );
   else
     content = (
-      <div className='rounded-lg border'>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('skills.columns.name')}</TableHead>
-              <TableHead>{t('skills.columns.description')}</TableHead>
-              <TableHead className='text-right'>
-                {t('skills.columns.files')}
-              </TableHead>
-              <TableHead className='text-right'>
-                {t('skills.columns.version')}
-              </TableHead>
-              <TableHead>{t('skills.columns.updated')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {skills.data.map((skill) => (
-              <TableRow
-                key={skill.id}
-                data-testid={`skill-${skill.id}`}
-                className='cursor-pointer'
-                onClick={() => void navigate(encodeURIComponent(skill.id))}
-              >
-                <TableCell>
-                  <div className='flex min-w-0 flex-col items-start gap-1'>
-                    <Link
-                      to={encodeURIComponent(skill.id)}
-                      onClick={(event) => event.stopPropagation()}
-                      className='block max-w-full truncate font-mono font-medium hover:underline'
-                    >
-                      {skill.name}
-                    </Link>
-                  </div>
-                </TableCell>
-                <TableCell className='max-w-md'>
-                  <span
-                    className='line-clamp-2 whitespace-normal text-muted-foreground'
-                    title={skill.description}
-                  >
-                    {skill.description || '—'}
-                  </span>
-                  {skill.compatibility ? (
-                    <span
-                      className='mt-1 block truncate text-xs text-muted-foreground'
-                      title={skill.compatibility}
-                    >
-                      {t('skills.compatibility', {
-                        value: skill.compatibility,
-                      })}
-                    </span>
-                  ) : null}
-                </TableCell>
-                <TableCell className='text-right tabular-nums'>
-                  {skill.fileCount}
-                </TableCell>
-                <TableCell className='text-right font-mono text-xs'>
-                  v{skill.version}
-                </TableCell>
-                <TableCell className='text-muted-foreground'>
-                  {format.relative(skill.updatedAt)}
-                </TableCell>
+      <div className='space-y-3'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Tabs
+            value={filter}
+            onValueChange={(value) =>
+              setFilter(value as 'all' | 'global' | 'unused')
+            }
+          >
+            <TabsList>
+              <TabsTrigger value='all'>{t('skills.filter.all')}</TabsTrigger>
+              <TabsTrigger value='global'>
+                {t('skills.filter.global')}
+              </TabsTrigger>
+              <TabsTrigger value='unused'>
+                {t('skills.filter.unused')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <Input
+            type='search'
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+            placeholder={t('skills.filter.search')}
+            aria-label={t('skills.filter.search')}
+            className='w-full sm:ml-auto sm:w-64'
+          />
+        </div>
+        <div className='rounded-lg border'>
+          <Table className={PHONE_CARD_TABLE}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>{t('skills.columns.name')}</TableHead>
+                <TableHead>{t('skills.columns.description')}</TableHead>
+                <TableHead>{t('skills.usedBy.column')}</TableHead>
+                <TableHead className='text-right'>
+                  {t('skills.columns.files')}
+                </TableHead>
+                <TableHead className='text-right'>
+                  {t('skills.columns.version')}
+                </TableHead>
+                <TableHead>{t('skills.columns.updated')}</TableHead>
               </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+            </TableHeader>
+            <TableBody>
+              {shown.map((skill) => (
+                <TableRow
+                  key={skill.id}
+                  data-testid={`skill-${skill.id}`}
+                  className='cursor-pointer'
+                  onClick={() => void navigate(encodeURIComponent(skill.id))}
+                >
+                  <TableCell>
+                    <div className='flex min-w-0 flex-col items-start gap-1'>
+                      <Link
+                        to={encodeURIComponent(skill.id)}
+                        onClick={(event) => event.stopPropagation()}
+                        className='block max-w-full truncate font-mono font-medium hover:underline'
+                      >
+                        {skill.name}
+                      </Link>
+                    </div>
+                  </TableCell>
+                  <TableCell className='max-w-md'>
+                    <span
+                      className='line-clamp-2 whitespace-normal text-muted-foreground'
+                      title={skill.description}
+                    >
+                      {skill.description || '—'}
+                    </span>
+                    {skill.compatibility ? (
+                      <span
+                        className='mt-1 block truncate text-xs text-muted-foreground'
+                        title={skill.compatibility}
+                      >
+                        {t('skills.compatibility', {
+                          value: skill.compatibility,
+                        })}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {skill.usage === undefined ? (
+                      '—'
+                    ) : skill.usage.global ? (
+                      <Badge variant='secondary'>
+                        {t('skills.usedBy.global')}
+                      </Badge>
+                    ) : skill.usage.targets > 0 ? (
+                      <span className='text-sm'>
+                        {t('skills.usedBy.targets', {
+                          count: skill.usage.targets,
+                        })}
+                      </span>
+                    ) : (
+                      <span className='text-sm text-muted-foreground'>
+                        {t('skills.usedBy.unused')}
+                      </span>
+                    )}
+                  </TableCell>
+                  <TableCell className='text-right tabular-nums'>
+                    {skill.fileCount}
+                  </TableCell>
+                  <TableCell className='text-right font-mono text-xs'>
+                    v{skill.version}
+                  </TableCell>
+                  <TableCell className='text-muted-foreground'>
+                    {format.relative(skill.updatedAt)}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          {shown.length === 0 ? (
+            <p className='p-6 text-center text-sm text-muted-foreground'>
+              {t('skills.filter.none')}
+            </p>
+          ) : null}
+        </div>
       </div>
     );
 
@@ -156,6 +249,13 @@ export default function SkillsPage(): ReactElement {
         actions={skills.data && skills.data.length > 0 ? newButton() : null}
       />
       {content}
+      {canManage ? (
+        <NewSkillDialog
+          open={creating}
+          onOpenChange={setCreating}
+          onImported={(skill) => void navigate(encodeURIComponent(skill.id))}
+        />
+      ) : null}
       <Outlet />
     </PageContainer>
   );

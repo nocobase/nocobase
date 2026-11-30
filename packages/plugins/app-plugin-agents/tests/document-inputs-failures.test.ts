@@ -1,4 +1,5 @@
 import type { NativeUIChunk } from '../server/online/agent/types.js';
+import { APICallError } from 'ai';
 import { afterEach, expect, it } from 'vitest';
 import {
   fileInputFailureTitles,
@@ -125,6 +126,35 @@ it('does not classify a later Provider failure as file preparation or expose its
   if (notice?.type === 'data-notice')
     expect(notice.data.params).toBeUndefined();
   expect(JSON.stringify(history)).not.toContain(secret);
+});
+
+it('shows a provider refusal in its own redacted words, in one line', async () => {
+  fixture = await createDocumentFixture({
+    stream: async () => {
+      throw new APICallError({
+        message:
+          'Incorrect API key provided:\n  sk-proj-abcdefghijklmnopqrstuvwx1234.',
+        url: 'https://api.example.com/v1/chat/completions',
+        requestBodyValues: {},
+        statusCode: 401,
+        isRetryable: false,
+      });
+    },
+  });
+  await fixture.agent.send([{ role: 'user', content: 'Hello' }]);
+  await fixture.settle();
+  const history = await fixture.agent.history();
+  const notice = history
+    .at(-1)
+    ?.parts.find((part) => part.type === 'data-notice');
+  expect(notice).toMatchObject({
+    data: { type: 'failed', title: 'Interrupted' },
+  });
+  const detail =
+    notice?.type === 'data-notice' ? notice.data.params?.detail : undefined;
+  expect(detail).toMatch(/^Incorrect API key provided: /u);
+  expect(detail).not.toContain('\n');
+  expect(detail).not.toContain('abcdefghijklmnopqrstuvwx1234');
 });
 
 it.each([

@@ -59,6 +59,53 @@ describe('team default skills', () => {
       ),
     ).toBe(true);
   });
+  it('summarizes where each skill is used on the list, without changing the detail', async () => {
+    h = await createHarness();
+    h.services.scopes.register({
+      key: 'project',
+      title: 'Project',
+      access: async () => ({ visible: true, manage: true }),
+      describe: async () => new Map(),
+    });
+    const everywhere = await h.services.skills.create('alice', {
+      content: skillMd('everywhere', 'Rules.'),
+    });
+    const scoped = await h.services.skills.create('alice', {
+      content: skillMd('scoped', 'Rules.'),
+    });
+    const unused = await h.services.skills.create('alice', {
+      content: skillMd('unused', 'Rules.'),
+    });
+    await h.services.skills.attach({ scope: 'global', scopeId: 'default' }, [
+      everywhere.id,
+    ]);
+    for (const scopeId of ['p1', 'p2'])
+      await h.services.skills.attach({ scope: 'project', scopeId }, [
+        scoped.id,
+      ]);
+    const listed = await h.request('GET', '/agents/skills', {
+      user: 'alice',
+      can: ['agents.skills/read'],
+    });
+    expect(listed.status).toBe(200);
+    const usage = Object.fromEntries(
+      listed.body.data.map((skill: { id: string; usage: unknown }) => [
+        skill.id,
+        skill.usage,
+      ]),
+    );
+    expect(usage).toEqual({
+      [everywhere.id]: { global: true, targets: 0 },
+      [scoped.id]: { global: false, targets: 2 },
+      [unused.id]: { global: false, targets: 0 },
+    });
+    const detail = await h.request('GET', `/agents/skills/${scoped.id}`, {
+      user: 'alice',
+      can: ['agents.skills/read'],
+    });
+    expect(detail.body.data).not.toHaveProperty('usage');
+  });
+
   it('allows only managers to replace global default and never enables global variables or agent skills', async () => {
     h = await createHarness();
     const skill = await h.services.skills.create('alice', {

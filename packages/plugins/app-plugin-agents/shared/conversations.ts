@@ -238,7 +238,15 @@ export interface ConversationRun {
 }
 
 /** A conversation in the history list. */
+/** The most a conversation list preview holds. */
+export const CONVERSATION_PREVIEW_MAX = 140;
+
 export interface ConversationSummary {
+  /**
+   * The last message's text, redacted, in one line of at most `CONVERSATION_PREVIEW_MAX` characters: only on the
+   * conversation list, which lists the caller's own conversations. Absent when it has no message yet.
+   */
+  readonly preview?: string;
   /** Linked work resolved for this conversation's owner in the list/detail snapshot. */
   readonly links?: readonly ConversationLink[];
   /** The optional project whose code this Runner conversation uses. */
@@ -452,6 +460,8 @@ export type ConversationNotice =
       readonly code: 'runFailed';
       readonly runId: string;
       readonly reason: FailureReason | null;
+      /** What went wrong in the failure's own words: one redacted line of at most 300 characters; absent when unknown. */
+      readonly detail?: string;
     }
   /** Cancellation was requested; this notice does not confirm the run has ended. */
   | { readonly code: 'runCancelled'; readonly runId: string }
@@ -814,6 +824,13 @@ export interface StartConversationRequest {
 
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
+  /**
+   * How it answers: through a model service (`api`) or on a runner (`machine`). Optional so lists built by other code
+   * need none; the chat agents route always sets it.
+   */
+  readonly kind?: 'api' | 'machine';
+  /** An agent answering through a model service: its model, when it has one of its own. */
+  readonly modelService?: string | null;
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */
   readonly efforts?: readonly string[];
   /** The Agent default; it can become unsupported after a capability update. */

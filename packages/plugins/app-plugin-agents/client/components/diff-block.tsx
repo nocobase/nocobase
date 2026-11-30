@@ -30,9 +30,9 @@ export function DiffBlock({
           className={cn(
             'px-2 whitespace-pre-wrap',
             line.kind === 'added' &&
-              'bg-[oklch(0.955_0.04_155)] text-[oklch(0.4_0.12_155)] dark:bg-[oklch(0.65_0.12_155/0.2)] dark:text-[oklch(0.85_0.12_155)]',
+              'bg-(--status-success-background) text-(--status-success)',
             line.kind === 'removed' &&
-              'bg-[oklch(0.955_0.03_25)] text-[oklch(0.45_0.18_27)] dark:bg-[oklch(0.62_0.18_25/0.2)] dark:text-[oklch(0.82_0.13_25)]',
+              'bg-destructive/10 text-destructive dark:bg-destructive/20',
           )}
         >
           {line.kind === 'added' ? '+ ' : line.kind === 'removed' ? '- ' : '  '}

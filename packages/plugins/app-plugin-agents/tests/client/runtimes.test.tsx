@@ -113,6 +113,13 @@ describe('runtimes page', () => {
     return sheet;
   };
 
+  /** The sheet's Coding tools tab: the tools part of its settings form. */
+  const openTools = async (sheet: HTMLElement): Promise<void> => {
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: 'runtimes.detail.tools' }),
+    );
+  };
+
   const openWorkspaces = async (sheet: HTMLElement): Promise<void> => {
     await userEvent.click(
       within(sheet).getByRole('tab', { name: 'runtimes.quota.workspaces' }),
@@ -144,6 +151,7 @@ describe('runtimes page', () => {
     });
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const opencode = within(sheet).getByTestId('runner-tool-opencode');
     expect(
       within(sheet).queryByText(
@@ -565,6 +573,7 @@ describe('runtimes page', () => {
     };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const row = within(sheet).getByTestId('runner-tool-claude');
     const cells = row.querySelectorAll('td').length;
     expect(cells).toBe(6);
@@ -645,6 +654,7 @@ describe('runtimes page', () => {
     };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     expect(
       within(sheet).getByText('runtimes.quota.automatic'),
     ).toBeInTheDocument();
@@ -942,6 +952,7 @@ describe('runtimes page', () => {
         within(row).queryByRole('button', { name: 'runtimes.quota.clear' }),
       ).toBeNull();
       const sheet = await openSheet();
+      await openTools(sheet);
       expect(
         within(within(sheet).getByTestId('runner-tool-claude')).getByRole(
           'button',
@@ -1389,6 +1400,7 @@ describe('runtimes page', () => {
     within(row).getByText(/^runtimes\.activity\.online\(active=1,slots=2,/u);
     expect(within(row).queryByTestId(/^tool-concurrency-/u)).toBeNull();
     const sheet = await openSheet();
+    await openTools(sheet);
     expect(
       within(sheet).getByLabelText(
         'runtimes.toolSlots.inputLabel(tool=tools.claude)',
@@ -1406,6 +1418,7 @@ describe('runtimes page', () => {
     runners[0] = { ...runners[0]!, toolSlots: { codex: 1 } };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     // One table: each tool's switch, sign-in, limit and runs, in one row.
     const claudeRow = within(sheet).getByTestId('runner-tool-claude');
     within(claudeRow).getByRole('switch');
@@ -1535,7 +1548,8 @@ describe('runtimes page', () => {
       callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
     ).toEqual({
       trust: 'ownerOnly',
-      enabledTools: ['codex', 'claude'],
+      // Connected first; its tools are enabled once it reports them.
+      enabledTools: [],
       slots: 3,
     });
     expect(within(dialog).getAllByText(/fgreg_secret/u).length).toBeGreaterThan(
@@ -1587,7 +1601,11 @@ describe('runtimes page', () => {
     expect(
       await within(dialog).findByText('connect.connected(name=build-box)'),
     ).toBeInTheDocument();
-    expect(within(dialog).getByText('runtimes.pathHint')).toBeInTheDocument();
+    // It reports no installed tools (an older runner): every tool is offered, Codex and Claude Code switched on.
+    expect(
+      within(dialog).getByRole('switch', { name: 'tools.codex' }),
+    ).toBeChecked();
+    expect(within(dialog).getByText('connect.toolsManual')).toBeInTheDocument();
   });
 
   it('lets a manager of runners add a runtime shared with all users', async () => {
@@ -1616,7 +1634,7 @@ describe('runtimes page', () => {
         callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
       ).toEqual({
         trust: 'team',
-        enabledTools: ['codex', 'claude'],
+        enabledTools: [],
         slots: 3,
       }),
     );
@@ -1626,6 +1644,7 @@ describe('runtimes page', () => {
     runners[0] = { ...runners[0]!, enabledTools: ['codex', 'pi'] };
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const claude = within(sheet).getByTestId('runner-tool-claude');
     expect(claude).toHaveAttribute('data-enabled', 'false');
     expect(within(claude).getByText('runtimes.tool.off')).toBeInTheDocument();
@@ -1656,6 +1675,7 @@ describe('runtimes page', () => {
   it('turns one tool off out of every tool', async () => {
     renderPage(<RuntimesPage />);
     const sheet = await openSheet();
+    await openTools(sheet);
     const codex = within(sheet).getByTestId('runner-tool-codex');
     expect(codex).toHaveAttribute('data-enabled', 'true');
     fireEvent.click(within(codex).getByRole('switch'));
@@ -1683,6 +1703,7 @@ describe('runtimes page', () => {
       within(row).queryByRole('button', { name: /actionsFor/u }),
     ).toBeNull();
     const sheet = await openSheet();
+    await openTools(sheet);
     within(sheet).getByText('runtimes.detail.readOnly');
     expect(within(sheet).getByLabelText('runtimes.edit.name')).toBeDisabled();
     expect(
@@ -1714,30 +1735,11 @@ describe('runtimes page', () => {
     expect(screen.queryByText('runtimes.edit.button')).toBeNull();
   });
 
-  it('adds a runtime that runs only the coding tools checked, with its concurrency', async () => {
+  it('connects a runtime first, with its concurrency, then enables the tools it found', async () => {
     renderRoute(<ConnectPage />, '/runtimes/connect', '/runtimes/connect');
     const dialog = await screen.findByRole('dialog');
-    for (const tool of ['claude', 'codex'])
-      expect(
-        within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),
-      ).toBeChecked();
-    for (const tool of ['claude', 'codex'])
-      fireEvent.click(
-        within(dialog).getByRole('checkbox', { name: `tools.${tool}` }),
-      );
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'connect.createCredential' }),
-    );
-    expect(
-      await within(dialog).findByText('connect.toolsRequired'),
-    ).toBeInTheDocument();
-    expect(callsTo('POST', 'agents/runners/registrationTokens')).toHaveLength(
-      0,
-    );
-
-    fireEvent.click(
-      within(dialog).getByRole('checkbox', { name: 'tools.codex' }),
-    );
+    // No tools are chosen before the runtime connected.
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
     const slots = within(dialog).getByLabelText('connect.slots');
     expect(slots).toHaveValue('3');
     fireEvent.change(slots, { target: { value: '65' } });
@@ -1751,16 +1753,12 @@ describe('runtimes page', () => {
       0,
     );
     fireEvent.change(slots, { target: { value: '3' } });
-    // Limits per tool are advanced options, folded away until asked for.
-    expect(dialog.querySelector('#ag-add-tool-slots-codex')).toBeNull();
     fireEvent.click(
       within(dialog).getByRole('button', { name: 'connect.advanced' }),
     );
-    // Only the checked tools take a limit.
     await waitFor(() =>
       expect(dialog.querySelector('#ag-add-tool-slots-codex')).not.toBeNull(),
     );
-    expect(dialog.querySelector('#ag-add-tool-slots-claude')).toBeNull();
     fireEvent.change(dialog.querySelector('#ag-add-tool-slots-codex')!, {
       target: { value: '1' },
     });
@@ -1772,7 +1770,7 @@ describe('runtimes page', () => {
       callsTo('POST', 'agents/runners/registrationTokens')[0]?.json,
     ).toEqual({
       trust: 'ownerOnly',
-      enabledTools: ['codex'],
+      enabledTools: [],
       slots: 3,
       toolSlots: { codex: 1 },
     });
@@ -1781,11 +1779,42 @@ describe('runtimes page', () => {
         /connect\.tokenToolSlots\(limits=tools\.codex 1\)/u,
       ),
     ).toBeInTheDocument();
+
+    // The runtime registers and reports what is installed: those are offered, switched on, enabled on Done.
+    runners.push({
+      ...runners[0]!,
+      id: 'r-new',
+      name: 'new-host',
+      enabledTools: [],
+      tools: [],
+      installedTools: ['claude', 'opencode'],
+    });
+    api.routes['PATCH agents/runners/r-new'] = (request) => ({
+      ...runners.at(-1),
+      ...(request.json as object),
+    });
+    const claude = await within(dialog).findByRole(
+      'switch',
+      { name: 'tools.claude' },
+      { timeout: 8000 },
+    );
+    expect(claude).toBeChecked();
     expect(
-      within(dialog).getByText(/connect\.tokenTools\(tools=tools\.codex\)/u),
-    ).toBeInTheDocument();
+      within(dialog).getByRole('switch', { name: 'tools.opencode' }),
+    ).toBeChecked();
     expect(
-      within(dialog).getByText(/connect\.tokenSlots\(slots=3\)/u),
-    ).toBeInTheDocument();
+      within(dialog).queryByRole('switch', { name: 'tools.codex' }),
+    ).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole('switch', { name: 'tools.opencode' }),
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'connect.done' }),
+    );
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/runners/r-new')[0]?.json).toEqual({
+        enabledTools: ['claude'],
+      }),
+    );
   });
 });

@@ -1,5 +1,5 @@
 /** The Usage page: one toolbar with the grouping as a select, and the daily chart above the table. */
-import { screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -70,7 +70,11 @@ function report(groupBy: UsageReport['groupBy']): UsageReport {
   };
 }
 
-const usageCalls = () => callsTo('GET', 'agents/usage');
+// The report reads; the previous period's totals (`series: false`) are read beside them for the summary.
+const usageCalls = () =>
+  callsTo('GET', 'agents/usage').filter(
+    (call) => call.query?.series !== false && call.query?.series !== 'false',
+  );
 
 describe('Agent management › Usage', () => {
   beforeEach(() => {
@@ -208,6 +212,32 @@ describe('Agent management › Usage', () => {
     const total = await screen.findByText('usage.total');
     const cells = total.closest('tr')!.querySelectorAll('td');
     expect(cells[2]).toHaveTextContent('—');
+  });
+
+  it('says the period had no run and offers the last 90 days', async () => {
+    resetApi({
+      'agents/usage': () => ({ ...report('agent'), rows: [], daily: [] }),
+      'agents/models': () => [],
+      'agents/usage/groups': () => [],
+      'agents/usage/models': () => ({ from: DAY, to: DAY, rows: [] }),
+      'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
+      agents: () => [],
+      'agents/users': () => [],
+    });
+    renderRoute(
+      <UsagePage />,
+      '/usage',
+      '/usage?from=2026-09-01&to=2026-09-30',
+    );
+    const empty = await screen.findByTestId('usage-empty');
+    expect(empty).toHaveTextContent('usage.emptyState.title');
+    fireEvent.click(within(empty).getByText('usage.emptyState.wider'));
+    await waitFor(() =>
+      expect(usageCalls().at(-1)?.query).toMatchObject({
+        from: '2026-07-03',
+        to: '2026-09-30',
+      }),
+    );
   });
 
   it('shows online agent sources and their costs even without runs', async () => {

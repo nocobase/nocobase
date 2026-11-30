@@ -228,6 +228,8 @@ export interface UsageRow {
    */
   readonly name: string | null;
   readonly runs: number;
+  /** Of `runs`, those that failed; optional so rows built by other code need none. */
+  readonly failedRuns?: number;
   /** The runs' time from start to finish, added up. */
   readonly durationMs: number;
   readonly inputTokens: number;

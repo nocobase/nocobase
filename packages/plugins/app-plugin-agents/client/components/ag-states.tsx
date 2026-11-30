@@ -77,7 +77,7 @@ export function AgLoadError({
   );
 }
 
-/** An empty list: icon, title, one sentence and an optional action. */
+/** An empty list: icon, title, one sentence and its actions side by side, the primary one first. */
 export function AgEmpty({
   icon,
   title,
@@ -98,7 +98,11 @@ export function AgEmpty({
           <EmptyDescription>{description}</EmptyDescription>
         ) : null}
       </EmptyHeader>
-      {action ? <EmptyContent>{action}</EmptyContent> : null}
+      {action ? (
+        <EmptyContent className='flex-row flex-wrap justify-center'>
+          {action}
+        </EmptyContent>
+      ) : null}
     </Empty>
   );
 }

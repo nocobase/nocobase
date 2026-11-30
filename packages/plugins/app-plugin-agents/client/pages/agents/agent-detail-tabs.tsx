@@ -12,8 +12,6 @@ import { agentModelOf } from '../../../shared/model-catalog.js';
 import { GLOBAL_SKILL_TARGET } from '../../../shared/skills.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgTag } from '../../components/ag-tag.js';
-import { TONE_CLASS } from '../../components/ag-tag-tones.js';
-import { Badge } from '../../components/ui/badge.js';
 import { Skeleton } from '../../components/ui/skeleton.js';
 import {
   Table,
@@ -119,7 +117,7 @@ export function AgentActionsTab({
               {list.map((option) => (
                 <li key={option.key}>
                   <AgTag
-                    tone='blue'
+                    tone='info'
                     title={
                       option.description
                         ? text(option.description, option.key)
@@ -231,16 +229,9 @@ export function AgentRunsTab({
                 {run.subject.kind} · {run.subject.id}
               </TableCell>
               <TableCell>
-                <Badge
-                  variant='secondary'
-                  className={TONE_CLASS[RUN_STATUS_TONE[run.status]]}
-                >
-                  <span
-                    aria-hidden='true'
-                    className='size-1.5 rounded-full bg-current'
-                  />
+                <AgTag tone={RUN_STATUS_TONE[run.status]} dot>
                   {t(`runs.status.${run.status}`)}
-                </Badge>
+                </AgTag>
               </TableCell>
               <TableCell
                 className='whitespace-nowrap text-xs text-muted-foreground'

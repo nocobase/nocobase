@@ -24,6 +24,7 @@ import type { AdminEnv } from '../routes/admin.js';
 import { tags } from '../routes/openapi.js';
 import {
   ModelCatalogQuery,
+  DefaultModelsSchema,
   ModelCatalogServiceSchema,
   ModelCheckSchema,
   ModelProviderSchema,
@@ -249,6 +250,49 @@ export function createModelRoutes(
     async (context) =>
       context.json({
         data: await online.services.check(context.req.valid('json')),
+      }),
+  );
+  router.get(
+    '/modelDefaults',
+    scoped,
+    allow('agents.services', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Get the default models',
+      operationId: 'agentsGetModelDefaults',
+      ...cliRoute({ command: 'service defaults get' }),
+      description:
+        'Needs `agents.services` read. The default chat model as set, and the one online agents without a model of their own use now.',
+      responses: {
+        200: dataResponse(DefaultModelsSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    async (context) => context.json({ data: await online.services.defaults() }),
+  );
+  router.put(
+    '/modelDefaults/chat',
+    scoped,
+    allow('agents.services', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Set the default chat model',
+      operationId: 'agentsSetDefaultChatModel',
+      ...cliRoute({ command: 'service defaults set-chat' }),
+      description:
+        'Needs `agents.services` manage. The chat model online agents without a model of their own use; it must be a chat model an enabled service offers (400 otherwise).',
+      responses: {
+        200: dataResponse(DefaultModelsSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', ModelRefSchema),
+    async (context) =>
+      context.json({
+        data: await online.services.setDefaultChat(
+          context.req.valid('json'),
+          context.get('caller').userId,
+        ),
       }),
   );
   router.patch(

@@ -53,6 +53,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     notFound: 'Этого больше нет.',
     requestFailed: 'Запрос не выполнен. Повторите попытку.',
     retry: 'Повторить',
+    secretKeptTail:
+      'Задан, оканчивается на {{tail}} — оставьте пустым, чтобы сохранить',
     secretKept: 'Задано — оставьте пустым, чтобы сохранить',
   },
   status: {
@@ -112,6 +114,140 @@ const ruRU: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
+    add: {
+      open: 'Add agent',
+      title: 'Add an agent',
+      description:
+        'Choose how it answers. You can change its settings afterwards.',
+      api: {
+        title: 'Through a model API',
+        description:
+          'Answers with a model service you set up, with its own name, instructions and skills.',
+      },
+      machine: {
+        title: 'On a machine',
+        description:
+          'A coding tool and model a runtime runs, such as Claude Code or Codex.',
+      },
+    },
+    api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
+      heading: 'Model API agents',
+      hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
+      builtInName: 'Assistant',
+      builtIn: 'Built-in',
+      noDescription: 'No description',
+      defaultModel: 'Default chat model',
+      everyone: 'Everyone',
+      someRoles_one: '{{count}} role',
+      someRoles_other: '{{count}} roles',
+      someRoles_few: '{{count}} roles',
+      someRoles_many: '{{count}} roles',
+      status: { enabled: 'Enabled', disabled: 'Disabled' },
+      columns: {
+        agent: 'Agent',
+        model: 'Model',
+        who: 'Who can chat',
+        status: 'Status',
+      },
+      actionsFor: 'Actions for {{name}}',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleted: '{{name}} deleted.',
+      deleteTitle: 'Delete {{name}}?',
+      deleteHint:
+        'People can no longer start conversations with it. Its conversations stay.',
+      newTitle: 'New model API agent',
+      editTitle: 'Edit agent',
+      formHint:
+        'What people chat with: its name, the model it calls, what it is told and what it may do.',
+      name: 'Name',
+      description: 'What it is for',
+      model: 'Model',
+      newService: 'Новый сервис моделей…',
+      tabs: {
+        label: 'Разделы агента',
+        settings: 'Настройки',
+        activity: 'Разговоры и использование',
+        history: 'История изменений',
+      },
+      activity: {
+        loadFailed: 'Не удалось загрузить разговоры и использование',
+        conversations: 'Разговоры за 30 дней',
+        members: 'Участники',
+        tokens: 'Токены',
+        cost: 'Оценка стоимости',
+        capped: 'Учтены только последние разговоры.',
+        none: 'Нет разговоров за последние 30 дней',
+        title: 'Разговор',
+        member: 'Участник',
+        time: 'Последнее сообщение',
+        untitled: 'Без названия',
+        privacy:
+          'Только названия: сообщения разговора видит лишь его участник. Полное использование — на странице «Использование».',
+        usageLink: 'Открыть использование',
+      },
+      history: {
+        loadFailed: 'Не удалось загрузить историю изменений',
+        empty: 'Изменений пока нет',
+        emptyHint: 'Изменения, сохранённые с этого момента, появятся здесь.',
+        someone: 'Кто-то',
+        on: 'Вкл.',
+        off: 'Выкл.',
+        none: 'Нет',
+        skills_one: '{{count}} навык',
+        skills_other: '{{count}} навыка',
+        skills_few: '{{count}} навыка',
+        skills_many: '{{count}} навыков',
+        actions: {
+          created: 'создал(а)',
+          updated: 'изменил(а)',
+          enabled: 'включил(а)',
+          disabled: 'выключил(а)',
+          restored: 'восстановил(а) настройки по умолчанию',
+          variables: 'изменил(а) переменные',
+          archived: 'архивировал(а)',
+        },
+        fields: {
+          name: 'Имя',
+          description: 'Назначение',
+          model: 'Модель',
+          instructions: 'Инструкции',
+          capabilities: 'Возможности',
+          skillIds: 'Навыки',
+          chatRoles: 'Кто может общаться',
+          enabled: 'Включён',
+        },
+      },
+      builtInTitle: 'Встроен в приложение',
+      builtInHint:
+        'Его нельзя удалить. Имя, модель, инструкции и круг собеседников можно менять, а «Восстановить по умолчанию» вернёт их.',
+      modelHint: 'The default chat model follows the model services page.',
+      instructions: 'Instructions',
+      instructionsPlaceholder: 'What it is told before every conversation',
+      capabilitiesLabel: 'What it may do',
+      capabilities: {
+        webSearch: 'Search the web',
+        attachments: 'Read attached files',
+        appData: 'Read and change application data',
+      },
+      skills: 'Skills',
+      enabled: 'Enabled',
+      restore: 'Restore defaults',
+      create: 'Create',
+      created: 'Agent created.',
+      saved: 'Agent saved.',
+    },
     unavailableNow: 'Сейчас недоступен',
     title: 'Agent',
     description:
@@ -201,7 +337,72 @@ const ruRU: LocaleResource<typeof enUS> = {
       done: '{{name}} сохранён',
       model: 'Модель',
     },
+    runnerEmpty: {
+      title: 'Агентов на машинах пока нет',
+      hint: 'Добавьте агента из инструментов и моделей, о которых сообщили среды; участники смогут выбрать его в чате.',
+      add: 'Добавить агентов на машинах',
+    },
+    why: {
+      summary_one: '{{count}} агент сейчас не может нормально общаться',
+      summary_other:
+        'Агентов, которые сейчас не могут нормально общаться: {{count}}',
+      summary_few: '{{count}} агента сейчас не могут нормально общаться',
+      summary_many: '{{count}} агентов сейчас не могут нормально общаться',
+      separator: ': ',
+      more_one: 'и ещё {{count}}.',
+      more_other: 'и ещё {{count}}.',
+      more_few: 'и ещё {{count}}.',
+      more_many: 'и ещё {{count}}.',
+      view: 'Открыть',
+      queuedTitle: 'Новые разговоры будут ждать',
+      cannotTitle: 'Сейчас он не может общаться',
+      noRunner: 'Нет сред в сети, где он есть; новые разговоры ждут в очереди.',
+      othersPersonal:
+        'Он есть только в личных средах других людей, а они берут только работу владельца.',
+      unreported:
+        'Ни одна среда недавно не сообщала о его инструменте и модели.',
+      noDefault: 'Он использует модель чата по умолчанию, но она не задана.',
+      service: {
+        refused: 'его сервис моделей {{service}} отклонил ключ: {{message}}',
+        off: 'его сервис моделей {{service}} выключен.',
+        missing: 'его сервиса моделей {{service}} больше нет.',
+      },
+      fix: {
+        runtimes: 'Открыть среды',
+        defaultModel: 'Задать модель по умолчанию',
+        chooseModel: 'Выбрать другую модель',
+        replaceKey: 'Заменить ключ',
+        turnOn: 'Включить сервис',
+      },
+    },
+    machine: {
+      description:
+        'Работает на машинах команды: в чём он силён, кто может общаться и где он работает.',
+      toolModel: 'Инструмент и модель',
+      toolModelHint:
+        'Не меняется после добавления. Для другой модели добавьте другого агента.',
+      advanced: 'Дополнительно',
+      whereTitle: 'Где он работает',
+      whereAny:
+        'Любая доступная среда, где выполнен вход в его инструмент и модель. Разговор остаётся в одной среде; личная среда берёт только разговоры владельца.',
+      noneOnline: 'Сейчас ни одна не в сети.',
+      more_one: 'и ещё {{count}}',
+      more_other: 'и ещё {{count}}',
+      more_few: 'и ещё {{count}}',
+      more_many: 'и ещё {{count}}',
+    },
     available: {
+      dialogTitle: 'Добавить агентов на машинах',
+      dialogDescription:
+        'Выберите из инструментов и моделей, о которых сообщили среды выполнения. Каждый агент — это «инструмент / модель», он работает в любой среде, где они есть.',
+      refresh: 'Проверить снова',
+      missingTool: 'Не видите нужный инструмент или машину?',
+      missingToolHint:
+        'Установите инструмент на машину и подключите её как среду выполнения; её инструменты появятся здесь после отчёта.',
+      connectRuntime: 'Добавить среду выполнения',
+      noRuntimeTitle: 'Пока нет сред выполнения в сети',
+      noRuntimeHint:
+        'Подключите машину с Claude Code, Codex или другим инструментом; её инструменты и модели появятся здесь, когда она будет в сети.',
       open: 'Добавить Agent',
       title: 'Доступные модели',
       description:
@@ -431,6 +632,14 @@ const ruRU: LocaleResource<typeof enUS> = {
     consultation: 'Консультация',
   },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: 'Прочее использование моделей',
       description:
@@ -452,6 +661,12 @@ const ruRU: LocaleResource<typeof enUS> = {
     loadFailed: 'Не удалось загрузить данные об использовании',
     groupBy: 'Группировать по',
     groupByValue: 'Группировать по: {{group}}',
+    emptyState: {
+      title: 'За этот период запусков нет',
+      hint: 'Использование появится здесь, когда участники пообщаются с агентами или агенты на машинах выполнят работу. Попробуйте другой период.',
+      wider: 'Показать за 90 дней',
+      chat: 'Перейти к чату',
+    },
     empty: 'За этот период запусков нет.',
     total: 'Итого',
     noGroup: 'Нет',
@@ -495,6 +710,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       type: 'Тип Agent',
     },
     columns: {
+      failed: 'Сбои',
       runs: 'Запуски',
       duration: 'Длительность',
       input: 'Ввод',
@@ -659,6 +875,33 @@ const ruRU: LocaleResource<typeof enUS> = {
     unknown: 'Запуск завершился ошибкой.',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Нет сигнала с {{time}}',
+      hint: 'Последний раз в сети {{at}}. Выполните {{command}} на машине, чтобы узнать причину; после перезапуска среда подключится снова и разговоры из очереди продолжатся.',
+    },
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtime is offline. Runs that only it can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_few:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_many:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     quota: {
       ceilingReached: 'Порог квоты достигнут',
       ceilingLabel: 'Приостановить при',
@@ -997,6 +1240,19 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     title: 'Добавить среду выполнения',
     description:
       'Выберите инструменты для программирования и область использования, затем настройте runner на целевой машине.',
@@ -1047,6 +1303,35 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      all: 'Все',
+      waiting: 'Ждёт вас',
+      running: 'Выполняется',
+      untitled: 'Без названия',
+      recent: 'Recent conversations',
+    },
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     thinking: {
       levels: {
         'provider-default': 'По умолчанию',
@@ -1174,6 +1459,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       },
       title: 'Шаги',
       waiting: 'Ожидание среды выполнения, которая возьмёт задание…',
+      elapsed: 'Выполняется · {{time}}',
       starting: 'Запуск…',
       started: 'Agent отвечает.',
       finished: 'Agent закончил отвечать.',
@@ -1526,6 +1812,21 @@ const ruRU: LocaleResource<typeof enUS> = {
     saved: 'Модель чата по умолчанию теперь {{model}}.',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'Сервисы моделей',
     columns: {
       name: 'Название',
@@ -1539,7 +1840,39 @@ const ruRU: LocaleResource<typeof enUS> = {
         'После добавления сервиса модели онлайн-Agent смогут отвечать через него.',
       readOnly: 'Попросите администратора добавить сервис модели.',
     },
+    usage: {
+      title: 'Использование',
+      agents_one: 'Его использует {{count}} агент:',
+      agents_other: 'Его используют агентов: {{count}}:',
+      agents_few: 'Его используют {{count}} агента:',
+      agents_many: 'Его используют {{count}} агентов:',
+      none: 'Его не использует ни один агент.',
+      cost: 'за 30 дней {{cost}}',
+    },
     add: {
+      description: 'После подключения агенты смогут использовать его модели.',
+      keyHint: 'Сохраняется зашифрованным и больше не показывается.',
+      refused: 'Провайдер отказал: {{message}}',
+      more: 'Имя и базовый URL (необязательно)',
+      fetch: 'Проверить и получить модели',
+      fetchHint: 'Введите ключ и получите модели провайдера.',
+      fetched_one: 'Подключено · найдена {{count}} модель',
+      fetched_other: 'Подключено · найдено моделей: {{count}}',
+      fetched_few: 'Подключено · найдено {{count}} модели',
+      fetched_many: 'Подключено · найдено {{count}} моделей',
+      chosenHint_one:
+        'Отмечена {{count}} частая модель; список можно изменить позже.',
+      chosenHint_other:
+        'Отмечено частых моделей: {{count}}; список можно изменить позже.',
+      chosenHint_few:
+        'Отмечены {{count}} частые модели; список можно изменить позже.',
+      chosenHint_many:
+        'Отмечено {{count}} частых моделей; список можно изменить позже.',
+      save: 'Добавить сервис',
+      saveWith_one: 'Добавить сервис · {{count}} модель',
+      saveWith_other: 'Добавить сервис · моделей: {{count}}',
+      saveWith_few: 'Добавить сервис · {{count}} модели',
+      saveWith_many: 'Добавить сервис · {{count}} моделей',
       open: 'Добавить сервис',
       title: 'Добавить сервис модели',
       provider: 'Тип провайдера',
@@ -1571,6 +1904,15 @@ const ruRU: LocaleResource<typeof enUS> = {
       deleted: '{{title}} удалён.',
     },
     connection: {
+      refused: 'Провайдер отклонил ключ: {{message}}',
+      keyKeptHint:
+        'После сохранения видны только последние четыре символа. Чтобы заменить, вставьте новый ключ.',
+      retest: 'Проверить снова',
+      testHint: 'Проверяет только ключ и адрес; модель выбирать не нужно.',
+      listed_one: 'Подключено · у провайдера {{count}} модель',
+      listed_other: 'Подключено · моделей у провайдера: {{count}}',
+      listed_few: 'Подключено · у провайдера {{count}} модели',
+      listed_many: 'Подключено · у провайдера {{count}} моделей',
       apiKey: 'API-ключ',
       keyPlaceholder: 'Вставьте API-ключ',
       baseUrl: 'Базовый URL',
@@ -1587,6 +1929,8 @@ const ruRU: LocaleResource<typeof enUS> = {
         'OpenCode отправляет x-opencode-session с каждым запросом (один id сеанса на разговор). Каждое семейство моделей обслуживается через свой API: DeepSeek, GLM, Kimi и MiMo — через DeepSeek или OpenAI-совместимый, Claude, MiniMax и Qwen — через Anthropic, GPT и Grok — через OpenAI. Добавьте сервис каждого нужного типа, все с этим базовым URL.',
     },
     models: {
+      filter: 'Типы моделей',
+      all: 'Все',
       title: 'Модели',
       description:
         'Отметьте модели, которые предлагает этот сервис, и укажите назначение каждой: модели чата отвечают за Agent, модели эмбеддингов индексируют текст для поиска, модели переранжирования упорядочивают результаты поиска. Модель эмбеддингов может запрашивать векторы определённого размера.',
@@ -1629,7 +1973,14 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Не удалось загрузить цены моделей',
+    page: {
+      hint: 'Цены за миллион токенов, только для оценки расходов. Показаны включённые модели и модели, использованные за последние 90 дней.',
+      currency: 'Валюта',
+    },
     section: {
+      onlineHint: 'Оплата по токенам',
+      runnerHint: 'Только инструменты, о которых сообщили среды',
+      noTools: 'Ни одна среда ещё не сообщила об инструментах.',
       title: 'Цены моделей',
       description:
         'За миллион токенов, ввод / вывод. По ним в отчётах рассчитываются затраты.',
@@ -1639,6 +1990,12 @@ const ruRU: LocaleResource<typeof enUS> = {
       runner: 'Runner (инструменты для программирования)',
     },
     price: {
+      status: 'Статус',
+      cacheRead: 'Чтение кэша / 1M',
+      cacheReadOf: 'Цена чтения кэша {{model}} за миллион токенов',
+      recent: 'За 30 дней',
+      tokens: '{{tokens}} токенов',
+      priced: 'Цена задана',
       model: 'Модель',
       state: 'Источник цены и действия',
       input: 'Ввод / 1M',
@@ -1657,7 +2014,30 @@ const ruRU: LocaleResource<typeof enUS> = {
       invalid: 'Цены — числа от 0 и больше.',
       readOnly: 'Менять цены может только тот, кто управляет ценами моделей.',
     },
+    bar: {
+      label: 'Несохранённые изменения цен',
+      changed_one:
+        'Изменена {{count}} цена. При сохранении все прошлые расходы будут пересчитаны.',
+      changed_other:
+        'Изменено цен: {{count}}. При сохранении все прошлые расходы будут пересчитаны.',
+      changed_few:
+        'Изменены {{count}} цены. При сохранении все прошлые расходы будут пересчитаны.',
+      changed_many:
+        'Изменено {{count}} цен. При сохранении все прошлые расходы будут пересчитаны.',
+      invalid: 'Исправьте суммы, отмеченные красным, перед сохранением.',
+      undo: 'Отменить',
+      save: 'Сохранить цены',
+      saved: 'Цены сохранены.',
+    },
     tool: {
+      byTokens: 'По токенам',
+      bySubscription: 'Подписка, без оценки',
+      billing: 'Как оплачивается {{tool}}',
+      summary: '{{models}} · {{tokens}} токенов за 30 дней',
+      models_one: '{{count}} модель',
+      models_other: '{{count}} модели',
+      models_few: '{{count}} модели',
+      models_many: '{{count}} моделей',
       description:
         'Стоимость запусков {{tool}} по модели, о которой сообщает каждый запуск.',
       subscription: 'Подписка (без оплаты)',
@@ -1677,6 +2057,22 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} place',
+      targets_other: '{{count}} places',
+      targets_few: '{{count}} places',
+      targets_many: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Подключения',
     globalMount: 'Глобальное подключение',
     globalMountDescription:
@@ -1688,6 +2084,33 @@ const ruRU: LocaleResource<typeof enUS> = {
     title: 'Навыки',
     description:
       'Повторно используемые инструкции со вспомогательными файлами. Подключайте командные навыки по умолчанию глобально или к проекту либо рабочему каталогу.',
+    newDialog: {
+      title: 'Новый навык',
+      description:
+        'Имя и назначение попадут в заголовок SKILL.md; YAML писать не нужно.',
+      start: 'С чего начать',
+      template: 'Шаблон',
+      templateHint: 'С разделами «Когда использовать», шаги и примеры',
+      zip: 'Импорт zip',
+      zipHint: 'Готовый каталог навыка с SKILL.md',
+      name: 'Имя',
+      nameHint: 'Строчные буквы, цифры и дефисы; это имя каталога навыка.',
+      nameInvalid:
+        'Только строчные буквы, цифры и одиночные дефисы, не в начале и не в конце.',
+      what: 'Описание',
+      whatHint:
+        'Что делает и когда применять; по этому агенты решают, читать ли его.',
+      whatRequired: 'Укажите назначение.',
+      zipNote:
+        'SKILL.md в архиве задаёт имя и описание навыка; выберите файл, чтобы импортировать.',
+      create: 'Создать и редактировать',
+    },
+    tabs: {
+      label: 'Разделы навыка',
+      content: 'Содержимое',
+      use: 'Где используется',
+      versions: 'Версии · v{{version}}',
+    },
     new: 'Новый навык',
     newTitle: 'Новый навык',
     newDescription:
@@ -1793,6 +2216,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       noPreview: 'Для этого типа файлов предпросмотра нет.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Исправьте заголовочный блок SKILL.md',
       reasons: {
         missing:

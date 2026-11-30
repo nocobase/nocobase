@@ -1,6 +1,20 @@
 /** The skill library (`client/pages/skills/`): the list, a skill's workbench and its versions. */
 const skillsEnUS = {
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} place',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Attachments',
     globalMount: 'Global attachment',
     globalMountDescription:
@@ -12,6 +26,34 @@ const skillsEnUS = {
     title: 'Skills',
     description:
       'Reusable instructions with supporting files. Attach team defaults globally or to a project or working directory.',
+    newDialog: {
+      title: 'New skill',
+      description:
+        'Its name and purpose go into SKILL.md’s front matter; no YAML to write.',
+      start: 'Where to start',
+      template: 'Template',
+      templateHint: 'With “When to use”, steps and examples',
+      zip: 'Import zip',
+      zipHint: 'An existing skill directory with SKILL.md',
+      name: 'Name',
+      nameHint:
+        'Lower-case letters, digits and hyphens; it names the skill’s directory.',
+      nameInvalid:
+        'Use lower-case letters, digits and single hyphens, not at the start or end.',
+      what: 'Description',
+      whatHint:
+        'Say what it does and when to use it; agents decide from this whether to read it.',
+      whatRequired: 'Say what it is for.',
+      zipNote:
+        'The zip’s SKILL.md names and describes the skill; choose the file to import it.',
+      create: 'Create and edit',
+    },
+    tabs: {
+      label: 'Skill sections',
+      content: 'Content',
+      use: 'Used by',
+      versions: 'Versions · v{{version}}',
+    },
     new: 'New skill',
     newTitle: 'New skill',
     newDescription:
@@ -115,6 +157,7 @@ const skillsEnUS = {
       noPreview: 'No preview for this kind of file.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Fix the front matter of SKILL.md',
       reasons: {
         missing:

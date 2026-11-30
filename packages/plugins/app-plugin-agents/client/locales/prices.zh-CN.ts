@@ -4,7 +4,14 @@ import type { PricesLocale } from './prices.en-US.js';
 const pricesZhCN: PricesLocale = {
   prices: {
     loadFailed: '无法加载模型价格',
+    page: {
+      hint: '每百万 tokens 的价格，只用来估算费用。只列出启用或近 90 天用过的模型。',
+      currency: '币种',
+    },
     section: {
+      onlineHint: '按 tokens 计费',
+      runnerHint: '只列出已连接的编码工具',
+      noTools: '还没有运行环境上报编码工具。',
       title: '模型价格',
       description: '按每百万 token 计，输入 / 输出。报表据此计算费用。',
       online: '在线（模型服务）',
@@ -12,6 +19,12 @@ const pricesZhCN: PricesLocale = {
       runner: 'Runner（编码工具）',
     },
     price: {
+      status: '状态',
+      cacheRead: '缓存读取 / 1M',
+      cacheReadOf: '{{model}} 的缓存读取价格（每百万 tokens）',
+      recent: '近 30 天',
+      tokens: '{{tokens}} tokens',
+      priced: '已定价',
       model: '模型',
       state: '价格来源与操作',
       input: '输入 / 百万',
@@ -29,7 +42,22 @@ const pricesZhCN: PricesLocale = {
       invalid: '价格必须是非负数。',
       readOnly: '只有可以管理模型价格的人能修改。',
     },
+    bar: {
+      label: '未保存的价格修改',
+      changed_one: '修改了 {{count}} 个价格，保存后重新估算全部历史费用。',
+      changed_other: '修改了 {{count}} 个价格，保存后重新估算全部历史费用。',
+      invalid: '先修正标红的金额再保存。',
+      undo: '撤销',
+      save: '保存价格',
+      saved: '价格已保存。',
+    },
     tool: {
+      byTokens: '按 tokens',
+      bySubscription: '订阅，不估算',
+      billing: '{{tool}} 的计费方式',
+      summary: '{{models}} · 近 30 天 {{tokens}} tokens',
+      models_one: '{{count}} 个模型',
+      models_other: '{{count}} 个模型',
       description: '{{tool}} 运行的费用，按每次运行上报的模型计价。',
       subscription: '包月/订阅（不计费）',
       subscriptionTag: '订阅',

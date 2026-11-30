@@ -35,6 +35,7 @@ import {
   type UIStreamChannel,
 } from '../transport/streams.js';
 import {
+  APICallError,
   streamText,
   Output,
   toUIMessageStream,
@@ -52,6 +53,7 @@ import {
 import { MESSAGE_CONTENT_MAX } from '../../../../shared/conversations.js';
 import type { ModelRef, ReasoningLevel } from '../../../../shared/models.js';
 import { conflict, invalid } from '../../../kernel/errors.js';
+import { failureLine } from '../../../core/runs/failure-message.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
 import type { OnlineAgentSessionManager } from '../contracts.js';
@@ -92,6 +94,8 @@ export class NativeOnlineAgent {
       modelUsage?: ModelUsageRecorder;
       model(ref: ModelRef, sessionId: string): Promise<LanguageModel>;
       onError(error: unknown): void;
+      /** The provider refused a call to `modelService`; `detail` is its redacted words in one line. */
+      onProviderRefusal?(modelService: string, detail: string): void;
       complete(
         id: string,
         execution: NativeExecution,
@@ -163,6 +167,8 @@ export class NativeOnlineAgent {
       ReturnType<OnlineAgentSessionManager['load']>
     >['config'];
     let sdkFailure = false;
+    /** The provider's own words when it refused a call of this execution. */
+    let providerFailure: string | undefined;
     const thinkingNotices: ThinkingNotice[] = [];
     let thinking: ReasoningLevel | undefined;
     let waitingApprovals = false;
@@ -539,6 +545,7 @@ export class NativeOnlineAgent {
         },
         onError: ({ error }) => {
           sdkFailure = true;
+          providerFailure ??= providerRefusal(error);
           this.deps.onError(error);
         },
       });
@@ -602,6 +609,7 @@ export class NativeOnlineAgent {
       }
     } catch (error) {
       outcome = execution.abort.signal.aborted ? 'cancelled' : 'failed';
+      if (outcome === 'failed') providerFailure ??= providerRefusal(error);
       if (outcome === 'failed' && preparingFiles)
         fileInputFailure =
           error instanceof FileInputError &&
@@ -622,6 +630,7 @@ export class NativeOnlineAgent {
           model: selected.model,
           ...usage,
           units: 1,
+          conversationId: id,
         })
         .catch((error: unknown) => this.deps.onError(error));
     await Promise.allSettled(pending);
@@ -682,10 +691,20 @@ export class NativeOnlineAgent {
                 ? fileInputFailureTitles[fileInputFailure]
                 : 'Interrupted',
         ...(fileInputFailure
-          ? { params: { fileInputReason: fileInputFailure } }
-          : {}),
+          ? {
+              params: { fileInputReason: fileInputFailure } as Record<
+                string,
+                string
+              >,
+            }
+          : outcome === 'failed' && providerFailure
+            ? // The provider's own words; older clients ignore params they do not know.
+              { params: { detail: providerFailure } as Record<string, string> }
+            : {}),
       },
     };
+    if (outcome === 'failed' && providerFailure)
+      this.deps.onProviderRefusal?.(selected.modelService, providerFailure);
     let snapshot: NativeSnapshot | undefined;
     execution.finalize = async () => {
       await execution.toolExecution?.dispose();
@@ -784,4 +803,13 @@ export class NativeOnlineAgent {
       if (output) await this.deps.uiStreams.close(id, output);
     }
   }
+}
+
+/**
+ * The provider's redacted words when `error` is its refusal of a call (an HTTP answer it gave: a bad key, no quota, an
+ * unknown model), in one line; undefined for anything else (an abort, a tool, this server).
+ */
+function providerRefusal(error: unknown): string | undefined {
+  if (!APICallError.isInstance(error)) return undefined;
+  return failureLine(error.message) ?? undefined;
 }

@@ -737,3 +737,22 @@ export async function readQueueWait(
     agentPosition: state.agentPosition.get(run.id) ?? 1,
   };
 }
+
+/**
+ * How many runs wait in the queue: every queued run, or only `actorUserId`'s. One count over the run table's status;
+ * read by the runtimes page beside its runner list.
+ */
+export async function countQueuedRuns(
+  conn: DatabaseConnection,
+  actorUserId?: string,
+): Promise<number> {
+  return runsRepo(conn).count({
+    filter: (f) =>
+      actorUserId === undefined
+        ? f.string('status').eq('queued')
+        : f.and([
+            f.string('status').eq('queued'),
+            f.string('actorUserId').eq(actorUserId),
+          ]),
+  });
+}

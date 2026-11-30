@@ -229,8 +229,17 @@ describe('Agent management › Usage › Prices', () => {
       within(row).getByText('prices.price.via(pattern=claude-*)'),
     ).toBeInTheDocument();
     await userEvent.click(
-      screen.getByRole('switch', { name: 'prices.tool.subscription' }),
+      within(
+        screen.getByRole('group', {
+          name: /prices\.tool\.billing\(tool=tools\.claude\)/u,
+        }),
+      ).getByRole('button', { name: 'prices.tool.bySubscription' }),
     );
+    expect(sent('PUT', 'agents/prices')).toEqual([]);
+    expect(screen.getByTestId('prices-save-bar')).toHaveTextContent(
+      'prices.bar.changed',
+    );
+    await userEvent.click(screen.getByTestId('prices-save'));
     await waitFor(() =>
       expect(sent('PUT', 'agents/prices')[0]).toEqual(
         expect.objectContaining({ subscriptions: ['claude'] }),
@@ -255,8 +264,13 @@ describe('Agent management › Usage › Prices', () => {
       within(tools).getByRole('button', { name: /tools\.claude/u }),
     );
     await userEvent.click(
-      screen.getByRole('switch', { name: 'prices.tool.subscription' }),
+      within(
+        screen.getByRole('group', {
+          name: /prices\.tool\.billing\(tool=tools\.claude\)/u,
+        }),
+      ).getByRole('button', { name: 'prices.tool.bySubscription' }),
     );
+    await userEvent.click(screen.getByTestId('prices-save'));
     await waitFor(() =>
       expect(sent('PUT', 'agents/prices')[0]).toMatchObject({
         subscriptions: ['claude'],
@@ -269,6 +283,56 @@ describe('Agent management › Usage › Prices', () => {
         ],
       }),
     );
+  });
+
+  it('lists a model used in the last 90 days, the unpriced first, and undoes the draft', async () => {
+    state.services = [service()];
+    state.prices = { items: [price({})], subscriptions: [], seen: [] };
+    serve();
+    api.routes['agents/usage/models'] = () => ({
+      from: DAY,
+      to: DAY,
+      rows: [
+        {
+          purpose: 'text',
+          source: 'agents.online',
+          modelService: 'gone',
+          model: 'old-model',
+          calls: 3,
+          units: 3,
+          inputTokens: 1200,
+          outputTokens: 300,
+          cost: null,
+        },
+      ],
+    });
+    api.routes['agents/runners'] = () => [];
+    renderPrices();
+    const online = await screen.findByRole('table', {
+      name: 'prices.section.online',
+    });
+    await waitFor(() =>
+      expect(
+        within(online)
+          .getAllByRole('row')
+          .slice(1)
+          .map((row) => row.getAttribute('aria-label')),
+      ).toEqual(['gone · old-model', 'Team · mock-model']),
+    );
+    expect(
+      screen.getByText('prices.section.noTools', { exact: false }),
+    ).toBeInTheDocument();
+    const input = within(
+      screen.getByRole('row', { name: 'Team · mock-model' }),
+    ).getByRole('textbox', { name: /prices\.price\.inputOf/u });
+    await userEvent.clear(input);
+    await userEvent.type(input, '4');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'prices.bar.undo' }),
+    );
+    expect(input).toHaveValue('3');
+    expect(screen.queryByTestId('prices-save-bar')).toBeNull();
+    expect(sent('PUT', 'agents/prices')).toEqual([]);
   });
 
   it('offers no prices for who does not read them', async () => {

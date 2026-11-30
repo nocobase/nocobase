@@ -10,6 +10,7 @@ export function AgSection({
   actions,
   children,
   className,
+  hidden,
 }: {
   readonly id: string;
   readonly title: ReactNode;
@@ -17,9 +18,12 @@ export function AgSection({
   readonly actions?: ReactNode;
   readonly children?: ReactNode;
   readonly className?: string;
+  /** Kept mounted but out of view, such as a section of a form another tab shows. */
+  readonly hidden?: boolean;
 }): ReactElement {
   return (
     <section
+      hidden={hidden}
       className={cn('max-w-2xl space-y-3', className)}
       aria-labelledby={id}
     >

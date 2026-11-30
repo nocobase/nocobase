@@ -10,6 +10,12 @@
  * For an OpenCode base URL the form says which provider type serves which of its model families; the session
  * header is sent automatically.
  */
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+} from '../components/ui/sheet.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FlaskConicalIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
@@ -34,6 +40,7 @@ import {
   DialogClose,
   DialogContent,
   DialogFooter,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from '../components/ui/dialog.js';
@@ -41,6 +48,7 @@ import {
   Field,
   FieldContent,
   FieldDescription,
+  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../components/ui/field.js';
@@ -63,10 +71,11 @@ import {
   providerIn,
   setModelDimensions,
   setModelKind,
-  testModelOf,
   toggleModel,
   validBaseUrl,
 } from './model.js';
+import { NewServiceForm } from './service-new.js';
+import { ServiceUsage } from './service-usage.js';
 import { useModelProviders } from './use-model-providers.js';
 
 const messageOf = (error: unknown): string =>
@@ -99,21 +108,45 @@ export function ServiceDialog({
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const form = service ? (
+    <ServiceForm
+      key={`${String(open)}:${service?.name ?? ''}`}
+      service={service}
+      services={services}
+      canManage={canManage}
+      onDone={() => onOpenChange(false)}
+    />
+  ) : (
+    <NewServiceForm
+      key={String(open)}
+      services={services}
+      onDone={() => onOpenChange(false)}
+    />
+  );
+  // A saved service opens in a panel beside the list; adding one is a dialog.
+  if (service)
+    return (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side='right'
+          className='w-full overflow-y-auto p-6 data-[side=right]:sm:max-w-2xl'
+          data-testid='service-sheet'
+        >
+          <SheetHeader className='p-0'>
+            <SheetTitle>{service.title}</SheetTitle>
+          </SheetHeader>
+          {form}
+        </SheetContent>
+      </Sheet>
+    );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl'>
         <DialogHeader>
-          <DialogTitle>
-            {service ? service.title : t('services.add.title')}
-          </DialogTitle>
+          <DialogTitle>{t('services.add.title')}</DialogTitle>
+          <DialogDescription>{t('services.add.description')}</DialogDescription>
         </DialogHeader>
-        <ServiceForm
-          key={`${String(open)}:${service?.name ?? ''}`}
-          service={service}
-          services={services}
-          canManage={canManage}
-          onDone={() => onOpenChange(false)}
-        />
+        {form}
       </DialogContent>
     </Dialog>
   );
@@ -150,6 +183,9 @@ function ServiceForm({
   const [kindOf, setKindOf] = useState<Readonly<Record<string, ModelKind>>>({});
   const [tests, setTests] = useState<Readonly<Record<string, ModelTest>>>({});
   const [added, setAdded] = useState('');
+  const [kindFilter, setKindFilter] = useState<ModelKind | 'all'>('all');
+  // Whether "Test connection" was pressed: its answer then replaces the saved last check.
+  const [retested, setRetested] = useState(false);
   const id = (part: string) => `ag-service-${part}`;
 
   // What is typed over the saved service: an empty key tries the saved one, or none when adding.
@@ -195,15 +231,6 @@ function ServiceForm({
       [id]: { state: 'done', kind, check },
     }));
   };
-  const test = useMutation({
-    mutationFn: (model: ModelOption) =>
-      api.checkConnection({
-        ...connection(),
-        model: model.value,
-        kind: model.kind,
-        dimensions: model.dimensions,
-      }),
-  });
   const save = useMutation({
     mutationFn: (chosen: ModelProviderOption) => {
       const fields = {
@@ -259,7 +286,6 @@ function ServiceForm({
     (provider !== null && !provider.defaultBaseUrl && !url.trim());
   const canSave =
     canManage && provider !== null && Boolean(title.trim()) && !urlInvalid;
-  const connectionModel = testModelOf(models);
   const kinds = provider?.kinds ?? ['chat'];
   const kindItems = kinds.map((kind) => ({
     value: kind,
@@ -274,10 +300,25 @@ function ServiceForm({
     else setKindOf((current) => ({ ...current, [id]: kind }));
     setTests(({ [id]: _dropped, ...rest }) => rest);
   };
+  // The provider's words: from the test just run, else from the service's last check.
+  const refusal = listed.isError
+    ? messageOf(listed.error)
+    : retested || listed.data
+      ? null
+      : (service?.lastCheckError ?? null);
   const query = search.trim().toLowerCase();
-  const shown = query
-    ? rows.filter((row) => row.id.toLowerCase().includes(query))
-    : rows;
+  const shown = rows.filter(
+    (row) =>
+      (kindFilter === 'all' || row.kind === kindFilter) &&
+      (!query || row.id.toLowerCase().includes(query)),
+  );
+  const kindTabs = (['all', ...kinds] as const).map((kind) => ({
+    kind,
+    count:
+      kind === 'all'
+        ? rows.length
+        : rows.filter((row) => row.kind === kind).length,
+  }));
   const providerItems = providers.map((option) => ({
     value: option.name,
     label: option.title,
@@ -352,18 +393,29 @@ function ServiceForm({
           </FieldDescription>
         </Field>
 
-        <Field>
+        <Field data-invalid={refusal ? true : undefined}>
           <FieldLabel htmlFor={id('key')}>
             {t('services.connection.apiKey')}
           </FieldLabel>
           <SecretInput
             id={id('key')}
             isSet={service?.apiKeySet ?? false}
+            {...(service?.apiKeyLast4 ? { tail: service.apiKeyLast4 } : {})}
             placeholder={t('services.connection.keyPlaceholder')}
             value={key}
             disabled={!canManage}
+            aria-invalid={refusal ? true : undefined}
             onChange={(event) => setKey(event.target.value)}
           />
+          {refusal ? (
+            <FieldError data-testid='service-refusal'>
+              {t('services.connection.refused', { message: refusal })}
+            </FieldError>
+          ) : (
+            <FieldDescription>
+              {t('services.connection.keyKeptHint')}
+            </FieldDescription>
+          )}
         </Field>
 
         {isOpenCodeUrl(url.trim()) ? (
@@ -378,37 +430,36 @@ function ServiceForm({
               type='button'
               variant='outline'
               size='sm'
-              disabled={!connectionModel || !provider || test.isPending}
+              disabled={!provider || listed.isFetching}
               onClick={() => {
-                if (connectionModel) test.mutate(connectionModel);
+                setRetested(true);
+                void listed.refetch();
               }}
+              data-testid='service-test-connection'
             >
-              {test.isPending ? <Spinner data-icon='inline-start' /> : null}
-              {test.isPending
+              {listed.isFetching ? (
+                <Spinner data-icon='inline-start' />
+              ) : (
+                <RefreshCwIcon data-icon='inline-start' />
+              )}
+              {listed.isFetching
                 ? t('services.connection.testing')
-                : t('services.connection.test')}
+                : refusal
+                  ? t('services.connection.retest')
+                  : t('services.connection.test')}
             </Button>
             <p role='status' className='text-sm'>
-              {!connectionModel ? (
+              {listed.isFetching ? null : listed.isError ? null : listed.data ? (
+                <span className='text-[color:var(--status-success)]'>
+                  {t('services.connection.listed', {
+                    count: listed.data.length,
+                  })}
+                </span>
+              ) : (
                 <span className='text-muted-foreground'>
-                  {t('services.connection.testNeedsModel')}
+                  {t('services.connection.testHint')}
                 </span>
-              ) : test.isError || (test.data && !test.data.ok) ? (
-                <span className='text-destructive'>
-                  {t('services.connection.testFailed', {
-                    model: test.variables?.value,
-                    message: test.isError
-                      ? messageOf(test.error)
-                      : (test.data?.message ?? ''),
-                  })}
-                </span>
-              ) : test.data ? (
-                <span className='text-foreground'>
-                  {t('services.connection.testOk', {
-                    model: test.variables?.value,
-                  })}
-                </span>
-              ) : null}
+              )}
             </p>
           </div>
         ) : null}
@@ -423,33 +474,36 @@ function ServiceForm({
                 {t('services.models.description')}
               </p>
             </div>
-            {canManage ? (
-              <Button
-                type='button'
-                variant='outline'
-                size='sm'
-                disabled={!provider || listed.isFetching}
-                onClick={() => void listed.refetch()}
-              >
-                <RefreshCwIcon data-icon='inline-start' />
-                {t('services.models.fetch')}
-              </Button>
-            ) : null}
           </div>
-          {listed.isFetching ? (
-            <p
-              role='status'
-              className='flex items-center gap-2 text-sm text-muted-foreground'
+          {kinds.length > 1 && rows.length > 0 ? (
+            <div
+              role='group'
+              aria-label={t('services.models.filter')}
+              className='inline-flex w-fit flex-wrap rounded-lg bg-muted p-0.5'
             >
-              <Spinner />
-              {t('services.models.fetching')}
-            </p>
-          ) : listed.isError ? (
-            <p role='alert' className='text-sm text-destructive'>
-              {t('services.models.fetchFailed', {
-                message: messageOf(listed.error),
-              })}
-            </p>
+              {kindTabs.map(({ kind, count }) => (
+                <Button
+                  key={kind}
+                  type='button'
+                  size='sm'
+                  variant='ghost'
+                  aria-pressed={kindFilter === kind}
+                  className={
+                    kindFilter === kind
+                      ? 'h-6 bg-background px-2 text-xs shadow-sm hover:bg-background'
+                      : 'h-6 px-2 text-xs'
+                  }
+                  onClick={() => setKindFilter(kind)}
+                >
+                  {kind === 'all'
+                    ? t('services.models.all')
+                    : t(`services.models.kinds.${kind}`)}
+                  <span className='text-muted-foreground tabular-nums'>
+                    {count}
+                  </span>
+                </Button>
+              ))}
+            </div>
           ) : null}
           {rows.length > SEARCH_FROM ? (
             <Input
@@ -622,6 +676,8 @@ function ServiceForm({
             </div>
           ) : null}
         </section>
+
+        {service ? <ServiceUsage service={service.name} /> : null}
 
         <Field orientation='horizontal'>
           <FieldContent>

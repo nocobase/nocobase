@@ -73,7 +73,7 @@ it('shows a reached ceiling and keeps settings read only without management perm
   expect(screen.getByRole('status').textContent).toContain(
     'runtimes.quota.ceilingReached',
   );
-  expect(screen.getByRole('status').getAttribute('data-tone')).toBe('amber');
+  expect(screen.getByRole('status').getAttribute('data-tone')).toBe('warning');
   expect(screen.getByRole('status').getAttribute('title')).toBe(
     'runtimes.quota.ceilingPaused',
   );

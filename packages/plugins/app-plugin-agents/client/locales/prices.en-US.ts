@@ -2,7 +2,14 @@
 const pricesEnUS = {
   prices: {
     loadFailed: 'Could not load the model prices',
+    page: {
+      hint: 'Prices per million tokens, only used to estimate costs. Lists the models that are enabled or were used in the last 90 days.',
+      currency: 'Currency',
+    },
     section: {
+      onlineHint: 'Billed by tokens',
+      runnerHint: 'Only the coding tools your runtimes reported',
+      noTools: 'No runtime has reported a coding tool yet.',
       title: 'Model prices',
       description:
         'Per million tokens, input / output. The reports work out costs from them.',
@@ -12,6 +19,12 @@ const pricesEnUS = {
       runner: 'Runtime (coding tools)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Cache read / 1M',
+      cacheReadOf: 'Cache read price of {{model}}, per million tokens',
+      recent: 'Last 30 days',
+      tokens: '{{tokens}} tokens',
+      priced: 'Priced',
       model: 'Model',
       state: 'Price source and actions',
       input: 'Input / 1M',
@@ -30,7 +43,24 @@ const pricesEnUS = {
       invalid: 'Prices are numbers of 0 or more.',
       readOnly: 'Only someone who manages model prices may change them.',
     },
+    bar: {
+      label: 'Unsaved price changes',
+      changed_one:
+        'Changed {{count}} price. Saving re-estimates every past cost.',
+      changed_other:
+        'Changed {{count}} prices. Saving re-estimates every past cost.',
+      invalid: 'Fix the amounts marked in red before saving.',
+      undo: 'Undo',
+      save: 'Save prices',
+      saved: 'Prices saved.',
+    },
     tool: {
+      byTokens: 'By tokens',
+      bySubscription: 'Subscription, no estimate',
+      billing: 'How {{tool}} is billed',
+      summary: '{{models}} · {{tokens}} tokens in the last 30 days',
+      models_one: '{{count}} model',
+      models_other: '{{count}} models',
       description:
         'What runs of {{tool}} cost, priced by the model each run reports.',
       subscription: 'Subscription (not billed)',

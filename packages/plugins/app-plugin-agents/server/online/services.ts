@@ -54,6 +54,7 @@ import {
   type ModelSource,
 } from './gateway.js';
 import { listModels, type ModelConnection } from './providers.js';
+import { failureLine } from '../core/runs/failure-message.js';
 import { isModelProvider, modelProviderOf } from './provider-registry.js';
 
 const SERVICES = 'agModelServices';
@@ -77,6 +78,9 @@ interface ServiceRecord {
   readonly enabled: boolean | number;
   readonly models: unknown;
   readonly sort: number;
+  /** Absent before the migration that added them ran. */
+  readonly lastCheckedAt?: string | Date | null;
+  readonly lastCheckError?: string | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -247,6 +251,11 @@ export interface ModelServices extends ModelSource {
     input: UpdateModelServiceRequest,
   ): Promise<ModelServiceView>;
   remove(name: string): Promise<void>;
+  /**
+   * Keeps the outcome of a check of a saved service: null after it answered, else the provider's redacted words in
+   * one line. Shown on the services page as its last check; never read to decide anything.
+   */
+  recordCheck(name: string, error: string | null): Promise<void>;
   /** The models the provider lists over the connection, or what it said instead. */
   models(request: ModelConnectionRequest): Promise<ProviderModels>;
   /**
@@ -371,7 +380,26 @@ function view(record: ServiceRecord): ModelServiceView {
     apiKeySet: record.apiKeyEncrypted !== null,
     enabled: Boolean(record.enabled),
     models: outputModels(record),
+    lastCheckedAt:
+      record.lastCheckedAt == null
+        ? null
+        : new Date(record.lastCheckedAt).toISOString(),
+    lastCheckError: record.lastCheckError ?? null,
   };
+}
+
+/** Whether `request` checks a saved service as it is saved, rather than a connection being edited. */
+function checksSaved(
+  request: ModelConnectionRequest,
+): request is ModelConnectionRequest & {
+  readonly service: string;
+} {
+  return (
+    Boolean(request.service) &&
+    request.apiKey === undefined &&
+    request.baseUrl === undefined &&
+    request.provider === undefined
+  );
 }
 
 /** The enabled services with their models of `kind`, those offering none left out. */
@@ -452,6 +480,7 @@ export function createModelServices(deps: {
       create: unavailable,
       update: unavailable,
       remove: unavailable,
+      recordCheck: () => Promise.resolve(),
       check: unavailable,
       models: unavailable,
       setDefaultChat: unavailable,
@@ -479,6 +508,20 @@ export function createModelServices(deps: {
   function keyOf(record: ServiceRecord): string | null {
     if (record.apiKeyEncrypted === null) return null;
     return deps.box.open(record.apiKeyEncrypted, [record.name]);
+  }
+
+  /** A service as it is answered, with its key's last four characters when the key is long enough to keep them hidden. */
+  function shown(record: ServiceRecord): ModelServiceView {
+    let key: string | null = null;
+    try {
+      key = keyOf(record);
+    } catch {
+      // A key that no longer opens shows as set, without its end.
+    }
+    return {
+      ...view(record),
+      ...(key && key.length >= 12 ? { apiKeyLast4: key.slice(-4) } : {}),
+    };
   }
 
   /** A key is bound to its service's name, which never changes. */
@@ -594,9 +637,9 @@ export function createModelServices(deps: {
   const names = async (conn: DatabaseConnection) =>
     new Set((await all(conn)).map((service) => service.name));
 
-  return {
+  const services: ModelServices = {
     async list() {
-      return (await all(deps.tx.read())).map(view);
+      return (await all(deps.tx.read())).map(shown);
     },
 
     create(input) {
@@ -608,7 +651,7 @@ export function createModelServices(deps: {
           name = `${base}-${suffix}`;
         await insert(conn, name, input);
         await ensureDefault(conn);
-        return view(await stored(conn, name));
+        return shown(await stored(conn, name));
       });
     },
 
@@ -640,8 +683,21 @@ export function createModelServices(deps: {
           },
         });
         await ensureDefault(conn);
-        return view(await stored(conn, name));
+        return shown(await stored(conn, name));
       });
+    },
+
+    async recordCheck(name, error) {
+      // A check of a service deleted meanwhile has nothing to keep.
+      await deps.tx.run(({ conn }) =>
+        repo(conn).updateMany({
+          filter: { name },
+          values: {
+            lastCheckedAt: deps.clock.now().toISOString(),
+            lastCheckError: error === null ? null : failureLine(error),
+          },
+        }),
+      );
     },
 
     remove(name) {
@@ -656,16 +712,17 @@ export function createModelServices(deps: {
 
     async models(request) {
       const connection = await tried(request);
+      let result: ProviderModels;
       try {
         const kinds = modelProviderOf(connection.provider)?.kinds ?? ['chat'];
-        return {
+        result = {
           ok: true,
           items: (
             await listModels(connection, AbortSignal.timeout(CHECK_TIMEOUT_MS))
           ).map((id) => ({ id, kind: guessModelKind(id, kinds) })),
         };
       } catch (error) {
-        return {
+        result = {
           ok: false,
           message: (error instanceof Error
             ? error.message
@@ -673,6 +730,12 @@ export function createModelServices(deps: {
           ).slice(0, 500),
         };
       }
+      if (checksSaved(request))
+        await services.recordCheck(
+          request.service,
+          result.ok ? null : result.message,
+        );
+      return result;
     },
 
     async check(request) {
@@ -704,6 +767,11 @@ export function createModelServices(deps: {
         }
       };
       const checked = await as(kind);
+      if (checksSaved(request))
+        await services.recordCheck(
+          request.service,
+          checked.ok ? null : checked.message,
+        );
       // A model that answers as another kind its provider serves was given the wrong kind; tried at once, unless the
       // failure is the connection's or the account's rather than the model's.
       if (checked.ok || !WRONG_KIND_CODES.has(checked.code ?? 'unknown'))
@@ -764,6 +832,7 @@ export function createModelServices(deps: {
 
     endpointFor: (ref, kind, options) => endpoint(ref, kind, options),
   };
+  return services;
 
   async function endpoint(
     ref: ModelRef,

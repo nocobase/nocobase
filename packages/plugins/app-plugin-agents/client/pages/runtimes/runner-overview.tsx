@@ -1,4 +1,11 @@
 import { noCodingToolsFound } from '../../lib/runner-tools.js';
+import { useFormatters } from '../../lib/format.js';
+import { WifiOffIcon } from 'lucide-react';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '../../components/ui/alert.js';
 /** Overview settings preserve drafts while the other tabs load independently. */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useState, type FormEvent, type ReactElement } from 'react';
@@ -50,22 +57,30 @@ export function RunnerOverview({
   editable,
   onSave,
   now,
+  view = 'overview',
 }: {
   readonly runner: RunnerSummary;
   readonly editable: boolean;
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
+  /** Which tab shows: the general settings and policy, or the coding tools. One form keeps both, so Save takes both. */
+  readonly view?: 'overview' | 'tools';
 }): ReactElement {
   const { t } = useTranslation();
   return (
     <div className='space-y-6'>
+      {view === 'overview' && runner.status === 'offline' ? (
+        <OfflineNotice lastSeenAt={runner.lastSeenAt} />
+      ) : null}
       <SettingsForm
         runner={runner}
         editable={editable}
         onSave={onSave}
         now={now}
+        view={view}
       />
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-policy'
         title={t('runtimes.policy.title')}
@@ -74,6 +89,7 @@ export function RunnerOverview({
         <PolicyView runner={runner} />
       </AgSection>
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-variables'
         title={t('runtimes.variables.title')}
@@ -96,17 +112,20 @@ function SettingsForm({
   editable,
   onSave,
   now,
+  view,
 }: {
   readonly runner: RunnerSummary;
   readonly editable: boolean;
   readonly onSave: (patch: RunnerPatch) => void;
   readonly now: number;
+  readonly view: 'overview' | 'tools';
 }): ReactElement {
   const { t } = useTranslation();
   const [name, setName] = useState(runner.name);
   const [slots, setSlots] = useState(String(runner.slots));
   const [trust, setTrust] = useState<RunnerTrust>(runner.trust);
   const [acceptJobs, setAcceptJobs] = useState(runner.acceptJobs);
+  const [paused, setPaused] = useState(Boolean(runner.paused));
   const [toolSlots, setToolSlots] = useState<ToolSlotsDraft>(() =>
     toolSlotsDraft(runner.toolSlots ?? null),
   );
@@ -145,6 +164,7 @@ function SettingsForm({
         : { toolSlots: limits }),
       ...(trust === runner.trust ? {} : { trust }),
       ...(acceptJobs === runner.acceptJobs ? {} : { acceptJobs }),
+      ...(paused === Boolean(runner.paused) ? {} : { paused }),
       ...(JSON.stringify(enabledToolsOf(runner, switched)) ===
       JSON.stringify(
         enabledToolsOf(
@@ -169,6 +189,7 @@ function SettingsForm({
       className='space-y-6'
     >
       <AgSection
+        hidden={view === 'tools'}
         className='max-w-none'
         id='ag-runner-general'
         title={t('runtimes.detail.general')}
@@ -246,6 +267,20 @@ function SettingsForm({
               {t('runtimes.trust.isolationHint')}
             </FieldDescription>
           </FieldSet>
+          <Field orientation='horizontal'>
+            <Switch
+              id='ag-runner-paused'
+              checked={paused}
+              disabled={!editable}
+              onCheckedChange={setPaused}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor='ag-runner-paused'>
+                {t('runtimes.pause.label')}
+              </FieldLabel>
+              <FieldDescription>{t('runtimes.pause.hint')}</FieldDescription>
+            </FieldContent>
+          </Field>
           {runner.offersJobs ? (
             <Field orientation='horizontal'>
               <Switch
@@ -271,6 +306,7 @@ function SettingsForm({
         </FieldGroup>
       </AgSection>
       <AgSection
+        hidden={view !== 'tools'}
         className='max-w-none'
         id='ag-runner-tools'
         title={t('runtimes.detail.tools')}
@@ -367,7 +403,7 @@ function PolicyView({
             <dd className='flex min-w-0 flex-wrap gap-1'>
               {rule.kind === 'only' ? (
                 rule.patterns.map((pattern) => (
-                  <AgTag key={pattern} tone='grey' className='font-mono'>
+                  <AgTag key={pattern} tone='neutral' className='font-mono'>
                     {pattern}
                   </AgTag>
                 ))
@@ -405,10 +441,41 @@ function VariablesView({
   return (
     <div className='flex flex-wrap gap-1' data-runner-variables>
       {names.map((name) => (
-        <AgTag key={name} tone='grey' className='font-mono'>
+        <AgTag key={name} tone='neutral' className='font-mono'>
           {name}
         </AgTag>
       ))}
     </div>
+  );
+}
+
+/** An offline runtime: when it was last heard from, and the command that says why on the machine. */
+function OfflineNotice({
+  lastSeenAt,
+}: {
+  readonly lastSeenAt: string | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const format = useFormatters();
+  const [before, after] = t('runtimes.offline.hint', {
+    at: format.dateTime(lastSeenAt),
+    command: '\u0000',
+  }).split('\u0000');
+  return (
+    <Alert data-testid='runner-offline-notice'>
+      <WifiOffIcon />
+      <AlertTitle>
+        {t('runtimes.offline.title', { time: format.relative(lastSeenAt) })}
+      </AlertTitle>
+      <AlertDescription>
+        <p>
+          {before}
+          <code className='rounded bg-muted px-1 py-0.5 font-mono text-foreground'>
+            nocobase-runner status
+          </code>
+          {after}
+        </p>
+      </AlertDescription>
+    </Alert>
   );
 }

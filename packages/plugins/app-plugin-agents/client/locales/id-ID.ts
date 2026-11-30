@@ -53,6 +53,8 @@ const idID: LocaleResource<typeof enUS> = {
     notFound: 'Ia sudah tidak ada lagi.',
     requestFailed: 'Permintaan gagal. Coba lagi.',
     retry: 'Coba lagi',
+    secretKeptTail:
+      'Sudah diatur, berakhiran {{tail}} — kosongkan untuk mempertahankannya',
     secretKept: 'Set — biarkan kosong untuk menyimpannya',
   },
   status: {
@@ -112,6 +114,136 @@ const idID: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
+    add: {
+      open: 'Add agent',
+      title: 'Add an agent',
+      description:
+        'Choose how it answers. You can change its settings afterwards.',
+      api: {
+        title: 'Through a model API',
+        description:
+          'Answers with a model service you set up, with its own name, instructions and skills.',
+      },
+      machine: {
+        title: 'On a machine',
+        description:
+          'A coding tool and model a runtime runs, such as Claude Code or Codex.',
+      },
+    },
+    api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
+      heading: 'Model API agents',
+      hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
+      builtInName: 'Assistant',
+      builtIn: 'Built-in',
+      noDescription: 'No description',
+      defaultModel: 'Default chat model',
+      everyone: 'Everyone',
+      someRoles_one: '{{count}} roles',
+      someRoles_other: '{{count}} roles',
+      status: { enabled: 'Enabled', disabled: 'Disabled' },
+      columns: {
+        agent: 'Agent',
+        model: 'Model',
+        who: 'Who can chat',
+        status: 'Status',
+      },
+      actionsFor: 'Actions for {{name}}',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleted: '{{name}} deleted.',
+      deleteTitle: 'Delete {{name}}?',
+      deleteHint:
+        'People can no longer start conversations with it. Its conversations stay.',
+      newTitle: 'New model API agent',
+      editTitle: 'Edit agent',
+      formHint:
+        'What people chat with: its name, the model it calls, what it is told and what it may do.',
+      name: 'Name',
+      description: 'What it is for',
+      model: 'Model',
+      newService: 'Layanan model baru…',
+      tabs: {
+        label: 'Bagian agen',
+        settings: 'Pengaturan',
+        activity: 'Percakapan dan penggunaan',
+        history: 'Riwayat perubahan',
+      },
+      activity: {
+        loadFailed: 'Tidak dapat memuat percakapan dan penggunaan',
+        conversations: 'Percakapan, 30 hari terakhir',
+        members: 'Anggota',
+        tokens: 'Token',
+        cost: 'Perkiraan biaya',
+        capped: 'Hanya percakapan terbaru yang dihitung.',
+        none: 'Tidak ada percakapan dalam 30 hari terakhir',
+        title: 'Percakapan',
+        member: 'Anggota',
+        time: 'Pesan terakhir',
+        untitled: 'Tanpa judul',
+        privacy:
+          'Hanya judul: pesan percakapan hanya untuk orang yang melakukannya. Penggunaan lengkap ada di halaman Penggunaan.',
+        usageLink: 'Buka Penggunaan',
+      },
+      history: {
+        loadFailed: 'Tidak dapat memuat riwayat perubahan',
+        empty: 'Belum ada perubahan tercatat',
+        emptyHint: 'Perubahan yang disimpan mulai sekarang muncul di sini.',
+        someone: 'Seseorang',
+        on: 'Aktif',
+        off: 'Nonaktif',
+        none: 'Tidak ada',
+        skills_one: '{{count}} keterampilan',
+        skills_other: '{{count}} keterampilan',
+        actions: {
+          created: 'membuatnya',
+          updated: 'mengubahnya',
+          enabled: 'mengaktifkannya',
+          disabled: 'menonaktifkannya',
+          restored: 'memulihkan bawaan',
+          variables: 'mengubah variabel',
+          archived: 'mengarsipkannya',
+        },
+        fields: {
+          name: 'Nama',
+          description: 'Tujuan',
+          model: 'Model',
+          instructions: 'Instruksi',
+          capabilities: 'Kemampuan',
+          skillIds: 'Keterampilan',
+          chatRoles: 'Siapa yang boleh mengobrol',
+          enabled: 'Aktif',
+        },
+      },
+      builtInTitle: 'Bawaan aplikasi',
+      builtInHint:
+        'Tidak dapat dihapus. Nama, model, instruksi, dan siapa yang boleh mengobrol bisa diubah, dan Pulihkan bawaan mengembalikannya.',
+      modelHint: 'The default chat model follows the model services page.',
+      instructions: 'Instructions',
+      instructionsPlaceholder: 'What it is told before every conversation',
+      capabilitiesLabel: 'What it may do',
+      capabilities: {
+        webSearch: 'Search the web',
+        attachments: 'Read attached files',
+        appData: 'Read and change application data',
+      },
+      skills: 'Skills',
+      enabled: 'Enabled',
+      restore: 'Restore defaults',
+      create: 'Create',
+      created: 'Agent created.',
+      saved: 'Agent saved.',
+    },
     unavailableNow: 'Tidak tersedia saat ini',
     title: 'Agen',
     description:
@@ -196,7 +328,68 @@ const idID: LocaleResource<typeof enUS> = {
       done: '{{name}} disimpan',
       model: 'Model',
     },
+    runnerEmpty: {
+      title: 'Belum ada agen di mesin',
+      hint: 'Tambahkan dari alat dan model yang dilaporkan runtime; anggota lalu memilihnya di obrolan.',
+      add: 'Tambahkan agen di mesin',
+    },
+    why: {
+      summary_one:
+        '{{count}} agen tidak dapat mengobrol dengan normal sekarang',
+      summary_other:
+        '{{count}} agen tidak dapat mengobrol dengan normal sekarang',
+      separator: ': ',
+      more_one: 'dan {{count}} lainnya.',
+      more_other: 'dan {{count}} lainnya.',
+      view: 'Lihat',
+      queuedTitle: 'Percakapan baru akan menunggu',
+      cannotTitle: 'Saat ini tidak dapat mengobrol',
+      noRunner:
+        'Tidak ada runtime yang memilikinya sedang online; percakapan baru menunggu.',
+      othersPersonal:
+        'Hanya runtime pribadi orang lain yang memilikinya, dan hanya menerima pekerjaan pemiliknya.',
+      unreported:
+        'Belum ada runtime yang melaporkan alat dan modelnya baru-baru ini.',
+      noDefault: 'Agen ini memakai model obrolan bawaan, tetapi belum diatur.',
+      service: {
+        refused: 'layanan modelnya {{service}} menolak kunci: {{message}}',
+        off: 'layanan modelnya {{service}} dinonaktifkan.',
+        missing: 'layanan modelnya {{service}} sudah tidak ada.',
+      },
+      fix: {
+        runtimes: 'Buka runtime',
+        defaultModel: 'Atur model obrolan bawaan',
+        chooseModel: 'Pilih model lain',
+        replaceKey: 'Ganti kunci',
+        turnOn: 'Aktifkan layanan',
+      },
+    },
+    machine: {
+      description:
+        'Berjalan di mesin tim: keahliannya, siapa yang boleh mengobrol, dan di mana ia berjalan.',
+      toolModel: 'Alat dan model',
+      toolModelHint:
+        'Tetap setelah ditambahkan. Untuk model lain, tambahkan agen lain.',
+      advanced: 'Lanjutan',
+      whereTitle: 'Tempat berjalan',
+      whereAny:
+        'Runtime mana pun yang tersedia dengan alat dan model yang sudah masuk. Satu percakapan tetap di satu runtime; runtime pribadi hanya menerima percakapan pemiliknya.',
+      noneOnline: 'Tidak ada yang online sekarang.',
+      more_one: 'dan {{count}} lainnya',
+      more_other: 'dan {{count}} lainnya',
+    },
     available: {
+      dialogTitle: 'Tambahkan agen di mesin',
+      dialogDescription:
+        'Pilih dari alat dan model yang dilaporkan runtime Anda. Setiap agen adalah "alat / model" dan berjalan di runtime mana pun yang memilikinya.',
+      refresh: 'Periksa lagi',
+      missingTool: 'Tidak melihat alat atau mesin yang diinginkan?',
+      missingToolHint:
+        'Pasang alat di mesin dan hubungkan sebagai runtime; alatnya muncul di sini setelah dilaporkan.',
+      connectRuntime: 'Tambahkan runtime',
+      noRuntimeTitle: 'Belum ada runtime yang online',
+      noRuntimeHint:
+        'Hubungkan mesin dengan Claude Code, Codex, atau alat lain; alat dan modelnya muncul di sini setelah online.',
       open: 'Tambahkan Agent',
       title: 'Model yang tersedia',
       description:
@@ -410,6 +603,14 @@ const idID: LocaleResource<typeof enUS> = {
     consultation: 'Konsultasi',
   },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: 'Penggunaan model lainnya',
       description:
@@ -431,6 +632,12 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat penggunaan',
     groupBy: 'Kelompokkan menurut',
     groupByValue: 'Kelompokkan berdasarkan {{group}}',
+    emptyState: {
+      title: 'Tidak ada eksekusi pada periode ini',
+      hint: 'Penggunaan muncul di sini setelah anggota mengobrol dengan agen atau agen di mesin bekerja. Coba periode lain.',
+      wider: 'Tampilkan 90 hari terakhir',
+      chat: 'Buka obrolan',
+    },
     empty: 'Tidak ada proses berjalan pada periode ini.',
     total: 'Jumlah',
     noGroup: 'Tidak ada',
@@ -474,6 +681,7 @@ const idID: LocaleResource<typeof enUS> = {
       type: 'Tipe agen',
     },
     columns: {
+      failed: 'Gagal',
       runs: 'Proses',
       duration: 'Durasi',
       input: 'Masukan',
@@ -629,6 +837,29 @@ const idID: LocaleResource<typeof enUS> = {
     unknown: 'Pelariannya gagal.',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
+    offline: {
+      title: 'Tidak ada sinyal sejak {{time}}',
+      hint: 'Terakhir online {{at}}. Jalankan {{command}} di mesin untuk melihat penyebabnya; setelah dimulai ulang ia tersambung lagi dan percakapan antrean berlanjut.',
+    },
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     pathHint:
       'Runner mencari alat pemrograman menggunakan PATH miliknya sendiri. Di terminal tempat which codex / which claude berfungsi, jalankan lagi nocobase-runner service install dan mulai ulang layanan (atau jalankan lagi nocobase-runner start) agar runner mendapat PATH yang benar.',
     quota: {
@@ -959,6 +1190,19 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     manual: 'Atau pasang sendiri',
     promptTitle: 'Biarkan Agent menyiapkannya',
     promptCopy: 'Salin prompt untuk Agent',
@@ -1008,6 +1252,35 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      all: 'Semua',
+      waiting: 'Menunggu Anda',
+      running: 'Berjalan',
+      untitled: 'Tanpa judul',
+      recent: 'Recent conversations',
+    },
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     thinking: {
       levels: {
         'provider-default': 'Bawaan',
@@ -1135,6 +1408,7 @@ const idID: LocaleResource<typeof enUS> = {
       },
       title: 'Langkah',
       waiting: 'Menunggu lingkungan eksekusi mengambil pekerjaan ini…',
+      elapsed: 'Berjalan · {{time}}',
       starting: 'Memulai…',
       started: 'Agent sedang membalas.',
       finished: 'Agent selesai membalas.',
@@ -1483,6 +1757,21 @@ const idID: LocaleResource<typeof enUS> = {
     saved: 'Model obrolan default sekarang adalah {{model}}.',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'Layanan model',
     columns: {
       name: 'Nama',
@@ -1496,7 +1785,27 @@ const idID: LocaleResource<typeof enUS> = {
         'Setelah Anda menambahkan layanan model, Agent online dapat menjawabnya.',
       readOnly: 'Minta administrator untuk menambahkan layanan model.',
     },
+    usage: {
+      title: 'Penggunaan',
+      agents_one: '{{count}} agen memakainya:',
+      agents_other: '{{count}} agen memakainya:',
+      none: 'Tidak ada agen yang memakainya.',
+      cost: '30 hari terakhir {{cost}}',
+    },
     add: {
+      description: 'Setelah terhubung, agen dapat memakai modelnya.',
+      keyHint: 'Disimpan terenkripsi dan tidak ditampilkan lagi.',
+      refused: 'Penyedia menolak: {{message}}',
+      more: 'Nama dan Base URL (opsional)',
+      fetch: 'Uji dan ambil model',
+      fetchHint: 'Isi kunci, lalu ambil model penyedia.',
+      fetched_one: 'Terhubung · {{count}} model ditemukan',
+      fetched_other: 'Terhubung · {{count}} model ditemukan',
+      chosenHint_one: '{{count}} model umum dicentang; bisa diubah nanti.',
+      chosenHint_other: '{{count}} model umum dicentang; bisa diubah nanti.',
+      save: 'Tambahkan layanan',
+      saveWith_one: 'Tambahkan layanan · {{count}} model',
+      saveWith_other: 'Tambahkan layanan · {{count}} model',
       open: 'Tambahkan layanan',
       title: 'Tambahkan layanan model',
       provider: 'Jenis penyedia',
@@ -1528,6 +1837,14 @@ const idID: LocaleResource<typeof enUS> = {
       deleted: '{{title}} dihapus.',
     },
     connection: {
+      refused: 'Penyedia menolak kunci: {{message}}',
+      keyKeptHint:
+        'Setelah disimpan hanya empat karakter terakhir yang tampil. Untuk mengganti, tempel kunci baru.',
+      retest: 'Uji lagi',
+      testHint:
+        'Hanya memeriksa kunci dan alamat; tidak perlu memilih model dulu.',
+      listed_one: 'Terhubung · penyedia menawarkan {{count}} model',
+      listed_other: 'Terhubung · penyedia menawarkan {{count}} model',
       apiKey: 'Kunci API',
       keyPlaceholder: 'Tempelkan kunci API',
       baseUrl: 'URL dasar',
@@ -1543,6 +1860,8 @@ const idID: LocaleResource<typeof enUS> = {
         'OpenCode mengirimkan x-opencode-session dengan setiap permintaan (satu id sesi per percakapan). Ini melayani setiap keluarga model melalui API-nya sendiri: DeepSeek, GLM, Kimi dan MiMo melalui DeepSeek atau OpenAI-compatible, Claude, MiniMax dan Qwen melalui Anthropic, GPT dan Grok melalui OpenAI. Tambahkan layanan dari setiap jenis yang Anda perlukan, semuanya dengan basis URL ini.',
     },
     models: {
+      filter: 'Jenis model',
+      all: 'Semua',
       title: 'Model',
       description:
         'Periksa model yang ditawarkan layanan ini, dan jelaskan kegunaan masing-masing model: Agent penjawab model obrolan, penyematan teks indeks model untuk pencarian, peringkat ulang model hasil pencarian pesanan. Model penyematan mungkin meminta vektor dengan ukuran tertentu.',
@@ -1586,7 +1905,14 @@ const idID: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'Tidak dapat memuat harga model',
+    page: {
+      hint: 'Harga per sejuta token, hanya untuk memperkirakan biaya. Menampilkan model yang aktif atau dipakai dalam 90 hari terakhir.',
+      currency: 'Mata uang',
+    },
     section: {
+      onlineHint: 'Ditagih per token',
+      runnerHint: 'Hanya alat yang dilaporkan runtime',
+      noTools: 'Belum ada runtime yang melaporkan alat.',
       title: 'Harga model',
       description:
         'Per juta token, input / output. Laporan tersebut menghitung biaya dari mereka.',
@@ -1596,6 +1922,12 @@ const idID: LocaleResource<typeof enUS> = {
       runner: 'Runner (alat pengkodean)',
     },
     price: {
+      status: 'Status',
+      cacheRead: 'Baca cache / 1M',
+      cacheReadOf: 'Harga baca cache {{model}}, per sejuta token',
+      recent: '30 hari terakhir',
+      tokens: '{{tokens}} token',
+      priced: 'Sudah diberi harga',
       model: 'Model',
       state: 'Sumber harga dan tindakan',
       input: 'Masukan / 1M',
@@ -1615,7 +1947,24 @@ const idID: LocaleResource<typeof enUS> = {
       readOnly:
         'Hanya seseorang yang mengelola harga model yang dapat mengubahnya.',
     },
+    bar: {
+      label: 'Perubahan harga yang belum disimpan',
+      changed_one:
+        '{{count}} harga diubah. Menyimpan akan memperkirakan ulang semua biaya sebelumnya.',
+      changed_other:
+        '{{count}} harga diubah. Menyimpan akan memperkirakan ulang semua biaya sebelumnya.',
+      invalid: 'Perbaiki jumlah yang ditandai merah sebelum menyimpan.',
+      undo: 'Urungkan',
+      save: 'Simpan harga',
+      saved: 'Harga disimpan.',
+    },
     tool: {
+      byTokens: 'Per token',
+      bySubscription: 'Langganan, tanpa perkiraan',
+      billing: 'Cara penagihan {{tool}}',
+      summary: '{{models}} · {{tokens}} token dalam 30 hari',
+      models_one: '{{count}} model',
+      models_other: '{{count}} model',
       description:
         'Berapa biaya pengoperasian {{tool}}, diberi harga berdasarkan model yang dilaporkan setiap pengoperasian.',
       subscription: 'Berlangganan (tidak ditagih)',
@@ -1635,6 +1984,20 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} places',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'Lampiran',
     globalMount: 'Keterikatan global',
     globalMountDescription:
@@ -1646,6 +2009,33 @@ const idID: LocaleResource<typeof enUS> = {
     title: 'Keterampilan',
     description:
       'Instruksi yang dapat digunakan kembali dengan file pendukung. Lampirkan default tim secara global atau ke proyek atau direktori kerja.',
+    newDialog: {
+      title: 'Keterampilan baru',
+      description:
+        'Nama dan tujuannya masuk ke front matter SKILL.md; tidak perlu menulis YAML.',
+      start: 'Mulai dari',
+      template: 'Templat',
+      templateHint: 'Dengan “Kapan dipakai”, langkah, dan contoh',
+      zip: 'Impor zip',
+      zipHint: 'Direktori keterampilan yang ada dengan SKILL.md',
+      name: 'Nama',
+      nameHint: 'Huruf kecil, angka, dan tanda hubung; menjadi nama direktori.',
+      nameInvalid:
+        'Hanya huruf kecil, angka, dan tanda hubung tunggal, tidak di awal atau akhir.',
+      what: 'Deskripsi',
+      whatHint:
+        'Apa fungsinya dan kapan dipakai; agen memutuskan dari sini apakah membacanya.',
+      whatRequired: 'Tuliskan kegunaannya.',
+      zipNote:
+        'SKILL.md di zip menentukan nama dan deskripsinya; pilih berkas untuk mengimpor.',
+      create: 'Buat dan sunting',
+    },
+    tabs: {
+      label: 'Bagian keterampilan',
+      content: 'Isi',
+      use: 'Dipakai oleh',
+      versions: 'Versi · v{{version}}',
+    },
     new: 'Keterampilan baru',
     newTitle: 'Keterampilan baru',
     newDescription:
@@ -1751,6 +2141,7 @@ const idID: LocaleResource<typeof enUS> = {
       noPreview: 'Tidak ada pratinjau untuk file semacam ini.',
     },
     frontMatter: {
+      line: 'Line {{line}}:',
       title: 'Perbaiki bagian depan SKILL.md',
       reasons: {
         missing:

@@ -473,6 +473,44 @@ describe('reporting service', () => {
     ).toThrow(/from must not be after to/u);
   });
 
+  it('counts failed runs per row and in all, in every grouping, without another statement', async () => {
+    h = await createHarness();
+    const { agentId } = await seed();
+    const failedId = await h.enqueue(agentId, '3', { actorUserId: 'alice' });
+    const conn = h.database.connection();
+    await conn.query
+      .updateTable('agRuns')
+      .set({ status: 'failed' })
+      .where('id', '=', failedId)
+      .execute();
+    await conn.query
+      .insertInto('agRunUsage')
+      .values({
+        id: 'failed-usage',
+        runId: failedId,
+        tool: 'claude',
+        model: 'claude-haiku-4-5',
+        inputTokens: 10,
+        day: h.clock.now().toISOString().slice(0, 10),
+        createdAt: h.clock.now().toISOString(),
+      })
+      .execute();
+    for (const groupBy of ['person', 'agent', 'model', 'day'] as const) {
+      const report = await h.services.reporting.usage(ALL, { groupBy });
+      expect(report.totals).toMatchObject({ runs: 3, failedRuns: 1 });
+      if (groupBy === 'person')
+        expect(
+          Object.fromEntries(
+            report.rows.map((row) => [row.key, row.failedRuns]),
+          ),
+        ).toEqual({ alice: 1, bob: 0 });
+      if (groupBy === 'model')
+        expect(
+          report.rows.find((row) => row.key === 'claude-haiku-4-5')?.failedRuns,
+        ).toBe(1);
+    }
+  });
+
   it('matches detail aggregation in every dimension with and without daily series', async () => {
     h = await createHarness();
     const conn = h.database.connection();

@@ -10,7 +10,7 @@ import {
 } from '../../../shared/runners.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgLoadError } from '../../components/ag-states.js';
-import { Badge } from '../../components/ui/badge.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Sheet,
@@ -159,13 +159,9 @@ function RunnerDetail({
         <div className='flex flex-wrap items-center gap-1.5'>
           <RunnerStatusCell runner={runner} badgeOnly />
           {marks.length ? (
-            <Badge
-              variant='secondary'
-              data-size='sm'
-              className='bg-amber-500/10 text-amber-700 dark:text-amber-300'
-            >
+            <AgTag tone='warning' data-size='sm'>
               {t('runtimes.quota.marks', { count: marks.length })}
-            </Badge>
+            </AgTag>
           ) : null}
         </div>
         <div className='flex flex-wrap gap-x-3 text-xs text-muted-foreground'>
@@ -183,6 +179,9 @@ function RunnerDetail({
             <TabsTrigger value='overview'>
               {t('runtimes.quota.overview')}
             </TabsTrigger>
+            <TabsTrigger value='tools'>
+              {t('runtimes.detail.tools')}
+            </TabsTrigger>
             <TabsTrigger value='workspaces'>
               {t('runtimes.quota.workspaces')}{' '}
               <span aria-hidden className='text-xs text-muted-foreground'>
@@ -197,10 +196,10 @@ function RunnerDetail({
             </TabsTrigger>
           </TabsList>
         </div>
-        <TabsContent
-          keepMounted
-          value='overview'
-          className='min-h-0 space-y-4 overflow-y-auto p-4'
+        {/* Overview and Coding tools are two views of one settings form, so Save takes both. */}
+        <div
+          hidden={tab !== 'overview' && tab !== 'tools'}
+          className='min-h-0 flex-1 space-y-4 overflow-y-auto p-4'
         >
           {runner.status === 'upgrade_required' ? (
             <RunnerUpgradeRequired runner={runner} />
@@ -224,9 +223,10 @@ function RunnerDetail({
             runner={runner}
             editable={editable}
             now={now}
+            view={tab === 'tools' ? 'tools' : 'overview'}
             onSave={(patch) => update.mutate(patch)}
           />
-        </TabsContent>
+        </div>
         <TabsContent value='workspaces' className='min-h-0 overflow-y-auto p-4'>
           <RunnerWorkspaces runner={runner} />
         </TabsContent>
@@ -235,7 +235,7 @@ function RunnerDetail({
         </TabsContent>
         {(editable || runner.canManageTools) &&
         runner.status !== 'revoked' &&
-        tab === 'overview' ? (
+        (tab === 'overview' || tab === 'tools') ? (
           <div
             data-fixed-sheet-footer
             className='flex shrink-0 justify-end gap-2 border-t bg-background p-4'

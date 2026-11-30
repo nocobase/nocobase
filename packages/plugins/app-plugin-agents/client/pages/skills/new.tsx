@@ -8,7 +8,7 @@ import { usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactElement } from 'react';
-import { useNavigate } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 
 import type { SkillFrontMatterProblem } from '../../../shared/skills.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -43,9 +43,13 @@ function NewSkill(): ReactElement {
   const notify = useNotify();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  // The "New skill" dialog names it and says what it is for (`?name=…&description=…`); its front matter starts from them.
+  const [params] = useSearchParams();
   const state = useWorkbench({
     content: skillTemplate({
-      description: t('skills.template.description'),
+      name: params.get('name') ?? undefined,
+      description:
+        params.get('description')?.trim() || t('skills.template.description'),
       title: t('skills.template.title'),
       whenToUse: t('skills.template.whenToUse'),
       whenToUseHint: t('skills.template.whenToUseHint'),

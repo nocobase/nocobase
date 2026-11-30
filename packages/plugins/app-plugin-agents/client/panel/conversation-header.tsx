@@ -1,3 +1,9 @@
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '../components/ui/tooltip.js';
+import { IconButton } from './icon-button.js';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { CONVERSATION_TITLE_MAX } from '../../shared/conversations.js';
 import {
@@ -89,105 +95,92 @@ export function ConversationHeader({
           />
         ) : null}
         {onBack && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
+          <IconButton
+            label={t('chat.backToList')}
             className={cn('shrink-0', backClassName)}
             data-testid='chat-history-button'
-            aria-label={t('chat.backToList')}
-            title={choiceSlot ? t('chat.backToList') : undefined}
             onClick={onBack}
           >
             {choiceSlot ? <ListIcon /> : <ArrowLeftIcon />}
-          </Button>
+          </IconButton>
         )}
         {choiceSlot ? null : (
           <ConversationHeading title={title} onRename={onRename} />
         )}
         {onNew && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
+          <IconButton
+            label={t('chat.newConversation')}
             data-testid='chat-new-conversation'
-            aria-label={t('chat.newConversation')}
-            title={t('chat.newConversation')}
             onClick={onNew}
           >
             {onHistory ? <SquarePenIcon /> : <PlusIcon />}
-          </Button>
+          </IconButton>
         )}
         {onHistory && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
+          <IconButton
+            label={t('chat.history.title')}
             data-testid='chat-history-button'
-            aria-label={t('chat.history.title')}
-            title={t('chat.history.title')}
             onClick={onHistory}
           >
             <HistoryIcon />
-          </Button>
+          </IconButton>
         )}
         {onOpenPage && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
+          <IconButton
+            label={t('chat.openPage')}
             data-testid='chat-open-page'
-            aria-label={t('chat.openPage')}
-            title={t('chat.openPage')}
             onClick={onOpenPage}
           >
             <ExternalLinkIcon />
-          </Button>
+          </IconButton>
         )}
         {onToggleDetails && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label={t(details ? 'chat.hideDetails' : 'chat.showDetails')}
+          <IconButton
+            label={t(details ? 'chat.hideDetails' : 'chat.showDetails')}
+
             aria-pressed={details}
             onClick={onToggleDetails}
           >
             <PanelRightIcon />
-          </Button>
+          </IconButton>
         )}
         {onExpand && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
+          <IconButton
+            label={t(expanded ? 'chat.restorePanel' : 'chat.expandPanel')}
             data-testid='chat-expand'
-            aria-label={t(expanded ? 'chat.restorePanel' : 'chat.expandPanel')}
             onClick={onExpand}
           >
             {expanded ? <Minimize2Icon /> : <Maximize2Icon />}
-          </Button>
+          </IconButton>
         )}
         {menuItems && (
           <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('chat.more')}
-                />
-              }
-            >
-              <MoreHorizontalIcon />
-            </DropdownMenuTrigger>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <DropdownMenuTrigger
+                    render={
+                      <Button
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('chat.more')}
+                      />
+                    }
+                  />
+                }
+              >
+                <MoreHorizontalIcon />
+              </TooltipTrigger>
+              <TooltipContent>{t('chat.more')}</TooltipContent>
+            </Tooltip>
             <DropdownMenuContent align='end'>{menuItems}</DropdownMenuContent>
           </DropdownMenu>
         )}
         {actions}
         {onClose && (
-          <Button
-            variant='ghost'
-            size='icon-sm'
-            aria-label={t('chat.close')}
-            onClick={onClose}
-          >
+          <IconButton label={t('chat.close')} onClick={onClose}>
             <XIcon />
-          </Button>
+          </IconButton>
         )}
       </div>
       {choiceSlot ? (

@@ -219,3 +219,75 @@ describeMigration('202611110001_ag_runner_quota_limits', {
     await expectCollection('agRunners').not.toHaveField('quotaLimits');
   },
 });
+
+describeMigration('202611290002_ag_runner_pause_and_service_checks', {
+  sources,
+  before: async ({ connection }) => {
+    await connection.repository('agRunners').createOne({
+      values: {
+        id: 'existing',
+        name: 'existing',
+        hostname: 'existing',
+        os: 'linux',
+        arch: 'x64',
+        version: 'test',
+        protocolVersion: 18,
+        features: [],
+        tools: [],
+        enabledTools: ['claude'],
+        trust: 'team',
+        status: 'online',
+        slots: 1,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+    await connection.repository('agModelServices').createOne({
+      values: {
+        name: 'openai',
+        title: 'OpenAI',
+        provider: 'openai',
+        enabled: true,
+        models: [],
+        sort: 0,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+  },
+  up: async ({ connection, expectCollection }) => {
+    await expectCollection('agRunners').toHaveField('paused', {
+      type: 'boolean',
+      nullable: false,
+    });
+    await expectCollection('agRunners').toHaveField('installedTools', {
+      type: 'json',
+      nullable: true,
+    });
+    await expectCollection('agModelServices').toHaveField('lastCheckedAt', {
+      nullable: true,
+    });
+    await expectCollection('agModelServices').toHaveField('lastCheckError', {
+      nullable: true,
+    });
+    // Existing rows read as before: not paused, nothing reported, never checked.
+    const runner = await connection
+      .repository('agRunners')
+      .findOne({ filter: { id: 'existing' } });
+    expect(Boolean(runner?.paused)).toBe(false);
+    expect(runner?.installedTools ?? null).toBeNull();
+    expect(runner?.enabledTools).toEqual(['claude']);
+    const service = await connection
+      .repository('agModelServices')
+      .findOne({ filter: { name: 'openai' } });
+    expect(service?.title).toBe('OpenAI');
+    expect(service?.lastCheckedAt ?? null).toBeNull();
+    expect(service?.lastCheckError ?? null).toBeNull();
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('agRunners').not.toHaveField('paused');
+    await expectCollection('agRunners').not.toHaveField('installedTools');
+    await expectCollection('agModelServices').not.toHaveField('lastCheckedAt');
+    await expectCollection('agModelServices').not.toHaveField('lastCheckError');
+  },
+});

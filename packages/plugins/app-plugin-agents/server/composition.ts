@@ -1,4 +1,8 @@
 import {
+  createOnlineAgents,
+  type OnlineAgentService as OnlineAgentConfigs,
+} from './online/online-agents.js';
+import {
   createRunnerDiagnostics,
   type RunnerDiagnostics,
 } from './runners/diagnostics.js';
@@ -210,6 +214,8 @@ export interface AgentsDeps {
 
 export interface Agents {
   readonly onlineAgent: OnlineAgentService;
+  /** Agents answering through a model service (`agOnlineAgents`), the built-in one among them. */
+  readonly onlineAgents: OnlineAgentConfigs;
   readonly events: AgentsEventBus;
   readonly tx: TxRunner;
   readonly clock: Clock;
@@ -620,6 +626,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     config: deps.fileInputs,
     onWarning: (message) => onError(message, new Error(message)),
   });
+  const onlineAgents = createOnlineAgents({ tx, clock, ids, people });
   const onlineAgent = new OnlineAgentService({
     nativeEnabled: modelServicesEnabled,
     configurator,
@@ -640,6 +647,14 @@ export function createAgents(deps: AgentsDeps): Agents {
       (await modelServices.catalog()).defaultModel ?? null,
     onError: (error) =>
       onError('OnlineAgent execution or finalization failed.', error),
+    // Shown on the services page as the service's last check; a write only when a provider refuses a call.
+    onProviderRefusal: (modelService, detail) => {
+      modelServices
+        .recordCheck(modelService, detail)
+        .catch((error: unknown) =>
+          onError('Recording a model service refusal failed.', error),
+        );
+    },
   });
   subjects.register(conversations.binding);
   registerCoreContextKinds(conversations, agents, runs);
@@ -774,6 +789,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     chatAttachments: chatAttachments.service,
     chat,
     onlineAgent,
+    onlineAgents,
     models: {
       enabled: modelServicesEnabled,
       services: modelServices,

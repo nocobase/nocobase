@@ -52,6 +52,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     notFound: '現在は存在しません。',
     requestFailed: 'リクエストに失敗しました。もう一度お試しください。',
     retry: '再試行',
+    secretKeptTail: '設定済み（末尾 {{tail}}）— 空欄のままなら維持します',
     secretKept: '設定 — 空のままにしておきます',
   },
   status: {
@@ -112,6 +113,136 @@ const jaJP: LocaleResource<typeof enUS> = {
     dsh: 'DeepSeek Harness',
   },
   agents: {
+    filter: {
+      label: 'Show agents',
+      all: 'All',
+      api: 'Model API',
+      machine: 'On a machine',
+      disabled: 'Disabled',
+      search: 'Search agents',
+    },
+    add: {
+      open: 'Add agent',
+      title: 'Add an agent',
+      description:
+        'Choose how it answers. You can change its settings afterwards.',
+      api: {
+        title: 'Through a model API',
+        description:
+          'Answers with a model service you set up, with its own name, instructions and skills.',
+      },
+      machine: {
+        title: 'On a machine',
+        description:
+          'A coding tool and model a runtime runs, such as Claude Code or Codex.',
+      },
+    },
+    api: {
+      preview: 'How it shows in chat',
+      newHint:
+        'Its name, model and what it may do show here once it is created. People find it in the agent picker under Model API.',
+      heading: 'Model API agents',
+      hint: 'Answer through a model service. The built-in assistant can be renamed and given another model, not deleted.',
+      builtInName: 'Assistant',
+      builtIn: 'Built-in',
+      noDescription: 'No description',
+      defaultModel: 'Default chat model',
+      everyone: 'Everyone',
+      someRoles_one: '{{count}} roles',
+      someRoles_other: '{{count}} roles',
+      status: { enabled: 'Enabled', disabled: 'Disabled' },
+      columns: {
+        agent: 'Agent',
+        model: 'Model',
+        who: 'Who can chat',
+        status: 'Status',
+      },
+      actionsFor: 'Actions for {{name}}',
+      edit: 'Edit',
+      delete: 'Delete',
+      deleted: '{{name}} deleted.',
+      deleteTitle: 'Delete {{name}}?',
+      deleteHint:
+        'People can no longer start conversations with it. Its conversations stay.',
+      newTitle: 'New model API agent',
+      editTitle: 'Edit agent',
+      formHint:
+        'What people chat with: its name, the model it calls, what it is told and what it may do.',
+      name: 'Name',
+      description: 'What it is for',
+      model: 'Model',
+      newService: 'モデルサービスを新規作成…',
+      tabs: {
+        label: 'Agent のセクション',
+        settings: '設定',
+        activity: '会話と使用量',
+        history: '変更履歴',
+      },
+      activity: {
+        loadFailed: '会話と使用量を読み込めませんでした',
+        conversations: '過去 30 日の会話',
+        members: '利用メンバー',
+        tokens: 'トークン',
+        cost: '推定費用',
+        capped: '最新の会話のみを集計しています。',
+        none: '過去 30 日に会話はありません',
+        title: '会話',
+        member: 'メンバー',
+        time: '最終メッセージ',
+        untitled: '無題',
+        privacy:
+          'タイトルのみ表示します。会話の内容は本人だけが見られます。全体の使用量は「使用量」ページで確認できます。',
+        usageLink: '使用量を開く',
+      },
+      history: {
+        loadFailed: '変更履歴を読み込めませんでした',
+        empty: '変更の記録はまだありません',
+        emptyHint: '今後保存した変更がここに表示されます。',
+        someone: '誰か',
+        on: 'オン',
+        off: 'オフ',
+        none: 'なし',
+        skills_one: '{{count}} 個のスキル',
+        skills_other: '{{count}} 個のスキル',
+        actions: {
+          created: '作成しました',
+          updated: '変更しました',
+          enabled: '有効にしました',
+          disabled: '無効にしました',
+          restored: '既定の設定に戻しました',
+          variables: '変数を変更しました',
+          archived: 'アーカイブしました',
+        },
+        fields: {
+          name: '名前',
+          description: '用途',
+          model: 'モデル',
+          instructions: '指示',
+          capabilities: '機能',
+          skillIds: 'スキル',
+          chatRoles: '会話できる人',
+          enabled: '有効',
+        },
+      },
+      builtInTitle: 'アプリケーション組み込みの Agent',
+      builtInHint:
+        '削除できません。名前・モデル・指示・会話できる人は変更でき、「既定に戻す」で元に戻せます。',
+      modelHint: 'The default chat model follows the model services page.',
+      instructions: 'Instructions',
+      instructionsPlaceholder: 'What it is told before every conversation',
+      capabilitiesLabel: 'What it may do',
+      capabilities: {
+        webSearch: 'Search the web',
+        attachments: 'Read attached files',
+        appData: 'Read and change application data',
+      },
+      skills: 'Skills',
+      enabled: 'Enabled',
+      restore: 'Restore defaults',
+      create: 'Create',
+      created: 'Agent created.',
+      saved: 'Agent saved.',
+    },
     unavailableNow: '現在利用不可',
     title: 'エージェント',
     description:
@@ -198,7 +329,65 @@ const jaJP: LocaleResource<typeof enUS> = {
       done: '{{name}} が保存されました',
       model: 'モデル',
     },
+    runnerEmpty: {
+      title: 'マシン上の Agent はまだありません',
+      hint: 'ランタイムが報告したコーディングツールとモデルから追加すると、メンバーが会話で選べるようになります。',
+      add: 'マシン上の Agent を追加',
+    },
+    why: {
+      summary_one: '{{count}} 個の Agent が今は正常に会話できません',
+      summary_other: '{{count}} 個の Agent が今は正常に会話できません',
+      separator: '：',
+      more_one: 'ほか {{count}} 個。',
+      more_other: 'ほか {{count}} 個。',
+      view: '表示',
+      queuedTitle: '新しい会話は待機します',
+      cannotTitle: '今は会話できません',
+      noRunner:
+        'これを持つオンラインのランタイムがなく、新しい会話は待機します。',
+      othersPersonal:
+        '他の人の個人ランタイムにしかなく、それらは所有者の作業しか受けません。',
+      unreported: '最近、そのツールとモデルを報告したランタイムはありません。',
+      noDefault: '既定の会話モデルを使いますが、まだ設定されていません。',
+      service: {
+        refused: 'モデルサービス {{service}} がキーを拒否しました: {{message}}',
+        off: 'モデルサービス {{service}} が無効です。',
+        missing: 'モデルサービス {{service}} はもうありません。',
+      },
+      fix: {
+        runtimes: 'ランタイムを開く',
+        defaultModel: '既定の会話モデルを設定',
+        chooseModel: '別のモデルを選ぶ',
+        replaceKey: 'キーを変更',
+        turnOn: 'サービスを有効にする',
+      },
+    },
+    machine: {
+      description:
+        'チームのマシンで動きます: 得意なこと、会話できる人、実行場所。',
+      toolModel: 'ツールとモデル',
+      toolModelHint:
+        '追加後は変更できません。別のモデルには新しい Agent を追加します。',
+      advanced: '詳細設定',
+      whereTitle: '実行場所',
+      whereAny:
+        'そのツールとモデルにサインイン済みの利用可能なランタイムならどれでも。1 つの会話は 1 台のランタイムで続き、個人ランタイムは所有者の会話だけを受けます。',
+      noneOnline: '今オンラインのものはありません。',
+      more_one: 'ほか {{count}} 台',
+      more_other: 'ほか {{count}} 台',
+    },
     available: {
+      dialogTitle: 'マシン上の Agent を追加',
+      dialogDescription:
+        'ランタイムが報告したツールとモデルから選びます。各 Agent は「ツール / モデル」で、それを備えた任意のランタイムで実行されます。',
+      refresh: '再チェック',
+      missingTool: '目的のツールやマシンが見つかりませんか？',
+      missingToolHint:
+        'マシンにツールをインストールしてランタイムとして接続すると、報告後ここに表示されます。',
+      connectRuntime: 'ランタイムを追加',
+      noRuntimeTitle: 'オンラインのランタイムはまだありません',
+      noRuntimeHint:
+        'Claude Code や Codex などを入れたマシンを接続すると、オンラインになった後にツールとモデルがここに表示されます。',
       open: 'Agentを追加',
       title: '利用可能なモデル',
       description:
@@ -409,6 +598,14 @@ const jaJP: LocaleResource<typeof enUS> = {
     consultation: '相談',
   },
   usage: {
+    summary: {
+      cost: 'Cost',
+      tokens: 'Tokens',
+      runs: 'Runs',
+      failed: 'Failed runs',
+      change: '{{change}} vs previous period',
+      noPrevious: 'Nothing to compare with',
+    },
     otherUse: {
       title: '他機種用',
       description:
@@ -430,6 +627,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: '使用状況を読み込めませんでした',
     groupBy: 'グループ化',
     groupByValue: '{{group}} ごとにグループ化',
+    emptyState: {
+      title: 'この期間に実行はありません',
+      hint: 'メンバーが Agent と会話するか、マシン上の Agent が作業すると、使用量がここに表示されます。期間を変えてみてください。',
+      wider: '過去 90 日を表示',
+      chat: '会話へ',
+    },
     empty: 'この期間は走行なし。',
     total: '合計',
     noGroup: 'なし',
@@ -473,6 +676,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       type: 'エージェントの種類',
     },
     columns: {
+      failed: '失敗',
       runs: '実行履歴',
       duration: '持続時間',
       input: '入力',
@@ -626,6 +830,29 @@ const jaJP: LocaleResource<typeof enUS> = {
     unknown: '実行に失敗しました。',
   },
   runtimes: {
+    installed: 'Installed: {{tools}}',
+    offline: {
+      title: '{{time}}からハートビートがありません',
+      hint: '最終オンライン {{at}}。マシンで {{command}} を実行して原因を確認してください。再起動すると自動で再接続し、待機中の会話が続きます。',
+    },
+    pause: {
+      label: 'Pause taking new work',
+      hint: 'While paused it takes no new runs or jobs; the work it already holds runs to the end.',
+      badge: 'Paused',
+    },
+    confirmTools: 'Tools to confirm',
+    summary: {
+      online: 'Online',
+      running: 'Running',
+      queued: 'Queued',
+      free: 'Free slots',
+      queuedHint:
+        'Runs waiting for a runtime: usually all runtimes are busy, offline or paused, or none has the coding tool they need.',
+    },
+    offlineAlert_one:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
+    offlineAlert_other:
+      '{{count}} runtimes are offline. Runs that only they can take wait in the queue.',
     pathHint:
       'runner は自身の PATH でコーディングツールを探します。which codex / which claude が動作するターミナルで nocobase-runner service install を再実行してサービスを再起動（または nocobase-runner start を再実行）し、正しい PATH を取得させてください。',
     quota: {
@@ -957,6 +1184,19 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   connect: {
+    riskHint:
+      'Agents get full access to the machine they run on. Use a VM, a container or a machine kept for this.',
+    steps: {
+      label: 'Steps',
+      s1: 'Purpose',
+      s2: 'Install',
+      s3: 'Confirm tools',
+    },
+    toolsDetected:
+      'These are the coding tools found on it. Choose which it runs; nothing runs until you finish.',
+    toolsManual:
+      'This runner does not report what is installed. Choose the coding tools it runs.',
+    later: 'Choose later',
     manual: 'または自分でインストール',
     promptTitle: 'Agent に設定を任せる',
     promptCopy: 'Agent 用のプロンプトをコピー',
@@ -1007,6 +1247,35 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    askCard: {
+      title: 'Needs your decision',
+      approve: 'Approve',
+      reject: 'Reject',
+      approved: 'Approved, go ahead.',
+      rejected: 'Rejected, do not do it.',
+    },
+    starters: {
+      summarize: 'Summarize what this page shows',
+      draft: 'Draft a short update about this',
+      find: 'Find the records I should look at today',
+      all: 'すべて',
+      waiting: 'あなた待ち',
+      running: '実行中',
+      untitled: '無題',
+      recent: 'Recent conversations',
+    },
+    failure: {
+      title: 'The agent stopped before answering',
+      unknown:
+        'No reason was given. Try again, or ask a manager to check the model service.',
+      resend: 'Send again',
+      checkServices: 'Check model services',
+      switchAgent: 'Send to another agent',
+    },
+    agentGroups: {
+      api: 'Model API',
+      machine: 'On a machine',
+    },
     thinking: {
       levels: {
         'provider-default': 'デフォルト',
@@ -1135,6 +1404,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
       title: '手順',
       waiting: '実行環境が処理を引き受けるのを待っています…',
+      elapsed: '実行中 · {{time}}',
       starting: '開始しています…',
       started: 'Agent が返信中です。',
       finished: 'Agent の返信が完了しました。',
@@ -1485,6 +1755,21 @@ const jaJP: LocaleResource<typeof enUS> = {
     saved: 'デフォルトのチャットモデルは{{model}}になりました。',
   },
   services: {
+    usedBy: { column: 'Used by', none: 'No agent' },
+    enabled: { column: 'On', toggle: 'Turn {{title}} on or off' },
+    defaultChat: {
+      title: 'Default chat model',
+      hint: 'Agents without a model of their own, the built-in assistant among them, answer with it.',
+      none: 'No chat model offered',
+      saved: 'Default chat model saved.',
+    },
+    check: {
+      failed: 'Connection failed',
+      at: 'Checked {{time}}',
+      never: 'Not checked',
+      alertTitle: 'A model service refused the last check',
+      replaceKey: 'Replace key',
+    },
     list: 'モデルサービス',
     columns: {
       name: '名前',
@@ -1498,7 +1783,27 @@ const jaJP: LocaleResource<typeof enUS> = {
         'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
       readOnly: '管理者にモデル サービスの追加を依頼します。',
     },
+    usage: {
+      title: '使用状況',
+      agents_one: '{{count}} 個の Agent が使用中:',
+      agents_other: '{{count}} 個の Agent が使用中:',
+      none: '使用中の Agent はありません。',
+      cost: '過去 30 日 {{cost}}',
+    },
     add: {
+      description: '接続すると、Agent がこのサービスのモデルを使えます。',
+      keyHint: '暗号化して保存し、保存後は表示しません。',
+      refused: 'プロバイダーが拒否しました: {{message}}',
+      more: '名前と Base URL（任意）',
+      fetch: 'テストしてモデルを取得',
+      fetchHint: 'キーを入力してから、プロバイダーのモデルを取得します。',
+      fetched_one: '接続 OK · {{count}} 個のモデル',
+      fetched_other: '接続 OK · {{count}} 個のモデル',
+      chosenHint_one: 'よく使う {{count}} 個を選択済み。後から増減できます。',
+      chosenHint_other: 'よく使う {{count}} 個を選択済み。後から増減できます。',
+      save: 'サービスを追加',
+      saveWith_one: 'サービスを追加 · {{count}} 個のモデル',
+      saveWith_other: 'サービスを追加 · {{count}} 個のモデル',
       open: 'サービスの追加',
       title: 'モデルサービスの追加',
       provider: 'プロバイダーの種類',
@@ -1530,6 +1835,14 @@ const jaJP: LocaleResource<typeof enUS> = {
       deleted: '{{title}}を削除しました。',
     },
     connection: {
+      refused: 'プロバイダーがキーを拒否しました: {{message}}',
+      keyKeptHint:
+        '保存後は末尾 4 文字のみ表示します。変更するには新しいキーを貼り付けます。',
+      retest: '再テスト',
+      testHint:
+        'キーとアドレスだけを確認します。先にモデルを選ぶ必要はありません。',
+      listed_one: '接続 OK · プロバイダーのモデル {{count}} 個',
+      listed_other: '接続 OK · プロバイダーのモデル {{count}} 個',
       apiKey: 'APIキー',
       keyPlaceholder: 'APIキーを貼り付けます',
       baseUrl: 'ベース URL',
@@ -1545,6 +1858,8 @@ const jaJP: LocaleResource<typeof enUS> = {
         'OpenCode は、リクエストごとに x-opencode-session を送信します（会話ごとに 1 つのセッション ID）。モデルの種類に応じて API が異なります。DeepSeek、GLM、Kimi、MiMo は DeepSeek または OpenAI 互換 API、Claude、MiniMax、Qwen は Anthropic API、GPT、Grok は OpenAI API を使用します。必要な API の種類ごとにサービスを追加し、すべてにこのベース URL を設定してください。',
     },
     models: {
+      filter: 'モデルの種類',
+      all: 'すべて',
       title: 'モデル',
       description:
         'このサービスが提供するモデルを確認し、それぞれの目的を説明します。チャット モデルはAgentsに応答し、埋め込みモデルは検索用のテキストにインデックスを付け、再ランク付けモデルは検索結果を並べ替えます。埋め込みモデルは、あるサイズのベクトルを要求する場合があります。',
@@ -1588,7 +1903,14 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   prices: {
     loadFailed: 'モデル価格をロードできませんでした',
+    page: {
+      hint: '100 万トークンあたりの価格で、費用の見積もりにのみ使います。有効なモデルと過去 90 日に使われたモデルだけを表示します。',
+      currency: '通貨',
+    },
     section: {
+      onlineHint: 'トークン単位で課金',
+      runnerHint: 'ランタイムが報告したコーディングツールのみ',
+      noTools: 'コーディングツールを報告したランタイムはまだありません。',
       title: 'モデルの価格',
       description:
         '100 万トークンあたり、入力/出力。レポートではそれらからコストが計算されます。',
@@ -1598,6 +1920,12 @@ const jaJP: LocaleResource<typeof enUS> = {
       runner: '実行環境 (コーディングツール)',
     },
     price: {
+      status: '状態',
+      cacheRead: 'キャッシュ読み取り / 1M',
+      cacheReadOf: '{{model}} のキャッシュ読み取り価格（100 万トークンあたり）',
+      recent: '過去 30 日',
+      tokens: '{{tokens}} トークン',
+      priced: '価格設定済み',
       model: 'モデル',
       state: '価格ソースとアクション',
       input: '入力 / 1M',
@@ -1617,7 +1945,24 @@ const jaJP: LocaleResource<typeof enUS> = {
       invalid: '価格は0以上の数値です。',
       readOnly: 'モデルの価格を管理する人のみが変更できます。',
     },
+    bar: {
+      label: '未保存の価格変更',
+      changed_one:
+        '{{count}} 件の価格を変更しました。保存すると過去の費用をすべて再見積もりします。',
+      changed_other:
+        '{{count}} 件の価格を変更しました。保存すると過去の費用をすべて再見積もりします。',
+      invalid: '保存する前に赤く示された金額を修正してください。',
+      undo: '元に戻す',
+      save: '価格を保存',
+      saved: '価格を保存しました。',
+    },
     tool: {
+      byTokens: 'トークン単位',
+      bySubscription: 'サブスクリプション（見積もらない）',
+      billing: '{{tool}} の課金方法',
+      summary: '{{models}} · 過去 30 日 {{tokens}} トークン',
+      models_one: '{{count}} 個のモデル',
+      models_other: '{{count}} 個のモデル',
       description:
         '{{tool}} の実行コスト。各実行レポートのモデルごとに価格が設定されます。',
       subscription: 'サブスクリプション (課金されません)',
@@ -1637,6 +1982,20 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   skills: {
+    filter: {
+      all: 'All',
+      global: 'Global',
+      unused: 'Unused',
+      search: 'Search skills',
+      none: 'No skill matches.',
+    },
+    usedBy: {
+      column: 'Used by',
+      global: 'Every run',
+      targets_one: '{{count}} places',
+      targets_other: '{{count}} places',
+      unused: 'Not used',
+    },
     attachments: 'アタッチメント',
     globalMount: 'グローバルアタッチメント',
     globalMountDescription:
@@ -1648,6 +2007,33 @@ const jaJP: LocaleResource<typeof enUS> = {
     title: 'スキル',
     description:
       'サポートファイルを含む再利用可能な指示。チームのデフォルトをグローバルに、またはプロジェクトまたは作業ディレクトリにアタッチします。',
+    newDialog: {
+      title: 'スキルを新規作成',
+      description:
+        '名前と説明は SKILL.md のフロントマターに書き込まれ、YAML を書く必要はありません。',
+      start: '開始方法',
+      template: 'テンプレート',
+      templateHint: '「使う場面・手順・例」入り',
+      zip: 'zip をインポート',
+      zipHint: 'SKILL.md を含む既存のスキルディレクトリ',
+      name: '名前',
+      nameHint: '小文字・数字・ハイフン。スキルのディレクトリ名になります。',
+      nameInvalid:
+        '小文字・数字・単一のハイフンのみ。先頭と末尾にハイフンは使えません。',
+      what: '説明',
+      whatHint:
+        '何をするか、いつ使うかを書きます。Agent はこれで読むかどうかを判断します。',
+      whatRequired: '用途を書いてください。',
+      zipNote:
+        'zip 内の SKILL.md がスキルの名前と説明を決めます。ファイルを選ぶとインポートします。',
+      create: '作成して編集',
+    },
+    tabs: {
+      label: 'スキルのセクション',
+      content: '内容',
+      use: '使用範囲',
+      versions: 'バージョン · v{{version}}',
+    },
     new: '新スキル',
     newTitle: '新スキル',
     newDescription:
@@ -1755,6 +2141,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       noPreview: 'この種類のファイルにはプレビューがありません。',
     },
     frontMatter: {
+      line: '{{line}} 行目：',
       title: 'SKILL.mdの前付を修正',
       reasons: {
         missing:

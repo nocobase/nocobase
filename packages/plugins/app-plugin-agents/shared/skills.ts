@@ -100,6 +100,20 @@ export interface SkillImport {
   readonly note?: string | null;
 }
 
+/** Where a skill is used, as the skills list shows it: a summary of its attachments (`SkillDetail.attachments`). */
+export interface SkillUsageSummary {
+  /** It is a team default (`GLOBAL_SKILL_TARGET`): every run gets it. */
+  readonly global: boolean;
+  /** How many other targets (application scopes, working directories) it is attached to. */
+  readonly targets: number;
+}
+
+/** A skill as the skills list answers it: with where it is used. */
+export interface SkillListItem extends Skill {
+  /** Optional so lists built by other code need none; the list route always sets it. */
+  readonly usage?: SkillUsageSummary;
+}
+
 export interface SkillAttachment {
   readonly scope: SkillScope;
   readonly scopeId: string;

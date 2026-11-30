@@ -78,6 +78,7 @@ import {
   runnersRepo,
   storedPolicy,
   storedVariableNames,
+  storedInstalledTools,
   storedToolChoice,
   storedToolLoad,
   storedToolSlots,
@@ -536,6 +537,12 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
             acceptJobs: false,
             policy: asJson(storedPolicy(request.policy)),
             variables: asJson(storedVariableNames(request.variables)),
+            installedTools: asJson(
+              request.installedTools === undefined
+                ? null
+                : storedInstalledTools(request.installedTools),
+            ),
+            paused: false,
             lastSeenAt: nowText,
             createdAt: nowText,
             updatedAt: nowText,
@@ -597,6 +604,11 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         const now = clock.now().toISOString();
         const policy = storedPolicy(request.policy);
         const variables = storedVariableNames(request.variables);
+        // A runner that does not report installed tools keeps what it reported last (an older runner: nothing).
+        const installedTools =
+          request.installedTools === undefined
+            ? undefined
+            : storedInstalledTools(request.installedTools);
         const current = await require(conn, runner.id);
         const tools = request.tools
           .filter((tool) => (current.enabledTools ?? []).includes(tool.kind))
@@ -622,7 +634,10 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
           JSON.stringify(runner.tools) !== JSON.stringify(tools) ||
           JSON.stringify(runner.policy) !== JSON.stringify(policy) ||
           JSON.stringify(runner.variables ?? null) !==
-            JSON.stringify(variables);
+            JSON.stringify(variables) ||
+          (installedTools !== undefined &&
+            JSON.stringify(current.installedTools ?? null) !==
+              JSON.stringify(installedTools));
         const heartbeatUpdate = await runnersRepo(conn).updateMany({
           filter:
             kept.length !== marks.length
@@ -635,6 +650,9 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
             tools,
             policy: asJson(policy),
             variables: asJson(variables),
+            ...(installedTools === undefined
+              ? {}
+              : { installedTools: asJson(installedTools) }),
             ...(kept.length !== marks.length
               ? {
                   unavailableModels: asJson(kept),
@@ -749,6 +767,7 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         }
         if (patch.acceptJobs !== undefined)
           values.acceptJobs = patch.acceptJobs;
+        if (patch.paused !== undefined) values.paused = patch.paused;
         const saved = await runnersRepo(conn).updateMany({
           filter:
             patch.quotaLimits === undefined
