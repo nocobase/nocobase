@@ -376,7 +376,11 @@ export class AgentsApi {
 
   /** What runs used and cost (`USAGE_ROUTE`); needs the usage page's grant. */
   public usage(query: UsageQuery): Promise<UsageReport> {
-    return this.get('usage', { ...query });
+    const { include, ...rest } = query;
+    return this.get('usage', {
+      ...rest,
+      ...(include?.length ? { include: include.join(',') } : {}),
+    });
   }
 
   public usageGroups(query: {
@@ -390,6 +394,8 @@ export class AgentsApi {
   public modelUsage(query: {
     readonly from?: string;
     readonly to?: string;
+    /** Only calls recorded without an agent. */
+    readonly unattributed?: boolean;
   }): Promise<ModelUsageReport> {
     return this.get('usage/models', { ...query });
   }

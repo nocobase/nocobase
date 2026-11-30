@@ -240,6 +240,8 @@ export interface UsageRow {
   readonly cost: Costs | null;
   /** Runs whose every model had a price. */
   readonly pricedRuns: number;
+  /** Of the runs, those that failed; only when the query includes `failedRuns`. */
+  readonly failedRuns?: number;
 }
 
 /** What one group (a row's `key`) used on one day. */
@@ -260,6 +262,8 @@ export interface UsagePoint {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly cost: Costs | null;
+  /** The runs that used a model that day; only when the query includes `dailyRuns`. */
+  readonly runs?: number;
   /** The day by `groupBy` key, when the query asked for `series`. */
   readonly series?: readonly UsageSeriesPoint[];
 }
@@ -275,7 +279,29 @@ export interface UsageReport {
   readonly daily: readonly UsagePoint[];
   /** Models that ran without a matching price at their source (`sourceLabel`), so their tokens add no cost. */
   readonly unpricedModels: readonly string[];
+  /**
+   * With `conversations` included: the first day (`YYYY-MM-DD`) conversation turns were recorded with their agent, so
+   * earlier conversations are missing from the report; null when none were.
+   */
+  readonly conversationsSince?: string | null;
 }
+
+/**
+ * What a usage query may add to the report; none by default, so the report reads as it always has:
+ *
+ * - `failedRuns`: `UsageRow.failedRuns` on every row and the totals.
+ * - `dailyRuns`: `UsagePoint.runs` on every day.
+ * - `conversations`: online agents' conversation turns, each counted as a run (without a duration), by agent, person,
+ *   model and day; on no subject, so outside every group and dropped by a group or subject filter. Only for a reader
+ *   of every run, from the day turns were first recorded with their agent (`conversationsSince`).
+ */
+export const USAGE_INCLUDES = [
+  'failedRuns',
+  'dailyRuns',
+  'conversations',
+] as const;
+
+export type UsageInclude = (typeof USAGE_INCLUDES)[number];
 
 export interface UsageQuery {
   readonly from?: string;
@@ -293,6 +319,8 @@ export interface UsageQuery {
   readonly subjectId?: string;
   /** Also break each day of `daily` down by the `groupBy` key (`UsagePoint.series`). */
   readonly series?: boolean;
+  /** What the report adds (`USAGE_INCLUDES`). */
+  readonly include?: readonly UsageInclude[];
 }
 
 /**

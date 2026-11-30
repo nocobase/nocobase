@@ -193,6 +193,102 @@ describe('native online model usage', () => {
     ]);
   });
 
+  it('attributes turns to their agent and person, counted by the usage report only when asked', async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [streamed(answer(1)), streamed(answer(2))],
+    });
+    vi.spyOn(NativeFileInputs.prototype, 'model').mockResolvedValue(model);
+    expect((await send(await createConversation())).status).toBe(200);
+    expect((await send(await createConversation())).status).toBe(200);
+    const day = h.clock.now().toISOString().slice(0, 10);
+    expect(await entries()).toEqual([
+      expect.objectContaining({ agentId: 'online', userId: 'alice', day }),
+      expect.objectContaining({ agentId: 'online', userId: 'alice', day }),
+    ]);
+    await h.services.prices.replace({
+      prices: [
+        { tool: 'online', ...modelRef, inputPerM: 1_000_000, outputPerM: 0 },
+      ],
+      subscriptions: [],
+    });
+    const read = (path: string) =>
+      h.request('GET', path, { user: 'reader', can: ['agents.prices/read'] });
+
+    // Without `include`, the report counts runs only, as before.
+    const plain = await read('/agents/usage');
+    expect(plain.body.data.rows).toEqual([]);
+    expect(plain.body.data).not.toHaveProperty('conversationsSince');
+
+    const byAgent = await read('/agents/usage?include=conversations');
+    expect(byAgent.status).toBe(200);
+    expect(byAgent.body.data).toMatchObject({
+      conversationsSince: day,
+      totals: {
+        runs: 2,
+        pricedRuns: 2,
+        durationMs: 0,
+        // 20 and 40 input tokens of which 5 and 10 read and 3 and 6 written to the cache.
+        inputTokens: 36,
+        outputTokens: 24,
+        cacheReadTokens: 15,
+        cacheWriteTokens: 9,
+        cost: { USD: 36 },
+      },
+      rows: [expect.objectContaining({ key: 'online', runs: 2 })],
+    });
+    const byPerson = await read(
+      '/agents/usage?groupBy=person&include=conversations&series=true',
+    );
+    expect(byPerson.body.data.rows).toEqual([
+      expect.objectContaining({ key: 'alice', runs: 2 }),
+    ]);
+    expect(byPerson.body.data.daily).toEqual([
+      expect.objectContaining({
+        day,
+        inputTokens: 36,
+        series: [expect.objectContaining({ key: 'alice' })],
+      }),
+    ]);
+    const daily = await read(
+      '/agents/usage?groupBy=model&include=conversations&include=dailyRuns',
+    );
+    expect(daily.body.data.rows).toEqual([
+      expect.objectContaining({ key: modelRef.model, runs: 2 }),
+    ]);
+    expect(daily.body.data.daily).toEqual([
+      expect.objectContaining({ day, runs: 2 }),
+    ]);
+    // Filters narrow conversations as they narrow runs; a group filter leaves them out.
+    expect(
+      (await read('/agents/usage?include=conversations&userId=bob')).body.data
+        .totals.runs,
+    ).toBe(0);
+    expect(
+      (await read('/agents/usage?include=conversations&agentId=online')).body
+        .data.totals.runs,
+    ).toBe(2);
+    expect(
+      (await read('/agents/usage?include=conversations&groupId=g1')).body.data
+        .totals.runs,
+    ).toBe(0);
+    // Not a reader of every run: their own runs only, never conversations.
+    const own = await h.request('GET', '/agents/usage?include=conversations', {
+      user: 'alice',
+    });
+    expect(own.status).toBe(200);
+    expect(own.body.data.totals.runs).toBe(0);
+
+    // The other model use can leave out the turns the report counts.
+    expect(
+      (await read('/agents/usage/models')).body.data.rows.map(
+        (row: { calls: number }) => row.calls,
+      ),
+    ).toEqual([2]);
+    expect(
+      (await read('/agents/usage/models?unattributed=true')).body.data.rows,
+    ).toEqual([]);
+  });
+
   it('records returned usage when a turn is stopped while its tool is running', async () => {
     const started = Promise.withResolvers<void>();
     lookup.mockImplementation((signal) => {

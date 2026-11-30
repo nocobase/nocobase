@@ -211,6 +211,12 @@ interface UsageQueries {
   firstDays(
     projection: SubjectProjection,
   ): Promise<(SubjectBucket & { day: string | null })[]>;
+  /** The failed runs, each once per group (by `runId` where a run can fall in several). */
+  failedRuns(
+    projection: SubjectProjection,
+    groupBy: Dimension,
+    overlaps: boolean,
+  ): Promise<RunBucket[]>;
 }
 
 export function createUsageQueries(
@@ -368,6 +374,29 @@ export function createUsageQueries(
       const matches = scoped.where(sourceFilter(unpriced));
       return group(project(matches, projection, groupBy, false))
         .select(({ fn }) => [fn.count('run.id').distinct().as('runs')])
+        .execute<RunBucket>();
+    },
+
+    async failedRuns(
+      projection: SubjectProjection,
+      groupBy: Dimension,
+      overlaps: boolean,
+    ): Promise<RunBucket[]> {
+      if (overlaps)
+        return runIdentities(
+          scoped.where('run.status', '=', 'failed'),
+          projection,
+          groupBy,
+        ).execute<RunBucket>();
+      return group(
+        project(
+          scope.runs(online).where('run.status', '=', 'failed'),
+          projection,
+          groupBy,
+          false,
+        ),
+      )
+        .select(({ fn }) => [fn.countAll().as('runs')])
         .execute<RunBucket>();
     },
 

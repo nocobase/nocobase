@@ -112,9 +112,11 @@ import {
 } from '../../shared/models.js';
 import {
   USAGE_GROUP_BYS,
+  USAGE_INCLUDES,
   type ModelUsageReport,
   type PricesAnswer,
   type UsageGroupBy,
+  type UsageInclude,
   type UsageReport,
 } from '../../shared/reports.js';
 import {
@@ -382,6 +384,7 @@ export const UsageQuerySchema: z.ZodType<{
   subjectKind?: string | undefined;
   subjectId?: string | undefined;
   series?: boolean | undefined;
+  include?: UsageInclude[] | undefined;
 }> = z
   .object({
     from: z
@@ -416,6 +419,27 @@ export const UsageQuerySchema: z.ZodType<{
       description:
         'Also break each day of `daily` down by the `groupBy` key (`daily[].series`).',
     }),
+    // Hono represents one query value as a string and repeated values as an array; a value may also list several.
+    include: z
+      .preprocess(
+        (value) =>
+          (typeof value === 'string'
+            ? [value]
+            : Array.isArray(value)
+              ? value
+              : []
+          )
+            .flatMap((item: unknown) => String(item).split(','))
+            .filter(Boolean),
+        z.array(z.enum(USAGE_INCLUDES)).max(10),
+      )
+      .optional()
+      .meta({
+        type: 'array',
+        items: { type: 'string', enum: [...USAGE_INCLUDES] },
+        description:
+          'What the report adds (repeat or separate with commas): `failedRuns` on every row, `dailyRuns` on every day, `conversations` of online agents (for a reader of every run). Omit for the report as before.',
+      }),
   })
   .refine((query) => !query.subjectKind === !query.subjectId, {
     message: '`subjectKind` and `subjectId` are given together.',
@@ -438,6 +462,29 @@ export const UsageRangeQuery: z.ZodType<{
     .max(40)
     .optional()
     .describe('The end of the reporting period.'),
+});
+
+export const ModelUsageQuery: z.ZodType<{
+  from?: string | undefined;
+  to?: string | undefined;
+  unattributed?: boolean | undefined;
+}> = z.object({
+  from: z
+    .string()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe('The beginning of the reporting period.'),
+  to: z
+    .string()
+    .min(1)
+    .max(40)
+    .optional()
+    .describe('The end of the reporting period.'),
+  unattributed: queryBoolean.optional().meta({
+    description:
+      'Only calls recorded without an agent: leaves out the conversation turns the usage report counts with `include=conversations`.',
+  }),
 });
 
 export const ConversationListQuerySchema: z.ZodType<
@@ -1597,6 +1644,9 @@ const usageRow = z.object({
   reasoningTokens: z.number(),
   cost: costs,
   pricedRuns: z.number().int(),
+  failedRuns: z.number().int().optional().meta({
+    description: 'Of the runs, those that failed; with `include=failedRuns`.',
+  }),
 });
 
 export const UsageReportSchema: z.ZodType<UsageReport> = z.object({
@@ -1613,6 +1663,10 @@ export const UsageReportSchema: z.ZodType<UsageReport> = z.object({
       cacheReadTokens: z.number(),
       cacheWriteTokens: z.number(),
       cost: costs,
+      runs: z.number().int().optional().meta({
+        description:
+          'The runs that used a model that day; with `include=dailyRuns`.',
+      }),
       series: z
         .array(
           z.object({
@@ -1628,6 +1682,11 @@ export const UsageReportSchema: z.ZodType<UsageReport> = z.object({
     }),
   ),
   unpricedModels: z.array(z.string()),
+  conversationsSince: z.string().nullable().optional().meta({
+    format: 'date',
+    description:
+      'With `include=conversations`: the first day conversation turns were recorded with their agent; null when none were.',
+  }),
 });
 
 export const ModelUsageReportSchema: z.ZodType<ModelUsageReport> = z.object({

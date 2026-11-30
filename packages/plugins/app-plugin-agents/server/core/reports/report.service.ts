@@ -36,12 +36,13 @@ import { agentsRepo } from '../agents/agent.store.js';
 import type { SubjectFacts, SubjectRegistry } from '../runs/index.js';
 import type { RunRecord } from '../runs/run.store.js';
 import { reliability } from './metrics.js';
-import { modelUsageRows } from './model-usage.js';
+import { conversationUsage, modelUsageRows } from './model-usage.js';
 import { listPrices } from './prices.js';
 import { aggregateUsage, priceBuckets } from './usage.js';
 import {
   createUsageQueries,
   usageScope,
+  type RunBucket,
   type SubjectBucket,
   type SubjectProjection,
 } from './usage-query.js';
@@ -144,7 +145,12 @@ export interface ReportService {
    */
   modelUsage(
     caller: ReportCaller,
-    query: { readonly from?: string; readonly to?: string },
+    query: {
+      readonly from?: string;
+      readonly to?: string;
+      /** Only calls recorded without an agent. */
+      readonly unattributed?: boolean;
+    },
   ): Promise<ModelUsageReport>;
   /** `from` / `to` as UTC days; 400 when they are not dates, or out of order, or span more than 366 days. */
   range(query: { readonly from?: string; readonly to?: string }): ReportRange;
@@ -469,46 +475,103 @@ export function createReportService(deps: {
       return shown(run) ? `${run.subjectKind}:${run.subjectId}` : '';
     };
 
-    const tokens = tokenRows.filter(keep);
+    const include = new Set(query.include ?? []);
+    // Conversations are on no subject: a group or subject filter leaves them out.
+    const chats =
+      include.has('conversations') &&
+      online &&
+      caller.allRuns &&
+      !filtered &&
+      !range.unbounded
+        ? await conversationUsage(conn, range, {
+            groupBy,
+            byDay: true,
+            ...(query.agentId ? { agentId: query.agentId } : {}),
+            ...(query.userId ? { userId: query.userId } : {}),
+          })
+        : null;
+    const runTokens = tokenRows.filter(keep);
+    const tokens = [...runTokens, ...(chats?.tokens ?? [])];
     const price = priceBuckets(tokens, prices);
     const needsPriceCount = !price.allUnpriced && price.unpriced.length > 0;
     const mergeBlankModels =
       groupBy === 'model' &&
       tokens.some((row) => row.dimension === null) &&
       tokens.some((row) => row.dimension === '');
-    const [runRows, totalRows, unpricedRows, totalUnpricedRows] = tokens.length
-      ? await Promise.all([
-          bucketedRuns ??
-            reads.runs(projection, groupBy, true, mergeBlankModels),
-          overlaps ? reads.runs(totalProjection, null, false) : null,
-          needsPriceCount
-            ? reads.unpricedRuns(
-                projection,
-                groupBy,
-                price.unpriced,
-                mergeBlankModels,
-              )
-            : [],
-          overlaps && needsPriceCount
-            ? reads.unpricedRuns(totalProjection, null, price.unpriced, false)
-            : null,
-        ])
-      : [[], null, [], null];
-    const runs = runRows.filter(keep);
-    const unpriced = unpricedRows.filter(keep);
+    const [runRows, totalRows, unpricedRows, totalUnpricedRows] =
+      runTokens.length
+        ? await Promise.all([
+            bucketedRuns ??
+              reads.runs(projection, groupBy, true, mergeBlankModels),
+            overlaps ? reads.runs(totalProjection, null, false) : null,
+            needsPriceCount
+              ? reads.unpricedRuns(
+                  projection,
+                  groupBy,
+                  price.unpriced,
+                  mergeBlankModels,
+                )
+              : [],
+            overlaps && needsPriceCount
+              ? reads.unpricedRuns(totalProjection, null, price.unpriced, false)
+              : null,
+          ])
+        : [[], null, [], null];
+    // Each conversation turn counts as a run, without a duration.
+    const chatRuns: RunBucket[] = (chats?.tokens ?? []).map((row) => ({
+      dimension: row.dimension ?? null,
+      day: row.day ?? null,
+      runs: row.records,
+      durationMs: 0,
+    }));
+    const chatUnpriced = needsPriceCount
+      ? chatRuns.filter((_, index) => !price.of(chats!.tokens[index]))
+      : [];
+    const runs = [...runRows.filter(keep), ...chatRuns];
+    const unpriced = [...unpricedRows.filter(keep), ...chatUnpriced];
+    const [failedRows, totalFailedRows, dayRunRows] = await Promise.all([
+      include.has('failedRuns') && runTokens.length
+        ? reads.failedRuns(projection, groupBy, overlaps)
+        : [],
+      include.has('failedRuns') && runTokens.length && overlaps
+        ? reads.failedRuns(totalProjection, null, false)
+        : null,
+      include.has('dailyRuns') && runTokens.length && groupBy !== 'day'
+        ? reads.runs(totalProjection, 'day', true)
+        : [],
+    ]);
+    const failed = failedRows.filter(keep);
     const report = aggregateUsage({
       groupBy,
       tokens,
-      daily: dayRows ? dayRows.filter(keep) : tokens,
+      daily: dayRows
+        ? [...dayRows.filter(keep), ...(chats?.tokens ?? [])]
+        : tokens,
       runs,
-      totalRuns: totalRows ? totalRows.filter(keep) : runs,
+      totalRuns: totalRows ? [...totalRows.filter(keep), ...chatRuns] : runs,
       unpriced,
       totalUnpriced: totalUnpricedRows
-        ? totalUnpricedRows.filter(keep)
+        ? [...totalUnpricedRows.filter(keep), ...chatUnpriced]
         : unpriced,
       price,
       keyOf,
       series,
+      ...(include.has('failedRuns')
+        ? {
+            failed,
+            totalFailed: totalFailedRows
+              ? totalFailedRows.filter(keep)
+              : failed,
+          }
+        : {}),
+      ...(include.has('dailyRuns')
+        ? {
+            dayRuns:
+              groupBy === 'day'
+                ? runs
+                : [...dayRunRows.filter(keep), ...chatRuns],
+          }
+        : {}),
     });
     const from = range.unbounded
       ? (firstDays
@@ -516,7 +579,7 @@ export function createReportService(deps: {
           .flatMap((row) => (row.day ? [row.day] : []))
           .sort()[0] ?? range.to)
       : range.from;
-    return { report, facts, from };
+    return { report, facts, from, since: chats ? chats.since : undefined };
   }
 
   return {
@@ -530,7 +593,9 @@ export function createReportService(deps: {
       return {
         from: range.from,
         to: range.to,
-        rows: await modelUsageRows(conn, range, await listPrices(conn)),
+        rows: await modelUsageRows(conn, range, await listPrices(conn), {
+          unattributed: query.unattributed === true,
+        }),
       };
     },
 
@@ -543,7 +608,7 @@ export function createReportService(deps: {
         unbounded: Boolean(query.subjectKind && query.subjectId),
       });
       const conn = deps.tx.read();
-      const { report, facts, from } = await aggregate(
+      const { report, facts, from, since } = await aggregate(
         conn,
         caller,
         range,
@@ -569,6 +634,9 @@ export function createReportService(deps: {
         totals: report.totals,
         daily: report.daily,
         unpricedModels: report.unpricedModels,
+        ...(query.include?.includes('conversations')
+          ? { conversationsSince: since ?? null }
+          : {}),
       };
     },
 

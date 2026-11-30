@@ -473,6 +473,88 @@ describe('reporting service', () => {
     ).toThrow(/from must not be after to/u);
   });
 
+  it('adds failed runs and daily runs only when asked, and leaves the report unchanged otherwise', async () => {
+    h = await createHarness();
+    const { agentId } = await seed();
+    const runner = await h.registerRunner();
+    await h.enqueue(agentId, '3', { actorUserId: 'alice' });
+    const [payload] = await claim(h, runner);
+    const runId = payload.run.id as string;
+    await post(runner, runId, 'start', {
+      workDir: '/w',
+      adapter: { kind: 'claude' },
+      acceptsInput: false,
+    });
+    const failed = await post(runner, runId, 'fail', {
+      reason: 'toolAuth',
+      handledInputIds: payload.inputs.map((input: { id: string }) => input.id),
+      usage: [
+        {
+          tool: 'claude',
+          model: 'claude-haiku-4-5',
+          inputTokens: 10,
+          outputTokens: 0,
+        },
+      ],
+    });
+    expect(failed.status).toBe(200);
+
+    for (const groupBy of ['agent', 'person', 'model', 'day'] as const) {
+      const plain = await h.services.reporting.usage(ALL, { groupBy });
+      expect(plain.totals).not.toHaveProperty('failedRuns');
+      expect(plain.daily[0]).not.toHaveProperty('runs');
+      expect(plain).not.toHaveProperty('conversationsSince');
+      const extended = await h.services.reporting.usage(ALL, {
+        groupBy,
+        include: ['failedRuns', 'dailyRuns'],
+      });
+      // The same report, with the added fields.
+      const strip = <T extends object>(value: T) => {
+        const { failedRuns: _failed, ...rest } = value as T & {
+          failedRuns?: number;
+        };
+        return rest;
+      };
+      expect(extended.rows.map(strip)).toEqual(plain.rows);
+      expect(strip(extended.totals)).toEqual(plain.totals);
+      expect(extended.daily.map(({ runs: _runs, ...day }) => day)).toEqual(
+        plain.daily,
+      );
+      expect(extended.totals).toMatchObject({ runs: 3, failedRuns: 1 });
+      expect(extended.daily.map((day) => day.runs)).toEqual([3]);
+    }
+    const byPerson = await h.services.reporting.usage(ALL, {
+      groupBy: 'person',
+      include: ['failedRuns'],
+    });
+    expect(
+      byPerson.rows.map((row) => [row.key, row.runs, row.failedRuns]),
+    ).toEqual([
+      ['alice', 2, 1],
+      ['bob', 1, 0],
+    ]);
+    const byModel = await h.services.reporting.usage(ALL, {
+      groupBy: 'model',
+      include: ['failedRuns'],
+    });
+    expect(
+      Object.fromEntries(byModel.rows.map((row) => [row.key, row.failedRuns])),
+    ).toEqual({ 'claude-sonnet-4-5': 0, 'claude-haiku-4-5': 1 });
+
+    const http = await h.request(
+      'GET',
+      '/agents/usage?groupBy=agent&include=failedRuns,dailyRuns',
+      { user: 'reader', can: ['agents.prices/read'] },
+    );
+    expect(http.status).toBe(200);
+    expect(http.body.data.totals.failedRuns).toBe(1);
+    const refused = await h.request('GET', '/agents/usage?include=nope', {
+      user: 'reader',
+      can: ['agents.prices/read'],
+    });
+    expect(refused.status).toBe(400);
+  });
+
   it('matches detail aggregation in every dimension with and without daily series', async () => {
     h = await createHarness();
     const conn = h.database.connection();

@@ -178,6 +178,11 @@ export function aggregateUsage(options: {
   readonly price: BucketPrices;
   readonly keyOf: (row: TokenBucket | RunBucket) => string;
   readonly series: boolean;
+  /** The failed runs by group and in all, for `UsageRow.failedRuns`; absent to leave it out. */
+  readonly failed?: readonly RunBucket[];
+  readonly totalFailed?: readonly RunBucket[];
+  /** The runs by day, for `UsagePoint.runs`; absent to leave it out. */
+  readonly dayRuns?: readonly RunBucket[];
 }): AggregatedUsage {
   const groups = new Map<string, TokenTotals>();
   const days = new Map<string, TokenTotals>();
@@ -203,14 +208,25 @@ export function aggregateUsage(options: {
   const unpriced = runTotals(options.unpriced, options.keyOf);
   const totalRuns = runTotals(options.totalRuns, () => 'total');
   const totalUnpriced = runTotals(options.totalUnpriced, () => 'total');
+  const failed = options.failed
+    ? runTotals(options.failed, options.keyOf)
+    : null;
+  const totalFailed = options.totalFailed
+    ? runTotals(options.totalFailed, () => 'total')
+    : null;
+  const dayRuns = options.dayRuns
+    ? runTotals(options.dayRuns, (row) => row.day ?? '')
+    : null;
   const rowOf = (
     key: string,
     tokens: TokenTotals,
     runCount: ReturnType<typeof runTotals>,
     unpricedCount: ReturnType<typeof runTotals>,
+    failedCount: ReturnType<typeof runTotals> | null,
   ): UsageRow => {
     const count = runCount.get(key);
     return {
+      ...(failedCount ? { failedRuns: failedCount.get(key)?.runs ?? 0 } : {}),
       key,
       name: null,
       ...tokensAndCost(tokens),
@@ -223,7 +239,7 @@ export function aggregateUsage(options: {
     };
   };
   const rows = [...groups].map(([key, tokens]) =>
-    rowOf(key, tokens, runs, unpriced),
+    rowOf(key, tokens, runs, unpriced, failed),
   );
   rows.sort((a, b) =>
     options.groupBy === 'day'
@@ -233,7 +249,11 @@ export function aggregateUsage(options: {
   const daily = [...days]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([day, acc]): UsagePoint => {
-      const point = { day, ...tokensAndCost(acc) };
+      const point = {
+        day,
+        ...tokensAndCost(acc),
+        ...(dayRuns ? { runs: dayRuns.get(day)?.runs ?? 0 } : {}),
+      };
       if (!options.series) return point;
       const byKey = dayGroups.get(day)!;
       return {
@@ -247,7 +267,7 @@ export function aggregateUsage(options: {
   return {
     rows,
     daily,
-    totals: rowOf('total', total, totalRuns, totalUnpriced),
+    totals: rowOf('total', total, totalRuns, totalUnpriced, totalFailed),
     unpricedModels: options.price.unpricedModels,
   };
 }

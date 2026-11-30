@@ -149,6 +149,7 @@ import {
   VocabularySchema,
   AuditListQuery,
   UsageRangeQuery,
+  ModelUsageQuery,
   PreviewBriefQuery,
   RunEventsQuery,
   RunAgentsQuery,
@@ -1944,7 +1945,7 @@ export function createAdminRoutes(
       operationId: 'agentsGetModelUsage',
       ...cliRoute({ command: 'model usage' }),
       description:
-        "Model use outside runs, including native online agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
+        "Model use outside runs, including native online agent turns, over `from` to `to`; with `unattributed=true`, only calls recorded without an agent. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
       responses: {
         200: dataResponse(ModelUsageReportSchema),
         400: apiErrorResponse(
@@ -1954,7 +1955,7 @@ export function createAdminRoutes(
         ...apiErrorResponses,
       },
     }),
-    apiValidator('query', UsageRangeQuery),
+    apiValidator('query', ModelUsageQuery),
     async (context) => {
       const who = caller(context);
       const range = Object.fromEntries(
