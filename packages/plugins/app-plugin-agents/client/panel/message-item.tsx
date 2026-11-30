@@ -30,6 +30,8 @@ import { cn } from 'cn';
 import { ChatMarkdown } from './chat-markdown.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { ConsultationCard } from './consultation-card.js';
+import { isAnswerFailure } from './failure-actions.js';
+import { FailureCard } from './failure-card.js';
 import { SentContext } from './context-chips.js';
 import { MessageAttachments } from './message-attachments.js';
 import { ReasoningPart } from './reasoning-part.js';
@@ -196,6 +198,12 @@ export function DefaultMessageItem({
       const card =
         extensions.renderDataPart?.(part, message) ??
         extensions.renderNews?.(part.data, message);
+      if (card == null && isAnswerFailure(part.data))
+        return (
+          <div key={part.id ?? key} data-chat-part='notice'>
+            <FailureCard params={part.data.params} messageId={message.id} />
+          </div>
+        );
       return (
         <div key={part.id ?? key} data-chat-part='notice'>
           {card ?? (

@@ -32,6 +32,15 @@ const control = vi.hoisted(() => ({
   hideUser: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
 }));
+// The panel asks the authorization plugin who manages agents and model services; nobody here does.
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 vi.mock('../../../client/chat.js', async () => {
   const demo = await import('./fixtures/chat-client.js');
   return {

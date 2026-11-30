@@ -34,6 +34,15 @@ const host = vi.hoisted(() => ({
   show: vi.fn(),
   realtime: { watch: () => ({ close: () => {} }) },
 }));
+// The panel asks the authorization plugin who manages agents and model services; nobody here does.
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 vi.mock('@nocobase/app-client', async (original) => ({
   ...(await original<typeof import('@nocobase/app-client')>()),
   useRealtimeReadiness: () => true,

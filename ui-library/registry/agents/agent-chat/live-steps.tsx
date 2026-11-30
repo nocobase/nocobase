@@ -22,6 +22,7 @@ import {
 import { cn } from 'cn';
 
 import { ChatMarkdown } from './chat-markdown.js';
+import { useElapsed } from './use-elapsed.js';
 import { useChatTranslation, useTranscriptLabels } from './chat-i18n.js';
 import { Pulse } from './chat-ui.js';
 
@@ -75,13 +76,24 @@ function RunSteps({ runId }: { readonly runId: string }): ReactElement {
   const [expanded, setExpanded] = useState(false);
   const view = liveStepsView(events);
   const line = stepLineText(t, view.line);
+  const elapsed = useElapsed(events[0]?.at);
+  const duration = elapsed ? (
+    <span
+      className='shrink-0 tabular-nums'
+      title={t('chat.panel.run.running')}
+      data-testid='chat-run-elapsed'
+    >
+      {elapsed}
+    </span>
+  ) : null;
   if (view.steps.length === 0)
     return (
       <p
-        className='px-1.5 text-xs text-muted-foreground'
+        className='flex items-center gap-2 px-1.5 text-xs text-muted-foreground'
         data-testid='chat-step-line'
       >
-        {line}
+        <span className='min-w-0 flex-1 truncate'>{line}</span>
+        {duration}
       </p>
     );
   return (
@@ -101,6 +113,7 @@ function RunSteps({ runId }: { readonly runId: string }): ReactElement {
         <span className='ml-auto shrink-0 tabular-nums'>
           {t('chat.steps.count', { count: view.steps.length })}
         </span>
+        {duration}
       </CollapsibleTrigger>
       <CollapsibleContent
         render={<ol />}

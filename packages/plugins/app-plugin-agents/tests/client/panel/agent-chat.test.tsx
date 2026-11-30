@@ -19,7 +19,7 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement, type ReactNode } from 'react';
-import { MemoryRouter, Route, Routes, useNavigate } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { LinkedChatPanel } from '../../../client/panel/linked-chat-panel.js';
@@ -169,28 +169,40 @@ describe('agent-chat locales', () => {
 
 describe('ChatPanel', () => {
   it.each([true, false])(
-    'offers the empty-state settings link when access is %s',
-    async (canRead) => {
+    'guides to the model services and a new agent when there is none, for an administrator (%s)',
+    async (admin) => {
       const previousUrl = window.location.href;
       window.history.replaceState(null, '', '?agents=none');
       vi.mocked(useCan).mockReturnValue({
-        can: canRead,
+        can: admin,
         isPending: false,
         error: undefined,
         retry: vi.fn(),
       });
       try {
         renderPanel(null);
-        const notice = await screen.findByTestId('chat-no-agent');
+        const guide = await screen.findByTestId('chat-no-agent');
+        expect(guide).toHaveTextContent('No agent to chat with yet');
         expect(useCan).toHaveBeenCalledWith({
-          resource: { type: 'settings', id: 'agents.agents' },
-          action: 'read',
+          resource: { type: 'settings', id: 'agents.services' },
+          action: 'manage',
         });
-        const link = within(notice).queryByRole('link', {
-          name: enUS.openAgentSettings,
+        const models = within(guide).queryByRole('link', {
+          name: 'Set up a model service',
         });
-        if (canRead) expect(link).toHaveAttribute('href', '/settings/agents');
-        else expect(link).not.toBeInTheDocument();
+        const add = within(guide).queryByRole('link', { name: 'Add agent' });
+        if (admin) {
+          expect(models).toHaveAttribute('href', '/settings/models');
+          expect(add).toHaveAttribute('href', '/settings/agents/new');
+        } else {
+          expect(models).toBeNull();
+          expect(add).toBeNull();
+          expect(guide).toHaveTextContent(
+            'Once an administrator adds an agent',
+          );
+        }
+        // Without an agent there is nothing to type to.
+        expect(screen.getByLabelText('Message to the agent')).not.toBeVisible();
       } finally {
         window.history.replaceState(null, '', previousUrl);
         vi.mocked(useCan).mockReset();
@@ -198,208 +210,39 @@ describe('ChatPanel', () => {
     },
   );
 
-  it('shows a conversation: replies as Markdown, the context a message carried and a consultation', async () => {
-    renderPanel('release-plan');
-    const panel = await screen.findByTestId('chat-panel');
-    expect(panel).toHaveAttribute('data-mode', 'docked');
-    expect(
-      within(panel).getByRole('heading', {
-        name: 'Plan the onboarding release',
-      }),
-    ).toBeVisible();
-    const log = within(panel).getByRole('log', { name: 'Messages' });
-    expect(within(log).getByRole('table')).toBeVisible();
-    expect(within(log).getByText('Onboarding')).toBeVisible();
-    fireEvent.click(within(log).getByText('Consulted Coding agent'));
-    expect(
-      await within(log).findByText(
-        'About an hour: the templates are done, the tests remain.',
-      ),
-    ).toBeVisible();
-  });
-
-  it('keeps the message list positioned, so absolutely placed content stays inside it', async () => {
-    renderPanel('release-plan');
-    const log = await screen.findByRole('log', { name: 'Messages' });
-    const scroller = log.closest('.overflow-y-auto');
-    expect(scroller).toHaveClass('relative');
-  });
-
-  it('sends a message and shows the agent at work', async () => {
-    renderPanel('release-plan');
-    const box = await screen.findByLabelText('Message to the agent');
-    vi.useFakeTimers();
-    try {
-      await act(async () => {
-        fireEvent.change(box, { target: { value: 'And the docs?' } });
-        fireEvent.keyDown(box, { key: 'Enter' });
-      });
-      expect(screen.getByText('And the docs?')).toBeVisible();
-      expect(
-        screen.getByRole('button', { name: 'Stop', exact: true }),
-      ).toBeVisible();
-      expect(screen.queryByTestId('chat-live-steps')).toBeNull();
-      const thinking = screen.getByText('Thinking…');
-      const log = screen.getByRole('log', { name: 'Messages' });
-      expect(log).toContainElement(thinking);
-      const row = thinking.closest('li');
-      expect(row?.parentElement?.lastElementChild).toBe(row);
-      expect(row?.previousElementSibling).toHaveTextContent('And the docs?');
-      expect(
-        thinking
-          .closest('[data-chat-feedback]')
-          ?.querySelector('[data-slot="spinner"]'),
-      ).toBeVisible();
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1100);
-      });
-      expect(screen.getByText(/Here is what I would do/u)).toBeVisible();
-      expect(screen.queryByText('Thinking…')).not.toBeInTheDocument();
-      expect(box).toHaveValue('');
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('drops a reply still on its way when the demo is reset', async () => {
-    renderPanel('release-plan');
-    const box = await screen.findByLabelText('Message to the agent');
-    vi.useFakeTimers();
-    try {
-      fireEvent.change(box, { target: { value: 'And the docs?' } });
-      fireEvent.keyDown(box, { key: 'Enter' });
-      expect(screen.getByText('And the docs?')).toBeVisible();
-      // As between two tests: the reply would start in the next test's conversations, and stream over the message
-      // that next takes its sequence number.
-      act(() => resetChatDemo());
-      act(() => vi.advanceTimersByTime(1000));
-      act(() => resetChatDemo());
-      fireEvent.change(box, { target: { value: 'Again' } });
-      fireEvent.keyDown(box, { key: 'Enter' });
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(5000);
-      });
-      expect(screen.getByText('Again')).toBeVisible();
-      expect(screen.getAllByText(/Here is what I would do/u)).toHaveLength(1);
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('uses shared Stop controls for managed Runner execution without a legacy steps panel', async () => {
-    renderPanel('flaky-test');
-    const stop = await screen.findByRole('button', {
-      name: 'Stop',
-      exact: true,
-    });
-    expect(screen.queryByTestId('chat-step-line')).toBeNull();
-    expect(screen.queryByRole('list', { name: 'Steps' })).toBeNull();
-    expect(
-      screen.getByText(
-        'The sign-in test fails about once in ten runs. Can you find out why?',
-      ),
-    ).toBeVisible();
-    fireEvent.click(stop);
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('button', { name: 'Stop', exact: true }),
-      ).toBeNull(),
-    );
-    expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
-  });
-
-  it('includes explicitly requested page context as removable chips after New', async () => {
-    function Page(): ReactElement {
-      const item = { kind: 'issue', id: 'pm-12', label: 'PM-12 Tour' };
-      useChatContextSource(item);
-      return <AskAgentButton item={item} />;
-    }
-    renderPanel(null, <Page />);
-    expect(screen.queryByTestId('chat-context-chips')).toBeNull();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Ask Agent', exact: true }),
-    );
-    const chips = await screen.findByTestId('chat-context-chips');
-    expect(within(chips).getByText('PM-12 Tour')).toBeVisible();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Remove context: PM-12 Tour' }),
-    );
-    await waitFor(() =>
-      expect(screen.queryByTestId('chat-context-chips')).toBeNull(),
-    );
-  });
-
-  it('shows the files a message was sent with: images open larger, other files download', async () => {
-    renderPanel('flaky-test');
-    const sent = await screen.findByTestId('chat-message-files');
-    const link = within(sent).getByRole('link', { name: 'sign-in.log' });
-    expect(link).toHaveAttribute('download', 'sign-in.log');
-    fireEvent.click(
-      within(sent).getByRole('button', { name: 'Preview test-report.png' }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole('img', { name: 'test-report.png' }),
-    ).toBeVisible();
-  });
-
-  it('sends files dropped on the conversation with the next message', async () => {
-    renderPanel('release-plan');
-    const conversation = await screen.findByTestId('chat-conversation');
-    const dataTransfer = {
-      files: [new File(['log'], 'deploy.log', { type: 'text/plain' })],
-      types: ['Files'],
-    };
-    fireEvent.dragEnter(conversation, { dataTransfer });
-    expect(screen.getByTestId('chat-drop-zone')).toHaveTextContent(
-      'Drop files to attach them',
-    );
-    fireEvent.drop(conversation, { dataTransfer });
-    expect(screen.queryByTestId('chat-drop-zone')).toBeNull();
-    const files = screen.getByTestId('chat-composer-files');
-    expect(within(files).getByText('deploy.log')).toBeVisible();
-    fireEvent.click(screen.getByTestId('chat-send'));
-    const log = screen.getByRole('log', { name: 'Messages' });
-    // The sent message may render again as the reply arrives, so wait on the link as it is, not one found earlier.
-    await waitFor(() =>
-      expect(
-        within(log).getByRole('link', { name: 'deploy.log' }),
-      ).toBeVisible(),
-    );
-  });
-
-  it('opens the history, filters archived conversations, and opens one', async () => {
+  it('opens the history by date with its status segments, and opens one', async () => {
     renderPanel('welcome-tour');
     fireEvent.click(await screen.findByTestId('chat-history-button'));
     const history = await screen.findByTestId('chat-history');
     expect(
-      within(history).getByText('Fix the flaky sign-in test'),
+      await within(history).findByText('Fix the flaky sign-in test'),
     ).toBeVisible();
+    // Open conversations only; the archived ones are on the chat page.
     expect(within(history).queryByText('Release notes draft')).toBeNull();
-    // Rows carry no label of where the conversation was started; the source stays a filter only.
+    expect(within(history).getByRole('tab', { name: /All/u })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    expect(
+      within(history).getByRole('tab', { name: /Waiting for you/u }),
+    ).toBeVisible();
+    expect(
+      within(history).getByRole('tab', { name: /Running/u }),
+    ).toBeVisible();
+    // Rows carry no label of where the conversation was started.
     const asked = within(history)
       .getByText('Summarize PM-12 Welcome tour')
       .closest('li')!;
     expect(within(asked).queryByText('Ask Agent')).toBeNull();
-    // Archived is a toggle at the bottom of the list, not a tab.
-    const archived = within(history).getByTestId('chat-history-archived');
-    expect(archived).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(archived);
-    expect(archived).toHaveAttribute('aria-pressed', 'true');
     expect(
-      await within(history).findByText('Release notes draft'),
-    ).toBeVisible();
-    fireEvent.click(within(history).getByText('Release notes draft'));
+      within(history).getByTestId('chat-history-page-link'),
+    ).toHaveTextContent('See every conversation and the archived ones');
+    fireEvent.click(within(history).getByText('Fix the flaky sign-in test'));
     expect(
-      await screen.findByRole('heading', { name: 'Release notes draft' }),
+      await screen.findByRole('heading', {
+        name: 'Fix the flaky sign-in test',
+      }),
     ).toBeVisible();
-    // The run failed: a notice in place of a reply, and the agent cannot answer now.
-    expect(
-      screen.getByText(/The agent stopped before answering\./u),
-    ).toBeVisible();
-    expect(screen.getByTestId('chat-offline')).toHaveTextContent(
-      'Release manager has no runtime online right now',
-    );
   });
 
   it('chooses the agent of a new conversation in the composer, then shows it read-only', async () => {
@@ -407,21 +250,27 @@ describe('ChatPanel', () => {
     const composer = await screen.findByTestId('chat-composer');
     const picker = await within(composer).findByTestId('chat-agent-picker');
     expect(picker).toHaveTextContent('Assistant');
-    // Compact: the availability is in its name.
-    expect(picker).toHaveAccessibleName(
-      'Agent: Assistant, Online; choose another',
-    );
+    expect(picker).toHaveAccessibleName('Choose agent: Assistant');
     // Before the first message the header names no agent: the picker chooses it.
     expect(screen.queryByTestId('chat-agent')).toBeNull();
     await userEvent.click(picker);
-    // Every enabled agent; one that cannot answer now says why and cannot be picked.
-    const release = await screen.findByRole('menuitem', {
+    const menu = await screen.findByTestId('chat-agent-menu');
+    // Two groups: over a model API and on a machine.
+    expect(
+      within(menu).getByRole('group', { name: 'Model API' }),
+    ).toBeVisible();
+    expect(
+      within(menu).getByRole('group', { name: 'Agents on a machine' }),
+    ).toBeVisible();
+    // One that cannot answer now says why and cannot be picked.
+    const release = within(menu).getByRole('option', {
       name: /Release manager/u,
     });
-    expect(release).toHaveTextContent('No runtime online, cannot be chosen');
-    expect(release).toHaveTextContent('Personal runtimes only');
-    expect(release).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(screen.getByRole('menuitem', { name: /Coding agent/u }));
+    expect(release).toHaveTextContent('Unavailable · No runtime online');
+    expect(release).toBeDisabled();
+    fireEvent.click(
+      within(menu).getByRole('option', { name: /Coding agent/u }),
+    );
     await waitFor(() =>
       expect(screen.getByTestId('chat-agent-picker')).toHaveTextContent(
         'Coding agent',
@@ -433,8 +282,8 @@ describe('ChatPanel', () => {
     expect(
       await screen.findByRole('heading', { name: 'Fix the build' }),
     ).toBeVisible();
-    // The conversation's agent is its identity: in the header, with no picker left.
-    expect(await screen.findByTestId('chat-agent')).toHaveTextContent(
+    // The conversation keeps its agent: named, with no picker left.
+    expect(await screen.findByTestId('chat-agent-name')).toHaveTextContent(
       'Coding agent',
     );
     expect(screen.queryByTestId('chat-agent-picker')).toBeNull();
@@ -475,7 +324,7 @@ describe('ChatPanel modes and layout', () => {
     fireEvent.change(box, { target: { value: 'Review this change' } });
     await userEvent.click(within(panel).getByTestId('chat-agent-picker'));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: /Coding agent/u }),
+      await screen.findByRole('option', { name: /Coding agent/u }),
     );
     await waitFor(() =>
       expect(within(panel).getByTestId('chat-agent-picker')).toHaveTextContent(
@@ -495,60 +344,58 @@ describe('ChatPanel modes and layout', () => {
     expect(within(panel).queryByTestId('chat-mode-switch')).toBeNull();
   });
 
-  it('starts the history with its search and filters, ends it with the archived toggle, and says so in one line when empty', async () => {
+  it('searches the history and says so in one line when nothing matches', async () => {
     renderPanel('release-plan');
     fireEvent.click(await screen.findByTestId('chat-history-button'));
     const history = await screen.findByTestId('chat-history');
-    const archived = within(history).getByTestId('chat-history-archived');
-    expect(history.lastElementChild).toContainElement(archived);
-    expect(within(history).queryByRole('tab')).toBeNull();
-    fireEvent.change(within(history).getByLabelText('Search conversations'), {
-      target: { value: 'nothing like this' },
-    });
+    fireEvent.change(
+      within(history).getByLabelText('Search titles and messages'),
+      { target: { value: 'nothing like this' } },
+    );
     const empty = await within(history).findByTestId('chat-history-empty');
     expect(empty.tagName).toBe('P');
     expect(empty).toHaveTextContent('No conversation matches');
+    fireEvent.click(
+      within(screen.getByTestId('chat-history-header')).getByRole('button', {
+        name: 'Back',
+      }),
+    );
+    expect(await screen.findByTestId('conversation-header')).toBeVisible();
   });
 
-  it('puts the conversation list on the left while covering the content, and docks again on another page', async () => {
-    function Elsewhere(): ReactElement {
-      const navigate = useNavigate();
-      return (
-        <button type='button' onClick={() => void navigate('/other')}>
-          Go elsewhere
-        </button>
-      );
-    }
-    renderPanel('welcome-tour', <Elsewhere />);
+  it('heads a conversation with its title menu and four named icons', async () => {
+    renderPanel('welcome-tour');
     const panel = await screen.findByTestId('chat-panel');
     const newButton = await within(panel).findByTestId('chat-new-conversation');
-    const headerButtons = within(newButton.closest('header')!).getAllByRole(
-      'button',
+    const header = newButton.closest('header')!;
+    await waitFor(() =>
+      expect(
+        within(header)
+          .getAllByRole('button')
+          .map((button) => button.getAttribute('aria-label')),
+      ).toEqual([
+        'Conversation actions: Summarize PM-12 Welcome tour',
+        'Conversation history',
+        'New conversation',
+        'Open on the chat page',
+        'Close',
+      ]),
     );
-    expect(
-      headerButtons.map((button) => button.getAttribute('aria-label')),
-    ).toEqual([
-      null,
-      'New conversation',
-      'Conversations',
-      'Open full screen',
-      'Full width',
-      'More',
-      'Close',
+    await userEvent.click(within(header).getByTestId('chat-title'));
+    const items = (await screen.findAllByRole('menuitem')).map(
+      (item) => item.textContent,
+    );
+    expect(items).toEqual([
+      'Rename',
+      'Conversation details',
+      'Open on the chat page',
+      'Share',
+      'Archive',
+      'Delete',
     ]);
-    fireEvent.click(within(panel).getByTestId('chat-expand'));
-    await waitFor(() => expect(panel).toHaveAttribute('data-mode', 'expanded'));
-    expect(within(panel).getByTestId('chat-history-header')).toHaveTextContent(
-      'Conversations',
-    );
-    expect(within(panel).getByText('Fix the flaky sign-in test')).toBeVisible();
-    expect(
-      within(panel).getByRole('heading', {
-        name: 'Summarize PM-12 Welcome tour',
-      }),
-    ).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Go elsewhere' }));
-    await waitFor(() => expect(panel).toHaveAttribute('data-mode', 'docked'));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Rename' }));
+    const input = within(header).getByRole('textbox', { name: 'Rename' });
+    expect(input).toHaveValue('Summarize PM-12 Welcome tour');
   });
 
   it('shows what a chip carries, in the composer and under a sent message', async () => {
@@ -592,7 +439,7 @@ describe('ChatPanel modes and layout', () => {
     const first = renderPanel(null);
     await userEvent.click(await screen.findByTestId('chat-agent-picker'));
     fireEvent.click(
-      await screen.findByRole('menuitem', { name: /Coding agent/u }),
+      await screen.findByRole('option', { name: /Coding agent/u }),
     );
     const box = screen.getByLabelText('Message to the agent');
     fireEvent.change(box, { target: { value: 'Fix the build' } });

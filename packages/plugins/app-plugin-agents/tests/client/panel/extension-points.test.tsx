@@ -46,6 +46,15 @@ import { resetChatDemo } from './fixtures/chat-client.js';
 import { appResources } from './fixtures/i18n.js';
 
 // The plugin's chat hooks need a server; the tests' in-memory stand-in answers in their place.
+// The panel asks the authorization plugin who manages agents and model services; nobody here does.
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
 vi.mock('@nocobase/app-client', async (original) => ({
   ...(await original<typeof import('@nocobase/app-client')>()),

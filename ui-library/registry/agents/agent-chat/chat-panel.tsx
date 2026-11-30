@@ -1,14 +1,17 @@
 import { useContext, useState, type ReactElement } from 'react';
 import { HeaderChoiceSlotContext } from './header-slot.js';
+import { useNavigate } from 'react-router';
 import {
+  AgentsOptionsContext,
   CapturingPageDraftContext,
   PageDraftStoreContext,
+  useChatPages,
   useChatPanel,
 } from '@nocobase/app-plugin-agents/client/chat';
 import { ConversationPanelFrame } from './panel-frame.js';
 import { ConversationPanelBody } from './panel-body.js';
 import { ConversationView } from './conversation-view.js';
-import { HistoryList } from './history-list.js';
+import { PanelHistory } from './panel-history.js';
 import { PanelHeader, PanelHistoryHeader } from './panel-header.js';
 import { useChatTranslation } from './chat-i18n.js';
 
@@ -27,6 +30,9 @@ export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
   const [choiceSlot, setChoiceSlot] = useState<HTMLElement | null>(null);
   const panel = useChatPanel();
   const { t } = useChatTranslation();
+  const { chatPath } = useContext(AgentsOptionsContext);
+  const { list: hasChatList } = useChatPages(chatPath);
+  const navigate = useNavigate();
   if (!panel.available) return null;
   return (
     <ConversationPanelFrame
@@ -36,11 +42,17 @@ export function ChatPanel({ width }: ChatPanelProps = {}): ReactElement | null {
       <ConversationPanelBody
         historyHeader={<PanelHistoryHeader />}
         history={
-          <HistoryList
+          <PanelHistory
             activeId={panel.conversationId}
-            onOpen={panel.selectConversation}
-            onOpenPage={panel.openPage}
-            header={null}
+            onOpen={(id) => panel.selectConversation(id)}
+            onOpenList={
+              hasChatList
+                ? () => {
+                    panel.closeChat();
+                    void navigate(chatPath);
+                  }
+                : undefined
+            }
           />
         }
         conversation={

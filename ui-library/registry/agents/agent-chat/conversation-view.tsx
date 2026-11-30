@@ -3,9 +3,10 @@ import { SnapshotView } from './snapshot-view.js';
  * One conversation, the panel's main view: the messages as a log (older pages on demand), what an application adds
  * among them, the agent at work, notices about who answers, and the composer. Without a conversation
  * (`conversationId` null) it is a new one: an empty log whose first message creates it on the server, and the
- * composer's toolbar chooses its agent (`NewChatChoice`) from either mode, starting
- * with the one last used.
+ * composer's toolbar chooses its agent (`AgentSelect`) from both kinds, starting with the one last used, above the
+ * agent's introduction (`NewChatIntro`), or the guide when the viewer has no agent (`NoAgentsGuide`).
  */
+import { isOnlineAgentId } from '@nocobase/app-plugin-agents/client/chat';
 import {
   CapturingPageDraftContext,
   RestoredPageDraftContext,
@@ -41,8 +42,6 @@ import type {
   ReasoningLevel,
 } from '@nocobase/app-plugin-agents/shared/models';
 import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
-import { Link } from 'react-router';
-import { ClientApplicationContext } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { createPortal } from 'react-dom';
 import {
@@ -70,7 +69,10 @@ import { Skeleton } from '#components/ui/skeleton';
 import { Spinner } from '#components/ui/spinner';
 import { cn } from 'cn';
 
-import { NewChatChoice, ConversationModelChoice } from './agent-choice.js';
+import { ConversationModelChoice } from './agent-choice.js';
+import { AgentSelect } from './agent-select.js';
+import { FailureActionsContext, isAnswerFailure } from './failure-actions.js';
+import { NewChatIntro, NoAgentsGuide } from './new-chat-intro.js';
 import { AgentNotice } from './agent-status.js';
 import { errorStatus, useChatTranslation } from './chat-i18n.js';
 import { useChatMode } from './chat-mode.js';
@@ -225,8 +227,9 @@ function ConversationBody({
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
   const agents = useChatAgents(panel.open);
+  // Every online agent's conversation runs in the application, the built-in assistant's and the others'.
   const nativeConversation =
-    conversation?.agent.id === 'online' && Boolean(conversation.execution);
+    isOnlineAgentId(conversation?.agent.id) && Boolean(conversation?.execution);
   const catalog = useChatModels(
     panel.open && (!conversation || nativeConversation),
   );
@@ -235,7 +238,7 @@ function ConversationBody({
     select: selectModel,
     changing: changingModel,
   } = useConversationModel(
-    nativeConversation ? conversation.id : null,
+    nativeConversation && conversation ? conversation.id : null,
     panel.open,
   );
   const restored = useContext(RestoredPageDraftContext);
@@ -381,12 +384,6 @@ function ConversationBody({
   const thinkingValue = nativeConversation
     ? shownThinking(configuration.data?.thinking)
     : chosenThinking;
-  /**
-   * A new conversation starts with the level remembered for its model; only without one does the Agent's own default
-   * apply. A remembered value that is not a standard level reads as none.
-   */
-  const newThinking = (selected: ModelRef): ReasoningLevel | undefined =>
-    thinkingMemory.remembered(selected) ?? undefined;
   const searchEnabled = nativeConversation
     ? configuration.data?.webSearch === true
     : chosenSearch && searchSupported;
@@ -705,64 +702,66 @@ function ConversationBody({
     },
   };
 
+  const manageAgents = useCan({
+    resource: { type: 'settings', id: 'agents.agents' },
+    action: 'manage',
+  }).can;
   const choice: ReactNode = conversation ? (
-    nativeConversation ? (
-      <ConversationModelChoice
-        services={catalog.data ?? []}
-        model={configuration.data?.selectedModel ?? null}
-        thinking={thinkingChoice}
-        allowedModels={configuration.data?.model}
-        disabled={
-          running ||
-          resend.isPending ||
-          stopping ||
-          modelChangeBlocked ||
-          catalog.isFetching ||
-          !catalog.isSuccess ||
-          chatController.submissions.blocked(
-            conversationId,
-            `registry:${source}:${conversationId ?? 'new'}`,
-          )
-        }
-        onModelChange={(selected) => {
-          const current = configuration.data?.selectedModel;
-          if (
-            current?.modelService === selected.modelService &&
-            current.model === selected.model
-          )
-            return;
-          // The level remembered for the new model comes along in the same change.
-          const thinking = thinkingMemory.remembered(selected) ?? undefined;
-          selectModel.mutate(
-            thinking === undefined
-              ? selected
-              : { selectedModel: selected, thinking },
-          );
-        }}
+    <div className='flex min-w-0 items-center gap-0.5'>
+      <AgentSelect
+        agents={[]}
+        agent={null}
+        name={currentName}
+        model={nativeConversation ? null : undefined}
+        locked
+        onSelect={() => {}}
       />
-    ) : null
+      {nativeConversation ? (
+        <ConversationModelChoice
+          services={catalog.data ?? []}
+          model={configuration.data?.selectedModel ?? null}
+          thinking={thinkingChoice}
+          allowedModels={configuration.data?.model}
+          disabled={
+            running ||
+            resend.isPending ||
+            stopping ||
+            modelChangeBlocked ||
+            catalog.isFetching ||
+            !catalog.isSuccess ||
+            chatController.submissions.blocked(
+              conversationId,
+              `registry:${source}:${conversationId ?? 'new'}`,
+            )
+          }
+          onModelChange={(selected) => {
+            const current = configuration.data?.selectedModel;
+            if (
+              current?.modelService === selected.modelService &&
+              current.model === selected.model
+            )
+              return;
+            // The level remembered for the new model comes along in the same change.
+            const thinking = thinkingMemory.remembered(selected) ?? undefined;
+            selectModel.mutate(
+              thinking === undefined
+                ? selected
+                : { selectedModel: selected, thinking },
+            );
+          }}
+        />
+      ) : null}
+    </div>
   ) : (
     // Before the first message: who the conversation goes to.
-    <NewChatChoice
+    <AgentSelect
       agents={agents.data ?? []}
       agent={target}
-      services={catalog.data ?? []}
-      model={model}
-      thinking={thinkingChoice}
-      modelsDisabled={
-        catalog.isFetching || !catalog.isSuccess || !hasChatModels
-      }
-      onModelChange={(selected) => {
-        setChosenSearch(false);
-        setChosenThinking(newThinking(selected));
-        setChosenModel(selected);
-        selectConversation(null, 'online', {
-          preserveComposer: true,
-        });
-      }}
-      onAgentChange={(agentId) => {
+      memberHint={!manageAgents}
+      onSelect={(agentId) => {
         setChosenSearch(false);
         setChosenThinking(undefined);
+        setChosenModel(null);
         selectConversation(null, agentId, {
           preserveComposer: true,
         });
@@ -770,6 +769,38 @@ function ConversationBody({
       }}
     />
   );
+  const noAgents =
+    !conversation &&
+    target === null &&
+    agents.isSuccess &&
+    (offered?.length ?? 0) === 0;
+  const lastUser = messages.items
+    .filter((message) => message.role === 'user')
+    .at(-1);
+  const lastAnswer = messages.items.at(-1);
+  // The last answer failed at the model service: its card offers to send again, here or to another agent.
+  const failedAnswer =
+    lastAnswer?.role === 'assistant' &&
+    lastAnswer.parts.some(
+      (part) => part.type === 'data-notice' && isAnswerFailure(part.data),
+    )
+      ? lastAnswer
+      : null;
+  const failureActions = {
+    messageId: failedAnswer?.id,
+    retry:
+      failedAnswer && lastUser && nativeMessages && !resendDisabled
+        ? () => void submitResend({ messageId: lastUser.id })
+        : undefined,
+    switchAgent:
+      failedAnswer && lastUser
+        ? () =>
+            panel.openChat({
+              conversationId: null,
+              draft: appUIMessageText(lastUser),
+            })
+        : undefined,
+  };
   return (
     <section
       className={cn(
@@ -830,7 +861,16 @@ function ConversationBody({
             page && cn(PAGE_COLUMN, 'py-6'),
           )}
         >
-          {empty ? (
+          {noAgents ? (
+            <NoAgentsGuide />
+          ) : empty && !conversation ? (
+            <NewChatIntro agent={target} onOpener={insertText}>
+              <AgentSlotOutlet
+                name='emptyState'
+                props={{ agentId: target?.id ?? null, insertText }}
+              />
+            </NewChatIntro>
+          ) : empty ? (
             <div className='flex flex-1 flex-col items-center justify-center gap-2 px-6 py-10 text-center'>
               <BotMessageSquareIcon
                 className='size-8 text-muted-foreground'
@@ -861,68 +901,70 @@ function ConversationBody({
                   </Button>
                 </div>
               ) : null}
-              <ol
-                role='log'
-                aria-label={t('chat.messages')}
-                className='flex min-w-0 flex-col gap-4 py-1'
-              >
-                {entries.map((entry) => entry.node)}
-                {messages.pending.map((message) => (
-                  <PendingItem
-                    key={message.clientId}
-                    message={message}
-                    onContinue={
-                      chatController.submissions
-                        .snapshot()
-                        .some(
-                          (record) =>
-                            record.clientId === message.clientId &&
-                            record.status === 'unknown' &&
-                            !record.released,
-                        )
-                        ? () => {
-                            chatController.submissions.releaseUnknown(
-                              message.clientId,
-                            );
-                            focusComposer();
-                          }
-                        : undefined
-                    }
-                    onCheck={() => {
-                      if (conversationId)
-                        void chatController.resume(conversationId);
-                    }}
-                    onDiscard={() =>
-                      messages.dispatch({
-                        type: 'discard',
-                        clientId: message.clientId,
-                      })
-                    }
-                    onRetry={() =>
-                      void send({
-                        content: message.content,
-                        context: message.context,
-                        ...(message.attachments
-                          ? { attachments: message.attachments }
-                          : {}),
-                        clientId: message.clientId,
-                      })
-                    }
-                  />
-                ))}
-                {run && !conversation?.execution ? (
-                  <li>
-                    <LiveSteps
-                      key={run.id}
-                      run={run}
-                      agentName={currentName}
-                      mode={conversation?.mode ?? 'runner'}
+              <FailureActionsContext.Provider value={failureActions}>
+                <ol
+                  role='log'
+                  aria-label={t('chat.messages')}
+                  className='flex min-w-0 flex-col gap-4 py-1'
+                >
+                  {entries.map((entry) => entry.node)}
+                  {messages.pending.map((message) => (
+                    <PendingItem
+                      key={message.clientId}
+                      message={message}
+                      onContinue={
+                        chatController.submissions
+                          .snapshot()
+                          .some(
+                            (record) =>
+                              record.clientId === message.clientId &&
+                              record.status === 'unknown' &&
+                              !record.released,
+                          )
+                          ? () => {
+                              chatController.submissions.releaseUnknown(
+                                message.clientId,
+                              );
+                              focusComposer();
+                            }
+                          : undefined
+                      }
+                      onCheck={() => {
+                        if (conversationId)
+                          void chatController.resume(conversationId);
+                      }}
+                      onDiscard={() =>
+                        messages.dispatch({
+                          type: 'discard',
+                          clientId: message.clientId,
+                        })
+                      }
+                      onRetry={() =>
+                        void send({
+                          content: message.content,
+                          context: message.context,
+                          ...(message.attachments
+                            ? { attachments: message.attachments }
+                            : {}),
+                          clientId: message.clientId,
+                        })
+                      }
                     />
-                  </li>
-                ) : null}
-                {/* Waiting belongs where the next reply will appear, not beside the composer. */}
-                {busyFeedback ? <li>{feedbackNotice}</li> : null}
-              </ol>
+                  ))}
+                  {run && !conversation?.execution ? (
+                    <li>
+                      <LiveSteps
+                        key={run.id}
+                        run={run}
+                        agentName={currentName}
+                        mode={conversation?.mode ?? 'runner'}
+                      />
+                    </li>
+                  ) : null}
+                  {/* Waiting belongs where the next reply will appear, not beside the composer. */}
+                  {busyFeedback ? <li>{feedbackNotice}</li> : null}
+                </ol>
+              </FailureActionsContext.Provider>
             </>
           )}
         </div>
@@ -955,8 +997,11 @@ function ConversationBody({
           ) : null}
         </div>
       ) : null}
-      {busyFeedback ? null : feedbackNotice}
-      {nativeMessages &&
+      {busyFeedback || (failedAnswer && feedback === 'failed')
+        ? null
+        : feedbackNotice}
+      {!failedAnswer &&
+      nativeMessages &&
       !resendDisabled &&
       (feedback === 'failed' || feedback === 'cancelled') &&
       !messages.items.some(
@@ -979,7 +1024,10 @@ function ConversationBody({
         </Button>
       ) : null}
       <TurnAnnouncer running={running} />
-      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}>
+      <div
+        className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}
+        hidden={noAgents}
+      >
         {nativeConversation && (configuration.error || selectModel.error) ? (
           <LoadError
             title={t(
@@ -1088,54 +1136,18 @@ function ConversationBody({
           notice={
             conversation ? (
               <AgentNotice conversation={conversation} />
-            ) : target === null && agents.isSuccess ? (
-              (offered?.length ?? 0) > 0 ? (
-                <p
-                  className='text-xs text-muted-foreground'
-                  data-testid='chat-choose-agent'
-                >
-                  {t('chat.chooseAgent')}
-                </p>
-              ) : (
-                <NoAgentNotice />
-              )
+            ) : target === null && agents.isSuccess && !noAgents ? (
+              <p
+                className='text-xs text-muted-foreground'
+                data-testid='chat-choose-agent'
+              >
+                {t('chat.chooseAgent')}
+              </p>
             ) : null
           }
         />
       </div>
       {headerSlot && choice ? createPortal(choice, headerSlot) : null}
     </section>
-  );
-}
-
-const AGENTS_SETTINGS_ROUTE_ID = '@nocobase/app-plugin-agents:agents';
-
-function NoAgentNotice(): ReactElement {
-  const { t } = useChatTranslation();
-  const app = useContext(ClientApplicationContext);
-  // The link's target can be off with system settings or excluded by the application.
-  const hasSettings =
-    !app ||
-    app.runtime.routes.some(function visit(route): boolean {
-      return (
-        route.id === AGENTS_SETTINGS_ROUTE_ID || !!route.children?.some(visit)
-      );
-    });
-  const { can: canReadSettings } = useCan({
-    resource: { type: 'settings', id: 'agents.agents' },
-    action: 'read',
-  });
-  return (
-    <p className='text-xs text-destructive' data-testid='chat-no-agent'>
-      {t('chat.noAgent')}
-      {hasSettings && canReadSettings ? (
-        <Link
-          className='ms-1 font-medium text-destructive underline underline-offset-2'
-          to='/settings/agents'
-        >
-          {t('openAgentSettings')}
-        </Link>
-      ) : null}
-    </p>
   );
 }

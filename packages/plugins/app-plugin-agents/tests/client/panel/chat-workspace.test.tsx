@@ -18,6 +18,15 @@ import {
 import enUS from '../../../client/locales/en-US.js';
 import { resetChatDemo } from './fixtures/chat-client.js';
 
+// The panel asks the authorization plugin who manages agents and model services; nobody here does.
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 vi.mock('../../../client/chat.js', () => import('./fixtures/chat-client.js'));
 vi.mock('@nocobase/app-client', async (original) => ({
   ...(await original<typeof import('@nocobase/app-client')>()),

@@ -215,6 +215,41 @@
           "target": "client/extensions/nocobase-agent-chat/message-actions.tsx"
         },
         {
+          "path": "agent-chat/agent-select.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/agent-select.tsx"
+        },
+        {
+          "path": "agent-chat/failure-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/failure-card.tsx"
+        },
+        {
+          "path": "agent-chat/new-chat-intro.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/new-chat-intro.tsx"
+        },
+        {
+          "path": "agent-chat/panel-history.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/panel-history.tsx"
+        },
+        {
+          "path": "agent-chat/status-dot.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/status-dot.tsx"
+        },
+        {
+          "path": "agent-chat/failure-actions.ts",
+          "type": "registry:lib",
+          "target": "client/extensions/nocobase-agent-chat/failure-actions.ts"
+        },
+        {
+          "path": "agent-chat/use-elapsed.ts",
+          "type": "registry:hook",
+          "target": "client/extensions/nocobase-agent-chat/use-elapsed.ts"
+        },
+        {
           "path": "agent-chat/web-search-card.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/web-search-card.tsx"

@@ -30,6 +30,7 @@ export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../client/chat/message-model.js';
+export { isOnlineAgentId } from '../../../../shared/online-agents.js';
 import {
   CHAT_LAST_AGENT_STORAGE_KEY as CHAT_LAST_AGENT_KEY,
   readLastAgent,

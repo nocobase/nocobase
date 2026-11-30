@@ -30,6 +30,15 @@ const host = vi.hoisted(() => ({
   show: vi.fn(),
   realtime: { watch: () => ({ close: () => {} }) },
 }));
+// The panel asks the authorization plugin who manages agents and model services; nobody here does.
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: false,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
 vi.mock('@nocobase/app-client', async (original) => ({
   ...(await original<typeof import('@nocobase/app-client')>()),
   useRealtimeReadiness: () => true,
@@ -432,83 +441,62 @@ function OpenNew() {
   return null;
 }
 
-it.each([
-  ['inherits the Agent default until a level is chosen', false, undefined],
-  ['sends provider-default once Default is chosen', true, 'provider-default'],
-] as const)(
-  'starts a new conversation without a remembered level: %s',
-  async (_name, chooseDefault, expected) => {
-    const normal = host.request.getMockImplementation()!;
-    host.request.mockImplementation(async (input) => {
-      if (input.path === 'agents/chatAgents')
-        return {
-          data: [
-            {
-              id: 'online',
-              name: 'Online agent',
-              description: null,
-              nameText: null,
-              descriptionText: null,
-              avatar: null,
-              isSystemDefault: true,
-              isMyDefault: false,
-              availability: { online: true, reason: null, onlineRunners: 0 },
-            },
-          ],
-          meta: {},
-        };
-      if (input.path === 'agents/conversations' && input.method === 'POST')
-        return { data: detail };
-      return normal(input);
-    });
-    render(
-      <TestI18nProvider runtime={runtime}>
-        <MemoryRouter>
-          <ChatProvider>
-            <OpenNew />
-            <ConversationView conversationId={null} />
-          </ChatProvider>
-        </MemoryRouter>
-      </TestI18nProvider>,
-    );
-    const user = userEvent.setup();
-    const picker = await screen.findByTestId('chat-agent-picker');
-    await waitFor(() => expect(picker).toBeEnabled());
-    await user.click(picker);
-    await user.click(
-      await screen.findByRole('menuitem', { name: /Second model/ }),
-    );
-    for (const item of screen.getAllByRole('menuitemradio'))
-      expect(item).not.toBeChecked();
-    expect(control()).toHaveAccessibleName('Thinking level');
-    expect(screen.queryByTestId('agent-picker-model-summary')).toBeNull();
-    if (chooseDefault) {
-      await user.click(screen.getByRole('menuitemradio', { name: 'Default' }));
-      await waitFor(() =>
-        expect(
-          screen.getByRole('menuitemradio', { name: 'Default' }),
-        ).toBeChecked(),
-      );
-      expect(summary()).toHaveTextContent('· Default');
-    }
-    await user.keyboard('{Escape}');
-    await user.type(
-      screen.getByRole('textbox', { name: 'Message to the agent' }),
-      'Think about it{Enter}',
-    );
-    await waitFor(() =>
-      expect(
-        host.request.mock.calls.some(
-          ([input]) =>
-            input.path === 'agents/conversations' && input.method === 'POST',
-        ),
-      ).toBe(true),
-    );
-    const creation = host.request.mock.calls.find(
-      ([input]) =>
-        input.path === 'agents/conversations' && input.method === 'POST',
-    )![0];
-    expect(creation.json.selectedModel).toEqual(second);
-    expect(creation.json.config?.thinking).toBe(expected);
-  },
-);
+// A new conversation chooses its agent only: the model and its thinking level are the agent's own until it has started.
+it('starts a new conversation with the agent and leaves its model and thinking level to the agent', async () => {
+  const normal = host.request.getMockImplementation()!;
+  host.request.mockImplementation(async (input) => {
+    if (input.path === 'agents/chatAgents')
+      return {
+        data: [
+          {
+            id: 'online',
+            kind: 'online',
+            name: 'Online agent',
+            description: null,
+            nameText: null,
+            descriptionText: null,
+            avatar: null,
+            isSystemDefault: true,
+            isMyDefault: false,
+            availability: { online: true, reason: null, onlineRunners: 0 },
+          },
+        ],
+        meta: {},
+      };
+    if (input.path === 'agents/conversations' && input.method === 'POST')
+      return { data: detail };
+    return normal(input);
+  });
+  render(
+    <TestI18nProvider runtime={runtime}>
+      <MemoryRouter>
+        <ChatProvider>
+          <OpenNew />
+          <ConversationView conversationId={null} />
+        </ChatProvider>
+      </MemoryRouter>
+    </TestI18nProvider>,
+  );
+  const user = userEvent.setup();
+  const picker = await screen.findByTestId('chat-agent-picker');
+  await waitFor(() => expect(picker).toBeEnabled());
+  expect(screen.queryByTestId('chat-model-picker')).toBeNull();
+  expect(screen.queryByRole('button', { name: /Thinking level/ })).toBeNull();
+  const box = screen.getByRole('textbox', { name: 'Message to the agent' });
+  await waitFor(() => expect(box).toBeEnabled());
+  await user.type(box, 'Think about it{Enter}');
+  await waitFor(() =>
+    expect(
+      host.request.mock.calls.some(
+        ([input]) =>
+          input.path === 'agents/conversations' && input.method === 'POST',
+      ),
+    ).toBe(true),
+  );
+  const creation = host.request.mock.calls.find(
+    ([input]) =>
+      input.path === 'agents/conversations' && input.method === 'POST',
+  )![0];
+  expect(creation.json.selectedModel).toBeUndefined();
+  expect(creation.json.config?.thinking).toBeUndefined();
+});

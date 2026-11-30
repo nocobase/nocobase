@@ -1,6 +1,77 @@
 export interface AgentChatLocale {
   readonly openAgentSettings: string;
   readonly chat: {
+    /** The side panel's header, new conversation, agent choice, failure card and history. */
+    readonly panel: {
+      readonly titleMenu: string;
+      readonly rename: string;
+      readonly details: string;
+      readonly openPage: string;
+      readonly history: string;
+      readonly back: string;
+      readonly status: {
+        readonly waiting: string;
+        readonly running: string;
+        readonly failed: string;
+      };
+      readonly intro: {
+        readonly title: string;
+        readonly page: string;
+        readonly recent: string;
+        readonly all: string;
+      };
+      readonly noAgents: {
+        readonly title: string;
+        readonly admin: string;
+        readonly member: string;
+        readonly models: string;
+        readonly add: string;
+      };
+      readonly picker: {
+        readonly trigger: string;
+        readonly locked: string;
+        readonly search: string;
+        readonly online: string;
+        readonly runner: string;
+        readonly memberHint: string;
+        readonly default: string;
+        readonly unavailable: string;
+        readonly queued: string;
+        readonly noMatch: string;
+      };
+      readonly failure: {
+        readonly title: string;
+        readonly detail: string;
+        readonly generic: string;
+        readonly switchAgent: string;
+        readonly retry: string;
+        readonly checkService: string;
+        readonly adminOnly: string;
+        readonly askAdmin: string;
+      };
+      readonly decide: {
+        readonly title: string;
+        readonly hint: string;
+      };
+      readonly run: {
+        readonly running: string;
+        readonly elapsed: string;
+        readonly stop: string;
+      };
+      readonly list: {
+        readonly search: string;
+        readonly all: string;
+        readonly waiting: string;
+        readonly running: string;
+        readonly today: string;
+        readonly yesterday: string;
+        readonly week: string;
+        readonly earlier: string;
+        readonly empty: string;
+        readonly noMatch: string;
+        readonly onPage: string;
+      };
+    };
     readonly sharing: {
       readonly related: string;
       readonly title: string;
@@ -401,6 +472,79 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    panel: {
+      titleMenu: 'Conversation actions: {{title}}',
+      rename: 'Rename',
+      details: 'Conversation details',
+      openPage: 'Open on the chat page',
+      history: 'Conversation history',
+      back: 'Back',
+      status: {
+        waiting: 'Waiting for you',
+        running: 'Running',
+        failed: 'Failed',
+      },
+      intro: {
+        title: 'What can {{name}} do for you?',
+        page: 'It reads the page you are viewing:',
+        recent: 'Recent',
+        all: 'All',
+      },
+      noAgents: {
+        title: 'No agent to chat with yet',
+        admin:
+          'Connect a model service first, then add agents. The built-in assistant works once a model is set up.',
+        member:
+          'Once an administrator adds an agent and lets you use it, you can ask questions and hand over work here.',
+        models: 'Set up a model service',
+        add: 'Add agent',
+      },
+      picker: {
+        trigger: 'Choose agent: {{name}}',
+        locked: 'The agent cannot be changed after the conversation starts',
+        search: 'Search agents…',
+        online: 'Model API',
+        runner: 'Agents on a machine',
+        memberHint: 'Only agents you may chat with are listed',
+        default: 'Default',
+        unavailable: 'Unavailable · {{reason}}',
+        queued: 'Will queue · {{reason}}',
+        noMatch: 'No agent matches.',
+      },
+      failure: {
+        title: 'No reply: the model service did not answer',
+        detail: '{{service}} returned {{detail}}',
+        generic:
+          'The model service stopped before answering. Sending again may not help if its settings are wrong.',
+        switchAgent: 'Send again with another agent',
+        retry: 'Send again',
+        checkService: 'Check the model service',
+        adminOnly: 'Visible to administrators',
+        askAdmin: 'Ask an administrator to check the model service',
+      },
+      decide: {
+        title: 'Needs your decision',
+        hint: 'You can also type other instructions below',
+      },
+      run: {
+        running: 'Running',
+        elapsed: '{{time}}',
+        stop: 'Stop',
+      },
+      list: {
+        search: 'Search titles and messages',
+        all: 'All',
+        waiting: 'Waiting for you',
+        running: 'Running',
+        today: 'Today',
+        yesterday: 'Yesterday',
+        week: 'This week',
+        earlier: 'Earlier',
+        empty: 'No conversations yet.',
+        noMatch: 'No conversation matches.',
+        onPage: 'See every conversation and the archived ones on the chat page',
+      },
+    },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',
