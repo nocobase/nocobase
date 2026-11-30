@@ -1,5 +1,5 @@
 ---
-function: "Personal settings"
+function: Personal settings
 ---
 
 ```json

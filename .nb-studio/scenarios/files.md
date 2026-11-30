@@ -1,5 +1,5 @@
 ---
-function: "File upload and storage"
+function: File upload and storage
 ---
 
 ```json

@@ -1,5 +1,5 @@
 ---
-function: "Organization API identities"
+function: Organization API identities
 ---
 
 ```json

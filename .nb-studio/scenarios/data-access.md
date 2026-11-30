@@ -1,5 +1,5 @@
 ---
-function: "Default access, sharing, and restrictions"
+function: Default access, sharing, and restrictions
 ---
 
 ```json

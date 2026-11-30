@@ -1,5 +1,5 @@
 ---
-function: "Skill projects example"
+function: Skill projects example
 ---
 
 ```json

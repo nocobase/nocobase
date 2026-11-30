@@ -1,5 +1,5 @@
 ---
-function: "Roles and permission inspection"
+function: Roles and permission inspection
 ---
 
 ```json

@@ -1,5 +1,5 @@
 ---
-function: "Custom route example"
+function: Custom route example
 ---
 
 ```json

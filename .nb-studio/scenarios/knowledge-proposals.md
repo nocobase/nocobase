@@ -1,5 +1,5 @@
 ---
-function: "Knowledge proposals"
+function: Knowledge proposals
 ---
 
 ```json

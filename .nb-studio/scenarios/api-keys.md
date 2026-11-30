@@ -1,5 +1,5 @@
 ---
-function: "Personal API keys"
+function: Personal API keys
 ---
 
 ```json

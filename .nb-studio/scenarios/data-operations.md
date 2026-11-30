@@ -1,5 +1,5 @@
 ---
-function: "Application data operations"
+function: Application data operations
 ---
 
 ```json

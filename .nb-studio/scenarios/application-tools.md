@@ -1,5 +1,5 @@
 ---
-function: "Application setup and operations"
+function: Application setup and operations
 ---
 
 ```json

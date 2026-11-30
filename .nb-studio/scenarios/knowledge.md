@@ -1,5 +1,5 @@
 ---
-function: "Knowledge spaces and documents"
+function: Knowledge spaces and documents
 ---
 
 ```json

@@ -1,5 +1,5 @@
 ---
-function: "Articles example"
+function: Articles example
 ---
 
 ```json

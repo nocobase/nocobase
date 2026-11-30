@@ -1,5 +1,5 @@
 ---
-function: "Procurement example"
+function: Procurement example
 ---
 
 ```json

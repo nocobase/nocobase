@@ -1,5 +1,5 @@
 ---
-function: "Projects and project access"
+function: Projects and project access
 ---
 
 ```json
@@ -93,9 +93,7 @@ function: "Projects and project access"
     "title": "An administrator resends a project invitation",
     "expected": "The intended test inbox receives a renewed invitation to that project.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "projects.revoke-invite",

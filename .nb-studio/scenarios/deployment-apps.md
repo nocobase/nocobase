@@ -1,5 +1,5 @@
 ---
-function: "Deployable applications"
+function: Deployable applications
 ---
 
 ```json
@@ -51,36 +51,28 @@ function: "Deployable applications"
     "title": "An operator starts a stopped application",
     "expected": "The application reports a running state and its entry page becomes reachable.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployment-apps.stop",
     "title": "An operator stops a running application",
     "expected": "The application reports a stopped state.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployment-apps.restart",
     "title": "An operator restarts a running application",
     "expected": "The operation finishes and the same application becomes reachable again.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployment-apps.logs",
     "title": "An operator reviews an application's runtime logs",
     "expected": "The log view shows recent output for the selected application.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployment-apps.delete",

@@ -1,5 +1,5 @@
 ---
-function: "Repository sample records"
+function: Repository sample records
 ---
 
 ```json

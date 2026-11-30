@@ -1,5 +1,5 @@
 ---
-function: "Agent work requests"
+function: Agent work requests
 ---
 
 ```json
@@ -9,9 +9,7 @@ function: "Agent work requests"
     "title": "A requester confirms proposed agent work",
     "expected": "The confirmed request starts an agent run under the allowed execution identity.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "run-requests.reject",
@@ -30,9 +28,7 @@ function: "Agent work requests"
     "title": "A user chooses to start requested work under their own identity",
     "expected": "The resulting run shows the requesting user's execution identity.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   }
 ]
 ```

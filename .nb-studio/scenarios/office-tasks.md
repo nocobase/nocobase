@@ -1,5 +1,5 @@
 ---
-function: "Office task examples"
+function: Office task examples
 ---
 
 ```json

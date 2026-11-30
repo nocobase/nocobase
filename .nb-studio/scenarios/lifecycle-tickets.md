@@ -1,5 +1,5 @@
 ---
-function: "Ticket lifecycle example"
+function: Ticket lifecycle example
 ---
 
 ```json

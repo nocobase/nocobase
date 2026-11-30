@@ -1,5 +1,5 @@
 ---
-function: "Office incoming document examples"
+function: Office incoming document examples
 ---
 
 ```json

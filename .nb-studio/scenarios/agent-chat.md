@@ -1,5 +1,5 @@
 ---
-function: "Agent conversations"
+function: Agent conversations
 ---
 
 ```json
@@ -57,54 +57,42 @@ function: "Agent conversations"
     "title": "A user asks an agent a question",
     "expected": "The conversation shows the submitted message and the agent's reply in the thread.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.queue",
     "title": "A user queues a follow-up while an agent is working",
     "expected": "The follow-up is listed as queued for the selected conversation.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.withdraw",
     "title": "A user withdraws a queued conversation message",
     "expected": "The withdrawn message is no longer eligible for delivery.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.resend",
     "title": "A user resends an unsuccessful agent request",
     "expected": "A new attempt appears for the intended message.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.approve",
     "title": "A user responds to an agent approval request",
     "expected": "The recorded decision controls whether the waiting action continues.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.finalize",
     "title": "A user closes the current conversation work",
     "expected": "The completed work is reflected as finished in the conversation.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.switch-agent",
@@ -117,9 +105,7 @@ function: "Agent conversations"
     "title": "A user chooses another Runner for a conversation",
     "expected": "The next run targets the selected eligible Runner.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-chat.seen",

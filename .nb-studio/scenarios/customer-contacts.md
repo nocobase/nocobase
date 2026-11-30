@@ -1,5 +1,5 @@
 ---
-function: "Customer contacts example"
+function: Customer contacts example
 ---
 
 ```json

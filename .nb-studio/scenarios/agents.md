@@ -1,5 +1,5 @@
 ---
-function: "Agent configuration and runs"
+function: Agent configuration and runs
 ---
 
 ```json
@@ -27,27 +27,21 @@ function: "Agent configuration and runs"
     "title": "An authorized operator cancels an agent run",
     "expected": "The run's history shows the canceled outcome.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agents.retry-run",
     "title": "An authorized operator retries a failed agent run",
     "expected": "The task shows a new run attempt for the same requested work.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agents.reset-workspace",
     "title": "An operator resets a disposable agent workspace",
     "expected": "The next run starts from a fresh workspace for the selected subject.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agents.usage",

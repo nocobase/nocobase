@@ -1,5 +1,5 @@
 ---
-function: "User administration"
+function: User administration
 ---
 
 ```json
@@ -75,9 +75,7 @@ function: "User administration"
     "title": "An administrator resends a pending invitation",
     "expected": "The intended test recipient receives a fresh invitation email.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "users.revoke-invite",

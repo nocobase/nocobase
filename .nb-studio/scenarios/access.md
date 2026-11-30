@@ -1,5 +1,5 @@
 ---
-function: "Sign-in and account recovery"
+function: Sign-in and account recovery
 ---
 
 ```json
@@ -39,18 +39,14 @@ function: "Sign-in and account recovery"
     "title": "A user requests a password reset email",
     "expected": "The user's inbox receives a reset link for that account.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "access.reset-password",
     "title": "A user changes a password through the reset link",
     "expected": "Only the new password signs in after the reset.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "access.cli-device-login",

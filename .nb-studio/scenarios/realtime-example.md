@@ -1,5 +1,5 @@
 ---
-function: "Realtime example"
+function: Realtime example
 ---
 
 ```json

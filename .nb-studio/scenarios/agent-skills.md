@@ -1,5 +1,5 @@
 ---
-function: "Agent skills"
+function: Agent skills
 ---
 
 ```json

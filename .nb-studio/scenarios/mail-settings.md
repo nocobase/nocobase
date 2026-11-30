@@ -1,5 +1,5 @@
 ---
-function: "Mail settings and operations"
+function: Mail settings and operations
 ---
 
 ```json
@@ -69,36 +69,28 @@ function: "Mail settings and operations"
     "title": "An authorized operator retries failed mail synchronization",
     "expected": "The selected account shows another synchronization attempt.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-settings.cancel-sync",
     "title": "An authorized operator cancels pending synchronization",
     "expected": "The selected synchronization run is recorded as canceled.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-settings.retry-send",
     "title": "An authorized operator retries a failed mail submission",
     "expected": "The selected submission shows a new attempt to send the same message.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-settings.cancel-send",
     "title": "An authorized operator stops a pending mail submission",
     "expected": "The submission is recorded as canceled and the test recipient receives no message from it.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail.settings-access",

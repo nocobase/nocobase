@@ -1,5 +1,5 @@
 ---
-function: "Office data request examples"
+function: Office data request examples
 ---
 
 ```json

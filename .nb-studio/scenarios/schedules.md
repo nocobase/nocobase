@@ -1,5 +1,5 @@
 ---
-function: "Schedules"
+function: Schedules
 ---
 
 ```json

@@ -1,5 +1,5 @@
 ---
-function: "Deployment environments and registries"
+function: Deployment environments and registries
 ---
 
 ```json
@@ -27,9 +27,7 @@ function: "Deployment environments and registries"
     "title": "An operator checks a deployment environment connection",
     "expected": "The check shows the driver connectivity result for the intended environment.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployment-environments.environment-variable-set",

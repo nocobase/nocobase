@@ -1,5 +1,5 @@
 ---
-function: "Releases and deployment requests"
+function: Releases and deployment requests
 ---
 
 ```json
@@ -15,9 +15,7 @@ function: "Releases and deployment requests"
     "title": "An operator registers an image release",
     "expected": "The release list shows the requested image reference and version.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployments.edit-release",
@@ -36,27 +34,21 @@ function: "Releases and deployment requests"
     "title": "An operator deploys a release",
     "expected": "The application reports the selected release as its running version.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployments.rollback",
     "title": "An operator rolls back a deployment",
     "expected": "The application reports the selected prior release as its running version.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployments.cancel",
     "title": "An operator cancels a pending deployment",
     "expected": "The deployment shows a canceled state without activating the pending release.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployments.request",
@@ -69,9 +61,7 @@ function: "Releases and deployment requests"
     "title": "An approver approves a deployment request",
     "expected": "The request is recorded as approved and its deployment is created.",
     "permission": true,
-    "requires": [
-      "docker"
-    ]
+    "requires": ["docker"]
   },
   {
     "key": "deployments.reject-request",

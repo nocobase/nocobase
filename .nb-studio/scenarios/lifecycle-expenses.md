@@ -1,5 +1,5 @@
 ---
-function: "Expense lifecycle example"
+function: Expense lifecycle example
 ---
 
 ```json

@@ -1,5 +1,5 @@
 ---
-function: "Sales authorization example"
+function: Sales authorization example
 ---
 
 ```json

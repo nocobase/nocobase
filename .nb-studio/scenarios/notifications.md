@@ -1,5 +1,5 @@
 ---
-function: "Notification delivery and inbox"
+function: Notification delivery and inbox
 ---
 
 ```json
@@ -57,9 +57,7 @@ function: "Notification delivery and inbox"
     "title": "An administrator sends a test notification",
     "expected": "The configured test destination receives the previewed notification.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "notifications.retry-delivery",

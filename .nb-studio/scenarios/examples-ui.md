@@ -1,5 +1,5 @@
 ---
-function: "Examples gallery"
+function: Examples gallery
 ---
 
 ```json

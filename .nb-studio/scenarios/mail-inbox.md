@@ -1,5 +1,5 @@
 ---
-function: "Mailbox and message management"
+function: Mailbox and message management
 ---
 
 ```json
@@ -39,27 +39,21 @@ function: "Mailbox and message management"
     "title": "A user moves a message to another folder",
     "expected": "The message appears under the destination folder on the connected account.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-inbox.delete",
     "title": "A user deletes a disposable message",
     "expected": "The message leaves the original folder according to the mailbox's delete behavior.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-inbox.retry-content",
     "title": "A user retries loading a stored message body",
     "expected": "The requested message shows its body once retrieval succeeds.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-inbox.bulk-update",
@@ -72,9 +66,7 @@ function: "Mailbox and message management"
     "title": "Team mail lets supervisors read members' mail and only processors change it",
     "expected": "An identity holding Team mail · View opens Team mail and reads every member's synchronized messages; opening a message does not mark it read and offers no reply, and no batch actions are offered. Holding Team mail · Process as well adds mark read, star, archive and move for members' messages. A member without Team mail · View does not see Team mail.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   }
 ]
 ```

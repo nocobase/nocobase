@@ -1,5 +1,5 @@
 ---
-function: "Workflow management"
+function: Workflow management
 ---
 
 ```json

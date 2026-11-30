@@ -1,5 +1,5 @@
 ---
-function: "Database Explorer"
+function: Database Explorer
 ---
 
 ```json

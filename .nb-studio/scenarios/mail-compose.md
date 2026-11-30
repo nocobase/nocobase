@@ -1,5 +1,5 @@
 ---
-function: "Mail drafts and sending"
+function: Mail drafts and sending
 ---
 
 ```json
@@ -15,9 +15,7 @@ function: "Mail drafts and sending"
     "title": "A user resolves conflicting versions of a draft",
     "expected": "The reopened draft displays the chosen version.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-compose.attach",
@@ -30,18 +28,14 @@ function: "Mail drafts and sending"
     "title": "A user sends a message from a permitted account",
     "expected": "The intended test inbox receives one message with the submitted subject and body.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-compose.send-bulk",
     "title": "A user sends messages to multiple test recipients",
     "expected": "Each intended recipient receives their own message from the selected account.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   }
 ]
 ```

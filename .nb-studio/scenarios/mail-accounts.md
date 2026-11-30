@@ -1,5 +1,5 @@
 ---
-function: "Connected mail accounts"
+function: Connected mail accounts
 ---
 
 ```json
@@ -15,9 +15,7 @@ function: "Connected mail accounts"
     "title": "A user connects a disposable mail account",
     "expected": "The new account appears with the address and connection state reported by the provider.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-accounts.edit",
@@ -30,18 +28,14 @@ function: "Connected mail accounts"
     "title": "A user reviews folders before changing synchronization",
     "expected": "The folder picker lists the folders available on the connected test account.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-accounts.authorize",
     "title": "A user authorizes a mail provider connection",
     "expected": "The authorized account appears in the user's available mail accounts.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-accounts.edit-identity",
@@ -54,9 +48,7 @@ function: "Connected mail accounts"
     "title": "A user synchronizes a connected account",
     "expected": "A test message delivered to that account becomes visible in the matching folder.",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   },
   {
     "key": "mail-accounts.disconnect",
@@ -69,9 +61,7 @@ function: "Connected mail accounts"
     "title": "A member reads and sends only from their own mail accounts",
     "expected": "A member whose roles grant the Mail workspace sees only the mail accounts they connected and their own messages, drafts and send logs; opening another member's account or message by its id answers not found. A member without the Mail workspace grant does not see Mail, and its URL shows \"Access denied\".",
     "permission": true,
-    "requires": [
-      "mail"
-    ]
+    "requires": ["mail"]
   }
 ]
 ```

@@ -1,5 +1,5 @@
 ---
-function: "Durable workflow examples"
+function: Durable workflow examples
 ---
 
 ```json

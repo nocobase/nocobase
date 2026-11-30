@@ -1,5 +1,5 @@
 ---
-function: "Repository query examples"
+function: Repository query examples
 ---
 
 ```json

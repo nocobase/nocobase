@@ -1,5 +1,5 @@
 ---
-function: "Agent runtime administration"
+function: Agent runtime administration
 ---
 
 ```json
@@ -15,45 +15,35 @@ function: "Agent runtime administration"
     "title": "An operator connects an authorized Runner",
     "expected": "The registered Runner appears online with the expected capabilities.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-runtimes.configure",
     "title": "An operator changes Runner settings",
     "expected": "The runtime details show the saved name and configuration.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-runtimes.revoke",
     "title": "An operator revokes a Runner",
     "expected": "The revoked Runner is displayed as revoked and receives no new work.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-runtimes.delete",
     "title": "An operator removes a retired Runner",
     "expected": "The Runner no longer appears in the runtime list.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   },
   {
     "key": "agent-runtimes.clear-quota",
     "title": "An operator clears a resolved quota wait",
     "expected": "The runtime's quota display clears the selected waiting state.",
     "permission": true,
-    "requires": [
-      "runner"
-    ]
+    "requires": ["runner"]
   }
 ]
 ```

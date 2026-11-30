@@ -1,5 +1,5 @@
 ---
-function: "Authentication settings"
+function: Authentication settings
 ---
 
 ```json
@@ -57,18 +57,14 @@ function: "Authentication settings"
     "title": "A user adds a passkey to their account",
     "expected": "The new passkey is listed under that account's security settings.",
     "permission": true,
-    "requires": [
-      "device"
-    ]
+    "requires": ["device"]
   },
   {
     "key": "authentication-settings.passkey-sign-in",
     "title": "A user signs in with a registered passkey",
     "expected": "The home page opens under the account that registered the passkey.",
     "permission": true,
-    "requires": [
-      "device"
-    ]
+    "requires": ["device"]
   },
   {
     "key": "authentication-settings.remove-passkey",

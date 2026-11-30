@@ -1,5 +1,5 @@
 ---
-function: "Employee onboarding example"
+function: Employee onboarding example
 ---
 
 ```json

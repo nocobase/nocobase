@@ -1,5 +1,5 @@
 ---
-function: "Queue examples"
+function: Queue examples
 ---
 
 ```json

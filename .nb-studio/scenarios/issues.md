@@ -1,5 +1,5 @@
 ---
-function: "Issues and workflow"
+function: Issues and workflow
 ---
 
 ```json

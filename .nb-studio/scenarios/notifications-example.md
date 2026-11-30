@@ -1,5 +1,5 @@
 ---
-function: "Task notification example"
+function: Task notification example
 ---
 
 ```json

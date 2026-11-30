@@ -1,5 +1,5 @@
 ---
-function: "Issue discussion"
+function: Issue discussion
 ---
 
 ```json

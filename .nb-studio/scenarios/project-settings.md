@@ -1,5 +1,5 @@
 ---
-function: "Project labels and settings"
+function: Project labels and settings
 ---
 
 ```json

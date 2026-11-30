@@ -1,5 +1,5 @@
 ---
-function: "Application shell and plugin inventory"
+function: Application shell and plugin inventory
 ---
 
 ```json

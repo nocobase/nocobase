@@ -1,5 +1,5 @@
 ---
-function: "AI-assisted examples"
+function: AI-assisted examples
 ---
 
 ```json

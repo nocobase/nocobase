@@ -1,5 +1,5 @@
 ---
-function: "Agent model services"
+function: Agent model services
 ---
 
 ```json

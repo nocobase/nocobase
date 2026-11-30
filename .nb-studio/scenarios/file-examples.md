@@ -1,5 +1,5 @@
 ---
-function: "File usage examples"
+function: File usage examples
 ---
 
 ```json

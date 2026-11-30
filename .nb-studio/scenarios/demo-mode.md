@@ -1,5 +1,5 @@
 ---
-function: "Demo access"
+function: Demo access
 ---
 
 ```json

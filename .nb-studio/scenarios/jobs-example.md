@@ -1,5 +1,5 @@
 ---
-function: "Background job examples"
+function: Background job examples
 ---
 
 ```json
