@@ -3282,6 +3282,8 @@ export function createConversationService(
             ...(agent?.online?.openers.length
               ? { openers: [...agent.online.openers] }
               : {}),
+            // The model it answers with, shown beside its name; none for one that follows the default chat model.
+            ...(agent?.online?.model ? { model: agent.online.model } : {}),
             id,
             runnerNames: [],
             name: agent?.name ?? 'Online agent',

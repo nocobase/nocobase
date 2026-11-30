@@ -127,6 +127,34 @@ it('does not classify a later Provider failure as file preparation or expose its
   expect(JSON.stringify(history)).not.toContain(secret);
 });
 
+it("says a model service's refusal on one redacted line, with its service", async () => {
+  fixture = await createDocumentFixture({
+    stream: async () => {
+      throw Object.assign(
+        new Error('invalid x-api-key\n  sk-ant-abcdefghijklmnop was rejected'),
+        { statusCode: 401 },
+      );
+    },
+  });
+  await fixture.agent.send([{ role: 'user', content: 'Hello' }]);
+  await fixture.settle();
+  const history = await fixture.agent.history();
+  const notice = history
+    .at(-1)
+    ?.parts.find((part) => part.type === 'data-notice');
+  expect(notice).toMatchObject({
+    data: {
+      type: 'failed',
+      title: 'Interrupted',
+      params: {
+        detail: '401 invalid x-api-key [redacted] was rejected',
+        modelService: expect.any(String),
+      },
+    },
+  });
+  expect(JSON.stringify(history)).not.toContain('abcdefghijklmnop');
+});
+
 it.each([
   ['fileCount', () => new FileInputBudget(101, 100)],
   ['nativeFileCount', () => new FileInputBudget(1, 0).native()],

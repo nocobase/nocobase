@@ -4,6 +4,7 @@ import { textTokensOf } from '../../gateway.js';
 import type { NativeExecutionRequest } from './types.js';
 import { WebSearchBudget } from '../../search/budget.js';
 import { validateWebSearch, type OnlineAgentWebSearch } from '../web-search.js';
+import { providerFailureDetail } from './failure-detail.js';
 import {
   THINKING_NOTICE_IDS,
   thinkingWarningNotice,
@@ -163,6 +164,8 @@ export class NativeOnlineAgent {
       ReturnType<OnlineAgentSessionManager['load']>
     >['config'];
     let sdkFailure = false;
+    // What the model service said when it failed, for the failure card (`failure-detail.ts`).
+    let failure: string | null = null;
     const thinkingNotices: ThinkingNotice[] = [];
     let thinking: ReasoningLevel | undefined;
     let waitingApprovals = false;
@@ -547,6 +550,7 @@ export class NativeOnlineAgent {
         },
         onError: ({ error }) => {
           sdkFailure = true;
+          failure ??= providerFailureDetail(error);
           this.deps.onError(error);
         },
       });
@@ -616,6 +620,7 @@ export class NativeOnlineAgent {
           isFileInputFailureReason(error.fileInputReason)
             ? error.fileInputReason
             : 'preparationFailed';
+      else if (outcome === 'failed') failure ??= providerFailureDetail(error);
       execution.abort.abort();
       this.deps.onError(error);
       accepted.resolve(afterSeq);
@@ -693,7 +698,14 @@ export class NativeOnlineAgent {
                 : 'Interrupted',
         ...(fileInputFailure
           ? { params: { fileInputReason: fileInputFailure } }
-          : {}),
+          : outcome === 'failed' && failure
+            ? {
+                params: {
+                  detail: failure,
+                  modelService: selected.modelService,
+                } as Record<string, string>,
+              }
+            : {}),
       },
     };
     let snapshot: NativeSnapshot | undefined;

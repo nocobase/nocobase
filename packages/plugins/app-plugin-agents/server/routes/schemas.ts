@@ -1937,7 +1937,7 @@ const conversationAgent = z.object({
     .string()
     .optional()
     .describe(
-      'Its whole model id, shown beside its name: with the provider for OpenCode and Pi ("example-provider/qwen3.8-flash"), and for a model the catalog does not know.',
+      'Its whole model id, shown beside its name: with the provider for OpenCode and Pi ("example-provider/qwen3.8-flash"), and for a model the catalog does not know. An online agent has its own model here; one that follows the default chat model has none.',
     ),
   shortName: z
     .string()

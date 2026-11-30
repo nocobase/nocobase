@@ -369,3 +369,26 @@ it('lets an agent that only reads the application data run read commands only', 
   ).toBe(403);
   expect(sent).toEqual(['GET']);
 });
+
+it('lists an online agent for chat with its own model and opening examples', async () => {
+  h = await createHarness();
+  await withModels();
+  const created = await h.request('POST', '/agents', {
+    ...manager,
+    body: writer,
+  });
+  expect(created.status).toBe(201);
+  const listed = await h.request('GET', '/agents/chatAgents', manager);
+  expect(listed.status).toBe(200);
+  const agents: {
+    id: string;
+    kind?: string;
+    model?: string;
+    openers?: string[];
+  }[] = listed.body.data;
+  expect(agents.find((agent) => agent.id === created.body.data.id)).toMatchObject(
+    { kind: 'online', model: 'mock-model', openers: ['Draft a release note'] },
+  );
+  // The built-in assistant follows the default chat model: it names none.
+  expect(agents.find((agent) => agent.id === 'online')?.model).toBeUndefined();
+});
