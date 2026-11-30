@@ -17,6 +17,12 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.resume",
+    "title": "在执行机上继续对话",
+    "expected": "发送追问后，同一对话中显示结合前一轮内容的回复。",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-chat.rename",
     "title": "A user renames a conversation",
     "expected": "The conversation list shows the updated title after refresh.",

@@ -152,19 +152,12 @@ type Ending =
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
-/** The system prompt, with what only the runner knows put where the application asked for it. */
-export function systemPrompt(
-  system: string,
-  notes: string,
-  init: string = '',
-): string {
-  const fill = (text: string, placeholder: string, value: string): string =>
-    text.includes(placeholder) ? text.split(placeholder).join(value) : text;
-  return fill(
-    fill(system, WORKSPACE_NOTES_PLACEHOLDER, notes),
-    WORKSPACE_INIT_PLACEHOLDER,
-    init,
-  ).replace(/\n{3,}/gu, '\n\n');
+function systemPrompt(system: string): string {
+  return system
+    .replaceAll(WORKSPACE_NOTES_PLACEHOLDER, '')
+    .replaceAll(WORKSPACE_INIT_PLACEHOLDER, '')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trimEnd();
 }
 
 /** What the runner tells the agent about its working directories. */
@@ -990,7 +983,10 @@ export class RunWorker {
     );
 
     // Turns
-    const init = workspaceInit(context.dirs);
+    const template = payload.prompt.system;
+    const init = template.includes(WORKSPACE_INIT_PLACEHOLDER)
+      ? workspaceInit(context.dirs)
+      : '';
     if (init !== '')
       this.writeEvent({
         type: 'status',
@@ -1003,28 +999,27 @@ export class RunWorker {
             .map((dir) => dir.dir),
         },
       });
-    const system = systemPrompt(
-      payload.prompt.system,
-      workspaceNotes({
-        workDir,
-        tmpDir,
-        cwd,
-        dirs: context.dirs,
-        cli: payload.cli.name,
-        tool: payload.tool.kind,
-        ...(context.skills === undefined
-          ? {}
-          : { skillsDir: context.skills.dir }),
-        ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
-        pnpmStoreDir,
-        ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
-      }),
-      init,
-    );
+    const system = systemPrompt(template);
+    const notes = template.includes(WORKSPACE_NOTES_PLACEHOLDER)
+      ? workspaceNotes({
+          workDir,
+          tmpDir,
+          cwd,
+          dirs: context.dirs,
+          cli: payload.cli.name,
+          tool: payload.tool.kind,
+          ...(context.skills === undefined
+            ? {}
+            : { skillsDir: context.skills.dir }),
+          ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
+          pnpmStoreDir,
+          ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
+        })
+      : '';
     const claimed = this.undelivered();
-    const turn = payload.prompt.turn;
-    let prompt =
-      claimed.length === 0 ? turn : `${turn}\n\n${formatInputs(claimed)}`;
+    let prompt = [notes, init, payload.prompt.turn, formatInputs(claimed)]
+      .filter((part) => part !== '')
+      .join('\n\n');
     this.deliverInPrompt(claimed, 'prompt');
     for (;;) {
       this.lastActivity = Date.now();
