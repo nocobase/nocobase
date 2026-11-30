@@ -30,6 +30,9 @@ run-name: studio-release:${{ inputs.channel }}${{ inputs.dry_run && ' (dry run)'
 #   when the script wrote them; also best-effort. The script's website notes (every change across the three images,
 #   paid-only modules marked with an edition) are committed to nocobase/website-v3 as the Studio entry of
 #   https://www.nocobase.com/changelog/ by scripts/studio-website-changelog.mjs; best-effort as well.
+# - Before Studio CE for linux/amd64 is pushed, the job that builds it installs it for real with the installer of the
+#   same commit, scripts/get-studio/smoke.mjs, and fails when the installer does not finish its work. Every edition
+#   waits for that job, so a Studio that breaks the one-command installer is never tagged. A dry run runs it too.
 # - Once Studio CE is on both public registries, a release that moves studio-ce's `latest` tag also uploads the
 #   one-command installer of the released commit to https://get.nocobase.com/studio, whose default image is
 #   `nocobase/studio-ce:latest`, by calling v3-studio-installer.yml (the `installer` job). It is best-effort too, in a
@@ -440,7 +443,8 @@ jobs:
     name: Build ${{ matrix.edition }} for linux/${{ matrix.arch }}
     needs: prepare
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # Studio CE for linux/amd64 also runs the installer smoke test.
+    timeout-minutes: 120
     strategy:
       fail-fast: false
       matrix:
@@ -559,6 +563,57 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
+      # The installer smoke test, scripts/get-studio/smoke.mjs of the released commit: Studio CE for linux/amd64, the
+      # image `curl -fsSL https://get.nocobase.com/studio | sh` installs, is loaded into Docker and installed for real by
+      # the installer of the same commit, which is then run again and uninstalled, before this job pushes anything. A
+      # Studio change that breaks the installer (a refused request, a deployment that does not start) fails this job, so
+      # `manifest` tags no edition; "Re-run failed jobs" repeats it. A dry run runs it too. A released commit older than
+      # the smoke test skips it with a notice.
+      - name: Check for the installer smoke test
+        id: smoke
+        if: ${{ matrix.edition == 'studio-ce' && matrix.arch == 'amd64' }}
+        run: |
+          if [ -f scripts/get-studio/smoke.mjs ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::This Studio commit has no scripts/get-studio/smoke.mjs, so the installer smoke test is skipped."
+          fi
+
+      # The smoke test runs Studio, PostgreSQL and Gitea next to the build, and builds the first project's application.
+      - name: Free disk space for the installer smoke test
+        if: ${{ steps.smoke.outputs.run == 'true' }}
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      # The same build as below, loaded into Docker instead of pushed; the push then reuses its cache.
+      - name: Build the image for the installer smoke test
+        if: ${{ steps.smoke.outputs.run == 'true' }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/studio-image
+          file: ${{ runner.temp }}/studio-image/Dockerfile
+          platforms: linux/amd64
+          build-args: |
+            DIST=prebuilt
+            EDITION=${{ matrix.edition }}
+            SOURCE_REVISION=${{ needs.prepare.outputs.commit }}
+          load: true
+          tags: studio-ce-smoke:${{ needs.prepare.outputs.commit }}
+          provenance: false
+          sbom: false
+
+      # NODE_OPTIONS is the build's; the installer's own Node.js processes need no larger heap.
+      - name: Run the installer smoke test
+        if: ${{ steps.smoke.outputs.run == 'true' }}
+        timeout-minutes: 60
+        env:
+          CI: true
+          NODE_OPTIONS: ''
+          STUDIO_IMAGE: studio-ce-smoke:${{ needs.prepare.outputs.commit }}
+        run: node scripts/get-studio/smoke.mjs
 
       # Pushed by digest alone; the tags go on the multi-platform manifest. provenance and sbom stay off: their
       # attestation manifests would enter the registry's version index (and ACR-style registries reject them). A dry run
