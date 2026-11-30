@@ -160,7 +160,9 @@ it("sums a conversation's tokens over its runs, keeps the latest context window,
     .finally(() => client.off('query', capture));
   expect(responseUsage.status).toBe(200);
   expect(responseUsage.body).toEqual({ data: expected });
-  expect(queries.filter((sql) => /ag_run_contexts/i.test(sql))).toHaveLength(1);
+  expect(queries.filter((sql) => /context_updated_at/i.test(sql))).toHaveLength(
+    1,
+  );
   expect(queries.some((sql) => /ag_run_events/i.test(sql))).toBe(false);
   expect(queries.length).toBeLessThanOrEqual(6);
   expect((await h.request('GET', route, { user: 'bob' })).status).toBe(404);
@@ -262,13 +264,10 @@ it('uses server receipt time then sequence for retained context reports', async 
   await post({ ...event(6, 13, 0), at: new Date(0).toISOString() });
   expect((await usage()).context).toBeNull();
 
-  await h.database
-    .connection()
-    .query.deleteFrom('agRunEvents')
-    .where('runId', '=', runId)
-    .where('seq', '=', 6)
-    .execute();
-  expect((await usage()).context).toEqual({ used: 24, size: 100 });
+  // A malformed window is still the latest; a valid later one replaces it.
+  h.clock.advance(1000);
+  await post(event(9, 30, 200));
+  expect((await usage()).context).toEqual({ used: 30, size: 200 });
 });
 
 it('prices Codex usage without an event cost and does not add non-USD amounts to costUsd', async () => {

@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-const name = '202611300001_ag_project_run_contexts';
+const name = '202611300001_ag_run_context_snapshot';
 const sources = [
   {
     packageName: '@nocobase/app-plugin-agents',
@@ -11,6 +11,7 @@ const sources = [
   },
 ];
 const createdAt = '2026-10-01T00:00:00.000Z';
+const later = '2026-10-01T00:00:01.000Z';
 const runIds = Array.from(
   { length: 101 },
   (_, index) => `run-${String(index).padStart(3, '0')}`,
@@ -25,6 +26,12 @@ const event = (runId: string, seq: number) => ({
   at: createdAt,
   createdAt,
 });
+const columns = [
+  'contextUsed',
+  'contextSize',
+  'contextUpdatedAt',
+  'contextSeq',
+] as const;
 
 describeMigration(name, {
   sources,
@@ -46,11 +53,16 @@ describeMigration(name, {
       });
     }
     const events = connection.repository('agRunEvents');
+    // run-001 has no context; every other conversation run reports one at seq 1.
     for (const offset of [0, 50, 100]) {
       await events.createMany({
-        values: runIds.slice(offset, offset + 50).map((id) => event(id, 1)),
+        values: runIds
+          .slice(offset, offset + 50)
+          .filter((id) => id !== runIds[1])
+          .map((id) => event(id, 1)),
       });
     }
+    // run-000: more than a page of other statuses, then a malformed window, which wins.
     for (const offset of [2, 52, 102]) {
       await events.createMany({
         values: Array.from({ length: 50 }, (_, index) => ({
@@ -63,69 +75,62 @@ describeMigration(name, {
       values: [
         { ...event(runIds[0]!, 152), meta: { context: { size: 0 } } },
         { ...event(runIds[0]!, 153), type: 'text' },
+        // run-002: a later receipt time beats a larger sequence.
+        {
+          ...event(runIds[2]!, 2),
+          meta: { context: { used: 7, size: 100 } },
+          createdAt: later,
+        },
+        { ...event(runIds[2]!, 3), meta: { context: { used: 9, size: 100 } } },
         event('other', 1),
       ],
     });
   },
   up: async ({ connection, expectCollection }) => {
-    const snapshot = expectCollection('agRunContexts');
-    await snapshot.toHaveField('contextUsed', { nullable: true });
-    await snapshot.toHaveField('contextSize', { nullable: true });
-    await snapshot.toHaveIndex(['runId', 'createdAt', 'seq']);
-    await snapshot.toHaveForeignKey(['eventId'], 'agRunEvents', {
-      referencedFields: ['id'],
-      onDelete: 'cascade',
-    });
+    for (const column of columns)
+      await expectCollection('agRuns').toHaveField(column, { nullable: true });
     const rows = await connection.query
-      .selectFrom('agRunContexts')
-      .select([
-        'eventId',
-        'runId',
-        'seq',
-        'createdAt',
-        'contextUsed',
-        'contextSize',
-      ])
-      .orderBy('runId')
-      .orderBy('seq')
+      .selectFrom('agRuns')
+      .select(['id', ...columns])
+      .orderBy('id')
       .execute();
+    const snapshot = (
+      id: string,
+      contextUsed: number | null,
+      contextSize: number | null,
+      contextSeq: number,
+      at = createdAt,
+    ) => ({ id, contextUsed, contextSize, contextUpdatedAt: at, contextSeq });
+    const none = (id: string) => ({
+      id,
+      contextUsed: null,
+      contextSize: null,
+      contextUpdatedAt: null,
+      contextSeq: null,
+    });
     expect(
       rows.map((row) => ({
         ...row,
-        createdAt: new Date(String(row.createdAt)).toISOString(),
+        contextUsed: row.contextUsed == null ? null : Number(row.contextUsed),
+        contextSize: row.contextSize == null ? null : Number(row.contextSize),
+        contextSeq: row.contextSeq == null ? null : Number(row.contextSeq),
+        contextUpdatedAt:
+          row.contextUpdatedAt == null
+            ? null
+            : new Date(row.contextUpdatedAt as string).toISOString(),
       })),
     ).toEqual([
-      ...runIds
-        .map((runId) => ({
-          eventId: event(runId, 1).id,
-          runId,
-          seq: 1,
-          createdAt,
-          contextUsed: 40,
-          contextSize: 200,
-        }))
-        .slice(0, 1),
-      {
-        eventId: event(runIds[0]!, 152).id,
-        runId: runIds[0],
-        seq: 152,
-        createdAt,
-        contextUsed: null,
-        contextSize: null,
-      },
-      ...runIds.slice(1).map((runId) => ({
-        eventId: event(runId, 1).id,
-        runId,
-        seq: 1,
-        createdAt,
-        contextUsed: 40,
-        contextSize: 200,
-      })),
+      none('other'),
+      snapshot(runIds[0]!, null, null, 152),
+      none(runIds[1]!),
+      snapshot(runIds[2]!, 7, 100, 2, later),
+      ...runIds.slice(3).map((id) => snapshot(id, 40, 200, 1)),
     ]);
   },
   down: async ({ connection, expectCollection }) => {
-    await expectCollection('agRunContexts').not.toExist();
+    for (const column of columns)
+      await expectCollection('agRuns').not.toHaveField(column);
     expect(await connection.repository('agRuns').count()).toBe(102);
-    expect(await connection.repository('agRunEvents').count()).toBe(254);
+    expect(await connection.repository('agRunEvents').count()).toBe(255);
   },
 });

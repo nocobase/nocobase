@@ -65,7 +65,7 @@ test('measures the complete conversation usage request on PostgreSQL', async () 
       const q = `"${manifest.schema}"`;
       const sizes = (
         await knex.raw(`select pg_total_relation_size('${q}.ag_run_events') as events_bytes,
-          coalesce(pg_total_relation_size(to_regclass('${q}.ag_run_contexts')), 0) as snapshots_bytes`)
+          pg_total_relation_size('${q}.ag_runs') as runs_bytes`)
       ).rows[0];
       // The largest conversation, and the first one of the ordinary size.
       const targets = [manifest.conversations[0], manifest.conversations[1]];
@@ -99,7 +99,7 @@ test('measures the complete conversation usage request on PostgreSQL', async () 
         expect(warm.body.data.context).toEqual(conversation.latestContext);
         // Plan of the statement that finds the latest context, as issued.
         const latest = queries.find(({ sql }) =>
-          /ag_run_contexts|ag_run_events/i.test(sql),
+          /context_updated_at|ag_run_events/i.test(sql),
         );
         const plan = latest
           ? (
@@ -121,8 +121,8 @@ test('measures the complete conversation usage request on PostgreSQL', async () 
           eventStatements: queries.filter(({ sql }) =>
             /ag_run_events/i.test(sql),
           ).length,
-          snapshotStatements: queries.filter(({ sql }) =>
-            /ag_run_contexts/i.test(sql),
+          contextColumnStatements: queries.filter(({ sql }) =>
+            /context_updated_at/i.test(sql),
           ).length,
           body: warm.body.data,
           latestContextSql: latest?.sql ?? null,

@@ -73,7 +73,7 @@ export interface RunDataManifest {
     readonly usage: number;
     readonly briefs: number;
   };
-  /** False on a schema without `ag_run_contexts` (a baseline before the snapshot table). */
+  /** False on a schema without the `ag_runs` context columns (a baseline before them). */
   readonly snapshotsSeeded: boolean;
 }
 
@@ -86,8 +86,8 @@ const contextUsed = (index: number) => 10_000 + (index % 1000) * 100;
 /**
  * Seeds a tier into a fresh harness on PostgreSQL, deterministically: one agent and owner, conversations owned by
  * an ordinary user, completed runs finished at {@link SEED_FINISHED_AT}, large `toolResult` events, one
- * `turnCompleted` and one `context` status per run, one usage record per run, one brief per run, and the context
- * snapshots the `202611300001_ag_project_run_contexts` backfill would write. Refuses anything but an empty agents
+ * `turnCompleted` and one `context` status per run, one usage record per run, one brief per run, and the run context
+ * columns the `202611300001_ag_run_context_snapshot` backfill would write. Refuses anything but an empty agents
  * schema of the test database.
  */
 export async function seedRunData(
@@ -221,21 +221,24 @@ export async function seedRunData(
     select 'brief-' || r.id,r.id,1,'','','','','',
       (select string_agg(md5(r.id || '-' || k),'') from generate_series(1,1875) k),now() from ${q}.ag_runs r`);
   const snapshotsSeeded = Boolean(
-    (await knex.raw(`select to_regclass('${q}.ag_run_contexts') as t`)).rows[0]
-      .t,
+    (
+      await knex.raw(
+        `select 1 as t from information_schema.columns where table_schema = ? and table_name = 'ag_runs' and column_name = 'context_updated_at'`,
+        [schema],
+      )
+    ).rows.length,
   );
-  // What the backfill derives from each context status.
+  // What the backfill derives from each run's single context status.
   if (snapshotsSeeded)
-    await knex.raw(`insert into ${q}.ag_run_contexts (event_id,run_id,seq,created_at,context_used,context_size)
-      select id, run_id, seq, created_at, (meta->'context'->>'used')::float8, (meta->'context'->>'size')::float8
-      from ${q}.ag_run_events where type = 'status' and content = 'context'`);
+    await knex.raw(`update ${q}.ag_runs r set context_used = (e.meta->'context'->>'used')::float8,
+        context_size = (e.meta->'context'->>'size')::float8, context_updated_at = e.created_at, context_seq = e.seq
+      from ${q}.ag_run_events e where e.run_id = r.id and e.type = 'status' and e.content = 'context'`);
   for (const table of [
     'ag_conversations',
     'ag_runs',
     'ag_run_events',
     'ag_run_usage',
     'ag_run_briefs',
-    ...(snapshotsSeeded ? ['ag_run_contexts'] : []),
   ])
     await knex.raw(`analyze ${q}.${table}`);
   const count = async (sql: string) =>
@@ -260,7 +263,9 @@ export async function seedRunData(
       contextEvents: await count(
         `${q}.ag_run_events where type = 'status' and content = 'context'`,
       ),
-      snapshots: snapshotsSeeded ? await count(`${q}.ag_run_contexts`) : 0,
+      snapshots: snapshotsSeeded
+        ? await count(`${q}.ag_runs where context_updated_at is not null`)
+        : 0,
       usage: await count(`${q}.ag_run_usage`),
       briefs: await count(`${q}.ag_run_briefs`),
     },

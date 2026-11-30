@@ -2729,13 +2729,13 @@ export function createConversationService(
           ])
           .executeTakeFirst(),
         conn.query
-          .selectFrom('agRuns as run')
-          .innerJoin('agRunContexts as snapshot', 'snapshot.runId', 'run.id')
-          .where('run.subjectKind', '=', CONVERSATION_SUBJECT)
-          .where('run.subjectId', '=', id)
-          .select(['snapshot.contextUsed', 'snapshot.contextSize'])
-          .orderBy('snapshot.createdAt', 'desc')
-          .orderBy('snapshot.seq', 'desc')
+          .selectFrom('agRuns')
+          .where('subjectKind', '=', CONVERSATION_SUBJECT)
+          .where('subjectId', '=', id)
+          .where('contextUpdatedAt', 'is not', null)
+          .select(['contextUsed', 'contextSize'])
+          .orderBy('contextUpdatedAt', 'desc')
+          .orderBy('contextSeq', 'desc')
           .executeTakeFirst(),
       ]);
       // Older Claude event costs can include earlier runs. Price the persisted

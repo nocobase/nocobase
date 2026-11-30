@@ -56,8 +56,7 @@ test('measures the production cleanup on synthetic PostgreSQL data', async () =>
       );
       const size = (
         await knex.raw(`select pg_total_relation_size('${q}.ag_run_events') as events_bytes,
-        pg_total_relation_size('${q}.ag_run_briefs') as briefs_bytes,
-        pg_total_relation_size('${q}.ag_run_contexts') as snapshots_bytes`)
+        pg_total_relation_size('${q}.ag_run_briefs') as briefs_bytes`)
       ).rows[0];
       const plan = (
         await knex.raw(`explain (analyze,buffers,format json) select id,finished_at from ${q}.ag_runs r
@@ -151,16 +150,9 @@ test('measures the production cleanup on synthetic PostgreSQL data', async () =>
       expect(count).toBe(Math.min(2000, scenario.runs));
       expect(remaining).toHaveLength(scenario.runs - count);
       expect(lockWaits).toHaveLength(0);
-      // Deleting the events cascades to their context snapshots.
-      const snapshots = Number(
-        (await knex.raw(`select count(*)::int as n from ${q}.ag_run_contexts`))
-          .rows[0].n,
-      );
-      expect(snapshots).toBe(scenario.runs - count);
       (report.scenarios as unknown[]).push({
         ...scenario,
         events: manifest.counts.events,
-        snapshots: { seeded: manifest.counts.snapshots, remaining: snapshots },
         size,
         batches,
         count,

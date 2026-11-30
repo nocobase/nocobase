@@ -35,6 +35,7 @@ import {
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 import type { RunEffortReport } from '../../../shared/runs.js';
+import { CONVERSATION_SUBJECT } from '../../../shared/conversations.js';
 
 import { runnersRepo } from '../../runners/runner.store.js';
 import type { Runner } from '../../../shared/runners.js';
@@ -65,6 +66,7 @@ import {
   isTerminal,
   markDelivered,
   reposRepo,
+  runContextValues,
   runsRepo,
   sessionsRepo,
   toInput,
@@ -558,6 +560,8 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
         const reportedUsage: Usage[] = [];
         const efforts: RunEffortReport[] = [];
         let checkoutSshFailure: GitSshFailure | undefined;
+        // The batch's latest context window; all of its events share one receipt time.
+        let context: { seq: number; meta: unknown } | undefined;
         for (const event of request.events) {
           lastSeq = Math.max(lastSeq, event.seq);
           if (stored.has(event.seq)) continue;
@@ -599,6 +603,13 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
               Boolean(output?.truncated),
             createdAt: now,
           });
+          if (
+            run.subjectKind === CONVERSATION_SUBJECT &&
+            event.type === 'status' &&
+            content?.text === 'context' &&
+            (!context || event.seq > context.seq)
+          )
+            context = { seq: event.seq, meta };
           if (outputBlock(event.meta)?.phase === 'end')
             completed.push({ ...event, content: content?.text, meta });
           if (event.type === 'usage') {
@@ -636,6 +647,23 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
             ],
           });
         const accepted = rows.length;
+        const previous =
+          run.contextUpdatedAt == null
+            ? undefined
+            : new Date(run.contextUpdatedAt).getTime();
+        const received = Date.parse(now);
+        // Usage reads the latest window by receipt time, then sequence; a sequence seen before never wins.
+        const snapshot =
+          context &&
+          (previous === undefined ||
+            received > previous ||
+            (received === previous && context.seq > Number(run.contextSeq)))
+            ? {
+                ...runContextValues(asJson(context.meta)),
+                contextUpdatedAt: now,
+                contextSeq: context.seq,
+              }
+            : {};
         await runsRepo(conn).updateMany({
           filter:
             checkoutSshFailure === undefined
@@ -648,6 +676,7 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
                 },
           values: {
             lastActivityAt: now,
+            ...snapshot,
             // The worker drains preparation events before failing. Keep this attempt's code in the same write.
             ...(checkoutSshFailure === undefined
               ? {}
