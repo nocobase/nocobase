@@ -69,12 +69,16 @@ import {
   sessionsRepo,
   toInput,
   usageRepo,
+  type EventRecord,
   type RunRecord,
 } from './run.store.js';
 import { finishRun, requeueRun, type TransitionDeps } from './transitions.js';
 
 // MySQL TEXT stores at most 65,535 bytes, one less than the protocol's event limit.
 const MAX_STORED_EVENT_BYTES = Math.min(MAX_EVENT_CONTENT_BYTES, 65_535);
+// 12 bindings per row * 80 rows = 960, below SQLite's legacy 999-variable limit
+// and SQL Server's 2,100-parameter limit.
+const EVENT_INSERT_BATCH_SIZE = 80;
 
 const executionReport = z.object({
   effort: z.string().trim().min(1).max(200).nullable(),
@@ -492,17 +496,16 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
         const { conn } = unit;
         const request = withoutNul(durable);
         const run = await held(conn, runner, runId);
-        const seqs = request.events.map((event) => event.seq);
+        const seqs = [...new Set(request.events.map((event) => event.seq))];
         const existing =
           seqs.length === 0
             ? []
-            : await eventsRepo(conn).findMany({
-                filter: (f) =>
-                  f.and([
-                    f.string('runId').eq(run.id),
-                    f.or(seqs.map((seq) => f.number('seq').eq(seq))),
-                  ]),
-              });
+            : await conn.query
+                .selectFrom('agRunEvents')
+                .select('seq')
+                .where('runId', '=', run.id)
+                .where('seq', 'in', seqs)
+                .execute<Pick<EventRecord, 'seq'>>();
         const stored = new Set(existing.map((event) => Number(event.seq)));
         const quotaReports = request.events
           .filter((event) => !stored.has(event.seq))
@@ -550,8 +553,8 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
 
         const now = clock.now().toISOString();
         const redact = redactorOf(run.id);
-        let accepted = 0;
         let lastSeq = 0;
+        const rows: EventRecord[] = [];
         const reportedUsage: Usage[] = [];
         const efforts: RunEffortReport[] = [];
         let checkoutSshFailure: GitSshFailure | undefined;
@@ -574,38 +577,32 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
                   redact.text(event.output),
                   MAX_STORED_EVENT_BYTES,
                 );
-          await eventsRepo(conn).createOne({
-            values: {
-              id: ids.next(),
-              runId: run.id,
-              seq: event.seq,
-              at: Number.isNaN(Date.parse(event.at))
-                ? now
-                : new Date(event.at).toISOString(),
-              type: event.type,
-              tool: event.tool ?? null,
-              content: content?.text ?? null,
-              input: asJson(redact.value(event.input)),
-              output: output?.text ?? null,
-              meta: asJson(redact.value(event.meta)),
-              truncated:
-                Boolean(event.truncated) ||
-                Boolean(content?.truncated) ||
-                Boolean(output?.truncated),
-              createdAt: now,
-            },
+          const timestamp = Date.parse(event.at);
+          const at = Number.isNaN(timestamp)
+            ? now
+            : new Date(timestamp).toISOString();
+          const meta = redact.value(event.meta);
+          rows.push({
+            id: ids.next(),
+            runId: run.id,
+            seq: event.seq,
+            at,
+            type: event.type,
+            tool: event.tool ?? null,
+            content: content?.text ?? null,
+            input: asJson(redact.value(event.input)),
+            output: output?.text ?? null,
+            meta: asJson(meta),
+            truncated:
+              Boolean(event.truncated) ||
+              Boolean(content?.truncated) ||
+              Boolean(output?.truncated),
+            createdAt: now,
           });
           if (outputBlock(event.meta)?.phase === 'end')
-            completed.push({
-              ...event,
-              content: content?.text,
-              meta: redact.value(event.meta),
-            });
-          accepted += 1;
+            completed.push({ ...event, content: content?.text, meta });
           if (event.type === 'usage') {
-            const usage = UsageSchema.array().safeParse(
-              jsonObject(redact.value(event.meta)).usage,
-            );
+            const usage = UsageSchema.array().safeParse(jsonObject(meta).usage);
             if (usage.success) reportedUsage.push(...usage.data);
           }
           if (
@@ -620,17 +617,25 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
             if (parsed.success) checkoutSshFailure = parsed.data;
           }
           if (event.type === 'status' && event.tool === run.tool) {
-            const meta = jsonObject(redact.value(event.meta));
-            const report = executionReport.safeParse(meta.execution);
-            if (report.success)
-              efforts.push({
-                ...report.data,
-                at: Number.isNaN(Date.parse(event.at))
-                  ? now
-                  : new Date(event.at).toISOString(),
-              });
+            const report = executionReport.safeParse(
+              jsonObject(meta).execution,
+            );
+            if (report.success) efforts.push({ ...report.data, at });
           }
         }
+        const repo = eventsRepo(conn);
+        for (
+          let offset = 0;
+          offset < rows.length;
+          offset += EVENT_INSERT_BATCH_SIZE
+        )
+          await repo.createMany({
+            values: [
+              rows[offset],
+              ...rows.slice(offset + 1, offset + EVENT_INSERT_BATCH_SIZE),
+            ],
+          });
+        const accepted = rows.length;
         await runsRepo(conn).updateMany({
           filter:
             checkoutSshFailure === undefined
