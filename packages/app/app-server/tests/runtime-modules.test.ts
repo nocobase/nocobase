@@ -170,6 +170,41 @@ describe('RuntimeModuleCompiler', () => {
     expect(css).not.toContain('--primary: oklch');
   });
 
+  it('keeps the styles inside the scope element, so a utility mentioned in a comment never reaches the host page', async () => {
+    const scoped = {
+      'steps/fin.tsx':
+        '// The note is hidden from the manager.\nexport default function Fin() { return <p className="mt-4 md:flex dark:bg-primary">x</p>; }',
+    };
+    const build = await compiler().compile({
+      ...source(scoped),
+      styleScope: '[data-approval-page]',
+    });
+    const css = Buffer.from(build.files.get('steps.css')!.contents).toString();
+    expect(css).toContain(':where([data-approval-page]) .hidden');
+    expect(css).toContain(':where([data-approval-page]) .mt-4');
+    expect(css).toMatch(
+      /@media[^{]*\{\s*:where\(\[data-approval-page\]\) \.md\\:flex/,
+    );
+    // No style rule escapes the scope; keyframes and registered properties are not selectors.
+    const selectors = [
+      ...css
+        .replace(/\/\*[\s\S]*?\*\//g, '')
+        .matchAll(/(?:^|[;}])\s*([^@{};]+)\{/g),
+    ]
+      .map((match) => match[1].trim())
+      .filter((selector) => !/^(?:from|to|\d+%)/.test(selector));
+    expect(selectors.length).toBeGreaterThan(0);
+    for (const selector of selectors)
+      for (const part of selector.split(/,(?![^(]*\))/))
+        expect(part.trim()).toMatch(/^:where\(\[data-approval-page\]\) /);
+    // Unscoped, the same source styles the whole document.
+    const plain = await compiler().compile(source(scoped));
+    expect(plain.hash).toBe(build.hash);
+    expect(
+      Buffer.from(plain.files.get('steps.css')!.contents).toString(),
+    ).toMatch(/(?:^|\n)\.hidden\s*\{/);
+  });
+
   it('refuses an import the application neither shares nor bundles, naming the file and line', async () => {
     const error = await compiler()
       .compile(

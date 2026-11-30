@@ -24,6 +24,7 @@ import path from 'node:path';
 
 import type { RuntimeModulesManifestSource } from './manifest.js';
 import type { RuntimeModulesManifest } from './types.js';
+import { scopeStyles } from './scope-styles.js';
 
 export interface RuntimeModuleBundle {
   /** Stateless packages compiled into the output, such as `lucide-react`; their subpaths are included. */
@@ -51,6 +52,12 @@ export interface RuntimeModuleSource {
   readonly assetUrl?: ((file: string) => string | undefined) | undefined;
   /** The stylesheet's file name; `null` generates none. */
   readonly stylesheet?: string | null | undefined;
+  /**
+   * A selector for the element the host renders the modules in, such as `[data-approval-page]`: every generated style
+   * applies only inside it, so a utility the source happens to mention (`hidden` in a comment) never reaches the host
+   * page. The host wraps what it renders in that element. Without it, the styles apply to the whole document.
+   */
+  readonly styleScope?: string | undefined;
 }
 
 export interface RuntimeModuleFile {
@@ -274,6 +281,7 @@ export class RuntimeModuleCompiler {
           source.bundle?.packages ?? [],
           source.componentsDir ?? null,
           source.stylesheet ?? 'styles.css',
+          source.styleScope ?? null,
           digest,
           this.basePath(),
         ]),
@@ -596,7 +604,11 @@ export class RuntimeModuleCompiler {
       source.stylesheet === undefined ? 'styles.css' : source.stylesheet;
     let css: string | null = null;
     if (stylesheet && manifest.theme) {
-      const text = await this.generateStyles(source.files);
+      const generated = await this.generateStyles(source.files);
+      const text =
+        generated !== null && source.styleScope
+          ? scopeStyles(generated, source.styleScope)
+          : generated;
       if (text !== null) {
         output.set(stylesheet, {
           contents: Buffer.from(text),
