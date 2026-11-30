@@ -95,7 +95,8 @@
   "dependencies": {
     "@eslint/js": "catalog:",
     "import-meta-resolve": "^4.2.0",
-    "oxc-parser": "catalog:"
+    "oxc-parser": "catalog:",
+    "typescript6": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

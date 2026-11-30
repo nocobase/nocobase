@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolve as resolveImport } from 'import-meta-resolve';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 /** The directory, inside the client build, that holds the runtime-module output. */
 export const RUNTIME_MODULES_DIR = 'runtime-modules';
