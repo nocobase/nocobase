@@ -142,8 +142,8 @@ export interface RunnerService {
   remove(id: string): Promise<void>;
   /** Marks online (and `upgrade_required`) runners not seen since `before` offline; returns their ids. */
   markOffline(before: Date): Promise<string[]>;
-  /** The runners that are online now, read on `conn`. */
-  online(conn: DatabaseConnection): Promise<Runner[]>;
+  /** Online runners and, when requested, the bound runner at any status. */
+  online(conn: DatabaseConnection, boundId?: string): Promise<Runner[]>;
   /** Every runner, whatever its status, read on `conn` (without owners' names). */
   all(conn: DatabaseConnection, ids?: readonly string[]): Promise<Runner[]>;
   /** Of `ids`, the runners that are not online (offline, revoked, or gone), read on `conn`. */
@@ -916,10 +916,18 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         return offline;
       }),
 
-    online: async (conn) =>
-      (await runnersRepo(conn).findMany({ filter: { status: 'online' } })).map(
-        (record) => toRunner(record),
-      ),
+    online: async (conn, boundId) =>
+      (
+        await runnersRepo(conn).findMany({
+          filter: (f) =>
+            boundId
+              ? f.or([
+                  f.string('status').eq('online'),
+                  f.string('id').eq(boundId),
+                ])
+              : f.string('status').eq('online'),
+        })
+      ).map((record) => toRunner(record)),
 
     all: async (conn, ids) =>
       (
