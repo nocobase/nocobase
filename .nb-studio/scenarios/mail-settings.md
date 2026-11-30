@@ -99,6 +99,12 @@ function: "Mail settings and operations"
     "requires": [
       "mail"
     ]
+  },
+  {
+    "key": "mail.settings-access",
+    "title": "Mail settings show providers and logs to readers and retries to managers",
+    "expected": "An identity holding Mail settings · View sees System settings › Messages › Mail with providers, every account's status and the sync and send logs, without retry or cancel controls for other members' work. Mail settings · Manage adds retry and cancel. A member without either does not see Mail settings, and its API answers 403.",
+    "permission": true
   }
 ]
 ```

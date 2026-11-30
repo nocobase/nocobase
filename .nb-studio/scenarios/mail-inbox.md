@@ -66,6 +66,15 @@ function: "Mailbox and message management"
     "title": "A mail manager updates the selected messages together",
     "expected": "Only the selected messages show the requested management change.",
     "permission": true
+  },
+  {
+    "key": "mail.team-view-vs-process",
+    "title": "Team mail lets supervisors read members' mail and only processors change it",
+    "expected": "An identity holding Team mail · View opens Team mail and reads every member's synchronized messages; opening a message does not mark it read and offers no reply, and no batch actions are offered. Holding Team mail · Process as well adds mark read, star, archive and move for members' messages. A member without Team mail · View does not see Team mail.",
+    "permission": true,
+    "requires": [
+      "mail"
+    ]
   }
 ]
 ```

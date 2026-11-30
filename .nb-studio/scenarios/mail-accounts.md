@@ -63,6 +63,15 @@ function: "Connected mail accounts"
     "title": "A user removes a disposable mail account",
     "expected": "The disconnected account is no longer available from the mailbox picker.",
     "permission": true
+  },
+  {
+    "key": "mail.personal-mailbox-private",
+    "title": "A member reads and sends only from their own mail accounts",
+    "expected": "A member whose roles grant the Mail workspace sees only the mail accounts they connected and their own messages, drafts and send logs; opening another member's account or message by its id answers not found. A member without the Mail workspace grant does not see Mail, and its URL shows \"Access denied\".",
+    "permission": true,
+    "requires": [
+      "mail"
+    ]
   }
 ]
 ```
