@@ -80,3 +80,13 @@ describeMigration('202611210001_scheduler_index_occurrences', {
     ]);
   },
 });
+
+describeMigration('202611300002_scheduler_occurrence_status_index', {
+  sources: schedulerMigrations,
+  up: async ({ expectCollection }) => {
+    await expectCollection('scheduleOccurrences').toHaveIndex(['status']);
+  },
+  down: async ({ expectCollection }) => {
+    await expectCollection('scheduleOccurrences').not.toHaveIndex(['status']);
+  },
+});
