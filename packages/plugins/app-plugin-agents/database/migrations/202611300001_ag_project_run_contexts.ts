@@ -32,25 +32,25 @@ function contextValues(meta: unknown) {
 const migration: MigrationDefinition = defineMigration({
   name: '202611300001_ag_project_run_contexts',
   async up({ builder, query }) {
-    await builder.createCollection(
-      'agRunContexts',
-      (collection) => {
-        collection.string('eventId', { length: 64 }).primary().notNull();
-        collection.string('runId', { length: 64 }).notNull();
-        collection.integer('seq').notNull();
-        collection.datetimeTz('createdAt').notNull();
-        collection.double('contextUsed').nullable();
-        collection.double('contextSize').nullable();
-        collection.index(['runId', 'createdAt', 'seq']);
-        collection
-          .belongsTo('event', 'agRunEvents')
-          .targetKey('id')
-          .foreignKey('eventId')
-          .constraints(true)
-          .onDelete('cascade');
-      },
-      { ifNotExists: true },
-    );
+    await builder.createCollection('agRunContexts', (collection) => {
+      // Name the key: its default name is the foreign key index's name.
+      collection
+        .string('eventId', { length: 64 })
+        .primary({ name: 'pk_ag_run_contexts' })
+        .notNull();
+      collection.string('runId', { length: 64 }).notNull();
+      collection.integer('seq').notNull();
+      collection.datetimeTz('createdAt').notNull();
+      collection.double('contextUsed').nullable();
+      collection.double('contextSize').nullable();
+      collection.index(['runId', 'createdAt', 'seq']);
+      collection
+        .belongsTo('event', 'agRunEvents')
+        .targetKey('id')
+        .foreignKey('eventId')
+        .constraints(true)
+        .onDelete('cascade');
+    });
 
     const runs = query
       .selectFrom('agRuns')
