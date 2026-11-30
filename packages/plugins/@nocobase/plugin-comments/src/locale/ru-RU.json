@@ -3,13 +3,15 @@
   "Comment": "Комментарий",
   "Comment Collection": "Коллекция комментариев",
   "Comment Content": "Содержимое комментария",
-  "Comment action": "Comment action",
-  "Comments": "Comments",
+  "Comment action": "Действие комментария",
+  "Comments": "Комментарии",
   "Delete": "Удалить",
   "Edit": "Редактировать",
   "Enable Create": "Разрешить добавление комментариев",
   "Quote Reply": "Цитировать ответ",
-  "Quote reply": "Quote reply",
+  "Quote reply": "Цитировать ответ",
   "Update Comment": "Обновить комментарий",
-  "commented": "прокомментировал"
+  "commented": "прокомментировал",
+  "Comments settings": "Настройки комментариев",
+  "The current collection is not a comment collection, so the comment block cannot be used.": "Текущая коллекция не является коллекцией комментариев, поэтому блок комментариев использовать нельзя."
 }

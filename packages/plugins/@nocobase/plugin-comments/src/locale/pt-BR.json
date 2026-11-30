@@ -11,5 +11,7 @@
   "Quote Reply": "Quote reply",
   "Quote reply": "Quote reply",
   "Update Comment": "Update comment",
-  "commented": "commented"
+  "commented": "commented",
+  "Comments settings": "Comments settings",
+  "The current collection is not a comment collection, so the comment block cannot be used.": "The current collection is not a comment collection, so the comment block cannot be used."
 }
