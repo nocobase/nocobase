@@ -198,15 +198,15 @@ it('returns the committed admission without a fallible post-commit detail projec
       if (!outer) committed = true;
       return result;
     });
-  const list = h.services.runners.list.bind(h.services.runners);
+  const online = h.services.runners.online.bind(h.services.runners);
   const projection = vi
-    .spyOn(h.services.runners, 'list')
+    .spyOn(h.services.runners, 'online')
     .mockImplementation((...args) => {
       if (committed)
         return Promise.reject(
           new Error('Post-commit detail projection failed.'),
         );
-      return list(...args);
+      return online(...args);
     });
   try {
     await expect(agent.send(userMessage)).resolves.toBeGreaterThan(0);

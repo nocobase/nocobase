@@ -87,14 +87,12 @@ it('measures the existing lifecycle SQL on a warm migrated database', async () =
   );
   await measure('events', () =>
     h.services.reports.events({ id: runner.runnerId }, runId, {
-      events: [
-        {
-          seq: 1,
-          at: h.clock.now().toISOString(),
-          type: 'status',
-          content: 'event',
-        },
-      ],
+      events: Array.from({ length: 24 }, (_, index) => ({
+        seq: index + 1,
+        at: h.clock.now().toISOString(),
+        type: 'status',
+        content: `Event ${index + 1}`,
+      })),
     }),
   );
   await measure('status', () =>
