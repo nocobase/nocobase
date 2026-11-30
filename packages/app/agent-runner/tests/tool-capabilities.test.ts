@@ -11,8 +11,12 @@ import {
   ToolCapabilitiesCache,
   MODEL_REFRESH_INTERVAL_MS,
   detectTools,
+  installedTools,
 } from '../src/core/tool-capabilities.ts';
-import type { ToolDetection } from '../src/agent/adapters/types.ts';
+import type {
+  AgentAdapter,
+  ToolDetection,
+} from '../src/agent/adapters/types.ts';
 
 afterEach(() => vi.useRealTimers());
 
@@ -392,4 +396,31 @@ it('does not handshake again until a program changes or a refresh is requested',
   await vi.advanceTimersByTimeAsync(0);
   expect(detect).toHaveBeenCalledTimes(3);
   await cache.stop();
+});
+
+describe('installed tools', () => {
+  it('names the tools whose program is found, without detecting them, and skips adapters that cannot tell', async () => {
+    const detect = vi.fn();
+    const adapter = (fingerprint?: () => Promise<string>) =>
+      ({
+        ...createEchoAdapter(),
+        detect,
+        ...(fingerprint ? { fingerprint } : { fingerprint: undefined }),
+      }) as AgentAdapter;
+    const found = await installedTools(
+      new Map([
+        ['claude', adapter(async () => '["/usr/bin/claude"]')],
+        ['codex', adapter(async () => 'missing')],
+        ['opencode', adapter()],
+        [
+          'pi',
+          adapter(async () => {
+            throw new Error('unreadable');
+          }),
+        ],
+      ]),
+    );
+    expect(found).toEqual(['claude']);
+    expect(detect).not.toHaveBeenCalled();
+  });
 });

@@ -395,6 +395,11 @@ export interface RegisterRequest {
   readonly protocolVersion: number;
   readonly features: readonly RunnerFeature[];
   readonly tools: readonly ToolInfo[];
+  /**
+   * The coding tools whose program is on this machine, found without starting them; only the tools people enabled are
+   * inspected fully into `tools`. Lets the web offer what to enable before any tool is. Absent from older runners.
+   */
+  readonly installedTools?: readonly AgentTool[];
   /** Legacy registration hint; current servers use only the online token configuration (default four). */
   readonly slots?: number;
   /** Legacy registration hint; current servers use the online token tool limits. */
@@ -417,6 +422,16 @@ export const RunnerVariableNamesSchema: z.ZodType<readonly string[]> = z
   .array(z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,127}$/u))
   .max(MAX_RUNNER_VARIABLES);
 
+/** Installed tools a runner names; a tool this side does not know is dropped rather than refusing the report. */
+const InstalledToolsSchema = z
+  .array(z.string().max(64))
+  .max(64)
+  .transform((names) =>
+    names.filter((name): name is AgentTool =>
+      AgentToolSchema.safeParse(name).success,
+    ),
+  );
+
 export const RegisterRequestSchema: z.ZodType<RegisterRequest> = z.object({
   registrationToken: z.string().min(1),
   name: z.string().min(1).max(200),
@@ -428,6 +443,7 @@ export const RegisterRequestSchema: z.ZodType<RegisterRequest> = z.object({
   protocolVersion: z.number().int(),
   features: z.array(RunnerFeatureSchema),
   tools: z.array(ReportedToolInfoSchema),
+  installedTools: InstalledToolsSchema.optional(),
   slots: z.number().int().positive().max(64).optional(),
   toolSlots: ToolSlotsSchema.optional(),
   policy: RunnerPolicySchema.optional(),
@@ -486,6 +502,11 @@ export interface HeartbeatRequest {
   readonly product?: string;
   readonly features: readonly RunnerFeature[];
   readonly tools: readonly ToolInfo[];
+  /**
+   * The coding tools whose program is on this machine, found without starting them; only the tools people enabled are
+   * inspected fully into `tools`. Lets the web offer what to enable before any tool is. As in `RegisterRequest`.
+   */
+  readonly installedTools?: readonly AgentTool[];
   /** The runs the runner is holding. */
   readonly active: readonly ActiveRun[];
   /** The jobs the runner is holding (protocol 4); a runner that takes none leaves it out. */
@@ -515,6 +536,7 @@ export const HeartbeatRequestSchema: z.ZodType<HeartbeatRequest> = z.object({
   product: z.string().regex(DIST_PRODUCT_PATTERN).optional(),
   features: z.array(RunnerFeatureSchema),
   tools: z.array(ReportedToolInfoSchema),
+  installedTools: InstalledToolsSchema.optional(),
   active: z.array(ActiveRunSchema),
   jobs: z.array(ActiveJobSchema).optional(),
   load: z.object({

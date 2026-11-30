@@ -51,6 +51,9 @@ export interface RunnerRecord {
   readonly toolSlots: unknown;
   readonly load: unknown;
   readonly acceptJobs: boolean;
+  /** Absent before the migration adding it ran. */
+  readonly paused?: boolean;
+  readonly installedTools?: readonly unknown[] | null;
   readonly policy: unknown;
   readonly variables?: unknown;
   readonly workspaceUsage?: unknown;
@@ -358,6 +361,10 @@ export function toRunner(
             ? 'diskLow'
             : undefined,
     acceptJobs: Boolean(record.acceptJobs),
+    paused: Boolean(record.paused),
+    installedTools: Array.isArray(record.installedTools)
+      ? (storedToolChoice(record.installedTools) ?? null)
+      : null,
     policy: storedPolicy(record.policy),
     variables: storedVariableNames(record.variables),
     workspaceUsage: storedWorkspaceUsage(

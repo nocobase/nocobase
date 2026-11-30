@@ -49,6 +49,28 @@ async function bounded<T>(
   }
 }
 
+/**
+ * The coding tools whose program is on this machine, by the adapters' file checks alone: nothing is started and no
+ * sign-in is read. A tool whose adapter cannot check without starting it is left out.
+ */
+export async function installedTools(
+  adapters: ReadonlyMap<AgentTool, AgentAdapter>,
+): Promise<AgentTool[]> {
+  const found = await Promise.all(
+    [...adapters].map(async ([kind, adapter]) => {
+      try {
+        return adapter.fingerprint &&
+          (await adapter.fingerprint()) !== 'missing'
+          ? kind
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    }),
+  );
+  return found.filter((kind): kind is AgentTool => kind !== undefined);
+}
+
 export async function detectTools(
   adapters: ReadonlyMap<AgentTool, AgentAdapter>,
   signal: AbortSignal = new AbortController().signal,

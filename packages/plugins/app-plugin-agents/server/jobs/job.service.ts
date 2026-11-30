@@ -292,7 +292,8 @@ export function jobFits(runner: Runner, job: JobRecord): boolean {
   if (
     runner.status !== 'online' ||
     runnerLowOnDisk(runner) ||
-    !runner.acceptJobs
+    !runner.acceptJobs ||
+    runner.paused
   )
     return false;
   if (!covers(runner.features, requiresOf(job))) return false;
@@ -502,6 +503,7 @@ export function createJobService(deps: JobServiceDeps): JobService {
       runner.status !== 'online' ||
       runnerLowOnDisk(runner) ||
       !runner.acceptJobs ||
+      runner.paused ||
       free <= 0
     )
       return [];

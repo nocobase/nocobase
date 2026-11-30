@@ -119,7 +119,7 @@ import {
   type UpdateTarget,
 } from './update.ts';
 import { runnerCommandLine, runnerHost } from '../host.ts';
-import { ToolCapabilitiesCache } from './tool-capabilities.ts';
+import { installedTools, ToolCapabilitiesCache } from './tool-capabilities.ts';
 export { detectTools } from './tool-capabilities.ts';
 import { reportedModels } from './model-list.ts';
 
@@ -564,7 +564,11 @@ export class RunnerDaemon {
    */
   private async environmentOf(
     link: AppLink,
-  ): Promise<{ variables: string[]; tools: ToolInfo[] }> {
+  ): Promise<{
+    variables: string[];
+    tools: ToolInfo[];
+    installedTools: AgentTool[];
+  }> {
     const stored = await readConnection(link.key, this.options.paths).catch(
       () => undefined,
     );
@@ -622,7 +626,8 @@ export class RunnerDaemon {
     }
     const detection = link.detection;
     const capabilities = await detection.capabilities;
-    if (this.stopping.signal.aborted) return { variables: [], tools: [] };
+    if (this.stopping.signal.aborted)
+      return { variables: [], tools: [], installedTools: [] };
     if (link.detection !== detection) return this.environmentOf(link);
     capabilities.refresh();
     return {
@@ -630,6 +635,8 @@ export class RunnerDaemon {
       tools: capabilities.tools.map((tool) =>
         reportedModels(tool, modelListOverrides(settings.models)[tool.kind]),
       ),
+      // File checks on the adapters the daemon started with, for every tool: nothing starts and nothing is rebuilt.
+      installedTools: await installedTools(this.options.adapters),
     };
   }
 
@@ -858,7 +865,8 @@ export class RunnerDaemon {
           ? null
           : workspaceDisk(sampledDisk, minFreeDisk(settings));
       const policy = await this.policyOf(link);
-      const { variables, tools } = await this.environmentOf(link);
+      const { variables, tools, installedTools } =
+        await this.environmentOf(link);
       const response = await link.client.post(
         RUNNER_ROUTES.heartbeat,
         {
@@ -869,6 +877,7 @@ export class RunnerDaemon {
           ...(policy.policy.reported ? { policy: policy.policy.reported } : {}),
           variables,
           tools,
+          installedTools,
           active: runs.map((run) => ({
             runId: run.runId,
             pid: run.pid,

@@ -98,6 +98,9 @@ import { AGENTS, type CatalogAgentId } from '@nocobase/acp-bridge/catalog';
 // Deploy the application before upgrading runners; version 16 runners remain supported.
 // Version 18 adds pinned SSH repository credentials and the gitSsh feature.
 // Deploy the application first. Older runners remain eligible for runs that do not require gitSsh.
+// `installedTools` on registration and heartbeat was added within version 18 as an optional field: the coding tools
+// whose program is on the machine, before any is enabled. Older servers ignore it, an unknown tool name in it is
+// dropped, and a runner that does not send it is offered every tool to choose from, as before; so no version change.
 export const PROTOCOL_VERSION = 18;
 
 /** The oldest protocol a server speaking `PROTOCOL_VERSION` still serves. */

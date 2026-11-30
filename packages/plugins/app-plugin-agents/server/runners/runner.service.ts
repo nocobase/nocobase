@@ -534,6 +534,11 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
             toolSlots: asJson(toolSlots),
             load: null,
             acceptJobs: false,
+            paused: false,
+            installedTools:
+              request.installedTools === undefined
+                ? null
+                : storedToolChoice(request.installedTools),
             policy: asJson(storedPolicy(request.policy)),
             variables: asJson(storedVariableNames(request.variables)),
             lastSeenAt: nowText,
@@ -601,6 +606,11 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         const tools = request.tools
           .filter((tool) => (current.enabledTools ?? []).includes(tool.kind))
           .map((tool) => ReportedToolInfoSchema.parse(tool));
+        // Older runners do not report it: what they reported before is kept.
+        const installedTools =
+          request.installedTools === undefined
+            ? undefined
+            : storedToolChoice(request.installedTools);
         const marks = current.unavailableModels ?? [];
         const kept = keptMarks(marks, tools);
         const workspaceUsage = current.workspaceUsage;
@@ -620,6 +630,9 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
           JSON.stringify(runner.features) !==
             JSON.stringify(cleanList(request.features)) ||
           JSON.stringify(runner.tools) !== JSON.stringify(tools) ||
+          (installedTools !== undefined &&
+            JSON.stringify(current.installedTools ?? null) !==
+              JSON.stringify(installedTools)) ||
           JSON.stringify(runner.policy) !== JSON.stringify(policy) ||
           JSON.stringify(runner.variables ?? null) !==
             JSON.stringify(variables);
@@ -633,6 +646,7 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
             product: request.product ?? null,
             features: cleanList(request.features),
             tools,
+            ...(installedTools === undefined ? {} : { installedTools }),
             policy: asJson(policy),
             variables: asJson(variables),
             ...(kept.length !== marks.length
@@ -749,6 +763,7 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         }
         if (patch.acceptJobs !== undefined)
           values.acceptJobs = patch.acceptJobs;
+        if (patch.paused !== undefined) values.paused = patch.paused;
         const saved = await runnersRepo(conn).updateMany({
           filter:
             patch.quotaLimits === undefined

@@ -959,6 +959,7 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
         const used = held.jobs + held.runs;
         const hasRoom =
           !runner.draining &&
+          !runner.paused &&
           (runner.globalFree ?? 1) > 0 &&
           used < Math.min(runner.slots, runner.reportedSlots ?? runner.slots) &&
           (byTool[entry.tool] ?? 0) < toolLimit(runner, entry.tool) &&
@@ -1174,6 +1175,7 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       if (
         (reserved && runner.id !== reserved) ||
         runner.status !== 'online' ||
+        runner.paused ||
         !runner.lastSeenAt ||
         Date.parse(runner.lastSeenAt) + TIMINGS.offlineAfterMs <= now ||
         !isProtocolSupported(runner.protocolVersion) ||
@@ -2603,6 +2605,7 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       !preferred.lastSeenAt ||
       Date.parse(preferred.lastSeenAt) + TIMINGS.offlineAfterMs <= now ||
       preferred.draining ||
+      preferred.paused ||
       (preferred.globalFree ?? 1) <= 0 ||
       !fits(preferred, agent, run, now)
     )
@@ -2916,6 +2919,8 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
         scan.remainingPages <= 0 ||
         runner.status !== 'online' ||
         runner.draining ||
+        // Paused on the web: it finishes what it holds and takes nothing new.
+        runner.paused ||
         runnerLowOnDisk(runner)
       )
         return [];

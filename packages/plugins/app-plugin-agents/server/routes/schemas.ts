@@ -592,6 +592,11 @@ export const RunnerPatchInput: z.ZodType<RunnerPatch> = z
       .nullable()
       .describe('The agent tools this runner accepts.'),
     acceptJobs: z.boolean().describe('Whether the runner accepts new work.'),
+    paused: z
+      .boolean()
+      .describe(
+        'Pause it: it takes no new runs or jobs and finishes those it holds.',
+      ),
   })
   .partial();
 
@@ -2284,6 +2289,14 @@ const runnerObject = z.object({
       'Actual tool capacity and free slots from the latest heartbeat; updated runners report this application only.',
   }),
   acceptJobs: z.boolean(),
+  paused: z.boolean().optional().meta({
+    description:
+      'Paused on the web: it takes no new runs or jobs and finishes those it holds.',
+  }),
+  installedTools: z.array(AgentToolSchema).nullable().optional().meta({
+    description:
+      'The coding tools whose program it last found on its machine, enabled or not; null when it never reported them.',
+  }),
   policy: RunnerPolicySchema.nullable(),
   variables: z.array(z.string()).nullable().optional().meta({
     description:
