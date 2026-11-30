@@ -1,0 +1,507 @@
+name: V3 Multi-tenant Platform Release
+run-name: multi-tenant-platform-release${{ inputs.dry_run && ' (dry run)' || '' }}
+
+# Release the application, not a framework template. See .github/MULTI-TENANT-PLATFORM-RELEASE.md.
+# Like Studio, publish each platform by digest before assigning immutable version and moving channel tags.
+# Private source and build output must never enter public Actions artifacts or shared caches.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Resolve and build both platforms without publishing, tagging or bumping versions'
+        type: boolean
+        default: false
+      source_ref:
+        description: 'Full application commit SHA to validate; allowed only with dry_run'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multi-tenant-platform-release
+  cancel-in-progress: false
+
+env:
+  REGISTRY: pkg-v3.nocobase.com
+  IMAGE_REPOSITORY: nocobase/multi-tenant-platform-app
+  SOURCE_BRANCH: main
+  DOCKER_BUILD_RECORD_UPLOAD: 'false'
+  DOCKER_BUILD_SUMMARY: 'false'
+
+jobs:
+  prepare:
+    name: Prepare the platform release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
+      next_version: ${{ steps.version.outputs.next }}
+      channel: ${{ steps.version.outputs.channel }}
+      image_plan: ${{ steps.plan.outputs.image_plan }}
+    steps:
+      - name: Check out release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: |
+            scripts
+            .github/workflows
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check publication rules
+        run: node --test scripts/tests/multi-tenant-platform-release*.test.mjs scripts/tests/studio-release-images.test.mjs
+
+      - name: Validate inputs and publication credentials
+        env:
+          SOURCE_REF: ${{ inputs.source_ref }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
+        run: |
+          if [ -n "$SOURCE_REF" ]; then
+            if [ "$DRY_RUN" != true ] || ! [[ "$SOURCE_REF" =~ ^[a-f0-9]{40}$ ]]; then
+              echo '::error::source_ref requires dry_run and a full lowercase commit SHA.'
+              exit 1
+            fi
+          fi
+          if [ "$DRY_RUN" != true ] && [ -z "$DOCKER_PUBLISH_TOKEN" ]; then
+            echo '::error::Configure DOCKER_PUBLISH_TOKEN before publishing.'
+            exit 1
+          fi
+
+      - name: Create a read-only source token
+        id: source-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: multi-tenant-platform-app
+          permission-contents: read
+          skip-token-revoke: true
+
+      - name: Resolve the application once
+        id: source
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: |
+          commit=$(gh api "repos/${IMAGE_REPOSITORY}/commits/${SOURCE_REF:-$SOURCE_BRANCH}" --jq .sha)
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
+          gh api -H 'Accept: application/vnd.github.raw+json' \
+            "repos/${IMAGE_REPOSITORY}/contents/package.json?ref=${commit}" > "$RUNNER_TEMP/platform-package.json"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Read and validate the application version
+        id: version
+        run: node scripts/multi-tenant-platform-release.mjs version "$RUNNER_TEMP/platform-package.json"
+
+      - name: Require an unused source tag and bump branch
+        if: ${{ inputs.source_ref == '' }}
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          for ref in "tags/v${VERSION}" "heads/release/multi-tenant-platform-${NEXT}"; do
+            # A permission or network error is not evidence that the ref is free.
+            gh api "repos/${IMAGE_REPOSITORY}/git/matching-refs/${ref}" > "$RUNNER_TEMP/refs.json"
+            if jq -e --arg ref "refs/$ref" 'any(.[]; .ref == $ref)' "$RUNNER_TEMP/refs.json" > /dev/null; then
+              echo "::error::${ref} already exists. Resume the original run's failed jobs instead."
+              exit 1
+            fi
+          done
+
+      - name: Revoke the source token
+        if: ${{ always() && steps.source-token.outputs.token != '' }}
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+        run: gh api --method DELETE installation/token
+
+      - name: Plan image tags without writing to the registry
+        id: plan
+        env:
+          DOCKER_PUBLISH_TOKEN: ${{ inputs.source_ref == '' && secrets.DOCKER_PUBLISH_TOKEN || '' }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          VERSION: ${{ steps.version.outputs.version }}
+          COMMIT: ${{ steps.source.outputs.commit }}
+        run: node scripts/multi-tenant-platform-release.mjs prepare
+
+      - name: Summarize the resolved release
+        env:
+          COMMIT: ${{ steps.source.outputs.commit }}
+          IMAGE_PLAN: ${{ steps.plan.outputs.image_plan }}
+          NEXT: ${{ steps.version.outputs.next }}
+        run: |
+          {
+            echo '## Multi-tenant Platform release plan'
+            echo "Source: ${IMAGE_REPOSITORY}@${COMMIT} (${SOURCE_BRANCH})"
+            echo "Next application version: ${NEXT}"
+            echo 'Platforms: linux/amd64, linux/arm64'
+            echo '```json'
+            printf '%s\n' "$IMAGE_PLAN" | jq .
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  image:
+    name: Build platform for linux/${{ matrix.arch }}
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            target: linux-x64
+          - arch: arm64
+            target: linux-arm64
+    env:
+      NODE_OPTIONS: --max-old-space-size=6144
+    steps:
+      - name: Create a read-only source token
+        id: source-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: |
+            multi-tenant-platform-app
+            nocobase3-pro
+          permission-contents: read
+          skip-token-revoke: true
+
+      - name: Check out the pinned application
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/multi-tenant-platform-app
+          ref: ${{ needs.prepare.outputs.commit }}
+          token: ${{ steps.source-token.outputs.token }}
+          persist-credentials: false
+          show-progress: false
+
+      # Fixed repository URLs, not credentialed recursive submodule URLs from application source.
+      - name: Read the pinned Pro gitlink
+        id: pro
+        run: |
+          commit=$(git ls-tree HEAD -- vendor/nocobase3-pro | awk '$1 == "160000" && $2 == "commit" {print $3}')
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::Missing pinned Pro gitlink.'; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pinned Pro source
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/nocobase3-pro
+          ref: ${{ steps.pro.outputs.commit }}
+          path: vendor/nocobase3-pro
+          token: ${{ steps.source-token.outputs.token }}
+          persist-credentials: false
+          show-progress: false
+
+      - name: Revoke the source token before executing application code
+        if: ${{ always() && steps.source-token.outputs.token != '' }}
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+        run: gh api --method DELETE installation/token
+
+      - name: Read the pinned framework gitlink
+        id: framework
+        run: |
+          commit=$(git -C vendor/nocobase3-pro ls-tree HEAD -- vendor/nocobase3 | awk '$1 == "160000" && $2 == "commit" {print $3}')
+          [[ "$commit" =~ ^[a-f0-9]{40}$ ]] || { echo '::error::Missing pinned framework gitlink.'; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Check out the pinned public framework
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/nocobase
+          ref: ${{ steps.framework.outputs.commit }}
+          path: vendor/nocobase3-pro/vendor/nocobase3
+          persist-credentials: false
+          show-progress: false
+
+      - name: Verify and record source identity
+        env:
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          PRO_COMMIT: ${{ steps.pro.outputs.commit }}
+          FRAMEWORK_COMMIT: ${{ steps.framework.outputs.commit }}
+        run: |
+          test "$(jq -r .version package.json)" = "$VERSION"
+          test "$(git rev-parse HEAD)" = "$COMMIT"
+          printf 'Application: %s\nPro: %s\nFramework: %s\n' "$COMMIT" "$PRO_COMMIT" "$FRAMEWORK_COMMIT" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.15.0
+
+      - name: Set up the application's pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.json
+          run_install: false
+
+      # No private npm credential is needed: the root workspace links the two pinned source trees.
+      - name: Build the production application
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build --target "$TARGET" --node-version 24
+          test -f dist/server/standalone.js
+          test -d dist/node_modules
+          test ! -e dist/.env
+          mkdir -p "$RUNNER_TEMP/platform-image"
+          cp -a dist Dockerfile Dockerfile.dockerignore config.example.yml "$RUNNER_TEMP/platform-image/"
+
+      - name: Set up QEMU
+        if: ${{ matrix.arch == 'arm64' }}
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Sign in to the registry
+        if: ${{ !inputs.dry_run }}
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ci
+          password: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
+
+      - name: Build and push by digest only
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ runner.temp }}/platform-image
+          file: ${{ runner.temp }}/platform-image/Dockerfile
+          platforms: linux/${{ matrix.arch }}
+          build-args: |
+            DIST=prebuilt
+            NODE_VERSION=24.15.0
+          labels: |
+            org.opencontainers.image.source=https://github.com/nocobase/multi-tenant-platform-app
+            org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
+            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
+          outputs: ${{ inputs.dry_run && 'type=cacheonly' || format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_REPOSITORY) }}
+          provenance: false
+          sbom: false
+
+      - name: Export public digest metadata only
+        if: ${{ !inputs.dry_run }}
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+          ARCH: ${{ matrix.arch }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          mkdir -p "$RUNNER_TEMP/digests"
+          jq -n --arg architecture "$ARCH" --arg digest "$DIGEST" --arg commit "$COMMIT" --arg version "$VERSION" \
+            '{architecture:$architecture,digest:$digest,commit:$commit,version:$version}' > "$RUNNER_TEMP/digests/${ARCH}.json"
+
+      - name: Upload the digest
+        if: ${{ !inputs.dry_run }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: platform-digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*.json
+          if-no-files-found: error
+          retention-days: 30
+
+  manifest:
+    name: Publish the multi-platform manifest
+    needs: [prepare, image]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.publish.outputs.digest }}
+    steps:
+      - name: Check out release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Download the original platform digests
+        uses: actions/download-artifact@v4
+        with:
+          pattern: platform-digest-*
+          path: ${{ runner.temp }}/digests
+          merge-multiple: true
+
+      - name: Publish missing tags without overwriting newer releases
+        id: publish
+        env:
+          DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
+          IMAGE_PLAN: ${{ needs.prepare.outputs.image_plan }}
+          DIGESTS: ${{ runner.temp }}/digests
+        run: node scripts/multi-tenant-platform-release.mjs publish
+
+  release:
+    name: Tag the application and advance its version
+    needs: [prepare, manifest]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          sparse-checkout: scripts
+          path: tooling
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Create an application-only write token
+        id: release-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: multi-tenant-platform-app
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Check out the released application without submodules
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/multi-tenant-platform-app
+          ref: ${{ needs.prepare.outputs.commit }}
+          token: ${{ steps.release-token.outputs.token }}
+          path: application
+          persist-credentials: false
+          fetch-depth: 0
+          show-progress: false
+
+      - name: Tag the exact released commit
+        working-directory: application
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+        run: |
+          gh auth setup-git
+          git config user.name 'nocobase[bot]'
+          git config user.email '179432756+nocobase[bot]@users.noreply.github.com'
+          tag="v${VERSION}"
+          remote=$(git ls-remote origin "refs/tags/${tag}" "refs/tags/${tag}^{}" | awk '{print $1}' | tail -n 1)
+          if [ -n "$remote" ]; then
+            test "$remote" = "$COMMIT" || { echo '::error::Release tag points to another commit.'; exit 1; }
+          else
+            git tag "$tag" "$COMMIT"
+            git push origin "refs/tags/${tag}:refs/tags/${tag}"
+          fi
+
+      - name: Create the GitHub release
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          CHANNEL: ${{ needs.prepare.outputs.channel }}
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+        run: |
+          # A failed lookup is not treated as a successful existing release; creation errors remain visible.
+          if gh release view "v${VERSION}" -R "$IMAGE_REPOSITORY" > /dev/null 2>&1; then exit 0; fi
+          args=(--latest)
+          if [ "$CHANNEL" = beta ]; then args=(--prerelease --latest=false); fi
+          gh release create "v${VERSION}" -R "$IMAGE_REPOSITORY" --verify-tag --title "v${VERSION}" "${args[@]}" \
+            --notes "Image: \`${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\` (linux/amd64, linux/arm64). Digest: \`${DIGEST}\`. Source: \`${COMMIT}\`."
+
+      - name: Create or resume the version bump pull request
+        working-directory: application
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NEXT: ${{ needs.prepare.outputs.next_version }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          branch="release/multi-tenant-platform-${NEXT}"
+          subject="chore: bump multi-tenant platform version to ${NEXT} [skip ci]"
+          gh pr list -R "$IMAGE_REPOSITORY" --base "$SOURCE_BRANCH" --head "$branch" --state all \
+            --json url,state > "$RUNNER_TEMP/bump-prs.json"
+          if jq -e 'any(.[]; .state == "MERGED")' "$RUNNER_TEMP/bump-prs.json" > /dev/null; then
+            echo 'Version bump was already merged.' >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          remote=$(git ls-remote origin "refs/heads/${branch}")
+          if [ -z "$remote" ]; then
+            git switch -c "$branch" "$COMMIT"
+            node ../tooling/scripts/multi-tenant-platform-release.mjs bump package.json
+            git add package.json
+            git -c core.hooksPath=/dev/null commit -m "$subject"
+            git push origin "HEAD:refs/heads/${branch}"
+          else
+            # Resume only our exact version-only commit, never merge unrelated branch content.
+            git fetch origin "refs/heads/${branch}"
+            test "$(git rev-parse FETCH_HEAD^)" = "$COMMIT"
+            test "$(git diff --name-only "$COMMIT" FETCH_HEAD)" = package.json
+            git show "${COMMIT}:package.json" > "$RUNNER_TEMP/expected-package.json"
+            node ../tooling/scripts/multi-tenant-platform-release.mjs bump "$RUNNER_TEMP/expected-package.json"
+            git show FETCH_HEAD:package.json > "$RUNNER_TEMP/actual-package.json"
+            cmp "$RUNNER_TEMP/expected-package.json" "$RUNNER_TEMP/actual-package.json"
+          fi
+          pr=$(jq -r '[.[] | select(.state == "OPEN")][0].url // empty' "$RUNNER_TEMP/bump-prs.json")
+          if [ -z "$pr" ]; then
+            pr=$(gh pr create -R "$IMAGE_REPOSITORY" --base "$SOURCE_BRANCH" --head "$branch" \
+              --title "$subject" --body "Released v${VERSION} from ${COMMIT}. Advance only the application version to ${NEXT}. Run: ${RUN_URL}")
+          fi
+          echo "Version bump: ${pr}" >> "$GITHUB_STEP_SUMMARY"
+          cd "$RUNNER_TEMP"
+          if ! gh pr merge "$pr" -R "$IMAGE_REPOSITORY" --squash --delete-branch --subject "$subject"; then
+            state=$(gh pr view "$pr" -R "$IMAGE_REPOSITORY" --json state --jq .state)
+            if [ "$state" != MERGED ]; then
+              echo "::error::Merge the version bump before releasing again: ${pr}"
+              exit 1
+            fi
+          fi
+
+  notify:
+    name: Report the release result
+    needs: [prepare, image, manifest, release]
+    if: ${{ always() && !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Summarize and notify
+        env:
+          WEBHOOK: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+          RELEASE_RESULT: ${{ needs.release.result }}
+          MANIFEST_RESULT: ${{ needs.manifest.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          message="Multi-tenant Platform ${VERSION}: manifest=${MANIFEST_RESULT}, release=${RELEASE_RESULT}. ${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION} ${DIGEST}. ${RUN_URL}"
+          printf '%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$WEBHOOK" ]; then
+            jq -n --arg text "$message" '{msg_type:"text",content:{text:$text}}' > "$RUNNER_TEMP/notice.json"
+            curl --fail-with-body --silent --show-error --max-time 30 \
+              -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/notice.json" "$WEBHOOK"
+          fi
