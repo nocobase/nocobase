@@ -18,8 +18,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.resume",
-    "title": "在执行机上继续对话",
-    "expected": "发送追问后，同一对话中显示结合前一轮内容的回复。",
+    "title": "A user continues a conversation on their Runner",
+    "expected": "A follow-up receives a reply that uses the previous turn in the same conversation.",
     "requires": ["runner"]
   },
   {
