@@ -20,7 +20,10 @@ function timestampWrites(queries: readonly string[]) {
 
 describe('runner authentication cost', () => {
   let h: Harness;
-  afterEach(async () => h?.close());
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await h?.close();
+  });
 
   async function measure(work: () => Promise<unknown>) {
     const sql: string[] = [];
@@ -204,18 +207,26 @@ describe('runner authentication cost', () => {
   it('revalidates a woken claim without writing timestamps even after the window expires', async () => {
     h = await createHarness();
     const runner = await h.registerRunner();
-    const queries = await measure(async () => {
-      const waiting = h.request('POST', '/agents/runners/claim?wait=true', {
-        runnerKey: runner.key,
-        body: { free: 1 },
+    vi.spyOn(performance, 'now').mockReturnValue(0);
+    const wait = vi
+      .spyOn(h.services.signal, 'wait')
+      .mockImplementation(async () => {
+        h.clock.advance(30_000);
+        return 'notified';
       });
-      await vi.waitFor(() => expect(h.services.signal.waiting()).toBe(1));
-      h.clock.advance(30_000);
-      h.services.signal.notify();
-      const response = await waiting;
+    const queries = await measure(async () => {
+      const response = await h.request(
+        'POST',
+        '/agents/runners/claim?wait=true',
+        {
+          runnerKey: runner.key,
+          body: { free: 1 },
+        },
+      );
       expect(response.status).toBe(200);
       expect(response.body.data.runs).toEqual([]);
     });
+    expect(wait).toHaveBeenCalledOnce();
     expect(timestampWrites(queries)).toEqual({ runner: 1, credential: 1 });
     expect(
       queries.filter((sql) =>
@@ -235,18 +246,26 @@ describe('runner authentication cost', () => {
         inactive: async (_conn, ids) => new Set(disabled ? ids : []),
       });
       const runner = await h.registerRunner();
-      const waiting = h.request('POST', '/agents/runners/claim?wait=true', {
-        runnerKey: runner.key,
-        body: { free: 1 },
-      });
-      await vi.waitFor(() => expect(h.services.signal.waiting()).toBe(1));
-      if (reason === 'RUNNER_REVOKED') {
-        await h.services.runners.revoke(runner.runnerId);
-      } else {
-        disabled = true;
-      }
-      h.services.signal.notify();
-      const response = await waiting;
+      vi.spyOn(performance, 'now').mockReturnValue(0);
+      const wait = vi
+        .spyOn(h.services.signal, 'wait')
+        .mockImplementation(async () => {
+          if (reason === 'RUNNER_REVOKED') {
+            await h.services.runners.revoke(runner.runnerId);
+          } else {
+            disabled = true;
+          }
+          return 'notified';
+        });
+      const response = await h.request(
+        'POST',
+        '/agents/runners/claim?wait=true',
+        {
+          runnerKey: runner.key,
+          body: { free: 1 },
+        },
+      );
+      expect(wait).toHaveBeenCalledOnce();
       expect(response.status).toBe(401);
       expect(response.body.error.reason).toBe(reason);
     },
