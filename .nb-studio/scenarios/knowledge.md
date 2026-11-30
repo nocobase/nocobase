@@ -1,0 +1,128 @@
+---
+function: "Knowledge spaces and documents"
+---
+
+```json
+[
+  {
+    "key": "knowledge.browse",
+    "title": "A reader finds a document in an accessible space",
+    "expected": "The reader can open the selected document and see its title and content.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.search",
+    "title": "A reader searches knowledge by a distinctive phrase",
+    "expected": "The matching accessible document appears in the results.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.private-space",
+    "title": "A reader opens a restricted knowledge space",
+    "expected": "A reader granted access sees the permitted document and a reader outside the grant cannot find or open it.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.create-folder",
+    "title": "An editor creates a folder in a knowledge space",
+    "expected": "The named folder appears under the selected parent.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.create-document",
+    "title": "An editor creates a knowledge document",
+    "expected": "The space lists the document with the saved content.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.upload-document",
+    "title": "An editor creates a document from a file",
+    "expected": "The space lists the new document with the uploaded file available.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.edit",
+    "title": "An editor updates a document",
+    "expected": "The document opens with the revised title and content.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.move",
+    "title": "An editor moves a document",
+    "expected": "The document appears under the destination folder within its allowed space.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.replace-file",
+    "title": "An editor replaces the file associated with a document",
+    "expected": "Downloading the document returns the updated file.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.reparse",
+    "title": "An editor requests parsing for an uploaded document",
+    "expected": "The document shows updated extracted content when parsing completes.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.reindex",
+    "title": "An editor requests indexing for a document",
+    "expected": "The document's indexing status reflects the requested run.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.verify",
+    "title": "An authorized reviewer verifies a document",
+    "expected": "The document shows the recorded verification.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.archive",
+    "title": "An editor archives a document",
+    "expected": "The archived document disappears from active browsing results.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.restore",
+    "title": "An editor restores an archived document",
+    "expected": "The document is visible in active browsing again.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.permissions",
+    "title": "An administrator changes who can access a knowledge document",
+    "expected": "The specified readers can open the document according to its saved access settings.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.version",
+    "title": "A reader opens a previous version of a document",
+    "expected": "The selected version displays its original saved content.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.chunking",
+    "title": "An administrator changes how documents are split for indexing",
+    "expected": "Knowledge settings show the saved chunking options after refresh.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.indexing-settings",
+    "title": "An administrator changes global knowledge indexing settings",
+    "expected": "The indexing page displays the saved configuration after reload.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.rebuild-index",
+    "title": "An administrator requests a knowledge index rebuild",
+    "expected": "The indexing page reports the new rebuild's progress.",
+    "permission": true
+  },
+  {
+    "key": "knowledge.retry-index",
+    "title": "An administrator retries an unsuccessful indexing run",
+    "expected": "The failed document is scheduled for another indexing attempt.",
+    "permission": true
+  }
+]
+```

@@ -1,0 +1,173 @@
+---
+function: "Agent conversations"
+---
+
+```json
+[
+  {
+    "key": "agent-chat.create",
+    "title": "A user starts an agent conversation",
+    "expected": "A new conversation owned by the user appears in the conversation list.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.open",
+    "title": "A user opens an existing conversation",
+    "expected": "The conversation shows the retained transcript for the selected thread.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.rename",
+    "title": "A user renames a conversation",
+    "expected": "The conversation list shows the updated title after refresh.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.archive",
+    "title": "A user archives a conversation",
+    "expected": "The conversation leaves the active conversation list.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.restore",
+    "title": "A user restores an archived conversation",
+    "expected": "The conversation appears in the active list again.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.remove",
+    "title": "A user deletes a disposable conversation",
+    "expected": "The deleted conversation no longer appears in the user's list.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.share",
+    "title": "A user shares a conversation for reading",
+    "expected": "The named recipient can open the shared transcript but cannot send a message in it.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.unshare",
+    "title": "A user removes a conversation share",
+    "expected": "The removed recipient can no longer open that conversation through the share.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.send",
+    "title": "A user asks an agent a question",
+    "expected": "The conversation shows the submitted message and the agent's reply in the thread.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.queue",
+    "title": "A user queues a follow-up while an agent is working",
+    "expected": "The follow-up is listed as queued for the selected conversation.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.withdraw",
+    "title": "A user withdraws a queued conversation message",
+    "expected": "The withdrawn message is no longer eligible for delivery.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.resend",
+    "title": "A user resends an unsuccessful agent request",
+    "expected": "A new attempt appears for the intended message.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.approve",
+    "title": "A user responds to an agent approval request",
+    "expected": "The recorded decision controls whether the waiting action continues.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.finalize",
+    "title": "A user closes the current conversation work",
+    "expected": "The completed work is reflected as finished in the conversation.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.switch-agent",
+    "title": "A user chooses another agent for a conversation",
+    "expected": "The conversation displays the new agent as the selected participant.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.switch-runtime",
+    "title": "A user chooses another Runner for a conversation",
+    "expected": "The next run targets the selected eligible Runner.",
+    "permission": true,
+    "requires": [
+      "runner"
+    ]
+  },
+  {
+    "key": "agent-chat.seen",
+    "title": "A user reads an unread conversation",
+    "expected": "The unread state clears for that user.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.link",
+    "title": "A user adds a business record to a conversation",
+    "expected": "The conversation lists the linked record under its title.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.unlink",
+    "title": "A user removes a business link from a conversation",
+    "expected": "The selected link disappears without deleting the original record.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.config",
+    "title": "A user changes conversation options",
+    "expected": "The saved options are shown when the conversation is reopened.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.preferences",
+    "title": "A user changes their chat preferences",
+    "expected": "The user's chat settings show the chosen preferences on the next visit.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.settings",
+    "title": "An administrator changes application chat settings",
+    "expected": "The saved chat policy appears in Chat Settings.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.attach",
+    "title": "A user adds a document to a draft message",
+    "expected": "The draft shows the intended file name before sending.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.remove-attachment",
+    "title": "A user removes a file from a draft message",
+    "expected": "The file disappears from the draft's attachment list.",
+    "permission": true
+  }
+]
+```
