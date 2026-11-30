@@ -84,10 +84,12 @@ const conversationId = (index: number) =>
 const contextUsed = (index: number) => 10_000 + (index % 1000) * 100;
 
 /**
- * Seeds a tier into a fresh harness on PostgreSQL, deterministically: one agent and owner, conversations owned by
+ * Seeds a tier into a fresh harness on PostgreSQL: one agent and owner, conversations owned by
  * an ordinary user, completed runs finished at {@link SEED_FINISHED_AT}, large `toolResult` events, one
  * `turnCompleted` and one `context` status per run, one usage record per run, one brief per run, and the run context
- * columns the `202611300001_ag_run_context_snapshot` backfill would write. Refuses anything but an empty agents
+ * columns the `202611300001_ag_run_context_snapshot` backfill would write. Run, conversation and event IDs, counts,
+ * values and the timestamps conversation usage reads are the same on every call; the agent ID is random, and the
+ * skewed tier's extra events and every brief take the database's current time. Refuses anything but an empty agents
  * schema of the test database.
  */
 export async function seedRunData(
