@@ -78,6 +78,10 @@ export default function MyConversations(): ReactElement {
       setQuery(params, { replace: Boolean(next && options?.preserveComposer) });
     }
   };
+  const openLatest = useCallback(
+    (next: string) => setQuery({ conversation: next }, { replace: true }),
+    [setQuery],
+  );
   return (
     <ChatPanelScope
       value={{
@@ -103,6 +107,7 @@ export default function MyConversations(): ReactElement {
           onNew={() => select(null)}
           onBack={() => setQuery({})}
           onDeleted={() => setQuery({})}
+          onOpenLatest={openLatest}
           list={{
             heading: (
               <h1 className='truncate text-base font-semibold'>

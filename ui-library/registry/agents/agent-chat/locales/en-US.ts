@@ -61,6 +61,16 @@ export interface AgentChatLocale {
         readonly elapsed: string;
         readonly stop: string;
       };
+      /** The chat page's list column and conversation header. */
+      readonly page: {
+        readonly shared: string;
+        readonly sharedBy: string;
+        readonly someone: string;
+        readonly archived: string;
+        readonly startedAt: string;
+        readonly details: string;
+        readonly back: string;
+      };
       readonly list: {
         readonly search: string;
         readonly all: string;
@@ -535,6 +545,15 @@ const agentChatEnUS: AgentChatLocale = {
         running: 'Running',
         elapsed: '{{time}}',
         stop: 'Stop',
+      },
+      page: {
+        shared: 'Shared with me',
+        sharedBy: 'Shared by {{name}}',
+        someone: 'Someone',
+        archived: 'Archived',
+        startedAt: 'Started {{time}}',
+        details: 'Conversation details',
+        back: 'Back to the list',
       },
       list: {
         search: 'Search titles and messages',

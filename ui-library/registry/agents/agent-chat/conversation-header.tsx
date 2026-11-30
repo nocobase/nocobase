@@ -43,6 +43,8 @@ export interface ConversationHeaderProps {
    */
   readonly choiceSlot?: ((element: HTMLElement | null) => void) | undefined;
   readonly metadata?: ReactNode;
+  /** Beside the title, such as the conversation's status tag. */
+  readonly status?: ReactNode;
   readonly summary?: ReactNode;
   /** Low-frequency native commands such as archive and delete. */
   readonly menuItems?: ReactNode;
@@ -66,6 +68,7 @@ export function ConversationHeader({
   onOpenPage,
   choiceSlot,
   metadata,
+  status,
   summary,
   menuItems,
   actions,
@@ -102,7 +105,16 @@ export function ConversationHeader({
           </Button>
         )}
         {choiceSlot ? null : (
-          <ConversationHeading title={title} onRename={onRename} />
+          <>
+            <ConversationHeading
+              title={title}
+              onRename={onRename}
+              className={status ? 'flex-initial' : undefined}
+            />
+            {status ? (
+              <span className='flex flex-1 items-center'>{status}</span>
+            ) : null}
+          </>
         )}
         {onNew && (
           <Button

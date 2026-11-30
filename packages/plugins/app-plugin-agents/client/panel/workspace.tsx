@@ -15,7 +15,11 @@ import { SnapshotView } from './snapshot-view.js';
  * (`renderBody`, the transcript and composer), header metadata, details metadata, and `scope`, a wrapper around the
  * conversation that can provide context and render an opened record (`aside`) in the details' place.
  */
-import { useConversation, useConversationActions } from '../chat.js';
+import {
+  useConversation,
+  useConversationActions,
+  useConversationList,
+} from '../chat.js';
 import type { ConversationDetail } from '../../shared/conversations.js';
 import {
   ArchiveIcon,
@@ -28,6 +32,7 @@ import {
 } from 'lucide-react';
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -39,7 +44,9 @@ import { cn } from 'cn';
 import { Button } from '../components/ui/button.js';
 import { DropdownMenuItem } from '../components/ui/dropdown-menu.js';
 import { ConversationHeader } from './conversation-header.js';
-import { ConversationMetadata } from './conversation-metadata.js';
+import { ConversationMetaLine } from './conversation-metadata.js';
+import { conversationStatus } from './history-groups.js';
+import { StatusTag } from './status-dot.js';
 import { ConversationAssociationSummary } from './conversation-associations.js';
 import { ConversationDetails } from './conversation-details.js';
 import {
@@ -99,6 +106,11 @@ export interface ChatWorkspaceProps {
       }) => ReactNode)
     | undefined;
   readonly onDeleted?: (() => void) | undefined;
+  /**
+   * Beside the list, with no conversation open and no draft asked for (`view` is `list`), receives the newest
+   * conversation to open in place of an empty new one, such as by replacing the page's address. A panel leaves it out.
+   */
+  readonly onOpenLatest?: ((conversationId: string) => void) | undefined;
   readonly className?: string;
 }
 
@@ -138,6 +150,7 @@ export function ChatWorkspace({
   detailsTestId,
   scope,
   onDeleted,
+  onOpenLatest,
   className,
 }: ChatWorkspaceProps): ReactElement {
   const rootRef = useRef<HTMLDivElement>(null);
@@ -154,6 +167,27 @@ export function ChatWorkspace({
   }, []);
   const layout = workspaceLayout(width ?? WIDE_FROM);
   const narrow = layout === 'narrow';
+  // The same query as the list column's, so both read one cache entry.
+  const wantsLatest =
+    Boolean(onOpenLatest) &&
+    width !== null &&
+    !narrow &&
+    !conversationId &&
+    view === 'list';
+  const latest = useConversationList(
+    {
+      archived: false,
+      include: 'preview',
+      ...(list?.mode ? { mode: list.mode } : {}),
+    },
+    wantsLatest,
+  );
+  const latestId = wantsLatest
+    ? (latest.data?.pages[0]?.items[0]?.id ?? null)
+    : null;
+  useEffect(() => {
+    if (latestId) onOpenLatest?.(latestId);
+  }, [latestId, onOpenLatest]);
   const [choices, setChoices] = useState(() => readChoices(storageKey));
   const choice = choices[layout] ?? {};
   const choose = useCallback(
@@ -271,7 +305,7 @@ export function ChatWorkspace({
           <div
             className={cn(
               'flex min-h-0 min-w-0 flex-col',
-              narrow ? 'flex-1' : 'w-[264px] shrink-0',
+              narrow ? 'flex-1' : 'w-[300px] shrink-0',
             )}
             hidden={!showList}
           >
@@ -443,14 +477,17 @@ function WorkspaceConversation({
           onNew={detail ? onNew : undefined}
           onToggleDetails={detail ? onToggleDetails : undefined}
           details={details}
+          status={
+            detail ? <StatusTag status={conversationStatus(detail)} /> : null
+          }
           onExpand={onExpand}
           expanded={expanded}
           onClose={onClose}
           metadata={
             detail ? (
-              <ConversationMetadata conversation={detail}>
+              <ConversationMetaLine conversation={detail}>
                 {metadata?.(detail)}
-              </ConversationMetadata>
+              </ConversationMetaLine>
             ) : null
           }
           summary={

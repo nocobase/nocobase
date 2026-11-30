@@ -1,19 +1,26 @@
 /**
- * The viewer's conversations, newest message first, grouped by day, for the chat workspace: search, All / Needs me /
- * In progress with counts, unread dots, what waits for the viewer, and archive (hover or E) with Archived at the foot.
- * An application adds what only it knows through narrow slots: `row.extra` (a line under the title),
- * `row.facts` (what else makes a row need the viewer or count as in progress), `row.status` (a status in place of the
- * default one), `filters` with `filter` (more filters, such as a project), and `heading` (such as a switch between
+ * The viewer's conversations for the chat workspace's list column: the title with New, a search over titles and
+ * messages, the segments All / Waiting for you / Running with their counts, then the conversations by date, each with
+ * its agent, time, a line of "agent · newest message" and a status dot; below them the snapshots others shared with
+ * the viewer, and at the foot the archived ones. A row's actions (archive, restore, delete) show on hover and focus.
+ *
+ * An application adds what only it knows through narrow slots: `row.extra` (the line under the title in place of the
+ * preview), `row.facts` (what else makes a row wait for the viewer or count as running), `row.status` (a status in
+ * place of the dot), `filters` with `filter` (more filters, such as a project), and `heading` (such as a switch between
  * kinds of sessions).
  */
 import {
+  AgentAvatar,
   chatIsRunning,
+  useAgentText,
   useConversationActions,
   useConversationList,
+  useSharedConversations,
 } from '../chat.js';
 import type {
   ConversationMode,
   ConversationSummary,
+  ReceivedConversationShare,
 } from '../../shared/conversations.js';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
@@ -21,11 +28,13 @@ import {
   ArchiveRestoreIcon,
   ArrowLeftIcon,
   PanelLeftCloseIcon,
-  PlusIcon,
   SearchIcon,
+  Share2Icon,
+  SquarePenIcon,
   Trash2Icon,
 } from 'lucide-react';
 import {
+  useEffect,
   useMemo,
   useState,
   type KeyboardEvent,
@@ -36,57 +45,50 @@ import { cn } from 'cn';
 import { Button } from '../components/ui/button.js';
 import { Input } from '../components/ui/input.js';
 import { Skeleton } from '../components/ui/skeleton.js';
+import { Tabs, TabsList, TabsTrigger } from '../components/ui/tabs.js';
 import { LoadError } from './chat-ui.js';
 import { DeleteConversationDialog } from './delete-conversation.js';
 import { useChatTranslation } from './chat-i18n.js';
+import {
+  conversationStatus,
+  DATE_GROUPS,
+  dateGroup,
+} from './history-groups.js';
+import { StatusDot } from './status-dot.js';
 
 type Filter = 'all' | 'waiting' | 'active';
-type DayGroup = 'today' | 'yesterday' | 'week' | 'earlier';
-const DAY_GROUPS: readonly DayGroup[] = [
-  'today',
-  'yesterday',
-  'week',
-  'earlier',
-];
+const FILTERS: readonly Filter[] = ['all', 'waiting', 'active'];
+const FILTER_LABELS = {
+  all: 'chat.panel.list.all',
+  waiting: 'chat.panel.list.waiting',
+  active: 'chat.panel.list.running',
+} as const;
 
-function dayGroup(at: string, now: Date = new Date()): DayGroup {
-  const day = (date: Date): number =>
-    new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-  const days = Math.round((day(now) - day(new Date(at))) / 86_400_000);
-  return days <= 0
-    ? 'today'
-    : days === 1
-      ? 'yesterday'
-      : days < 7
-        ? 'week'
-        : 'earlier';
-}
-
-/** A time of day today and yesterday, a weekday this week, a date before. */
+/** A time of day today, "yesterday" and a weekday this week, a date before. */
 function shortTime(at: string, locale: string): string {
-  const group = dayGroup(at);
+  const group = dateGroup(at);
   const options: Intl.DateTimeFormatOptions =
-    group === 'today' || group === 'yesterday'
+    group === 'today'
       ? { hour: '2-digit', minute: '2-digit' }
-      : group === 'week'
-        ? { weekday: 'short', hour: '2-digit', minute: '2-digit' }
+      : group === 'yesterday' || group === 'week'
+        ? { weekday: 'short' }
         : { month: 'short', day: 'numeric' };
   return new Intl.DateTimeFormat(locale, options).format(new Date(at));
 }
 
 /** What an application adds to a row. */
 export interface ConversationRowSlots {
-  /** A line under the title, such as the work the conversation drives. */
+  /** A line under the title in place of the preview, such as the work the conversation drives. */
   readonly extra?:
     ((conversation: ConversationSummary) => ReactNode) | undefined;
-  /** What else makes the row need the viewer, or count as in progress. */
+  /** What else makes the row wait for the viewer, or count as running. */
   readonly facts?:
     | ((conversation: ConversationSummary) => {
         readonly needsMe?: boolean;
         readonly active?: boolean;
       })
     | undefined;
-  /** A status in place of the default one; undefined keeps the default. */
+  /** A status in place of the default dot; undefined keeps the default. */
   readonly status?:
     ((conversation: ConversationSummary) => ReactNode | undefined) | undefined;
 }
@@ -134,8 +136,21 @@ export function ConversationList({
   const { i18n } = useTranslation();
   const [archived, setArchived] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
-  const [search, setSearch] = useState('');
-  const query = useConversationList({ archived, ...(mode ? { mode } : {}) });
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQ(text.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const query = useConversationList({
+    archived,
+    include: 'preview',
+    ...(mode ? { mode } : {}),
+    ...(q ? { q } : {}),
+  });
+  // Shared snapshots are listed beside every kind of conversation, but not among the archived or a search's matches.
+  const showShared = !archived && !mode && !q && filter === 'all';
+  const shared = useSharedConversations(showShared);
   const actions = useConversationActions();
   const conversations = useMemo(
     () => query.data?.pages.flatMap((page) => page.items) ?? [],
@@ -159,21 +174,20 @@ export function ConversationList({
       ];
     }),
   );
-  const counts = { waiting: 0, active: 0 };
+  const counts = { all: 0, waiting: 0, active: 0 };
   for (const fact of facts.values()) {
     if (fact.needsMe) counts.waiting += 1;
     if (fact.active) counts.active += 1;
   }
-  const needle = search.trim().toLocaleLowerCase();
   const title = (conversation: ConversationSummary): string =>
     conversation.title?.trim() || t('chat.untitled');
   const shown = conversations.filter((conversation) => {
     const fact = facts.get(conversation.id)!;
     if (filter === 'waiting' && !fact.needsMe) return false;
     if (filter === 'active' && !fact.active) return false;
-    if (!archived && extraFilter && !extraFilter(conversation)) return false;
-    return !needle || title(conversation).toLocaleLowerCase().includes(needle);
+    return archived || !extraFilter || extraFilter(conversation);
   });
+  const sharedItems = showShared ? (shared.data ?? []) : [];
 
   return (
     <section
@@ -185,8 +199,8 @@ export function ConversationList({
       aria-busy={query.isFetching}
       data-testid='session-list'
     >
-      <div className='flex flex-col gap-2.5 px-3.5 pt-3.5 pb-2'>
-        <div className='flex items-center gap-2'>
+      <div className='flex flex-col gap-2.5 px-3 pt-3 pb-2'>
+        <div className='flex min-h-8 items-center gap-2'>
           {archived && (
             <Button
               variant='ghost'
@@ -203,29 +217,27 @@ export function ConversationList({
             <div className='min-w-0 flex-1'>{heading}</div>
           ) : (
             <h2 className='min-w-0 flex-1 truncate text-base font-semibold'>
-              {archived ? t('chat.list.archivedTitle') : t('chat.list.label')}
+              {archived ? t('chat.panel.page.archived') : t('chat.list.label')}
             </h2>
           )}
           <Button
-            variant='ghost'
-            size='icon-sm'
-            className='size-9 shrink-0 [&_svg]:size-4'
-            aria-label={t('chat.newConversation')}
-            title={t('chat.newConversation')}
+            size='sm'
+            className='shrink-0'
             onClick={() => {
               setArchived(false);
               onNew();
             }}
             data-testid='chat-new-conversation'
           >
-            <PlusIcon />
+            <SquarePenIcon data-icon='inline-start' />
+            {t('chat.newConversation')}
           </Button>
           {headerActions}
           {onFold && (
             <Button
               variant='ghost'
               size='icon-sm'
-              className='size-9 shrink-0 [&_svg]:size-4'
+              className='shrink-0'
               aria-label={t('chat.history.fold')}
               title={t('chat.history.fold')}
               onClick={onFold}
@@ -236,45 +248,42 @@ export function ConversationList({
           )}
         </div>
         <div className='relative'>
-          <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+          <SearchIcon
+            className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
+            aria-hidden='true'
+          />
           <Input
-            className='h-8 bg-card pl-8 text-base md:text-sm'
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder={t('chat.history.search')}
-            aria-label={t('chat.history.search')}
+            type='search'
+            className='pl-8'
+            value={text}
+            onChange={(event) => setText(event.target.value)}
+            placeholder={t('chat.panel.list.search')}
+            aria-label={t('chat.panel.list.search')}
           />
         </div>
         {!archived && (
-          <div
-            className='flex flex-wrap gap-1'
-            role='group'
-            aria-label={t('chat.list.filters')}
+          <Tabs
+            value={filter}
+            onValueChange={(next: Filter) => setFilter(next)}
           >
-            {(['all', 'waiting', 'active'] as const).map((value) => {
-              const label =
-                value === 'all'
-                  ? t('chat.list.all')
-                  : t(`chat.list.${value}`, { count: counts[value] });
-              return (
-                <button
+            <TabsList className='w-full' aria-label={t('chat.list.filters')}>
+              {FILTERS.map((value) => (
+                <TabsTrigger
                   key={value}
-                  type='button'
-                  aria-pressed={filter === value}
-                  title={label}
-                  onClick={() => setFilter(value)}
-                  className={cn(
-                    'h-7.5 max-w-full truncate rounded-full border px-2.5 text-xs whitespace-nowrap',
-                    filter === value
-                      ? 'border-transparent bg-accent font-medium text-accent-foreground'
-                      : 'text-muted-foreground hover:text-foreground',
-                  )}
+                  value={value}
+                  className='flex-1 gap-1'
+                  data-testid={`session-filter-${value}`}
                 >
-                  {label}
-                </button>
-              );
-            })}
-          </div>
+                  {t(FILTER_LABELS[value])}
+                  {value !== 'all' && counts[value] > 0 ? (
+                    <span className='text-xs text-muted-foreground tabular-nums'>
+                      {counts[value]}
+                    </span>
+                  ) : null}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
         )}
         {!archived ? filters : null}
       </div>
@@ -287,29 +296,37 @@ export function ConversationList({
             onRetry={() => void query.refetch()}
           />
         ) : query.isPending ? (
-          <div className='flex flex-col gap-2 p-2'>
+          <div
+            role='status'
+            aria-label={t('chat.loading')}
+            className='flex flex-col gap-2 p-2'
+          >
             {[0, 1, 2].map((index) => (
               <Skeleton key={index} className='h-12' />
             ))}
           </div>
-        ) : shown.length === 0 ? (
-          <p className='p-3 text-sm text-muted-foreground'>
-            {conversations.length === 0
+        ) : shown.length === 0 && sharedItems.length === 0 ? (
+          <p
+            className='p-3 text-sm text-muted-foreground'
+            data-testid='session-list-empty'
+          >
+            {conversations.length === 0 && !q
               ? archived
                 ? t('chat.history.noArchived')
-                : t('chat.history.empty')
-              : t('chat.history.noMatch')}
+                : t('chat.panel.list.empty')
+              : t('chat.panel.list.noMatch')}
           </p>
         ) : (
-          DAY_GROUPS.map((group) => {
+          DATE_GROUPS.map((group) => {
             const rows = shown.filter(
-              (conversation) => dayGroup(conversation.lastMessageAt) === group,
+              (conversation) => dateGroup(conversation.lastMessageAt) === group,
             );
             if (rows.length === 0) return null;
+            const heading = t(`chat.panel.list.${group}`);
             return (
-              <div key={group}>
-                <h3 className='px-2.5 pt-3 pb-1 text-xs font-normal text-muted-foreground'>
-                  {t(`chat.list.${group}`)}
+              <section key={group} aria-label={heading}>
+                <h3 className='px-2 pt-3 pb-1 text-xs font-normal text-muted-foreground'>
+                  {heading}
                 </h3>
                 {rows.map((conversation) => (
                   <ConversationRow
@@ -329,7 +346,7 @@ export function ConversationList({
                     }
                   />
                 ))}
-              </div>
+              </section>
             );
           })
         )}
@@ -338,36 +355,55 @@ export function ConversationList({
             variant='ghost'
             size='sm'
             className='w-full'
+            disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
           >
             {t('chat.history.more')}
           </Button>
         )}
+        {sharedItems.length ? (
+          <section
+            aria-label={t('chat.panel.page.shared')}
+            data-testid='session-list-shared'
+          >
+            <h3 className='px-2 pt-3 pb-1 text-xs font-normal text-muted-foreground'>
+              {t('chat.panel.page.shared')}
+            </h3>
+            {sharedItems.map((item) => (
+              <SharedRow
+                key={item.conversationId}
+                item={item}
+                active={item.conversationId === activeId}
+                locale={i18n.language}
+                onOpen={() => onOpen(item.conversationId)}
+              />
+            ))}
+          </section>
+        ) : null}
       </div>
 
-      <div className='flex items-center gap-1 border-t px-2 py-2'>
-        <button
-          type='button'
-          title={t('chat.list.archivedTitle')}
-          aria-pressed={archived}
-          onClick={() => setArchived(true)}
-          className='inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md px-2 text-xs whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground'
-        >
-          <ArchiveIcon className='size-4 shrink-0' />
-          <span className='truncate'>{t('chat.list.archivedTitle')}</span>
-        </button>
-        {!archived && (
-          <span className='ml-auto hidden shrink-0 items-center gap-1 text-xs whitespace-nowrap text-muted-foreground @min-[220px]/session-list:inline-flex'>
-            <kbd className='rounded-[3px] border bg-card px-1 font-sans text-[10.5px]'>
-              E
-            </kbd>
-            {t('chat.archive')}
-          </span>
-        )}
-      </div>
+      {!archived && (
+        <div className='border-t px-2 py-1.5'>
+          <button
+            type='button'
+            onClick={() => setArchived(true)}
+            className='inline-flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 text-sm whitespace-nowrap text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none'
+            data-testid='session-list-archived'
+          >
+            <ArchiveIcon className='size-4 shrink-0' aria-hidden='true' />
+            <span className='truncate'>{t('chat.panel.page.archived')}</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }
+
+const rowClass = (active: boolean): string =>
+  cn(
+    'group relative flex cursor-pointer items-start gap-2.5 rounded-lg px-2 py-2 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset',
+    active ? 'bg-accent' : 'hover:bg-muted',
+  );
 
 function ConversationRow({
   conversation,
@@ -389,17 +425,13 @@ function ConversationRow({
   readonly onArchive: () => void;
 }): ReactElement {
   const { t } = useChatTranslation();
+  const agentText = useAgentText();
+  const agent = agentText.name(conversation.agent) ?? t('chat.agentGone');
   const restoring = conversation.archivedAt !== null;
   const [deleting, setDeleting] = useState(false);
   const onKeyDown = (event: KeyboardEvent): void => {
     if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter') onOpen();
-    if (
-      (event.key === 'e' || event.key === 'E') &&
-      !event.metaKey &&
-      !event.ctrlKey
-    )
-      onArchive();
   };
   const extra = slots?.extra?.(conversation);
   const custom = slots?.status?.(conversation);
@@ -407,8 +439,9 @@ function ConversationRow({
     custom !== undefined ? (
       custom
     ) : (
-      <StatusChip facts={facts} conversation={conversation} />
+      <RowStatus facts={facts} conversation={conversation} />
     );
+  const preview = conversation.preview?.trim();
   return (
     <div
       role='link'
@@ -417,38 +450,33 @@ function ConversationRow({
       onClick={onOpen}
       onKeyDown={onKeyDown}
       data-conversation={conversation.id}
-      className={cn(
-        'group relative flex cursor-pointer flex-col gap-1.5 rounded-lg px-2.5 pt-2.5 pb-3 outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-inset',
-        active ? 'bg-accent' : 'hover:bg-muted',
-      )}
+      className={rowClass(active)}
     >
-      <div className='flex items-baseline gap-2'>
-        {!conversation.read && (
+      <AgentAvatar name={agent} size='sm' className='mt-0.5' />
+      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <div className='flex min-w-0 items-baseline gap-2'>
           <span
-            role='img'
-            aria-label={t('chat.history.unread')}
-            className='size-2 shrink-0 self-center rounded-full bg-primary'
-            data-testid='session-unread'
-          />
-        )}
-        <span
-          className='min-w-0 flex-1 truncate text-sm font-medium'
-          title={title}
-        >
-          {title}
-        </span>
-        <span className='shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible'>
-          {shortTime(conversation.lastMessageAt, locale)}
-        </span>
-      </div>
-      {extra != null || status != null ? (
-        <div className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
-          {extra}
-          <span className='ml-auto flex shrink-0 items-center gap-1.5'>
-            {status}
+            className={cn(
+              'min-w-0 flex-1 truncate text-sm',
+              conversation.read ? 'font-medium' : 'font-semibold',
+            )}
+            title={title}
+          >
+            {title}
+          </span>
+          <span className='shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums group-focus-within:invisible group-hover:invisible'>
+            {shortTime(conversation.lastMessageAt, locale)}
           </span>
         </div>
-      ) : null}
+        <div className='flex min-w-0 items-center gap-2 text-xs text-muted-foreground'>
+          <span className='min-w-0 flex-1 truncate'>
+            {extra != null ? extra : preview ? `${agent} · ${preview}` : agent}
+          </span>
+          {status != null ? (
+            <span className='flex shrink-0 items-center'>{status}</span>
+          ) : null}
+        </div>
+      </div>
       {deleting ? (
         <span onClick={(event) => event.stopPropagation()}>
           <DeleteConversationDialog
@@ -458,7 +486,7 @@ function ConversationRow({
           />
         </span>
       ) : null}
-      <div className='absolute top-2 right-2 hidden items-center gap-1 group-focus-within:flex group-hover:flex'>
+      <div className='absolute top-1.5 right-2 hidden items-center gap-1 group-focus-within:flex group-hover:flex'>
         {restoring ? (
           <button
             type='button'
@@ -481,24 +509,22 @@ function ConversationRow({
             onArchive();
           }}
           aria-label={restoring ? t('chat.list.restore') : t('chat.archive')}
-          className='group/archive inline-flex h-6 min-w-6 items-center justify-center gap-1 rounded-[5px] border bg-card px-1 text-xs text-muted-foreground hover:text-foreground'
+          title={restoring ? t('chat.list.restore') : t('chat.archive')}
+          className='inline-flex size-6 items-center justify-center rounded-[5px] border bg-card text-muted-foreground hover:text-foreground'
         >
           {restoring ? (
             <ArchiveRestoreIcon className='size-3.5' />
           ) : (
             <ArchiveIcon className='size-3.5' />
           )}
-          <span className='hidden pr-0.5 group-hover/archive:inline group-focus-visible/archive:inline'>
-            {restoring ? t('chat.list.restore') : t('chat.archive')}
-          </span>
         </button>
       </div>
     </div>
   );
 }
 
-/** The row's one status: what waits for the viewer says what it is. */
-function StatusChip({
+/** The row's one status as a dot: offline, waiting, running or failed, else an unread dot. */
+function RowStatus({
   facts,
   conversation,
 }: {
@@ -506,33 +532,75 @@ function StatusChip({
   readonly conversation: ConversationSummary;
 }): ReactElement | null {
   const { t } = useChatTranslation();
-  const chip = 'inline-flex items-center gap-1.5 text-xs whitespace-nowrap';
   if (facts.offline)
     return (
-      <span className={cn(chip, 'text-muted-foreground')}>
-        <span className='size-2 rounded-full border-[1.5px] border-current' />
-        {t('chat.list.offline')}
-      </span>
+      <span
+        role='img'
+        aria-label={t('chat.list.offline')}
+        title={t('chat.list.offline')}
+        className='size-2 rounded-full border-[1.5px] border-muted-foreground'
+      />
     );
-  if (facts.needsMe)
+  const status = conversationStatus(conversation);
+  if (status) return <StatusDot status={status} />;
+  if (!conversation.read)
     return (
       <span
-        className={cn(chip, 'font-medium text-amber-800 dark:text-amber-300')}
-      >
-        <span className='size-2 rounded-full bg-amber-400' />
-        {conversation.needsYou
-          ? t(`chat.list.${conversation.needsYou.reason}`)
-          : !conversation.read
-            ? t('chat.list.reply')
-            : t('chat.list.needsMe')}
-      </span>
-    );
-  if (facts.active)
-    return (
-      <span className={cn(chip, 'font-medium text-primary')}>
-        <span className='size-2 animate-pulse rounded-full bg-primary' />
-        {t('chat.list.working')}
-      </span>
+        role='img'
+        aria-label={t('chat.history.unread')}
+        className='size-2 rounded-full bg-primary'
+        data-testid='session-unread'
+      />
     );
   return null;
+}
+
+function SharedRow({
+  item,
+  active,
+  locale,
+  onOpen,
+}: {
+  readonly item: ReceivedConversationShare;
+  readonly active: boolean;
+  readonly locale: string;
+  readonly onOpen: () => void;
+}): ReactElement {
+  const { t } = useChatTranslation();
+  const title = item.title?.trim() || t('chat.untitled');
+  return (
+    <div
+      role='link'
+      tabIndex={0}
+      aria-current={active ? 'page' : undefined}
+      onClick={onOpen}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') onOpen();
+      }}
+      data-shared-conversation={item.conversationId}
+      className={rowClass(active)}
+    >
+      <span className='mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground'>
+        <Share2Icon className='size-3.5' aria-hidden='true' />
+      </span>
+      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+        <div className='flex min-w-0 items-baseline gap-2'>
+          <span
+            className='min-w-0 flex-1 truncate text-sm font-medium'
+            title={title}
+          >
+            {title}
+          </span>
+          <span className='shrink-0 text-xs whitespace-nowrap text-muted-foreground tabular-nums'>
+            {shortTime(item.updatedAt, locale)}
+          </span>
+        </div>
+        <span className='truncate text-xs text-muted-foreground'>
+          {t('chat.panel.page.sharedBy', {
+            name: item.sharedBy ?? t('chat.panel.page.someone'),
+          })}
+        </span>
+      </div>
+    </div>
+  );
 }

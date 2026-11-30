@@ -1825,7 +1825,15 @@ export const useConversationList: typeof Chat.useConversationList = (
             appUIMessageText(entry).toLowerCase().includes(q),
           )),
     )
-    .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt));
+    .sort((a, b) => b.lastMessageAt.localeCompare(a.lastMessageAt))
+    .map((item) => {
+      if (filter.include !== 'preview') return item;
+      const text = (messages[item.id] ?? [])
+        .map((entry) => appUIMessageText(entry).replace(/\s+/g, ' ').trim())
+        .filter(Boolean)
+        .at(-1);
+      return { ...item, preview: text ? text.slice(0, 120) : null };
+    });
   return {
     ...(query({
       pages: [{ items, nextCursor: null }],
@@ -1836,6 +1844,23 @@ export const useConversationList: typeof Chat.useConversationList = (
     fetchNextPage: () => Promise.resolve(),
   } as never;
 };
+
+export const useSharedConversations: typeof Chat.useSharedConversations = (
+  enabled = true,
+) =>
+  query(
+    enabled
+      ? [
+          {
+            conversationId: 'shared-weekly-review',
+            title: zh ? '本周销售复盘' : 'Weekly sales review',
+            sharedBy: zh ? '销售主管' : 'Sales lead',
+            snapshotAt: ago(60 * 26),
+            updatedAt: ago(60 * 26),
+          },
+        ]
+      : [],
+  ) as never;
 
 export const useConversationMessages: typeof Chat.useConversationMessages = (
   conversationId,

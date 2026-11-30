@@ -61,6 +61,15 @@ const agentChatZhCN: AgentChatLocale = {
         elapsed: '{{time}}',
         stop: '停止',
       },
+      page: {
+        shared: '分享给我',
+        sharedBy: '{{name}} 分享',
+        someone: '他人',
+        archived: '已归档',
+        startedAt: '开始于 {{time}}',
+        details: '会话详情',
+        back: '返回列表',
+      },
       list: {
         search: '搜索标题和内容',
         all: '全部',
