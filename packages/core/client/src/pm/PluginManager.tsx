@@ -34,7 +34,6 @@ import { css } from '@emotion/css';
 import { useAPIClient, useRequest } from '../api-client';
 import { useToken } from '../style';
 import { PluginCard } from './PluginCard';
-import { PluginAddModal } from './PluginForm/modal/PluginAddModal';
 import { useStyles } from './style';
 import { IPluginData } from './types';
 
@@ -167,10 +166,29 @@ function BulkEnableButton({ plugins = [] }) {
   );
 }
 
+const pluginCategories = [
+  'Data model tools',
+  'Data sources',
+  'Collections',
+  'Collection fields',
+  'Blocks',
+  'Actions',
+  'Workflow',
+  'Users & permissions',
+  'AI',
+  'Authentication',
+  'Notification',
+  'System management',
+  'Security',
+  'Architecture',
+  'Logging and monitoring',
+  'Others',
+];
+
 const LocalPlugins = () => {
   const { t } = useTranslation();
   const { theme } = useStyles();
-  const { data, loading, refresh } = useRequest<TData>({
+  const { data, loading } = useRequest<TData>({
     url: 'pm:list',
   });
   const filterList = useMemo(() => {
@@ -201,7 +219,6 @@ const LocalPlugins = () => {
   }, [data?.data]);
 
   const [filterIndex, setFilterIndex] = useState(0);
-  const [isShowAddForm, setShowAddForm] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [keyword, setKeyword] = useState(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -209,29 +226,10 @@ const LocalPlugins = () => {
   const screens = Grid.useBreakpoint();
   const isWide = !!screens.md;
 
-  const keyWordlists = [
-    'Data model tools',
-    'Data sources',
-    'Collections',
-    'Collection fields',
-    'Blocks',
-    'Actions',
-    'Workflow',
-    'Users & permissions',
-    'AI',
-    'Authentication',
-    'Notification',
-    'System management',
-    'Security',
-    'Architecture',
-    'Logging and monitoring',
-    'Others',
-  ];
-
   const keyWordsfilterList = useMemo(() => {
-    const list = keyWordlists.map((i) => {
+    const list = pluginCategories.map((i) => {
       if (i === 'Others') {
-        const result = data?.data.filter((v) => !hasIntersection(v.keywords, keyWordlists));
+        const result = data?.data.filter((v) => !hasIntersection(v.keywords, pluginCategories));
         return {
           key: i,
           list: result,
@@ -244,7 +242,7 @@ const LocalPlugins = () => {
       };
     });
     return list;
-  }, [keyWordlists]);
+  }, [data?.data]);
 
   const pluginList = useMemo(() => {
     let list = filterList[filterIndex]?.list || [];
@@ -268,7 +266,7 @@ const LocalPlugins = () => {
       );
     }
     return list.sort((a, b) => a.displayName.localeCompare(b.displayName));
-  }, [filterIndex, filterList, debouncedSearchValue, keyword]);
+  }, [filterIndex, filterList, debouncedSearchValue, keyword, keyWordsfilterList]);
 
   const handleSearch = (value: string) => {
     setSearchValue(value);
@@ -298,13 +296,6 @@ const LocalPlugins = () => {
 
   return (
     <>
-      <PluginAddModal
-        isShow={isShowAddForm}
-        onClose={(isRefresh) => {
-          setShowAddForm(false);
-          // if (isRefresh) refresh();
-        }}
-      />
       <div style={{ width: '100%' }}>
         <div
           style={{ marginBottom: theme.marginLG }}
@@ -359,12 +350,7 @@ const LocalPlugins = () => {
               style={{ flex: '1 1 auto', maxWidth: 320, minWidth: 160 }}
             />
             <div style={{ flexShrink: 0 }}>
-              <Space>
-                <BulkEnableButton plugins={data?.data || []} />
-                <Button onClick={() => setShowAddForm(true)} type="primary">
-                  {t('Add & Update')}
-                </Button>
-              </Space>
+              <BulkEnableButton plugins={data?.data || []} />
             </div>
           </div>
         </div>
