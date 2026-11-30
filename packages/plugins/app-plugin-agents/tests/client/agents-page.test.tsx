@@ -1,7 +1,9 @@
 /**
- * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
- * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several
- * models added through the available models drawer's two-step select-then-confirm flow (`available-models-drawer.tsx`).
+ * The Agent page: one list of online agents and agents on machines, by tab and search, with the team default; an
+ * agent's own page (`agent-page.tsx`) edits an online agent's model, instructions and permissions or an agent on
+ * machines' description, readable only for who does not manage agents; a new online agent (`new-agent.tsx`); one or
+ * several models added as agents on machines through the available models drawer's two-step select-then-confirm flow
+ * (`available-models-drawer.tsx`), reached from "Add agent".
  */
 import {
   act,
@@ -14,9 +16,7 @@ import {
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { QueryClient } from '@tanstack/react-query';
 
-import { agentsKeys } from '../../client/api/keys.js';
 
 import type {
   AgentView,
@@ -32,7 +32,7 @@ import {
   toasts,
 } from './fake-client.js';
 import { agent } from './fixtures.js';
-import { renderPage } from './render.js';
+import { renderPage, renderRoute } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
@@ -42,11 +42,63 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
 
 const { default: AgentsPage } =
   await import('../../client/pages/agents/index.js');
+const { default: AgentPage } =
+  await import('../../client/pages/agents/agent-page.js');
+const { default: NewAgentPage } =
+  await import('../../client/pages/agents/new-agent.js');
 const { useNotify } = await import('../../client/hooks/use-notify.js');
 
 let agents: AgentView[] = [];
 let availableGroups: AvailableModelGroup[] = [];
 let availableRows: Record<string, AvailableModel[]> = {};
+
+const MANAGE = ['agents.agents/read', 'agents.agents/manage'];
+
+/** Opens the available models drawer the way a manager adds an agent on machines. */
+async function openDrawer(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByTestId('agents-add'));
+  fireEvent.click(await screen.findByTestId('agents-add-runner'));
+  fireEvent.click(screen.getByTestId('agents-add-continue'));
+  return screen.findByTestId('available-models-drawer');
+}
+
+/** An agent's own page, as the route under the list opens it. */
+function renderAgent(id: string) {
+  return renderRoute(
+    <AgentPage />,
+    '/agents/:agentId',
+    `/agents/${encodeURIComponent(id)}`,
+  );
+}
+
+const writer = online('writer', {
+  name: 'Copywriter',
+  description: 'Drafts announcements',
+  instructions: 'Write plainly.',
+});
+
+function online(id: string, overrides: Partial<AgentView> = {}): AgentView {
+  return agent(id, {
+    source: 'online',
+    tool: null,
+    model: null,
+    modelEntries: [],
+    efforts: [],
+    runners: { team: 0, personal: 0, mine: 0, names: [] },
+    online: {
+      modelService: 'deepseek',
+      model: 'deepseek-v4',
+      allowModelSwitch: false,
+      thinking: null,
+      appData: 'read',
+      webSearch: true,
+      attachments: true,
+      skills: [],
+      openers: [],
+    },
+    ...overrides,
+  } as Partial<AgentView>);
+}
 
 async function chooseTemplate(container: HTMLElement, template: string) {
   const user = userEvent.setup();
@@ -126,282 +178,429 @@ describe('the Agent page', () => {
         },
       ],
     };
-    resetApi({
-      agents: () => agents,
-      'agents/availableModels': (request) => {
-        const tool = request.query.tool as string | undefined;
-        const status = request.query.status;
-        const q = String(request.query.q ?? '').toLowerCase();
-        const matchingRows = (tool: string): AvailableModel[] =>
-          (availableRows[tool] ?? []).filter(
-            (row) =>
-              (!status || row.availability === status) &&
-              (!q ||
-                tool.includes(q) ||
-                row.model.toLowerCase().includes(q) ||
-                row.displayModel?.toLowerCase().includes(q)),
-          );
-        if (!tool) {
-          const data = availableGroups
-            .map((group) => ({
-              ...group,
-              modelCount: matchingRows(group.tool).length,
-            }))
-            .filter(
-              (group) =>
-                group.modelCount > 0 ||
-                ((!status || group.status === status) &&
-                  (!q || group.tool.includes(q))),
+    resetApi(
+      {
+        agents: () => agents,
+        'agents/services': () => [
+          {
+            name: 'deepseek',
+            title: 'DeepSeek',
+            enabled: true,
+            models: [{ value: 'deepseek-v4', kind: 'chat' }],
+          },
+        ],
+        'agents/defaultModels': () => ({ chat: null, effectiveChat: null }),
+        'agents/chatSettings': () => ({ defaultAgentId: null }),
+        'agents/roles': () => [],
+        'agents/availableModels': (request) => {
+          const tool = request.query.tool as string | undefined;
+          const status = request.query.status;
+          const q = String(request.query.q ?? '').toLowerCase();
+          const matchingRows = (tool: string): AvailableModel[] =>
+            (availableRows[tool] ?? []).filter(
+              (row) =>
+                (!status || row.availability === status) &&
+                (!q ||
+                  tool.includes(q) ||
+                  row.model.toLowerCase().includes(q) ||
+                  row.displayModel?.toLowerCase().includes(q)),
             );
-          return { data, meta: { total: data.length, page: 1, pageSize: 18 } };
-        }
-        const rows = matchingRows(tool);
-        const page = Number(request.query.page ?? 1);
-        const pageSize = Number(request.query.pageSize ?? 50);
-        return {
-          data: rows.slice((page - 1) * pageSize, page * pageSize),
-          meta: { total: rows.length, page, pageSize },
-        };
+          if (!tool) {
+            const data = availableGroups
+              .map((group) => ({
+                ...group,
+                modelCount: matchingRows(group.tool).length,
+              }))
+              .filter(
+                (group) =>
+                  group.modelCount > 0 ||
+                  ((!status || group.status === status) &&
+                    (!q || group.tool.includes(q))),
+              );
+            return {
+              data,
+              meta: { total: data.length, page: 1, pageSize: 18 },
+            };
+          }
+          const rows = matchingRows(tool);
+          const page = Number(request.query.page ?? 1);
+          const pageSize = Number(request.query.pageSize ?? 50);
+          return {
+            data: rows.slice((page - 1) * pageSize, page * pageSize),
+            meta: { total: rows.length, page, pageSize },
+          };
+        },
+        'PATCH agents/sonnet': (request) => ({
+          ...agents[0],
+          ...(request.json as object),
+        }),
+        'POST agents/runnerAgents': (request) => {
+          const body = request.json as {
+            tool: string;
+            model: string;
+            description: string;
+          };
+          return {
+            id: `${body.tool}-${body.model}`,
+            name: `Created · ${body.model}`,
+            status: 'enabled',
+            description: body.description,
+          };
+        },
       },
-      'PATCH agents/sonnet': (request) => ({
-        ...agents[0],
-        ...(request.json as object),
-      }),
-      'POST agents/runnerAgents': (request) => {
-        const body = request.json as {
-          tool: string;
-          model: string;
-          description: string;
-        };
-        return {
-          id: `${body.tool}-${body.model}`,
-          name: `Created · ${body.model}`,
-          status: 'enabled',
-          description: body.description,
-        };
-      },
-    });
+      MANAGE,
+    );
   });
 
-  it('lists the enabled agents, and the disabled ones under Disabled', async () => {
+  it('lists online agents and agents on machines in one table, by tab and search', async () => {
+    agents = [writer, ...agents];
     renderPage(<AgentsPage />);
-    const rows = await screen.findAllByTestId(/^agent-(sonnet|kimi|old)$/u);
-    expect(rows.map((row) => row.dataset.state)).toEqual([
-      'enabled',
-      'unreported',
+    const rows = await screen.findAllByTestId(
+      /^agent-(writer|sonnet|kimi|old)$/u,
+    );
+    // Online agents first, then the agents on machines, each by name; disabled ones stay in the list.
+    expect(rows.map((row) => row.dataset.testid)).toEqual([
+      'agent-writer',
+      'agent-sonnet',
+      'agent-old',
+      'agent-kimi',
     ]);
-    expect(screen.queryByTestId('agent-old')).not.toBeInTheDocument();
-    // Who may chat with each: everyone until limited to roles.
     expect(
-      within(screen.getByTestId('agent-sonnet')).getByTestId(
-        'agent-chat-roles-cell',
-      ),
-    ).toHaveTextContent('agents.chatRoles.everyone');
-    fireEvent.click(screen.getByTestId('agents-filter-disabled'));
+      within(screen.getByTestId('agent-writer')).getByTestId('agent-model'),
+    ).toHaveTextContent('DeepSeek / deepseek-v4');
+    expect(
+      within(screen.getByTestId('agent-kimi')).getByTestId('agent-model'),
+    ).toHaveTextContent('OpenCode / moonshotai/kimi-k2');
+    // Who may chat with each: everyone until limited to roles.
+    expect(screen.getByTestId('agent-sonnet')).toHaveTextContent(
+      'agentPage.everyone',
+    );
+    // An enabled agent that cannot chat now is named above the list.
+    expect(screen.getByTestId('agents-unavailable')).toHaveTextContent(
+      'OpenCode · Kimi K2',
+    );
+    fireEvent.click(screen.getByTestId('agents-tab-online'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-sonnet')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('agent-writer')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agents-tab-disabled'));
     await waitFor(() =>
       expect(screen.getByTestId('agent-old')).toBeInTheDocument(),
     );
-    expect(screen.queryByTestId('agent-sonnet')).not.toBeInTheDocument();
-    expect(screen.getByTestId('agent-old')).toHaveAttribute(
-      'data-state',
-      'disabled',
-    );
-  });
-
-  it('edits an enabled agent', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    fireEvent.change(within(dialog).getByTestId('agent-good-at'), {
-      target: { value: 'Updated description' },
+    expect(screen.queryByTestId('agent-writer')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agents-tab-all'));
+    fireEvent.change(screen.getByPlaceholderText('agentPage.search'), {
+      target: { value: 'kimi' },
     });
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
     await waitFor(() =>
-      expect(
-        callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
-      ).toEqual([
-        expect.objectContaining({ description: 'Updated description' }),
-      ]),
+      expect(screen.queryByTestId('agent-writer')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('agent-kimi')).toBeInTheDocument();
+    expect(callsTo('GET', 'agents')[0]?.query).toMatchObject({
+      include: 'online',
+    });
+  });
+
+  it('turns an agent off from the list against its revision', async () => {
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-sonnet');
+    fireEvent.click(within(row).getByRole('switch'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toEqual({
+        enabled: false,
+        expectedRevision: 1,
+      }),
     );
   });
 
-  it('shows every agent’s whole model id below its name and in its dialog, a Claude catalog model included', async () => {
+  it('removes an online agent from the list after confirming, but never the team default', async () => {
+    agents = [writer, ...agents];
+    api.routes['DELETE agents/writer'] = () => undefined;
+    const user = userEvent.setup();
     renderPage(<AgentsPage />);
-    const row = await screen.findByTestId('agent-kimi');
-    expect(within(row).getByTestId('agent-model').textContent).toBe(
-      'moonshotai/kimi-k2',
+    const row = await screen.findByTestId('agent-writer');
+    await user.click(
+      within(row).getByRole('button', {
+        name: 'agentPage.menu.actions(name=Copywriter)',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'agentPage.menu.remove' }),
+    );
+    fireEvent.click(await screen.findByTestId('agent-remove-confirm'));
+    await waitFor(() =>
+      expect(callsTo('DELETE', 'agents/writer')).toHaveLength(1),
+    );
+    // An agent on machines is never deleted here: its menu has no removal.
+    await user.click(
+      within(screen.getByTestId('agent-sonnet')).getByRole('button', {
+        name: 'agentPage.menu.actions(name=Claude · Sonnet 5)',
+      }),
     );
     expect(
-      within(await screen.findByTestId('agent-sonnet')).getByTestId(
-        'agent-model',
-      ).textContent,
-    ).toBe('claude-sonnet-5');
-    fireEvent.click(screen.getByTestId('agent-edit-kimi'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
-      'moonshotai/kimi-k2',
+      screen.queryByRole('menuitem', { name: 'agentPage.menu.remove' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps the team default from being removed', async () => {
+    agents = [writer, ...agents];
+    api.routes['agents/chatSettings'] = () => ({ defaultAgentId: 'writer' });
+    const user = userEvent.setup();
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-writer');
+    await waitFor(() =>
+      expect(row).toHaveTextContent('agentPage.tags.default'),
+    );
+    await user.click(
+      within(row).getByRole('button', {
+        name: 'agentPage.menu.actions(name=Copywriter)',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'agentPage.menu.remove' }),
+    );
+    expect(await screen.findByTestId('agent-remove-confirm')).toBeDisabled();
+  });
+
+  it('offers no change to who does not manage agents', async () => {
+    resetApi(api.routes, ['agents.agents/read']);
+    agents = agents.map((each) => ({ ...each, canEdit: false }));
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-sonnet');
+    expect(screen.queryByTestId('agents-add')).not.toBeInTheDocument();
+    expect(within(row).getByRole('switch')).toHaveAttribute('data-disabled');
+  });
+
+  it('adds an online agent on its own page, starting from the default chat model', async () => {
+    api.routes['POST agents'] = (request) => ({
+      ...writer,
+      id: 'online-9',
+      ...(request.json as object),
+    });
+    renderRoute(<NewAgentPage />, '/agents/new', '/agents/new');
+    fireEvent.change(await screen.findByTestId('agent-form-name'), {
+      target: { value: 'Copywriter' },
+    });
+    fireEvent.click(screen.getByTestId('agent-create'));
+    // A purpose is needed before it is created.
+    expect(callsTo('POST', 'agents')).toHaveLength(0);
+    fireEvent.change(screen.getByTestId('agent-form-purpose'), {
+      target: { value: 'Drafts announcements' },
+    });
+    fireEvent.change(screen.getByTestId('agent-form-instructions'), {
+      target: { value: '  Write plainly.  ' },
+    });
+    fireEvent.click(screen.getByTestId('agent-create'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents')[0]?.json).toMatchObject({
+        name: 'Copywriter',
+        description: 'Drafts announcements',
+        instructions: 'Write plainly.',
+        chatRoles: null,
+        online: { modelService: null, model: null },
+      }),
+    );
+    expect(await screen.findByTestId('location')).toHaveTextContent(
+      '/agents/online-9',
     );
   });
 
-  it('shows the whole id of a model the catalog does not know, whatever the agent is called', async () => {
-    agents = agents.map((item) =>
-      item.id === 'kimi' ? { ...item, name: 'OpenCode · Kimi K2' } : item,
-    );
+  it('chooses how a new agent runs: online on its own page, on machines through the available models', async () => {
     renderPage(<AgentsPage />);
-    const row = await screen.findByTestId('agent-kimi');
-    expect(row).toHaveTextContent('OpenCode · Kimi K2');
-    expect(within(row).getByTestId('agent-model').textContent).toBe(
-      'moonshotai/kimi-k2',
+    fireEvent.click(await screen.findByTestId('agents-add'));
+    const dialog = await screen.findByTestId('agents-add-dialog');
+    expect(
+      within(within(dialog).getByTestId('agents-add-online')).getByRole(
+        'radio',
+      ),
+    ).toBeChecked();
+    fireEvent.click(within(dialog).getByTestId('agents-add-runner'));
+    fireEvent.click(within(dialog).getByTestId('agents-add-continue'));
+    expect(
+      await screen.findByTestId('available-models-drawer'),
+    ).toBeInTheDocument();
+  });
+
+  it('edits an online agent’s instructions, model and data access against its revision', async () => {
+    agents = [writer, ...agents];
+    api.routes['agents/writer'] = () => writer;
+    api.routes['PATCH agents/writer'] = (request) => ({
+      ...writer,
+      revision: 2,
+      ...(request.json as object),
+    });
+    renderAgent('writer');
+    const instructions = await screen.findByTestId('agent-form-instructions');
+    expect(instructions).toHaveValue('Write plainly.');
+    expect(screen.getByTestId('agent-save')).toBeDisabled();
+    fireEvent.change(instructions, { target: { value: 'Write briefly.' } });
+    fireEvent.click(screen.getByTestId('agent-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/writer')[0]?.json).toEqual({
+        expectedRevision: 1,
+        instructions: 'Write briefly.',
+        chatRoles: null,
+        online: expect.objectContaining({
+          modelService: 'deepseek',
+          model: 'deepseek-v4',
+          appData: 'read',
+        }),
+      }),
     );
   });
 
-  it('shows a Claude agent’s whole model id when editing it', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
+  it('tries an online agent’s unsaved instructions without saving them', async () => {
+    api.routes['agents/writer'] = () => writer;
+    api.routes['POST agents/preview'] = () => ({
+      text: 'A short answer.',
+      model: 'deepseek-v4',
+    });
+    renderAgent('writer');
+    fireEvent.change(await screen.findByTestId('agent-form-instructions'), {
+      target: { value: 'Answer in one line.' },
+    });
+    const preview = screen.getByTestId('agent-preview');
+    fireEvent.change(within(preview).getByTestId('agent-preview-input'), {
+      target: { value: 'Hello' },
+    });
+    fireEvent.keyDown(within(preview).getByTestId('agent-preview-input'), {
+      key: 'Enter',
+    });
+    expect(await within(preview).findByText('A short answer.')).toBeVisible();
+    expect(callsTo('POST', 'agents/preview')[0]?.json).toEqual({
+      instructions: 'Answer in one line.',
+      modelService: 'deepseek',
+      model: 'deepseek-v4',
+      prompt: 'Hello',
+    });
+    expect(callsTo('PATCH', 'agents/writer')).toHaveLength(0);
+  });
+
+  it('restores the built-in assistant’s settings from its page', async () => {
+    const builtin = online('online', { name: 'Assistant' });
+    api.routes['agents/online'] = () => builtin;
+    api.routes['POST agents/online/reset'] = () => ({
+      ...builtin,
+      revision: 2,
+    });
+    const user = userEvent.setup();
+    renderAgent('online');
+    await user.click(
+      await screen.findByRole('button', { name: 'agentPage.detail.more' }),
+    );
+    // The built-in assistant is restored, never deleted.
+    expect(
+      screen.queryByRole('menuitem', { name: 'agentPage.menu.remove' }),
+    ).not.toBeInTheDocument();
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'agentPage.detail.reset' }),
+    );
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/online/reset')[0]?.json).toEqual({
+        expectedRevision: 1,
+      }),
+    );
+  });
+
+  it('edits an agent on machines’ description on its page against its revision', async () => {
+    api.routes['agents/sonnet'] = () => agents[0];
+    renderAgent('sonnet');
+    const input = await screen.findByTestId('agent-good-at');
+    expect(input).toHaveValue('Small changes');
+    expect(screen.getByTestId('agent-dialog-model')).toHaveTextContent(
       'claude-sonnet-5',
     );
+    fireEvent.change(input, { target: { value: 'Updated description' } });
+    fireEvent.click(screen.getByTestId('agent-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        description: 'Updated description',
+        expectedRevision: 1,
+      }),
+    );
   });
 
-  it('shows each agent by its saved name with its whole model id below', async () => {
-    const qwen = (id: string, name: string, model: string) => ({
-      ...agents[1]!,
-      id,
-      name,
-      model,
-      modelEntries: [{ tool: 'opencode' as const, model, effort: null }],
-    });
-    agents = [
-      ...agents,
-      qwen('lan', 'OpenCode · Qwen3.8 Flash', 'example-provider/qwen3.8-flash'),
-      qwen(
-        'console',
-        'OpenCode · Qwen3.8 Flash (opencode)',
-        'opencode/qwen3.8-flash',
-      ),
+  it('restores the exact pre-replacement text and keeps only one undo step while editing', async () => {
+    const original = '  Original description\n原文  ';
+    agents[0] = { ...agents[0]!, description: original };
+    api.routes['agents/sonnet'] = () => agents[0];
+    renderAgent('sonnet');
+    const input = await screen.findByTestId('agent-good-at');
+    const form = input.closest('section')!.parentElement!;
+    expect(input).toHaveValue(original);
+    await chooseTemplate(form, 'large');
+    expect(input).toHaveValue('modelSuggestions.large');
+    fireEvent.change(input, { target: { value: 'Edited after selection' } });
+    fireEvent.click(
+      within(form).getByRole('button', { name: 'goodAtTemplates.undo' }),
+    );
+    expect(input).toHaveValue(original);
+    await chooseTemplate(form, 'routine');
+    await chooseTemplate(form, 'large');
+    fireEvent.click(
+      within(form).getByRole('button', { name: 'goodAtTemplates.undo' }),
+    );
+    expect(input).toHaveValue('modelSuggestions.routine');
+    expect(
+      within(form).queryByRole('button', { name: 'goodAtTemplates.undo' }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agent-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
+        description: 'modelSuggestions.routine',
+      }),
+    );
+  });
+
+  it('shows a reader an agent’s settings, business actions, default skills and runs without a way to change them', async () => {
+    resetApi(api.routes, ['agents.agents/read']);
+    const reader = {
+      ...agents[0]!,
+      canEdit: false,
+      actions: ['crm.deals/comment'],
+    };
+    api.routes['agents/sonnet'] = () => reader;
+    api.routes['agents/actions'] = () => [
+      {
+        key: 'crm.deals/comment',
+        group: 'crm.deals',
+        title: { key: 'Comment on deals', ns: 'crm' },
+      },
+      { key: 'crm.deals/delete', group: 'crm.deals' },
     ];
-    renderPage(<AgentsPage />);
-    const lan = await screen.findByTestId('agent-lan');
-    expect(lan).toHaveTextContent('OpenCode · Qwen3.8 Flash');
-    expect(lan).not.toHaveTextContent('Flash (');
-    expect(within(lan).getByTestId('agent-model').textContent).toBe(
-      'example-provider/qwen3.8-flash',
-    );
-    expect(screen.getByTestId('agent-console')).toHaveTextContent(
-      'OpenCode · Qwen3.8 Flash (opencode)',
-    );
-  });
-
-  it('reopens the saved description and revision before the list refresh completes', async () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+    api.routes['agents/skillAttachments/global/default'] = () => ({
+      skillIds: ['s1'],
     });
-    const page = renderPage(<AgentsPage />, client);
-    try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-      const saved = {
-        ...agents[0]!,
-        description: 'Saved immediately',
-        revision: 2,
-      };
-      api.routes['PATCH agents/sonnet'] = () => saved;
-      let finishRefresh!: (value: AgentView[]) => void;
-      api.routes.agents = () =>
-        new Promise<AgentView[]>((resolve) => {
-          finishRefresh = resolve;
-        });
-      fireEvent.change(screen.getByTestId('agent-good-at'), {
-        target: { value: saved.description },
-      });
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
-      await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
-      );
-      expect(client.isFetching({ queryKey: agentsKeys.agents })).toBe(1);
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(
-        saved.description,
-      );
-      expect(
-        client.getQueryData<AgentView[]>(agentsKeys.agents)?.[0],
-      ).toMatchObject({
-        description: saved.description,
-        revision: 2,
-        runners: agents[0]!.runners,
-      });
-      fireEvent.change(screen.getByTestId('agent-good-at'), {
-        target: { value: 'Unsaved next draft' },
-      });
-      await act(async () => {
-        finishRefresh([saved, ...agents.slice(1)]);
-      });
-      expect(screen.getByTestId('agent-good-at')).toHaveValue(
-        'Unsaved next draft',
-      );
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
-      await waitFor(() =>
-        expect(callsTo('PATCH', 'agents/sonnet')[1]?.json).toMatchObject({
-          description: 'Unsaved next draft',
-          expectedRevision: 2,
-        }),
-      );
-    } finally {
-      page.unmount();
-      client.clear();
-    }
-  });
-
-  it('cancels a stale list read before caching the save without resetting an open draft', async () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
+    api.routes['agents/skills'] = () => [
+      { id: 's1', name: 'reviewing', description: 'Review changes.' },
+      { id: 's2', name: 'unused', description: 'Not a default.' },
+    ];
+    api.routes['agents/runs'] = () => [];
+    api.routes['agents/sonnet/conversationSummary'] = () => ({
+      conversations30d: 0,
+      members30d: 0,
+      recent: [],
     });
-    const page = renderPage(<AgentsPage />, client);
-    try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-      const draft = 'Draft kept across background changes';
-      fireEvent.change(screen.getByTestId('agent-good-at'), {
-        target: { value: draft },
-      });
-      await act(async () => {
-        client.setQueryData(agentsKeys.agents, [
-          { ...agents[0]!, description: 'Background update' },
-        ]);
-      });
-      expect(screen.getByTestId('agent-good-at')).toHaveValue(draft);
-      const stale = agents;
-      let finishStale!: (value: AgentView[]) => void;
-      api.routes.agents = () =>
-        new Promise<AgentView[]>((resolve) => {
-          finishStale = resolve;
-        });
-      void client.invalidateQueries({ queryKey: agentsKeys.agents });
-      await waitFor(() => expect(callsTo('GET', 'agents')).toHaveLength(2));
-      const resolveStale = finishStale;
-      const saved = { ...agents[0]!, description: draft, revision: 2 };
-      api.routes['PATCH agents/sonnet'] = () => saved;
-      fireEvent.click(screen.getByTestId('agent-dialog-save'));
-      await waitFor(() =>
-        expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
-      );
-      await act(async () => {
-        resolveStale(stale);
-      });
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
-      expect(await screen.findByTestId('agent-good-at')).toHaveValue(draft);
-      await act(async () => {
-        finishStale([saved]);
-      });
-    } finally {
-      page.unmount();
-      client.clear();
-    }
+    renderAgent('sonnet');
+    expect(await screen.findByTestId('agent-good-at')).toBeDisabled();
+    expect(screen.queryByTestId('agent-save')).toBeNull();
+    const actions = await screen.findByTestId('agent-actions');
+    expect(within(actions).getByText('Comment on deals')).toBeInTheDocument();
+    expect(within(actions).queryByText('crm.deals/delete')).toBeNull();
+    const skills = await screen.findByTestId('agent-skills');
+    expect(within(skills).getByText('reviewing')).toBeInTheDocument();
+    expect(within(skills).queryByText('unused')).toBeNull();
+    fireEvent.click(screen.getByTestId('agent-tab-usage'));
+    expect(await screen.findByText('runs.empty')).toBeInTheDocument();
+    expect(callsTo('GET', 'agents/runs')[0]?.query).toMatchObject({
+      agentId: 'sonnet',
+    });
   });
 
   it('adds one model from the available models drawer through the confirm step, starting from the suggestion', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     // The claude group has one model, at or under the default-expand threshold, so it opens without a click.
     fireEvent.click(
       await within(drawer).findByTestId(
@@ -437,8 +636,7 @@ describe('the Agent page', () => {
       },
     ];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       await within(drawer).findByTestId(
         'available-model-create-claude-claude-haiku-5-5',
@@ -470,84 +668,6 @@ describe('the Agent page', () => {
     );
   });
 
-  it('restores the exact pre-replacement text and keeps only one undo step while editing', async () => {
-    const original = '  Original description\n原文  ';
-    agents[0] = { ...agents[0]!, description: original };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const input = within(dialog).getByTestId('agent-good-at');
-    expect(input).toHaveValue(original);
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.change(input, { target: { value: 'Edited after selection' } });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue(original);
-    expect(callsTo('PATCH', 'agents/sonnet')).toHaveLength(0);
-    await chooseTemplate(dialog, 'routine');
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue('modelSuggestions.routine');
-    expect(
-      within(dialog).queryByRole('button', { name: 'goodAtTemplates.undo' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
-    await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
-        description: 'modelSuggestions.routine',
-      }),
-    );
-  });
-
-  it('keeps an existing empty description empty and lets a template fill it immediately', async () => {
-    agents[0] = { ...agents[0]!, description: null };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-    await chooseTemplate(dialog, 'explanation');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.explanation',
-    );
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-  });
-
-  it('fills and undoes a template using the keyboard without opening another dialog', async () => {
-    const user = userEvent.setup();
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const trigger = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.fill',
-    });
-    trigger.focus();
-    await user.keyboard('{ArrowDown}');
-    await screen.findByRole('menuitem', { name: 'goodAtTemplates.design' });
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.design',
-    );
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    const undo = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.undo',
-    });
-    undo.focus();
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'Small changes',
-    );
-    expect(trigger).toHaveFocus();
-  });
-
   it('shows a group’s setup guidance even when it already has a model with an agent', async () => {
     availableGroups = [
       {
@@ -572,8 +692,7 @@ describe('the Agent page', () => {
       },
     ];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-needsSetup'),
     );
@@ -598,7 +717,7 @@ describe('the Agent page', () => {
       displayModel: 'claude-opus-5-5',
     };
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
+    await openDrawer();
     const row = await screen.findByTestId(
       'available-model-claude-claude-opus-5-5',
     );
@@ -617,8 +736,12 @@ describe('the Agent page', () => {
     };
     renderPage(<AgentsPage />);
     const row = await screen.findByTestId('agent-sonnet');
-    expect(within(row).getByText('agents.state.enabled')).toBeInTheDocument();
-    expect(within(row).getByText('agents.unavailableNow')).toBeVisible();
+    // Enabled, and queued until a runtime that has it comes online.
+    expect(within(row).getByRole('switch')).toHaveAttribute('data-checked');
+    expect(row).toHaveTextContent('agentPage.status.queued');
+    expect(screen.getByTestId('agents-unavailable')).toHaveTextContent(
+      'agentPage.reasons.noRunner',
+    );
   });
 
   it('filters mixed model states and counts through single, multiple, all and within-group searches', async () => {
@@ -639,8 +762,7 @@ describe('the Agent page', () => {
     ];
     availableGroups[0] = { ...availableGroups[0]!, modelCount: 12 };
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     const group = () =>
       within(drawer).getByTestId('available-models-group-claude');
     const count = async (n: number): Promise<void> => {
@@ -730,8 +852,7 @@ describe('the Agent page', () => {
     ];
     availableRows = {};
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-available'),
     );
@@ -757,8 +878,7 @@ describe('the Agent page', () => {
     ];
     availableGroups[0] = { ...availableGroups[0]!, modelCount: 52 };
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       within(drawer).getByTestId('available-models-filter-failed'),
     );
@@ -816,8 +936,7 @@ describe('the Agent page', () => {
       },
     ];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
     );
@@ -868,8 +987,7 @@ describe('the Agent page', () => {
 
   it('keeps a failed row’s typed text and real error on screen instead of closing when every add fails', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       await within(drawer).findByTestId(
         'available-model-create-claude-claude-opus-5-5',
@@ -898,8 +1016,7 @@ describe('the Agent page', () => {
 
   it('owns delayed submissions across both steps, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       await within(drawer).findByTestId(
         'available-model-create-claude-claude-opus-5-5',
@@ -969,7 +1086,7 @@ describe('the Agent page', () => {
       'Added from retry',
     );
     expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2);
-    fireEvent.click(screen.getByTestId('agents-available-open'));
+    await openDrawer();
     expect(
       await screen.findByTestId('available-models-add-selected'),
     ).toBeDisabled();
@@ -977,8 +1094,7 @@ describe('the Agent page', () => {
 
   it('discards cancelled selections and drafts when closing and entering the flow again', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     fireEvent.click(
       await within(drawer).findByTestId(
         'available-model-create-claude-claude-opus-5-5',
@@ -1001,7 +1117,7 @@ describe('the Agent page', () => {
         screen.queryByTestId('available-models-drawer'),
       ).not.toBeInTheDocument(),
     );
-    fireEvent.click(screen.getByTestId('agents-available-open'));
+    await openDrawer();
     const reopened = await screen.findByTestId('available-models-drawer');
     expect(
       within(reopened).getByTestId('available-models-add-selected'),
@@ -1043,8 +1159,7 @@ describe('the Agent page', () => {
       },
     ];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
     );
@@ -1144,8 +1259,7 @@ describe('the Agent page', () => {
       },
     ];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
+    const drawer = await openDrawer();
     const opus = await within(drawer).findByTestId(
       'available-model-claude-claude-opus-5-5',
     );
@@ -1185,58 +1299,5 @@ describe('the Agent page', () => {
         'available-model-good-at-claude-claude-fable-5-1',
       ),
     ).toHaveValue('Draft text');
-  });
-
-  it('offers no change to who does not manage agents', async () => {
-    agents = agents.map((each) => ({ ...each, canEdit: false }));
-    renderPage(<AgentsPage />);
-    await screen.findByTestId('agent-sonnet');
-    expect(screen.queryByTestId('agent-edit-sonnet')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('agent-edit-kimi')).not.toBeInTheDocument();
-  });
-
-  it('shows a reader an agent’s settings, business actions, default skills and runs without a way to change them', async () => {
-    agents = agents.map((each) => ({
-      ...each,
-      canEdit: false,
-      actions: ['crm.deals/comment'],
-    }));
-    api.routes['agents/actions'] = () => [
-      {
-        key: 'crm.deals/comment',
-        group: 'crm.deals',
-        title: { key: 'Comment on deals', ns: 'crm' },
-      },
-      { key: 'crm.deals/delete', group: 'crm.deals' },
-    ];
-    api.routes['agents/skillAttachments/global/default'] = () => ({
-      skillIds: ['s1'],
-    });
-    api.routes['agents/skills'] = () => [
-      { id: 's1', name: 'reviewing', description: 'Review changes.' },
-      { id: 's2', name: 'unused', description: 'Not a default.' },
-    ];
-    api.routes['agents/runs'] = () => [];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-view-sonnet'));
-    const sheet = await screen.findByTestId('agent-dialog');
-    expect(
-      await within(sheet).findByTestId('agent-summary'),
-    ).toBeInTheDocument();
-    expect(within(sheet).queryByTestId('agent-dialog-save')).toBeNull();
-    const user = userEvent.setup();
-    await user.click(within(sheet).getByTestId('agent-tab-actions'));
-    const actions = await within(sheet).findByTestId('agent-actions');
-    expect(within(actions).getByText('Comment on deals')).toBeInTheDocument();
-    expect(within(actions).queryByText('crm.deals/delete')).toBeNull();
-    await user.click(within(sheet).getByTestId('agent-tab-skills'));
-    const skills = await within(sheet).findByTestId('agent-skills');
-    expect(within(skills).getByText('reviewing')).toBeInTheDocument();
-    expect(within(skills).queryByText('unused')).toBeNull();
-    await user.click(within(sheet).getByTestId('agent-tab-runs'));
-    expect(await within(sheet).findByText('runs.empty')).toBeInTheDocument();
-    expect(callsTo('GET', 'agents/runs')[0]?.query).toMatchObject({
-      agentId: 'sonnet',
-    });
   });
 });

@@ -200,12 +200,7 @@ export function hostOf(
  * check, or never checked.
  */
 export type ServiceStatus =
-  | 'off'
-  | 'noKey'
-  | 'noModels'
-  | 'failed'
-  | 'on'
-  | 'unchecked';
+  'off' | 'noKey' | 'noModels' | 'failed' | 'on' | 'unchecked';
 
 export function serviceStatus(
   service: ModelServiceView,

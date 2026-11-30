@@ -6,6 +6,7 @@ import { SnapshotView } from './snapshot-view.js';
  * composer's toolbar chooses its agent (`NewChatChoice`) from either mode, starting
  * with the one last used.
  */
+import { isOnlineAgentId } from '../../shared/online-agents.js';
 import {
   CapturingPageDraftContext,
   RestoredPageDraftContext,
@@ -222,8 +223,9 @@ function ConversationBody({
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
   const agents = useChatAgents(panel.open);
+  // Every online agent's conversation runs in the application, the built-in assistant's and the others'.
   const nativeConversation =
-    conversation?.agent.id === 'online' && Boolean(conversation.execution);
+    isOnlineAgentId(conversation?.agent.id) && Boolean(conversation?.execution);
   const catalog = useChatModels(
     panel.open && (!conversation || nativeConversation),
   );
@@ -232,7 +234,7 @@ function ConversationBody({
     select: selectModel,
     changing: changingModel,
   } = useConversationModel(
-    nativeConversation ? conversation.id : null,
+    nativeConversation && conversation ? conversation.id : null,
     panel.open,
   );
   const restored = useContext(RestoredPageDraftContext);

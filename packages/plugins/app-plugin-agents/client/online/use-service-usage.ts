@@ -1,7 +1,8 @@
 /**
  * Who uses each model service, and what it cost over the last 30 days, for the Models page.
  *
- * The built-in assistant answers with the default chat model, so it uses that model's service. The cost adds up the
+ * An online agent uses its own model's service, or the default chat model's when it follows the default; without the
+ * agents grant, only the built-in assistant is known, on the default chat model's service. The cost adds up the
  * usage report by model for the models only this service offers; a model id two services share cannot be told apart in
  * the report, so a service offering one shows no cost. Without the usage grant, no cost is read.
  */
@@ -13,6 +14,7 @@ import type { ModelServiceView } from '../../shared/models.js';
 import type { Costs } from '../../shared/reports.js';
 import { agentsKeys } from '../api/keys.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
+import { useText } from '../hooks/use-vocabulary.js';
 
 export interface ServiceUser {
   readonly id: string;
@@ -57,13 +59,32 @@ export function useServiceUsage(
     queryFn: () => api.usage({ from, to, groupBy: 'model' }),
     enabled: canReadUsage,
   });
-  const builtin: ServiceUser = {
-    id: 'online',
-    name: t('services.usage.builtinAgent'),
-  };
+  const canReadAgents = useCan({
+    resource: { type: 'settings', id: 'agents.agents' },
+    action: 'read',
+  }).can;
+  const agents = useQuery({
+    queryKey: agentsKeys.allAgents,
+    queryFn: () => api.agents({ include: 'online' }),
+    enabled: canReadAgents,
+  });
+  const text = useText();
+  const fallback = defaults.data?.effectiveChat?.modelService ?? null;
+  const online = (agents.data ?? []).filter((agent) => agent.online);
   return {
     agentsOf: (service) =>
-      defaults.data?.effectiveChat?.modelService === service ? [builtin] : [],
+      agents.data
+        ? online
+            .filter(
+              (agent) => (agent.online?.modelService ?? fallback) === service,
+            )
+            .map((agent) => ({
+              id: agent.id,
+              name: text(agent.nameText, agent.name),
+            }))
+        : fallback === service
+          ? [{ id: 'online', name: t('services.usage.builtinAgent') }]
+          : [],
     costOf: (service) => {
       if (!usage.data || !services) return undefined;
       const own = new Set(service.models.map((model) => model.value));

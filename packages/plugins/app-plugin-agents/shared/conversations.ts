@@ -814,6 +814,10 @@ export interface StartConversationRequest {
 
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
+  /** How it is reached: over a model API (`online`) or through a runner's coding tool (`runner`). */
+  readonly kind?: 'online' | 'runner';
+  /** An online agent's example requests for a new conversation; absent when it has none. */
+  readonly openers?: readonly string[];
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */
   readonly efforts?: readonly string[];
   /** The Agent default; it can become unsupported after a capability update. */

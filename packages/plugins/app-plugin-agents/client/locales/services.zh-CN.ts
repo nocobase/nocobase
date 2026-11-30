@@ -29,7 +29,8 @@ const servicesZhCN: LocaleResource<typeof servicesEnUS> = {
       description: '添加模型服务后，Agent 就能通过它回答。',
       readOnly: '请联系管理员添加模型服务。',
     },
-    offNote: '停用服务后，它的模型不能再被选择；使用它的 Agent 会显示为不可用。',
+    offNote:
+      '停用服务后，它的模型不能再被选择；使用它的 Agent 会显示为不可用。',
     unused: '未使用',
     failure: {
       title: '{{title}} 连接失败',

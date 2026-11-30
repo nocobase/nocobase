@@ -107,7 +107,7 @@ describe('Agent management › Usage', () => {
         '@nocobase/app-plugin-agents:agents',
       );
       const link = screen.queryByRole('link', { name: 'A1' });
-      if (registered) expect(link).toHaveAttribute('href', '/settings/agents');
+      if (registered) expect(link).toHaveAttribute('href', '/settings/agents/a1');
       else expect(link).toBeNull();
     },
   );

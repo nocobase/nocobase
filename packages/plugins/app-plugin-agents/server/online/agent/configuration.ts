@@ -391,11 +391,7 @@ export class OnlineAgentConfigurator {
         result.tool.includes('skill'))
     )
       throw invalid('Sandbox tools are only supported by the native backend.');
-    if (
-      result.webSearch &&
-      result.agentId &&
-      !isOnlineAgentId(result.agentId)
-    )
+    if (result.webSearch && result.agentId && !isOnlineAgentId(result.agentId))
       throw invalid('Web search is only supported by the native backend.');
     result.toolVersions = Object.fromEntries(
       effectiveTools(result).map((name) => {

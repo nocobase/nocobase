@@ -66,6 +66,7 @@ import type { Run } from '../../shared/runs.js';
 import type { VariableScope } from '../../shared/variables.js';
 import type { AgentsVocabulary } from '../../shared/vocabulary.js';
 import type { Agents } from '../composition.js';
+import { agentConversations } from '../core/conversations/agent-conversations.js';
 import type { SkillPolicy, UsagePolicy } from '../tokens.js';
 import {
   AgentPatchSchema,
@@ -73,6 +74,7 @@ import {
   agentViews,
   availableModelGroups,
   availableModelRows,
+  onlineModelResolver,
 } from '../core/agents/index.js';
 import { ModelPricesSchema } from '../core/reports/index.js';
 import {
@@ -103,6 +105,7 @@ import { tags } from './openapi.js';
 import {
   AgentActionOptionSchema,
   AgentChangeSchema,
+  AgentConversationsSchema,
   AgentHistoryQuery,
   AgentParams,
   AgentListIncludeQuery,
@@ -2083,7 +2086,7 @@ export function createAdminRoutes(
         examples: ['agent create --file agent.json'],
       }),
       description:
-        "Creates an agent reached over a model API: its name, what it is good at, its instructions, its model (both null to follow the default chat model), what it may use and who may chat with it. It is enabled unless `enabled` is false, and listed with `include=online`. Needs `agents.agents` manage.",
+        'Creates an agent reached over a model API: its name, what it is good at, its instructions, its model (both null to follow the default chat model), what it may use and who may chat with it. It is enabled unless `enabled` is false, and listed with `include=online`. Needs `agents.agents` manage.',
       responses: {
         201: dataResponse(AgentSchema),
         400: apiErrorResponse(
@@ -2157,7 +2160,9 @@ export function createAdminRoutes(
         })
         .catch((error: unknown) => {
           throw invalid(
-            error instanceof Error ? error.message : 'The model did not answer.',
+            error instanceof Error
+              ? error.message
+              : 'The model did not answer.',
             { reason: 'MODEL_FAILED' },
           );
         });
@@ -2204,8 +2209,47 @@ export function createAdminRoutes(
         userId: who.userId,
         canEdit: await who.can('agents.agents', 'manage'),
         now: services.clock.now(),
+        ...(agent.source === 'online'
+          ? { onlineModel: await onlineModelResolver(services.models.services) }
+          : {}),
       });
       return context.json({ data });
+    },
+  );
+  router.get(
+    '/:agentId/conversationSummary',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: "Summarize an agent's conversations",
+      operationId: 'agentsSummarizeAgentConversations',
+      ...cliRoute({
+        command: 'agent conversations',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+      }),
+      description:
+        'How many conversations people started with the agent in the last 30 days and how many people did, and its latest conversations by title. Only titles: what was said is read by each conversation’s owner alone. Needs `agents.agents` read.',
+      responses: {
+        200: dataResponse(AgentConversationsSchema),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    async (context) => {
+      const agent = await services.agents.get(
+        context.req.valid('param').agentId,
+      );
+      return context.json({
+        data: await agentConversations(
+          services.tx.read(),
+          services.people,
+          agent.id,
+          services.clock.now(),
+        ),
+      });
     },
   );
   router.get(
@@ -2337,7 +2381,7 @@ export function createAdminRoutes(
         flags: { agentId: { name: 'agent' } },
       }),
       description:
-        "Removes an agent reached over a model API. Its conversations stay, naming it. The built-in assistant cannot be removed (`AGENT_BUILTIN`), nor the team default (`AGENT_TEAM_DEFAULT`); agents on runners are disabled instead. Needs `agents.agents` manage.",
+        'Removes an agent reached over a model API. Its conversations stay, naming it. The built-in assistant cannot be removed (`AGENT_BUILTIN`), nor the team default (`AGENT_TEAM_DEFAULT`); agents on runners are disabled instead. Needs `agents.agents` manage.',
       responses: {
         204: { description: 'Removed.' },
         400: apiErrorResponse(
@@ -2375,7 +2419,10 @@ export function createAdminRoutes(
         "Returns the built-in assistant's model and what it may use to the built-in settings: the default chat model, any model during a conversation, web search, attachments and the application's data. Its name, purpose, instructions, opening examples and who may chat with it stay. Needs `agents.agents` manage.",
       responses: {
         200: dataResponse(AgentSchema),
-        400: apiErrorResponse(400, 'Not the built-in assistant (`AGENT_NOT_BUILTIN`).'),
+        400: apiErrorResponse(
+          400,
+          'Not the built-in assistant (`AGENT_NOT_BUILTIN`).',
+        ),
         404: noAgent,
         409: apiErrorResponse(
           409,

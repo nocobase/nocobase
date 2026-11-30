@@ -54,6 +54,7 @@ import {
   MODEL_AVAILABILITY_STATUSES,
   type Agent,
   type ChatRole,
+  type AgentConversations,
   type AgentActionOption,
   type AgentChange,
   type AgentName,
@@ -705,7 +706,11 @@ export const OnlineAgentSettingsSchema: z.ZodType<OnlineAgentSettings> = z
 export const OnlineAgentPreviewInputSchema: z.ZodType<OnlineAgentPreviewInput> =
   z
     .strictObject({
-      instructions: z.string().max(MAX_ONLINE_INSTRUCTIONS).nullable().optional(),
+      instructions: z
+        .string()
+        .max(MAX_ONLINE_INSTRUCTIONS)
+        .nullable()
+        .optional(),
       modelService: z.string().trim().min(1).max(64).nullable(),
       model: z.string().trim().min(1).max(200).nullable(),
       prompt: z.string().trim().min(1).max(4000),
@@ -732,8 +737,8 @@ export const AgentResetSchema: z.ZodType<{ expectedRevision: number }> = z
   })
   .meta({ ref: 'AgentsAgentReset' });
 
-export const AgentListIncludeQuery: z.ZodType<{ include?: 'online' }> = z
-  .object({
+export const AgentListIncludeQuery: z.ZodType<{ include?: 'online' }> =
+  z.object({
     include: z.enum(['online']).optional().meta({
       description:
         '`online` lists the agents reached over a model API too; without it, only the agents on runners.',
@@ -2099,6 +2104,16 @@ export const SendMessageResultSchema: z.ZodType<SendMessageResult> = z
   .meta({ ref: 'AgentsSendMessageResult' });
 
 export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
+  kind: z
+    .enum(['online', 'runner'])
+    .optional()
+    .describe(
+      'How the agent is reached: over a model API (`online`) or through a runtime coding tool (`runner`).',
+    ),
+  openers: z
+    .array(z.string())
+    .optional()
+    .describe("An online agent's example requests for a new conversation."),
   efforts: z.array(z.string()).optional(),
   effort: z.string().nullable().optional(),
   runnerNames: z
@@ -2743,3 +2758,22 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
         'Opaque continuation for the next twenty runs; null at the end.',
       ),
   });
+
+export const AgentConversationsSchema: z.ZodType<AgentConversations> = z
+  .object({
+    conversations30d: z
+      .number()
+      .int()
+      .describe('Conversations started with the agent in the last 30 days.'),
+    members30d: z.number().int().describe('People who started them.'),
+    recent: z.array(
+      z.object({
+        id: z.string(),
+        title: z.string().nullable(),
+        userId: z.string(),
+        userName: z.string().nullable(),
+        lastMessageAt: z.string(),
+      }),
+    ),
+  })
+  .meta({ ref: 'AgentsAgentConversations' });

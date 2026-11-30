@@ -40,7 +40,8 @@ const migration: MigrationDefinition = defineMigration({
     const now = new Date();
     const values = {
       name: 'Assistant',
-      description: 'Answers questions and finds and organizes the data in the application.',
+      description:
+        'Answers questions and finds and organizes the data in the application.',
       nameText: JSON.stringify({ key: 'agents.builtin.name', ns: NS }),
       descriptionText: JSON.stringify({
         key: 'agents.builtin.description',

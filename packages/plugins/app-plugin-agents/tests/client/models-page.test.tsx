@@ -218,7 +218,9 @@ describe('Agent management › Models', () => {
       .slice(1);
     expect(row).toHaveTextContent('services.status.failed');
     await userEvent.click(
-      within(alert).getByRole('button', { name: 'services.failure.replaceKey' }),
+      within(alert).getByRole('button', {
+        name: 'services.failure.replaceKey',
+      }),
     );
     const sheet = await screen.findByRole('dialog');
     expect(
@@ -233,8 +235,18 @@ describe('Agent management › Models', () => {
     state.services = [
       service({
         models: [
-          { value: 'mock-model', label: 'mock-model', kind: 'chat', dimensions: null },
-          { value: 'mock-mini', label: 'mock-mini', kind: 'chat', dimensions: null },
+          {
+            value: 'mock-model',
+            label: 'mock-model',
+            kind: 'chat',
+            dimensions: null,
+          },
+          {
+            value: 'mock-mini',
+            label: 'mock-mini',
+            kind: 'chat',
+            dimensions: null,
+          },
         ],
       }),
     ];
@@ -354,7 +366,9 @@ describe('Agent management › Models', () => {
     state.services = [service()];
     renderPage(<ModelsPage />);
     const sheet = await openSheet();
-    expect(within(sheet).getByText('services.connection.keySaved')).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('services.connection.keySaved'),
+    ).toBeInTheDocument();
     const name = within(sheet).getByLabelText('services.service.name');
     await userEvent.clear(name);
     await userEvent.type(name, 'Team EU');
@@ -385,7 +399,9 @@ describe('Agent management › Models', () => {
     renderPage(<ModelsPage />);
     const sheet = await openSheet();
     await userEvent.click(
-      within(sheet).getByRole('button', { name: 'services.connection.replace' }),
+      within(sheet).getByRole('button', {
+        name: 'services.connection.replace',
+      }),
     );
     await userEvent.type(
       within(sheet).getByLabelText('services.connection.apiKey'),
@@ -465,7 +481,9 @@ describe('Agent management › Models', () => {
     ).toBeInTheDocument();
     // Filtered by kind, the embedding tab shows the model given that kind.
     await userEvent.click(
-      within(sheet).getByRole('tab', { name: /services\.models\.kinds\.embedding/u }),
+      within(sheet).getByRole('tab', {
+        name: /services\.models\.kinds\.embedding/u,
+      }),
     );
     expect(
       within(sheet).queryByRole('listitem', { name: 'mock-model' }),
@@ -530,9 +548,9 @@ describe('Agent management › Models', () => {
     renderPage(<ModelsPage />);
     const sheet = await openSheet();
     await waitFor(() =>
-      expect(within(sheet).getByText(/services\.usage\.agents/u)).toHaveTextContent(
-        /services\.usage\.cost/u,
-      ),
+      expect(
+        within(sheet).getByText(/services\.usage\.agents/u),
+      ).toHaveTextContent(/services\.usage\.cost/u),
     );
   });
 
@@ -558,7 +576,9 @@ describe('Agent management › Models', () => {
       }),
     ).toBeNull();
     const sheet = await openSheet();
-    expect(within(sheet).getByLabelText('services.service.name')).toBeDisabled();
+    expect(
+      within(sheet).getByLabelText('services.service.name'),
+    ).toBeDisabled();
     expect(
       within(sheet).queryByRole('button', { name: 'actions.save' }),
     ).toBeNull();

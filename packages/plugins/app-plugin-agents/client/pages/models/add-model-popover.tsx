@@ -90,7 +90,10 @@ export function AddModelPopover({
         <PlusIcon data-icon='inline-start' />
         {t('services.models.add')}
       </PopoverTrigger>
-      <PopoverContent align='end' className='w-[min(26rem,calc(100vw-2rem))] gap-0 p-0'>
+      <PopoverContent
+        align='end'
+        className='w-[min(26rem,calc(100vw-2rem))] gap-0 p-0'
+      >
         <div className='border-b p-2'>
           <InputGroup>
             <InputGroupAddon>
@@ -135,9 +138,7 @@ export function AddModelPopover({
                 kind={picked.get(query) ?? guessKind(query, provider)}
                 checked={picked.has(query)}
                 label={t('services.models.addManual', { id: query })}
-                onToggle={(on) =>
-                  toggle(query, guessKind(query, provider), on)
-                }
+                onToggle={(on) => toggle(query, guessKind(query, provider), on)}
               />
             ) : null}
             {matches.map((model) => (
@@ -153,8 +154,7 @@ export function AddModelPopover({
             {[...picked.keys()]
               .filter(
                 (id) =>
-                  id !== query &&
-                  !listed.some((model) => model.id === id),
+                  id !== query && !listed.some((model) => model.id === id),
               )
               .map((id) => (
                 <ModelChoice

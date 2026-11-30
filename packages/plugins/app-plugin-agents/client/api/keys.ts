@@ -9,6 +9,8 @@ export const agentsKeys: {
   ) => readonly ['agents', 'runners', 'detail', string];
   readonly all: readonly ['agents'];
   readonly agents: readonly ['agents', 'agents'];
+  /** The agents with the online ones: the Agent page's list (under `agents`, so refreshing that refreshes it). */
+  readonly allAgents: readonly ['agents', 'agents', 'all'];
   readonly agentNames: readonly ['agents', 'agent-names'];
   readonly agent: (agentId: string) => readonly ['agents', 'agent', string];
   readonly agentHistory: (
@@ -87,6 +89,7 @@ export const agentsKeys: {
   runner: (id) => ['agents', 'runners', 'detail', id],
   all: ['agents'],
   agents: ['agents', 'agents'],
+  allAgents: ['agents', 'agents', 'all'],
   agentNames: ['agents', 'agent-names'],
   agent: (agentId) => ['agents', 'agent', agentId],
   agentHistory: (agentId) => ['agents', 'agent-history', agentId],

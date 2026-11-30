@@ -3,6 +3,12 @@
  * unwrapped from `{ data }`. Failures throw `ApiClientError` (`status`, `reason`, `domain`). Runners and registration
  * tokens go through the runners' API (`RunnersApi`, `/api/agents/runners`).
  */
+import type { AgentConversations } from '../../shared/agents.js';
+import type {
+  OnlineAgentCreateInput,
+  OnlineAgentPreview,
+  OnlineAgentPreviewInput,
+} from '../../shared/online-agents.js';
 import type { QuotaMarkTarget } from '../../shared/quota.js';
 import type { RunnerWorkspacePage } from '../../shared/runners.js';
 
@@ -205,8 +211,33 @@ export class AgentsApi {
     return this.list('users');
   }
 
-  public agents(): Promise<AgentView[]> {
-    return this.list('');
+  /** The agents on runners; with `include: 'online'`, the agents reached over a model API too. */
+  public agents(
+    options: { readonly include?: 'online' } = {},
+  ): Promise<AgentView[]> {
+    return this.list('', options.include ? { include: options.include } : {});
+  }
+
+  /** Creates an online agent, enabled unless `enabled` is false. */
+  public createOnlineAgent(input: OnlineAgentCreateInput): Promise<Agent> {
+    return this.send('', 'POST', input);
+  }
+
+  /** Removes an online agent; its conversations stay readable. */
+  public removeAgent(agentId: string): Promise<void> {
+    return this.send(id(agentId), 'DELETE');
+  }
+
+  /** Restores the built-in assistant's settings, keeping its opening examples. */
+  public resetAgent(agentId: string, expectedRevision: number): Promise<Agent> {
+    return this.send(`${id(agentId)}/reset`, 'POST', { expectedRevision });
+  }
+
+  /** One answer with an online agent's unsaved instructions and model; nothing is stored. */
+  public previewAgent(
+    input: OnlineAgentPreviewInput,
+  ): Promise<OnlineAgentPreview> {
+    return this.send('preview', 'POST', input);
   }
 
   /** One row per tool a runner has selected, with its model count and aggregated availability. */
@@ -263,6 +294,11 @@ export class AgentsApi {
 
   public updateAgent(agentId: string, patch: AgentPatch): Promise<Agent> {
     return this.send(id(agentId), 'PATCH', patch);
+  }
+
+  /** The conversations people had with the agent: counts for the last 30 days and the latest by title. */
+  public agentConversations(agentId: string): Promise<AgentConversations> {
+    return this.get(`${id(agentId)}/conversationSummary`);
   }
 
   /** The agent's history, newest first; with `afterRevision`, the changes made after it. */

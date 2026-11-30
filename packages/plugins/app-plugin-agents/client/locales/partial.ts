@@ -15,7 +15,9 @@ type Shape<TSource> = TSource extends string
     } & PluralForms<TSource>;
 
 type PluralForms<TSource> = {
-  readonly [Key in keyof TSource & string as Key extends `${infer Base}_other`
-    ? `${Base}_${'zero' | 'one' | 'two' | 'few' | 'many' | 'other'}`
-    : never]?: string;
+  readonly [
+    Key in keyof TSource & string as Key extends `${infer Base}_other`
+      ? `${Base}_${'zero' | 'one' | 'two' | 'few' | 'many' | 'other'}`
+      : never
+  ]?: string;
 };

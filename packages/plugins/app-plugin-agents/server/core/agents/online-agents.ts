@@ -57,45 +57,45 @@ const roles = z
 
 /** An online agent's changeable settings; each one is changed only when named. */
 const settingsShape = {
-    modelService: z.string().trim().min(1).max(64).nullable().optional().meta({
+  modelService: z.string().trim().min(1).max(64).nullable().optional().meta({
+    description:
+      'Its model service; null, with a null model, to follow the default chat model.',
+  }),
+  model: z.string().trim().min(1).max(200).nullable().optional().meta({
+    description: 'Its chat model of that service; null with the service.',
+  }),
+  allowModelSwitch: z.boolean().optional().meta({
+    description:
+      'Whether people may change the model during a conversation, to another chat model of the same service.',
+  }),
+  thinking: z.enum(REASONING_LEVELS).nullable().optional().meta({
+    description: "Its thinking level; null for the provider's default.",
+  }),
+  webSearch: z
+    .boolean()
+    .optional()
+    .meta({ description: 'Whether it may search the web.' }),
+  attachments: z
+    .boolean()
+    .optional()
+    .meta({ description: 'Whether it reads the files people attach.' }),
+  appData: z.enum(ONLINE_APP_DATA_MODES).optional().meta({
+    description:
+      "How it reaches the application's data, always as the person chatting: off, read or write.",
+  }),
+  skills: z
+    .array(z.string().trim().min(1).max(64))
+    .max(MAX_ONLINE_SKILLS)
+    .optional()
+    .meta({ description: 'The skills it loads when needed, by skill id.' }),
+  openers: z
+    .array(z.string().trim().max(MAX_ONLINE_OPENER_LENGTH))
+    .max(MAX_ONLINE_OPENERS)
+    .optional()
+    .meta({
       description:
-        'Its model service; null, with a null model, to follow the default chat model.',
+        'Up to three example requests a new conversation offers; empty ones are dropped.',
     }),
-    model: z.string().trim().min(1).max(200).nullable().optional().meta({
-      description: 'Its chat model of that service; null with the service.',
-    }),
-    allowModelSwitch: z.boolean().optional().meta({
-      description:
-        'Whether people may change the model during a conversation, to another chat model of the same service.',
-    }),
-    thinking: z.enum(REASONING_LEVELS).nullable().optional().meta({
-      description: "Its thinking level; null for the provider's default.",
-    }),
-    webSearch: z
-      .boolean()
-      .optional()
-      .meta({ description: 'Whether it may search the web.' }),
-    attachments: z
-      .boolean()
-      .optional()
-      .meta({ description: 'Whether it reads the files people attach.' }),
-    appData: z.enum(ONLINE_APP_DATA_MODES).optional().meta({
-      description:
-        "How it reaches the application's data, always as the person chatting: off, read or write.",
-    }),
-    skills: z
-      .array(z.string().trim().min(1).max(64))
-      .max(MAX_ONLINE_SKILLS)
-      .optional()
-      .meta({ description: 'The skills it loads when needed, by skill id.' }),
-    openers: z
-      .array(z.string().trim().max(MAX_ONLINE_OPENER_LENGTH))
-      .max(MAX_ONLINE_OPENERS)
-      .optional()
-      .meta({
-        description:
-          'Up to three example requests a new conversation offers; empty ones are dropped.',
-      }),
 };
 
 export const OnlineAgentSettingsInputSchema: z.ZodType<OnlineAgentSettingsInput> =
@@ -136,12 +136,19 @@ export interface OnlineAgentDeps {
 
 export interface OnlineAgents {
   /** Creates an online agent, enabled unless said otherwise. */
-  create(input: OnlineAgentCreateInput, byUserId: string | null): Promise<Agent>;
+  create(
+    input: OnlineAgentCreateInput,
+    byUserId: string | null,
+  ): Promise<Agent>;
   /**
    * Changes an online agent made against `patch.expectedRevision` (409 `REVISION_CONFLICT` otherwise). A reasoning
    * effort belongs to agents on runners (400).
    */
-  update(id: string, byUserId: string | null, patch: AgentPatch): Promise<Agent>;
+  update(
+    id: string,
+    byUserId: string | null,
+    patch: AgentPatch,
+  ): Promise<Agent>;
   /** Removes an online agent other than the built-in assistant (400 `AGENT_BUILTIN`) or the team default. */
   remove(id: string, byUserId: string | null): Promise<void>;
   /** Restores the built-in assistant's model and what it may use. */
@@ -177,8 +184,7 @@ export function mergeOnlineSettings(
     modelService,
     model,
     allowModelSwitch: input.allowModelSwitch ?? current.allowModelSwitch,
-    thinking:
-      input.thinking === undefined ? current.thinking : input.thinking,
+    thinking: input.thinking === undefined ? current.thinking : input.thinking,
     webSearch: input.webSearch ?? current.webSearch,
     attachments: input.attachments ?? current.attachments,
     appData: input.appData ?? current.appData,
@@ -214,7 +220,12 @@ export function createOnlineAgents(deps: OnlineAgentDeps): OnlineAgents {
   ): Promise<Agent> {
     const { conn, emit } = unit;
     const now = clock.now().toISOString();
-    if (!(await reviseAgent(conn, before.id, before.revision, { ...values, updatedAt: now })))
+    if (
+      !(await reviseAgent(conn, before.id, before.revision, {
+        ...values,
+        updatedAt: now,
+      }))
+    )
       throw revisionConflict((await require(conn, before.id)).revision);
     const after = await require(conn, before.id);
     const changes = diffAgents(before, after);
@@ -256,7 +267,10 @@ export function createOnlineAgents(deps: OnlineAgentDeps): OnlineAgents {
 
   return {
     async create(input, byUserId) {
-      const settings = mergeOnlineSettings(NEW_ONLINE_AGENT_SETTINGS, input.online);
+      const settings = mergeOnlineSettings(
+        NEW_ONLINE_AGENT_SETTINGS,
+        input.online,
+      );
       await deps.check?.(settings);
       const id = `${ONLINE_AGENT_ID_PREFIX}${ids.next()}`;
       return tx.run(async ({ conn, emit }) => {
@@ -312,8 +326,13 @@ export function createOnlineAgents(deps: OnlineAgentDeps): OnlineAgents {
         });
       if (patch.name !== undefined && !patch.name.trim())
         throw invalid('Name the agent.', { field: 'name' });
-      if (patch.instructions && patch.instructions.length > MAX_ONLINE_INSTRUCTIONS)
-        throw invalid('The instructions are too long.', { field: 'instructions' });
+      if (
+        patch.instructions &&
+        patch.instructions.length > MAX_ONLINE_INSTRUCTIONS
+      )
+        throw invalid('The instructions are too long.', {
+          field: 'instructions',
+        });
       const settings = patch.online
         ? mergeOnlineSettings(current.online, patch.online)
         : current.online;
@@ -363,7 +382,9 @@ export function createOnlineAgents(deps: OnlineAgentDeps): OnlineAgents {
                     ns: before.descriptionText.ns,
                   }
                 : null,
-            ...(patch.avatar === undefined ? {} : { avatar: text(patch.avatar) }),
+            ...(patch.avatar === undefined
+              ? {}
+              : { avatar: text(patch.avatar) }),
             ...(patch.instructions === undefined
               ? {}
               : { instructions: text(patch.instructions) }),
@@ -382,20 +403,25 @@ export function createOnlineAgents(deps: OnlineAgentDeps): OnlineAgents {
         await lockAgentRow(conn, id);
         const agent = await require(conn, id);
         if (agent.online.builtin || id === BUILTIN_ONLINE_AGENT_ID)
-          throw invalid('The built-in assistant cannot be removed; disable it instead.', {
-            reason: 'AGENT_BUILTIN',
-          });
+          throw invalid(
+            'The built-in assistant cannot be removed; disable it instead.',
+            {
+              reason: 'AGENT_BUILTIN',
+            },
+          );
         if ((await teamDefaultAgentId(conn)) === id)
           throw invalid(
             'The team default agent cannot be removed: choose another team default first.',
             { reason: 'AGENT_TEAM_DEFAULT' },
           );
         const now = clock.now().toISOString();
-        if (!(await reviseAgent(conn, id, agent.revision, {
-          status: 'disabled',
-          deletedAt: now,
-          updatedAt: now,
-        })))
+        if (
+          !(await reviseAgent(conn, id, agent.revision, {
+            status: 'disabled',
+            deletedAt: now,
+            updatedAt: now,
+          }))
+        )
           throw revisionConflict(agent.revision);
         await recordChange(conn, {
           id: ids.next(),

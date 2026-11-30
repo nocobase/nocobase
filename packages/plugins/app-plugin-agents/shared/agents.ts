@@ -404,6 +404,22 @@ export type AgentFieldChange =
       readonly change: 'added' | 'changed' | 'removed';
     };
 
+/** One conversation with an agent, by title only (`GET /api/agents/:agentId/conversationSummary`). */
+export interface AgentConversationRow {
+  readonly id: string;
+  readonly title: string | null;
+  readonly userId: string;
+  readonly userName: string | null;
+  readonly lastMessageAt: string;
+}
+
+/** The conversations people had with an agent: the last 30 days counted, the latest listed by title. */
+export interface AgentConversations {
+  readonly conversations30d: number;
+  readonly members30d: number;
+  readonly recent: readonly AgentConversationRow[];
+}
+
 /** An entry of an agent's history (`GET /api/agents/:agentId/history`), newest first. */
 export interface AgentChange {
   readonly id: string;

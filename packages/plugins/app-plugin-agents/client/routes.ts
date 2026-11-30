@@ -62,13 +62,27 @@ function mountedAt(
   };
 }
 
-/** `/agents`: the agents discovered from runners, which people enable and describe. */
+/** `/agents`: the agents members choose in conversations; `new` and `:agentId` (covering pages). */
 export const agentsRoute: AppClientRoutePageDefinition = {
   name: 'agents',
   path: '/agents',
   auth: 'required',
   authz: reads('agents.agents'),
   componentLoader: withPlugin(() => import('./pages/agents/index.js')),
+  children: [
+    {
+      name: 'agents-new',
+      path: 'new',
+      presentation: { kind: 'child-page' },
+      componentLoader: withPlugin(() => import('./pages/agents/new-agent.js')),
+    },
+    {
+      name: 'agents-detail',
+      path: ':agentId',
+      presentation: { kind: 'child-page' },
+      componentLoader: withPlugin(() => import('./pages/agents/agent-page.js')),
+    },
+  ],
 };
 
 /** `/runtimes`: the runtimes that run agents and the coding tools each reported; `connect` adds one. */
@@ -138,7 +152,7 @@ export const modelsRoute: AppClientRoutePageDefinition = {
   componentLoader: withPlugin(() => import('./pages/models/index.js')),
 };
 
-/** Where the settings pages link an agent: the agents page beside them, which has no page per agent. */
+/** Where the settings pages link an agent: its own page under the agents page beside them. */
 const SETTINGS_MOUNT = settingsMount(`${SYSTEM_SETTINGS_ROUTE_PATH}/agents`);
 
 /**

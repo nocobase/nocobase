@@ -39,7 +39,7 @@ describe('agentsSettingsRoutes', () => {
     expect(usage.parent).toBe('ai');
     await renderLoaded(usage);
     expect(screen.getByTestId('agent-link')).toHaveTextContent(
-      '/settings/agents',
+      '/settings/agents/a%201',
     );
   });
 

@@ -64,10 +64,13 @@ export function AddServiceDialog({
   open,
   services,
   onOpenChange,
+  onAdded,
 }: {
   readonly open: boolean;
   readonly services: readonly ModelServiceView[];
   readonly onOpenChange: (open: boolean) => void;
+  /** The service just saved, for a page that picks it next (an agent's model). */
+  readonly onAdded?: (service: ModelServiceView) => void;
 }): ReactElement {
   const { t } = useTranslation();
   return (
@@ -80,7 +83,10 @@ export function AddServiceDialog({
         <AddServiceForm
           key={String(open)}
           services={services}
-          onDone={() => onOpenChange(false)}
+          onDone={(saved) => {
+            onOpenChange(false);
+            onAdded?.(saved);
+          }}
         />
       </DialogContent>
     </Dialog>
@@ -97,7 +103,7 @@ function AddServiceForm({
   onDone,
 }: {
   readonly services: readonly ModelServiceView[];
-  readonly onDone: () => void;
+  readonly onDone: (saved: ModelServiceView) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -118,7 +124,10 @@ function AddServiceForm({
   const id = (part: string) => `ag-add-service-${part}`;
 
   const choose = (next: ModelProviderOption) => {
-    if (!title.trim() || (provider && title === newServiceTitle(provider, services)))
+    if (
+      !title.trim() ||
+      (provider && title === newServiceTitle(provider, services))
+    )
       setTitle(newServiceTitle(next, services));
     setProvider(next);
     setFetched(null);
@@ -164,7 +173,7 @@ function AddServiceForm({
     onSuccess: async (saved) => {
       await queryClient.invalidateQueries({ queryKey: agentsKeys.all });
       notify.success(t('services.add.created', { title: saved.title }));
-      onDone();
+      onDone(saved);
     },
     onError: (error) => notify.error(error),
   });

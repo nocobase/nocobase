@@ -56,7 +56,10 @@ it('keeps the default agent list to runner agents and lists online agents only w
         id: 'online',
         source: 'online',
         name: 'Assistant',
-        nameText: { key: 'agents.builtin.name', ns: '@nocobase/app-plugin-agents' },
+        nameText: {
+          key: 'agents.builtin.name',
+          ns: '@nocobase/app-plugin-agents',
+        },
         online: expect.objectContaining({ builtin: true, appData: 'write' }),
       }),
     ]),
@@ -122,9 +125,9 @@ it('creates, changes and removes an online agent, and refuses what only managers
     online: { appData: 'read', allowModelSwitch: true, model: 'mock-model' },
   });
 
-  expect(
-    (await h.request('DELETE', '/agents/online', manager)).status,
-  ).toBe(400);
+  expect((await h.request('DELETE', '/agents/online', manager)).status).toBe(
+    400,
+  );
   expect(
     (await h.request('DELETE', `/agents/${agent.id}`, { user })).status,
   ).toBe(403);
@@ -140,8 +143,9 @@ it('creates, changes and removes an online agent, and refuses what only managers
 it('restores the built-in assistant to its settings and keeps its opening examples', async () => {
   h = await createHarness();
   await withModels();
-  const builtin = (await h.request('GET', '/agents?include=online', manager))
-    .body.data.find((item: { id: string }) => item.id === 'online');
+  const builtin = (
+    await h.request('GET', '/agents?include=online', manager)
+  ).body.data.find((item: { id: string }) => item.id === 'online');
   const changed = await h.request('PATCH', '/agents/online', {
     ...manager,
     body: {
@@ -265,12 +269,28 @@ it('chats with an online agent under its own name and model, and lists it until 
   expect(byAgent.body.data.map((item: { id: string }) => item.id)).toEqual([
     id,
   ]);
+  const summary = await h.request(
+    'GET',
+    `/agents/${agent.id}/conversationSummary`,
+    { ...manager, user: 'bob', can: ['agents.agents/read'] },
+  );
+  expect(summary.status).toBe(200);
+  expect(summary.body.data).toMatchObject({
+    conversations30d: 1,
+    members30d: 1,
+    recent: [{ id, userId: user }],
+  });
+  expect(
+    (
+      await h.request('GET', `/agents/${agent.id}/conversationSummary`, {
+        user: 'bob',
+      })
+    ).status,
+  ).toBe(403);
   const online = await h.request('GET', '/agents/conversations?mode=online', {
     user,
   });
-  expect(online.body.data.map((item: { id: string }) => item.id)).toEqual([
-    id,
-  ]);
+  expect(online.body.data.map((item: { id: string }) => item.id)).toEqual([id]);
   expect(
     (await h.request('GET', '/agents/conversations?agentId=online', { user }))
       .body.data,
@@ -332,8 +352,12 @@ it('lets an agent that only reads the application data run read commands only', 
   } as never);
   expect(surface.commands).toHaveLength(1);
   expect(
-    (await surface.send(new Request('http://app/api/items'), undefined as never))
-      .status,
+    (
+      await surface.send(
+        new Request('http://app/api/items'),
+        undefined as never,
+      )
+    ).status,
   ).toBe(200);
   expect(
     (

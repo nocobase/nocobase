@@ -17,11 +17,11 @@ export const BUSINESS_MOUNT: AgentsMount = {
   agentLink: (key) => `/agents/${encodeURIComponent(key)}`,
 };
 
-/** The System settings mount has no page per agent, so an agent's row opens the agents list. */
+/** The System settings mount: an agent's own page is `<agentsPath>/<key>`, as under the business mount. */
 export function settingsMount(agentsPath: string): AgentsMount {
   return {
     agentRouteId: '@nocobase/app-plugin-agents:agents',
-    agentLink: () => agentsPath,
+    agentLink: (key) => `${agentsPath}/${encodeURIComponent(key)}`,
   };
 }
 

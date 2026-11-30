@@ -2222,9 +2222,7 @@ export function createConversationService(
                     : f.and([
                         f.string('agentId').ne('0'),
                         // Runner agent ids are generated ids, never containing the online prefix.
-                        f
-                          .string('agentId')
-                          .notIncludes(ONLINE_AGENT_ID_PREFIX),
+                        f.string('agentId').notIncludes(ONLINE_AGENT_ID_PREFIX),
                       ]),
                 ]
               : []),
@@ -3225,6 +3223,7 @@ export function createConversationService(
               variableState: variableStates?.get(agent.id),
             });
             return {
+              kind: 'runner',
               efforts: chatEffortsFor(agent.modelEntries[0], eligible),
               effort: agent.modelEntries[0]?.effort ?? null,
               id: agent.id,
@@ -3279,6 +3278,10 @@ export function createConversationService(
           const id = agent?.id ?? BUILTIN_ONLINE_AGENT_ID;
           const isBuiltin = id === BUILTIN_ONLINE_AGENT_ID;
           catalog.push({
+            kind: 'online',
+            ...(agent?.online?.openers.length
+              ? { openers: [...agent.online.openers] }
+              : {}),
             id,
             runnerNames: [],
             name: agent?.name ?? 'Online agent',

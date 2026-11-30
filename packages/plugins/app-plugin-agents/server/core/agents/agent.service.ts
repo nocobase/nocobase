@@ -106,10 +106,13 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
       description:
         "An online agent's instructions, added to the application's own in every conversation.",
     }),
-  online: z.lazy(() => OnlineAgentSettingsInputSchema).optional().meta({
-    description:
-      "An online agent's model and what it may use, each setting changed only when named.",
-  }),
+  online: z
+    .lazy(() => OnlineAgentSettingsInputSchema)
+    .optional()
+    .meta({
+      description:
+        "An online agent's model and what it may use, each setting changed only when named.",
+    }),
   expectedRevision: z
     .number()
     .int()
@@ -118,7 +121,12 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
 });
 
 /** Fields only an online agent takes: a patch naming one for another agent is refused. */
-const ONLINE_ONLY_FIELDS = ['name', 'avatar', 'instructions', 'online'] as const;
+const ONLINE_ONLY_FIELDS = [
+  'name',
+  'avatar',
+  'instructions',
+  'online',
+] as const;
 
 /** What every agent discovered from runners is: the application's instructions and business actions. */
 export interface AgentDefaults {

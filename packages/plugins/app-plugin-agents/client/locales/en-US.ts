@@ -8,6 +8,7 @@ import panelEnUS from './panel.en-US.js';
 import pricesEnUS from './prices.en-US.js';
 import skillsEnUS from './skills.en-US.js';
 import servicesEnUS from './services.en-US.js';
+import agentPageEnUS from './agent-page.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 
@@ -121,7 +122,8 @@ const pages = {
   agents: {
     builtin: {
       name: 'Assistant',
-      description: 'Answers questions and finds and organizes the data in the application.',
+      description:
+        'Answers questions and finds and organizes the data in the application.',
     },
     unavailableNow: 'Unavailable now',
     title: 'Agents',
@@ -603,6 +605,7 @@ const enUS: typeof pages &
   typeof accessEnUS &
   typeof chatEnUS &
   typeof servicesEnUS &
+  typeof agentPageEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
   typeof runWaitEnUS = {
@@ -612,6 +615,7 @@ const enUS: typeof pages &
   ...chatEnUS,
   chat: mergeLocale(chatEnUS.chat, panelEnUS.chat),
   ...servicesEnUS,
+  ...agentPageEnUS,
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,
