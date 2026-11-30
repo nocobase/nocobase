@@ -1,69 +1,88 @@
 # Multi-tenant Platform image releases
 
-`v3-multi-tenant-platform-release.yml` in `nocobase/nocobase` builds the private `nocobase/multi-tenant-platform-app` application and publishes `pkg-v3.nocobase.com/nocobase/multi-tenant-platform-app`. It is manual-only and does not replace the application's external quality or PR preview pipelines. It never deploys a running platform, upgrades a tenant, or touches production databases.
+`v3-multi-tenant-platform-release.yml` in `nocobase/nocobase` builds the private `nocobase/multi-tenant-platform-app` application and publishes `pkg-v3.nocobase.com/nocobase/multi-tenant-platform-app`. It copies Studio's release, status-reporting and recovery behavior, adapting only the application's repository, source layout, build entry and artifacts. It is manual-only and never deploys a running platform, upgrades tenants or touches production databases.
 
-## Source and version
+## Relationship to Studio
 
-The source is the application's `main` branch, resolved once to a full commit SHA. Both platform jobs build that commit and its recorded `vendor/nocobase3-pro` gitlink, then Pro's recorded `vendor/nocobase3` gitlink. The workflow checks out fixed repository URLs with those SHAs; it does not follow submodule branches or advance dependencies. The run summary records all three revisions.
+The reference is `.github/workflows/v3-studio-release.yml` and `scripts/studio-release-images.mjs`. Neither file is modified. The single-image helper copies Studio's preparation/publication functions and reuses its unchanged `Registry` transport. Tests compare those functions and the source-resolution, version, tag, bump, merge and GitHub Release scripts against Studio, allowing only documented product substitutions.
 
-The root application's `package.json` provides the release version. Stable `X.Y.Z` versions publish the immutable version and `latest`; `X.Y.Z-beta.N` versions publish the immutable version and `beta`. Like Studio, a beta also moves `latest` when it is absent or points exclusively to prerelease versions. A stable or unrecognized `latest` remains unchanged during a beta release. Other prerelease formats and build metadata are refused before building. Unlike Studio's two source branches, this application uses `main` for both version formats; there is no invented `dev` branch or edition matrix.
+This is not a hardening project. Studio's squash-merge invocation without `--match-head-commit`, `[skip ci]` bump commits, branch-protection interactions and manual recovery limitations remain unchanged. There is no added historical-PR lookup, retained-branch verification, automatic reuse of merged bump PRs or stricter prerelease policy. Any future changes to shared risks need separate approval and scope.
 
-After publication, the workflow tags the built commit as `v<version>`, creates a GitHub Release with the image reference, digest and source commit, and opens and squash-merges a version-only PR into the source branch. A stable release increments the patch; a beta increments its numeric suffix. The bump changes only the root version, not dependency versions, template metadata, the lockfile or submodule pointers. Branch protections still apply: a failed merge fails the release job and leaves the PR for manual resolution. GitHub Release creation is best-effort and does not undo already published images.
+| Necessary adaptation           | Application behavior                                                                                                                                                                                                                   |
+| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Source repository and branches | `nocobase/multi-tenant-platform-app`; both channels resolve `main`, because the application has no Studio-style `dev` branch.                                                                                                          |
+| Product artifacts              | One image, `nocobase/multi-tenant-platform-app`, with amd64 and arm64 manifests; no Studio EE/CE images, public CE mirrors, installer or website publication.                                                                          |
+| Source dependencies            | Pin the app's `vendor/nocobase3-pro` gitlink and Pro's `vendor/nocobase3` gitlink; do not advance dependencies.                                                                                                                        |
+| Build entry                    | `pnpm build --target linux-x64\|linux-arm64 --node-version 24`, then the application's Dockerfile with `DIST=prebuilt`.                                                                                                                |
+| Version files                  | Bump only the root `package.json`; there is no Studio CLI manifest to bump.                                                                                                                                                            |
+| Release notes                  | Keep Studio's optional source-owned generator, warning/fallback, registry upload and status handling. If a generator is present, its changelogs join the bump into `main` for either channel; there is no separate `dev` changelog PR. |
+| Runner checks                  | No Studio runner package/version gate: the application builds its own runtime.                                                                                                                                                         |
 
-Studio's CE public mirrors, installer upload, edition-specific notes, website changelogs and runner-version gate are Studio-specific and are not invoked here. The application currently has no equivalent release-notes generator. A configured Feishu webhook receives the manifest and version-bump job results.
+## Source, channel and version
+
+Choose `channel=latest` or `channel=beta` manually, as in Studio. This application defaults to `latest`. The channel is not inferred from `package.json`; both choices resolve application `main` once to a full SHA. Both platform jobs build that SHA and its two recorded submodule SHAs, using fixed repository URLs. The image-job summaries record all three revisions.
+
+The root `package.json` provides the version. Studio's existing semver validation applies: stable versions increment the patch, and prereleases must end in a numeric component to increment it. General prereleases such as `X.Y.Z-rc.N` remain supported; build metadata is not accepted by the reference implementation. The workflow does not add a channel/version consistency restriction.
+
+The immutable version tag is always published. `channel=latest` moves `latest`. `channel=beta` moves `beta` and also moves `latest` when it is absent or points exclusively to prerelease versions; stable or unrecognized `latest` remains unchanged. Existing immutable versions block a new run. Publication records moving-tag baselines and refuses conflicting versions or newer aliases, exactly as Studio does.
+
+After the image is published, the workflow tags the built commit as `v<version>`, attempts optional release notes, opens and squash-merges the bump PR, and creates the GitHub Release on a best-effort basis. The root version changes without changing dependency versions, template metadata, the lockfile or submodule pointers. Generated changelogs join the bump when available. A failed merge leaves the PR for manual resolution and fails the release job.
+
+The application currently has no `scripts/release/release-notes.mjs`. This is not replaced with a new generator: the copied Studio step warns, the GitHub Release falls back to the image reference, and the summary reports unavailable notes. A future source-owned generator must follow Studio's output contract: combined English/Chinese notes and optional `missing.json`, plus per-image `release-notes.multi-tenant-platform-app.en.md` and `.zh-CN.md` for registry upload; `.ja-JP.md` is optional. Upload failures warn and are reported separately from image success.
 
 ## Credentials and access
 
-Configure these on **`nocobase/nocobase`**, where the workflow runs, not on the application repository:
+Configure these on **`nocobase/nocobase`**, where the workflow runs:
 
 | Setting                             | Kind                     | Required access                                                                                 |
 | ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
 | `NOCOBASE_APP_ID`                   | Actions variable         | Existing NocoBase GitHub App ID                                                                 |
 | `NOCOBASE_APP_PRIVATE_KEY`          | Actions secret           | App installed on `multi-tenant-platform-app` and `nocobase3-pro`                                |
 | `DOCKER_PUBLISH_TOKEN`              | Actions secret           | Registry publisher authorized for `nocobase/multi-tenant-platform-app`; Docker username is `ci` |
-| `RELEASE_RESULT_FEISHU_WEBHOOK_URL` | Actions secret, optional | Release-result notification webhook                                                             |
+| `RELEASE_RESULT_FEISHU_WEBHOOK_URL` | Actions secret, optional | Existing release-result notification webhook                                                    |
 
-Source tokens request contents read only and are revoked before application installation or build code runs. The release job mints a fresh token for the application alone, with contents write and pull requests write. Pro never receives a write grant. Grant the App the listed permissions and permit its version-bump PR to merge under the application's rules; do not bypass required checks. The built-in `GITHUB_TOKEN` has contents read only.
+Source tokens request contents read only and are revoked before application installation/build code runs. After image publication, the release job creates a fresh token for the application alone, with contents write and pull requests write. Pro receives no write grant. Branch protections remain in force; the copied merge behavior does not bypass required checks. The built-in `GITHUB_TOKEN` has contents read only. Confirm the App's effective permissions and the application's required-check policy before release, including its interaction with Studio's retained `[skip ci]` commits.
 
-No `PRO_NPM_TOKEN` is needed: workspace dependencies come from the pinned Pro and public framework sources, and third-party packages use the committed lockfile. Private source, `dist/`, archives and Docker build records are not uploaded to public Actions artifacts or shared caches. Only small JSON records containing architecture, digest, source commit and version are retained as artifacts for 30 days.
+No private npm credential is needed: workspace dependencies come from the pinned Pro and public framework sources, with third-party packages resolved from the lockfile. Private source, `dist/`, archives and Docker build records are not uploaded to public Actions artifacts or shared caches. Only the small platform digest JSON records are retained as artifacts for 30 days.
 
 ## Build and validation
 
-Each platform job runs on an x64 Linux runner with Node.js 24.15.0 and the application's declared `packageManager`, installs with `pnpm install --frozen-lockfile`, then runs `pnpm build --target linux-x64|linux-arm64 --node-version 24`. The framework build resolves native production dependencies for the selected target. Both jobs use the application's own Dockerfile with `DIST=prebuilt` and Node.js 24.15.0, so its architecture, libc, Node-major and relocatable-build checks run before constructing the runtime image. ARM64 uses QEMU for the runtime layer. No image receives a platform-specific version tag: jobs push by digest, and the manifest job publishes one two-platform OCI index.
+Each platform job uses an x64 Linux runner, Node.js 24.15.0 and pnpm from the application's `packageManager`, runs `pnpm install --frozen-lockfile`, then builds for `linux-x64` or `linux-arm64`. The framework resolves native production dependencies for that target. The application's own Dockerfile receives `DIST=prebuilt` and Node.js 24.15.0; ARM64 uses QEMU for runtime-layer commands. Builds push by digest, and the manifest job publishes one two-platform OCI index.
 
-Before a real release, confirm the application's external quality checks passed at the intended source commit. A release build is not a replacement for those checks. The workflow validates image construction, not initial-administrator login, nested Host behavior, tenant SSO or persistence. Those need a separately authorized runtime acceptance environment. Runtime configuration belongs at `/app/config.yml` and persistent data at `/app/storage`, never inside the image; follow the application's deployment documentation for secrets, Host configuration and volumes.
+Confirm the application's external quality checks passed at the intended commit before release. The workflow validates image construction, not initial-administrator login, nested Host behavior, tenant SSO or persistence. Those require a separately authorized runtime acceptance environment. Runtime configuration belongs at `/app/config.yml` and persistent data at `/app/storage`, never inside the image; follow the application's deployment documentation.
 
 ## Run a dry run first
 
-After merging the workflow into the main repository's default branch, choose **Actions → V3 Multi-tenant Platform Release → Run workflow** and enable `dry_run`. Leave `source_ref` empty to validate the current application source and normal version-availability checks. The registry publish token is optional for a dry run; without it, registry checks are explicitly reported as skipped, not successful.
+After merging this workflow into the main repository's default branch, choose **Actions → V3 Multi-tenant Platform Release → Run workflow**, select the intended channel and enable `dry_run`. Leave `source_ref` empty for normal source and version-availability checks. Without a registry token, a dry run explicitly reports registry checks as skipped.
 
-To validate a reviewed application commit whose version may already be published, supply its full lowercase SHA as `source_ref` with `dry_run=true`. This mode skips tag and registry availability checks. It cannot publish, tag, create a PR, bump a version or notify. The override is rejected for real releases.
-
-The CLI equivalent reads the main repository's default branch instead of assuming its name:
+To validate a specific application commit whose version may already be published, provide its full lowercase SHA as `source_ref` with `dry_run=true`. Studio's override behavior skips tag/bump-branch and registry availability checks, but still validates and builds the source. It cannot push, tag, create a PR, bump versions or notify. A real release rejects the override.
 
 ```bash
 DEFAULT_BRANCH=$(gh repo view nocobase/nocobase --json defaultBranchRef --jq .defaultBranchRef.name)
 gh workflow run v3-multi-tenant-platform-release.yml \
   --repo nocobase/nocobase --ref "$DEFAULT_BRANCH" \
-  -f dry_run=true
+  -f channel=latest -f dry_run=true
 ```
 
-Once the dry run and required application checks pass, dispatch again with `dry_run=false` and no `source_ref`. This resolves `main` again, so inspect the source SHA in the plan; the dry run does not reserve its commit. Verify the published version contains both `linux/amd64` and `linux/arm64`, its source tag points at the recorded commit, and the version-bump PR merged before starting another release.
+After the dry run and required application checks pass, a separately authorized dispatch with `dry_run=false` and no `source_ref` publishes. It resolves `main` again; a dry run does not reserve its commit. Verify both image platforms, the source tag and the merged version-bump PR before another release.
 
-## Partial publication and recovery
+## Status and recovery
 
-Only this serialized workflow should publish this image repository. It checks version/tag availability before building and captures moving-tag digests. Publication refuses a conflicting version or an alias moved by another release. Registry outages and authentication failures are errors, never interpreted as an absent image. The registry's manifest API is not a compare-and-swap operation, so a separate publisher must not write concurrently.
+The summary reports the image digest/tags, Git tag, bump PR and merge result, GitHub Release, generated changelog and registry release notes separately. Feishu uses the existing `scripts/feishu-notify.sh`: success includes the actual tags and a warning if GitHub Release creation failed; merge failure has its own manual-intervention notice; other failures distinguish a pushed source tag, published image and potentially partial manifest publication. Optional metadata failures do not claim that the image was rolled back.
 
-After partial publication, use **Re-run failed jobs on the original run**. Successful prepare/build jobs retain their original plan and digest artifacts; identical manifests and tags are left alone, and missing writes can resume. Do not start a new run or choose Re-run all jobs to reconstruct a partly published version. After the 30-day digest-artifact retention window, stop and recover the original metadata manually; do not rebuild under the old version.
+Only this serialized workflow should publish the image repository. The registry manifest API is not compare-and-swap; a separate publisher must not write concurrently.
 
-The tag step accepts an existing tag only on the original commit. A retried version bump reuses an already merged PR or verifies that the retained branch contains exactly the original version-only change before proceeding. Resolve a conflicting tag, changed alias or bump PR manually rather than forcing it. A failed notification can be retried independently. Best-effort GitHub Release metadata can be created manually if its step failed; image publication is already complete at that point.
+For a partial manifest publication, choose **Re-run failed jobs on the original run**, retaining its original prepare outputs and successful build artifacts. Identical writes are skipped and missing writes resume. Do not start a new run or rerun all jobs to rebuild a partially published version. After the 30-day artifact retention period, recover the original metadata manually rather than rebuilding under the same version.
+
+Recovery of tags and version bumps is Studio's existing behavior, not an additional automatic retry system. An existing tag is accepted only if it points to the recorded release commit. If images or the source tag already exist but the bump failed, manually complete or merge the bump PR before releasing again. Do not assume rerunning the entire release job will reuse an existing bump branch or historical PR: it deliberately does not. Conflicting tags/aliases need manual inspection, and best-effort GitHub Release metadata can be created manually without republishing the image.
 
 ## Local tooling checks
 
 ```bash
-node --test scripts/tests/multi-tenant-platform-release*.test.mjs scripts/tests/studio-release-images.test.mjs
+node --test scripts/tests/multi-tenant-platform-release*.test.mjs scripts/tests/studio-release-images.test.mjs scripts/tests/studio-release-workflow.test.mjs
 node --test tests/scripts/v3-workflow-routing.test.mjs
 actionlint .github/workflows/v3-multi-tenant-platform-release.yml
+pnpm exec oxlint --type-aware --deny-warnings --no-error-on-unmatched-pattern -- scripts/multi-tenant-platform-release.mjs scripts/tests/multi-tenant-platform-release*.test.mjs
 ```
 
-The routing test requires the root development dependency `yaml`. These checks cover version handling, publication ordering, repeat/partial-write recovery, stale aliases, wrong-source digests, workflow credential boundaries and dry-run guards. They do not establish that production credentials work or that an image was built and pushed; that requires a real Actions run.
+The routing test requires the root development dependency `yaml`. Run the Changed files lint/format checks as well as the behavioral tests; passing tests alone does not prove CI compliance. These checks establish local source/behavior parity and publication/recovery invariants, not working production credentials, successful image builds or runtime acceptance. Those remain unverified until an authorized Actions run and runtime checks complete.

@@ -1,161 +1,174 @@
-import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+
+export const editions = ['multi-tenant-platform-app'];
+const architectures = ['amd64', 'arm64'];
+const indexType = 'application/vnd.oci.image.index.v1+json';
+const hash = (bytes) =>
+  `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+const semver =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$/;
+const digestPattern = /^sha256:[a-f0-9]{64}$/;
+
+// Use Studio's unchanged registry transport; publication behavior below is its single-image copy.
+export { Registry } from './studio-release-images.mjs';
 import { Registry } from './studio-release-images.mjs';
 
-export const repository = 'nocobase/multi-tenant-platform-app';
-const architectures = ['amd64', 'arm64'];
-const digestPattern = /^sha256:[a-f0-9]{64}$/;
-const hash = (body) =>
-  `sha256:${createHash('sha256').update(body).digest('hex')}`;
-
-/** Keep the application's version; never stamp a development version into a release. */
-export function releaseVersion(version) {
-  const match =
-    /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(beta\.(0|[1-9]\d*)))?$/.exec(
-      version,
-    );
-  if (!match || match[0] !== version || version.length > 128) {
-    throw new Error(
-      'Expected a stable version or X.Y.Z-beta.N without build metadata.',
-    );
-  }
-  const [, major, minor, patch, prerelease, beta] = match;
-  return {
-    version,
-    channel: prerelease ? 'beta' : 'latest',
-    next: prerelease
-      ? `${major}.${minor}.${patch}-beta.${BigInt(beta) + 1n}`
-      : `${major}.${minor}.${BigInt(patch) + 1n}`,
-  };
-}
-
-function identity(version, commit) {
-  releaseVersion(version);
-  if (!/^[a-f0-9]{40}$/.test(commit))
-    throw new Error('Expected a full source commit SHA.');
-}
-
-/** A read-only plan records alias baselines so a delayed retry cannot undo a newer release. */
-export async function prepareImage(registry, { version, commit }) {
-  identity(version, commit);
-  const { channel } = releaseVersion(version);
-  if (registry && (await registry.digest(repository, version))) {
-    throw new Error(
-      'Version already exists. Re-run failed jobs of the original run; do not rebuild it.',
-    );
-  }
-  const current = (tag) => (registry ? registry.digest(repository, tag) : null);
-  const aliases = { [channel]: await current(channel) };
-  if (channel === 'beta' && registry) {
-    const latest = await current('latest');
-    if (!latest) aliases.latest = null;
-    else {
-      const matching = [];
-      for (const tag of await registry.tags(repository)) {
-        if (
-          /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(tag) &&
-          (await current(tag)) === latest
-        )
-          matching.push(tag);
-      }
-      if (matching.length && matching.every((tag) => tag.includes('-')))
-        aliases.latest = latest;
-    }
-  }
-  return {
-    repository,
-    version,
-    commit,
-    channel,
-    aliases,
-    registryChecked: Boolean(registry),
-  };
-}
-
-/** Publish an immutable two-platform index, then advance aliases; identical retries are no-ops. */
-export async function publishImage(registry, plan, platforms) {
-  identity(plan.version, plan.commit);
-  const channel = releaseVersion(plan.version).channel;
+/** Capture moving-tag baselines before building, so a delayed retry cannot roll back a newer release. */
+export async function prepareImages(registry, { version, commit, channel }) {
   if (
-    plan.repository !== repository ||
-    plan.channel !== channel ||
-    !plan.registryChecked ||
-    !Object.hasOwn(plan.aliases, channel) ||
-    Object.keys(plan.aliases).some(
-      (tag) => ![channel, 'latest'].includes(tag),
-    ) ||
-    Object.values(plan.aliases).some(
-      (digest) => digest !== null && !digestPattern.test(digest),
-    ) ||
-    platforms.length !== architectures.length
+    !semver.test(version) ||
+    !/^[a-f0-9]{40}$/.test(commit) ||
+    !['beta', 'latest'].includes(channel)
   )
-    throw new Error('Invalid release plan.');
-  const manifests = [];
-  for (const architecture of architectures) {
-    const records = platforms.filter(
-      (item) => item.architecture === architecture,
-    );
-    if (records.length !== 1)
-      throw new Error(`Expected exactly one ${architecture} digest.`);
-    const item = records[0];
-    if (
-      item.commit !== plan.commit ||
-      item.version !== plan.version ||
-      !digestPattern.test(item.digest)
-    ) {
-      throw new Error('Platform artifact does not match the release plan.');
+    throw new Error('Invalid release identity.');
+  const plan = { version, commit, channel, images: [] };
+  for (const edition of editions) {
+    const repository = `nocobase/${edition}`;
+    if (registry && (await registry.digest(repository, version)))
+      throw new Error(
+        `${repository}:${version} already exists. Resume the original run's failed jobs; do not rebuild this version.`,
+      );
+    const aliases = {};
+    const current = async (tag) =>
+      registry ? registry.digest(repository, tag) : null;
+    let reason;
+    if (channel === 'latest') {
+      aliases.latest = await current('latest');
+      reason = 'channel=latest always moves latest';
+    } else {
+      aliases.beta = await current('beta');
+      const latest = await current('latest');
+      if (!registry)
+        reason = 'registry not checked (dry run without credentials)';
+      else if (!latest) {
+        aliases.latest = null;
+        reason = 'latest does not exist yet';
+      } else {
+        const matched = [];
+        for (const tag of await registry.tags(repository)) {
+          if (semver.test(tag) && (await current(tag)) === latest)
+            matched.push(tag);
+        }
+        if (matched.length && matched.every((tag) => tag.includes('-'))) {
+          aliases.latest = latest;
+          reason = 'latest points only to prerelease versions';
+        } else
+          reason = matched.length
+            ? 'latest is a stable release; unchanged'
+            : 'latest has no matching version; unchanged';
+      }
     }
-    manifests.push({
-      ...(await registry.manifest(repository, item.digest)),
-      platform: { os: 'linux', architecture },
+    plan.images.push({
+      edition,
+      repository,
+      aliases,
+      tags: [version, ...Object.keys(aliases)],
+      latestReason: reason,
     });
   }
-  const body = JSON.stringify({
-    schemaVersion: 2,
-    mediaType: 'application/vnd.oci.image.index.v1+json',
-    manifests,
-    annotations: {
-      'org.opencontainers.image.title': 'NocoBase Multi-tenant Platform',
-      'org.opencontainers.image.source': `https://github.com/${repository}`,
-      'org.opencontainers.image.revision': plan.commit,
-      'org.opencontainers.image.version': plan.version,
-    },
-  });
-  const digest = hash(body);
-  const check = async (tag, before) => {
-    const now = await registry.digest(repository, tag);
-    if (now !== before && now !== digest)
-      throw new Error(`Refusing to overwrite ${repository}:${tag}.`);
-    return now;
-  };
-  await check(plan.version, null);
-  for (const [tag, before] of Object.entries(plan.aliases))
-    await check(tag, before);
-  // Recheck immediately before each write. Only this serialized workflow may publish this repository.
-  if (!(await check(plan.version, null)))
-    await registry.put(repository, plan.version, body);
-  for (const [tag, before] of Object.entries(plan.aliases)) {
-    if ((await check(tag, before)) !== digest)
-      await registry.put(repository, tag, body);
-  }
-  return digest;
+  return plan;
 }
 
-/** Change only the root version, preserving formatting, dependency versions and template metadata. */
-export function bumpManifest(source, version, next) {
-  assert.equal(releaseVersion(version).next, next);
-  const before = JSON.parse(source);
-  assert.equal(before.version, version);
-  const result = source.replace(/^(\s{2}"version": ")[^"]*(")/m, `$1${next}$2`);
-  const after = JSON.parse(result);
-  assert.equal(after.version, next);
-  delete before.version;
-  delete after.version;
-  assert.deepEqual(after, before);
-  return result;
+export async function publishImages(registry, plan, platforms) {
+  if (
+    !semver.test(plan.version) ||
+    !/^[a-f0-9]{40}$/.test(plan.commit) ||
+    !['beta', 'latest'].includes(plan.channel) ||
+    JSON.stringify(plan.images.map((image) => image.edition)) !==
+      JSON.stringify(editions) ||
+    platforms.length !== editions.length * architectures.length
+  )
+    throw new Error('Invalid release plan.');
+  const ready = [];
+  for (const image of plan.images) {
+    if (
+      image.repository !== `nocobase/${image.edition}` ||
+      JSON.stringify(image.tags) !==
+        JSON.stringify([plan.version, ...Object.keys(image.aliases)]) ||
+      Object.keys(image.aliases).some(
+        (tag) => !['beta', 'latest'].includes(tag),
+      ) ||
+      Object.values(image.aliases).some(
+        (digest) => digest !== null && !digestPattern.test(digest),
+      )
+    )
+      throw new Error('Invalid image plan.');
+    const manifests = [];
+    for (const architecture of architectures) {
+      const records = platforms.filter(
+        (item) =>
+          item.edition === image.edition && item.architecture === architecture,
+      );
+      if (records.length !== 1)
+        throw new Error(
+          `Expected exactly one ${image.edition}/${architecture} artifact.`,
+        );
+      const item = records[0];
+      if (
+        item.commit !== plan.commit ||
+        item.version !== plan.version ||
+        !digestPattern.test(item.digest)
+      )
+        throw new Error('Platform artifact does not match the release plan.');
+      manifests.push({
+        ...(await registry.manifest(image.repository, item.digest)),
+        platform: { os: 'linux', architecture },
+      });
+    }
+    const body = JSON.stringify({
+      schemaVersion: 2,
+      mediaType: indexType,
+      manifests,
+      annotations: {
+        'org.opencontainers.image.description': {
+          'multi-tenant-platform-app': 'NocoBase Multi-tenant Platform',
+        }[image.edition],
+        'org.opencontainers.image.revision': plan.commit,
+        'org.opencontainers.image.version': plan.version,
+        'com.nocobase.multi-tenant-platform.edition': image.edition,
+      },
+    });
+    const digest = hash(body);
+    const existing = await registry.digest(image.repository, plan.version);
+    if (existing && existing !== digest)
+      throw new Error(
+        `Refusing to overwrite ${image.repository}:${plan.version}.`,
+      );
+    // Validate all editions before performing any write.
+    for (const [tag, before] of Object.entries(image.aliases)) {
+      const now = await registry.digest(image.repository, tag);
+      if (now !== before && now !== digest)
+        throw new Error(
+          `${image.repository}:${tag} changed since preparation. Refusing to roll it back.`,
+        );
+    }
+    ready.push({ ...image, body, digest });
+  }
+  // Publish all immutable versions before advancing any moving tag.
+  for (const image of ready) {
+    const current = await registry.digest(image.repository, plan.version);
+    if (current && current !== image.digest)
+      throw new Error(
+        `Refusing to overwrite ${image.repository}:${plan.version}.`,
+      );
+    if (!current)
+      await registry.put(image.repository, plan.version, image.body);
+  }
+  for (const image of ready) {
+    for (const tag of Object.keys(image.aliases)) {
+      const current = await registry.digest(image.repository, tag);
+      if (current !== image.aliases[tag] && current !== image.digest)
+        throw new Error(
+          `${image.repository}:${tag} changed during publication.`,
+        );
+      if (current !== image.digest)
+        await registry.put(image.repository, tag, image.body);
+    }
+  }
+  return ready.map(({ edition, digest }) => ({ edition, digest }));
 }
 
 if (
@@ -165,52 +178,50 @@ if (
   const output = (key, value) =>
     appendFileSync(process.env.GITHUB_OUTPUT, `${key}=${value}\n`);
   const command = process.argv[2];
-  if (command === 'version') {
-    const manifest = JSON.parse(readFileSync(process.argv[3], 'utf8'));
-    assert.equal(manifest.name, '@nocobase/multi-tenant-platform-app');
-    for (const [key, value] of Object.entries(releaseVersion(manifest.version)))
-      output(key, value);
-  } else if (command === 'bump') {
-    const file = process.argv[3];
-    writeFileSync(
-      file,
-      bumpManifest(
-        readFileSync(file, 'utf8'),
-        process.env.VERSION,
-        process.env.NEXT,
+  const password = process.env.DOCKER_PUBLISH_TOKEN;
+  if (command === 'prepare') {
+    if (!password && process.env.DRY_RUN !== 'true')
+      throw new Error('Registry credentials are required.');
+    const plan = await prepareImages(
+      password ? new Registry(process.env.REGISTRY, password) : null,
+      {
+        version: process.env.VERSION,
+        commit: process.env.COMMIT,
+        channel: process.env.CHANNEL,
+      },
+    );
+    output('image_plan', JSON.stringify(plan));
+    for (const image of plan.images) {
+      const prefix = { 'multi-tenant-platform-app': '' }[image.edition];
+      appendFileSync(
+        process.env.GITHUB_OUTPUT,
+        `${prefix}tags<<EOF\n${image.tags.join('\n')}\nEOF\n`,
+      );
+      output(`${prefix}latest_reason`, image.latestReason);
+    }
+  } else if (command === 'publish') {
+    if (!password) throw new Error('Registry credentials are required.');
+    const platforms = editions.flatMap((edition) =>
+      architectures.map((arch) =>
+        JSON.parse(
+          readFileSync(
+            path.join(process.env.DIGESTS, `${edition}-${arch}.json`),
+            'utf8',
+          ),
+        ),
       ),
     );
-  } else {
-    const password = process.env.DOCKER_PUBLISH_TOKEN;
-    if (!password && (command !== 'prepare' || process.env.DRY_RUN !== 'true'))
-      throw new Error('Registry credentials are required.');
-    if (command === 'prepare') {
-      const plan = await prepareImage(
-        password ? new Registry(process.env.REGISTRY, password) : null,
-        {
-          version: process.env.VERSION,
-          commit: process.env.COMMIT,
-        },
-      );
-      output('image_plan', JSON.stringify(plan));
-      if (!password)
-        console.warn(
-          '::warning::Dry run without registry credentials; publication availability is not checked.',
-        );
-    } else if (command === 'publish') {
-      const platforms = architectures.map((arch) =>
-        JSON.parse(
-          readFileSync(path.join(process.env.DIGESTS, `${arch}.json`), 'utf8'),
-        ),
-      );
+    const result = await publishImages(
+      new Registry(process.env.REGISTRY, password, 'pull,push'),
+      JSON.parse(process.env.IMAGE_PLAN),
+      platforms,
+    );
+    for (const { edition, digest } of result)
       output(
-        'digest',
-        await publishImage(
-          new Registry(process.env.REGISTRY, password, 'pull,push'),
-          JSON.parse(process.env.IMAGE_PLAN),
-          platforms,
-        ),
+        {
+          'multi-tenant-platform-app': 'digest',
+        }[edition],
+        digest,
       );
-    } else throw new Error('Use version, prepare, publish or bump.');
-  }
+  } else throw new Error('Use prepare or publish.');
 }

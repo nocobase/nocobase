@@ -1,14 +1,23 @@
 name: V3 Multi-tenant Platform Release
-run-name: multi-tenant-platform-release${{ inputs.dry_run && ' (dry run)' || '' }}
+run-name: multi-tenant-platform-release:${{ inputs.channel }}${{ inputs.dry_run && ' (dry run)' || '' }}
 
-# Release the application, not a framework template. See .github/MULTI-TENANT-PLATFORM-RELEASE.md.
-# Like Studio, publish each platform by digest before assigning immutable version and moving channel tags.
-# Private source and build output must never enter public Actions artifacts or shared caches.
+# Adapted from v3-studio-release.yml: keep its release, status and recovery behavior.
+# Differences: one application image, main for both channels, pinned Pro/framework source and pnpm build.
+# No Studio editions, public CE mirrors, runner gate, installer or website product artifacts.
+# Source-owned release notes remain optional, with Studio's warning/fallback behavior.
+# See .github/MULTI-TENANT-PLATFORM-RELEASE.md. Risk hardening is outside this adaptation.
 on:
   workflow_dispatch:
     inputs:
+      channel:
+        description: 'Image channel; both beta and latest release the application main branch'
+        type: choice
+        options:
+          - beta
+          - latest
+        default: latest
       dry_run:
-        description: 'Resolve and build both platforms without publishing, tagging or bumping versions'
+        description: 'Dry run: resolve, validate and build without pushing, tagging or merging anything'
         type: boolean
         default: false
       source_ref:
@@ -16,31 +25,33 @@ on:
         type: string
         default: ''
 
-permissions:
-  contents: read
-
 concurrency:
   group: multi-tenant-platform-release
   cancel-in-progress: false
 
+permissions:
+  contents: read
+
 env:
   REGISTRY: pkg-v3.nocobase.com
   IMAGE_REPOSITORY: nocobase/multi-tenant-platform-app
-  SOURCE_BRANCH: main
   DOCKER_BUILD_RECORD_UPLOAD: 'false'
   DOCKER_BUILD_SUMMARY: 'false'
 
 jobs:
   prepare:
-    name: Prepare the platform release
+    name: Prepare the Multi-tenant Platform release
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     outputs:
+      source_branch: ${{ steps.source.outputs.branch }}
       commit: ${{ steps.source.outputs.commit }}
       version: ${{ steps.version.outputs.version }}
       next_version: ${{ steps.version.outputs.next }}
-      channel: ${{ steps.version.outputs.channel }}
-      image_plan: ${{ steps.plan.outputs.image_plan }}
+      bump_branch: ${{ steps.version.outputs.bump_branch }}
+      tags: ${{ steps.tags.outputs.tags }}
+      latest_reason: ${{ steps.tags.outputs.latest_reason }}
+      image_plan: ${{ steps.tags.outputs.image_plan }}
     steps:
       - name: Check out release tooling
         uses: actions/checkout@v4
@@ -56,28 +67,55 @@ jobs:
         with:
           node-version: 24
 
-      - name: Check publication rules
+      - name: Check image publication rules
         run: node --test scripts/tests/multi-tenant-platform-release*.test.mjs scripts/tests/studio-release-images.test.mjs
 
-      - name: Validate inputs and publication credentials
+      - name: Check the registry publish token
+        id: publish_token
+        env:
+          DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ -n "$DOCKER_PUBLISH_TOKEN" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "configured=false" >> "$GITHUB_OUTPUT"
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::warning::The repository secret DOCKER_PUBLISH_TOKEN is not configured; this dry run skips the registry checks."
+            exit 0
+          fi
+          echo "::error::The repository secret DOCKER_PUBLISH_TOKEN is not configured. Set it to the private registry's PUBLISH_TOKEN (Settings -> Secrets and variables -> Actions)."
+          exit 1
+
+      - name: Validate source override
         env:
           SOURCE_REF: ${{ inputs.source_ref }}
           DRY_RUN: ${{ inputs.dry_run }}
-          DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
         run: |
           if [ -n "$SOURCE_REF" ]; then
-            if [ "$DRY_RUN" != true ] || ! [[ "$SOURCE_REF" =~ ^[a-f0-9]{40}$ ]]; then
-              echo '::error::source_ref requires dry_run and a full lowercase commit SHA.'
+            if [ "$DRY_RUN" != "true" ] || ! [[ "$SOURCE_REF" =~ ^[a-f0-9]{40}$ ]]; then
+              echo "::error::source_ref requires dry_run and a full lowercase commit SHA."
               exit 1
             fi
           fi
-          if [ "$DRY_RUN" != true ] && [ -z "$DOCKER_PUBLISH_TOKEN" ]; then
-            echo '::error::Configure DOCKER_PUBLISH_TOKEN before publishing.'
-            exit 1
-          fi
+
+      - name: Pick the source branch
+        id: channel
+        env:
+          CHANNEL: ${{ inputs.channel }}
+        run: |
+          case "$CHANNEL" in
+            beta) echo "branch=main" >> "$GITHUB_OUTPUT" ;;
+            latest) echo "branch=main" >> "$GITHUB_OUTPUT" ;;
+            *)
+              echo "::error::Unknown channel '$CHANNEL'"
+              exit 1
+              ;;
+          esac
 
       - name: Create a read-only source token
-        id: source-token
+        id: app-token
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.NOCOBASE_APP_ID }}
@@ -87,67 +125,127 @@ jobs:
           permission-contents: read
           skip-token-revoke: true
 
-      - name: Resolve the application once
+      - name: Resolve the source
         id: source
         env:
-          GH_TOKEN: ${{ steps.source-token.outputs.token }}
-          SOURCE_REF: ${{ inputs.source_ref }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          BRANCH: ${{ steps.channel.outputs.branch }}
+          REF: ${{ inputs.source_ref || steps.channel.outputs.branch }}
         run: |
-          commit=$(gh api "repos/${IMAGE_REPOSITORY}/commits/${SOURCE_REF:-$SOURCE_BRANCH}" --jq .sha)
-          [[ "$commit" =~ ^[a-f0-9]{40}$ ]]
-          gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/${IMAGE_REPOSITORY}/contents/package.json?ref=${commit}" > "$RUNNER_TEMP/platform-package.json"
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          commit=$(gh api "repos/nocobase/multi-tenant-platform-app/commits/${REF}" --jq .sha)
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/nocobase/multi-tenant-platform-app/contents/package.json?ref=${commit}" > "$RUNNER_TEMP/multi-tenant-platform-app-package.json"
+          {
+            echo "branch=${BRANCH}"
+            echo "commit=${commit}"
+          } >> "$GITHUB_OUTPUT"
+          echo "nocobase/multi-tenant-platform-app ${BRANCH} is at ${commit}"
 
-      - name: Read and validate the application version
+      - name: Read and validate the version
         id: version
-        run: node scripts/multi-tenant-platform-release.mjs version "$RUNNER_TEMP/platform-package.json"
-
-      - name: Require an unused source tag and bump branch
-        if: ${{ inputs.source_ref == '' }}
-        env:
-          GH_TOKEN: ${{ steps.source-token.outputs.token }}
-          VERSION: ${{ steps.version.outputs.version }}
-          NEXT: ${{ steps.version.outputs.next }}
         run: |
-          for ref in "tags/v${VERSION}" "heads/release/multi-tenant-platform-${NEXT}"; do
-            # A permission or network error is not evidence that the ref is free.
-            gh api "repos/${IMAGE_REPOSITORY}/git/matching-refs/${ref}" > "$RUNNER_TEMP/refs.json"
-            if jq -e --arg ref "refs/$ref" 'any(.[]; .ref == $ref)' "$RUNNER_TEMP/refs.json" > /dev/null; then
-              echo "::error::${ref} already exists. Resume the original run's failed jobs instead."
+          if ! jq -e '.scripts["build"] | type == "string"' "$RUNNER_TEMP/multi-tenant-platform-app-package.json" > /dev/null; then
+            echo "::error::This application revision has no build entry."
+            exit 1
+          fi
+          version=$(jq -r '.version // empty' "$RUNNER_TEMP/multi-tenant-platform-app-package.json")
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+          if ! [[ "$version" =~ $semver ]]; then
+            echo "::error::Multi-tenant Platform's package.json has no valid semver version (found '${version}')."
+            exit 1
+          fi
+          if [[ "$version" == *-* ]]; then
+            core=${version%%-*}
+            pre=${version#*-}
+            last=${pre##*.}
+            if ! [[ "$last" =~ ^[0-9]+$ ]]; then
+              echo "::error::Cannot compute the next version of ${version}: its prerelease part does not end in a number."
               exit 1
             fi
-          done
+            if [[ "$pre" == *.* ]]; then
+              next="${core}-${pre%.*}.$((10#$last + 1))"
+            else
+              next="${core}-$((10#$last + 1))"
+            fi
+          else
+            IFS=. read -r major minor patch <<< "$version"
+            next="${major}.${minor}.$((10#$patch + 1))"
+          fi
+          {
+            echo "version=${version}"
+            echo "next=${next}"
+            echo "bump_branch=release/multi-tenant-platform-app-${next}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Releasing ${version}; the source branch moves on to ${next}."
+
+      - name: Check multi-tenant-platform-app's tag and bump branch are free
+        if: ${{ inputs.source_ref == '' }}
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          BUMP_BRANCH: ${{ steps.version.outputs.bump_branch }}
+        run: |
+          if gh api "repos/nocobase/multi-tenant-platform-app/git/matching-refs/tags/v${VERSION}" --jq '.[].ref' | grep -qxF "refs/tags/v${VERSION}"; then
+            echo "::error::nocobase/multi-tenant-platform-app already has the tag v${VERSION}: this version was released. Bump the version in Multi-tenant Platform's package.json first."
+            exit 1
+          fi
+          if gh api "repos/nocobase/multi-tenant-platform-app/git/matching-refs/heads/${BUMP_BRANCH}" --jq '.[].ref' | grep -qxF "refs/heads/${BUMP_BRANCH}"; then
+            echo "::error::nocobase/multi-tenant-platform-app already has the branch ${BUMP_BRANCH}, left by an earlier release. Merge or delete it first."
+            exit 1
+          fi
 
       - name: Revoke the source token
-        if: ${{ always() && steps.source-token.outputs.token != '' }}
+        if: ${{ always() && steps.app-token.outputs.token != '' }}
         env:
-          GH_TOKEN: ${{ steps.source-token.outputs.token }}
-        run: gh api --method DELETE installation/token
+          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+        run: |
+          curl --fail-with-body --silent --show-error --location \
+            --request DELETE \
+            --header 'Accept: application/vnd.github+json' \
+            --header "Authorization: Bearer $APP_TOKEN" \
+            --header 'X-GitHub-Api-Version: 2022-11-28' \
+            https://api.github.com/installation/token
 
-      - name: Plan image tags without writing to the registry
-        id: plan
+      - name: Check the registry and name the tags
+        id: tags
         env:
           DOCKER_PUBLISH_TOKEN: ${{ inputs.source_ref == '' && secrets.DOCKER_PUBLISH_TOKEN || '' }}
           DRY_RUN: ${{ inputs.dry_run }}
+          CHANNEL: ${{ inputs.channel }}
           VERSION: ${{ steps.version.outputs.version }}
           COMMIT: ${{ steps.source.outputs.commit }}
         run: node scripts/multi-tenant-platform-release.mjs prepare
 
-      - name: Summarize the resolved release
+      - name: Summary
         env:
+          CHANNEL: ${{ inputs.channel }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          BRANCH: ${{ steps.source.outputs.branch }}
           COMMIT: ${{ steps.source.outputs.commit }}
-          IMAGE_PLAN: ${{ steps.plan.outputs.image_plan }}
+          VERSION: ${{ steps.version.outputs.version }}
           NEXT: ${{ steps.version.outputs.next }}
+          TAGS: ${{ steps.tags.outputs.tags }}
+          LATEST_REASON: ${{ steps.tags.outputs.latest_reason }}
         run: |
           {
-            echo '## Multi-tenant Platform release plan'
-            echo "Source: ${IMAGE_REPOSITORY}@${COMMIT} (${SOURCE_BRANCH})"
-            echo "Next application version: ${NEXT}"
-            echo 'Platforms: linux/amd64, linux/arm64'
-            echo '```json'
-            printf '%s\n' "$IMAGE_PLAN" | jq .
-            echo '```'
+            if [ "$DRY_RUN" = "true" ]; then
+              echo '### Multi-tenant Platform release (dry run: nothing is pushed)'
+            else
+              echo '### Multi-tenant Platform release'
+            fi
+            echo
+            echo "| | |"
+            echo "| --- | --- |"
+            echo "| Version | \`${VERSION}\` |"
+            echo "| Channel | \`${CHANNEL}\` |"
+            echo "| Source | \`nocobase/multi-tenant-platform-app@${BRANCH}\` (\`${COMMIT}\`) |"
+            echo "| Next version | \`${NEXT}\` |"
+            echo "| Multi-tenant Platform latest | ${LATEST_REASON} |"
+            echo
+            echo 'Tags to push:'
+            echo
+            while IFS= read -r tag; do
+              if [ -n "$tag" ]; then echo "- \`${REGISTRY}/${IMAGE_REPOSITORY}:${tag}\`"; fi
+            done <<< "$TAGS"
           } >> "$GITHUB_STEP_SUMMARY"
 
   image:
@@ -158,6 +256,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        edition: [multi-tenant-platform-app]
+        arch: [amd64, arm64]
         include:
           - arch: amd64
             target: linux-x64
@@ -280,7 +380,7 @@ jobs:
           username: ci
           password: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
 
-      - name: Build and push by digest only
+      - name: Build and push
         id: build
         uses: docker/build-push-action@v6
         with:
@@ -290,44 +390,46 @@ jobs:
           build-args: |
             DIST=prebuilt
             NODE_VERSION=24.15.0
-          labels: |
-            org.opencontainers.image.source=https://github.com/nocobase/multi-tenant-platform-app
-            org.opencontainers.image.revision=${{ needs.prepare.outputs.commit }}
-            org.opencontainers.image.version=${{ needs.prepare.outputs.version }}
-          outputs: ${{ inputs.dry_run && 'type=cacheonly' || format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, env.IMAGE_REPOSITORY) }}
+          outputs: ${{ inputs.dry_run && 'type=cacheonly' || format('type=image,name={0}/{1},push-by-digest=true,name-canonical=true,push=true', env.REGISTRY, format('nocobase/{0}', matrix.edition)) }}
           provenance: false
           sbom: false
 
-      - name: Export public digest metadata only
+      - name: Export the digest
         if: ${{ !inputs.dry_run }}
         env:
           DIGEST: ${{ steps.build.outputs.digest }}
+          EDITION: ${{ matrix.edition }}
           ARCH: ${{ matrix.arch }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
           VERSION: ${{ needs.prepare.outputs.version }}
         run: |
-          [[ "$DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
-          mkdir -p "$RUNNER_TEMP/digests"
-          jq -n --arg architecture "$ARCH" --arg digest "$DIGEST" --arg commit "$COMMIT" --arg version "$VERSION" \
-            '{architecture:$architecture,digest:$digest,commit:$commit,version:$version}' > "$RUNNER_TEMP/digests/${ARCH}.json"
+          if [ -z "$DIGEST" ]; then
+            echo "::error::The build reported no digest."
+            exit 1
+          fi
+          mkdir -p "${RUNNER_TEMP}/digests"
+          jq -n --arg edition "$EDITION" --arg architecture "$ARCH" --arg digest "$DIGEST" \
+            --arg commit "$COMMIT" --arg version "$VERSION" \
+            '{edition:$edition,architecture:$architecture,digest:$digest,commit:$commit,version:$version}' \
+            > "$RUNNER_TEMP/digests/${EDITION}-${ARCH}.json"
 
       - name: Upload the digest
         if: ${{ !inputs.dry_run }}
         uses: actions/upload-artifact@v4
         with:
-          name: platform-digest-${{ matrix.arch }}
-          path: ${{ runner.temp }}/digests/*.json
+          name: digest-${{ matrix.edition }}-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
           if-no-files-found: error
           retention-days: 30
 
   manifest:
-    name: Publish the multi-platform manifest
+    name: Publish the platform manifest
     needs: [prepare, image]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      digest: ${{ steps.publish.outputs.digest }}
+      digest: ${{ steps.push.outputs.digest }}
     steps:
       - name: Check out release tooling
         uses: actions/checkout@v4
@@ -344,12 +446,14 @@ jobs:
       - name: Download the original platform digests
         uses: actions/download-artifact@v4
         with:
-          pattern: platform-digest-*
           path: ${{ runner.temp }}/digests
+          pattern: digest-*
           merge-multiple: true
 
-      - name: Publish missing tags without overwriting newer releases
-        id: publish
+      # The inputs and immutable artifacts are retained when failed jobs are rerun.
+      # Publish the version tag before aliases; never overwrite a conflicting version or a newer alias.
+      - name: Publish missing manifests
+        id: push
         env:
           DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
           IMAGE_PLAN: ${{ needs.prepare.outputs.image_plan }}
@@ -357,27 +461,18 @@ jobs:
         run: node scripts/multi-tenant-platform-release.mjs publish
 
   release:
-    name: Tag the application and advance its version
+    name: Tag multi-tenant-platform-app and bump its version
     needs: [prepare, manifest]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    outputs:
+      tagged: ${{ steps.tag.outputs.tagged }}
+      merged: ${{ steps.merge.outputs.merged }}
+      pr_url: ${{ steps.merge.outputs.url }}
     steps:
-      - name: Check out release tooling
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.sha }}
-          sparse-checkout: scripts
-          path: tooling
-          persist-credentials: false
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - name: Create an application-only write token
-        id: release-token
+      - name: Create a multi-tenant-platform-app write token
+        id: release_token
         uses: actions/create-github-app-token@v2
         with:
           app-id: ${{ vars.NOCOBASE_APP_ID }}
@@ -387,121 +482,452 @@ jobs:
           permission-contents: write
           permission-pull-requests: write
 
-      - name: Check out the released application without submodules
+      - name: Check out the released commit
         uses: actions/checkout@v4
         with:
           repository: nocobase/multi-tenant-platform-app
           ref: ${{ needs.prepare.outputs.commit }}
-          token: ${{ steps.release-token.outputs.token }}
-          path: application
+          token: ${{ steps.release_token.outputs.token }}
           persist-credentials: false
           fetch-depth: 0
+          fetch-tags: true
           show-progress: false
 
-      - name: Tag the exact released commit
-        working-directory: application
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Configure git
         env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          RELEASE_TOKEN: ${{ steps.release_token.outputs.token }}
+        run: |
+          git config user.name "nocobase[bot]"
+          git config user.email "179432756+nocobase[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${RELEASE_TOKEN}@github.com/nocobase/multi-tenant-platform-app.git"
+
+      - name: Tag the released commit
+        id: tag
+        env:
           VERSION: ${{ needs.prepare.outputs.version }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
         run: |
-          gh auth setup-git
-          git config user.name 'nocobase[bot]'
-          git config user.email '179432756+nocobase[bot]@users.noreply.github.com'
           tag="v${VERSION}"
-          remote=$(git ls-remote origin "refs/tags/${tag}" "refs/tags/${tag}^{}" | awk '{print $1}' | tail -n 1)
+          # ls-remote lists an annotated tag's peeled `^{}` line after the tag itself, and that line is the commit.
+          remote=$(git ls-remote origin "refs/tags/${tag}" "refs/tags/${tag}^{}" | awk '{ print $1 }' | tail -n 1)
           if [ -n "$remote" ]; then
-            test "$remote" = "$COMMIT" || { echo '::error::Release tag points to another commit.'; exit 1; }
+            if [ "$remote" != "$COMMIT" ]; then
+              echo "::error::nocobase/multi-tenant-platform-app's tag ${tag} points to ${remote} instead of the released commit ${COMMIT}."
+              exit 1
+            fi
+            echo "Tag ${tag} already points to the released commit."
           else
             git tag "$tag" "$COMMIT"
             git push origin "refs/tags/${tag}:refs/tags/${tag}"
           fi
+          echo "tagged=true" >> "$GITHUB_OUTPUT"
 
-      - name: Create the GitHub release
+      - name: Write the release notes
+        id: notes
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          GH_TOKEN: ${{ steps.release_token.outputs.token }}
           VERSION: ${{ needs.prepare.outputs.version }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
-          CHANNEL: ${{ needs.prepare.outputs.channel }}
-          DIGEST: ${{ needs.manifest.outputs.digest }}
+          CHANNEL: ${{ inputs.channel }}
         run: |
-          # A failed lookup is not treated as a successful existing release; creation errors remain visible.
-          if gh release view "v${VERSION}" -R "$IMAGE_REPOSITORY" > /dev/null 2>&1; then exit 0; fi
-          args=(--latest)
-          if [ "$CHANNEL" = beta ]; then args=(--prerelease --latest=false); fi
-          gh release create "v${VERSION}" -R "$IMAGE_REPOSITORY" --verify-tag --title "v${VERSION}" "${args[@]}" \
-            --notes "Image: \`${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\` (linux/amd64, linux/arm64). Digest: \`${DIGEST}\`. Source: \`${COMMIT}\`."
-
-      - name: Create or resume the version bump pull request
-        working-directory: application
-        env:
-          GH_TOKEN: ${{ steps.release-token.outputs.token }}
-          VERSION: ${{ needs.prepare.outputs.version }}
-          NEXT: ${{ needs.prepare.outputs.next_version }}
-          COMMIT: ${{ needs.prepare.outputs.commit }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          branch="release/multi-tenant-platform-${NEXT}"
-          subject="chore: bump multi-tenant platform version to ${NEXT} [skip ci]"
-          gh pr list -R "$IMAGE_REPOSITORY" --base "$SOURCE_BRANCH" --head "$branch" --state all \
-            --json url,state > "$RUNNER_TEMP/bump-prs.json"
-          if jq -e 'any(.[]; .state == "MERGED")' "$RUNNER_TEMP/bump-prs.json" > /dev/null; then
-            echo 'Version bump was already merged.' >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          remote=$(git ls-remote origin "refs/heads/${branch}")
-          if [ -z "$remote" ]; then
-            git switch -c "$branch" "$COMMIT"
-            node ../tooling/scripts/multi-tenant-platform-release.mjs bump package.json
-            git add package.json
-            git -c core.hooksPath=/dev/null commit -m "$subject"
-            git push origin "HEAD:refs/heads/${branch}"
+          notes="${RUNNER_TEMP}/notes"
+          tools="${RUNNER_TEMP}/multi-tenant-platform-app-release-scripts"
+          available=false
+          changelog=false
+          if [ ! -f scripts/release/release-notes.mjs ]; then
+            echo "::warning::The released commit has no scripts/release/release-notes.mjs; this release has no release notes."
           else
-            # Resume only our exact version-only commit, never merge unrelated branch content.
-            git fetch origin "refs/heads/${branch}"
-            test "$(git rev-parse FETCH_HEAD^)" = "$COMMIT"
-            test "$(git diff --name-only "$COMMIT" FETCH_HEAD)" = package.json
-            git show "${COMMIT}:package.json" > "$RUNNER_TEMP/expected-package.json"
-            node ../tooling/scripts/multi-tenant-platform-release.mjs bump "$RUNNER_TEMP/expected-package.json"
-            git show FETCH_HEAD:package.json > "$RUNNER_TEMP/actual-package.json"
-            cmp "$RUNNER_TEMP/expected-package.json" "$RUNNER_TEMP/actual-package.json"
-          fi
-          pr=$(jq -r '[.[] | select(.state == "OPEN")][0].url // empty' "$RUNNER_TEMP/bump-prs.json")
-          if [ -z "$pr" ]; then
-            pr=$(gh pr create -R "$IMAGE_REPOSITORY" --base "$SOURCE_BRANCH" --head "$branch" \
-              --title "$subject" --body "Released v${VERSION} from ${COMMIT}. Advance only the application version to ${NEXT}. Run: ${RUN_URL}")
-          fi
-          echo "Version bump: ${pr}" >> "$GITHUB_STEP_SUMMARY"
-          cd "$RUNNER_TEMP"
-          if ! gh pr merge "$pr" -R "$IMAGE_REPOSITORY" --squash --delete-branch --subject "$subject"; then
-            state=$(gh pr view "$pr" -R "$IMAGE_REPOSITORY" --json state --jq .state)
-            if [ "$state" != MERGED ]; then
-              echo "::error::Merge the version bump before releasing again: ${pr}"
-              exit 1
+            cp -R scripts/release "$tools"
+            args=(--tag "v${VERSION}" --channel "$CHANNEL" --repo nocobase/multi-tenant-platform-app --out-dir "$notes")
+            args+=(--changelog-root .)
+            if node "$tools/release-notes.mjs" "${args[@]}"; then
+              available=true
+            else
+              echo "::warning::Writing the release notes failed; this release goes on without them."
+              rm -rf "$notes"
+              for file in CHANGELOG.md CHANGELOG.zh-CN.md CHANGELOG.ja-JP.md; do
+                if git ls-files --error-unmatch -- "$file" > /dev/null 2>&1; then
+                  git checkout HEAD -- "$file"
+                else
+                  rm -f -- "$file"
+                fi
+              done
             fi
           fi
+          if [ "$available" = "true" ] && [ -n "$(git status --porcelain -- CHANGELOG.md CHANGELOG.zh-CN.md CHANGELOG.ja-JP.md)" ]; then
+            changelog=true
+          fi
+          {
+            echo "available=${available}"
+            echo "changelog=${changelog}"
+          } >> "$GITHUB_OUTPUT"
 
-  notify:
-    name: Report the release result
+      - name: Bump the version
+        env:
+          NEXT: ${{ needs.prepare.outputs.next_version }}
+          BUMP_BRANCH: ${{ needs.prepare.outputs.bump_branch }}
+          CHANGELOG: ${{ steps.notes.outputs.changelog }}
+        run: |
+          git checkout -b "$BUMP_BRANCH"
+          for manifest in package.json; do
+            # shellcheck disable=SC2016 # the single-quoted script is JavaScript, its ${} is a template literal
+            node -e '
+              const fs = require("fs");
+              const [file, next] = process.argv.slice(1);
+              const before = fs.readFileSync(file, "utf8");
+              const after = before.replace(/^(  "version": ")[^"]*(")/m, `$1${next}$2`);
+              const a = JSON.parse(before);
+              const b = JSON.parse(after);
+              if (b.version !== next) throw new Error(`${file}: no top-level version to bump`);
+              delete a.version;
+              delete b.version;
+              if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(`${file}: the bump changed more than the version`);
+              fs.writeFileSync(file, after);
+            ' "$manifest" "$NEXT"
+          done
+          git add package.json
+          if [ "$CHANGELOG" = "true" ]; then
+            for file in CHANGELOG.md CHANGELOG.zh-CN.md CHANGELOG.ja-JP.md; do
+              if [ -e "$file" ]; then git add -- "$file"; fi
+            done
+          fi
+          git diff --cached
+          git commit -m "chore: bump multi-tenant-platform-app version to ${NEXT} [skip ci]"
+          git push origin "refs/heads/${BUMP_BRANCH}:refs/heads/${BUMP_BRANCH}"
+
+      - name: Merge the bump back
+        id: merge
+        env:
+          GH_TOKEN: ${{ steps.release_token.outputs.token }}
+          SOURCE_BRANCH: ${{ needs.prepare.outputs.source_branch }}
+          BUMP_BRANCH: ${{ needs.prepare.outputs.bump_branch }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          NEXT: ${{ needs.prepare.outputs.next_version }}
+          CHANGELOG: ${{ steps.notes.outputs.changelog }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          subject="chore: bump multi-tenant-platform-app version to ${NEXT} [skip ci]"
+          body="Multi-tenant Platform \`${VERSION}\` was released as \`${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\` and tagged \`v${VERSION}\`; this moves \`${SOURCE_BRANCH}\` on to \`${NEXT}\`."
+          if [ "$CHANGELOG" = "true" ]; then body="${body} It also adds \`v${VERSION}\` to CHANGELOG.md, CHANGELOG.zh-CN.md and CHANGELOG.ja-JP.md."; fi
+          pr_url=$(gh pr create -R nocobase/multi-tenant-platform-app \
+            --base "$SOURCE_BRANCH" \
+            --head "$BUMP_BRANCH" \
+            --title "$subject" \
+            --body "${body} Released by ${RUN_URL}")
+          echo "url=${pr_url}" >> "$GITHUB_OUTPUT"
+
+          cd "$RUNNER_TEMP"
+          set +e
+          gh pr merge "$pr_url" -R nocobase/multi-tenant-platform-app --squash --delete-branch --subject "$subject"
+          rc=$?
+          set -e
+          state=$(gh pr view "$pr_url" -R nocobase/multi-tenant-platform-app --json state --jq .state || echo UNKNOWN)
+          if [ "$rc" = "0" ] || [ "$state" = "MERGED" ]; then
+            echo "merged=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Failed to merge the version bump into ${SOURCE_BRANCH}; it needs manual work: ${pr_url}"
+            echo "merged=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create the GitHub release
+        id: github_release
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.tag.outputs.tagged == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.release_token.outputs.token }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          NOTES_AVAILABLE: ${{ steps.notes.outputs.available }}
+        run: |
+          tag="v${VERSION}"
+          cd "$RUNNER_TEMP"
+          if url=$(gh release view "$tag" -R nocobase/multi-tenant-platform-app --json url --jq .url 2> /dev/null); then
+            echo "nocobase/multi-tenant-platform-app already has the release ${tag}; it is left alone: ${url}"
+            {
+              echo "result=exists"
+              echo "url=${url}"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          notes_file="${RUNNER_TEMP}/notes/release-notes.en.md"
+          if [ "$NOTES_AVAILABLE" != "true" ] || [ ! -s "$notes_file" ]; then
+            notes_file="${RUNNER_TEMP}/release-body.md"
+            echo "NocoBase Multi-tenant Platform ${VERSION}: \`${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\`." > "$notes_file"
+          fi
+          args=("$tag" -R nocobase/multi-tenant-platform-app --verify-tag --title "$tag" --notes-file "$notes_file")
+          if [ "$CHANNEL" = "beta" ]; then args+=(--prerelease --latest=false); fi
+          if gh release create "${args[@]}"; then
+            url=$(gh release view "$tag" -R nocobase/multi-tenant-platform-app --json url --jq .url || echo "https://github.com/nocobase/multi-tenant-platform-app/releases/tag/${tag}")
+            {
+              echo "result=created"
+              echo "url=${url}"
+            } >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Creating the GitHub release ${tag} of nocobase/multi-tenant-platform-app failed; create it by hand."
+            echo "result=failed" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Upload the release notes to the registry
+        id: registry_notes
+        continue-on-error: true
+        if: ${{ !cancelled() && steps.tag.outputs.tagged == 'true' && steps.notes.outputs.available == 'true' }}
+        env:
+          DOCKER_PUBLISH_TOKEN: ${{ secrets.DOCKER_PUBLISH_TOKEN }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          notes="${RUNNER_TEMP}/notes"
+          uploaded=0
+          missing=0
+          # shellcheck disable=SC2066 # This product has one image; retain Studio's per-image notes loop.
+          for repository in "$IMAGE_REPOSITORY"; do
+            edition="${repository#*/}"
+            en="${notes}/release-notes.${edition}.en.md"
+            zh="${notes}/release-notes.${edition}.zh-CN.md"
+            if [ ! -s "$en" ] || [ ! -s "$zh" ]; then
+              echo "::warning::The released commit's release notes script writes no notes for ${edition}; the registry gets no release notes for ${repository}:${VERSION}."
+              missing=$((missing + 1))
+              continue
+            fi
+            body="${RUNNER_TEMP}/registry-release-notes.${edition}.json"
+            # Japanese notes come from released commits whose script writes them; older ones send English and Chinese.
+            ja="${notes}/release-notes.${edition}.ja-JP.md"
+            if [ -s "$ja" ]; then
+              jq -nc --rawfile en "$en" --rawfile zh "$zh" --rawfile ja "$ja" '{ en: $en, "zh-CN": $zh, "ja-JP": $ja }' > "$body"
+            else
+              jq -nc --rawfile en "$en" --rawfile zh "$zh" '{ en: $en, "zh-CN": $zh }' > "$body"
+            fi
+            url="https://${REGISTRY}/-/release-notes/${repository}/${VERSION}"
+            if curl --fail-with-body --silent --show-error --retry 3 --retry-all-errors --max-time 30 \
+              --request PUT \
+              --header "authorization: Bearer ${DOCKER_PUBLISH_TOKEN}" \
+              --header 'content-type: application/json' \
+              --data-binary "@${body}" \
+              "$url"; then
+              echo
+              uploaded=$((uploaded + 1))
+            else
+              echo
+              echo "::warning::Uploading the release notes of ${repository}:${VERSION} to the registry failed; upload them by hand (PUT ${url})."
+            fi
+          done
+          if [ "$missing" = "1" ]; then
+            echo "result=skipped" >> "$GITHUB_OUTPUT"
+          elif [ "$uploaded" = "1" ]; then
+            echo "result=uploaded" >> "$GITHUB_OUTPUT"
+          elif [ "$uploaded" = "0" ]; then
+            echo "result=failed" >> "$GITHUB_OUTPUT"
+          else
+            echo "result=partial" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Summary
+        if: ${{ always() }}
+        env:
+          TAGS: ${{ needs.prepare.outputs.tags }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DIGEST: ${{ needs.manifest.outputs.digest }}
+          TAGGED: ${{ steps.tag.outputs.tagged }}
+          MERGED: ${{ steps.merge.outputs.merged }}
+          PR_URL: ${{ steps.merge.outputs.url }}
+          NEXT: ${{ needs.prepare.outputs.next_version }}
+          CHANNEL: ${{ inputs.channel }}
+          NOTES_AVAILABLE: ${{ steps.notes.outputs.available }}
+          BETA_CHANGELOG: ${{ steps.notes.outputs.changelog }}
+          RELEASE_RESULT: ${{ steps.github_release.outputs.result }}
+          RELEASE_URL: ${{ steps.github_release.outputs.url }}
+          REGISTRY_NOTES_RESULT: ${{ steps.registry_notes.outputs.result }}
+        run: |
+          notes="${RUNNER_TEMP}/notes"
+          if [ "$BETA_CHANGELOG" = "true" ]; then changelog="in the bump to \`${NEXT}\`"; else changelog="not written"; fi
+          {
+            echo '### Published'
+            echo
+            echo "Index \`${DIGEST}\`, tagged:"
+            echo
+            while IFS= read -r tag; do
+              if [ -n "$tag" ]; then echo "- \`${REGISTRY}/${IMAGE_REPOSITORY}:${tag}\`"; fi
+            done <<< "$TAGS"
+            echo
+            echo "- Git tag \`v${VERSION}\`: ${TAGGED:-not pushed}"
+            echo "- Bump to \`${NEXT}\`: ${PR_URL:-no pull request} (merged: ${MERGED:-no})"
+            echo "- GitHub release: ${RELEASE_URL:-not created} (${RELEASE_RESULT:-skipped})"
+            echo "- Changelog: ${changelog}"
+            echo "- Release notes on ${REGISTRY}/-/images: ${REGISTRY_NOTES_RESULT:-skipped}"
+            echo
+            echo "\`docker pull ${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\`"
+            echo
+            echo '### Release notes'
+            echo
+            if [ "$NOTES_AVAILABLE" = "true" ] && [ -f "${notes}/release-notes.en.md" ]; then
+              cat "${notes}/release-notes.en.md"
+              echo
+              if [ -f "${notes}/missing.json" ] && [ "$(jq 'length' "${notes}/missing.json" 2> /dev/null || echo 0)" != "0" ]; then
+                echo '#### Pull requests without a valid description'
+                echo
+                echo 'These are missing from the notes above; fix their descriptions and edit the release by hand.'
+                echo
+                jq -r '.[] | "- [#\(.number)](\(.url)) \(.title): \(.reason)"' "${notes}/missing.json"
+              fi
+            else
+              echo 'None: the released commit has no release notes script, or it failed (see the warnings).'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Check out workflow tooling
+        if: ${{ steps.merge.outputs.merged != '' }}
+        uses: actions/checkout@v4
+        with:
+          path: workflow-tooling
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Notify merge failure
+        if: ${{ steps.merge.outputs.merged == 'false' }}
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: nocobase/multi-tenant-platform-app
+          TITLE: NocoBase Multi-tenant Platform 镜像发布成功，但版本号合回失败
+          STATUS: failure
+          STATUS_TEXT_FAILURE: 需要人工介入
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          CONTENT: |
+            镜像 **${{ needs.prepare.outputs.version }}**（channel `${{ inputs.channel }}`）已推送到私有源，git tag `v${{ needs.prepare.outputs.version }}` 已打。
+
+            但把版本号改成 `${{ needs.prepare.outputs.next_version }}` 的 PR 合回 `${{ needs.prepare.outputs.source_branch }}` 失败，需要人工处理：
+            ${{ steps.merge.outputs.url }}
+
+            分支 `${{ needs.prepare.outputs.bump_branch }}` 已保留。**合回之前不要再次发布**，否则会因为版本号已存在而失败。
+        run: workflow-tooling/scripts/feishu-notify.sh
+
+      - name: Fail the run when merge back failed
+        if: ${{ steps.merge.outputs.merged == 'false' }}
+        run: exit 1
+
+      - name: Notify success
+        if: ${{ steps.merge.outputs.merged == 'true' }}
+        env:
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: nocobase/multi-tenant-platform-app
+          TITLE: NocoBase Multi-tenant Platform 镜像发布
+          STATUS: success
+          STATUS_TEXT_SUCCESS: 发布成功
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          STANDARD_TAGS: ${{ needs.prepare.outputs.tags }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          CHANNEL: ${{ inputs.channel }}
+          SOURCE_BRANCH: ${{ needs.prepare.outputs.source_branch }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          NEXT: ${{ needs.prepare.outputs.next_version }}
+          LATEST_REASON: ${{ needs.prepare.outputs.latest_reason }}
+          RELEASE_URL: ${{ steps.github_release.outputs.url }}
+          NOTES_AVAILABLE: ${{ steps.notes.outputs.available }}
+        run: |
+          notes="${RUNNER_TEMP}/notes"
+          published_tags=
+          while IFS= read -r tag; do
+            if [ -n "$tag" ]; then published_tags="${published_tags:+${published_tags} }\`multi-tenant-platform-app:${tag}\`"; fi
+          done <<< "$STANDARD_TAGS"
+          # The card stays readable and under Feishu's size limit: the Chinese notes are cut at a line boundary within
+          # 3000 characters (code points, not bytes), and the full notes are one click away on the release.
+          nl=$'\n'
+          extra=
+          if [ -n "$RELEASE_URL" ]; then
+            extra="${extra:+${extra}${nl}}GitHub Release：${RELEASE_URL}"
+          else
+            extra="${extra:+${extra}${nl}}⚠️ GitHub Release 没有创建成功，需要手动创建。"
+          fi
+          if [ "$NOTES_AVAILABLE" = "true" ] && [ -s "${notes}/release-notes.zh-CN.md" ]; then
+            # shellcheck disable=SC2016 # the single-quoted script is JavaScript
+            zh=$(node -e '
+              const fs = require("fs");
+              const [file, max] = [process.argv[1], Number(process.argv[2])];
+              const chars = Array.from(fs.readFileSync(file, "utf8").trim());
+              if (chars.length <= max) {
+                process.stdout.write(chars.join(""));
+              } else {
+                let cut = chars.slice(0, max).join("");
+                const newline = cut.lastIndexOf("\n");
+                if (newline > max / 2) cut = cut.slice(0, newline);
+                process.stdout.write(cut + "\n\n……（已截断，完整内容见 GitHub Release）");
+              }
+            ' "${notes}/release-notes.zh-CN.md" 3000)
+            missing=0
+            if [ -f "${notes}/missing.json" ]; then missing=$(jq 'length' "${notes}/missing.json" 2> /dev/null || echo 0); fi
+            if [ "$missing" != "0" ]; then
+              zh="${zh}${nl}${nl}⚠️ 有 ${missing} 个 PR 缺少有效的描述，没有进入更新说明，列表见构建详情。"
+            fi
+          else
+            zh="（没有生成更新说明，详见构建日志。）"
+          fi
+          CONTENT=$(printf '%s\n' \
+            "版本 **${VERSION}** 已发布（channel \`${CHANNEL}\`，来自 \`${SOURCE_BRANCH}\` 的 \`${COMMIT:0:7}\`）。" \
+            "" \
+            "推送的标签：${published_tags}" \
+            "latest：${LATEST_REASON}" \
+            "" \
+            "\`docker pull ${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION}\`" \
+            "" \
+            "已打 git tag \`v${VERSION}\`，\`${SOURCE_BRANCH}\` 的版本号已改为 \`${NEXT}\`。" \
+            "$extra" \
+            "" \
+            "---" \
+            "" \
+            "**更新说明**" \
+            "" \
+            "$zh")
+          export CONTENT
+          workflow-tooling/scripts/feishu-notify.sh
+
+  notify-failure:
+    name: Notify release failure
     needs: [prepare, image, manifest, release]
-    if: ${{ always() && !inputs.dry_run }}
+    if: >-
+      always() && !cancelled() && !inputs.dry_run
+      && needs.release.outputs.merged != 'false'
+      && (needs.prepare.result == 'failure' || needs.image.result == 'failure' || needs.manifest.result == 'failure'
+        || needs.release.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Summarize and notify
+      - name: Check out workflow tooling
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      # What already happened decides what needs attention: a pushed image or tag cannot be released again under the
+      # same version.
+      - name: Notify failure
         env:
-          WEBHOOK: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          WEBHOOK_URL: ${{ secrets.RELEASE_RESULT_FEISHU_WEBHOOK_URL }}
+          ACTOR: ${{ github.actor }}
+          REPOSITORY: nocobase/multi-tenant-platform-app
+          TITLE: NocoBase Multi-tenant Platform 镜像发布失败
+          STATUS: failure
+          STATUS_TEXT_FAILURE: 发布中断
+          WORKFLOW_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           VERSION: ${{ needs.prepare.outputs.version }}
-          DIGEST: ${{ needs.manifest.outputs.digest }}
-          RELEASE_RESULT: ${{ needs.release.result }}
+          CHANNEL: ${{ inputs.channel }}
           MANIFEST_RESULT: ${{ needs.manifest.result }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAGGED: ${{ needs.release.outputs.tagged }}
         run: |
-          message="Multi-tenant Platform ${VERSION}: manifest=${MANIFEST_RESULT}, release=${RELEASE_RESULT}. ${REGISTRY}/${IMAGE_REPOSITORY}:${VERSION} ${DIGEST}. ${RUN_URL}"
-          printf '%s\n' "$message" >> "$GITHUB_STEP_SUMMARY"
-          if [ -n "$WEBHOOK" ]; then
-            jq -n --arg text "$message" '{msg_type:"text",content:{text:$text}}' > "$RUNNER_TEMP/notice.json"
-            curl --fail-with-body --silent --show-error --max-time 30 \
-              -H 'Content-Type: application/json' --data-binary "@$RUNNER_TEMP/notice.json" "$WEBHOOK"
+          if [ "$TAGGED" = "true" ]; then
+            state="镜像已推送，git tag \`v${VERSION}\` 已打，但版本号加一没有完成，需要手动把 multi-tenant-platform-app 的版本号改成下一个版本。"
+          elif [ "$MANIFEST_RESULT" = "success" ]; then
+            state="镜像已推送到私有源，但 git tag \`v${VERSION}\` 没有打上，版本号也没有加一，需要手动补上。"
+          else
+            state="可能已发布部分版本或标签。请在本次运行选择 Re-run failed jobs，沿用原提交和构建产物，仅补齐缺失项；不要新建运行或重跑全部任务。若提示摘要冲突，请先人工核对。"
           fi
+          CONTENT=$(printf '%s\n' \
+            "Multi-tenant Platform ${VERSION:+**${VERSION}** }发布中断（channel \`${CHANNEL}\`），请查看 Actions 日志确认失败阶段。" \
+            "" \
+            "$state")
+          export CONTENT
+          scripts/feishu-notify.sh

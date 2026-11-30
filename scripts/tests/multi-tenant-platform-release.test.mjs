@@ -2,20 +2,49 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import test from 'node:test';
 import {
-  bumpManifest,
-  prepareImage,
-  publishImage,
-  releaseVersion,
-  repository,
+  editions,
+  prepareImages,
+  publishImages,
+  Registry,
 } from '../multi-tenant-platform-release.mjs';
+import {
+  prepareImages as studioPrepare,
+  publishImages as studioPublish,
+  Registry as StudioRegistry,
+} from '../studio-release-images.mjs';
 
 const commit = 'a'.repeat(40);
+const repository = 'nocobase/multi-tenant-platform-app';
 const hash = (body) =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`;
-function fixture(version = '1.2.3') {
+const compact = (source) => source.replace(/\s+/g, '');
+
+// This is deliberately a copy, not an opportunity to harden Studio's release policy.
+test('publication is Studio verbatim except for the single product and manifest labels', () => {
+  assert.deepEqual(editions, ['multi-tenant-platform-app']);
+  assert.equal(Registry, StudioRegistry);
+  assert.equal(
+    compact(prepareImages.toString()),
+    compact(studioPrepare.toString()),
+  );
+  const normalized = publishImages
+    .toString()
+    .replace(
+      "'multi-tenant-platform-app': 'NocoBase Multi-tenant Platform',",
+      "studio: 'NocoBase Studio', 'studio-ee': 'NocoBase Studio EE', 'studio-ce': 'NocoBase Studio CE',",
+    )
+    .replace(
+      'com.nocobase.multi-tenant-platform.edition',
+      'com.nocobase.studio.edition',
+    );
+  assert.equal(compact(normalized), compact(studioPublish.toString()));
+});
+
+function fixture(version = '1.2.3', channel = 'latest') {
   const tags = new Map();
   const writes = [];
   const platforms = ['amd64', 'arm64'].map((architecture) => ({
+    edition: editions[0],
     architecture,
     commit,
     version,
@@ -42,65 +71,22 @@ function fixture(version = '1.2.3') {
     writes,
     platforms,
     registry,
-    prepare: () => prepareImage(registry, { version, commit }),
+    prepare: () => prepareImages(registry, { version, commit, channel }),
   };
 }
 
-test('stable and beta versions determine the channel and next application version', () => {
-  assert.deepEqual(releaseVersion('1.2.3'), {
-    version: '1.2.3',
-    channel: 'latest',
-    next: '1.2.4',
-  });
-  assert.deepEqual(releaseVersion('1.2.3-beta.9'), {
-    version: '1.2.3-beta.9',
-    channel: 'beta',
-    next: '1.2.3-beta.10',
-  });
-  assert.equal(
-    releaseVersion('1.2.9007199254740992').next,
-    '1.2.9007199254740993',
-  );
-  for (const bad of [
-    '',
-    null,
-    undefined,
-    '1.2',
-    'v1.2.3',
-    '01.2.3',
-    '1.2.3+build',
-    '1.2.3-rc.1',
-    '1.2.3-beta',
-    '1.2.3-beta.01',
-    '1.2.3\n',
-    `1.2.${'9'.repeat(128)}`,
-  ]) {
-    assert.throws(() => releaseVersion(bad), /Expected/);
-  }
-});
-
-test('bumps only the root version and refuses a changed version or malformed manifest', () => {
-  const before =
-    '{\n  "version": "1.2.3",\n  "nocobase": {"defaultTemplateVersion":"1.2.3"},\n  "dependencies": {"example":"1.2.3"}\n}\n';
-  assert.equal(
-    bumpManifest(before, '1.2.3', '1.2.4'),
-    before.replace('"version": "1.2.3"', '"version": "1.2.4"'),
-  );
-  assert.throws(() => bumpManifest(before, '1.2.4', '1.2.5'));
-  assert.throws(() => bumpManifest(before, '1.2.3', '2.0.0'));
-  assert.throws(() => bumpManifest('{"version":"1.2.3"}', '1.2.3', '1.2.4'));
-});
-
-test('stable release records latest, and an existing version blocks a new run', async () => {
+test('stable releases record latest and existing versions block new runs', async () => {
   const f = fixture();
   f.tags.set('latest', hash('old'));
-  assert.deepEqual((await f.prepare()).aliases, { latest: hash('old') });
+  assert.deepEqual((await f.prepare()).images[0].aliases, {
+    latest: hash('old'),
+  });
   f.tags.set('1.2.3', hash('published'));
   await assert.rejects(f.prepare(), /already exists/);
   assert.equal(f.writes.length, 0);
 });
 
-test('beta adopts an absent or prerelease latest but never a stable or unknown latest', async () => {
+test('beta moves an absent or prerelease latest, never a stable or unknown latest', async () => {
   for (const [otherTags, movesLatest] of [
     [[], true],
     [['1.2.3-beta.1'], true],
@@ -108,31 +94,43 @@ test('beta adopts an absent or prerelease latest but never a stable or unknown l
     [['1.2.3-beta.1', '1.2.3'], false],
     [['unrecognized'], false],
   ]) {
-    const f = fixture('1.2.3-beta.2');
+    const f = fixture('1.2.3-beta.2', 'beta');
     if (otherTags.length) f.tags.set('latest', hash('old'));
     for (const tag of otherTags) f.tags.set(tag, hash('old'));
-    const plan = await f.prepare();
-    assert.equal(Object.hasOwn(plan.aliases, 'latest'), movesLatest);
-    assert.equal(Object.hasOwn(plan.aliases, 'beta'), true);
+    const image = (await f.prepare()).images[0];
+    assert.equal(Object.hasOwn(image.aliases, 'latest'), movesLatest);
+    assert.equal(Object.hasOwn(image.aliases, 'beta'), true);
     assert.equal(f.writes.length, 0);
   }
 });
 
-test('a credential-free dry run cannot be published', async () => {
-  const plan = await prepareImage(null, { version: '1.2.3-beta.2', commit });
-  assert.deepEqual(plan.aliases, { beta: null });
-  assert.equal(plan.registryChecked, false);
-  const f = fixture();
+test('channel selection and general prerelease versions follow Studio, without extra restrictions', async () => {
+  const plan = await fixture('1.2.3-rc.9', 'beta').prepare();
+  assert.deepEqual(plan.images[0].tags, ['1.2.3-rc.9', 'beta', 'latest']);
+  assert.deepEqual(
+    (await fixture('1.2.3-beta.9', 'latest').prepare()).images[0].tags,
+    ['1.2.3-beta.9', 'latest'],
+  );
   await assert.rejects(
-    publishImage(f.registry, plan, f.platforms),
-    /Invalid release plan/,
+    fixture('1.2.3+metadata').prepare(),
+    /Invalid release identity/,
   );
 });
 
-test('publishes both platforms under one immutable version before moving latest; retry is a no-op', async () => {
+test('credential-free dry runs preserve Studio tag reasoning', async () => {
+  const plan = await prepareImages(null, {
+    version: '1.2.3-beta.2',
+    commit,
+    channel: 'beta',
+  });
+  assert.deepEqual(plan.images[0].aliases, { beta: null });
+  assert.match(plan.images[0].latestReason, /not checked/);
+});
+
+test('publishes a two-platform immutable version before aliases; identical retry does nothing', async () => {
   const f = fixture();
   const plan = await f.prepare();
-  const digest = await publishImage(f.registry, plan, f.platforms);
+  const result = await publishImages(f.registry, plan, f.platforms);
   assert.deepEqual(
     f.writes.map((write) => write.tag),
     ['1.2.3', 'latest'],
@@ -146,12 +144,12 @@ test('publishes both platforms under one immutable version before moving latest;
     ],
   );
   assert.equal(body.annotations['org.opencontainers.image.revision'], commit);
-  assert.equal(f.tags.get('latest'), digest);
-  assert.equal(await publishImage(f.registry, plan, f.platforms), digest);
+  assert.equal(f.tags.get('latest'), result[0].digest);
+  assert.deepEqual(await publishImages(f.registry, plan, f.platforms), result);
   assert.equal(f.writes.length, 2);
 });
 
-test('resumes a partial publication and a successful write whose response was lost', async () => {
+test('resumes partial publication or a successful write whose response was lost', async () => {
   for (const lostResponse of [false, true]) {
     const f = fixture();
     const plan = await f.prepare();
@@ -163,30 +161,30 @@ test('resumes a partial publication and a successful write whose response was lo
       if (!lostResponse) await put(...args);
     };
     await assert.rejects(
-      publishImage(f.registry, plan, f.platforms),
+      publishImages(f.registry, plan, f.platforms),
       /network/,
     );
     f.registry.put = put;
-    await publishImage(f.registry, plan, f.platforms);
+    await publishImages(f.registry, plan, f.platforms);
     assert.equal(f.writes.filter((write) => write.tag === '1.2.3').length, 1);
     assert.equal(f.tags.get('1.2.3'), f.tags.get('latest'));
   }
 });
 
-test('a conflicting immutable version or advanced alias stops publication before any writes', async () => {
+test('conflicting immutable versions and newer aliases stop publication before writing', async () => {
   for (const tag of ['1.2.3', 'latest']) {
     const f = fixture();
     const plan = await f.prepare();
     f.tags.set(tag, hash('newer'));
     await assert.rejects(
-      publishImage(f.registry, plan, f.platforms),
-      /Refusing to overwrite/,
+      publishImages(f.registry, plan, f.platforms),
+      /overwrite|changed since/,
     );
     assert.equal(f.writes.length, 0);
   }
 });
 
-test('rechecks alias changes during publication and refuses a stale retry', async () => {
+test('alias changes during publication are handled exactly as in Studio', async () => {
   const f = fixture();
   const plan = await f.prepare();
   const put = f.registry.put;
@@ -195,8 +193,8 @@ test('rechecks alias changes during publication and refuses a stale retry', asyn
     f.tags.set('latest', hash('newer'));
   };
   await assert.rejects(
-    publishImage(f.registry, plan, f.platforms),
-    /Refusing to overwrite/,
+    publishImages(f.registry, plan, f.platforms),
+    /changed during publication/,
   );
   assert.deepEqual(
     f.writes.map((write) => write.tag),
@@ -204,12 +202,12 @@ test('rechecks alias changes during publication and refuses a stale retry', asyn
   );
   f.registry.put = put;
   await assert.rejects(
-    publishImage(f.registry, plan, f.platforms),
-    /Refusing to overwrite/,
+    publishImages(f.registry, plan, f.platforms),
+    /changed since preparation/,
   );
 });
 
-test('rejects missing, duplicate, malformed and mismatched platform records before writing', async () => {
+test('missing, duplicate and mismatched platform records cannot publish', async () => {
   for (const change of [
     (p) => p.pop(),
     (p) => p.push(p[0]),
@@ -226,49 +224,14 @@ test('rejects missing, duplicate, malformed and mismatched platform records befo
       p[0].digest = 'sha256:bad';
     },
     (p) => {
-      p[0].architecture = 'x64';
+      p[0].edition = 'studio';
     },
   ]) {
     const f = fixture();
     change(f.platforms);
     await assert.rejects(
-      publishImage(f.registry, await f.prepare(), f.platforms),
+      publishImages(f.registry, await f.prepare(), f.platforms),
     );
     assert.equal(f.writes.length, 0);
   }
-});
-
-test('rejects forged release plans and fails closed on registry errors', async () => {
-  for (const change of [
-    (p) => {
-      p.repository = 'nocobase/studio';
-    },
-    (p) => {
-      p.channel = 'beta';
-    },
-    (p) => {
-      p.commit = 'main';
-    },
-    (p) => {
-      p.aliases.evil = null;
-    },
-    (p) => {
-      p.aliases.latest = 'invalid';
-    },
-    (p) => {
-      p.aliases = {};
-    },
-  ]) {
-    const f = fixture();
-    const plan = await f.prepare();
-    change(plan);
-    await assert.rejects(publishImage(f.registry, plan, f.platforms));
-    assert.equal(f.writes.length, 0);
-  }
-  const f = fixture();
-  f.registry.digest = async () => {
-    throw new Error('HTTP 403');
-  };
-  await assert.rejects(f.prepare(), /HTTP 403/);
-  assert.equal(f.writes.length, 0);
 });
