@@ -8,6 +8,7 @@ import skillsZhCN from './skills.zh-CN.js';
 import servicesZhCN from './services.zh-CN.js';
 import agentPageZhCN from './agent-page.zh-CN.js';
 import runtimesZhCN from './runtimes.zh-CN.js';
+import runtimesPageZhCN from './runtimes-page.zh-CN.js';
 import runWaitZhCN from './runWait.zh-CN.js';
 import type { AgentsResource } from './en-US.js';
 
@@ -577,6 +578,7 @@ const zhCN: AgentsResource = {
   chat: mergeLocale(chatZhCN.chat, panelZhCN.chat),
   ...servicesZhCN,
   ...agentPageZhCN,
+  ...runtimesPageZhCN,
   ...pricesZhCN,
   ...skillsZhCN,
   ...runWaitZhCN,

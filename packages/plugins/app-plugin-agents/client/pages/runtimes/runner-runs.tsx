@@ -1,6 +1,10 @@
+/**
+ * A runtime's recent runs: what each worked on, its agent, its state, how long it took and when it started, a page at a
+ * time; a failed run says why on its own line.
+ */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Fragment, useState, type ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 import { useChatPanel } from '../../chat/provider.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -14,17 +18,9 @@ import { RUN_STATUS_TONE } from '../../lib/runs.js';
 import { failureDetailText } from '../../../shared/runs.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { TONE_CLASS } from '../../components/ag-tag-tones.js';
-import { Badge } from '../../components/ui/badge.js';
+import { cn } from 'cn';
 import { QuotaLabel } from '../../components/quota-status.js';
 import { RunnerPagination } from './runner-pagination.js';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '../../components/ui/table.js';
 export function RunnerRuns({
   runnerId,
   onNavigate,
@@ -69,134 +65,111 @@ export function RunnerRuns({
   };
   return (
     <div className='min-w-0' data-testid='runner-runs'>
-      <div className='rounded-lg border'>
-        <Table className='table-fixed min-w-[600px]'>
-          <colgroup>
-            <col />
-            <col className='w-56' />
-            <col className='w-28' />
-            <col className='w-24' />
-            <col className='w-20' />
-          </colgroup>
-          <TableHeader>
-            <TableRow>
-              {['issue', 'agent', 'status', 'started', 'duration'].map(
-                (key) => (
-                  <TableHead key={key}>
-                    {t(`runtimes.quota.runColumns.${key}`)}
-                  </TableHead>
-                ),
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {page.data.length === 0 ? (
-              <TableRow>
-                <TableCell
-                  colSpan={5}
-                  className='text-center text-muted-foreground'
+      {page.data.length === 0 ? (
+        <p className='rounded-lg border px-4 py-6 text-center text-sm text-muted-foreground'>
+          {t('runtimes.detail.runsEmpty')}
+        </p>
+      ) : (
+        <ul className='divide-y rounded-lg border'>
+          {page.data.map((run) => {
+            const message = failureDetailText(run.failureDetail);
+            // One line: the classification, then what the tool said ("Not signed in · Reconnect … to continue.").
+            const detail = message
+              ? [
+                  run.failureReason
+                    ? t(`failures.${run.failureReason}`, {
+                        defaultValue: '',
+                      }).replace(/[.。]$/u, '')
+                    : '',
+                  message,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')
+              : null;
+            const duration = durationText(run.startedAt, run.finishedAt);
+            return (
+              <li
+                key={run.id}
+                data-testid='runner-run'
+                className='flex items-start gap-3 px-4 py-3'
+              >
+                <span
+                  aria-hidden='true'
+                  className={cn(
+                    TONE_CLASS[RUN_STATUS_TONE[run.status]],
+                    'mt-1.5 shrink-0 bg-transparent dark:bg-transparent',
+                  )}
                 >
-                  {t('runtimes.detail.runsEmpty')}
-                </TableCell>
-              </TableRow>
-            ) : null}
-            {page.data.map((run) => {
-              const message = failureDetailText(run.failureDetail);
-              // One line: the classification, then what the tool said ("Not signed in · Reconnect … to continue.").
-              const detail = message
-                ? [
-                    run.failureReason
-                      ? t(`failures.${run.failureReason}`, {
-                          defaultValue: '',
-                        }).replace(/[.。]$/u, '')
-                      : '',
-                    message,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')
-                : null;
-              return (
-                <Fragment key={run.id}>
-                  <TableRow className={detail ? 'border-b-0' : undefined}>
-                    <TableCell
-                      className='truncate'
-                      title={run.subjectLabel ?? undefined}
-                    >
-                      {run.path ? (
-                        <Link
-                          to={
-                            run.path.startsWith('?chat=') && conversationPath
-                              ? conversationPath(
-                                  new URLSearchParams(run.path).get('chat')!,
-                                )
-                              : run.path
-                          }
-                          onClick={onNavigate}
-                          className='hover:underline'
-                        >
-                          {run.subjectLabel ?? run.title}
-                        </Link>
-                      ) : (
-                        (run.subjectLabel ?? '—')
-                      )}
-                    </TableCell>
-                    <TableCell
-                      // OpenCode and Pi agents show their name without the tool; the hover says the whole model id.
-                      className='truncate'
-                      title={run.modelTitle ?? run.title}
-                    >
+                  <span className='block size-2 rounded-full bg-current' />
+                </span>
+                <div className='min-w-0 flex-1'>
+                  <p
+                    className='truncate text-sm font-medium'
+                    title={run.subjectLabel ?? undefined}
+                  >
+                    {run.path ? (
+                      <Link
+                        to={
+                          run.path.startsWith('?chat=') && conversationPath
+                            ? conversationPath(
+                                new URLSearchParams(run.path).get('chat')!,
+                              )
+                            : run.path
+                        }
+                        onClick={onNavigate}
+                        className='hover:underline'
+                      >
+                        {run.subjectLabel ?? run.title}
+                      </Link>
+                    ) : (
+                      (run.subjectLabel ?? '—')
+                    )}
+                  </p>
+                  <p className='truncate text-xs text-muted-foreground'>
+                    {/* OpenCode and Pi agents show their name without the tool; the hover says the whole model id. */}
+                    <span title={run.modelTitle ?? run.title}>
                       {run.shortName ?? run.title}
-                    </TableCell>
-                    <TableCell>
-                      <div className='flex flex-wrap items-center gap-1.5'>
-                        <Badge
-                          variant='secondary'
-                          className={TONE_CLASS[RUN_STATUS_TONE[run.status]]}
-                        >
-                          <span
-                            aria-hidden='true'
-                            className='size-1.5 rounded-full bg-current'
-                          />
-                          {t(`runs.status.${run.status}`)}
-                        </Badge>
-                        {run.failureReason === 'toolQuota' ? (
-                          <QuotaLabel usage warning />
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell
-                      className='whitespace-nowrap text-xs text-muted-foreground'
-                      title={format.dateTime(run.startedAt ?? run.createdAt)}
-                    >
-                      {compactDateTime(
-                        run.startedAt ?? run.createdAt,
-                        i18n.language,
-                      )}
-                    </TableCell>
-                    <TableCell className='text-xs tabular-nums'>
-                      {durationText(run.startedAt, run.finishedAt) ?? '—'}
-                    </TableCell>
-                  </TableRow>
+                    </span>
+                  </p>
                   {detail ? (
                     // What the tool said, so a classification such as "not signed in" shows its real cause.
-                    <TableRow className='hover:bg-transparent'>
-                      <TableCell colSpan={5} className='pt-0 whitespace-normal'>
-                        <p
-                          className='min-w-0 truncate text-xs text-destructive'
-                          title={detail}
-                          data-testid='runner-run-failure-detail'
-                        >
-                          {detail}
-                        </p>
-                      </TableCell>
-                    </TableRow>
+                    <p
+                      className='mt-1 truncate text-xs text-destructive'
+                      title={detail}
+                      data-testid='runner-run-failure-detail'
+                    >
+                      {detail}
+                    </p>
                   ) : null}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </div>
+                </div>
+                <div className='shrink-0 text-right text-xs text-muted-foreground'>
+                  <p className='flex items-center justify-end gap-1.5'>
+                    <span>{t(`runs.status.${run.status}`)}</span>
+                    {run.failureReason === 'toolQuota' ? (
+                      <QuotaLabel usage warning />
+                    ) : null}
+                    {duration ? (
+                      <>
+                        <span aria-hidden='true'>·</span>
+                        <span className='tabular-nums'>{duration}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <p
+                    className='whitespace-nowrap'
+                    title={format.dateTime(run.startedAt ?? run.createdAt)}
+                  >
+                    {compactDateTime(
+                      run.startedAt ?? run.createdAt,
+                      i18n.language,
+                    )}
+                  </p>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       <RunnerPagination
         ariaLabel={t('runtimes.detail.runsPagination')}
         pageLabel={t('runtimes.detail.runsPage', {

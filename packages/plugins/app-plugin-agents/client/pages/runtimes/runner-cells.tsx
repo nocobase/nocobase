@@ -238,7 +238,10 @@ function ToolConcurrency({
 export function RunnerVersionCell({
   runner,
   plain = false,
+  badge,
 }: {
+  /** The upgrade badge's label instead of "Upgradable". */
+  readonly badge?: string;
   readonly runner: Pick<Runner, 'name' | 'version' | 'product'> & {
     readonly updateVersion?: string | null;
   };
@@ -271,7 +274,9 @@ export function RunnerVersionCell({
           />
         }
       >
-        <AgTag tone='amber'>{t('runtimes.upgrade.badge')}</AgTag>
+        <AgTag tone={badge ? 'blue' : 'amber'}>
+          {badge ?? t('runtimes.upgrade.badge')}
+        </AgTag>
       </PopoverTrigger>
       <PopoverContent className='w-96' align='start'>
         <PopoverHeader>

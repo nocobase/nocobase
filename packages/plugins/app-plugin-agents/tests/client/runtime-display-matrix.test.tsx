@@ -13,8 +13,12 @@ import { clientMocks } from './fake-client.js';
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
 const { RunnerStatusCell, RunnerToolsCell, RunnerVersionCell } =
   await import('../../client/pages/runtimes/runner-cells.js');
-const { RunnerOverview } =
-  await import('../../client/pages/runtimes/runner-overview.js');
+const { RunnerToolsTab } =
+  await import('../../client/pages/runtimes/runner-tools-tab.js');
+const { runnerDraftOf } =
+  await import('../../client/pages/runtimes/runner-draft.js');
+const { RuntimeStateTag } =
+  await import('../../client/pages/runtimes/runtime-cells.js');
 afterEach(cleanup);
 
 for (const locale of ['en-US', 'zh-CN']) {
@@ -49,17 +53,20 @@ for (const locale of ['en-US', 'zh-CN']) {
         <>
           <section aria-label='list'>
             <RunnerStatusCell runner={data} />
+            <RuntimeStateTag runner={data} />
             <RunnerToolsCell runner={data} />
             <RunnerVersionCell
               runner={{ ...data, updateVersion: 'test-newer' }}
             />
           </section>
           <section aria-label='detail'>
-            <RunnerOverview
+            <RunnerToolsTab
               runner={data}
+              draft={runnerDraftOf(data)}
+              invalid={false}
               editable={false}
               now={Date.now()}
-              onSave={vi.fn()}
+              onChange={vi.fn()}
             />
           </section>
         </>,
@@ -68,6 +75,9 @@ for (const locale of ['en-US', 'zh-CN']) {
     const list = screen.getByRole('region', { name: 'list' });
     expect(
       within(list).getByText(locale === 'en-US' ? 'Online 2/2' : '在线 2/2'),
+    ).toBeVisible();
+    expect(
+      within(list).getByText(locale === 'en-US' ? 'Running 2/2' : '运行中 2/2'),
     ).toBeVisible();
     expect(
       within(list).getByText(locale === 'en-US' ? 'Runs 1/2' : '并发 1/2'),

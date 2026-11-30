@@ -10,6 +10,7 @@ import skillsEnUS from './skills.en-US.js';
 import servicesEnUS from './services.en-US.js';
 import agentPageEnUS from './agent-page.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
+import runtimesPageEnUS from './runtimes-page.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 
 const pages = {
@@ -606,6 +607,7 @@ const enUS: typeof pages &
   typeof chatEnUS &
   typeof servicesEnUS &
   typeof agentPageEnUS &
+  typeof runtimesPageEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
   typeof runWaitEnUS = {
@@ -616,6 +618,7 @@ const enUS: typeof pages &
   chat: mergeLocale(chatEnUS.chat, panelEnUS.chat),
   ...servicesEnUS,
   ...agentPageEnUS,
+  ...runtimesPageEnUS,
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,

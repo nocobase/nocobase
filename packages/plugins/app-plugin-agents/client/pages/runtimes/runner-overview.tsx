@@ -1,348 +1,289 @@
-import { noCodingToolsFound } from '../../lib/runner-tools.js';
-/** Overview settings preserve drafts while the other tabs load independently. */
+/**
+ * A runtime's overview tab: whether it is paused, then a list of what it is (name, purpose, owner, concurrency, last
+ * heartbeat, when it connected) and what its machine limits (the work it accepts, the variables it provides, build
+ * jobs). Name, purpose, concurrency and build jobs are part of the sheet's draft and saved with its footer's button; the
+ * machine's own limits only show.
+ */
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type FormEvent, type ReactElement } from 'react';
-import { AGENT_TOOLS, type AgentTool } from '@nocobase/agent-protocol';
+import { PauseIcon, WifiOffIcon } from 'lucide-react';
+import type { ReactElement, ReactNode } from 'react';
+
 import {
   jobKindsOf,
   RUNNER_TRUST,
-  toolEnabled,
-  type RunnerPatch,
   type RunnerSummary,
-  type RunnerTrust,
 } from '../../../shared/runners.js';
-import { AgSection } from '../../components/ag-section.js';
 import { AgTag } from '../../components/ag-tag.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog.js';
-import {
-  Field,
-  FieldContent,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-  FieldLegend,
-  FieldSet,
-} from '../../components/ui/field.js';
 import { Input } from '../../components/ui/input.js';
-import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
-import { Switch } from '../../components/ui/switch.js';
-import { POLICY_FIELDS, policyRule } from './runner-policy.js';
 import {
-  readToolSlots,
-  toolSlotsDraft,
-  type ToolSlotsDraft,
-} from '../../lib/tool-slots.js';
-import { OverTotalHint } from './tool-slots-fields.js';
-import { ToolTable } from './runner-tools.js';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '../../components/ui/select.js';
+import { Separator } from '../../components/ui/separator.js';
+import { Switch } from '../../components/ui/switch.js';
+import { useFormatters } from '../../lib/format.js';
+import { activeOf } from './model.js';
+import type { RunnerDraft, RunnerDraftErrors } from './runner-draft.js';
+import { POLICY_FIELDS, policyRule } from './runner-policy.js';
 
-export function RunnerOverview({
-  runner,
-  editable,
-  onSave,
-  now,
+function Row({
+  label,
+  htmlFor,
+  children,
 }: {
-  readonly runner: RunnerSummary;
-  readonly editable: boolean;
-  readonly onSave: (patch: RunnerPatch) => void;
-  readonly now: number;
+  readonly label: string;
+  readonly htmlFor?: string;
+  readonly children: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
   return (
-    <div className='space-y-6'>
-      <SettingsForm
-        runner={runner}
-        editable={editable}
-        onSave={onSave}
-        now={now}
-      />
-      <AgSection
-        className='max-w-none'
-        id='ag-runner-policy'
-        title={t('runtimes.policy.title')}
-        description={t('runtimes.policy.description')}
-      >
-        <PolicyView runner={runner} />
-      </AgSection>
-      <AgSection
-        className='max-w-none'
-        id='ag-runner-variables'
-        title={t('runtimes.variables.title')}
-        description={t('runtimes.variables.description')}
-      >
-        <VariablesView runner={runner} />
-      </AgSection>
+    <div className='grid gap-1 sm:grid-cols-[8.5rem_minmax(0,1fr)] sm:items-center sm:gap-4'>
+      <dt className='text-sm text-muted-foreground'>
+        {htmlFor ? <label htmlFor={htmlFor}>{label}</label> : label}
+      </dt>
+      <dd className='min-w-0 text-sm'>{children}</dd>
     </div>
   );
 }
-function enabledToolsOf(
-  _runner: RunnerSummary,
-  switched: ReadonlySet<AgentTool>,
-): AgentTool[] {
-  return AGENT_TOOLS.filter((tool) => switched.has(tool));
-}
 
-function SettingsForm({
+export function RunnerOverview({
   runner,
+  draft,
+  errors,
   editable,
-  onSave,
-  now,
+  onChange,
 }: {
   readonly runner: RunnerSummary;
+  readonly draft: RunnerDraft;
+  readonly errors: RunnerDraftErrors;
   readonly editable: boolean;
-  readonly onSave: (patch: RunnerPatch) => void;
-  readonly now: number;
+  readonly onChange: (draft: RunnerDraft) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const [name, setName] = useState(runner.name);
-  const [slots, setSlots] = useState(String(runner.slots));
-  const [trust, setTrust] = useState<RunnerTrust>(runner.trust);
-  const [acceptJobs, setAcceptJobs] = useState(runner.acceptJobs);
-  const [toolSlots, setToolSlots] = useState<ToolSlotsDraft>(() =>
-    toolSlotsDraft(runner.toolSlots ?? null),
-  );
-  const [switched, setSwitched] = useState<ReadonlySet<AgentTool>>(
-    () => new Set(AGENT_TOOLS.filter((tool) => toolEnabled(runner, tool))),
-  );
-  const [errors, setErrors] = useState<{
-    name?: string;
-    slots?: string;
-    toolSlots?: boolean;
-  }>({});
-  // Every supported tool stays selectable, including one that has not been installed yet.
-  const limitTools = AGENT_TOOLS;
-  const [sharing, setSharing] = useState<RunnerPatch | null>(null);
+  const format = useFormatters();
+  const active = activeOf(runner);
   const jobKinds = jobKindsOf(runner);
-
-  function submit(event: FormEvent<HTMLFormElement>): void {
-    event.preventDefault();
-    const count = Number(slots);
-    const limits = readToolSlots(toolSlots, limitTools);
-    const found = {
-      ...(name.trim() ? {} : { name: t('runtimes.edit.nameRequired') }),
-      ...(Number.isInteger(count) && count >= 1 && count <= 64
-        ? {}
-        : { slots: t('runtimes.edit.slotsInvalid') }),
-      ...(limits === undefined ? { toolSlots: true } : {}),
-    };
-    setErrors(found);
-    if (Object.keys(found).length > 0) return;
-    const patch: RunnerPatch = {
-      ...(name.trim() === runner.name ? {} : { name: name.trim() }),
-      ...(count === runner.slots ? {} : { slots: count }),
-      ...(limits === undefined ||
-      JSON.stringify(limits) === JSON.stringify(runner.toolSlots ?? null)
-        ? {}
-        : { toolSlots: limits }),
-      ...(trust === runner.trust ? {} : { trust }),
-      ...(acceptJobs === runner.acceptJobs ? {} : { acceptJobs }),
-      ...(JSON.stringify(enabledToolsOf(runner, switched)) ===
-      JSON.stringify(
-        enabledToolsOf(
-          runner,
-          new Set(AGENT_TOOLS.filter((tool) => toolEnabled(runner, tool))),
-        ),
-      )
-        ? {}
-        : { enabledTools: enabledToolsOf(runner, switched) }),
-    };
-    if (Object.keys(patch).length === 0) return;
-    // Sharing with the team lets other people's runs onto it: it asks first.
-    if (patch.trust === 'team') setSharing(patch);
-    else onSave(patch);
-  }
-
+  const purposeOf = (trust: string) =>
+    trust === 'team'
+      ? t('runtimesPage.sheet.purposeTeam')
+      : t('runtimesPage.sheet.purposePersonal');
+  const trustItems = RUNNER_TRUST.map((value) => ({
+    value,
+    label: purposeOf(value),
+  }));
   return (
-    <form
-      id='runtime-settings'
-      onSubmit={submit}
-      noValidate
-      className='space-y-6'
-    >
-      <AgSection
-        className='max-w-none'
-        id='ag-runner-general'
-        title={t('runtimes.detail.general')}
-      >
-        <FieldGroup className='sm:grid sm:grid-cols-2'>
-          <Field data-invalid={errors.name ? true : undefined}>
-            <FieldLabel htmlFor='ag-runner-name'>
-              {t('runtimes.edit.name')}
-            </FieldLabel>
-            <Input
-              id='ag-runner-name'
-              value={name}
-              maxLength={200}
-              disabled={!editable}
-              aria-invalid={errors.name ? true : undefined}
-              onChange={(event) => setName(event.target.value)}
-            />
-            {errors.name ? <FieldError>{errors.name}</FieldError> : null}
-          </Field>
-          <Field data-invalid={errors.slots ? true : undefined}>
-            <FieldLabel htmlFor='ag-runner-slots'>
-              {t('connect.slots')}
-            </FieldLabel>
-            <Input
-              id='ag-runner-slots'
-              inputMode='numeric'
-              value={slots}
-              disabled={!editable}
-              aria-invalid={errors.slots ? true : undefined}
-              onChange={(event) => setSlots(event.target.value)}
-            />
-            {errors.slots ? (
-              <FieldError>{errors.slots}</FieldError>
-            ) : (
-              <FieldDescription>
-                {t('runtimes.edit.slotsHint')}
-              </FieldDescription>
-            )}
-          </Field>
-          <FieldSet className='sm:col-span-2'>
-            <FieldLegend variant='label'>
-              {t('runtimes.trust.label')}
-            </FieldLegend>
-            <RadioGroup
-              className='sm:grid sm:grid-cols-2'
-              value={trust}
-              disabled={!editable || !runner.canChangeTrust}
-              onValueChange={(value) => {
-                const next = RUNNER_TRUST.find((level) => level === value);
-                if (next) setTrust(next);
-              }}
-            >
-              {(['ownerOnly', 'team'] as const).map((level) => (
-                <Field
-                  key={level}
-                  orientation='horizontal'
-                  className={`rounded-lg border p-3 ${trust === level ? 'border-primary/40 bg-primary/5' : ''}`}
-                >
-                  <RadioGroupItem
-                    value={level}
-                    id={`ag-runner-trust-${level}`}
-                  />
-                  <FieldContent>
-                    <FieldLabel htmlFor={`ag-runner-trust-${level}`}>
-                      {t(`runtimes.trust.${level}`)}
-                    </FieldLabel>
-                    <FieldDescription>
-                      {t(`runtimes.trust.${level}Hint`)}
-                    </FieldDescription>
-                  </FieldContent>
-                </Field>
-              ))}
-            </RadioGroup>
-            <FieldDescription>
-              {t('runtimes.trust.isolationHint')}
-            </FieldDescription>
-          </FieldSet>
-          {runner.offersJobs ? (
-            <Field orientation='horizontal'>
-              <Switch
-                id='ag-runner-jobs'
-                checked={acceptJobs}
-                disabled={
-                  !editable || (jobKinds.length === 0 && !runner.acceptJobs)
-                }
-                onCheckedChange={setAcceptJobs}
-              />
-              <FieldContent>
-                <FieldLabel htmlFor='ag-runner-jobs'>
-                  {t('runtimes.jobs.allow')}
-                </FieldLabel>
-                <FieldDescription>
-                  {jobKinds.length > 0
-                    ? t('runtimes.jobs.hint', { kinds: jobKinds.join(', ') })
-                    : t('runtimes.jobs.unsupported')}
-                </FieldDescription>
-              </FieldContent>
-            </Field>
-          ) : null}
-        </FieldGroup>
-      </AgSection>
-      <AgSection
-        className='max-w-none'
-        id='ag-runner-tools'
-        title={t('runtimes.detail.tools')}
-        description={t('runtimes.detail.toolsDescription')}
-      >
-        {noCodingToolsFound(runner) ? (
-          <p className='mb-3 text-sm text-muted-foreground'>
-            {t('runtimes.pathHint')}
-          </p>
-        ) : null}
-        <ToolTable
-          runner={runner}
-          now={now}
-          tools={limitTools}
-          switched={switched}
-          limits={toolSlots}
-          invalid={errors.toolSlots === true}
-          editable={editable}
-          onSwitch={(tool, on) =>
-            setSwitched(
-              new Set(
-                AGENT_TOOLS.filter((candidate) =>
-                  candidate === tool ? on : switched.has(candidate),
-                ),
-              ),
-            )
-          }
-          onLimits={setToolSlots}
-        />
-        {errors.toolSlots ? (
-          <p className='mt-2 text-sm text-destructive' role='alert'>
-            {t('runtimes.toolSlots.invalid')}
-          </p>
-        ) : null}
-        <div className='mt-2'>
-          <OverTotalHint tools={limitTools} draft={toolSlots} total={slots} />
+    <div className='space-y-5'>
+      {runner.paused && runner.status !== 'revoked' ? (
+        <div
+          role='status'
+          data-testid='runner-paused-banner'
+          className='flex gap-3 rounded-lg border p-3'
+        >
+          <PauseIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+          <div className='min-w-0'>
+            <p className='text-sm font-medium'>
+              {t('runtimesPage.pause.banner')}
+            </p>
+            <p className='text-xs text-muted-foreground'>
+              {active > 0
+                ? t('runtimesPage.pause.bannerHint', { count: active })
+                : t('runtimesPage.pause.bannerIdle')}
+            </p>
+          </div>
         </div>
-      </AgSection>
-
-      <AlertDialog
-        open={sharing !== null}
-        onOpenChange={(open) => {
-          if (!open) setSharing(null);
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('runtimes.share.title', { name: runner.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('runtimes.share.description')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (sharing) onSave(sharing);
-                setSharing(null);
+      ) : null}
+      {runner.status === 'offline' ? (
+        <div
+          role='status'
+          data-testid='runner-offline-banner'
+          className='flex gap-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200'
+        >
+          <WifiOffIcon aria-hidden='true' className='mt-0.5 size-4 shrink-0' />
+          <div className='min-w-0'>
+            <p className='text-sm font-medium'>
+              {t('runtimesPage.sheet.offlineTitle', {
+                time: format.relative(runner.lastSeenAt),
+              })}
+            </p>
+            <p className='text-xs text-amber-800 dark:text-amber-300'>
+              {t('runtimesPage.sheet.offlineLastSeen', {
+                time: format.dateTime(runner.lastSeenAt),
+              })}{' '}
+              {t('runtimesPage.sheet.offlineRun')}{' '}
+              <code className='rounded bg-background/60 px-1 font-mono'>
+                nocobase-runner status
+              </code>{' '}
+              {t('runtimesPage.sheet.offlineHint')}
+            </p>
+          </div>
+        </div>
+      ) : null}
+      <dl className='space-y-3'>
+        <Row label={t('runtimesPage.sheet.name')} htmlFor='ag-runner-name'>
+          {editable ? (
+            <>
+              <Input
+                id='ag-runner-name'
+                value={draft.name}
+                maxLength={200}
+                className='max-w-xs'
+                aria-invalid={errors.name ? true : undefined}
+                onChange={(event) =>
+                  onChange({ ...draft, name: event.target.value })
+                }
+              />
+              {errors.name ? (
+                <p className='mt-1 text-xs text-destructive' role='alert'>
+                  {t('runtimes.edit.nameRequired')}
+                </p>
+              ) : null}
+            </>
+          ) : (
+            runner.name
+          )}
+        </Row>
+        <Row label={t('runtimesPage.sheet.purpose')} htmlFor='ag-runner-trust'>
+          {editable && runner.canChangeTrust ? (
+            <Select
+              items={trustItems}
+              value={draft.trust}
+              onValueChange={(next: string | null) => {
+                const trust = RUNNER_TRUST.find((value) => value === next);
+                if (trust) onChange({ ...draft, trust });
               }}
             >
-              {t('runtimes.share.confirm')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </form>
+              <SelectTrigger
+                id='ag-runner-trust'
+                className='w-full max-w-sm'
+                aria-label={t('runtimesPage.sheet.purpose')}
+              >
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {trustItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            purposeOf(runner.trust)
+          )}
+        </Row>
+        <Row label={t('runtimesPage.sheet.owner')}>
+          {runner.ownerName ? (
+            <span className='inline-flex items-center gap-2'>
+              <span
+                aria-hidden='true'
+                className='inline-flex size-5 items-center justify-center rounded-full bg-muted text-[10px]'
+              >
+                {runner.ownerName.slice(0, 1)}
+              </span>
+              {runner.ownerName}
+            </span>
+          ) : (
+            <span className='text-muted-foreground'>
+              {t('runtimesPage.sheet.noOwner')}
+            </span>
+          )}
+        </Row>
+        <Row label={t('runtimesPage.sheet.slots')} htmlFor='ag-runner-slots'>
+          <div className='flex flex-wrap items-center gap-2'>
+            {editable ? (
+              <Input
+                id='ag-runner-slots'
+                inputMode='numeric'
+                className='w-16'
+                value={draft.slots}
+                aria-invalid={errors.slots ? true : undefined}
+                onChange={(event) =>
+                  onChange({ ...draft, slots: event.target.value })
+                }
+              />
+            ) : (
+              <span className='tabular-nums'>{runner.slots}</span>
+            )}
+            <span className='text-xs text-muted-foreground'>
+              {t('runtimesPage.sheet.slotsNow', { count: active })}
+            </span>
+          </div>
+          {errors.slots ? (
+            <p className='mt-1 text-xs text-destructive' role='alert'>
+              {t('runtimes.edit.slotsInvalid')}
+            </p>
+          ) : null}
+        </Row>
+        <Row label={t('runtimesPage.sheet.heartbeat')}>
+          <span title={format.dateTime(runner.lastSeenAt)}>
+            {format.relative(runner.lastSeenAt)}
+          </span>
+        </Row>
+        <Row label={t('runtimesPage.sheet.connected')}>
+          {runner.ownerName
+            ? t('runtimesPage.sheet.connectedBy', {
+                date: format.dateTime(runner.createdAt),
+                name: runner.ownerName,
+              })
+            : format.dateTime(runner.createdAt)}
+        </Row>
+      </dl>
+      <Separator />
+      <section aria-labelledby='ag-runner-local' className='space-y-3'>
+        <h3
+          id='ag-runner-local'
+          className='text-xs font-medium text-muted-foreground'
+        >
+          {t('runtimesPage.sheet.local')}
+        </h3>
+        <dl className='space-y-3'>
+          <Row label={t('runtimesPage.sheet.accepts')}>
+            <PolicySummary runner={runner} />
+          </Row>
+          <Row label={t('runtimesPage.sheet.variables')}>
+            <VariablesView runner={runner} />
+          </Row>
+          {runner.offersJobs ? (
+            <Row label={t('runtimesPage.sheet.jobs')} htmlFor='ag-runner-jobs'>
+              <div className='flex items-center gap-2'>
+                <Switch
+                  id='ag-runner-jobs'
+                  checked={draft.acceptJobs}
+                  disabled={
+                    !editable || (jobKinds.length === 0 && !runner.acceptJobs)
+                  }
+                  onCheckedChange={(acceptJobs) =>
+                    onChange({ ...draft, acceptJobs })
+                  }
+                />
+                <span
+                  className='text-xs text-muted-foreground'
+                  title={
+                    jobKinds.length > 0
+                      ? t('runtimes.jobs.hint', { kinds: jobKinds.join(', ') })
+                      : undefined
+                  }
+                >
+                  {jobKinds.length > 0
+                    ? t('runtimesPage.sheet.jobsHint')
+                    : t('runtimes.jobs.unsupported')}
+                </span>
+              </div>
+            </Row>
+          ) : null}
+        </dl>
+        <p className='text-xs text-muted-foreground'>
+          {t('runtimesPage.sheet.localNote')}
+        </p>
+      </section>
+    </div>
   );
 }
 
-function PolicyView({
+/** What its owner's local policy lets in, field by field; "any" for a runner without one. */
+function PolicySummary({
   runner,
 }: {
   readonly runner: RunnerSummary;
@@ -350,45 +291,45 @@ function PolicyView({
   const { t } = useTranslation();
   const { policy } = runner;
   if (!policy)
-    return (
-      <p className='text-sm text-muted-foreground'>
-        {t('runtimes.policy.none')}
-      </p>
-    );
+    return <span data-testid='runner-policy'>{t('runtimes.policy.none')}</span>;
   return (
-    <dl className='grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm'>
+    <span
+      className='flex flex-wrap items-center gap-x-3 gap-y-1'
+      data-testid='runner-policy'
+    >
       {POLICY_FIELDS.map((field) => {
         const rule = policyRule(policy, field);
         return (
-          <div key={field} className='contents'>
-            <dt className='text-muted-foreground'>
+          <span
+            key={field}
+            className='inline-flex flex-wrap items-center gap-1'
+          >
+            <span className='text-muted-foreground'>
               {t(`runtimes.policy.${field}`)}
-            </dt>
-            <dd className='flex min-w-0 flex-wrap gap-1'>
-              {rule.kind === 'only' ? (
-                rule.patterns.map((pattern) => (
-                  <AgTag key={pattern} tone='grey' className='font-mono'>
-                    {pattern}
-                  </AgTag>
-                ))
-              ) : (
-                <span
-                  className={
-                    rule.kind === 'nothing' ? 'text-destructive' : undefined
-                  }
-                >
-                  {t(`runtimes.policy.${rule.kind}`)}
-                </span>
-              )}
-            </dd>
-          </div>
+            </span>
+            {rule.kind === 'only' ? (
+              rule.patterns.map((pattern) => (
+                <AgTag key={pattern} tone='grey' className='font-mono'>
+                  {pattern}
+                </AgTag>
+              ))
+            ) : (
+              <span
+                className={
+                  rule.kind === 'nothing' ? 'text-destructive' : undefined
+                }
+              >
+                {t(`runtimes.policy.${rule.kind}`)}
+              </span>
+            )}
+          </span>
         );
       })}
-    </dl>
+    </span>
   );
 }
 
-/** The names of the variables the runner provides to runs that take them from it, as it reported them; read only. */
+/** The names of the variables the runner provides to runs that take them from it, as it reported them. */
 function VariablesView({
   runner,
 }: {
@@ -398,17 +339,21 @@ function VariablesView({
   const names = runner.variables;
   if (!names || names.length === 0)
     return (
-      <p className='text-sm text-muted-foreground'>
+      <span className='text-muted-foreground'>
         {names ? t('runtimes.variables.none') : t('runtimes.variables.unknown')}
-      </p>
+      </span>
     );
   return (
-    <div className='flex flex-wrap gap-1' data-runner-variables>
+    <span className='flex flex-wrap gap-1' data-runner-variables>
       {names.map((name) => (
-        <AgTag key={name} tone='grey' className='font-mono'>
+        <AgTag
+          key={name}
+          tone='grey'
+          className='border bg-background font-mono text-foreground'
+        >
           {name}
         </AgTag>
       ))}
-    </div>
+    </span>
   );
 }

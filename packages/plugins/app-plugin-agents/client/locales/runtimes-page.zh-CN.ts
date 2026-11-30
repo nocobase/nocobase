@@ -1,0 +1,182 @@
+import type { LocaleResource } from '@nocobase/i18n';
+
+import type runtimesPageEnUS from './runtimes-page.en-US.js';
+
+const runtimesPageZhCN: LocaleResource<typeof runtimesPageEnUS> = {
+  runtimesPage: {
+    description:
+      '装有 Claude Code、Codex 等编码工具的机器。连接后，「机器上的 Agent」在这里运行。',
+    stats: {
+      online: '在线',
+      offlineOne: '{{name}} 离线 {{time}}',
+      offlineMany_one: '{{count}} 台离线',
+      offlineMany_other: '{{count}} 台离线',
+      running: '正在运行',
+      runningNone: '没有正在运行的工作',
+      runningOn: '全部在 {{name}}',
+      runningSpread_one: '分布在 {{count}} 台',
+      runningSpread_other: '分布在 {{count}} 台',
+      queued: '排队',
+      queuedHint: '等待能接活的运行环境',
+      queuedFor: '{{tool}} 等待 {{name}}',
+      queuedNone: '没有排队',
+      idle: '空闲并发',
+      idleHint: '共 {{slots}} 个并发',
+    },
+    offlineAlert: {
+      title_one: '{{name}} 离线，{{count}} 个对话在排队',
+      title_other: '{{name}} 离线，{{count}} 个对话在排队',
+      toolTitle_one: '{{name}} 离线，{{tool}} 的 {{count}} 个对话在排队',
+      toolTitle_other: '{{name}} 离线，{{tool}} 的 {{count}} 个对话在排队',
+      toolDescription:
+        '{{tool}} 只装在 {{name}} 上。机器恢复后会自动继续；也可以在其他机器上安装 {{tool}}。',
+      description:
+        '装有对应编码工具的运行环境恢复后会自动继续；也可以在其他机器上安装这个工具。',
+      view: '查看 {{name}}',
+    },
+    pausedAlert: {
+      title: '{{name}} 已暂停接活',
+      description_one:
+        '不再领取新对话，进行中的 {{count}} 个会继续跑完。新对话会派到其他在线的运行环境。',
+      description_other:
+        '不再领取新对话，进行中的 {{count}} 个会继续跑完。新对话会派到其他在线的运行环境。',
+      descriptionIdle: '不再领取新对话。新对话会派到其他在线的运行环境。',
+    },
+    tabs: {
+      label: '显示运行环境',
+      all: '全部',
+      team: '团队',
+      personal: '个人',
+    },
+    search: '搜索名称或工具',
+    noMatch: '没有匹配的运行环境。',
+    columns: {
+      runtime: '运行环境',
+      status: '状态',
+      tools: '编码工具',
+      quota: '额度',
+      version: '版本',
+    },
+    shared: '团队共用',
+    personal: '个人',
+    state: {
+      running: '运行中 {{active}}/{{slots}}',
+      idle: '空闲 {{active}}/{{slots}}',
+      offline: '离线 · {{time}}',
+      paused: '已暂停',
+      pausedRunning: '已暂停 · {{count}} 个进行中',
+    },
+    quotaWindow: '{{tool}} {{window}} 额度',
+    upgradeTo: '可升级到 {{version}}',
+    revoked_one: '已撤销 {{count}} 个运行环境',
+    revoked_other: '已撤销 {{count}} 个运行环境',
+    menu: {
+      open: '详情',
+      pause: '暂停接活',
+      resume: '恢复接活',
+      revoke: '撤销',
+      delete: '删除',
+    },
+    pause: {
+      button: '暂停接活',
+      resume: '恢复接活',
+      paused: '{{name}} 已暂停接活',
+      resumed: '{{name}} 已恢复接活',
+      banner: '已暂停接活',
+      bannerHint_one:
+        '不领取新对话，进行中的 {{count}} 个会继续跑完。点右上角「恢复接活」后重新接活。',
+      bannerHint_other:
+        '不领取新对话，进行中的 {{count}} 个会继续跑完。点右上角「恢复接活」后重新接活。',
+      bannerIdle: '不领取新对话。点右上角「恢复接活」后重新接活。',
+    },
+    sheet: {
+      more: '更多操作',
+      redetect: '重新检测编码工具',
+      tabs: {
+        overview: '概览',
+        tools: '编码工具',
+        workspaces: '工作目录',
+        runs: '运行记录',
+      },
+      name: '名称',
+      purpose: '用途',
+      purposeTeam: '团队共用 · 运行所有成员发起的对话',
+      purposePersonal: '个人 · 只运行负责人发起的对话',
+      owner: '负责人',
+      noOwner: '无',
+      slots: '最大并发',
+      slotsNow: '当前 {{count}} 个在运行',
+      heartbeat: '最近心跳',
+      connected: '连接于',
+      connectedBy: '{{date}} · 负责人 {{name}}',
+      local: '本机限制',
+      accepts: '接受的工作',
+      variables: '提供的变量',
+      jobs: '构建作业',
+      jobsHint: '允许执行 build、test 等不调用模型的作业',
+      offlineTitle: '已离线，最近心跳在{{time}}',
+      offlineLastSeen: '最近在线 {{time}}。',
+      offlineRun: '在机器上运行',
+      offlineHint: '查看原因；重启后会自动重新连接，排队的对话会继续。',
+      localNote: '本机限制在机器上的配置文件里修改，这里只显示。',
+      toolsHint:
+        '只显示这台机器上检测到的工具。关闭后，这个工具的工作不再派到这台机器。',
+      undetected_one: '未检测到的 {{count}} 个工具',
+      undetected_other: '未检测到的 {{count}} 个工具',
+      revoke: '撤销运行环境',
+      save: '保存',
+    },
+    connect: {
+      title: '添加运行环境',
+      steps: {
+        purpose: '用途',
+        install: '安装',
+        tools: '确认工具',
+      },
+      who: '谁的工作可以在这台机器上运行',
+      personal: '个人',
+      personalHint: '只运行我发起的对话。适合自己的电脑。',
+      team: '团队共用',
+      teamHint:
+        '运行所有成员发起的对话，并会收到发起人的变量和密钥。适合专用的构建机。',
+      teamNotAllowed: '只有能管理运行环境的人可以添加团队共用的运行环境。',
+      slots: '最大并发',
+      slotsHint: '同时运行的对话数，之后可以修改。',
+      riskTitle: 'Agent 在这台机器上有完整权限',
+      riskHint:
+        '运行环境不是沙箱：Agent 可以读写文件、执行命令。请使用虚拟机或专用机器。',
+      next: '下一步',
+      back: '上一步',
+      later: '稍后连接',
+      check: '查看连接结果',
+      system: {
+        unix: 'macOS / Linux',
+        wsl: 'Windows（WSL）',
+      },
+      run: '在机器上运行',
+      waiting: '等待机器连接…',
+      waitingHint: '连接后自动进入下一步。令牌 {{time}} 过期，只能使用一次。',
+      noToolChoice: '不用提前选择编码工具',
+      noToolChoiceHint:
+        'runner 会上报机器上已安装的工具和模型，连接后再决定启用哪些。',
+      agentInstall: '让 Agent 来安装',
+      connectedTitle: '{{name}} 已连接',
+      connectedMeta:
+        '{{system}} · runner {{version}} · {{purpose}} · 最大并发 {{slots}}',
+      detected_one: '检测到 {{count}} 个编码工具',
+      detected_other: '检测到 {{count}} 个编码工具',
+      noneDetected: '没有检测到编码工具。在机器上安装后重新检测。',
+      oldRunner: '这个 runner 不上报已安装的工具，请打开机器上有的工具。',
+      signIn: '在 {{name}} 上登录，然后重新检测',
+      notInstalledHint: '{{name}} 上没有找到',
+      redetect: '重新检测',
+      addAgent: '要在对话里使用新的模型？',
+      addAgentHint:
+        '为这台运行环境上的工具和模型添加 Agent，成员就能在对话里选择。',
+      addAgentLink: '添加为 Agent',
+      done: '完成',
+    },
+  },
+};
+
+export default runtimesPageZhCN;
