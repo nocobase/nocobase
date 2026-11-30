@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import type { AgentView } from '../../shared/agents.js';
 import type { SkillInput, SkillSave, SkillView } from '../../shared/skills.js';
 import { SkillSettingsContext } from '../../client/lib/skill-settings-context.js';
 import {
@@ -18,7 +19,7 @@ import {
   granted,
   resetApi,
 } from './fake-client.js';
-import { skill, skillDetail } from './fixtures.js';
+import { agent, skill, skillDetail } from './fixtures.js';
 import { renderPage, renderRoute } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -33,6 +34,8 @@ const { default: SkillDetailPage } =
   await import('../../client/pages/skills/detail/index.js');
 const { default: NewSkillPage } =
   await import('../../client/pages/skills/new.js');
+const { default: ImportSkillPage } =
+  await import('../../client/pages/skills/import.js');
 
 const AT = '2026-10-01T08:00:00.000Z';
 const CONTENT =
@@ -87,6 +90,30 @@ describe('skill workbench model', () => {
     ]);
   });
 });
+
+/** An online agent with the settings it loads its skills from. */
+function online(id: string, overrides: Partial<AgentView> = {}): AgentView {
+  return agent(id, {
+    source: 'online',
+    tool: null,
+    model: null,
+    modelEntries: [],
+    efforts: [],
+    runners: { team: 0, personal: 0, mine: 0, names: [] },
+    online: {
+      modelService: 'deepseek',
+      model: 'deepseek-v4',
+      allowModelSwitch: false,
+      thinking: null,
+      appData: 'read',
+      webSearch: true,
+      attachments: true,
+      skills: [],
+      openers: [],
+    },
+    ...overrides,
+  } as Partial<AgentView>);
+}
 
 /** An application's settings for a skill, naming what it was given. */
 function ShownSettings({
@@ -151,6 +178,7 @@ describe('skill pages', () => {
           }),
         ],
         'agents/skills/s1': () => current,
+        agents: () => [],
         'agents/skillAttachments/global/default': () => ({
           skillIds: ['other'],
         }),
@@ -183,7 +211,7 @@ describe('skill pages', () => {
           createdByName: 'Alice',
           createdAt: AT,
           content: CONTENT.replace('small', 'tiny'),
-          files: [],
+          files: current.files,
         }),
         'PATCH agents/skills/s1': (request) => {
           const save = request.json as SkillSave;
@@ -204,31 +232,141 @@ describe('skill pages', () => {
     );
   });
 
-  it('lists skills with links, compatibility and version', async () => {
+  it('lists skills with links, compatibility, what uses them and version', async () => {
+    api.routes['agents/skills'] = () => [
+      {
+        ...skill('s1', {
+          name: 'pr-etiquette',
+          version: 2,
+          fileCount: 2,
+          compatibility: 'Needs git',
+        }),
+        global: false,
+        agents: [
+          { id: 'online', name: 'Assistant', nameText: null },
+          { id: 'a2', name: 'Analyst' },
+        ],
+        updatedByName: 'Alice',
+      },
+      { ...skill('s2', { name: 'house-style' }), global: true, agents: [] },
+      {
+        ...skill('s3', { name: 'sql-helper' }),
+        global: false,
+        agents: [],
+        elsewhere: false,
+      },
+      {
+        ...skill('s4', { name: 'deploy' }),
+        global: false,
+        agents: [],
+        elsewhere: true,
+      },
+    ];
     renderPage(<SkillsPage />);
     const row = await screen.findByTestId('skill-s1');
     expect(
       within(row).getByRole('link', { name: 'pr-etiquette' }),
     ).toHaveAttribute('href', '/s1');
     expect(within(row).getByText('v2')).toBeInTheDocument();
-    expect(within(row).queryByText('skills.scriptsNote')).toBeNull();
+    expect(within(row).getByText('Assistant、Analyst')).toBeInTheDocument();
+    expect(
+      within(row).getByText('skillsPage.fileCount(count=2)'),
+    ).toBeInTheDocument();
+    expect(within(row).getByText(/^Alice · /u)).toBeInTheDocument();
     expect(
       within(row).getByText('skills.compatibility(value=Needs git)'),
     ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('skill-s2')).getByText('skillsPage.globalAll'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('skill-s3')).getByText('skillsPage.unused'),
+    ).toBeInTheDocument();
+    // Attached to a project or working directory is used, though no agent loads it.
+    expect(
+      within(screen.getByTestId('skill-s4')).getByText('skillsPage.elsewhere'),
+    ).toBeInTheDocument();
+    // Both open as dialogs over the library.
+    expect(
+      screen.getByRole('button', { name: 'skillsPage.newSkill' }),
+    ).toHaveAttribute('href', '/new');
+    expect(
+      screen.getByRole('button', { name: 'skillsPage.importZip' }),
+    ).toHaveAttribute('href', '/import');
   });
 
-  it('shows a skill as a tree of files beside the one selected', async () => {
+  it('splits the library into global and unused skills and searches names and descriptions', async () => {
+    api.routes['agents/skills'] = () => [
+      {
+        ...skill('s1', { name: 'pr-etiquette' }),
+        global: false,
+        agents: [],
+        elsewhere: false,
+      },
+      {
+        ...skill('s2', { name: 'house-style', description: 'Brand voice' }),
+        global: true,
+        agents: [],
+      },
+      {
+        ...skill('s3', { name: 'sql-helper' }),
+        global: false,
+        agents: [{ id: 'a1', name: 'Analyst' }],
+      },
+    ];
+    renderPage(<SkillsPage />);
+    await screen.findByTestId('skill-s1');
+    expect(screen.getByTestId('skills-tab-all')).toHaveTextContent('3');
+    expect(screen.getByTestId('skills-tab-global')).toHaveTextContent('1');
+    expect(screen.getByTestId('skills-tab-unused')).toHaveTextContent('1');
+    fireEvent.click(screen.getByTestId('skills-tab-unused'));
+    await waitFor(() => expect(screen.queryByTestId('skill-s2')).toBeNull());
+    expect(screen.getByTestId('skill-s1')).toBeInTheDocument();
+    expect(screen.queryByTestId('skill-s3')).toBeNull();
+    fireEvent.click(screen.getByTestId('skills-tab-all'));
+    fireEvent.change(screen.getByLabelText('skillsPage.search'), {
+      target: { value: 'brand' },
+    });
+    await waitFor(() => expect(screen.queryByTestId('skill-s1')).toBeNull());
+    expect(screen.getByTestId('skill-s2')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('skillsPage.search'), {
+      target: { value: 'nothing-like-it' },
+    });
+    expect(await screen.findByText('skillsPage.noMatch')).toBeInTheDocument();
+  });
+
+  it('offers a first skill on an empty library', async () => {
+    api.routes['agents/skills'] = () => [];
+    renderPage(<SkillsPage />);
+    expect(
+      await screen.findByText('skillsPage.empty.title'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'skillsPage.newSkill' }),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a skill as a tree of files beside the one selected, under who changed it and what uses it', async () => {
+    api.routes['agents/skills'] = () => [
+      {
+        ...skill('s1', { name: 'pr-etiquette', version: 2 }),
+        global: true,
+        agents: [],
+        updatedByName: 'Alice',
+      },
+    ];
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
     expect(await screen.findByText('Pull requests')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId('skill-facts')).toHaveTextContent(
+        /skillsPage\.detail\.modified\(name=Alice,time=.+\) · skillsPage\.detail\.usedBy\(list=skillsPage\.detail\.usedByAll\)/u,
+      ),
+    );
+    expect(screen.getByText('skillsPage.tabs.global')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Visible project' }),
-    ).toHaveAttribute('href', '/projects/p1/settings');
-    expect(screen.getByText('Backend directory')).toBeInTheDocument();
-    expect(screen.getByText('skills.unavailableTarget')).toBeInTheDocument();
+      screen.getByText('skills.compatibility(value=Needs git)'),
+    ).toBeInTheDocument();
     expect(screen.queryByText(/name: pr-etiquette/u)).toBeNull();
-    expect(screen.queryByText('Coder')).not.toBeInTheDocument();
-    expect(screen.queryByText('skills.mountedAgents')).not.toBeInTheDocument();
-    expect(screen.queryByText('skills.scriptsNote')).toBeNull();
     const tree = screen.getByTestId('skill-tree');
     expect(within(tree).getByText('scripts')).toBeInTheDocument();
     expect(within(tree).getByText('check.sh')).toBeInTheDocument();
@@ -255,6 +393,13 @@ describe('skill pages', () => {
     expect(
       screen.getByRole('button', { name: 'skills.tree.download' }),
     ).toBeInTheDocument();
+    // The usage tab lists where else it is attached.
+    fireEvent.click(screen.getByTestId('skill-tab-usage'));
+    expect(
+      await screen.findByRole('link', { name: 'Visible project' }),
+    ).toHaveAttribute('href', '/projects/p1/settings');
+    expect(screen.getByText('Backend directory')).toBeInTheDocument();
+    expect(screen.getByText('skills.unavailableTarget')).toBeInTheDocument();
   });
 
   it('saves global membership immediately, preserves other skills and restores the switch on failure', async () => {
@@ -271,10 +416,10 @@ describe('skill pages', () => {
     const page = renderRoute(
       <SkillDetailPage />,
       '/skills/:skillId',
-      '/skills/s1',
+      '/skills/s1?tab=usage',
     );
     const toggle = await screen.findByRole('switch', {
-      name: 'skills.globalMount',
+      name: 'skillsPage.usage.globalTitle',
     });
     expect(screen.queryByTestId('skill-editor')).toBeNull();
     await waitFor(() => expect(toggle).toBeEnabled());
@@ -283,9 +428,13 @@ describe('skill pages', () => {
     expect(ids).toEqual(['other', 's1']);
     expect(callsTo('agents/skills/s1', 'PATCH')).toHaveLength(0);
     page.unmount();
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=usage',
+    );
     const reloaded = await screen.findByRole('switch', {
-      name: 'skills.globalMount',
+      name: 'skillsPage.usage.globalTitle',
     });
     await waitFor(() => expect(reloaded).toBeChecked());
     fail = true;
@@ -301,19 +450,93 @@ describe('skill pages', () => {
 
   it('keeps mount controls available to managers when the skill has no mounts', async () => {
     current = { ...current, attachments: [] };
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
-    expect(await screen.findByText('skills.noAttachments')).toBeInTheDocument();
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=usage',
+    );
     expect(
-      await screen.findByRole('switch', { name: 'skills.globalMount' }),
+      await screen.findByText('skillsPage.usage.noAgents'),
     ).toBeInTheDocument();
+    expect(
+      await screen.findByRole('switch', {
+        name: 'skillsPage.usage.globalTitle',
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('skillsPage.usage.others')).toBeNull();
+  });
+
+  it('adds the skill to an online agent and removes it from one, against each agent’s revision', async () => {
+    const withSkill = online('a1', {
+      name: 'Analyst',
+      revision: 4,
+      online: { ...online('a1').online!, skills: ['other', 's1'] },
+    } as Partial<AgentView>);
+    const without = online('a2', { name: 'Copywriter', revision: 7 });
+    const locked = online('a3', {
+      name: 'Locked',
+      canEdit: false,
+      online: { ...online('a3').online!, skills: ['s1'] },
+    } as Partial<AgentView>);
+    api.routes.agents = () => [agent('runner-1'), withSkill, without, locked];
+    api.routes['PATCH agents/a1'] = () => withSkill;
+    api.routes['PATCH agents/a2'] = () => without;
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=usage',
+    );
+    expect(await screen.findByTestId('skill-usage-agent-a1')).toHaveTextContent(
+      'Analyst',
+    );
+    expect(screen.getByTestId('skill-usage-agent-a3')).toBeInTheDocument();
+    // Runner agents do not load skills this way, and one the caller may not change shows no remove.
+    expect(screen.queryByTestId('skill-usage-agent-runner-1')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: 'skillsPage.usage.removeFrom(name=Locked)',
+      }),
+    ).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'skillsPage.usage.removeFrom(name=Analyst)',
+      }),
+    );
+    await waitFor(() => expect(callsTo('PATCH', 'agents/a1')).toHaveLength(1));
+    expect(callsTo('PATCH', 'agents/a1')[0]?.json).toEqual({
+      online: { skills: ['other'] },
+      expectedRevision: 4,
+    });
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'skillsPage.usage.add' }),
+      ).toBeEnabled(),
+    );
+    fireEvent.click(
+      screen.getByRole('button', { name: 'skillsPage.usage.add' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Copywriter/u }),
+    );
+    await waitFor(() => expect(callsTo('PATCH', 'agents/a2')).toHaveLength(1));
+    expect(callsTo('PATCH', 'agents/a2')[0]?.json).toEqual({
+      online: { skills: ['s1'] },
+      expectedRevision: 7,
+    });
   });
 
   it('does not grant global settings to someone allowed to edit only their own skill', async () => {
     granted.delete('agents.skills/manage');
     granted.add('agents.agents/edit');
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=usage',
+    );
+    expect(await screen.findByTestId('skill-usage')).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
-    expect(screen.getByTestId('skill-editor')).toBeInTheDocument();
+    expect(await screen.findByTestId('skill-editor')).toBeInTheDocument();
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
     expect(callsTo('agents/skillAttachments/global/default')).toHaveLength(0);
   });
@@ -321,15 +544,19 @@ describe('skill pages', () => {
   it('checks the front matter as it is typed, adds files from the tree and saves a new version', async () => {
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
     fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
+    const editor = await screen.findByTestId('skill-editor');
+    expect(within(editor).queryByRole('switch')).toBeNull();
     expect(
-      within(screen.getByTestId('skill-editor')).queryByRole('switch'),
-    ).toBeNull();
+      within(editor).getByText('skillsPage.edit.hint(version=3)'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('skill-editor-unsaved')).toBeNull();
     const save = () =>
-      screen.getByRole('button', { name: 'skills.saveVersion' });
+      screen.getByRole('button', { name: 'skillsPage.edit.save(version=3)' });
 
     fireEvent.change(screen.getByLabelText('skills.content'), {
       target: { value: '---\nname: PR Etiquette\n---\n# Pull requests' },
     });
+    expect(screen.getByTestId('skill-editor-unsaved')).toBeInTheDocument();
     const problems = screen.getByTestId('skill-front-matter-problems');
     expect(
       within(problems).getByText(
@@ -410,14 +637,32 @@ describe('skill pages', () => {
       note: 'Tighter',
       expectedRevision: 2,
     });
+    // Saved, it leaves the editor for the new version.
+    await waitFor(() =>
+      expect(screen.queryByTestId('skill-editor')).toBeNull(),
+    );
+    expect(screen.getByText('v3')).toBeInTheDocument();
     dialog = screen.queryByRole('dialog')!;
     expect(dialog).toBeNull();
+  });
+
+  it('opens the editor from the address and leaves it with nothing changed', async () => {
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1?edit=1');
+    expect(await screen.findByTestId('skill-editor')).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'skillsPage.edit.discard' }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId('skill-editor')).toBeNull(),
+    );
+    expect(screen.getByText('Pull requests')).toBeInTheDocument();
   });
 
   it('lists what the server refuses in the front matter above the source', async () => {
     resetApi(
       {
         'agents/skills': () => [],
+        agents: () => [],
         'agents/skills/s1': () => current,
         'agents/skills/s1/versions': () => [],
         'PATCH agents/skills/s1': () => {
@@ -434,18 +679,17 @@ describe('skill pages', () => {
       },
       ['agents.skills/read', 'agents.skills/manage'],
     );
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
-    fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1?edit=1');
+    await screen.findByTestId('skill-editor');
+    const save = 'skillsPage.edit.save(version=3)';
     fireEvent.change(screen.getByLabelText('skills.content'), {
       target: { value: CONTENT.replace('pr-etiquette', 'deploy') },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'skills.saveVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: save }));
     expect(
       await screen.findByText('skills.frontMatter.reasons.taken(field=name)'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: 'skills.saveVersion' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: save })).toBeDisabled();
     // Changing the name lets it be saved again.
     fireEvent.change(screen.getByLabelText('skills.content'), {
       target: { value: CONTENT.replace('pr-etiquette', 'deploy-2') },
@@ -459,6 +703,7 @@ describe('skill pages', () => {
     resetApi(
       {
         'agents/skills': () => [],
+        agents: () => [],
         'agents/skills/s1': () => current,
         'agents/skills/s1/versions': () => [],
         'PATCH agents/skills/s1': () => {
@@ -468,19 +713,17 @@ describe('skill pages', () => {
       ['agents.skills/read'],
     );
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
-    fireEvent.click(await screen.findByRole('button', { name: 'skills.edit' }));
-    // A creator who does not manage agents edits but does not delete.
-    expect(screen.queryByRole('button', { name: 'skills.delete' })).toBeNull();
+    await screen.findByRole('button', { name: 'skills.edit' });
+    fireEvent.click(screen.getByRole('button', { name: 'skills.edit' }));
+    const save = 'skillsPage.edit.save(version=3)';
     const mine = `${CONTENT}\n\nMine`;
-    fireEvent.change(screen.getByLabelText('skills.content'), {
+    fireEvent.change(await screen.findByLabelText('skills.content'), {
       target: { value: mine },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'skills.saveVersion' }));
+    fireEvent.click(screen.getByRole('button', { name: save }));
     expect(await screen.findByText('skills.conflictTitle')).toBeInTheDocument();
     expect(screen.getByLabelText('skills.content')).toHaveValue(mine);
-    expect(
-      screen.getByRole('button', { name: 'skills.saveVersion' }),
-    ).toBeDisabled();
+    expect(screen.getByRole('button', { name: save })).toBeDisabled();
     current = { ...current, version: 3, content: CONTENT };
     fireEvent.click(screen.getByRole('button', { name: 'skills.loadLatest' }));
     expect(await screen.findByText('v3')).toBeInTheDocument();
@@ -488,10 +731,14 @@ describe('skill pages', () => {
   });
 
   it('shows a skill read-only to those the server says may not edit it', async () => {
-    current = { ...current, canEdit: false };
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    current = { ...current, canEdit: false, canDelete: false };
+    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1?edit=1');
     expect(await screen.findByText('Pull requests')).toBeInTheDocument();
+    expect(screen.queryByTestId('skill-editor')).toBeNull();
     expect(screen.queryByRole('button', { name: 'skills.edit' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'skillsPage.detail.more' }),
+    ).toBeNull();
     expect(screen.getByText('skills.readOnly')).toBeInTheDocument();
   });
 
@@ -516,13 +763,41 @@ describe('skill pages', () => {
     expect(screen.queryByText('skills.readOnly')).toBeNull();
   });
 
-  it('hides deleting a skill the server says may not be deleted, even from a manager', async () => {
+  it('deletes a skill from "More" after confirming, unless the server says it may not be deleted', async () => {
+    api.routes['DELETE agents/skills/s1'] = () =>
+      new Response(null, { status: 204 });
+    const page = renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1',
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'skillsPage.detail.more' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /skills\.delete/u }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: 'skills.delete' }),
+    );
+    await waitFor(() =>
+      expect(callsTo('DELETE', 'agents/skills/s1')).toHaveLength(1),
+    );
+    expect(await screen.findByTestId('location')).toHaveTextContent('/skills');
+    page.unmount();
+
     current = { ...current, canDelete: false };
     renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'skillsPage.detail.more' }),
+    );
     expect(
-      await screen.findByRole('button', { name: 'skills.edit' }),
+      await screen.findByRole('menuitem', { name: /skills\.importVersion/u }),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'skills.delete' })).toBeNull();
+    expect(
+      screen.queryByRole('menuitem', { name: /skills\.delete/u }),
+    ).toBeNull();
   });
 
   it('lets the application hide the global mount and render its own settings with the skill', async () => {
@@ -540,32 +815,50 @@ describe('skill pages', () => {
         <SkillDetailPage />
       </SkillSettingsContext.Provider>,
       '/skills/:skillId',
-      '/skills/s1',
+      '/skills/s1?tab=usage',
     );
     expect(
       await screen.findByText(`settings s1 ${current.name}`),
     ).toBeInTheDocument();
     expect(
-      screen.queryByRole('switch', { name: 'skills.globalMount' }),
+      screen.queryByRole('switch', { name: 'skillsPage.usage.globalTitle' }),
     ).toBeNull();
     expect(seen).toContain('s1');
   });
 
   it('compares an older version with the current one and restores it', async () => {
-    renderRoute(<SkillDetailPage />, '/skills/:skillId', '/skills/s1');
+    renderRoute(
+      <SkillDetailPage />,
+      '/skills/:skillId',
+      '/skills/s1?tab=versions',
+    );
     const old = await screen.findByTestId('skill-version-1');
+    expect(
+      within(old).getByText('skillsPage.versions.noNote'),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('skill-version-2')).getByText('Shorter'),
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(old).getByRole('button', { name: 'skills.versions.compare' }),
+      within(old).getByRole('button', {
+        name: 'skillsPage.versions.compareCurrent',
+      }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(
       await within(dialog).findByText('- Keep them tiny.'),
     ).toBeInTheDocument();
     expect(within(dialog).getByText('+ Keep them small.')).toBeInTheDocument();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-
+    // Files that did not change are named once instead of shown.
+    expect(
+      within(dialog).getByText(
+        'skillsPage.versions.unchangedFiles(files=logo.png、scripts/check.sh)',
+      ),
+    ).toBeInTheDocument();
     fireEvent.click(
-      within(old).getByRole('button', { name: 'skills.versions.restore' }),
+      within(dialog).getByRole('button', {
+        name: 'skillsPage.versions.restoreVersion(version=1)',
+      }),
     );
     const confirm = await screen.findByRole('alertdialog');
     fireEvent.click(
@@ -583,7 +876,7 @@ describe('skill pages', () => {
     });
   });
 
-  it('starts a new skill from a template and creates it from its SKILL.md', async () => {
+  it('creates a new skill from its name and description and opens it in the editor', async () => {
     resetApi(
       {
         'POST agents/skills': (request) => ({
@@ -596,26 +889,110 @@ describe('skill pages', () => {
       ['agents.skills/read', 'agents.skills/manage'],
     );
     renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
-    const source = screen.getByLabelText('skills.content');
-    expect((source as HTMLTextAreaElement).value).toContain('name: new-skill');
-    expect((source as HTMLTextAreaElement).value).toContain(
-      '## skills.template.whenToUse',
+    const dialog = await screen.findByRole('dialog');
+    const create = within(dialog).getByRole('button', {
+      name: 'skillsPage.new.create',
+    });
+    fireEvent.change(within(dialog).getByLabelText('skillsPage.new.name'), {
+      target: { value: 'Release Notes' },
+    });
+    fireEvent.click(create);
+    expect(
+      within(dialog).getByText('skillsPage.new.nameInvalid'),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText('skillsPage.new.descriptionRequired'),
+    ).toBeInTheDocument();
+    expect(callsTo('POST', 'agents/skills')).toHaveLength(0);
+    fireEvent.change(within(dialog).getByLabelText('skillsPage.new.name'), {
+      target: { value: 'release-notes' },
+    });
+    fireEvent.change(
+      within(dialog).getByLabelText('skillsPage.new.descriptionLabel'),
+      { target: { value: 'Writes release notes' } },
     );
-    const content = (source as HTMLTextAreaElement).value.replace(
-      'new-skill',
-      'release-notes',
-    );
-    fireEvent.change(source, { target: { value: content } });
-    fireEvent.click(screen.getByRole('button', { name: 'common.create' }));
+    fireEvent.click(create);
     await waitFor(() =>
       expect(callsTo('POST', 'agents/skills')).toHaveLength(1),
     );
-    expect(callsTo('POST', 'agents/skills')[0]?.json).toEqual({
-      content,
-      files: [],
-    });
+    const sent = callsTo('POST', 'agents/skills')[0]?.json as SkillInput;
+    expect(sent.files).toEqual([]);
+    expect(sent.content).toMatch(
+      /^---\nname: release-notes\ndescription: Writes release notes\n---/u,
+    );
+    expect(sent.content).toContain('## skills.template.whenToUse');
     expect(await screen.findByText('elsewhere')).toBeInTheDocument();
     expect(screen.getByTestId('location')).toHaveTextContent('/skills/s9');
+  });
+
+  it('shows a name the server refuses under the name', async () => {
+    resetApi(
+      {
+        'POST agents/skills': () => {
+          throw new FakeApiError(400, 'INVALID_REQUEST', {
+            error: {
+              metadata: {
+                problems: [
+                  { field: 'name', reason: 'taken', message: 'Taken.' },
+                ],
+              },
+            },
+          });
+        },
+      },
+      ['agents.skills/read', 'agents.skills/manage'],
+    );
+    renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('skillsPage.new.name'), {
+      target: { value: 'release-notes' },
+    });
+    fireEvent.change(
+      within(dialog).getByLabelText('skillsPage.new.descriptionLabel'),
+      { target: { value: 'Writes release notes' } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'skillsPage.new.create' }),
+    );
+    expect(
+      await within(dialog).findByText(
+        'skills.frontMatter.reasons.taken(field=name)',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('imports a zip as a new skill and opens it', async () => {
+    resetApi(
+      {
+        'POST agents/skills/uploads': () => ({
+          id: 'e'.repeat(64),
+          size: 5,
+          text: false,
+        }),
+        'POST agents/skills/import': () => ({ ...current, id: 's7' }),
+      },
+      ['agents.skills/read', 'agents.skills/manage'],
+    );
+    renderRoute(<ImportSkillPage />, '/skills/import', '/skills/import');
+    const dialog = await screen.findByRole('dialog');
+    const importButton = within(dialog).getByRole('button', {
+      name: 'skillsPage.import.import',
+    });
+    expect(importButton).toBeDisabled();
+    fireEvent.change(within(dialog).getByTestId('skill-import'), {
+      target: { files: [new File(['zip'], 'release-notes.zip')] },
+    });
+    expect(within(dialog).getByText('release-notes.zip')).toBeInTheDocument();
+    fireEvent.click(importButton);
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/skills/import')).toHaveLength(1),
+    );
+    expect(callsTo('POST', 'agents/skills/import')[0]?.json).toEqual({
+      archive: 'e'.repeat(64),
+    });
+    expect(await screen.findByTestId('location')).toHaveTextContent(
+      '/skills/s7',
+    );
   });
 
   it('creates and links relative to where the library is mounted, such as System settings', async () => {
@@ -635,16 +1012,17 @@ describe('skill pages', () => {
       '/settings/skills/new',
       '/settings/skills/new',
     );
-    const source = screen.getByLabelText('skills.content');
-    fireEvent.change(source, {
-      target: {
-        value: (source as HTMLTextAreaElement).value.replace(
-          'new-skill',
-          'release-notes',
-        ),
-      },
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('skillsPage.new.name'), {
+      target: { value: 'release-notes' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'common.create' }));
+    fireEvent.change(
+      within(dialog).getByLabelText('skillsPage.new.descriptionLabel'),
+      { target: { value: 'Writes release notes' } },
+    );
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'skillsPage.new.create' }),
+    );
     expect(await screen.findByTestId('location')).toHaveTextContent(
       '/settings/skills/s9',
     );

@@ -57,7 +57,7 @@ import type {
 } from '../../shared/runners.js';
 import type { Run, RunDetail, RunEventPage } from '../../shared/runs.js';
 import type {
-  Skill,
+  SkillListItem,
   SkillDetail,
   SkillImport,
   SkillInput,
@@ -466,7 +466,7 @@ export class AgentsApi {
 
   // Skills
 
-  public skills(): Promise<Skill[]> {
+  public skills(): Promise<SkillListItem[]> {
     return this.list('skills');
   }
 

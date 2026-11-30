@@ -5,6 +5,7 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { DownloadIcon, GitCompareIcon, HistoryIcon } from 'lucide-react';
+import { cn } from 'cn';
 import { useState, type ReactElement } from 'react';
 
 import {
@@ -14,7 +15,6 @@ import {
   type SkillVersion,
 } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
-import { AgSection } from '../../../components/ag-section.js';
 import { AgTag } from '../../../components/ag-tag.js';
 import { DiffBlock } from '../../../components/diff-block.js';
 import {
@@ -32,6 +32,7 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '../../../components/ui/dialog.js';
@@ -90,82 +91,111 @@ export function SkillVersions({
   });
 
   return (
-    <AgSection
-      id='ag-skill-versions'
-      title={t('skills.versions.title')}
-      description={t('skills.versions.description')}
-    >
+    <div className='max-w-4xl space-y-2' data-testid='skill-versions'>
       {!versions.data ? (
         <Skeleton className='h-16 w-full' />
       ) : (
-        <ol className='divide-y rounded-lg border'>
-          {versions.data.map((version) => (
-            <li
-              key={version.version}
-              data-testid={`skill-version-${version.version}`}
-              className='flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm'
-            >
-              <span className='font-mono text-xs'>v{version.version}</span>
-              {version.version === skill.version ? (
-                <AgTag tone='green'>{t('skills.versions.current')}</AgTag>
-              ) : null}
-              <span className='min-w-0 flex-1 truncate text-muted-foreground'>
-                {version.note || '—'}
-              </span>
-              <span className='text-xs text-muted-foreground'>
-                {[version.createdByName, format.relative(version.createdAt)]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </span>
-              <Button
-                variant='ghost'
-                size='xs'
-                aria-label={t('skills.exportVersion', {
-                  version: version.version,
-                })}
-                onClick={() =>
-                  void api
-                    .exportSkill(skill.id, version.version)
-                    .then((blob) =>
-                      saveBlob(blob, `${skill.slug}-v${version.version}.zip`),
-                    )
-                    .catch((error: unknown) => notify.error(error))
-                }
+        <ol className='divide-y overflow-hidden rounded-lg border bg-card'>
+          {versions.data.map((version) => {
+            const current = version.version === skill.version;
+            return (
+              <li
+                key={version.version}
+                data-testid={`skill-version-${version.version}`}
+                className='flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2.5 text-sm'
               >
-                <DownloadIcon data-icon='inline-start' />
-                {t('skills.export')}
-              </Button>
-              {version.version === skill.version ? null : (
-                <>
+                <AgTag
+                  tone={current ? 'blue' : 'grey'}
+                  className={cn(
+                    'w-10 justify-center font-mono',
+                    current ? '' : 'border bg-background',
+                  )}
+                >
+                  v{version.version}
+                </AgTag>
+                <div className='min-w-0 flex-1'>
+                  <p
+                    className={cn(
+                      'truncate',
+                      version.note ? '' : 'text-muted-foreground',
+                    )}
+                  >
+                    {version.note || t('skillsPage.versions.noNote')}
+                  </p>
+                  <p className='text-xs text-muted-foreground'>
+                    {[version.createdByName, format.relative(version.createdAt)]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+                <div className='flex shrink-0 items-center gap-1 max-sm:w-full max-sm:justify-end'>
+                  {current ? (
+                    <AgTag tone='grey'>{t('skills.versions.current')}</AgTag>
+                  ) : (
+                    <>
+                      <Button
+                        variant='ghost'
+                        size='sm'
+                        onClick={() => setComparing(version.version)}
+                      >
+                        <GitCompareIcon data-icon='inline-start' />
+                        {t('skillsPage.versions.compareCurrent')}
+                      </Button>
+                      {canEdit ? (
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          disabled={restore.isPending}
+                          onClick={() => setRestoring(version)}
+                        >
+                          <HistoryIcon data-icon='inline-start' />
+                          {t('skills.versions.restore')}
+                        </Button>
+                      ) : null}
+                    </>
+                  )}
                   <Button
                     variant='ghost'
-                    size='xs'
-                    onClick={() => setComparing(version.version)}
+                    size='icon-sm'
+                    aria-label={t('skills.exportVersion', {
+                      version: version.version,
+                    })}
+                    title={t('skills.exportVersion', {
+                      version: version.version,
+                    })}
+                    onClick={() =>
+                      void api
+                        .exportSkill(skill.id, version.version)
+                        .then((blob) =>
+                          saveBlob(
+                            blob,
+                            `${skill.slug}-v${version.version}.zip`,
+                          ),
+                        )
+                        .catch((error: unknown) => notify.error(error))
+                    }
                   >
-                    <GitCompareIcon data-icon='inline-start' />
-                    {t('skills.versions.compare')}
+                    <DownloadIcon />
                   </Button>
-                  {canEdit ? (
-                    <Button
-                      variant='ghost'
-                      size='xs'
-                      disabled={restore.isPending}
-                      onClick={() => setRestoring(version)}
-                    >
-                      <HistoryIcon data-icon='inline-start' />
-                      {t('skills.versions.restore')}
-                    </Button>
-                  ) : null}
-                </>
-              )}
-            </li>
-          ))}
+                </div>
+              </li>
+            );
+          })}
         </ol>
       )}
+      <p className='text-xs text-muted-foreground'>
+        {t('skillsPage.versions.footer')}
+      </p>
       <CompareDialog
         skill={skill}
         version={comparing}
+        canRestore={canEdit}
         onClose={() => setComparing(null)}
+        onRestore={(version) => {
+          setComparing(null);
+          const found = versions.data?.find((item) => item.version === version);
+          if (found) setRestoring(found);
+        }}
       />
       <AlertDialog
         open={restoring !== null}
@@ -198,7 +228,7 @@ export function SkillVersions({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </AgSection>
+    </div>
   );
 }
 
@@ -210,7 +240,13 @@ function documents(
   files: readonly SkillFileEntry[],
 ): Map<string, string> {
   const result = new Map<string, string>([
-    ['SKILL.md', `name: ${name}\ndescription: ${description}\n\n${content}`],
+    // SKILL.md as saved; content saved before the front matter was kept in it gets its name and description back.
+    [
+      'SKILL.md',
+      content.startsWith('---')
+        ? content
+        : `name: ${name}\ndescription: ${description}\n\n${content}`,
+    ],
   ]);
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path)))
     result.set(
@@ -223,11 +259,15 @@ function documents(
 function CompareDialog({
   skill,
   version,
+  canRestore,
   onClose,
+  onRestore,
 }: {
   readonly skill: SkillDetail;
   readonly version: number | null;
+  readonly canRestore: boolean;
   readonly onClose: () => void;
+  readonly onRestore: (version: number) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -251,6 +291,12 @@ function CompareDialog({
     skill.files,
   );
   const paths = before ? [...new Set([...before.keys(), ...after.keys()])] : [];
+  const changedPaths = paths.filter(
+    (path) => before?.get(path) !== after.get(path),
+  );
+  const unchanged = paths.filter(
+    (path) => before?.get(path) === after.get(path),
+  );
   return (
     <Dialog
       open={version !== null}
@@ -274,26 +320,35 @@ function CompareDialog({
           <Skeleton className='h-32 w-full' />
         ) : (
           <div className='-mx-4 min-h-0 flex-1 space-y-4 overflow-y-auto px-4'>
-            {paths.map((path) => {
-              const old = before.get(path) ?? '';
-              const now = after.get(path) ?? '';
-              const changed = old !== now;
-              return (
-                <section key={path} className='space-y-1'>
-                  <h3 className='font-mono text-xs font-semibold'>
-                    {path}
-                    {changed ? null : (
-                      <span className='ml-2 font-sans font-normal text-muted-foreground'>
-                        {t('skills.versions.unchanged')}
-                      </span>
-                    )}
-                  </h3>
-                  {changed ? <DiffBlock before={old} after={now} /> : null}
-                </section>
-              );
-            })}
+            {changedPaths.map((path) => (
+              <section key={path} className='space-y-1'>
+                <h3 className='font-mono text-xs font-semibold'>{path}</h3>
+                <DiffBlock
+                  before={before.get(path) ?? ''}
+                  after={after.get(path) ?? ''}
+                />
+              </section>
+            ))}
+            {unchanged.length > 0 ? (
+              <p className='text-xs text-muted-foreground'>
+                {t('skillsPage.versions.unchangedFiles', {
+                  files: unchanged.join('、'),
+                })}
+              </p>
+            ) : null}
           </div>
         )}
+        <DialogFooter>
+          <Button variant='outline' onClick={onClose}>
+            {t('skillsPage.versions.close')}
+          </Button>
+          {canRestore && version !== null ? (
+            <Button onClick={() => onRestore(version)}>
+              <HistoryIcon data-icon='inline-start' />
+              {t('skillsPage.versions.restoreVersion', { version })}
+            </Button>
+          ) : null}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

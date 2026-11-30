@@ -1,7 +1,8 @@
 /**
- * A skill's files on its page: the workbench, read-only, and while editing with a bar pinned above it holding the
- * version's note and Cancel / Save. Saving is one `PATCH`, a new version: `SKILL.md` names and describes the skill (a
- * new `name` renames it) and the files go as text or by the hash of uploaded bytes; empty folders are not kept.
+ * A skill's files on its page: the workbench, read-only, and while editing under its own heading ("Edit name", whether
+ * anything is unsaved, the version saving makes) with a bar pinned below holding the version's note, Discard and
+ * Save. Saving is one `PATCH`, a new version: `SKILL.md` names and describes the skill (a new `name` renames it) and
+ * the files go as text or by the hash of uploaded bytes; empty folders are not kept.
  *
  * The save names the version the editor opened (`expectedRevision`). When someone saved a version since, the draft
  * stays, saving is held back, and a banner offers to load the latest version, which discards the draft. Front matter
@@ -17,6 +18,7 @@ import type {
   SkillFrontMatterProblem,
 } from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
+import { AgTag } from '../../../components/ag-tag.js';
 import {
   Alert,
   AlertAction,
@@ -113,49 +115,23 @@ export function SkillEditor({
     },
   });
 
+  const next = skill.version + 1;
   return (
     <div className='flex min-w-0 flex-col gap-4' data-testid='skill-editor'>
-      <div className='sticky top-0 z-10 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/95 px-4 py-2 backdrop-blur-md md:-mx-6 md:px-6'>
-        <span className='shrink-0 text-sm font-medium'>
-          {t('skills.editing')}
-        </span>
-        <Input
-          id='ag-skill-edit-note'
-          value={note}
-          maxLength={500}
-          aria-label={t('skills.note')}
-          placeholder={t('skills.notePlaceholder')}
-          className='min-w-40 flex-1'
-          onChange={(event) => setNote(event.target.value)}
-        />
-        <div className='flex shrink-0 gap-2'>
-          <Button
-            variant='outline'
-            disabled={save.isPending}
-            onClick={() =>
-              state.dirty || note.trim() ? setLeaving(true) : onDone()
-            }
-          >
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            disabled={
-              check.blocked ||
-              serverProblems.length > 0 ||
-              conflict ||
-              save.isPending
-            }
-            onClick={() => save.mutate()}
-          >
-            {save.isPending ? (
-              <Spinner data-icon='inline-start' />
-            ) : (
-              <SaveIcon data-icon='inline-start' />
-            )}
-            {t('skills.saveVersion')}
-          </Button>
-        </div>
-      </div>
+      <header className='min-w-0'>
+        <h1 className='flex flex-wrap items-center gap-x-2 gap-y-1 font-heading text-2xl font-semibold tracking-tight'>
+          {t('skillsPage.edit.title')}
+          <span className='font-mono text-base'>{skill.name}</span>
+          {state.dirty ? (
+            <AgTag tone='amber' dot data-testid='skill-editor-unsaved'>
+              {t('skillsPage.edit.unsaved')}
+            </AgTag>
+          ) : null}
+        </h1>
+        <p className='mt-1.5 text-sm text-muted-foreground'>
+          {t('skillsPage.edit.hint', { version: next })}
+        </p>
+      </header>
       {conflict ? (
         <Alert variant='destructive'>
           <AlertCircleIcon />
@@ -176,6 +152,47 @@ export function SkillEditor({
         saved={{ id: skill.id, version: skill.version }}
         serverProblems={serverProblems}
       />
+      <div
+        className='sticky bottom-0 z-10 -mx-4 -mb-4 flex flex-wrap items-center gap-2 border-t bg-background/95 px-4 py-3 backdrop-blur-md sm:-mx-6 sm:-mb-6 sm:px-6 md:-mx-8 md:-mb-8 md:px-8'
+        data-testid='skill-editor-bar'
+      >
+        <Input
+          id='ag-skill-edit-note'
+          value={note}
+          maxLength={500}
+          aria-label={t('skills.note')}
+          placeholder={t('skills.notePlaceholder')}
+          className='min-w-40 flex-1 sm:max-w-md'
+          onChange={(event) => setNote(event.target.value)}
+        />
+        <div className='ml-auto flex shrink-0 gap-2'>
+          <Button
+            variant='ghost'
+            disabled={save.isPending}
+            onClick={() =>
+              state.dirty || note.trim() ? setLeaving(true) : onDone()
+            }
+          >
+            {t('skillsPage.edit.discard')}
+          </Button>
+          <Button
+            disabled={
+              check.blocked ||
+              serverProblems.length > 0 ||
+              conflict ||
+              save.isPending
+            }
+            onClick={() => save.mutate()}
+          >
+            {save.isPending ? (
+              <Spinner data-icon='inline-start' />
+            ) : (
+              <SaveIcon data-icon='inline-start' />
+            )}
+            {t('skillsPage.edit.save', { version: next })}
+          </Button>
+        </div>
+      </div>
       <DiscardDialog
         open={leaving}
         onKeep={() => setLeaving(false)}

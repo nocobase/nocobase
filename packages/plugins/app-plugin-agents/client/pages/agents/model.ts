@@ -82,7 +82,9 @@ export function modelLabelOf(
 ): AgentModelLabel {
   if (kindOf(agent) === 'runner') {
     const model = agentModelOf(agent).model ?? agent.model;
-    const tool = agent.tool ? (TOOL_DISPLAY_NAMES[agent.tool] ?? agent.tool) : null;
+    const tool = agent.tool
+      ? (TOOL_DISPLAY_NAMES[agent.tool] ?? agent.tool)
+      : null;
     return {
       label: tool && model ? `${tool} / ${model}` : (model ?? null),
       followsDefault: false,

@@ -11,6 +11,7 @@ import servicesEnUS from './services.en-US.js';
 import agentPageEnUS from './agent-page.en-US.js';
 import runtimesEnUS from './runtimes.en-US.js';
 import runtimesPageEnUS from './runtimes-page.en-US.js';
+import skillsPageEnUS from './skills-page.en-US.js';
 import runWaitEnUS from './runWait.en-US.js';
 
 const pages = {
@@ -608,6 +609,7 @@ const enUS: typeof pages &
   typeof servicesEnUS &
   typeof agentPageEnUS &
   typeof runtimesPageEnUS &
+  typeof skillsPageEnUS &
   typeof pricesEnUS &
   typeof skillsEnUS &
   typeof runWaitEnUS = {
@@ -619,6 +621,7 @@ const enUS: typeof pages &
   ...servicesEnUS,
   ...agentPageEnUS,
   ...runtimesPageEnUS,
+  ...skillsPageEnUS,
   ...pricesEnUS,
   ...skillsEnUS,
   ...runWaitEnUS,

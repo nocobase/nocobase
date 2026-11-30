@@ -10,6 +10,8 @@
  * A run merges them in that order; a later target overrides a shared slug. Legacy agent attachments are ignored.
  */
 
+import type { I18nText } from './i18n.js';
+
 /** `global`, `workdir` or a scope key the application registered. */
 export type SkillScope = string;
 
@@ -98,6 +100,29 @@ export interface SkillImport {
   /** With `skillId`: the version the import was made against. */
   readonly expectedRevision?: number;
   readonly note?: string | null;
+}
+
+/** An agent that loads a skill when needed (`SkillListItem.agents`). */
+export interface SkillAgentRef {
+  readonly id: string;
+  readonly name: string;
+  /** The translation of its name, for a built-in agent; absent or null otherwise. */
+  readonly nameText?: I18nText | null;
+}
+
+/**
+ * A skill as the library lists it (`GET /skills`): with where it is used and who saved its current version. The added
+ * fields are optional so a list built by other code than this plugin's server still reads.
+ */
+export interface SkillListItem extends Skill {
+  /** Attached to the team defaults: every agent gets it. */
+  readonly global?: boolean;
+  /** The agents that load it when needed, by name. */
+  readonly agents?: readonly SkillAgentRef[];
+  /** Attached somewhere besides the team defaults: an application scope (such as a project) or a working directory. */
+  readonly elsewhere?: boolean;
+  /** The name of whoever wrote the current version; null when the application did or the person is gone. */
+  readonly updatedByName?: string | null;
 }
 
 export interface SkillAttachment {

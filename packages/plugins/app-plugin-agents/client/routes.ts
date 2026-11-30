@@ -106,7 +106,7 @@ export const runtimesRoute: AppClientRoutePageDefinition = {
   ],
 };
 
-/** `/skills`: the skill library; `new` and `:skillId` (covering pages). */
+/** `/skills`: the skill library; `new` and `import` (dialogs) and `:skillId` (a covering page). */
 export const skillsRoute: AppClientRoutePageDefinition = {
   name: 'skills',
   path: '/skills',
@@ -117,8 +117,22 @@ export const skillsRoute: AppClientRoutePageDefinition = {
     {
       name: 'skills-new',
       path: 'new',
-      presentation: { kind: 'child-page' },
+      presentation: {
+        kind: 'dialog',
+        title: 'skillsPage.new.title',
+        namespace: '@nocobase/app-plugin-agents',
+      },
       componentLoader: withPlugin(() => import('./pages/skills/new.js')),
+    },
+    {
+      name: 'skills-import',
+      path: 'import',
+      presentation: {
+        kind: 'dialog',
+        title: 'skillsPage.import.title',
+        namespace: '@nocobase/app-plugin-agents',
+      },
+      componentLoader: withPlugin(() => import('./pages/skills/import.js')),
     },
     {
       name: 'skills-detail',

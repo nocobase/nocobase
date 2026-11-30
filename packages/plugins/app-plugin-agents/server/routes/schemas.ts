@@ -145,6 +145,7 @@ import {
 } from '../../shared/runs.js';
 import type {
   Skill,
+  SkillListItem,
   SkillDetail,
   SkillUpload,
   SkillVersion,
@@ -1222,6 +1223,34 @@ const skillFile = z.object({
 });
 
 export const SkillSchema: z.ZodType<Skill> = skillObject;
+
+export const SkillListItemSchema: z.ZodType<SkillListItem> = skillObject.extend(
+  {
+    global: z.boolean().optional().meta({
+      description: 'Attached to the team defaults: every agent gets it.',
+    }),
+    agents: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          nameText: I18nTextSchema.nullable().optional(),
+        }),
+      )
+      .optional()
+      .meta({
+        description: 'The agents that load it when needed, by name.',
+      }),
+    elsewhere: z.boolean().optional().meta({
+      description:
+        'Attached somewhere besides the team defaults: an application scope or a working directory.',
+    }),
+    updatedByName: z.string().nullable().optional().meta({
+      description:
+        'Who wrote the current version; null when the application did or the person is gone.',
+    }),
+  },
+);
 
 const skillDetailObject = skillObject.extend({
   content: z.string().meta({

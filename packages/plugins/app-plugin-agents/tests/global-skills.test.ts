@@ -3,6 +3,7 @@ import { claim, createHarness, skillMd, type Harness } from './harness.js';
 import { mergeRunSkills } from '../server/core/skills/skill.service.js';
 import { skillTargets } from '../server/core/runs/claim.js';
 import { versionsRepo } from '../server/core/skills/skill.store.js';
+import { agentsRepo } from '../server/core/agents/agent.store.js';
 
 let h: Harness;
 afterEach(async () => {
@@ -11,6 +12,90 @@ afterEach(async () => {
 const ADMIN = ['agents.skills/manage'];
 
 describe('team default skills', () => {
+  it('lists each skill with whether every agent gets it and the agents that load it', async () => {
+    h = await createHarness();
+    const shared = await h.services.skills.create('alice', {
+      content: skillMd('shared-rules', 'Rules.'),
+    });
+    const loaded = await h.services.skills.create(null, {
+      content: skillMd('export-orders', 'Steps.'),
+    });
+    const unused = await h.services.skills.create(null, {
+      content: skillMd('unused-one', 'Nothing.'),
+    });
+    const mounted = await h.services.skills.create(null, {
+      content: skillMd('in-a-workdir', 'Mounted.'),
+    });
+    await h.services.skills.attach({ scope: 'global', scopeId: 'default' }, [
+      shared.id,
+    ]);
+    await h.services.skills.attach({ scope: 'workdir', scopeId: 'w1' }, [
+      mounted.id,
+    ]);
+    await h.services.tx.run(async ({ conn }) => {
+      const builtin = await agentsRepo(conn).findOne({
+        filter: { id: 'online' },
+      });
+      await agentsRepo(conn).updateMany({
+        filter: { id: 'online' },
+        values: {
+          onlineSettings: {
+            ...(builtin?.onlineSettings ?? {}),
+            skills: [loaded.id],
+          },
+        },
+      });
+    });
+    const result = await h.request('GET', '/agents/skills', {
+      user: 'alice',
+      can: ['agents.skills/read'],
+    });
+    expect(result.status).toBe(200);
+    const byName = new Map(
+      (
+        result.body.data as {
+          name: string;
+          global: boolean;
+          agents: unknown[];
+          updatedByName: string | null;
+        }[]
+      ).map((skill) => [skill.name, skill]),
+    );
+    expect(byName.get('shared-rules')).toMatchObject({
+      global: true,
+      agents: [],
+      elsewhere: false,
+    });
+    // Attached to a working directory: used, though no agent loads it.
+    expect(byName.get('in-a-workdir')).toMatchObject({
+      global: false,
+      agents: [],
+      elsewhere: true,
+    });
+    expect(byName.get('export-orders')).toMatchObject({
+      global: false,
+      agents: [{ id: 'online', name: 'Assistant' }],
+      updatedByName: null,
+    });
+    // The built-in assistant's name in each language, so the library can show it in the reader's.
+    expect(
+      (
+        byName.get('export-orders') as {
+          agents: { nameText?: unknown }[];
+        }
+      ).agents[0]?.nameText,
+    ).toEqual({
+      key: 'agents.builtin.name',
+      ns: '@nocobase/app-plugin-agents',
+    });
+    expect(byName.get('unused-one')).toMatchObject({
+      global: false,
+      agents: [],
+      elsewhere: false,
+    });
+    expect(unused.version).toBe(1);
+  });
+
   it('resolves attachment display information only on the detail route and in scope batches', async () => {
     h = await createHarness();
     const batches: string[][] = [];

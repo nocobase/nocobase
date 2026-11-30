@@ -200,6 +200,8 @@ export interface SkillService {
     skillIds: readonly string[],
   ): Promise<string[]>;
   attached(target: SkillTarget): Promise<string[]>;
+  /** The skills attached to any target besides the team defaults: an application scope or a working directory. */
+  attachedElsewhere(): Promise<Set<string>>;
   /** Makes `skillIds` the skills attached to the target; unknown ids are refused. */
   attach(
     target: SkillTarget,
@@ -823,6 +825,17 @@ export function createSkillService(deps: SkillServiceDeps): SkillService {
     async attached(target) {
       checkSkillTarget(target);
       return attachedSkillIds(tx.read(), target.scope, target.scopeId);
+    },
+
+    async attachedElsewhere() {
+      const rows = await attachmentsRepo(tx.read()).findMany({
+        filter: (f) =>
+          f.and([
+            f.string('scope').ne('agent'),
+            f.string('scope').ne(GLOBAL_SKILL_TARGET.scope),
+          ]),
+      });
+      return new Set(rows.map((row) => row.skillId));
     },
 
     attach: (target, skillIds, conn) =>

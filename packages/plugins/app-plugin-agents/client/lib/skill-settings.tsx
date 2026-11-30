@@ -47,6 +47,7 @@ export function SkillMountToggle({
     onSuccess: (ids) => {
       cache.setQueryData(queryKey, ids);
       void cache.invalidateQueries({ queryKey: agentsKeys.skill(skillId) });
+      void cache.invalidateQueries({ queryKey: agentsKeys.skills });
       notify.success(t('skills.mountSaved'));
     },
     onError: (error) => notify.error(error),

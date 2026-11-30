@@ -56,8 +56,11 @@ import {
   type SettingsItem,
 } from '../../shared/access.js';
 import {
+  GLOBAL_SKILL_TARGET,
   SKILL_UPLOAD_MAX_BYTES,
   type Skill,
+  type SkillAgentRef,
+  type SkillListItem,
   type SkillView,
 } from '../../shared/skills.js';
 import { CONVERSATION_SUBJECT } from '../../shared/conversations.js';
@@ -134,7 +137,7 @@ import {
   SkillDetailSchema,
   SkillFileQuery,
   SkillUploadSchema,
-  SkillSchema,
+  SkillListItemSchema,
   SkillVersionDetailSchema,
   SkillVersionSchema,
   SkillViewSchema,
@@ -931,11 +934,39 @@ export function createAdminRoutes(
         command: 'skill list',
         columns: ['id', 'name', 'version', 'updatedAt'],
       }),
-      description: 'The skill library. Needs `agents.skills` read.',
-      responses: { 200: listResponse(SkillSchema), ...apiErrorResponses },
+      description:
+        'The skill library, each with where it is used (the team defaults, the agents that load it) and who saved its current version. Needs `agents.skills` read.',
+      responses: {
+        200: listResponse(SkillListItemSchema),
+        ...apiErrorResponses,
+      },
     }),
     async (context) => {
-      const data = await services.skills.list();
+      const skills = await services.skills.list();
+      const global = new Set(
+        await services.skills.attached(GLOBAL_SKILL_TARGET),
+      );
+      const elsewhere = await services.skills.attachedElsewhere();
+      const usedBy = new Map<string, SkillAgentRef[]>();
+      for (const agent of await services.agents.list({ includeOnline: true }))
+        for (const skillId of agent.online?.skills ?? [])
+          usedBy.set(skillId, [
+            ...(usedBy.get(skillId) ?? []),
+            { id: agent.id, name: agent.name, nameText: agent.nameText },
+          ]);
+      const names = await services.people.names(
+        services.tx.read(),
+        skills.map((skill) => skill.updatedById),
+      );
+      const data: SkillListItem[] = skills.map((skill) => ({
+        ...skill,
+        global: global.has(skill.id),
+        agents: usedBy.get(skill.id) ?? [],
+        elsewhere: elsewhere.has(skill.id),
+        updatedByName: skill.updatedById
+          ? (names.get(skill.updatedById) ?? null)
+          : null,
+      }));
       return context.json({ data, meta: { total: data.length } });
     },
   );

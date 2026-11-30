@@ -1,5 +1,5 @@
 // The new skill dialog asks before closing while it holds an unsaved draft.
-import { fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { clientMocks, resetApi } from './fake-client.js';
@@ -16,9 +16,12 @@ const { default: NewSkillPage } =
 
 async function cancelAndAnswer(answer: string): Promise<void> {
   fireEvent.click(screen.getByRole('button', { name: 'actions.cancel' }));
-  const confirm = await screen.findByRole('alertdialog');
-  expect(within(confirm).getByText('unsavedChanges.title')).toBeInTheDocument();
-  fireEvent.click(within(confirm).getByRole('button', { name: answer }));
+  // The question is nested in the dialog, outside what jsdom reports as accessible: found by its text.
+  expect(await screen.findByText('unsavedChanges.title')).toBeInTheDocument();
+  fireEvent.click(screen.getByText(answer));
+  await waitFor(() =>
+    expect(screen.queryByText('unsavedChanges.title')).toBeNull(),
+  );
 }
 
 describe('dialogs with unsaved input', () => {
@@ -28,9 +31,11 @@ describe('dialogs with unsaved input', () => {
 
   it('asks before discarding a new skill', async () => {
     renderRoute(<NewSkillPage />, '/skills/new', '/skills/new');
-    fireEvent.change(await screen.findByLabelText('skills.content'), {
-      target: { value: '---\nname: review\n---\n' },
+    fireEvent.change(await screen.findByLabelText('skillsPage.new.name'), {
+      target: { value: 'review' },
     });
+    await cancelAndAnswer('unsavedChanges.keepEditing');
+    expect(screen.getByLabelText('skillsPage.new.name')).toHaveValue('review');
     await cancelAndAnswer('unsavedChanges.discard');
     expect(await screen.findByText('elsewhere')).toBeInTheDocument();
   });

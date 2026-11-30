@@ -1,24 +1,32 @@
 import { usePageBreadcrumb } from '@nocobase/app-client';
 /**
- * Route `/skills/:skillId`: the skill as a directory (its files in a tree beside the selected one: SKILL.md rendered,
- * other files shown or previewed), what its front matter says (description, compatibility), where it is attached,
- * and its versions. Who may edit it gets "Edit" (the
- * same workbench, editable; saving makes a new version) and "Delete". Agents always get the latest version; an older
- * one can be compared with it and restored.
+ * Route `/skills/:skillId`: a skill's heading (name, version, whether every agent gets it, its description, who changed
+ * it last and what uses it) and three tabs, chosen by `?tab=`: its files (SKILL.md rendered, other files shown or
+ * previewed), where it is used (`usage`), and its versions (`versions`), any of which can be compared with the current
+ * one and restored. Who may edit it gets "Edit", which opens the same workbench editable under `?edit=1` (saving makes
+ * a new version), "Import new version" and, with deleting allowed, "Delete" under "More".
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DownloadIcon, PencilIcon, Trash2Icon } from 'lucide-react';
-import { useContext, useState, type ReactElement } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import {
+  DownloadIcon,
+  EllipsisIcon,
+  FileArchiveIcon,
+  PencilIcon,
+  Trash2Icon,
+  WandSparklesIcon,
+} from 'lucide-react';
+import { useContext, useRef, useState, type ReactElement } from 'react';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import type { SkillView as SkillViewData } from '../../../../shared/skills.js';
+import type {
+  SkillListItem,
+  SkillView as SkillViewData,
+} from '../../../../shared/skills.js';
 import { agentsKeys } from '../../../api/keys.js';
-import { AgSection } from '../../../components/ag-section.js';
 import { AgListSkeleton, AgLoadError } from '../../../components/ag-states.js';
 import { AgTag } from '../../../components/ag-tag.js';
 import { PageContainer } from '../../../components/page-container.js';
-import { PageHeader } from '../../../components/page-header.js';
 import { RouteChildPage } from '../../../components/route-child-page.js';
 import {
   AlertDialog,
@@ -30,23 +38,32 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '../../../components/ui/alert-dialog.js';
-import { Badge } from '../../../components/ui/badge.js';
 import { Button } from '../../../components/ui/button.js';
-import { useSetting } from '../../../hooks/use-access.js';
-import { useSkillsListPath } from '../paths.js';
 import {
-  scopeOf,
-  useText,
-  useVocabulary,
-} from '../../../hooks/use-vocabulary.js';
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '../../../components/ui/dropdown-menu.js';
+import { Tabs, TabsList, TabsTrigger } from '../../../components/ui/tabs.js';
+import { useSetting } from '../../../hooks/use-access.js';
 import { useAgentsApi } from '../../../hooks/use-agents-api.js';
-import { SkillSettingsContext } from '../../../lib/skill-settings-context.js';
-import { SkillMountToggle } from '../../../lib/skill-settings.js';
 import { useNotify } from '../../../hooks/use-notify.js';
+import { useText } from '../../../hooks/use-vocabulary.js';
 import { saveBlob } from '../../../lib/download.js';
-import { ImportSkillButton } from '../import-button.js';
+import { useFormatters } from '../../../lib/format.js';
+import { SkillSettingsContext } from '../../../lib/skill-settings-context.js';
+import { SkillZipInput } from '../import-button.js';
+import { useImportSkill } from '../use-import-skill.js';
+import { useSkillsListPath } from '../paths.js';
 import { SkillEditor, SkillFiles } from './skill-editor.js';
+import { SkillUsage } from './skill-usage.js';
 import { SkillVersions } from './skill-versions.js';
+
+const DETAIL_TABS = ['content', 'usage', 'versions'] as const;
+
+type DetailTab = (typeof DETAIL_TABS)[number];
 
 export default function SkillDetailPage(): ReactElement {
   const { skillId = '' } = useParams();
@@ -62,16 +79,28 @@ function SkillView({ skillId }: { readonly skillId: string }): ReactElement {
   const api = useAgentsApi();
   const canManage = useSetting('agents.skills', 'manage');
   const listPath = useSkillsListPath();
+  const [params] = useSearchParams();
   const detail = useQuery({
     queryKey: agentsKeys.skill(skillId),
     queryFn: () => api.skill(skillId),
   });
-  const levels = [
-    { label: t('skills.title'), to: listPath },
-    { label: detail.data?.name ?? t('skills.breadcrumb') },
-  ];
-  // The header's trail (the shell renders it): the list, then this skill.
-  usePageBreadcrumb(levels);
+  // The library's row for it: what uses it and who changed it last.
+  const listed = useQuery({
+    queryKey: agentsKeys.skills,
+    queryFn: () => api.skills(),
+  });
+  const editing = params.get('edit') === '1' && detail.data?.canEdit === true;
+  const name = detail.data?.name ?? t('skills.breadcrumb');
+  // The header's trail (the shell renders it): the list, this skill, and "Edit" while editing.
+  usePageBreadcrumb(
+    editing
+      ? [
+          { label: t('skills.title'), to: listPath },
+          { label: name, to: `${listPath}/${encodeURIComponent(skillId)}` },
+          { label: t('skills.edit') },
+        ]
+      : [{ label: t('skills.title'), to: listPath }, { label: name }],
+  );
   if (detail.isError && !detail.data)
     return (
       <PageContainer>
@@ -100,7 +129,8 @@ function SkillView({ skillId }: { readonly skillId: string }): ReactElement {
     <SkillBody
       key={`${detail.data.id}:${detail.data.version}`}
       skill={detail.data}
-      canEdit={detail.data.canEdit}
+      meta={listed.data?.find((item) => item.id === detail.data.id)}
+      editing={editing}
       canManage={canManage}
     />
   );
@@ -108,24 +138,112 @@ function SkillView({ skillId }: { readonly skillId: string }): ReactElement {
 
 function SkillBody({
   skill,
-  canEdit,
+  meta,
+  editing,
   canManage,
 }: {
   readonly skill: SkillViewData;
-  /** Its creator at the related level, or a manager, unless the application protects it: from the server. */
-  readonly canEdit: boolean;
+  readonly meta: SkillListItem | undefined;
+  readonly editing: boolean;
   /** Managing skills: the mounts. */
   readonly canManage: boolean;
 }): ReactElement {
-  // Deleting needs managing skills and a skill the application does not protect: from the server.
-  const canDelete = skill.canDelete;
+  const { t } = useTranslation();
+  const queryClient = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const tab: DetailTab =
+    DETAIL_TABS.find((item) => item === params.get('tab')) ?? 'content';
+  const setSearch = (patch: Record<string, string | null>) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        for (const [key, value] of Object.entries(patch))
+          if (value === null) next.delete(key);
+          else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
+  if (editing)
+    return (
+      <PageContainer className='pb-0 sm:pb-0 md:pb-0'>
+        <SkillEditor
+          skill={skill}
+          onDone={() => setSearch({ edit: null, tab: null })}
+          onReload={() => {
+            setSearch({ edit: null, tab: null });
+            void queryClient.invalidateQueries({
+              queryKey: agentsKeys.skill(skill.id),
+            });
+            void queryClient.invalidateQueries({
+              queryKey: agentsKeys.skillVersions(skill.id),
+            });
+          }}
+        />
+      </PageContainer>
+    );
+  return (
+    <PageContainer>
+      <SkillHeader
+        skill={skill}
+        meta={meta}
+        onEdit={() => setSearch({ edit: '1', tab: null })}
+      />
+      <Tabs
+        value={tab}
+        onValueChange={(value) => {
+          const next = DETAIL_TABS.find((item) => item === value);
+          if (next) setSearch({ tab: next === 'content' ? null : next });
+        }}
+        className='gap-4'
+      >
+        <TabsList variant='line' className='w-full justify-start border-b'>
+          {DETAIL_TABS.map((value) => (
+            <TabsTrigger
+              key={value}
+              value={value}
+              className='flex-none'
+              data-testid={`skill-tab-${value}`}
+            >
+              {t(`skillsPage.detail.tabs.${value}`, { version: skill.version })}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      {tab === 'content' ? <SkillFiles skill={skill} /> : null}
+      {tab === 'usage' ? (
+        <SkillUsage skill={skill} canManage={canManage} />
+      ) : null}
+      {tab === 'versions' ? (
+        <SkillVersions skill={skill} canEdit={skill.canEdit} />
+      ) : null}
+    </PageContainer>
+  );
+}
+
+/** Its name, version and description, who changed it last and what uses it, and the actions on it. */
+function SkillHeader({
+  skill,
+  meta,
+  onEdit,
+}: {
+  readonly skill: SkillViewData;
+  readonly meta: SkillListItem | undefined;
+  readonly onEdit: () => void;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const notify = useNotify();
   const navigate = useNavigate();
+  const format = useFormatters();
+  const text = useText();
   const queryClient = useQueryClient();
   const listPath = useSkillsListPath();
-  const [editing, setEditing] = useState(false);
+  const extra = useContext(SkillSettingsContext);
+  // The context is the application's for the page's whole life, so the hook is called on every render or on none.
+  const note = extra?.useReadOnlyNote?.(skill);
+  const zipRef = useRef<HTMLInputElement>(null);
+  const importVersion = useImportSkill(skill, () => undefined);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const remove = useMutation({
     mutationFn: () => api.deleteSkill(skill.id),
@@ -137,78 +255,131 @@ function SkillBody({
     },
     onError: (error) => notify.error(error),
   });
-
+  const time = format.relative(skill.updatedAt);
+  const usedBy = meta?.global
+    ? t('skillsPage.detail.usedByAll')
+    : [
+        ...(meta?.agents ?? []).map((agent) =>
+          text(agent.nameText, agent.name),
+        ),
+        ...(meta?.elsewhere ? [t('skillsPage.elsewhere')] : []),
+      ].join('、') || null;
+  const facts = [
+    meta?.updatedByName
+      ? t('skillsPage.detail.modified', { name: meta.updatedByName, time })
+      : t('skillsPage.detail.modifiedNoName', { time }),
+    usedBy ? t('skillsPage.detail.usedBy', { list: usedBy }) : null,
+  ].filter(Boolean);
+  const hasMore = skill.canEdit || skill.canDelete;
   return (
-    <PageContainer>
-      <PageHeader
-        title={
-          <span className='inline-flex flex-wrap items-center gap-3'>
-            <span className='font-mono'>{skill.name}</span>
-            <AgTag tone='grey' className='font-mono'>
+    <header className='flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between'>
+      <div className='flex min-w-0 items-start gap-3'>
+        <span
+          aria-hidden='true'
+          className='inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-muted'
+        >
+          <WandSparklesIcon className='size-5' />
+        </span>
+        <div className='min-w-0'>
+          <h1 className='flex flex-wrap items-center gap-2 font-heading text-2xl font-semibold tracking-tight'>
+            <span className='min-w-0 font-mono text-xl break-all'>
+              {skill.name}
+            </span>
+            <AgTag tone='grey' className='border bg-background font-mono'>
               v{skill.version}
             </AgTag>
-          </span>
-        }
-        description={skill.description}
-        actions={
-          editing ? undefined : (
-            <>
-              <Button
-                variant='outline'
-                onClick={() =>
-                  void api
-                    .exportSkill(skill.id)
-                    .then((blob) =>
-                      saveBlob(blob, `${skill.slug}-v${skill.version}.zip`),
-                    )
-                    .catch((error: unknown) => notify.error(error))
-                }
-              >
-                <DownloadIcon data-icon='inline-start' />
-                {t('skills.export')}
-              </Button>
-              {canEdit ? (
-                <ImportSkillButton skill={skill} onImported={() => undefined} />
-              ) : null}
-              {canDelete ? (
+            {meta?.global ? (
+              <AgTag tone='blue'>{t('skillsPage.tabs.global')}</AgTag>
+            ) : null}
+          </h1>
+          {skill.description ? (
+            <p className='mt-1 max-w-3xl text-sm text-muted-foreground'>
+              {skill.description}
+            </p>
+          ) : null}
+          <p
+            className='mt-1 text-xs text-muted-foreground'
+            data-testid='skill-facts'
+          >
+            {facts.join(' · ')}
+          </p>
+          {skill.compatibility ? (
+            <p className='mt-1 text-xs text-muted-foreground'>
+              {t('skills.compatibility', { value: skill.compatibility })}
+            </p>
+          ) : null}
+          {skill.canEdit ? null : (
+            <p className='mt-1 text-xs text-muted-foreground'>
+              {note ?? t('skills.readOnly')}
+            </p>
+          )}
+        </div>
+      </div>
+      <div className='flex shrink-0 items-center gap-2'>
+        <Button
+          variant='outline'
+          className='max-sm:flex-1'
+          onClick={() =>
+            void api
+              .exportSkill(skill.id)
+              .then((blob) =>
+                saveBlob(blob, `${skill.slug}-v${skill.version}.zip`),
+              )
+              .catch((error: unknown) => notify.error(error))
+          }
+        >
+          <DownloadIcon data-icon='inline-start' />
+          {t('skills.export')}
+        </Button>
+        {skill.canEdit ? (
+          <Button className='max-sm:flex-1' onClick={onEdit}>
+            <PencilIcon data-icon='inline-start' />
+            {t('skills.edit')}
+          </Button>
+        ) : null}
+        {hasMore ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
                 <Button
                   variant='outline'
+                  size='icon'
+                  aria-label={t('skillsPage.detail.more')}
+                  disabled={importVersion.isPending || remove.isPending}
+                />
+              }
+            >
+              <EllipsisIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align='end'>
+              {skill.canEdit ? (
+                <DropdownMenuItem onClick={() => zipRef.current?.click()}>
+                  <FileArchiveIcon />
+                  {t('skills.importVersion')}
+                </DropdownMenuItem>
+              ) : null}
+              {skill.canEdit && skill.canDelete ? (
+                <DropdownMenuSeparator />
+              ) : null}
+              {skill.canDelete ? (
+                <DropdownMenuItem
+                  variant='destructive'
                   onClick={() => setConfirmingDelete(true)}
                 >
-                  <Trash2Icon data-icon='inline-start' />
+                  <Trash2Icon />
                   {t('skills.delete')}
-                </Button>
+                </DropdownMenuItem>
               ) : null}
-              {canEdit ? (
-                <Button onClick={() => setEditing(true)}>
-                  <PencilIcon data-icon='inline-start' />
-                  {t('skills.edit')}
-                </Button>
-              ) : null}
-            </>
-          )
-        }
-      />
-      <SkillFacts skill={skill} canEdit={canEdit} />
-      {editing ? (
-        <SkillEditor
-          skill={skill}
-          onDone={() => setEditing(false)}
-          onReload={() => {
-            setEditing(false);
-            void queryClient.invalidateQueries({
-              queryKey: agentsKeys.skill(skill.id),
-            });
-            void queryClient.invalidateQueries({
-              queryKey: agentsKeys.skillVersions(skill.id),
-            });
-          }}
-        />
-      ) : (
-        <SkillFiles skill={skill} />
-      )}
-      <SkillAttachments skill={skill} canManage={canManage} />
-      <SkillVersions skill={skill} canEdit={canEdit} />
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+        {skill.canEdit ? (
+          <SkillZipInput
+            inputRef={zipRef}
+            onFile={(file) => importVersion.mutate(file)}
+          />
+        ) : null}
+      </div>
       <AlertDialog open={confirmingDelete} onOpenChange={setConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -233,95 +404,6 @@ function SkillBody({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </PageContainer>
-  );
-}
-
-/** What the front matter says beyond the description. */
-function SkillFacts({
-  skill,
-  canEdit,
-}: {
-  readonly skill: SkillViewData;
-  readonly canEdit: boolean;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const extra = useContext(SkillSettingsContext);
-  // The context is the application's for the page's whole life, so the hook is called on every render or on none.
-  const note = extra?.useReadOnlyNote?.(skill);
-  if (!skill.compatibility && canEdit) return null;
-  return (
-    <div className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
-      {skill.compatibility ? (
-        <Badge variant='outline' className='max-w-full truncate'>
-          {t('skills.compatibility', { value: skill.compatibility })}
-        </Badge>
-      ) : null}
-      {canEdit ? null : <span>{note ?? t('skills.readOnly')}</span>}
-    </div>
-  );
-}
-
-/** Every target, with application-provided names and links respecting visibility. */
-function SkillAttachments({
-  skill,
-  canManage,
-}: {
-  readonly skill: SkillViewData;
-  readonly canManage: boolean;
-}): ReactElement {
-  const { t } = useTranslation();
-  const text = useText();
-  const vocabulary = useVocabulary();
-  const api = useAgentsApi();
-  const extra = useContext(SkillSettingsContext);
-  return (
-    <AgSection id='ag-skill-attachments' title={t('skills.attachments')}>
-      {canManage ? (
-        <div className='mb-4 flex flex-col gap-4 rounded-lg border p-4'>
-          {extra?.showGlobalMount?.(skill) === false ? null : (
-            <SkillMountToggle
-              skillId={skill.id}
-              queryKey={agentsKeys.scopeSkills('global', 'default')}
-              load={() => api.scopeSkills('global', 'default')}
-              save={(ids) => api.setScopeSkills('global', 'default', ids)}
-              title={t('skills.globalMount')}
-              description={t('skills.globalMountDescription')}
-            />
-          )}
-          {extra ? <extra.Settings skillId={skill.id} skill={skill} /> : null}
-        </div>
-      ) : null}
-      {skill.attachments.length > 0 ? (
-        <ul className='flex flex-col gap-2 text-sm'>
-          {skill.attachments.map((item) => (
-            <li
-              key={`${item.scope}:${item.scopeId}`}
-              className='flex flex-wrap gap-2'
-            >
-              <span className='text-muted-foreground'>
-                {item.scope === 'global'
-                  ? t('skills.globalMount')
-                  : text(scopeOf(vocabulary, item.scope)?.title, item.scope)}
-              </span>
-              {item.scope === 'global' ? null : item.href && item.name ? (
-                <Link
-                  className='text-primary underline underline-offset-4'
-                  to={item.href}
-                >
-                  {item.name}
-                </Link>
-              ) : (
-                <span>{item.name ?? t('skills.unavailableTarget')}</span>
-              )}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className='text-sm text-muted-foreground'>
-          {t('skills.noAttachments')}
-        </p>
-      )}
-    </AgSection>
+    </header>
   );
 }

@@ -151,11 +151,11 @@ const skillsZhCN: typeof skillsEnUS = {
       compareTitle: '第 {{version}} 版 → 第 {{current}} 版',
       compareDescription: '此后删除的行为红色，新增的行为绿色。',
       unchanged: '未改动',
-      restore: '回滚',
-      restoreTitle: '回滚到第 {{version}} 版？',
+      restore: '恢复',
+      restoreTitle: '恢复第 {{version}} 版？',
       restoreDescription:
         '它会作为最新版本重新保存，Agent 下次运行时使用。不会丢失任何内容：当前版本保留在历史中。',
-      restored: '已把第 {{version}} 版回滚为第 {{current}} 版。',
+      restored: '已把第 {{version}} 版恢复为第 {{current}} 版。',
     },
   },
 };
