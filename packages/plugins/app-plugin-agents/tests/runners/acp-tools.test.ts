@@ -176,8 +176,8 @@ it('sends selections on registration and heartbeat, filters disabled reports, an
     delete: count('delete'),
   };
   expect(cost.insert).toBe(0);
-  // Existing authentication touches the runtime and credential; the heartbeat updates its runtime row once.
-  expect(cost.update).toBe(3);
+  // Within the authentication touch window, only the heartbeat writes its report.
+  expect(cost.update).toBe(1);
   console.log('cached-acp-heartbeat-cost', JSON.stringify(cost));
   const path = `/agents/runners/${runner.runnerId}`;
   expect(
