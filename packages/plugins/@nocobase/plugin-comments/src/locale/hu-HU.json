@@ -11,5 +11,7 @@
   "Quote Reply": "Idézet válasz",
   "Quote reply": "Quote reply",
   "Update Comment": "Megjegyzés frissítése",
-  "commented": "megjegyezte"
+  "commented": "megjegyezte",
+  "Comments settings": "Comments settings",
+  "The current collection is not a comment collection, so the comment block cannot be used.": "The current collection is not a comment collection, so the comment block cannot be used."
 }

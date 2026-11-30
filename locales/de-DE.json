@@ -1990,7 +1990,6 @@
     "Personalized prompt": "Personalized prompt",
     "Personalized prompt description": "You can set personalized prompt for the current AI employee which will be sent to the LLM at the start of each new conversation.",
     "Pick block": "Pick block",
-    "Picking Block": "Picking Block",
     "Please choose an AI employee": "Please choose an AI employee",
     "Please select file objects.": "Please select file objects.",
     "Position": "Position",
@@ -2059,7 +2058,11 @@
     "knowledge Base Prompt default": "From knowledge base:\n{knowledgeBaseData}\nAnswer user's question using this information.",
     "please fix the error": "please fix the error",
     "please review the code": "please review the code",
-    "references {{index}}": "references {{index}}"
+    "references {{index}}": "references {{index}}",
+    "Allow use": "Allow use",
+    "LLM service test failed. Please check the service configuration.": "Test des LLM-Dienstes fehlgeschlagen. Bitte überprüfen Sie die Dienstkonfiguration.",
+    "Picking block": "Picking Block",
+    "Settings": "Einstellungen"
   },
   "@nocobase/plugin-ai-ee": {
     "AI integration": "AI integration",
@@ -2113,7 +2116,6 @@
     "Timout (ms)": "Timout (ms)",
     "Top P description": "An alternative to sampling with temperature, called nucleus sampling, where the model considers the results of the tokens with top_p probability mass. So 0.1 means only the tokens comprising the top 10% probability mass are considered.",
     "UID": "UID",
-    "Vector Store Settings": "Vector store",
     "defaults.form.cancel": "Cancel",
     "defaults.form.required": "'${label}' is required",
     "defaults.form.save.success": "Record save successfully",
@@ -2156,8 +2158,6 @@
     "rag.knowledgeBase.knowledgeBaseType.readonly": "Readonly",
     "rag.knowledgeBase.name": "Name",
     "rag.knowledgeBase.storageId": "File storage",
-    "rag.knowledgeBase.to.add.vectorStore": "Go a vector store",
-    "rag.knowledgeBase.vectorStoreConfigId": "Vector store",
     "rag.knowledgeBase.vectorStoreProvider": "Vector store provider",
     "rag.knowledgeBaseDocs.actions.testConnection.error": "Vector database connection test failed",
     "rag.knowledgeBaseDocs.actions.testConnection.success": "Vector database connection test successful",
@@ -2175,7 +2175,6 @@
     "rag.knowledgeBaseSettings.head": "Settings",
     "rag.settings.knowledgeBase": "Knowledge base",
     "rag.settings.vectorDatabase": "Vector database",
-    "rag.settings.vectorStoreConfig": "Vector store",
     "rag.vectorDatabase.databaseSpec": "Vector database",
     "rag.vectorDatabase.form.btn.test": "Test",
     "rag.vectorDatabase.name": "Name",
@@ -2187,12 +2186,8 @@
     "rag.vectorDatabase.pgvector.tableName": "Table name",
     "rag.vectorDatabase.pgvector.user": "Username",
     "rag.vectorDatabase.provider": "Provider",
-    "rag.vectorStore.drawer.add.title": "Add vector store",
-    "rag.vectorStore.drawer.edit.title": "Edit vector store",
     "rag.vectorStore.embeddingModel": "Embedding model",
     "rag.vectorStore.llmService": "LLM service",
-    "rag.vectorStore.name": "Name",
-    "rag.vectorStore.to.add.llmService": "Go add LLM service",
     "rag.vectorStore.vectorDatabase": "Vector database"
   },
   "@nocobase/plugin-api-doc": {
@@ -2324,7 +2319,6 @@
     "Please enter your email": "Bitte geben Sie Ihre E-Mail-Adresse ein",
     "Please enter your username or email": "Bitte geben Sie Ihren Benutzernamen oder Ihre E-Mail-Adresse ein",
     "Please keep and enable at least one authenticator": "Bitte mindestens einen Authentifikator beibehalten und aktivieren",
-    "Reset email sent successfully": "E-Mail zum Zurücksetzen erfolgreich gesendet",
     "Reset link expiration (minutes)": "Ablauf des Rücksetzlinks (Minuten)",
     "Reset link has expired": "Der Zurücksetzen-Link ist abgelaufen",
     "Reset password": "Passwort zurücksetzen",
@@ -2365,7 +2359,9 @@
     "add one first": "fügen Sie zuerst einen hinzu",
     "defaultResetPasswordEmailContentHTML": "<p>Hallo {{$user.username}},</p>\n\n<p>Wir haben eine Anfrage zum Zurücksetzen des Passworts für Ihr {{$systemSettings.title}}-Konto erhalten.</p>\n\n<p>Bitte klicken Sie auf den unten stehenden Link, um Ihr neues Passwort festzulegen:</p>\n\n<p>\n  <a href=\"{{$resetLink}}\">Passwort zurücksetzen</a>\n</p>\n\n<p>\n  Wenn Sie keine Passwortzurücksetzung angefordert haben, ignorieren Sie bitte diese E-Mail. Ihr Passwort bleibt unverändert.\n</p>\n\n<p>\n  Bitte beachten Sie: Zu Ihrer Sicherheit läuft dieser Link zum Zurücksetzen des Passworts in <strong>{{$resetLinkExpiration}} Minuten</strong> ab.\n</p>\n\n<p>Wenn Sie Probleme beim Zurücksetzen Ihres Passworts haben, wenden Sie sich bitte an unser Support-Team.</p>\n\n<p>\n  Danke,<br>\n  Das {{$systemSettings.title}}-Team\n</p>",
     "defaultResetPasswordEmailContentText": "Hallo {{$user.username}},\n\nWir haben eine Anfrage zum Zurücksetzen des Passworts für Ihr {{$systemSettings.title}}-Konto erhalten.\n\nBitte klicken Sie auf den unten stehenden Link, um Ihr neues Passwort festzulegen:\n\n{{$resetLink}}\n\nWenn Sie keine Passwortzurücksetzung angefordert haben, ignorieren Sie bitte diese E-Mail. Ihr Passwort bleibt unverändert.\n\nBitte beachten Sie: Zu Ihrer Sicherheit läuft dieser Link zum Zurücksetzen des Passworts in {{$resetLinkExpiration}} Minuten ab.\n\nWenn Sie Probleme beim Zurücksetzen Ihres Passworts haben, wenden Sie sich bitte an unser Support-Team.\n\nDanke, Das {{$systemSettings.title}}-Team",
-    "defaultResetPasswordEmailSubject": "Setzen Sie Ihr Passwort für {{$systemSettings.title}} zurück"
+    "defaultResetPasswordEmailSubject": "Setzen Sie Ihr Passwort für {{$systemSettings.title}} zurück",
+    "If this email address is registered, you will receive a password reset email.": "Wenn diese E-Mail-Adresse registriert ist, erhalten Sie eine E-Mail zum Zurücksetzen Ihres Passworts.",
+    "Invalid sign-in origin": "Ungültige Herkunft der Anmeldung"
   },
   "@nocobase/plugin-auth-cas": {
     "Service domain": "Service domain",
@@ -3706,7 +3702,6 @@
     "A draft email exists for the current recipient, do you want to use it?": "A draft email exists for the current recipient, do you want to use it?",
     "Account": "Account",
     "Account not found, the email address does not match the current user.": "Account not found, the email address does not match the current user.",
-    "Add Note": "Add Note",
     "All emails have been sent": "All emails have been sent",
     "Archive": "Archive",
     "Are you sure to delete this email": "Are you sure to delete this email",
@@ -3750,8 +3745,6 @@
     "Email field name": "Email field name",
     "Email manager": "Email manager",
     "Email sent successfully": "Email sent successfully",
-    "Email sync": "Email sync",
-    "Email sync setting": "Email sync setting",
     "Emails": "Emails",
     "Emails marked as read failed": "Emails marked as read failed",
     "Emails marked as read successfully": "Emails marked as read successfully",
@@ -3777,7 +3770,6 @@
     "Mail account is syncing, please wait": "Mail account is syncing, please wait",
     "Mail default value": "Mail default value",
     "Mail default values": "Mail default values",
-    "Mail detail": "Mail detail",
     "Mail draft edit": "Mail draft edit",
     "Mail message ID": "Mail message ID",
     "Mail message detail": "Mail message detail",
@@ -3800,11 +3792,7 @@
     "Mark as read": "Mark as read",
     "Mark as unread": "Mark as unread",
     "Marked as unread": "Marked as unread",
-    "Mass Send Tracking": "Mass Send Tracking",
     "Mass email": "Mass email",
-    "Mass send": "Mass send",
-    "Mass send interval (milliseconds)": "Mass send interval (milliseconds)",
-    "Mass send to": "Mass send to",
     "Messages that have been in Trash more than 30 days will be automatically deleted": "Messages that have been in Trash more than 30 days will be automatically deleted",
     "Move to trash": "Move to trash",
     "Moving...": "Moving...",
@@ -3852,7 +3840,6 @@
     "Selects all records in the collection as recipients by default": "Selects all records in the collection as recipients by default",
     "Send": "Send",
     "Send at": "Send at",
-    "Send email": "Send email",
     "Send interval": "Send interval",
     "Send settings": "Send settings",
     "Send to": "to",
@@ -3889,7 +3876,6 @@
     "Todo": "Todo",
     "Trash": "Trash",
     "True": "True",
-    "Unmark as To-Do": "Unmark as To-Do",
     "Upload": "Upload",
     "Use": "Use",
     "View messages by department": "View messages by department",
@@ -4072,14 +4058,12 @@
     "File name": "Dateiname",
     "File size limit": "Dateigrößenbegrenzung",
     "File storage": "Dateispeicher",
-    "File type (in MIME type format)": "Dateityp (im MIME-Typ-Format)",
     "Filename": "Dateiname",
     "Files are only removed when their corresponding records in the file collection are deleted. If a record from another collection includes an associating field referencing the file collection, the file will not be deleted unless cascade deletion is enabled for that association.": "Files are only removed when their corresponding records in the file collection are deleted. If a record from another collection includes an associating field referencing the file collection, the file will not be deleted unless cascade deletion is enabled for that association.",
     "Keep file in storage when destroy record": "Datei im Speicher behalten, wenn Datensatz gelöscht wird",
     "Keep file in storage when destroy the file record": "Keep file in storage when destroy the file record",
     "Local storage": "Lokaler Speicher",
     "MIME type": "MIME-Typ",
-    "Minimum from 1 byte, maximum up to 1GB.": "Minimum 1 Byte, Maximum bis zu 1GB.",
     "Minimum from 1 byte.": "Minimum from 1 byte.",
     "Multi-types separated with comma, for example: \"image/*\", \"image/png\", \"image/*, application/pdf\" etc.": "Mehrere Typen durch Kommas getrennt, zum Beispiel: \"image/*\", \"image/png\", \"image/*, application/pdf\" usw.",
     "Path": "Pfad",
@@ -4099,7 +4083,25 @@
     "URL": "URL",
     "Upload timeout for a single file in milliseconds. Default is 600000.": "Upload timeout for a single file in milliseconds. Default is 600000.",
     "Use the built-in static file server": "Den integrierten statischen Dateiserver verwenden",
-    "Will be used for API": "Wird für API verwendet"
+    "Will be used for API": "Wird für API verwendet",
+    "Allow public access": "Öffentlichen Zugriff erlauben",
+    "Append random ID": "Zufälliges ID anhängen",
+    "Endpoint": "Endpunkt",
+    "File URL": "Datei-URL",
+    "File pre-process parameters": "Datei-Vorverarbeitungsparameter",
+    "File type allowed (in MIME type format)": "Erlaubter Dateityp (im MIME-Typ-Format)",
+    "Keep original filename (will be overwrite if filename is existed)": "Originaldateinamen beibehalten (wird überschrieben, wenn Dateiname existiert)",
+    "NocoBase URL": "NocoBase-URL",
+    "Original URL": "Ursprüngliche URL",
+    "PDF preview failed to load the file. If the file is stored on another domain, configure CORS for the external storage to allow this site to read the file.": "Die PDF-Vorschau konnte die Datei nicht laden. Wenn die Datei auf einer anderen Domain gespeichert ist, konfigurieren Sie CORS für den externen Speicher, damit diese Website die Datei lesen darf.",
+    "PDF preview failed. Please download the file to preview it.": "PDF-Vorschau fehlgeschlagen. Bitte laden Sie die Datei herunter, um sie anzuzeigen.",
+    "PDF preview resources failed to load. Please refresh the page and check whether plugin static files are deployed correctly.": "Die Ressourcen für die PDF-Vorschau konnten nicht geladen werden. Bitte aktualisieren Sie die Seite und prüfen Sie, ob die statischen Plugin-Dateien korrekt bereitgestellt wurden.",
+    "Random string": "Zufällige Zeichenfolge",
+    "Renaming": "Umbenennung",
+    "Renaming strategy to avoid filename conflicts when uploading files.": "Umbenennungsstrategie, um Dateikonflikte beim Hochladen zu vermeiden.",
+    "The URL points directly to the storage service and does not pass through NocoBase.": "Die URL verweist direkt auf den Speicherdienst und wird nicht über NocoBase geleitet.",
+    "Uses a NocoBase file URL and follows the view permissions configured for the file record.": "Verwendet eine NocoBase-Datei-URL und berücksichtigt die für den Dateidatensatz konfigurierten Anzeigeberechtigungen.",
+    "When checked, anyone with the file URL can access the file without NocoBase permission checks.": "Wenn diese Option aktiviert ist, kann jeder mit der Datei-URL ohne NocoBase-Berechtigungsprüfung auf die Datei zugreifen."
   },
   "@nocobase/plugin-file-previewer-office": {},
   "@nocobase/plugin-file-storage-s3-pro": {
@@ -4113,8 +4115,6 @@
     "Force path style desc": "Virtual Host-Style is used \"https://bucket-name.s3.amazonaws.com/key\". Path-Style is used \"https://s3.amazonaws.com/bucket-name/key\". Ignore this option when using a custom domain, the bucket name will not be included in the URL.",
     "Force path style for access": "Force path style(access)",
     "Force path style for access desc": "Virtual Host-Style is used \"https://bucket-name.s3.amazonaws.com/key\". Path-Style is used \"https://s3.amazonaws.com/bucket-name/key\". Ignore this option when using a custom domain, the bucket name will not be included in the URL.",
-    "Full access URL style": "Full access URL style",
-    "Full upload URL style": "Full upload URL style",
     "Ignore": "Ignore",
     "Ignore bucket": "Ignore bucket",
     "Path-Style": "Path-Style",
@@ -4149,7 +4149,10 @@
     "Progress field": "Fortschrittsfeld",
     "Start date field": "Startdatumsfeld",
     "Time scale": "Zeitskala",
-    "Title field": "Titelfeld"
+    "Title field": "Titelfeld",
+    "Details": "Details",
+    "Enable drag to reschedule": "Enable drag to reschedule",
+    "Event popup settings": "Einstellungen fur Ereignis-Popup"
   },
   "@nocobase/plugin-graph-collection-manager": {
     "All Fields": "Alle Felder",
@@ -4558,7 +4561,6 @@
   "@nocobase/plugin-multi-space": {
     "(Unassigned Space)": "(Unassigned Space)",
     "New space": "New space",
-    "No available spaces": "No available spaces",
     "No spaces": "No spaces",
     "Select Spaces": "Select spaces",
     "Space": "Space",
@@ -4675,7 +4677,8 @@
     "Templates": "Vorlagen",
     "Title": "Titel",
     "Trigger From": "Trigger From",
-    "Trigger from": "Auslöser von"
+    "Trigger from": "Auslöser von",
+    "Notification type {{type}} is not registered.": "Benachrichtigungstyp {{type}} ist nicht registriert."
   },
   "@nocobase/plugin-password-policy": {
     "Add user": "Add user",
@@ -4832,7 +4835,8 @@
     "Themes": "Themes",
     "Updated successfully": "Erfolgreich aktualisiert",
     "User selectable": "Vom Benutzer auswählbar",
-    "edit Theme Config": "Theme-Konfiguration bearbeiten"
+    "edit Theme Config": "Theme-Konfiguration bearbeiten",
+    "Edit theme": "Theme bearbeiten"
   },
   "@nocobase/plugin-two-factor-authentication": {
     "Bind": "Bind",
@@ -4990,7 +4994,6 @@
     "Collection event": "Sammlungsereignis",
     "Collection operations": "Sammlungsoperationen",
     "Completed": "Abgeschlossen",
-    "Concat": "Concat",
     "Condition": "Bedingung",
     "Condition expression": "Bedingungsausdruck",
     "Condition label": "Condition label",
@@ -5162,7 +5165,6 @@
     "Triggered according to preset time conditions. Suitable for one-time or periodic tasks, such as sending notifications and cleaning data on a schedule.": "Wird gemäß voreingestellten Zeitbedingungen ausgelöst. Geeignet für einmalige oder periodische Aufgaben, wie das Senden von Benachrichtigungen und das Bereinigen von Daten nach Zeitplan.",
     "Triggered at": "Ausgelöst am",
     "Triggered but still waiting in queue to execute.": "Ausgelöst, aber wartet noch in der Warteschlange auf Ausführung.",
-    "Triggered only if one of the selected fields changes. If unselected, it means that it will be triggered when any field changes. When record is added or deleted, any field is considered to have been changed.": "Wird nur ausgelöst, wenn eines der ausgewählten Felder geändert wird. Wenn nicht ausgewählt, bedeutet dies, dass es ausgelöst wird, wenn ein beliebiges Feld geändert wird. Wenn ein Datensatz hinzugefügt oder gelöscht wird, gilt jedes Feld als geändert.",
     "Triggered when data changes in the collection, such as after adding, updating, or deleting a record. Unlike \"Post-action event\", Collection event listens for data changes rather than HTTP requests. Unless you understand the exact meaning, it is recommended to use \"Post-action event\".": "Wird ausgelöst, wenn sich Daten in der Sammlung ändern, z.B. nach dem Hinzufügen, Aktualisieren oder Löschen eines Datensatzes. Im Gegensatz zum \"Ereignis nach Aktion\" überwacht das Sammlungsereignis Datenänderungen und nicht HTTP-Anfragen. Wenn Sie die genaue Bedeutung nicht verstehen, wird empfohlen, \"Ereignis nach Aktion\" zu verwenden.",
     "True": "Wahr",
     "Unassigned fields will be set to default values, and those without default values will be set to null.": "Nicht zugewiesene Felder werden auf Standardwerte gesetzt, und solche ohne Standardwerte werden auf null gesetzt.",
@@ -5190,7 +5192,37 @@
     "Workflow will be triggered directly once the button clicked, without data saving. Only supports to be bound with \"Custom action event\".": "Workflow wird direkt ausgelöst, sobald der Button geklickt wird, ohne Datenspeicherung. Unterstützt nur die Bindung an \"Benutzerdefiniertes Aktionsereignis\".",
     "Workflow with unknown type will cause error. Please delete it or check plugin which provide this type.": "Workflow mit unbekanntem Typ verursacht Fehler. Bitte löschen Sie ihn oder überprüfen Sie das Plugin, das diesen Typ bereitstellt.",
     "Yes": "Yes",
-    "concat": "verketten"
+    "0 means unlimited. If you set any other value and the execution is still not completed when the timeout is reached, the execution plan will be terminated and the remaining nodes will not be executed. Time spent in queue is not counted; timing starts only after it first enters a processor.": "0 bedeutet unbegrenzt. Wenn Sie einen anderen Wert festlegen und die Ausführung beim Erreichen des Zeitlimits noch nicht abgeschlossen ist, wird der Ausführungsplan beendet und die verbleibenden Knoten werden nicht mehr ausgeführt. Die Zeit in der Warteschlange wird nicht mitgezählt; die Zeitmessung beginnt erst, nachdem die Ausführung erstmals einen Prozessor erreicht hat.",
+    "Back to Workflow List": "Zurück zur Workflow-Liste",
+    "Concatenate": "verketten",
+    "Confirm move": "Verschiebung bestätigen",
+    "Copied node": "Copied node",
+    "Failed to add node": "Failed to add node",
+    "Failed to delete node": "Failed to delete node",
+    "Failed to move node": "Knoten konnte nicht verschoben werden",
+    "Failed to run": "Failed to run",
+    "Failed to save node": "Failed to save node",
+    "Failed to update node variables": "Aktualisierung der Knotenvariablen fehlgeschlagen",
+    "Impacted current node variables": "Vom aktuellen Knoten referenzierte Variablen",
+    "Impacted dependent node variables": "Knoten, die Variablen des aktuellen Knotens referenzieren",
+    "Keep variable references": "Variablenreferenzen beibehalten",
+    "Keeping variable references requires manual adjustment, otherwise workflow may fail.": "Das Beibehalten von Variablenreferenzen erfordert eine manuelle Anpassung, andernfalls kann der Workflow fehlschlagen.",
+    "Milliseconds": "Millisekunden",
+    "Moving this node may remove variable references.": "Das Verschieben dieses Knotens kann Variablenreferenzen entfernen.",
+    "Node title": "Node title",
+    "Parent execution ID": "Übergeordnete Ausführungs-ID",
+    "System process failed, please contact administrator.": "Systemprozess fehlgeschlagen, bitte Administrator kontaktieren.",
+    "This node type is not available in the new canvas yet.": "This node type is not available in the new canvas yet.",
+    "This node's configuration has not been migrated to the new canvas yet.": "This node's configuration has not been migrated to the new canvas yet.",
+    "Timeout settings": "Zeitlimit-Einstellungen",
+    "Triggered manually": "Manuell ausgelöst",
+    "Triggered only if one of the selected fields changes. If unselected, it means that it will be triggered when any field changes. When record is added, any field is considered to have been changed.": "Wird nur ausgelöst, wenn eines der ausgewählten Felder geändert wird. Wenn nicht ausgewählt, bedeutet dies, dass es ausgelöst wird, wenn ein beliebiges Feld geändert wird. Wenn ein Datensatz hinzugefügt oder gelöscht wird, gilt jedes Feld als geändert.",
+    "Unlimited": "Unbegrenzt",
+    "Unsupported node": "Unsupported node",
+    "Version ID": "Versions-ID",
+    "Workflow does not exist": "Workflow ist nicht vorhanden",
+    "Workflow not executed": "Workflow nicht ausgeführt",
+    "Workflow was not triggered because the current request did not meet the trigger requirements.": "Der Workflow wurde nicht ausgelöst, weil die aktuelle Anfrage die Auslöseanforderungen nicht erfüllt."
   },
   "@nocobase/plugin-workflow-action-trigger": {
     "Associations to use": "Zu verwendende Verknüpfungen",
@@ -5468,7 +5500,11 @@
     "User acted": "User acted",
     "When the \"Trigger Workflow\" button is clicked, the event is triggered based on different context where the button is located. For complex data processing that cannot be handled simply by built-in operations (CRUD) of NocoBase, you can define a series of operations through a workflow and trigger it with the \"Trigger Workflow\" button.": "When the \"Trigger Workflow\" button is clicked, the event is triggered based on different context where the button is located. For complex data processing that cannot be handled simply by built-in operations (CRUD) of NocoBase, you can define a series of operations through a workflow and trigger it with the \"Trigger Workflow\" button.",
     "When the \"Trigger Workflow\" button is clicked, the event is triggered based on the single record where the button is located. Suitable for when the data processing is complex and cannot be simply processed by built-in operations (CRUD) of NocoBase, a series of operations can be defined through workflow and triggered through the \"Trigger Workflow\" button.": "When the \"Trigger Workflow\" button is clicked, the event is triggered based on the single record where the button is located. Suitable for when the data processing is complex and cannot be simply processed by built-in operations (CRUD) of NocoBase, a series of operations can be defined through workflow and triggered through the \"Trigger Workflow\" button.",
-    "Workflow will be triggered directly once the button clicked, without data saving. Only supports to be bound with \"Custom action event\".": "Workflow will be triggered directly once the button clicked, without data saving. Only supports to be bound with \"Custom action event\"."
+    "Workflow will be triggered directly once the button clicked, without data saving. Only supports to be bound with \"Custom action event\".": "Workflow will be triggered directly once the button clicked, without data saving. Only supports to be bound with \"Custom action event\".",
+    "Context data": "Context data",
+    "Custom context": "Custom context",
+    "Input JSON as context data passed into the workflow. Frontend variables are supported.": "Input JSON as context data passed into the workflow. Frontend variables are supported.",
+    "Only support custom action workflow with context type set to \"Custom context\".": "Only support custom action workflow with context type set to \"Custom context\"."
   },
   "@nocobase/plugin-workflow-date-calculation": {
     "Absolute value": "Absolute value",
@@ -5650,7 +5686,11 @@
     "Send email. You can use the variables in the upstream nodes as receivers, subject and content of the email.": "E-Mail senden durch Aufruf des SMTP-Dienstes. Sie können die Variablen in den vorgelagerten Knoten als Empfänger, Betreff und Inhalt der E-Mail verwenden.",
     "Subject": "Betreff",
     "To": "An",
-    "User": "Benutzer"
+    "User": "Benutzer",
+    "Add attachment": "Anhang hinzufügen",
+    "Attachments": "Anhänge",
+    "File record": "Dateidatensatz",
+    "Only variables that resolve to file collection records are supported.": "Es werden nur Variablen unterstützt, die zu Dateisammlungsdatensätzen aufgelöst werden."
   },
   "@nocobase/plugin-workflow-manual": {
     "All pass": "Alle bestehen",
@@ -5734,7 +5774,7 @@
     "Timeout config": "Timeout-Konfiguration",
     "URL": "URL",
     "Use variable": "Variable verwenden",
-    "ms": "ms"
+    "ms": "Millisekunden"
   },
   "@nocobase/plugin-workflow-request-interceptor": {
     "Create a record": "Create a record",
@@ -5773,34 +5813,23 @@
     "Execute a SQL statement in database.": "Führt eine SQL-Anweisung in der Datenbank aus.",
     "Include meta information of this query in result": "Metainformationen dieser Abfrage im Ergebnis einschließen",
     "SQL action": "SQL-Aktion",
-    "SQL query result could be used through <1>JSON query node</1> (Commercial plugin).": "SQL-Abfrageergebnisse können über <1>JSON-Abfrageknoten</1> verwendet werden (kommerzielles Plugin).",
     "Select a data source to execute SQL.": "Wählen Sie eine Datenquelle zur Ausführung von SQL aus",
-    "Usage of SQL query result is not supported yet.": "Die Verwendung von SQL-Abfrageergebnissen wird noch nicht unterstützt."
+    "Usage of SQL query result is not supported yet.": "Die Verwendung von SQL-Abfrageergebnissen wird noch nicht unterstützt.",
+    "Add parameter": "Parameter hinzufügen",
+    "Current node is using unsafe injection mode (legacy), which has SQL injection risks.": "Der aktuelle Knoten verwendet den unsicheren Injektionsmodus (Legacy), der SQL-Injection-Risiken birgt.",
+    "Migrate to safe mode": "In sicheren Modus migrieren",
+    "Name": "Name",
+    "Parameters": "Parameter",
+    "SQL parameters. Use :name as placeholders in SQL and provide values here.": "SQL-Parameter. Verwenden Sie :name als Platzhalter in SQL und geben Sie hier die Werte an.",
+    "SQL query result could be used through <1>JSON query node</1>.": "SQL-Abfrageergebnisse können über <1>JSON-Abfrageknoten</1> verwendet werden.",
+    "Value": "Wert"
   },
   "@nocobase/plugin-workflow-subflow": {
-    "Asynchronously": "Asynchronously",
     "Call workflow": "Call workflow",
-    "Input workflow result": "Input workflow result",
-    "Output": "Output",
     "Run another workflow and use its output as variables.": "Run another workflow and use its output as variables.",
-    "Set output data of this workflow. When this one is executed as a subflow, the output could be used as variables in downstream nodes of super workflow. If this node is added multiple times, the value of the last executed node prevails.": "Set output data of this workflow. When this one is executed as a subflow, the output could be used as variables in downstream nodes of super workflow. If this node is added multiple times, the value of the last executed node prevails.",
-    "Set output data of this workflow. When this one is executed as a subflow, the output could be used as variables in downstream nodes of super workflow. If this node is added multiple times, the value of the last node prevails.": "Set output data of this workflow. When this one is executed as a subflow, the output could be used as variables in downstream nodes of super workflow. If this node is added multiple times, the value of the last node prevails.",
     "Synchronous workflow can only call synchronous sub-flow.": "Synchronous workflow can only call synchronous sub-flow.",
-    "Synchronously": "Synchronously",
-    "The main workflow in synchronous mode can only select synchronous subflow, while asynchronous mode can select either synchronous or asynchronous subflow.": "The main workflow in synchronous mode can only select synchronous subflow, while asynchronous mode can select either synchronous or asynchronous subflow.",
-    "The trigger config of this workflow is invalid. Please recheck": "The trigger config of this workflow is invalid. Please recheck",
     "The trigger of this workflow is not configured correctly, and will not be called. Please <1>go to check it</1>.": "The trigger of this workflow is not configured correctly, and will not be called. Please <1>go to check it</1>.",
-    "This type of trigger has not been supported to be called as sub-flow.": "This type of trigger has not been supported to be called as sub-flow.",
-    "Trigger variables": "Trigger variables",
-    "Trigger workflow mode": "Trigger workflow mode",
-    "Trigger workflow type": "Trigger workflow type",
-    "Value": "Value",
-    "Workflow": "Workflow",
-    "Workflow info": "Workflow info",
-    "action": "action",
-    "collection": "collection",
-    "schedule": "schedule",
-    "this workflow": "this workflow"
+    "This type of trigger has not been supported to be called as sub-flow.": "This type of trigger has not been supported to be called as sub-flow."
   },
   "@nocobase/plugin-workflow-variable": {
     "Assign value to a variable, for later use.": "Assign value to a variable, for later use.",
@@ -6020,5 +6049,8 @@
     ],
     "weekOption": "week",
     "yearOption": "year"
+  },
+  "@nocobase/plugin-action-duplicate": {
+    "Please configure the duplicate fields in duplicate mode": "Please configure the duplicate fields in duplicate mode configuration"
   }
 }

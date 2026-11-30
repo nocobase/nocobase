@@ -32,7 +32,7 @@
   "Local storage": "로컬 저장소",
   "MIME type": "MIME 타입",
   "Minimum from 1 byte.": "Minimum from 1 byte.",
-  "Multi-types separated with comma, for example: \"image/*\", \"image/png\", \"image/*, application/pdf\" etc.": "Multi-types separated with comma, for example: \"image/*\", \"image/png\", \"image/*, application/pdf\" etc.",
+  "Multi-types separated with comma, for example: \"image/*\", \"image/png\", \"image/*, application/pdf\" etc.": "여러 유형은 쉼표로 구분합니다. 예: \"image/*\", \"image/png\", \"image/*, application/pdf\" 등.",
   "Path": "경로",
   "File URL": "파일 URL",
   "NocoBase URL": "NocoBase URL",
