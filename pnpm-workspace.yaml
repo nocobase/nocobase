@@ -128,7 +128,7 @@ catalog:
   typescript7: npm:typescript@7.0.2
   typescript-eslint: ^8.67.0
   # GHSA-587h-7wmj-h5pm: keep Vite 6 above the patched launch-editor validation floor.
-  vite: ^6.4.4
+  vite: ^6.4.6
   vitest: ^4.1.10
   ws: ^8.21.3
   yaml: ^2.9.0
@@ -142,6 +142,8 @@ catalog:
 # part of the stack onto it: the `openai` client and LangChain then load different copies, types stop agreeing, and
 # LangGraph's interrupt handling changes behavior. Pinning keeps one copy throughout the stack.
 overrides:
+  # GHSA-p4f5-76q4-ffq7; remove when Astro requires Vite >= 8.3.7.
+  'astro>vite': 8.3.7
   # GHSA-35jh-r3h4-6jhm, GHSA-4xc9-xhrj-v574, GHSA-jf85-cpcp-j695; remove when Mammoth requires argparse >= 1.0.10, which removes its vulnerable Lodash 3 dependency.
   'argparse@>=1.0.0 <1.0.10': ^1.0.10
   # GHSA-93q8-gq69-wqmw; remove when all CLI / Docker dependencies require ansi-regex >= 5.0.1.

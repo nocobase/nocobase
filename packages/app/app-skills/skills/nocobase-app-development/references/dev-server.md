@@ -10,6 +10,18 @@ For an existing run without available startup output, identify its process and w
 
 With `PROXY_TARGET_URL`, the local Hono server is skipped and Vite becomes the local application entry. Use the printed `Local:` URL in this mode too; `APP_SERVER_PORT` selects its local port (default 5173). See [remote backend development](#remote-backend-development) below.
 
+## Local network access
+
+`pnpm dev` binds the application entry and Vite to `127.0.0.1` by default so the development endpoints and source files are accessible only from the development machine. To share the full-stack development app on a trusted LAN, opt in explicitly:
+
+```bash
+APP_VITE_DEV_HOST=0.0.0.0 APP_SERVER_HOST=0.0.0.0 pnpm dev
+```
+
+Startup warns that both listeners are exposed on external network interfaces. Replace `127.0.0.1` in the printed `Local:` URL with the development machine's LAN IP and keep its port and base path. The browser also needs access to the Vite port for HMR. For sign-in, set `APP_PUBLIC_ORIGIN` or `app.publicOrigin` to the protocol, LAN host and application port the browser uses, without the base path.
+
+When developing with `PROXY_TARGET_URL`, set only `APP_VITE_DEV_HOST=0.0.0.0` to expose the local Vite entry. `APP_SERVER_HOST` controls the local application listener in full-stack development.
+
 ## Isolated UI verification
 
 Use [`pnpm nocobase screenshot`](screenshots.md) to start a disposable app for UI verification. It selects its own loopback ports and Vite cache. Keep it running with `--serve` for repeated captures and use Ctrl+C to stop it. Never use `pkill` or `killall` against shared development processes or take over default development ports.
