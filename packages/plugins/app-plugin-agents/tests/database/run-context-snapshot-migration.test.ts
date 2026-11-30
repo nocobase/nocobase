@@ -3,7 +3,7 @@ import path from 'node:path';
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';
 
-const name = '202611300001_ag_run_context_snapshot';
+const name = '202611300002_ag_run_context_snapshot';
 const sources = [
   {
     packageName: '@nocobase/app-plugin-agents',

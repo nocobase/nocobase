@@ -1,6 +1,6 @@
 # Measuring conversation usage
 
-`GET /agents/conversations/:id/usage` returns a conversation's token totals, its estimated cost and the latest context window a run reported. The context comes from four nullable `agRuns` columns, `contextUsed`, `contextSize`, `contextUpdatedAt` and `contextSeq`, which hold each conversation run's latest `context` status. Runner event reports keep them current, and migration `202611300001_ag_run_context_snapshot` backfills them; the request does not read `agRunEvents`.
+`GET /agents/conversations/:id/usage` returns a conversation's token totals, its estimated cost and the latest context window a run reported. The context comes from four nullable `agRuns` columns, `contextUsed`, `contextSize`, `contextUpdatedAt` and `contextSeq`, which hold each conversation run's latest `context` status. Runner event reports keep them current, and migration `202611300002_ag_run_context_snapshot` backfills them; the request does not read `agRunEvents`.
 
 ## Which window is the latest
 
@@ -33,7 +33,7 @@ NOCOBASE_TEST_DB_DIALECT=postgres POSTGRES_PORT=<port> PM386_REPORT_DIR=<dir> \
 
 The usage benchmark seeds each tier into a fresh schema, prices `claude-*`, and sends the complete request through the routes as the conversation's owner, without settings permissions: routing, ownership, every query, pricing and JSON encoding. For the 300-run and the first 20-run conversation it warms once, then times `BENCH_SAMPLES` (default 50) sequential requests and counts statements through the database client's query event. It writes `conversation-usage-<label>.json` with the samples, the response, the statement that finds the latest context and its `EXPLAIN (ANALYZE, BUFFERS)` plan, and `seed-<tier>-<label>.json` with the manifest.
 
-To measure the baseline, check out the plugin's `server/` and `database/` from the target branch, move `202611300001_ag_run_context_snapshot.ts` out of `database/migrations`, run the benchmark with `BENCH_LABEL=baseline`, then restore both directories and the file. Without the columns the seed writes no context values; every other row is identical. The Redis scheduling check in the cleanup benchmark is a separate test that needs `REDIS_PORT`.
+To measure the baseline, check out the plugin's `server/` and `database/` from the target branch, move `202611300002_ag_run_context_snapshot.ts` out of `database/migrations`, run the benchmark with `BENCH_LABEL=baseline`, then restore both directories and the file. Without the columns the seed writes no context values; every other row is identical. The Redis scheduling check in the cleanup benchmark is a separate test that needs `REDIS_PORT`.
 
 ## Results
 

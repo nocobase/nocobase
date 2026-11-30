@@ -37,7 +37,7 @@ type Snapshot = {
 };
 
 const migration: MigrationDefinition = defineMigration({
-  name: '202611300001_ag_run_context_snapshot',
+  name: '202611300002_ag_run_context_snapshot',
   // Allow SQLite's schema builder to preserve child rows when `down` drops a
   // column from the run table. It cannot disable foreign keys inside a transaction.
   transaction: false,
