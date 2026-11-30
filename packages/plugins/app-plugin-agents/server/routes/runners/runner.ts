@@ -489,9 +489,9 @@ export function createRunnerRoutes(
             ? await services.signal.wait(remaining, signal)
             : 'timeout';
         if (outcome !== 'aborted' && !signal.aborted)
-          // The runner may have been revoked while it waited.
+          // Recheck the runner's authorization before claiming work after the wait.
           work = await claimWork(
-            await authenticate(context, true),
+            await authenticate(context, false),
             request,
             scan,
             signal,
