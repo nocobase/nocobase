@@ -1,0 +1,58 @@
+---
+function: AI agents
+---
+
+# AI agents
+
+```json
+[
+  {
+    "key": "agents.settings-read-vs-manage",
+    "title": "AI settings pages open read-only for viewers and editable for managers",
+    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills or Usage sees that page under System settings with its content but without create, edit, delete or set-default controls, and such a change sent directly is refused with 403. The matching Manage action adds those controls. A member without any of these grants sees none of the AI settings entries but can still open Chat and Personal settings › Agent.",
+    "permission": true
+  },
+  {
+    "key": "agents.chat-allow-list",
+    "title": "Only the roles an agent allows may chat with it",
+    "expected": "When an agent's chat is limited to certain roles, a member outside them is not offered the agent and a chat or switch to it sent directly is refused, even if the member manages agents; a member holding one of the listed roles can chat with it, and the root administrator can chat with every agent. An agent without a limit is open to every signed-in person.",
+    "permission": true
+  },
+  {
+    "key": "agents.conversations-private",
+    "title": "A member's conversations stay private to them",
+    "expected": "A member's conversation list shows only their own conversations. Another member opening that conversation's URL, or reading it through the API, gets not found and sees none of its messages. Only the owner can share a snapshot of it, and only with a person the application allows.",
+    "permission": true
+  },
+  {
+    "key": "agents.owner-edits-own-agent",
+    "title": "An editor of their own agents changes only the agents and skills they own",
+    "expected": "An identity holding Agents · Edit for related records can change the settings, skills and variables of agents it owns and save skills it created, but another owner's agent and skills are read-only and a change sent directly is refused. It cannot hand its agent to another owner, change who may chat with it, or create and delete skills without Skills · Manage.",
+    "permission": true
+  },
+  {
+    "key": "agents.runs-visibility",
+    "title": "A member sees and cancels the runs they started, and only managers act on others'",
+    "expected": "A member sees, cancels and retries the runs they started or own; another member's run is not found for them. An identity holding Agent · View also sees other people's runs that are not private, but cancelling or retrying them is refused with 403 unless it also holds Agent · Manage. Runs on a private subject stay visible only to the people involved, whatever the grant.",
+    "permission": true
+  },
+  {
+    "key": "agents.runner-ownership",
+    "title": "A member manages their own runners and only runner managers act on everyone's",
+    "expected": "A member can add a personal runner and change or remove the runners they added, but adding a runner shared with the whole team is refused without Runtimes · Manage. Another member's runner shows no machine details (host name, tool paths) to them and cannot be changed. An identity holding Runtimes · Manage can revoke or delete any runner, and the owner is told.",
+    "permission": true
+  },
+  {
+    "key": "agents.model-service-keys",
+    "title": "Model service keys are never shown, and only managers set them",
+    "expected": "An identity holding Model services · View sees each service and whether a key is set, but never the key itself, and cannot add, edit, test or delete services. One holding Model services · Manage can set or replace a key, and still never sees the stored key afterwards. Choosing a service and model for an agent shows only names, for any person allowed to edit that agent.",
+    "permission": true
+  },
+  {
+    "key": "agents.usage-scope",
+    "title": "A member sees the usage of their own runs and only Usage viewers see everyone's",
+    "expected": "Without Usage · View, a member sees usage only for runs they started or own and no Prices tab. An identity holding Usage · View sees every run's usage and the prices, but cannot change prices without Usage · Manage.",
+    "permission": true
+  }
+]
+```
