@@ -17,6 +17,12 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.resume",
+    "title": "A user continues a conversation on their Runner",
+    "expected": "A follow-up receives a reply that uses the previous turn in the same conversation.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-chat.rename",
     "title": "A user renames a conversation",
     "expected": "The conversation list shows the updated title after refresh.",

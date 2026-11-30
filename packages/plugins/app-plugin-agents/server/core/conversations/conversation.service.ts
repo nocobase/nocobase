@@ -1322,7 +1322,13 @@ export function createConversationService(
       ...(linked ? [linked] : []),
       ...added.flatMap((lines) => lines.turn ?? []),
     ];
+    const context = conversationContext({
+      title: conversation.title,
+      startedAt: conversation.createdAt,
+      history,
+    });
     return {
+      briefSections: 'turn',
       subject: {
         key,
         ...(conversation.title ? { title: conversation.title } : {}),
@@ -1338,19 +1344,16 @@ export function createConversationService(
         rules: added.flatMap((lines) => lines.rules ?? []),
         sections: added.flatMap((lines) => lines.sections ?? []),
       }),
-      task: conversationTask({
-        key,
-        title: conversation.title,
-        ownerName,
-      }),
-      context: conversationContext({
-        title: conversation.title,
-        startedAt: conversation.createdAt,
-        history,
-      }),
+      task: conversationTask({ key, ownerName }),
+      context: '',
+      ...(history.length > 0 ? { recoveryContext: context } : {}),
       turn: {
+        fresh: context,
         prompt: [
           conversationTurn(claim.inputs.length),
+          ...(conversation.title
+            ? [`Conversation title: ${conversation.title}`]
+            : []),
           ...turnSections.map((section) => section.join('\n')),
         ].join('\n\n'),
         ...(previousSummary ? { previousSummary } : {}),

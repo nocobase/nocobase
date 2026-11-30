@@ -206,10 +206,6 @@ export function createProjects(deps: ProjectsDeps): Projects {
   const issueContext = createIssueContextProvider({
     kinds,
     statuses,
-    extras: () => ({
-      attachments: (conn, viewer, issue) =>
-        attachments.links.ofIssue(conn, viewer, issue),
-    }),
     comments: (conn, issueId) => commentQueries.list(conn, issueId),
   });
   const notices = createNoticePlanner({
