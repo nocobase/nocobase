@@ -663,31 +663,142 @@ describe('message mapping', () => {
     expect(res.meta).toMatchObject({ truncated: true });
   });
 
-  it('sums turn usage for a resumed session', async () => {
-    setScript(async function* (ctx) {
-      await ctx.nextInput();
-      yield init();
-      yield result({
-        usage: {
-          input_tokens: 3,
-          output_tokens: 4,
-          cache_read_input_tokens: 0,
-          cache_creation_input_tokens: 0,
-        },
-      });
+  it('reports only new model usage and cost over consecutive resumed runs', async () => {
+    const adapter = adapterWith('2.1.285', dir);
+    const transcript = path.join(
+      dir,
+      '.claude/projects/-work',
+      `${SESSION_ID}.jsonl`,
+    );
+    const model = (turns: number) => ({
+      inputTokens: 10 * turns,
+      outputTokens: 5 * turns,
+      cacheReadInputTokens: 100 * turns,
+      cacheCreationInputTokens: 20 * turns,
+      thinkingTokens: 2 * turns,
     });
-    const res = await adapterWith('9.0.0', dir).start(
-      session({ resumeSessionId: 'prev' }),
-    ).result;
-    expect(res.usage).toEqual([
+    const snapshots = [
+      { main: 1, child: 0, cumulative: 1, expectedCosts: [1] },
+      { main: 2, child: 1, cumulative: 3, expectedCosts: [2] },
+      { main: 4, child: 1, cumulative: 5, expectedCosts: [1, 2] },
+    ];
+    for (const { main, child, cumulative, expectedCosts } of snapshots) {
+      const modelUsage = {
+        'claude-test-1': model(main),
+        ...(child ? { 'claude-child': model(child) } : {}),
+      };
+      setScript(
+        replay([
+          init(),
+          ...(expectedCosts.length > 1
+            ? [
+                result({
+                  queued_turn_count: 1,
+                  modelUsage: {
+                    ...modelUsage,
+                    'claude-test-1': model(main - 1),
+                  },
+                  total_cost_usd: cumulative - 1,
+                }),
+              ]
+            : []),
+          result({ modelUsage, total_cost_usd: cumulative }),
+        ]),
+      );
+      const handle = adapter.start(
+        session(main === 1 ? {} : { resumeSessionId: SESSION_ID }),
+      );
+      const events = await collect(handle.events);
+      expect(
+        events
+          .filter((event) => event.content === 'turnCompleted')
+          .map((event) => event.meta?.costUsd),
+      ).toEqual(expectedCosts);
+      const expectedUsage = (name: string, turns: number) => ({
+        tool: 'claude',
+        model: name,
+        inputTokens: 10 * turns,
+        outputTokens: 5 * turns,
+        cacheReadTokens: 100 * turns,
+        cacheWriteTokens: 20 * turns,
+        reasoningTokens: 2 * turns,
+      });
+      const usage = [
+        expectedUsage('claude-test-1', expectedCosts.length),
+        ...(main === 2 ? [expectedUsage('claude-child', 1)] : []),
+      ];
+      expect(
+        events.filter((event) => event.type === 'usage').at(-1)?.meta,
+      ).toEqual({ usage });
+      expect((await handle.result).usage).toEqual(usage);
+      // The SDK persists its own cumulative counters on exit, before the next
+      // run starts. A newer transcript entry may follow the checkpoint.
+      await writeFile(
+        transcript,
+        [
+          JSON.stringify({
+            type: 'cost-state',
+            sessionId: SESSION_ID,
+            totalCostUSD: cumulative,
+            modelUsage,
+          }),
+          JSON.stringify({ type: 'assistant', padding: 'x'.repeat(64 * 1024) }),
+        ].join('\n'),
+      );
+    }
+  });
+
+  it('keeps cache-only main-loop usage when a resume has no usable snapshot', async () => {
+    await writeFile(
+      path.join(dir, '.claude/projects/-work', `${SESSION_ID}.jsonl`),
+      '{"type":"cost-state","modelUsage":{}}\n',
+    );
+    setScript(
+      replay([
+        init(),
+        result({
+          total_cost_usd: 123,
+          usage: {
+            cache_read_input_tokens: 25,
+            cache_creation_input_tokens: 12,
+          },
+        }),
+      ]),
+    );
+    const handle = adapterWith('2.1.285', dir).start(
+      session({ resumeSessionId: SESSION_ID }),
+    );
+    const events = await collect(handle.events);
+    expect(
+      events.find((event) => event.content === 'turnCompleted')?.meta,
+    ).not.toHaveProperty('costUsd');
+    expect((await handle.result).usage).toEqual([
       {
         tool: 'claude',
         model: 'claude-test-1',
-        inputTokens: 3,
-        outputTokens: 4,
-        cacheReadTokens: 0,
-        cacheWriteTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cacheReadTokens: 25,
+        cacheWriteTokens: 12,
       },
+    ]);
+  });
+
+  it('uses query totals on Claude Code versions before restored usage', async () => {
+    await writeFile(
+      path.join(dir, '.claude/projects/-work', `${SESSION_ID}.jsonl`),
+      '{"type":"cost-state"}\n',
+    );
+    setScript(replay([init(), result()]));
+    const handle = adapterWith('2.1.276', dir).start(
+      session({ resumeSessionId: SESSION_ID }),
+    );
+    const events = await collect(handle.events);
+    expect(
+      events.find((event) => event.content === 'turnCompleted')?.meta,
+    ).toHaveProperty('costUsd', 0.01);
+    expect((await handle.result).usage).toMatchObject([
+      { tool: 'claude', model: 'claude-test-1', cacheWriteTokens: 20 },
     ]);
   });
 });

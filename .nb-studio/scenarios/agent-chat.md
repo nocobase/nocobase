@@ -60,6 +60,13 @@ function: Agent conversations
     "requires": ["runner"]
   },
   {
+    "key": "agent-chat.usage",
+    "title": "A user checks the cost of a resumed agent conversation",
+    "expected": "Conversation usage shows the estimated cost of recorded tokens once at the configured model prices.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-chat.queue",
     "title": "A user queues a follow-up while an agent is working",
     "expected": "The follow-up is listed as queued for the selected conversation.",

@@ -81,6 +81,7 @@ import { runnerTakesAgent, type Runner } from '../../../shared/runners.js';
 import { CONSULT_MAX_DEPTH, type Run } from '../../../shared/runs.js';
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
 import { sampleValue } from '../../../shared/briefs.js';
+import { DEFAULT_CURRENCY } from '../../../shared/reports.js';
 import type { Clock } from '../../kernel/clock.js';
 import {
   forbidden,
@@ -95,6 +96,9 @@ import type { People } from '../../kernel/people.js';
 import type { Tx, TxRunner } from '../../kernel/tx.js';
 import { type AgentService, findAgent } from '../agents/index.js';
 import { agentNamesOf } from '../agents/agent.store.js';
+import { listPrices } from '../reports/prices.js';
+import { groupUsageTokens } from '../reports/usage-query.js';
+import { summarizeTokens } from '../reports/usage.js';
 import type { RunnerService } from '../../runners/index.js';
 import {
   eventsAfter,
@@ -2657,72 +2661,62 @@ export function createConversationService(
     async usage(userId, id) {
       const conn = tx.read();
       await owned(conn, userId, id);
-      const totals = await conn.query
-        .selectFrom('agRunUsage as u')
-        .innerJoin('agRuns as r', 'r.id', 'u.runId')
-        .where('r.subjectKind', '=', CONVERSATION_SUBJECT)
-        .where('r.subjectId', '=', id)
-        .select((eb) => [
-          eb.fn.sum<number>('u.inputTokens').as('inputTokens'),
-          eb.fn.sum<number>('u.cacheReadTokens').as('cacheReadTokens'),
-          eb.fn.sum<number>('u.outputTokens').as('outputTokens'),
-          eb.fn.count<number>('u.runId').distinct().as('runs'),
-        ])
-        .executeTakeFirst();
-      // The status events its runs reported, read through the Repository: `content` is a text field, which some
-      // dialects (Oracle's CLOB) do not compare with `=`.
-      const runIds = (
-        await runsRepo(conn).findMany({
+      const usage = conn.query
+        .selectFrom('agRunUsage as usage')
+        .innerJoin('agRuns as run', 'run.id', 'usage.runId')
+        .where('run.subjectKind', '=', CONVERSATION_SUBJECT)
+        .where('run.subjectId', '=', id);
+      const [rows, count, runs] = await Promise.all([
+        groupUsageTokens(usage),
+        usage
+          .select((eb) => [
+            eb.fn.count<number>('usage.runId').distinct().as('runs'),
+          ])
+          .executeTakeFirst(),
+        runsRepo(conn).findMany({
+          select: (s) => s.fields('id'),
           filter: (f) =>
             f.and([
               f.string('subjectKind').eq(CONVERSATION_SUBJECT),
               f.string('subjectId').eq(id),
             ]),
-        })
-      ).map((run) => String(run.id));
-      const statuses = async (content: string, limit?: number) =>
-        runIds.length === 0
-          ? []
-          : eventsRepo(conn).findMany({
-              filter: (f) =>
-                f.and([
-                  f.or(runIds.map((runId) => f.string('runId').eq(runId))),
-                  f.string('type').eq('status'),
-                  f.text('content').eq(content),
-                ]),
-              sort: (sort) =>
-                limit
-                  ? [sort.field('createdAt').desc(), sort.field('seq').desc()]
-                  : [sort.field('seq').asc()],
-              ...(limit ? { limit } : {}),
-            });
-      // The latest run that said how full its context window was.
-      const [latest] = await statuses('context', 1);
+        }),
+      ]);
+      // Older Claude event costs can include earlier runs. Price the persisted
+      // token counts with the same PriceBook as the usage report.
+      const { cost, ...tokens } = summarizeTokens(
+        rows,
+        rows.length
+          ? await listPrices(conn)
+          : { prices: [], subscriptions: [] },
+      );
+      // The Repository handles text comparisons on dialects such as Oracle.
+      const [latest] = runs.length
+        ? await eventsRepo(conn).findMany({
+            filter: (f) =>
+              f.and([
+                f.or(runs.map((run) => f.string('runId').eq(String(run.id)))),
+                f.string('type').eq('status'),
+                f.text('content').eq('context'),
+              ]),
+            sort: (sort) => [
+              sort.field('createdAt').desc(),
+              sort.field('seq').desc(),
+            ],
+            limit: 1,
+          })
+        : [];
       const context = jsonObject(jsonObject(latest?.meta).context);
       const used = Number(context.used);
       const size = Number(context.size);
-      // A run's tool reports what it cost so far at each turn's end: its last report is the run's.
-      const turns = await statuses('turnCompleted');
-      const costs = new Map<string, number>();
-      for (const turn of turns) {
-        const cost = Number(jsonObject(turn.meta).costUsd);
-        if (Number.isFinite(cost) && cost >= 0)
-          costs.set(String(turn.runId), cost);
-      }
       return {
-        inputTokens: Number(totals?.inputTokens ?? 0),
-        cacheReadTokens: Number(totals?.cacheReadTokens ?? 0),
-        outputTokens: Number(totals?.outputTokens ?? 0),
-        runs: Number(totals?.runs ?? 0),
+        ...tokens,
+        runs: Number(count?.runs ?? 0),
         context:
           Number.isFinite(used) && Number.isFinite(size) && size > 0
             ? { used, size }
             : null,
-        costUsd: costs.size
-          ? Math.round(
-              [...costs.values()].reduce((sum, cost) => sum + cost, 0) * 1e6,
-            ) / 1e6
-          : null,
+        costUsd: cost?.[DEFAULT_CURRENCY] ?? null,
       } satisfies ConversationUsage;
     },
 
