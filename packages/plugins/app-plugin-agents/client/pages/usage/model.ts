@@ -7,7 +7,6 @@ import {
   type Costs,
   type UsageGroupBy,
   type UsageReport,
-  type UsageSeriesPoint,
 } from '../../../shared/reports.js';
 import type { SubjectVocabulary } from '../../../shared/vocabulary.js';
 import { BUSINESS_MOUNT } from '../../mount.js';
@@ -222,28 +221,6 @@ export function rowLink(
   }
 }
 
-/** The groupings the trend chart stacks by their top series; the others show one series, the day's total. */
-export const STACKED_GROUP_BYS: readonly UsageGroupBy[] = ['agent', 'model'];
-
-/** How many groups the chart stacks before the rest become "other". */
-export const CHART_TOP = 5;
-
-export type ChartMetric = 'cost' | 'tokens';
-
-/** A series of the chart: `total`, `other`, or a row's key under a CSS-safe id (`s0`, `s1`, …). */
-export interface ChartSeries {
-  readonly id: string;
-  readonly key?: string;
-}
-
-export interface UsageChartData {
-  /** The currency costs are charted in: the one with the largest total; null when nothing was priced. */
-  readonly currency: string | null;
-  readonly series: readonly ChartSeries[];
-  /** One per day of the range, oldest first: `day` and a value per series id. */
-  readonly points: readonly Readonly<Record<string, number | string>>[];
-}
-
 /** Every `YYYY-MM-DD` day from `from` to `to`, both included. */
 export function rangeDays(from: string, to: string): string[] {
   const days: string[] = [];
@@ -263,53 +240,180 @@ export function chartCurrency(costs: Costs | null | undefined): string | null {
   return entries[0]?.[0] ?? null;
 }
 
-/**
- * The chart of `report.daily` for `metric`: tokens count every kind (input, output, cache read and write), cost the
- * chart's currency only. Stacked (`daily[].series` present), the first `top` rows are their own series and the rest
- * add up to `other`; a single extra row is shown rather than folded.
- */
+export type ChartMetric = 'cost' | 'tokens' | 'runs';
+
+/** A day of the chart: its value for the metric, its runs, and whether it falls on a weekend (drawn lighter). */
+export interface ChartPoint {
+  readonly day: string;
+  readonly value: number;
+  readonly runs: number;
+  readonly cost: number;
+  readonly weekend: boolean;
+}
+
+export interface UsageChartData {
+  /** The currency costs are charted in: the one with the largest total; null when nothing was priced. */
+  readonly currency: string | null;
+  /** One per day of the range, oldest first. */
+  readonly points: readonly ChartPoint[];
+  /** The day with the highest value; null when every day is 0. */
+  readonly peak: ChartPoint | null;
+}
+
+/** Every kind of token of a row or day: input, output, cache reads and writes. */
+export function totalTokens(cell: {
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}): number {
+  return (
+    cell.inputTokens +
+    cell.outputTokens +
+    cell.cacheReadTokens +
+    cell.cacheWriteTokens
+  );
+}
+
+/** The day by day chart of `report.daily` for `metric`; tokens count every kind, cost the chart's currency only. */
 export function usageChart(
   report: UsageReport,
   metric: ChartMetric,
-  top: number = CHART_TOP,
 ): UsageChartData {
   const currency = chartCurrency(report.totals.cost);
-  const value = (cell: Omit<UsageSeriesPoint, 'key'>): number =>
-    metric === 'tokens'
-      ? cell.inputTokens +
-        cell.outputTokens +
-        cell.cacheReadTokens +
-        cell.cacheWriteTokens
-      : currency
-        ? (cell.cost?.[currency] ?? 0)
-        : 0;
-  const stacked = report.daily.some((point) => point.series);
-  const keys = report.rows.map((row) => row.key);
-  const shown = !stacked
-    ? []
-    : keys.length <= top + 1
-      ? keys
-      : keys.slice(0, top);
-  const idOf = new Map(shown.map((key, index) => [key, `s${index}`]));
-  const series: ChartSeries[] = !stacked
-    ? [{ id: 'total' }]
-    : [
-        ...shown.map((key, index) => ({ id: `s${index}`, key })),
-        ...(keys.length > shown.length ? [{ id: 'other' }] : []),
-      ];
   const byDay = new Map(report.daily.map((point) => [point.day, point]));
-  const points = rangeDays(report.from, report.to).map((day) => {
-    const point: Record<string, number | string> = { day };
-    for (const one of series) point[one.id] = 0;
+  const points = rangeDays(report.from, report.to).map((day): ChartPoint => {
     const daily = byDay.get(day);
-    if (!daily) return point;
-    if (!stacked) point.total = value(daily);
-    else
-      for (const cell of daily.series ?? []) {
-        const id = idOf.get(cell.key) ?? 'other';
-        point[id] = Number(point[id] ?? 0) + value(cell);
-      }
-    return point;
+    const cost = currency ? (daily?.cost?.[currency] ?? 0) : 0;
+    const runs = daily?.runs ?? 0;
+    const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+    return {
+      day,
+      cost,
+      runs,
+      weekend: weekday === 0 || weekday === 6,
+      value:
+        metric === 'cost'
+          ? cost
+          : metric === 'runs'
+            ? runs
+            : daily
+              ? totalTokens(daily)
+              : 0,
+    };
   });
-  return { currency, series, points };
+  const peak = points.reduce<ChartPoint | null>(
+    (best, point) =>
+      point.value > 0 && (!best || point.value > best.value) ? point : best,
+    null,
+  );
+  return { currency, points, peak };
 }
+
+/** The quick ranges of the toolbar; any other range is custom. */
+export const USAGE_PRESETS = ['today', 'last7', 'last30', 'thisMonth'] as const;
+
+export type UsagePreset = (typeof USAGE_PRESETS)[number];
+
+export function usagePresetRange(
+  preset: UsagePreset,
+  today: Date = new Date(),
+): { readonly from: string; readonly to: string } {
+  return preset === 'today'
+    ? { from: toDay(today), to: toDay(today) }
+    : presetRange(preset, today);
+}
+
+/** The quick range `from`–`to` is, or `custom`. */
+export function presetOf(
+  from: string,
+  to: string,
+  today: Date = new Date(),
+): UsagePreset | 'custom' {
+  return (
+    USAGE_PRESETS.find((preset) => {
+      const range = usagePresetRange(preset, today);
+      return range.from === from && range.to === to;
+    }) ?? 'custom'
+  );
+}
+
+/** The number of days of a range, both ends included. */
+export function rangeLength(from: string, to: string): number {
+  return Math.max(
+    1,
+    Math.round(
+      (Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) /
+        86_400_000,
+    ) + 1,
+  );
+}
+
+/** The range of the same length just before `from`–`to`, to compare with. */
+export function previousRange(
+  from: string,
+  to: string,
+): { readonly from: string; readonly to: string } {
+  const days = rangeLength(from, to);
+  const day = (offset: number) =>
+    new Date(Date.parse(`${from}T00:00:00Z`) + offset * 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+  return { from: day(-days), to: day(-1) };
+}
+
+/** How much `current` changed from `previous`, as a fraction; null when there is nothing to compare with. */
+export function change(current: number, previous: number): number | null {
+  if (!(previous > 0)) return null;
+  return (current - previous) / previous;
+}
+
+/** The share of input tokens read from the cache; null without input. */
+export function cacheHitRate(row: {
+  readonly inputTokens: number;
+  readonly cacheReadTokens: number;
+  readonly cacheWriteTokens: number;
+}): number | null {
+  const input = row.inputTokens + row.cacheReadTokens + row.cacheWriteTokens;
+  return input > 0 ? row.cacheReadTokens / input : null;
+}
+
+/** The amount of `costs` in `currency`; 0 when it has none. */
+export function amountIn(
+  costs: Costs | null | undefined,
+  currency: string | null,
+): number {
+  return currency ? (costs?.[currency] ?? 0) : 0;
+}
+
+/** A model the report found unpriced (`model (source)`, `sourceLabel`) split into its model and source. */
+export function splitSourceLabel(label: string): {
+  readonly model: string;
+  readonly source: string | null;
+} {
+  const match = /^(.*) \(([^()]*)\)$/u.exec(label);
+  return match
+    ? { model: match[1] ?? label, source: match[2] ?? null }
+    : { model: label, source: null };
+}
+
+/** Rows as CSV (RFC 4180), with a byte order mark so spreadsheets read UTF-8; text cells never start a formula. */
+export function toCsv(
+  rows: readonly (readonly (string | number | null | undefined)[])[],
+): string {
+  const cell = (value: string | number | null | undefined): string => {
+    const raw = value === null || value === undefined ? '' : String(value);
+    // A name a spreadsheet would read as a formula is kept as text.
+    const text =
+      typeof value === 'string' && /^[=+\-@\t\r]/u.test(raw) ? `'${raw}` : raw;
+    return /[",\r\n]/u.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+  };
+  return `\uFEFF${rows.map((row) => row.map(cell).join(',')).join('\r\n')}\r\n`;
+}
+
+/** The detail groupings offered as tabs; the others are under "More". */
+export const DETAIL_GROUP_BYS: readonly UsageGroupBy[] = [
+  'agent',
+  'person',
+  'model',
+];

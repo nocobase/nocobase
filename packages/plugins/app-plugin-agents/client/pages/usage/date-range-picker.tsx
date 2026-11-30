@@ -57,6 +57,7 @@ export function DateRangePicker({
   from,
   to,
   onChange,
+  trigger,
 }: {
   readonly from: string;
   readonly to: string;
@@ -64,6 +65,12 @@ export function DateRangePicker({
     readonly from: string;
     readonly to: string;
   }) => void;
+  /** A segment of a segmented control instead of the range button: its classes, whether it is on, and its words. */
+  readonly trigger?: {
+    readonly className: string;
+    readonly pressed: boolean;
+    readonly label: string;
+  };
 }): ReactElement {
   const { t } = useTranslation();
   const { locale } = useLocale();
@@ -93,18 +100,34 @@ export function DateRangePicker({
 
   return (
     <Popover open={open} onOpenChange={close}>
-      <PopoverTrigger
-        render={
-          <Button
-            variant='outline'
-            aria-label={t('usage.filters.range')}
-            className='w-full justify-start font-normal sm:w-auto'
-          />
-        }
-      >
-        <CalendarIcon data-icon='inline-start' />
-        {formatDayRange(from, to, locale)}
-      </PopoverTrigger>
+      {trigger ? (
+        <PopoverTrigger
+          render={
+            <button
+              type='button'
+              aria-pressed={trigger.pressed}
+              className={trigger.className}
+              title={formatDayRange(from, to, locale)}
+            />
+          }
+        >
+          <CalendarIcon className='size-3.5' aria-hidden='true' />
+          {trigger.pressed ? formatDayRange(from, to, locale) : trigger.label}
+        </PopoverTrigger>
+      ) : (
+        <PopoverTrigger
+          render={
+            <Button
+              variant='outline'
+              aria-label={t('usage.filters.range')}
+              className='w-full justify-start font-normal sm:w-auto'
+            />
+          }
+        >
+          <CalendarIcon data-icon='inline-start' />
+          {formatDayRange(from, to, locale)}
+        </PopoverTrigger>
+      )}
       <PopoverContent
         className='w-auto flex-col p-0 sm:flex-row sm:gap-0'
         align='start'

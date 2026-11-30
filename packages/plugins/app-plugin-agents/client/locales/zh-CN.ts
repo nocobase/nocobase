@@ -10,6 +10,7 @@ import agentPageZhCN from './agent-page.zh-CN.js';
 import runtimesZhCN from './runtimes.zh-CN.js';
 import runtimesPageZhCN from './runtimes-page.zh-CN.js';
 import skillsPageZhCN from './skills-page.zh-CN.js';
+import usagePageZhCN from './usage-page.zh-CN.js';
 import runWaitZhCN from './runWait.zh-CN.js';
 import type { AgentsResource } from './en-US.js';
 
@@ -581,6 +582,7 @@ const zhCN: AgentsResource = {
   ...agentPageZhCN,
   ...runtimesPageZhCN,
   ...skillsPageZhCN,
+  ...usagePageZhCN,
   ...pricesZhCN,
   ...skillsZhCN,
   ...runWaitZhCN,

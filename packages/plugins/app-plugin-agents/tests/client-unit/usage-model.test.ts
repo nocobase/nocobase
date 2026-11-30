@@ -1,17 +1,25 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  cacheHitRate,
+  change,
   chartCurrency,
   defaultRange,
   formatCost,
   formatDayRange,
   formatDuration,
+  presetOf,
   presetRange,
+  previousRange,
   rangeDays,
+  splitSourceLabel,
+  toCsv,
+  usagePresetRange,
   readGroup,
   rowLink,
   usageChart,
 } from '../../client/pages/usage/model.js';
+import { dailyCsv, rowsCsv } from '../../client/pages/usage/export.js';
 import { settingsMount } from '../../client/mount.js';
 import type {
   UsagePoint,
@@ -135,7 +143,7 @@ describe('the usage page range and durations', () => {
 });
 
 describe('the usage chart', () => {
-  it('fills every day of the range and charts the largest currency', () => {
+  it('fills every day of the range, charts the largest currency and finds the highest day', () => {
     expect(rangeDays('2026-09-30', '2026-10-02')).toEqual([
       '2026-09-30',
       '2026-10-01',
@@ -143,55 +151,94 @@ describe('the usage chart', () => {
     ]);
     expect(chartCurrency({ EUR: 0.5, USD: 2 })).toBe('USD');
     expect(chartCurrency(null)).toBeNull();
-    const chart = usageChart(
-      usageReport(
-        ['m1'],
-        [{ day: '2026-10-01', ...tokens, cost: { USD: 1.5, EUR: 9 } }],
-      ),
-      'cost',
+    const report = usageReport(
+      ['m1'],
+      [{ day: '2026-10-03', ...tokens, cost: { USD: 1.5, EUR: 9 }, runs: 3 }],
     );
-    expect(chart.series).toEqual([{ id: 'total' }]);
-    expect(chart.points).toEqual([
-      { day: '2026-09-30', total: 0 },
-      { day: '2026-10-01', total: 1.5 },
-      { day: '2026-10-02', total: 0 },
+    const range = { ...report, from: '2026-10-02', to: '2026-10-04' };
+    const cost = usageChart(range, 'cost');
+    expect(cost.points).toEqual([
+      { day: '2026-10-02', value: 0, cost: 0, runs: 0, weekend: false },
+      { day: '2026-10-03', value: 1.5, cost: 1.5, runs: 3, weekend: true },
+      { day: '2026-10-04', value: 0, cost: 0, runs: 0, weekend: true },
     ]);
+    expect(cost.peak?.day).toBe('2026-10-03');
+    expect(usageChart(range, 'runs').points[1]?.value).toBe(3);
+    expect(usageChart(range, 'tokens').points[1]?.value).toBe(20);
+    expect(usageChart({ ...range, daily: [] }, 'tokens').peak).toBeNull();
+  });
+});
+
+describe('the usage page ranges and figures', () => {
+  const today = new Date('2026-10-15T12:00:00Z');
+
+  it('names the quick range a range is, and the period before it', () => {
+    expect(usagePresetRange('today', today)).toEqual({
+      from: '2026-10-15',
+      to: '2026-10-15',
+    });
+    expect(presetOf('2026-10-15', '2026-10-15', today)).toBe('today');
+    const week = usagePresetRange('last7', today);
+    expect(presetOf(week.from, week.to, today)).toBe('last7');
+    expect(presetOf('2026-01-01', '2026-01-03', today)).toBe('custom');
+    expect(previousRange('2026-10-08', '2026-10-14')).toEqual({
+      from: '2026-10-01',
+      to: '2026-10-07',
+    });
   });
 
-  it('stacks the top groups and folds the rest into other', () => {
-    const keys = ['m1', 'm2', 'm3', 'm4'];
-    const chart = usageChart(
-      usageReport(keys, [
-        {
-          day: '2026-10-01',
-          ...tokens,
-          cost: null,
-          series: keys.map((key) => ({ key, ...tokens, cost: null })),
-        },
-      ]),
-      'tokens',
-      2,
-    );
-    expect(chart.series).toEqual([
-      { id: 's0', key: 'm1' },
-      { id: 's1', key: 'm2' },
-      { id: 'other' },
-    ]);
-    expect(chart.points[1]).toEqual({
-      day: '2026-10-01',
-      s0: 20,
-      s1: 20,
-      other: 40,
-    });
-    // One group past the top is shown rather than folded alone.
+  it('works out changes, cache hits and unpriced labels', () => {
+    expect(change(12, 10)).toBeCloseTo(0.2);
+    expect(change(5, 0)).toBeNull();
     expect(
-      usageChart(
-        usageReport(keys.slice(0, 3), [
-          { day: '2026-10-01', ...tokens, cost: null, series: [] },
-        ]),
-        'tokens',
-        2,
-      ).series.map((series) => series.id),
-    ).toEqual(['s0', 's1', 's2']);
+      cacheHitRate({
+        inputTokens: 30,
+        cacheReadTokens: 60,
+        cacheWriteTokens: 10,
+      }),
+    ).toBeCloseTo(0.6);
+    expect(
+      cacheHitRate({ inputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0 }),
+    ).toBeNull();
+    expect(splitSourceLabel('gpt-6 (Codex)')).toEqual({
+      model: 'gpt-6',
+      source: 'Codex',
+    });
+    expect(splitSourceLabel('claude-sonnet')).toEqual({
+      model: 'claude-sonnet',
+      source: null,
+    });
+  });
+
+  it('writes CSV a spreadsheet reads as UTF-8 text', () => {
+    expect(
+      toCsv([
+        ['a,b', 'say "hi"', 1, null],
+        ['=SUM(A1)', -2],
+      ]),
+    ).toBe(`﻿"a,b","say ""hi""",1,\r\n'=SUM(A1),-2\r\n`);
+    const report = usageReport(
+      ['m1'],
+      [{ day: '2026-10-01', ...tokens, cost: { USD: 1.5 }, runs: 2 }],
+    );
+    const words = {
+      name: 'Name',
+      day: 'Day',
+      runs: 'Runs',
+      failedRuns: 'Failed',
+      hours: 'Hours',
+      input: 'In',
+      output: 'Out',
+      cacheRead: 'CR',
+      cacheWrite: 'CW',
+      cost: 'Cost',
+      currency: 'Cur',
+    };
+    expect(
+      rowsCsv(report, words, (row) => row.key, 'Total').split('\r\n')[0],
+    ).toBe('﻿Name,Runs,Failed,Hours,In,Out,CR,CW,Cost,Cur');
+    expect(dailyCsv(report, words).split('\r\n')[1]).toBe(
+      '2026-10-01,2,10,5,3,2,1.5,USD',
+    );
   });
 });

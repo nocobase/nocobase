@@ -1,16 +1,10 @@
 /**
- * Agent management › Usage › Prices without React: what is priced, and the price table as it is edited one row at a time. A
+ * Agent management › Usage › Prices without React: what is priced and how a price is keyed. A
  * price belongs to a source and a model (`@nocobase/app-plugin-agents/shared/reports`): an online model's to its model
  * service, so (service, model); a coding tool's to the tool, so (tool, model).
  */
 import { AGENT_TOOLS, type AgentTool } from '@nocobase/agent-protocol';
-import {
-  ONLINE_TOOL,
-  type ModelPrice,
-  type ModelPriceInput,
-  type PricesAnswer,
-  type PricesInput,
-} from '../../../../shared/reports.js';
+import { ONLINE_TOOL, type ModelPrice } from '../../../../shared/reports.js';
 import type { ModelCatalog } from '../../../../shared/models.js';
 
 export { AGENT_TOOLS, type AgentTool };
@@ -48,66 +42,6 @@ export function exactPrice(
   key: PriceKey,
 ): ModelPrice | null {
   return prices.find((price) => sameKey(price, key)) ?? null;
-}
-
-function inputOf(price: ModelPrice): ModelPriceInput {
-  return {
-    tool: price.tool,
-    modelService: price.modelService,
-    model: price.model,
-    inputPerM: price.inputPerM,
-    outputPerM: price.outputPerM,
-    cacheReadPerM: price.cacheReadPerM,
-    cacheWritePerM: price.cacheWritePerM,
-    currency: price.currency,
-    note: price.note,
-  };
-}
-
-/**
- * The table with one row set: its input and output prices replaced (what else the row had is kept), or the row added.
- * The other rows and the subscriptions stay as they are.
- */
-export function withPrice(
-  answer: PricesAnswer,
-  key: PriceKey,
-  amounts: { readonly inputPerM: number; readonly outputPerM: number },
-): PricesInput {
-  let found = false;
-  const prices = answer.items.map((price) => {
-    if (!sameKey(price, key)) return inputOf(price);
-    found = true;
-    return { ...inputOf(price), ...amounts };
-  });
-  if (!found)
-    prices.push({
-      tool: key.tool,
-      modelService: key.modelService,
-      model: key.model.trim(),
-      ...amounts,
-    });
-  return { prices, subscriptions: answer.subscriptions };
-}
-
-/** The table without one row. */
-export function withoutPrice(answer: PricesAnswer, key: PriceKey): PricesInput {
-  return {
-    prices: answer.items.filter((price) => !sameKey(price, key)).map(inputOf),
-    subscriptions: answer.subscriptions,
-  };
-}
-
-/** The table with `tool` paid by subscription, or not. */
-export function withSubscription(
-  answer: PricesAnswer,
-  tool: AgentTool,
-  on: boolean,
-): PricesInput {
-  const rest = answer.subscriptions.filter((item) => item !== tool);
-  return {
-    prices: answer.items.map(inputOf),
-    subscriptions: on ? [...rest, tool] : rest,
-  };
 }
 
 /** A coding tool's own prices, its patterns among them. */

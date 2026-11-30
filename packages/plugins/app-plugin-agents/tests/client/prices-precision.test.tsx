@@ -12,11 +12,10 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import agents from '../../client/plugin.js';
-import { PricesSheet } from '../../client/pages/usage/prices/index.js';
+import { PricesPanel } from '../../client/pages/usage/prices/index.js';
 import type { ModelCatalog } from '../../shared/models.js';
 import type {
   ModelPrice,
@@ -24,10 +23,11 @@ import type {
   PricesInput,
 } from '../../shared/reports.js';
 
-const label = 'Team · tiny-chat';
+const label = 'tiny-chat';
 const inputName = `Input price of ${label}, per million tokens`;
 const outputName = `Output price of ${label}, per million tokens`;
-const saveName = `Save the price of ${label}`;
+const saveName = 'Save prices';
+const undoName = 'Undo';
 
 function price(extra: Partial<ModelPrice> = {}): ModelPrice {
   return {
@@ -47,13 +47,7 @@ function price(extra: Partial<ModelPrice> = {}): ModelPrice {
 }
 
 function Harness() {
-  const [open, setOpen] = useState(true);
-  return (
-    <>
-      <button onClick={() => setOpen(true)}>Open prices</button>
-      <PricesSheet open={open} onOpenChange={setOpen} />
-    </>
-  );
+  return <PricesPanel />;
 }
 
 async function setup(items: ModelPrice[] = [], canManage = true) {
@@ -83,6 +77,31 @@ async function setup(items: ModelPrice[] = [], canManage = true) {
         },
       };
     if (call.path === 'agents/models') return { data: [service] };
+    if (call.path === 'agents/usage')
+      return {
+        data: {
+          from: '2026-10-01',
+          to: '2026-10-01',
+          groupBy: call.query?.groupBy ?? 'agent',
+          rows: [],
+          totals: {
+            key: '',
+            name: null,
+            runs: 0,
+            durationMs: 0,
+            inputTokens: 0,
+            outputTokens: 0,
+            cacheReadTokens: 0,
+            cacheWriteTokens: 0,
+            reasoningTokens: 0,
+            cost: null,
+            pricedRuns: 0,
+          },
+          daily: [],
+          unpricedModels: [],
+        },
+      };
+    if (call.path === 'agents/runners') return { data: [] };
     if (call.path === 'agents/prices') {
       if (call.method === 'PUT') {
         const body = call.json as PricesInput;
@@ -191,7 +210,8 @@ describe('price precision', () => {
       ).toHaveLength(2);
       const edited = untouched === 'input' ? output : input;
       await userEvent.clear(edited);
-      await userEvent.type(edited, '0.5{Enter}');
+      await userEvent.type(edited, '0.5');
+      await userEvent.click(screen.getByRole('button', { name: saveName }));
       await waitFor(() => expect(env.writes).toHaveLength(2));
       const expected =
         untouched === 'input'
@@ -216,7 +236,7 @@ describe('price precision', () => {
     },
   );
 
-  it('discards an unsaved edit on close and restores both precise saved amounts on reopen', async () => {
+  it('undoes an unsaved edit back to both precise saved amounts', async () => {
     const saved = price();
     const env = await setup([saved]);
     const input = await screen.findByRole('textbox', { name: inputName });
@@ -225,12 +245,8 @@ describe('price precision', () => {
     const output = screen.getByRole('textbox', { name: outputName });
     await userEvent.clear(output);
     await userEvent.type(output, '8');
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Close', exact: true }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: undoName }));
     expect(env.writes).toEqual([]);
-    await userEvent.click(screen.getByRole('button', { name: 'Open prices' }));
     expect(await screen.findByRole('textbox', { name: inputName })).toHaveValue(
       '1e-7',
     );
@@ -242,7 +258,7 @@ describe('price precision', () => {
   });
 
   it.each(['-1', 'Infinity', 'NaN', '1e309'])(
-    'refuses %s on either side, including Enter',
+    'refuses %s on either side',
     async (invalid) => {
       const env = await setup([price()]);
       for (const name of [inputName, outputName]) {
@@ -252,7 +268,6 @@ describe('price precision', () => {
         await userEvent.type(box, invalid);
         expect(box).toHaveAttribute('aria-invalid', 'true');
         expect(screen.getByRole('button', { name: saveName })).toBeDisabled();
-        await userEvent.keyboard('{Enter}');
         expect(env.writes).toEqual([]);
         await userEvent.clear(box);
         await userEvent.type(box, previous);
@@ -264,8 +279,9 @@ describe('price precision', () => {
     const env = await setup();
     await userEvent.type(
       await screen.findByRole('textbox', { name: inputName }),
-      '0{Enter}',
+      '0',
     );
+    await userEvent.click(screen.getByRole('button', { name: saveName }));
     await waitFor(() => expect(env.writes).toHaveLength(1));
     expect(env.writes[0]?.prices).toEqual([
       expect.objectContaining({ inputPerM: 0, outputPerM: 0 }),
