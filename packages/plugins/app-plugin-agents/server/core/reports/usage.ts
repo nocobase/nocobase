@@ -124,6 +124,17 @@ export function priceBuckets(
   };
 }
 
+/** Token counts and costs for callers that only need the overall total. */
+export function summarizeTokens(
+  rows: readonly TokenBucket[],
+  book: PriceBook,
+): Omit<UsageSeriesPoint, 'key'> {
+  const prices = priceBuckets(rows, book);
+  const total = tokenTotals();
+  for (const row of rows) addTokens(total, row, prices.of(row));
+  return tokensAndCost(total);
+}
+
 interface RunTotals {
   runs: number;
   durationMs: number;

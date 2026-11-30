@@ -1387,7 +1387,7 @@ export function createChatRoutes(
     guard,
     describeRoute({
       tags,
-      summary: "Get a conversation's token usage",
+      summary: "Get a conversation's token usage and estimated cost",
       operationId: 'agentsGetConversationUsage',
       ...cliRoute({
         command: 'conversation usage',
@@ -1395,7 +1395,7 @@ export function createChatRoutes(
         flags: { conversationId: { name: 'conversation' } },
       }),
       description:
-        "Owner only. The tokens the conversation's runs used, summed, and how full the context window was after the latest run whose coding tool reports it.",
+        'Owner only. Returns token totals, including cache writes, an estimate at the current USD model prices, and the latest reported context window.',
       responses: {
         200: dataResponse(ConversationUsageSchema),
         404: noConversation,

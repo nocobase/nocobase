@@ -154,6 +154,29 @@ describe('agents API document', () => {
       ]),
     );
   });
+
+  it('documents cache writes and estimated cost for conversation usage', () => {
+    expect(document.components?.schemas?.AgentsConversationUsage).toMatchObject(
+      {
+        properties: {
+          cacheWriteTokens: { type: 'integer' },
+          costUsd: { description: expect.stringContaining('current USD') },
+        },
+        required: expect.not.arrayContaining(['cacheWriteTokens']),
+      },
+    );
+    expect(
+      deriveAllCliCommands(document).find(
+        (entry) => entry.id === 'conversation:usage',
+      ),
+    ).toMatchObject({
+      method: 'GET',
+      path: '/api/agents/conversations/{conversationId}/usage',
+      summary: expect.stringContaining('estimated cost'),
+      description: expect.stringContaining('including cache writes'),
+    });
+  });
+
   it('declares every route and hides none', () => {
     expect(findUndeclaredApiRoutes(api)).toEqual([]);
     const routes = inspectApiRoutes(api);
