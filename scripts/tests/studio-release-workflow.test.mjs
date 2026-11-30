@@ -285,6 +285,52 @@ test('the installer runs beside the release and never holds it back', () => {
   assert.match(notice, /!inputs\.dry_run/u);
 });
 
+test('Studio CE for linux/amd64 passes the installer smoke test before anything is pushed', () => {
+  const image = job(workflow, 'image');
+  const order = [
+    'Check for the installer smoke test',
+    'Build the image for the installer smoke test',
+    'Run the installer smoke test',
+    'Build and push',
+  ].map((name) => image.indexOf(`      - name: ${name}\n`));
+  assert.ok(
+    order.every((index) => index > 0),
+    String(order),
+  );
+  assert.deepEqual(
+    [...order].sort((a, b) => a - b),
+    order,
+  );
+  assert.match(
+    step('Check for the installer smoke test'),
+    /if: \$\{\{ matrix\.edition == 'studio-ce' && matrix\.arch == 'amd64' \}\}/u,
+  );
+  // Not gated on dry_run: a dry run runs it too.
+  for (const name of [
+    'Build the image for the installer smoke test',
+    'Run the installer smoke test',
+  ]) {
+    const body = step(name);
+    assert.match(body, /if: \$\{\{ steps\.smoke\.outputs\.run == 'true' \}\}/u);
+    assert.doesNotMatch(body, /dry_run/u);
+  }
+  const build = step('Build the image for the installer smoke test');
+  assert.match(build, /load: true/u);
+  assert.doesNotMatch(build, /^\s+(push|outputs):/mu);
+  const run = step('Run the installer smoke test');
+  assert.match(
+    run,
+    /STUDIO_IMAGE: studio-ce-smoke:\$\{\{ needs\.prepare\.outputs\.commit \}\}/u,
+  );
+  assert.match(
+    build,
+    /tags: studio-ce-smoke:\$\{\{ needs\.prepare\.outputs\.commit \}\}/u,
+  );
+  assert.match(run, /run: node scripts\/get-studio\/smoke\.mjs/u);
+  // Every edition's manifest waits for every image job, this one included.
+  assert.match(job(workflow, 'manifest'), /needs: \[prepare, image\]/u);
+});
+
 test('the installer workflow takes both triggers and uploads only a complete configuration', () => {
   const on = installer.split('\non:\n')[1].split('\npermissions:')[0];
   assert.match(on, /^ {2}workflow_call:\n/mu);
