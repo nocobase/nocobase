@@ -15,6 +15,7 @@ export function MailScheduledStatus({
   readonly action?: ReactNode;
 }): ReactElement | null {
   const { t, i18n } = useTranslation(MAIL_PLUGIN_NS);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [currentYear] = useState(() => new Date().getFullYear());
   const delivery = message.scheduledSend;
   if (!delivery) return null;

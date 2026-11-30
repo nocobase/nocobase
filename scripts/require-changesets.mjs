@@ -64,7 +64,7 @@ const DOCS_AND_TESTS = [
 
 // 只在本仓库开发时使用、不随包发布的配置。
 const DEV_CONFIG = [
-  /^eslint\.config\.[jt]s$/,
+  /^(eslint|oxlint)\.config\.[jt]s$/,
   /^\.prettierrc/,
   /^\.prettierignore$/,
   /^vitest\.config\.[jt]s$/,
@@ -75,16 +75,44 @@ const DEV_CONFIG = [
   /^tsconfig\.(node|test|vitest|eslint)\.json$/,
 ];
 
-function isIgnoredInPackage(relative, pkg) {
+function lintAndCompilerDevOnly(previous, current) {
+  for (const manifest of [previous, current]) {
+    for (const script of ['lint', 'lint:fix'])
+      delete manifest.scripts?.[script];
+    for (const dependency of [
+      'eslint',
+      'oxlint',
+      'oxlint-tsgolint',
+      'typescript6',
+      'typescript7',
+    ])
+      delete manifest.devDependencies?.[dependency];
+  }
+  return JSON.stringify(previous) === JSON.stringify(current);
+}
+
+function isIgnoredInPackage(relative, pkg, file, base) {
   if (DOCS_AND_TESTS.some((re) => re.test(relative))) return true;
 
   // 模板包把源码本身作为产物发布，files 里列着 eslint.config.js、vitest.config.ts
   // 这些在库包里属于开发配置的文件。对它们只忽略上面的文档和测试。
   const filesField = Array.isArray(pkg.files) ? pkg.files : [];
   const shipsConfig = filesField.some((entry) =>
-    /^(eslint\.config|vitest\.config|vite\.config|tsconfig)/.test(entry),
+    /^(eslint\.config|oxlint\.config|vitest\.config|vite\.config|tsconfig)/.test(
+      entry,
+    ),
   );
   if (shipsConfig) return false;
+
+  if (relative === 'package.json') {
+    let previous;
+    try {
+      previous = JSON.parse(git('show', `${base}:${file}`));
+    } catch {
+      return false;
+    }
+    return lintAndCompilerDevOnly(previous, structuredClone(pkg));
+  }
 
   return DEV_CONFIG.some((re) => re.test(relative));
 }
@@ -109,13 +137,8 @@ function loadPackages() {
 }
 
 const packages = loadPackages();
-const changed = git(
-  'diff',
-  '--name-only',
-  '--diff-filter=ACMR',
-  diffBase(BASE_SHA, HEAD_SHA),
-  HEAD_SHA,
-)
+const base = diffBase(BASE_SHA, HEAD_SHA);
+const changed = git('diff', '--name-only', '--diff-filter=ACMR', base, HEAD_SHA)
   .split('\n')
   .filter(Boolean);
 
@@ -127,7 +150,7 @@ for (const file of changed) {
   const pkg = packages.get(m[1]);
   if (!pkg || pkg.private) continue;
   const relative = file.slice(`packages/${m[1]}/`.length);
-  if (isIgnoredInPackage(relative, pkg)) continue;
+  if (isIgnoredInPackage(relative, pkg, file, base)) continue;
   if (!touched.has(pkg.name)) touched.set(pkg.name, relative);
 }
 

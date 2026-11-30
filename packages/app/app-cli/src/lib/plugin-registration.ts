@@ -12,32 +12,25 @@ import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
-  MissingTypeScriptError,
   clientPluginsPath,
   createClientPluginsEditor,
-  describeClientPluginEdit,
   formatClientPlugins,
   readClientPlugins,
   writeClientPlugins,
 } from './client-plugins.ts';
-import type { ManualClientPluginEdit } from './client-plugins.ts';
 import {
   cliPluginsPath,
   createCliPluginsEditor,
-  describeCliPluginEdit,
   formatCliPlugins,
   readCliPlugins,
   writeCliPlugins,
-  type ManualCliPluginEdit,
 } from './cli-plugins.ts';
 import {
   createServerPluginsEditor,
-  describeServerPluginEdit,
   formatServerPlugins,
   readServerPlugins,
   serverPluginsPath,
   writeServerPlugins,
-  type ManualServerPluginEdit,
 } from './server-plugins.ts';
 import {
   planPackageSkillRemovals,
@@ -64,28 +57,17 @@ export interface PluginRegistrationPlan {
   readonly manifestPath: string;
   /** The updated `package.json`, absent when the manifest needs no change. */
   readonly manifestText?: string;
-  /**
-   * Set when the client entry could not be written automatically because the application has no TypeScript. The
-   * registration still stands; these are the lines left for a person or an agent to add.
-   */
-  readonly manualClientEdit?: ManualClientPluginEdit;
-  /** Manual fallback when TypeScript is unavailable for the server composition root. */
-  readonly manualServerEdit?: ManualServerPluginEdit;
-  /** Manual fallback when TypeScript is unavailable for the CLI composition root. */
-  readonly manualCliEdit?: ManualCliPluginEdit;
   readonly packageName: string;
   /** Why the client entry was skipped, for commands that report it. */
-  readonly skippedClientEntry?:
-    'disabled' | 'no-client-entry' | 'no-typescript';
+  readonly skippedClientEntry?: 'disabled' | 'no-client-entry';
   readonly serverPluginsChanged: boolean;
   readonly serverPluginsPath: string;
   /** The updated `server/plugins.ts`, absent when that file needs no change. */
   readonly serverPluginsText?: string;
   /** Why the server entry was skipped, for commands that report it. */
-  readonly skippedServerEntry?:
-    'disabled' | 'no-server-entry' | 'no-typescript';
+  readonly skippedServerEntry?: 'disabled' | 'no-server-entry';
   /** Why the CLI entry was skipped, for commands that report it. */
-  readonly skippedCliEntry?: 'disabled' | 'no-cli-entry' | 'no-typescript';
+  readonly skippedCliEntry?: 'disabled' | 'no-cli-entry';
 }
 
 export interface PluginUnregistrationPlan {
@@ -99,10 +81,6 @@ export interface PluginUnregistrationPlan {
   readonly manifestChanged: boolean;
   readonly manifestPath: string;
   readonly manifestText?: string;
-  /** Set when client/plugins.ts still holds the entry because the app has no TypeScript to edit it with. */
-  readonly manualClientEdit?: ManualClientPluginEdit;
-  readonly manualServerEdit?: ManualServerPluginEdit;
-  readonly manualCliEdit?: ManualCliPluginEdit;
   readonly packageName: string;
   /** Which parts of the application the plugin was removed from, for reporting. */
   readonly removedFrom: readonly string[];
@@ -263,19 +241,6 @@ export async function planPluginRegistration({
       ? await planCliAddition(appRoot, packageName)
       : { changed: false, filePath: cliPluginsPath(appRoot) };
 
-  // Losing the whole registration because the app cannot format one file would throw away a working install and a
-  // correct manifest. The dependency and the skills need no compiler, so only this one edit
-  // degrades, and it degrades into instructions precise enough to apply by hand.
-  const resolvedSkip = client.missingTypeScript
-    ? 'no-typescript'
-    : skippedClientEntry;
-  const resolvedServerSkip = server.missingTypeScript
-    ? 'no-typescript'
-    : skippedServerEntry;
-  const resolvedCliSkip = cli.missingTypeScript
-    ? 'no-typescript'
-    : skippedCliEntry;
-
   return {
     changed: manifestChanged || client.changed || server.changed || cli.changed,
     cliPluginsChanged: cli.changed,
@@ -287,33 +252,20 @@ export async function planPluginRegistration({
       ? {}
       : { clientPluginsText: client.sourceText }),
     enabled,
-    ...(client.missingTypeScript
-      ? { manualClientEdit: describeClientPluginEdit(appRoot, packageName) }
-      : {}),
-    ...(server.missingTypeScript
-      ? { manualServerEdit: describeServerPluginEdit(appRoot, packageName) }
-      : {}),
-    ...(cli.missingTypeScript
-      ? { manualCliEdit: describeCliPluginEdit(appRoot, packageName) }
-      : {}),
     manifestChanged,
     manifestPath,
     ...(manifestChanged
       ? { manifestText: `${JSON.stringify(manifest, null, 2)}\n` }
       : {}),
     packageName,
-    ...(resolvedSkip === undefined ? {} : { skippedClientEntry: resolvedSkip }),
-    ...(resolvedCliSkip === undefined
-      ? {}
-      : { skippedCliEntry: resolvedCliSkip }),
+    ...(skippedClientEntry === undefined ? {} : { skippedClientEntry }),
+    ...(skippedCliEntry === undefined ? {} : { skippedCliEntry }),
     serverPluginsChanged: server.changed,
     serverPluginsPath: server.filePath,
     ...(server.sourceText === undefined
       ? {}
       : { serverPluginsText: server.sourceText }),
-    ...(resolvedServerSkip === undefined
-      ? {}
-      : { skippedServerEntry: resolvedServerSkip }),
+    ...(skippedServerEntry === undefined ? {} : { skippedServerEntry }),
   };
 }
 
@@ -377,15 +329,6 @@ export async function planPluginUnregistration({
     ...(manifestChanged
       ? { manifestText: `${JSON.stringify(manifest, null, 2)}\n` }
       : {}),
-    ...(client.missingTypeScript
-      ? { manualClientEdit: describeClientPluginEdit(appRoot, packageName) }
-      : {}),
-    ...(server.missingTypeScript
-      ? { manualServerEdit: describeServerPluginEdit(appRoot, packageName) }
-      : {}),
-    ...(cli.missingTypeScript
-      ? { manualCliEdit: describeCliPluginEdit(appRoot, packageName) }
-      : {}),
     packageName,
     removedFrom,
     serverPluginsChanged: server.changed,
@@ -434,7 +377,6 @@ export async function planPluginSkillRemovals(
 interface ClientEditPlan {
   readonly changed: boolean;
   readonly filePath: string;
-  readonly missingTypeScript?: boolean;
   readonly sourceText?: string;
 }
 
@@ -443,15 +385,7 @@ async function planClientAddition(
   packageName: string,
 ): Promise<ClientEditPlan> {
   const { filePath, sourceText } = await readClientPlugins(appRoot);
-  let editor;
-  try {
-    editor = await createClientPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createClientPluginsEditor();
   const added = editor.add(sourceText, packageName);
   if (!added.changed) {
     return { changed: false, filePath };
@@ -471,15 +405,7 @@ async function planClientRemoval(
   if (!exists) {
     return { changed: false, filePath };
   }
-  let editor;
-  try {
-    editor = await createClientPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createClientPluginsEditor();
   const removed = editor.remove(sourceText, packageName);
   if (!removed.changed) {
     return { changed: false, filePath };
@@ -500,15 +426,7 @@ async function planServerAddition(
   packageName: string,
 ): Promise<ClientEditPlan> {
   const { filePath, sourceText } = await readServerPlugins(appRoot);
-  let editor;
-  try {
-    editor = await createServerPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createServerPluginsEditor();
   const added = editor.add(sourceText, packageName);
   if (!added.changed) {
     return { changed: false, filePath };
@@ -528,15 +446,7 @@ async function planServerRemoval(
   if (!exists) {
     return { changed: false, filePath };
   }
-  let editor;
-  try {
-    editor = await createServerPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createServerPluginsEditor();
   const removed = editor.remove(sourceText, packageName);
   if (!removed.changed) {
     return { changed: false, filePath };
@@ -557,15 +467,7 @@ async function planCliAddition(
   packageName: string,
 ): Promise<ClientEditPlan> {
   const { filePath, sourceText } = await readCliPlugins(appRoot);
-  let editor;
-  try {
-    editor = await createCliPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createCliPluginsEditor();
   const added = editor.add(sourceText, packageName);
   if (!added.changed) {
     return { changed: false, filePath };
@@ -585,15 +487,7 @@ async function planCliRemoval(
   if (!exists) {
     return { changed: false, filePath };
   }
-  let editor;
-  try {
-    editor = await createCliPluginsEditor(appRoot);
-  } catch (error) {
-    if (error instanceof MissingTypeScriptError) {
-      return { changed: false, filePath, missingTypeScript: true };
-    }
-    throw error;
-  }
+  const editor = createCliPluginsEditor();
   const removed = editor.remove(sourceText, packageName);
   if (!removed.changed) {
     return { changed: false, filePath };

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { expect, it } from 'vitest';
 import { createKnowledgeHarness, ADMIN, READER } from './harness.js';
 import {

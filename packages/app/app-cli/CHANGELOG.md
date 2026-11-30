@@ -1,5 +1,27 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.42
+
+### Minor Changes
+
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- Updated dependencies [ee148ef]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+- Updated dependencies [91beb98]
+  - @nocobase/dev-config@0.1.0-beta.27
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+
 ## 1.0.0-beta.41
 
 ### Patch Changes

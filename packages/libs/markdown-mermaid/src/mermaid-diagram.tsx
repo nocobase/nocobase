@@ -71,7 +71,7 @@ export function MermaidDiagram({
       className={className}
       data-mermaid='diagram'
       // Mermaid built this SVG under `securityLevel: 'strict'`: labels' HTML encoded, no click handlers or scripts.
-      // eslint-disable-next-line @eslint-react/dom-no-dangerously-set-innerhtml
+      // eslint-disable-next-line react/no-danger
       dangerouslySetInnerHTML={{ __html: svg }}
     />
   );

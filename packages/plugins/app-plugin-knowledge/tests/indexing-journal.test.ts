@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { indexingFixture, type IndexingFixture } from './indexing-fixture.js';
 import { sourcesRepo, settingsRepo } from '../server/indexing/store.js';

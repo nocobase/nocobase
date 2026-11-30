@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { expect, it } from 'vitest';
 
 // Consumers may install these blocks into a plugin, whose build emits isolated declarations.

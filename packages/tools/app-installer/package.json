@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-installer",
-  "version": "0.1.0-beta.10",
+  "version": "0.1.0-beta.11",
   "description": "Install, upgrade and roll back a NocoBase 3 application on a server from a deployment archive.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -18,8 +18,8 @@
   "scripts": {
     "build": "node ./scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -39,7 +39,8 @@
     "@nocobase/db-sqlite": "workspace:^",
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
     "typescript": "catalog:",

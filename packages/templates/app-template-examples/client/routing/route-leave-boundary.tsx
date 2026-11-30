@@ -199,6 +199,7 @@ export function RouteLeaveBoundary({
   const location = useLocation();
   const [prompt, setPrompt] = useState<Prompt>();
   const [dirty, setDirty] = useState(false);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [context] = useState(() => ({
     scope: new LeaveScope(setDirty),
     show: setPrompt,
@@ -231,6 +232,7 @@ export function usePageLeave(
   const { t } = useTranslation();
   const location = useLocation();
   const [prompt, setPrompt] = useState<Prompt>();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [controller] = useState(
     () => new LeaveController(location.pathname, boundary?.show ?? setPrompt),
   );

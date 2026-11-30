@@ -11,7 +11,7 @@ import {
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { expect, it } from 'vitest';
 import metadata from '../package.json' with { type: 'json' };
 
@@ -44,7 +44,11 @@ it('typechecks published Server declarations with only declared consumer depende
     execFileSync(
       process.execPath,
       [
-        require.resolve('typescript/bin/tsc'),
+        path.join(
+          path.dirname(require.resolve('typescript/package.json')),
+          'bin',
+          'tsc',
+        ),
         '-p',
         path.join(packageRoot, 'tsconfig.json'),
         '--emitDeclarationOnly',

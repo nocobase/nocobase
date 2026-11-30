@@ -1,5 +1,11 @@
 # @nocobase/markdown-mermaid
 
+## 0.1.0-beta.3
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+
 ## 0.1.0-beta.2
 
 ### Patch Changes

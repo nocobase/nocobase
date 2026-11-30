@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createAppTest } from '@nocobase/app-testing/server';
 import { ONLINE_AGENT_CREDENTIAL } from '@nocobase/app-plugin-agents/server/tokens';
 import { createClaimedRun } from '../../app-plugin-agents/tests/helpers/claimed-run.js';

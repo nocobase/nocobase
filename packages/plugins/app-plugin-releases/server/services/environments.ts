@@ -351,6 +351,7 @@ export class EnvironmentService {
       const result = await Promise.race([check, timeout]);
       // A check that lost the race still closes its session when it ends.
       void check
+        // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the session to close.
         .finally(() => session?.close().catch(() => undefined))
         .catch(() => undefined);
       return {

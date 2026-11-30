@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import {
   createTestI18nRuntime,
   TestI18nProvider,

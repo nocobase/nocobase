@@ -7,8 +7,7 @@
 - a relative `base` for builds, so one build can be mounted at any path;
 - the development `base` from `APP_BASE_PATH`, which `pnpm dev` passes to Vite;
 - development HMR client port from `APP_VITE_DEV_PORT`;
-- development HMR host from `APP_VITE_DEV_HOST` when it is set to a specific
-  hostname. When it is unset or `0.0.0.0`, Vite uses the page hostname.
+- development HMR host from `APP_VITE_DEV_HOST` for a specific network bind. Vite uses the page hostname for the default loopback bind and for wildcard binds. A local `server.hmr.host` setting can override this choice.
 
 Pass a Vite config object or config function. It is merged after the shared
 configuration, so local values can extend or override the baseline:
@@ -28,6 +27,12 @@ export default createAppViteConfig(() => ({
 
 The effective Vite `root` defaults to `process.cwd()`. Set `root` in the local
 config when Vite runs from another directory.
+
+## Development network access
+
+`pnpm dev` binds the application entry and Vite to `127.0.0.1` by default to keep development endpoints and source files off the network. To share the full-stack development app on a trusted LAN, run `APP_VITE_DEV_HOST=0.0.0.0 APP_SERVER_HOST=0.0.0.0 pnpm dev`. The CLI warns about both exposed listeners. Open the printed `Local:` URL with its hostname replaced by the development machine's LAN IP. The browser also needs access to the Vite port for HMR.
+
+When using `PROXY_TARGET_URL`, Vite is the application entry. Set only `APP_VITE_DEV_HOST=0.0.0.0` for LAN access. `APP_SERVER_PORT` selects Vite's entry port in this mode.
 
 ## Mount path
 

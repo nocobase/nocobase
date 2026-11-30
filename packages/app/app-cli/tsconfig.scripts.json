@@ -7,7 +7,7 @@
     "emitDeclarationOnly": true,
     "rootDir": "src",
     "outDir": "dist",
-    "tsBuildInfoFile": "dist/.scripts.tsbuildinfo"
+    "tsBuildInfoFile": "node_modules/.cache/nocobase-tsc/standalone-scripts.tsbuildinfo"
   },
   "include": ["src/tools/scripts/**/*.mjs"],
   "exclude": []

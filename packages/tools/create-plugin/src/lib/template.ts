@@ -37,7 +37,7 @@ const BASE_TEMPLATE_FILES = new Set([
   'CHANGELOG.md',
   'CLAUDE.md',
   'README.md',
-  'eslint.config.template.js',
+  'oxlint.config.template.ts',
   'package.template.json',
   'package.ts',
   'tsconfig.json',
@@ -187,8 +187,8 @@ function outputPathForTemplateFile(relativePath: string): string {
       return '.gitignore';
     case '.prettierignore.template':
       return '.prettierignore';
-    case 'eslint.config.template.js':
-      return 'eslint.config.js';
+    case 'oxlint.config.template.ts':
+      return 'oxlint.config.ts';
     case 'package.template.json':
       return 'package.json';
     case 'vitest.config.template.ts':
@@ -403,8 +403,8 @@ export async function renderManifest(
       : 'tsc -p tsconfig.json',
     typecheck: 'tsc -p tsconfig.json --noEmit',
     test: 'vitest run --passWithNoTests',
-    lint: 'eslint . --max-warnings 0',
-    'lint:fix': 'eslint . --fix --max-warnings 0',
+    lint: 'oxlint --type-aware --deny-warnings',
+    'lint:fix': 'oxlint --type-aware --deny-warnings --fix',
     format: 'prettier . --write',
     'format:check': 'prettier . --check',
     check:
@@ -427,7 +427,8 @@ export async function renderManifest(
   const peerDependencies: Record<string, string> = {};
   const devDependencies: Record<string, string> = {
     '@nocobase/dev-config': 'workspace:*',
-    eslint: 'catalog:',
+    oxlint: 'catalog:',
+    'oxlint-tsgolint': 'catalog:',
     prettier: 'catalog:',
     typescript: 'catalog:',
     vitest: 'catalog:',
@@ -509,7 +510,11 @@ export async function renderManifest(
   if (context.resolveDependency) {
     for (const entries of [dependencies, peerDependencies, devDependencies]) {
       for (const [name, range] of Object.entries(entries)) {
-        entries[name] = await context.resolveDependency(name, range);
+        // A plugin owns its compiler and can use TS 7 in a TS 6 application.
+        entries[name] =
+          name === 'typescript'
+            ? '^7.0.2'
+            : await context.resolveDependency(name, range);
       }
     }
   }
@@ -569,15 +574,13 @@ export async function renderManifest(
   return `${JSON.stringify(manifest, null, 2)}\n`;
 }
 
-function renderEslintConfig(capabilities: PluginCapabilities): string {
+function renderOxlintConfig(capabilities: PluginCapabilities): string {
   const factory = hasBrowserCode(capabilities)
     ? 'createClientLibraryConfig'
     : 'createNodeLibraryConfig';
-  return `import { ${factory} } from '@nocobase/dev-config/eslint';
+  return `import { ${factory} } from '@nocobase/dev-config/oxlint';
 
-export default ${factory}({
-  tsconfigRootDir: import.meta.dirname,
-});
+export default ${factory}();
 `;
 }
 
@@ -816,8 +819,8 @@ export async function renderTemplate(options: {
     const renderedContents =
       file.outputPath === 'package.json'
         ? await renderManifest(options.context, options.capabilities)
-        : file.outputPath === 'eslint.config.js'
-          ? renderEslintConfig(options.capabilities)
+        : file.outputPath === 'oxlint.config.ts'
+          ? renderOxlintConfig(options.capabilities)
           : file.outputPath === 'tsconfig.json'
             ? renderTsconfig(options.capabilities)
             : file.outputPath === 'README.md'

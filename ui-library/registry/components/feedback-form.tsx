@@ -181,6 +181,7 @@ export function FeedbackForm({
     }),
     [t, fieldMessage],
   );
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [owned] = useState(() => new FormFeedback(options));
   const feedback = supplied ?? owned;
   useLayoutEffect(() => {

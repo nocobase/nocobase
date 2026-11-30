@@ -1,5 +1,12 @@
 # @nocobase/app-cli-client
 
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- @nocobase/agent-protocol@0.1.0-beta.25
+
 ## 0.1.0-beta.28
 
 ### Patch Changes

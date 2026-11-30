@@ -1,5 +1,18 @@
 # @nocobase/dev-config
 
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 91beb98: Reuse database task build manifests when only source timestamps change and keep validating their source and JavaScript checksums.
+
 ## 0.1.0-beta.26
 
 ### Patch Changes

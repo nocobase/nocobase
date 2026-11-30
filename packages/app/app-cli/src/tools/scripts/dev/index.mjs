@@ -1,4 +1,5 @@
 import spawn from 'cross-spawn';
+import { isIPv4 } from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadStandaloneAppEnv } from '@nocobase/app-server/node';
@@ -48,6 +49,20 @@ const toUrlHost = (host) => {
   if (host === '::') return '[::1]';
   if (host.includes(':') && !host.startsWith('[')) return `[${host}]`;
   return host;
+};
+
+const warnExternalListener = (label, host, port) => {
+  if (
+    host.toLowerCase() === 'localhost' ||
+    host === '::1' ||
+    (isIPv4(host) && host.startsWith('127.'))
+  ) {
+    return;
+  }
+  const address = host.includes(':') ? `[${host}]` : host;
+  console.warn(
+    `[dev] Warning: ${label} will listen on external network interfaces (${address}:${port}).`,
+  );
 };
 
 const numberFromEnv = (value, fallback) => {
@@ -177,7 +192,8 @@ const strictStartup = env.NOCOBASE_STRICT_STARTUP === 'true';
 const watchEnv = await resolveWatchEnvironment(env);
 progress('Selecting development ports');
 const proxyTarget = parseProxyTarget(env.PROXY_TARGET_URL);
-const viteDevHost = env.APP_VITE_DEV_HOST || '0.0.0.0';
+const viteDevHost = env.APP_VITE_DEV_HOST || '127.0.0.1';
+const appServerHost = env.APP_SERVER_HOST || '127.0.0.1';
 // In proxy mode Vite is the public app server, so it owns APP_SERVER_PORT.
 const ordinaryPorts = [3000, 4173, 5173, 8000, 8080, 13000, 13100, 14000];
 const configuredVitePort = proxyTarget
@@ -198,12 +214,11 @@ const resolvedBasePath = normalizeBasePath(
 const initialEnv = {
   ...watchEnv,
   APP_BASE_PATH: resolvedBasePath,
-  APP_SERVER_HOST: env.APP_SERVER_HOST || '0.0.0.0',
+  APP_SERVER_HOST: appServerHost,
   APP_VITE_DEV_HOST: viteDevHost,
   APP_VITE_DEV_PORT: String(vitePort),
   APP_VITE_DEV_URL: `http://${toUrlHost(viteDevHost)}:${vitePort}`,
 };
-const appServerHost = initialEnv.APP_SERVER_HOST || '127.0.0.1';
 const configuredAppServerPort = numberFromEnv(
   initialEnv.APP_SERVER_PORT,
   13000,
@@ -228,7 +243,6 @@ if (!isolated && !proxyTarget && appServerPort !== configuredAppServerPort) {
 }
 const nextEnv = {
   ...initialEnv,
-  APP_SERVER_HOST: appServerHost,
   ...(appServerPort === undefined
     ? {}
     : { APP_SERVER_PORT: String(appServerPort) }),
@@ -296,6 +310,10 @@ console.log(
 );
 
 if (shuttingDown) process.exit(process.exitCode);
+warnExternalListener('Vite', viteDevHost, vitePort);
+if (!proxyTarget) {
+  warnExternalListener('Application server', appServerHost, appServerPort);
+}
 progress('Starting Vite');
 if (isolated) {
   spawnDevProcess('client', process.execPath, [isolatedViteEntry], nextEnv);
@@ -331,9 +349,6 @@ if (!proxyTarget) {
   const serverEnv = {
     ...nextEnv,
     ...resolveDevShutdownEnv(nextEnv),
-    APP_VITE_DEV_HOST: viteDevHost,
-    APP_VITE_DEV_PORT: String(vitePort),
-    APP_VITE_DEV_URL: `http://${toUrlHost(viteDevHost)}:${vitePort}`,
     APP_SERVER_HOST: strictStartup ? appServerHost : '127.0.0.1',
     APP_SERVER_PORT: String(backendPort),
     APP_SERVER_START_LOG: 'false',

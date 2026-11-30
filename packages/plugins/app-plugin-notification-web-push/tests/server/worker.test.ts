@@ -1,9 +1,12 @@
-import { workerSource } from '../../server/worker.js';
+import { workerSource, type PushWorkerOptions } from '../../server/worker.js';
 import { memoryIndexedDB } from '../fixtures/memory-indexeddb.js';
 import vm from 'node:vm';
 import { expect, it, vi } from 'vitest';
 
-async function worker(storage?: ReturnType<typeof memoryIndexedDB>) {
+async function worker(
+  storage?: ReturnType<typeof memoryIndexedDB>,
+  options: PushWorkerOptions = { title: 'Application' },
+) {
   const handlers = new Map<string, (event: unknown) => void>();
   const existing = {
     url: 'https://app.example.test/nested/app/dashboard',
@@ -38,7 +41,7 @@ async function worker(storage?: ReturnType<typeof memoryIndexedDB>) {
       return request;
     },
   };
-  vm.runInNewContext(workerSource({ title: 'Application' }), {
+  vm.runInNewContext(workerSource(options), {
     self,
     URL,
     indexedDB: storage ?? indexedDB,
@@ -76,6 +79,35 @@ it('always displays an incoming push, including with a visible window, as WebKit
       },
     }),
   );
+});
+
+it('resolves the icon and the monochrome badge against the worker scope', async () => {
+  const f = await worker(undefined, {
+    title: 'Application',
+    icon: 'assets/icon.png',
+    badge: 'assets/badge.png',
+  });
+  await f.dispatch('push', {
+    data: { json: () => ({ title: 'T', dedupeKey: 'a' }) },
+  });
+  expect(f.registration.showNotification).toHaveBeenCalledExactlyOnceWith(
+    'T',
+    expect.objectContaining({
+      icon: 'https://app.example.test/nested/app/assets/icon.png',
+      badge: 'https://app.example.test/nested/app/assets/badge.png',
+    }),
+  );
+});
+
+it('leaves the icon and badge to the browser when none is configured', async () => {
+  const f = await worker();
+  await f.dispatch('push', {
+    data: { json: () => ({ title: 'T', dedupeKey: 'a' }) },
+  });
+  const [, shown] = f.registration.showNotification.mock
+    .calls[0] as unknown as [string, object];
+  expect(shown).not.toHaveProperty('icon');
+  expect(shown).not.toHaveProperty('badge');
 });
 
 it('focuses and navigates an existing app window and rejects outside-scope click targets', async () => {

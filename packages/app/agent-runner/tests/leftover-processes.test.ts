@@ -1,5 +1,6 @@
 // What a run leaves running: a worker that ends takes the processes the run started with it, wherever they went, and a
 // daemon its service supervises exits once it has updated itself, so the service starts the new version.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
@@ -22,7 +23,6 @@ import { FakeServer, waitFor, type FakeRun } from './fake-server.ts';
 import {
   cliEnv,
   FAST_TIMINGS,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -114,10 +114,7 @@ describe('leftover processes', () => {
     await server.listen();
     home = tempDir('nocobase-runner-leftover-home-');
     scratch = tempDir('nocobase-runner-leftover-scratch-');
-    await registerRunner(server.url, cliEnv(home), [
-      '--cli',
-      `appcli=${writeFakeCli(scratch)}`,
-    ]);
+    await server.seedRunner(home, { appcli: writeFakeCli(scratch) });
   });
 
   afterEach(async () => {
@@ -308,9 +305,7 @@ describe('leftover processes', () => {
 
     const code = await Promise.race([
       daemon.exited,
-      new Promise<'still running'>((resolve) =>
-        setTimeout(() => resolve('still running'), 30_000),
-      ),
+      sleep(30_000, 'still running', { ref: false }),
     ]);
     expect(code).toBe(RESTART_EXIT_CODE);
     expect(alive(leftover)).toBe(false);

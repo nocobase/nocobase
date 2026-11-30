@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { appResources } from './fixtures/i18n.js';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import {

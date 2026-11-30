@@ -1,4 +1,3 @@
-// @vitest-environment node
 import path from 'node:path';
 import { describeMigration } from '@nocobase/app-testing/server';
 import { expect } from 'vitest';

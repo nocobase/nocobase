@@ -34,6 +34,8 @@ catalog:
   '@dnd-kit/core': ^6.3.1
   '@dnd-kit/sortable': ^10.0.0
   '@dnd-kit/utilities': ^3.2.2
+  '@babel/parser': ^7.29.8
+  '@babel/types': ^7.29.8
   '@eslint-react/eslint-plugin': ^5.18.6
   '@eslint/js': ^10.0.0
   '@hono/node-server': ^2.1.1
@@ -103,6 +105,7 @@ catalog:
   pino: ^10.3.1
   pino-pretty: ^13.0.0
   postcss: ^8.5.3
+  oxc-parser: 0.160.0
   oxlint: 1.95.0
   oxlint-tsgolint: 7.0.2009
   prettier: ^3.9.6
@@ -122,11 +125,12 @@ catalog:
   tedious: ^20.0.0
   tsx: ^4.21.0
   tw-animate-css: ^1.2.5
-  typescript: ^6.0.3
+  typescript: ^7.0.2
+  typescript6: npm:typescript@6.0.3
   typescript7: npm:typescript@7.0.2
   typescript-eslint: ^8.67.0
   # GHSA-587h-7wmj-h5pm: keep Vite 6 above the patched launch-editor validation floor.
-  vite: ^6.4.4
+  vite: ^6.4.6
   vitest: ^4.1.10
   ws: ^8.21.3
   yaml: ^2.9.0
@@ -140,6 +144,8 @@ catalog:
 # part of the stack onto it: the `openai` client and LangChain then load different copies, types stop agreeing, and
 # LangGraph's interrupt handling changes behavior. Pinning keeps one copy throughout the stack.
 overrides:
+  # GHSA-p4f5-76q4-ffq7; remove when Astro requires Vite >= 8.3.7.
+  'astro>vite': 8.3.7
   # GHSA-35jh-r3h4-6jhm, GHSA-4xc9-xhrj-v574, GHSA-jf85-cpcp-j695; remove when Mammoth requires argparse >= 1.0.10, which removes its vulnerable Lodash 3 dependency.
   'argparse@>=1.0.0 <1.0.10': ^1.0.10
   # GHSA-93q8-gq69-wqmw; remove when all CLI / Docker dependencies require ansi-regex >= 5.0.1.

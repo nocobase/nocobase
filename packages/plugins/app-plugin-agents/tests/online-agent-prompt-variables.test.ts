@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { OnlineAgentConfigurator } from '../server/online/agent/configuration.js';

@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { ServiceContainer } from '@nocobase/service-provider';
 import { expect, it, vi } from 'vitest';
 import { agentsEmbedding } from '../server/indexing/embedding.js';

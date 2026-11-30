@@ -19,6 +19,7 @@ import {
 import type { DatabaseConnection } from '@nocobase/db';
 import { isDeepStrictEqual } from 'node:util';
 
+import type { BetterAuthPlugin } from 'better-auth';
 import { APIError } from 'better-auth/api';
 
 import {
@@ -308,8 +309,9 @@ export async function connectOwnKeyPolicy(
     Partial<Pick<ScopedApiKeys, 'applyIdleRule'>>,
 ): Promise<() => void> {
   const context = await auth.administrationContext();
-  const slots = (context.options.plugins ?? [])
-    .map((plugin) => ownKeyPolicySlotOf(plugin))
+  const plugins: readonly BetterAuthPlugin[] = context.options.plugins ?? [];
+  const slots = plugins
+    .map(ownKeyPolicySlotOf)
     .filter((slot) => slot !== undefined);
   const check = (userId: string) => keys.mayCreateOwn(userId);
   const sameAsMe = async (userId: string) => {

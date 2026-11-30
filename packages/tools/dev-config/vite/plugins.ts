@@ -2,7 +2,12 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'import-meta-resolve';
-import ts from 'typescript';
+import {
+  parseSync,
+  Visitor,
+  type Expression,
+  type ObjectExpression,
+} from 'oxc-parser';
 import { runnerImport, type ConfigEnv, type PluginOption } from 'vite';
 import { fileURLToPath } from 'node:url';
 
@@ -45,124 +50,133 @@ async function registrations(
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
+  const { program } = parseSync(file, text);
   const factories = new Map<string, string>();
   const definers = new Set<string>();
-  for (const statement of source.statements) {
+  for (const statement of program.body) {
     if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier) ||
-      statement.importClause?.isTypeOnly
+      statement.type !== 'ImportDeclaration' ||
+      statement.importKind === 'type'
     )
       continue;
-    const specifier = statement.moduleSpecifier.text;
-    const name = statement.importClause?.name?.text;
-    if (
-      name &&
-      /^(?:@[^/]+\/)?[^./][^/]*\/client(?:\/plugin)?$/.test(specifier)
-    )
-      factories.set(name, specifier.replace(/\/client(?:\/plugin)?$/, ''));
-    const bindings = statement.importClause?.namedBindings;
-    if (
-      specifier === '@nocobase/app-client/plugins' &&
-      bindings &&
-      ts.isNamedImports(bindings)
-    ) {
-      for (const item of bindings.elements)
-        if ((item.propertyName ?? item.name).text === 'defineClientPlugins')
-          definers.add(item.name.text);
+    const specifier = statement.source.value;
+    for (const binding of statement.specifiers) {
+      if (
+        binding.type === 'ImportDefaultSpecifier' &&
+        /^(?:@[^/]+\/)?[^./][^/]*\/client(?:\/plugin)?$/.test(specifier)
+      )
+        factories.set(
+          binding.local.name,
+          specifier.replace(/\/client(?:\/plugin)?$/, ''),
+        );
+      if (
+        specifier === '@nocobase/app-client/plugins' &&
+        binding.type === 'ImportSpecifier' &&
+        (binding.imported.type === 'Identifier'
+          ? binding.imported.name
+          : binding.imported.value) === 'defineClientPlugins'
+      )
+        definers.add(binding.local.name);
     }
   }
   const result: AppVitePluginRegistration[] = [];
-  const visit = (node: ts.Node): void => {
-    if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      definers.has(node.expression.text)
-    ) {
-      const array = node.arguments[0];
-      if (!array || !ts.isArrayLiteralExpression(array))
+  new Visitor({
+    CallExpression(node) {
+      if (node.callee.type !== 'Identifier' || !definers.has(node.callee.name))
+        return;
+      const [array] = node.arguments;
+      if (array?.type !== 'ArrayExpression')
         throw new Error(
           `${file}: Vite contributions require a static defineClientPlugins array`,
         );
       for (const item of array.elements) {
-        if (!ts.isCallExpression(item) || !ts.isIdentifier(item.expression))
+        if (
+          item?.type !== 'CallExpression' ||
+          item.callee.type !== 'Identifier'
+        )
           throw new Error(
             `${file}: Vite contributions require explicit plugin factory calls`,
           );
-        const packageName = factories.get(item.expression.text);
+        const packageName = factories.get(item.callee.name);
         if (!packageName) continue;
         const [options] = item.arguments;
         const config =
-          options && ts.isObjectLiteralExpression(options)
-            ? literalObject(options)
-            : null;
+          options?.type === 'ObjectExpression' ? literalObject(options) : null;
         result.push({
           packageName,
           ...(config === null ? {} : { config: Object.freeze(config) }),
         });
       }
-    }
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
+    },
+  }).visit(program);
   return result;
 }
 
 /**
  * Read a JSON-compatible literal, or report that it is not one.
  *
- * A factory argument is ordinary TypeScript and may hold identifiers, calls or
- * spreads. Those describe runtime behavior a Vite contribution has no way to
- * evaluate while the config is still resolving, so they are refused here
- * instead of being approximated.
+ * Factory arguments can hold runtime expressions. The Vite config process
+ * only reads static values and never evaluates application code.
  */
-function literalValue(node: ts.Expression): { value: unknown } | null {
-  if (ts.isStringLiteralLike(node)) return { value: node.text };
-  if (ts.isNumericLiteral(node)) return { value: Number(node.text) };
-  if (node.kind === ts.SyntaxKind.TrueKeyword) return { value: true };
-  if (node.kind === ts.SyntaxKind.FalseKeyword) return { value: false };
-  if (node.kind === ts.SyntaxKind.NullKeyword) return { value: null };
+function literalValue(node: Expression): { value: unknown } | null {
   if (
-    ts.isPrefixUnaryExpression(node) &&
-    node.operator === ts.SyntaxKind.MinusToken &&
-    ts.isNumericLiteral(node.operand)
+    node.type === 'Literal' &&
+    (node.value === null ||
+      typeof node.value === 'string' ||
+      typeof node.value === 'number' ||
+      typeof node.value === 'boolean')
   )
-    return { value: -Number(node.operand.text) };
-  if (ts.isArrayLiteralExpression(node)) {
+    return { value: node.value };
+  if (node.type === 'TemplateLiteral' && node.expressions.length === 0)
+    return { value: node.quasis[0].value.cooked };
+  if (
+    node.type === 'UnaryExpression' &&
+    node.operator === '-' &&
+    node.argument.type === 'Literal' &&
+    typeof node.argument.value === 'number'
+  )
+    return { value: -node.argument.value };
+  if (node.type === 'ArrayExpression') {
     const items: unknown[] = [];
     for (const element of node.elements) {
+      if (!element || element.type === 'SpreadElement') return null;
       const item = literalValue(element);
       if (!item) return null;
       items.push(item.value);
     }
     return { value: items };
   }
-  if (ts.isObjectLiteralExpression(node)) {
+  if (node.type === 'ObjectExpression') {
     const record = literalObject(node);
     return record === null ? null : { value: record };
   }
   return null;
 }
 
-function literalObject(
-  node: ts.ObjectLiteralExpression,
-): Record<string, unknown> | null {
-  const record: Record<string, unknown> = {};
+function literalObject(node: ObjectExpression): Record<string, unknown> | null {
+  const entries: [string, unknown][] = [];
   for (const property of node.properties) {
-    if (!ts.isPropertyAssignment(property)) return null;
-    const name = property.name;
-    const key = ts.isIdentifier(name)
-      ? name.text
-      : ts.isStringLiteralLike(name)
-        ? name.text
-        : null;
+    if (
+      property.type !== 'Property' ||
+      property.computed ||
+      property.method ||
+      property.shorthand ||
+      property.kind !== 'init'
+    )
+      return null;
+    const name = property.key;
+    const key =
+      name.type === 'Identifier'
+        ? name.name
+        : name.type === 'Literal' && typeof name.value === 'string'
+          ? name.value
+          : null;
     if (key === null) return null;
-    const value = literalValue(property.initializer);
+    const value = literalValue(property.value);
     if (!value) return null;
-    record[key] = value.value;
+    entries.push([key, value.value]);
   }
-  return record;
+  return Object.fromEntries(entries);
 }
 
 /**

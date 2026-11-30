@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** The plugin's migration creates every table with the access columns and entries, and rolls them back. */
 import path from 'node:path';
 

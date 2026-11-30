@@ -109,24 +109,31 @@ async function sealDirectory(
         );
       throw error;
     }
+    const sourceChecksum = hash(source);
+    if (artifact.includes(marker)) {
+      // An incremental compiler can reuse sealed JS after a checkout changes source timestamps.
+      const artifactChecksum = hash(artifact);
+      const entry = previous?.[outputName];
+      if (
+        !artifact.endsWith(marker) ||
+        entry?.sourceChecksum !== sourceChecksum ||
+        entry.artifactChecksum !== artifactChecksum
+      ) {
+        throw new Error(
+          `Previously sealed database task ${outputPath} no longer matches its source and manifest. Rebuild before generating manifests.`,
+        );
+      }
+      files[outputName] = { sourceChecksum, artifactChecksum };
+      continue;
+    }
     if ((await stat(sourcePath)).mtimeMs > (await stat(outputPath)).mtimeMs) {
       throw new Error(
         `Database task source ${sourcePath} is newer than its compiled output. Rebuild before generating manifests.`,
       );
     }
-    if (
-      artifact.includes(marker) &&
-      (!artifact.endsWith(marker) ||
-        previous?.[outputName]?.sourceChecksum !== hash(source) ||
-        previous[outputName]?.artifactChecksum !== hash(artifact))
-    ) {
-      throw new Error(
-        `Previously sealed database task ${outputPath} no longer matches its source and manifest. Rebuild before generating manifests.`,
-      );
-    }
-    const sealed = artifact.endsWith(marker) ? artifact : artifact + marker;
+    const sealed = artifact + marker;
     files[outputName] = {
-      sourceChecksum: hash(source),
+      sourceChecksum,
       artifactChecksum: hash(sealed),
     };
     writes.push({ filePath: outputPath, content: sealed });
@@ -144,6 +151,7 @@ async function sealDirectory(
     }
   }
   for (const write of writes) await writeFile(write.filePath, write.content);
+  if (JSON.stringify(previous) === JSON.stringify(files)) return;
   const manifestPath = path.join(outputDir, '.manifest.json');
   const temporaryPath = `${manifestPath}.${process.pid}.tmp`;
   await writeFile(

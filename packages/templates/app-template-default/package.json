@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-template-default",
   "displayName": "Default Template",
-  "version": "2.0.0-beta.6",
+  "version": "2.0.0-beta.7",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -10,7 +10,7 @@
   "packageManager": "pnpm@11.11.0",
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "2.0.0-beta.6",
+    "defaultTemplateVersion": "2.0.0-beta.7",
     "cli": {
       "bin": "nocobase-app",
       "displayName": "NocoBase",
@@ -44,7 +44,6 @@
     "@nocobase/logging": "workspace:*",
     "@nocobase/markdown-mermaid": "workspace:*",
     "@nocobase/session": "workspace:*",
-    "@nocobase/typescript7": "workspace:*",
     "@playwright/test": "catalog:",
     "@silurus/ooxml": "0.85.1",
     "@tailwindcss/postcss": "catalog:",
@@ -73,7 +72,6 @@
     "dingtalk-jsapi": "3.1.1",
     "echarts": "^5.5.0",
     "echarts-for-react": "3.0.2",
-    "eslint": "catalog:",
     "eventsource-parser": "3.1.0",
     "ignore": "catalog:",
     "jsdom": "catalog:",
@@ -157,7 +155,7 @@
     "start": "nocobase start",
     "check": "pnpm check:packages && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format",
-    "typecheck": "nocobase-typecheck",
+    "typecheck": "tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1",
     "lint": "oxlint --type-aware --deny-warnings",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",

@@ -16,6 +16,7 @@ function OwnerCache({
   owner,
   children,
 }: PropsWithChildren<{ readonly owner: string | null }>): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [client] = useState(createAgentSessionsCache);
   useEffect(
     () => () => {

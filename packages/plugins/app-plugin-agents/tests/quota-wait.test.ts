@@ -76,6 +76,14 @@ describe('preserved quota work', () => {
       sessionId: 'original-session',
       availableAt: reset,
     });
+    const { query } = h.database.connection();
+    await expect(
+      query
+        .selectFrom('agRuns')
+        .select('durationMs')
+        .where('id', '=', runId)
+        .executeTakeFirst(),
+    ).resolves.toEqual({ durationMs: null });
     expect(await claim(h, runner)).toEqual([]);
     const other = await h.registerRunner({
       features: ['strictSession', 'input'],

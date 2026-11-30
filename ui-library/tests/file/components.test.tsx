@@ -89,7 +89,7 @@ it('uploads with the real Client manager and removes metadata through Repository
     'http://localhost/main/api/invoiceAttachments/uploadOne',
   );
   expect(requests[0]?.init?.body).toBeInstanceOf(FormData);
-  expect((requests[0]?.init?.body as FormData).get('file')).toBe(file);
+  expect((requests[0]!.init!.body as FormData).get('file')).toBe(file);
   await user.click(screen.getByRole('button', { name: 'Remove: invoice.txt' }));
   await waitFor(() =>
     expect(screen.queryByText('Done')).not.toBeInTheDocument(),

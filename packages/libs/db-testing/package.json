@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/db-testing",
-  "version": "0.1.0-beta.3",
+  "version": "0.1.0-beta.4",
   "description": "Portable database test fixtures for @nocobase/db: tests run on SQLite by default and on any dialect selected by environment variable.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -39,8 +39,8 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest run",
@@ -94,7 +94,8 @@
     "@nocobase/db-sqlite": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

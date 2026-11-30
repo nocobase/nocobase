@@ -8,6 +8,7 @@ export interface PackageManifest {
   name?: string;
   version?: string;
   packageManager?: string;
+  exports?: Record<string, unknown>;
   nocobase?: { templateKind?: string };
   dependencies?: Record<string, string>;
   devDependencies?: Record<string, string>;
@@ -291,6 +292,29 @@ async function applicationProject(
             installed = candidate;
           }
         }
+      }
+      const scaffoldRoot = path.resolve(import.meta.dirname, '../..');
+      if (
+        name === '@nocobase/dev-config' &&
+        installed &&
+        !installed.exports?.['./oxlint']
+      ) {
+        // The new plugin owns its preset. Leave the older application's ESLint setup in place.
+        const current = await installedManifest(scaffoldRoot, name);
+        if (!current?.exports?.['./oxlint'])
+          throw new ProjectError(
+            'INCOMPATIBLE_DEPENDENCY',
+            'The generated plugin requires a version of @nocobase/dev-config that exports ./oxlint.',
+          );
+        installed = current;
+      }
+      if (!installed && (name === 'oxlint' || name === 'oxlint-tsgolint')) {
+        // Older applications may still use ESLint. The plugin can install its
+        // own linter at the scaffold's version without changing the app.
+        const scaffold = await manifestAt(scaffoldRoot);
+        const pinned = scaffold?.devDependencies?.[name];
+        if (pinned && valid(pinned)) return pinned;
+        installed = await installedManifest(scaffoldRoot, name);
       }
       if (!installed || !valid(installed.version)) {
         throw new ProjectError(

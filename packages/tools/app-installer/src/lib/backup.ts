@@ -69,7 +69,7 @@ export function readDatabaseInventory(
 ): DatabaseInventory {
   let document: {
     database?: { default?: unknown; connections?: Record<string, unknown> };
-  } = {};
+  };
   try {
     document = (parse(readFileSync(layout.configFile, 'utf8')) ??
       {}) as typeof document;

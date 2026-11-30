@@ -21,9 +21,17 @@ First determine the runtime environment, then whether the package emits declarat
 
 A hybrid Node/DOM package such as `app-host` should use `server-library` and add the DOM library locally. Keep the package-specific `include`, `exclude`, `paths`, `rootDir`, `outDir`, `tsBuildInfoFile`, and special `types` settings in the consuming package because they depend on its directory layout.
 
+### Workspace TypeScript Build
+
+`pnpm build` compiles framework packages through a single native TypeScript 7 build and then generates database manifests, bundles assets, and runs application and documentation builds. `pnpm quality:build` adds the extra test and tooling projects to that compiler invocation. `pnpm typecheck` can also run on a cold checkout. Its source projects emit the declarations required by their references before the no-emit checks run.
+
+`pnpm build:references` regenerates the solution configurations and checks the graph. Package references come from workspace dependencies in `package.json` and compiler inputs come from each package's existing build and typecheck scripts and tsconfigs. Declare every imported workspace dependency and include all local files in the emitting config. The real build checks that composite projects have a complete input list. Build hooks that add package assets after compilation run from `pnpm build` or `pnpm quality:build`.
+
+For a compiler-only incremental run, use `pnpm exec tsc -b tsconfig.workspace.json tsconfig.workspace-check.json --builders 4 --checkers 1` after generating the solutions. The build metadata lives in each package's `node_modules/.cache/nocobase-tsc`. CI can cache it alongside the corresponding `dist` outputs. To reuse a compatible cache across commits, keep the toolchain, dependency metadata, and build scope in the cache prefix, and set restored build info timestamps older than checkout inputs so TypeScript checks their content. `pnpm pack:check` rejects archives containing a build info file or generated project config. Per-package build and typecheck commands also serve vendored workspaces and generated apps.
+
 ### Oxlint, ESLint, Prettier, Vitest, and Vite
 
-- Application templates use a thin `oxlint.config.ts` with `createApplicationConfig` from `@nocobase/dev-config/oxlint`. Run `pnpm lint <paths>` or `pnpm lint:fix <paths>` for a scoped check. See the [Oxlint preset](../../packages/tools/dev-config/oxlint/README.md).
+- Framework packages use a thin `oxlint.config.ts` with the Node or client library preset from `@nocobase/dev-config/oxlint`. Application templates use `createApplicationConfig`. Run `pnpm lint <paths>` or `pnpm lint:fix <paths>` for a scoped check. See the [Oxlint preset](../../packages/tools/dev-config/oxlint/README.md).
 - For packages using ESLint, use a thin `eslint.config.js`. Node libraries call `createNodeLibraryConfig`, browser libraries call `createClientLibraryConfig`, and applications call `createApplicationConfig`.
 - A package may add precise `ignores` or documented, narrowly scoped rule exceptions. Do not disable type-aware linting across an entire package merely to complete a migration.
 - Inherit Prettier through `"prettier": "@nocobase/dev-config/prettier"` in `package.json`.
@@ -45,7 +53,7 @@ Every package under `packages/` is published to npm, so none of them set `privat
 
 A new package therefore starts at version `0.0.1`, sets `publishConfig.access` to `"public"` — scoped packages default to restricted and would otherwise fail to publish — and declares `files`. Without `files` the package ships its sources, tests, and configs; libraries ship `dist` alone, while template packages that users are meant to read and edit ship their sources instead.
 
-Every package keeps a `CHANGELOG.md` in the repository but does not list it in `files`. `pack:check` reads the repository file — it must exist, start with `# <package name>` and include the current version — and the GitHub Release links each package's changelog there. Nothing reads a changelog from an installed package, and the file grows with every release, so publishing it only makes every tarball larger.
+Every package keeps a `CHANGELOG.md` in the repository but does not list it in `files`. `pack:check` reads the repository file — it must exist, start with `# <package name>` and include the current version — and the GitHub Release links each package's changelog there. Nothing reads a changelog from an installed package, and the file grows with every release, so publishing it only makes every tarball larger. `pack:check` rejects a package whose `files` lists `CHANGELOG.md`.
 
 "Libraries ship `dist` alone" is stricter than it sounds, and `pack:check` now enforces it: a package that publishes `dist` must not also publish `database` or `server`. Plugins now declare an explicit `baseDir` for `database/migrations` and `database/seeds`. Earlier runtimes tried the package directory before `dist`, so publishing both handed installed applications TypeScript sources — and Node refuses to strip types from a file under `node_modules`. `@nocobase/app-plugin-ai-employee` shipped this way and failed every application start with `Stripping types is currently unsupported for files under node_modules`, while every development checkout kept working, because a workspace link resolves the same sources outside `node_modules`. Templates are unaffected: they publish their sources instead of a `dist`, so there is nothing to shadow.
 

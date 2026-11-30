@@ -14,7 +14,12 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
-import { transpileModule, ScriptTarget, ModuleKind, JsxEmit } from 'typescript';
+import {
+  transpileModule,
+  ScriptTarget,
+  ModuleKind,
+  JsxEmit,
+} from 'typescript6';
 
 const execute = promisify(execFile);
 const packageRoot = fileURLToPath(new URL('../..', import.meta.url));

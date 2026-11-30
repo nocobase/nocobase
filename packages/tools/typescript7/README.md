@@ -1,3 +1,3 @@
 # @nocobase/typescript7
 
-Install this package as an application dev dependency to use the native TypeScript compiler in `pnpm build` and `pnpm typecheck`. The compiler is nested here so its `tsc` executable stays separate from the application's TypeScript 6 executable and JS API. Set `NOCOBASE_TSC=tsc` to use the application's `tsc`.
+This package lets an application running TypeScript 6 use the native TypeScript compiler for `pnpm build` and `nocobase-typecheck` while keeping the TypeScript 6 JavaScript API. Set `NOCOBASE_TSC=tsc` to select the application's own compiler. Applications that install TypeScript 7 directly can remove this compatibility package and run the standard `tsc`.

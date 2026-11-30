@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-cli",
-  "version": "1.0.0-beta.41",
+  "version": "1.0.0-beta.42",
   "description": "The NocoBase application command line: runtime commands, plugin management, and the dev and build tooling.",
   "type": "module",
   "license": "Apache-2.0",
@@ -77,8 +77,8 @@
   "scripts": {
     "build": "node ./scripts/build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "test": "vitest run",
@@ -87,6 +87,8 @@
     "prepack": "pnpm build"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
+    "@babel/types": "catalog:",
     "@clack/prompts": "catalog:",
     "@nocobase/backup": "workspace:^",
     "@nocobase/cli-envelope": "workspace:^",
@@ -105,7 +107,7 @@
     "tar": "catalog:",
     "tsc-alias": "^1.9.2",
     "tsx": "catalog:",
-    "typescript": "catalog:",
+    "typescript": "^6.0.3 || ^7.0.0",
     "vite": "catalog:"
   },
   "peerDependenciesMeta": {
@@ -140,13 +142,15 @@
     "@nocobase/service-provider": "workspace:*",
     "@playwright/test": "catalog:",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "publint": "catalog:",
     "tar": "catalog:",
     "tsx": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "typescript7": "catalog:"
   }
 }

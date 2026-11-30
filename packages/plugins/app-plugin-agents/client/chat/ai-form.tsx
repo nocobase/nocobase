@@ -31,6 +31,7 @@ export function AIFormRegistryProvider({
   children,
   registry,
 }: AIFormRegistryProviderProps): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [ownedRegistry] = useState(() => new AIFormRegistry());
   return (
     <RegistryContext.Provider value={registry ?? ownedRegistry}>
@@ -84,7 +85,7 @@ export function useAIForm<T extends Element = HTMLFormElement>(
       }
     },
     // Callback implementations are refreshed after every committed render below, without remounting.
-    // eslint-disable-next-line react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps -- changing adapters must not replace the live instance token
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- changing adapters must not replace the live instance token
     [registry, id, identity, scope],
   );
   useLayoutEffect(() => {

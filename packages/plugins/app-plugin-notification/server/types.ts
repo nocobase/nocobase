@@ -418,8 +418,8 @@ export interface NotificationChannelDefinition<
 }
 
 export interface NotificationManagerOptions<
-  TChannels extends {
-    readonly [TType in keyof TChannels]: NotificationChannelSchema;
+  _TChannels extends {
+    readonly [TType in keyof _TChannels]: NotificationChannelSchema;
   },
 > {
   readonly database: DatabaseManager;

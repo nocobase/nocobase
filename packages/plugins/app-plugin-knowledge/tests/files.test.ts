@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Folders and files in a space's tree: uploading, the text extracted in the background, replacing, reading the bytes
  * (only for whoever reads the entry), parsing again, snapshots of files, and the HTTP routes.
