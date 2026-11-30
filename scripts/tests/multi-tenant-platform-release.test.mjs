@@ -14,14 +14,14 @@ import {
 } from '../studio-release-images.mjs';
 
 const commit = 'a'.repeat(40);
-const repository = 'nocobase/multi-tenant-platform-app';
+const repository = 'nocobase/multi-tenant-platform';
 const hash = (body) =>
   `sha256:${createHash('sha256').update(body).digest('hex')}`;
 const compact = (source) => source.replace(/\s+/g, '');
 
 // This is deliberately a copy, not an opportunity to harden Studio's release policy.
 test('publication is Studio verbatim except for the single product and manifest labels', () => {
-  assert.deepEqual(editions, ['multi-tenant-platform-app']);
+  assert.deepEqual(editions, ['multi-tenant-platform']);
   assert.equal(Registry, StudioRegistry);
   assert.equal(
     compact(prepareImages.toString()),
@@ -30,7 +30,7 @@ test('publication is Studio verbatim except for the single product and manifest 
   const normalized = publishImages
     .toString()
     .replace(
-      "'multi-tenant-platform-app': 'NocoBase Multi-tenant Platform',",
+      "'multi-tenant-platform': 'NocoBase Multi-tenant Platform',",
       "studio: 'NocoBase Studio', 'studio-ee': 'NocoBase Studio EE', 'studio-ce': 'NocoBase Studio CE',",
     )
     .replace(

@@ -34,7 +34,7 @@ permissions:
 
 env:
   REGISTRY: pkg-v3.nocobase.com
-  IMAGE_REPOSITORY: nocobase/multi-tenant-platform-app
+  IMAGE_REPOSITORY: nocobase/multi-tenant-platform
   DOCKER_BUILD_RECORD_UPLOAD: 'false'
   DOCKER_BUILD_SUMMARY: 'false'
 
@@ -256,7 +256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [multi-tenant-platform-app]
+        edition: [multi-tenant-platform]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -686,8 +686,9 @@ jobs:
           # shellcheck disable=SC2066 # This product has one image; retain Studio's per-image notes loop.
           for repository in "$IMAGE_REPOSITORY"; do
             edition="${repository#*/}"
-            en="${notes}/release-notes.${edition}.en.md"
-            zh="${notes}/release-notes.${edition}.zh-CN.md"
+            # The application emits one public notes file per locale, separate from its full GitHub Release notes.
+            en="${notes}/release-notes.public.en.md"
+            zh="${notes}/release-notes.public.zh-CN.md"
             if [ ! -s "$en" ] || [ ! -s "$zh" ]; then
               echo "::warning::The released commit's release notes script writes no notes for ${edition}; the registry gets no release notes for ${repository}:${VERSION}."
               missing=$((missing + 1))
@@ -695,7 +696,7 @@ jobs:
             fi
             body="${RUNNER_TEMP}/registry-release-notes.${edition}.json"
             # Japanese notes come from released commits whose script writes them; older ones send English and Chinese.
-            ja="${notes}/release-notes.${edition}.ja-JP.md"
+            ja="${notes}/release-notes.public.ja-JP.md"
             if [ -s "$ja" ]; then
               jq -nc --rawfile en "$en" --rawfile zh "$zh" --rawfile ja "$ja" '{ en: $en, "zh-CN": $zh, "ja-JP": $ja }' > "$body"
             else
@@ -832,7 +833,7 @@ jobs:
           notes="${RUNNER_TEMP}/notes"
           published_tags=
           while IFS= read -r tag; do
-            if [ -n "$tag" ]; then published_tags="${published_tags:+${published_tags} }\`multi-tenant-platform-app:${tag}\`"; fi
+            if [ -n "$tag" ]; then published_tags="${published_tags:+${published_tags} }\`multi-tenant-platform:${tag}\`"; fi
           done <<< "$STANDARD_TAGS"
           # The card stays readable and under Feishu's size limit: the Chinese notes are cut at a line boundary within
           # 3000 characters (code points, not bytes), and the full notes are one click away on the release.

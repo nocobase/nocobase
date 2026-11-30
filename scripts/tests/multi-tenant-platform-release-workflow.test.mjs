@@ -1,9 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { editions, prepareImages } from '../multi-tenant-platform-release.mjs';
 
 const workflow = readFileSync(
   new URL(
@@ -114,7 +121,7 @@ test('single-image publication and digest artifacts retain Studio contracts', ()
       step(job(studio, 'image'), name).trimEnd(),
     );
   }
-  assert.match(image, /edition: \[multi-tenant-platform-app\]/);
+  assert.match(image, /edition: \[multi-tenant-platform\]/);
   assert.match(image, /arch: \[amd64, arm64\]/);
   assert.match(image, /push-by-digest=true,name-canonical=true,push=true/);
   assert.match(image, /type=cacheonly/);
@@ -237,13 +244,13 @@ function runScript(t, body, env = {}, setup = '') {
         SOURCE_BRANCH: 'main',
         BUMP_BRANCH: 'release/test',
         REGISTRY: 'example.test',
-        IMAGE_REPOSITORY: 'nocobase/multi-tenant-platform-app',
+        IMAGE_REPOSITORY: 'nocobase/multi-tenant-platform',
         RUN_URL: 'https://example.test/run',
         ...env,
       },
     },
   );
-  return { ...result, output: readFileSync(output, 'utf8') };
+  return { ...result, cwd, output: readFileSync(output, 'utf8') };
 }
 
 test('version calculation follows Studio for stable, beta, rc and invalid prereleases', (t) => {
@@ -301,4 +308,126 @@ test('GitHub Release failures remain best-effort and do not report a created rel
   assert.match(result.output, /result=failed/);
   assert.doesNotMatch(result.output, /result=created|url=/);
   assert.match(result.stdout, /create it by hand/);
+});
+
+// Application main@72672da3a840f481c7079a9da93ecd177deafcf9 (#82) defines this
+// contract in scripts/release/release-notes.mjs and .agents/rules/pull-requests.md.
+// The source repository is not the image name; registry notes exclude private PR links.
+test('the image plan, matrix and notices use the application image, not its source repository', async () => {
+  const repository = 'nocobase/multi-tenant-platform';
+  assert.match(workflow, /IMAGE_REPOSITORY: nocobase\/multi-tenant-platform\n/);
+  assert.deepEqual(editions, ['multi-tenant-platform']);
+  const plan = await prepareImages(null, {
+    version: '1.2.3',
+    commit: 'a'.repeat(40),
+    channel: 'latest',
+  });
+  assert.equal(plan.images[0].repository, repository);
+  const image = job(workflow, 'image');
+  assert.match(image, /edition: \[multi-tenant-platform\]/);
+  assert.ok(
+    step(image, 'Build and push').includes(
+      "format('nocobase/{0}', matrix.edition)",
+    ),
+  );
+  assert.match(image, /repository: nocobase\/multi-tenant-platform-app\n/);
+  assert.match(
+    script(release, 'Write the release notes'),
+    /--repo nocobase\/multi-tenant-platform-app /,
+  );
+  assert.ok(
+    script(release, 'Notify success').includes('multi-tenant-platform:${tag}'),
+  );
+  assert.ok(
+    !script(release, 'Notify success').includes(
+      'multi-tenant-platform-app:${tag}',
+    ),
+  );
+});
+
+const publicNotesSetup = `
+mkdir -p "$RUNNER_TEMP/notes"
+for locale in en zh-CN ja-JP; do
+  printf 'Full notes with private PR links\\n' > "$RUNNER_TEMP/notes/release-notes.$locale.md"
+  printf 'Wrong per-image notes\\n' > "$RUNNER_TEMP/notes/release-notes.multi-tenant-platform.$locale.md"
+  if [ "$locale" != "$OMIT_LOCALE" ]; then
+    printf 'Public %s notes\\n' "$locale" > "$RUNNER_TEMP/notes/release-notes.public.$locale.md"
+  fi
+done
+curl() {
+  printf '%s\\n' "$@" > "$RUNNER_TEMP/curl-args"
+  while [ "$#" -gt 0 ]; do
+    if [ "$1" = '--data-binary' ]; then
+      cp "\${2#@}" "$RUNNER_TEMP/upload.json"
+    fi
+    shift
+  done
+  return "\${CURL_STATUS:-0}"
+}
+`;
+
+test('registry uploads public notes to the application update endpoint, with Japanese optional', (t) => {
+  for (const omit of ['', 'ja-JP']) {
+    const result = runScript(
+      t,
+      script(release, 'Upload the release notes to the registry'),
+      {
+        OMIT_LOCALE: omit,
+        DOCKER_PUBLISH_TOKEN: 'test-only',
+      },
+      publicNotesSetup,
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.output, 'result=uploaded\n');
+    const args = readFileSync(path.join(result.cwd, 'curl-args'), 'utf8')
+      .trimEnd()
+      .split('\n');
+    assert.equal(
+      args.at(-1),
+      'https://example.test/-/release-notes/nocobase/multi-tenant-platform/1.2.3',
+    );
+    assert.equal(args[args.indexOf('--request') + 1], 'PUT');
+    const body = JSON.parse(
+      readFileSync(path.join(result.cwd, 'upload.json'), 'utf8'),
+    );
+    assert.deepEqual(body, {
+      en: 'Public en notes\n',
+      'zh-CN': 'Public zh-CN notes\n',
+      ...(omit ? {} : { 'ja-JP': 'Public ja-JP notes\n' }),
+    });
+  }
+});
+
+test('missing required public notes skip upload without falling back to private or per-image notes', (t) => {
+  for (const omit of ['en', 'zh-CN']) {
+    const result = runScript(
+      t,
+      script(release, 'Upload the release notes to the registry'),
+      {
+        OMIT_LOCALE: omit,
+        DOCKER_PUBLISH_TOKEN: 'test-only',
+      },
+      publicNotesSetup,
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.output, 'result=skipped\n');
+    assert.match(result.stdout, /::warning::/);
+    assert.equal(existsSync(path.join(result.cwd, 'curl-args')), false);
+  }
+});
+
+test('public notes upload failures retain Studio best-effort reporting', (t) => {
+  const result = runScript(
+    t,
+    script(release, 'Upload the release notes to the registry'),
+    {
+      OMIT_LOCALE: '',
+      CURL_STATUS: '1',
+      DOCKER_PUBLISH_TOKEN: 'test-only',
+    },
+    publicNotesSetup,
+  );
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.output, 'result=failed\n');
+  assert.match(result.stdout, /upload them by hand/);
 });

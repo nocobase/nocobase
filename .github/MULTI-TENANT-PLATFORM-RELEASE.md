@@ -1,6 +1,6 @@
 # Multi-tenant Platform image releases
 
-`v3-multi-tenant-platform-release.yml` in `nocobase/nocobase` builds the private `nocobase/multi-tenant-platform-app` application and publishes `pkg-v3.nocobase.com/nocobase/multi-tenant-platform-app`. It copies Studio's release, status-reporting and recovery behavior, adapting only the application's repository, source layout, build entry and artifacts. It is manual-only and never deploys a running platform, upgrades tenants or touches production databases.
+`v3-multi-tenant-platform-release.yml` in `nocobase/nocobase` builds the private `nocobase/multi-tenant-platform-app` application and publishes `pkg-v3.nocobase.com/nocobase/multi-tenant-platform`. It copies Studio's release, status-reporting and recovery behavior, adapting only the application's repository, source layout, build entry and artifacts. It is manual-only and never deploys a running platform, upgrades tenants or touches production databases.
 
 ## Relationship to Studio
 
@@ -11,7 +11,7 @@ This is not a hardening project. Studio's squash-merge invocation without `--mat
 | Necessary adaptation           | Application behavior                                                                                                                                                                                                                   |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Source repository and branches | `nocobase/multi-tenant-platform-app`; both channels resolve `main`, because the application has no Studio-style `dev` branch.                                                                                                          |
-| Product artifacts              | One image, `nocobase/multi-tenant-platform-app`, with amd64 and arm64 manifests; no Studio EE/CE images, public CE mirrors, installer or website publication.                                                                          |
+| Product artifacts              | One image, `nocobase/multi-tenant-platform`, with amd64 and arm64 manifests; no Studio EE/CE images, public CE mirrors, installer or website publication.                                                                              |
 | Source dependencies            | Pin the app's `vendor/nocobase3-pro` gitlink and Pro's `vendor/nocobase3` gitlink; do not advance dependencies.                                                                                                                        |
 | Build entry                    | `pnpm build --target linux-x64\|linux-arm64 --node-version 24`, then the application's Dockerfile with `DIST=prebuilt`.                                                                                                                |
 | Version files                  | Bump only the root `package.json`; there is no Studio CLI manifest to bump.                                                                                                                                                            |
@@ -28,18 +28,18 @@ The immutable version tag is always published. `channel=latest` moves `latest`. 
 
 After the image is published, the workflow tags the built commit as `v<version>`, attempts optional release notes, opens and squash-merges the bump PR, and creates the GitHub Release on a best-effort basis. The root version changes without changing dependency versions, template metadata, the lockfile or submodule pointers. Generated changelogs join the bump when available. A failed merge leaves the PR for manual resolution and fails the release job.
 
-The application currently has no `scripts/release/release-notes.mjs`. This is not replaced with a new generator: the copied Studio step warns, the GitHub Release falls back to the image reference, and the summary reports unavailable notes. A future source-owned generator must follow Studio's output contract: combined English/Chinese notes and optional `missing.json`, plus per-image `release-notes.multi-tenant-platform-app.en.md` and `.zh-CN.md` for registry upload; `.ja-JP.md` is optional. Upload failures warn and are reported separately from image success.
+The application's `scripts/release/release-notes.mjs` generates full `release-notes.<locale>.md` files for GitHub Release and public `release-notes.public.<locale>.md` files without private pull request links for the registry. This contract was verified against application `main` at `72672da3a840f481c7079a9da93ecd177deafcf9` (PR #82). Upload English and Chinese public files, plus Japanese when present, to `/-/release-notes/nocobase/multi-tenant-platform/<version>`, the endpoint the application's update dialog reads. Keep the source repository `nocobase/multi-tenant-platform-app` distinct from the image repository `nocobase/multi-tenant-platform`. Older commits without the generator and generation/upload failures retain Studio's warning/fallback behavior; they do not change image publication status.
 
 ## Credentials and access
 
 Configure these on **`nocobase/nocobase`**, where the workflow runs:
 
-| Setting                             | Kind                     | Required access                                                                                 |
-| ----------------------------------- | ------------------------ | ----------------------------------------------------------------------------------------------- |
-| `NOCOBASE_APP_ID`                   | Actions variable         | Existing NocoBase GitHub App ID                                                                 |
-| `NOCOBASE_APP_PRIVATE_KEY`          | Actions secret           | App installed on `multi-tenant-platform-app` and `nocobase3-pro`                                |
-| `DOCKER_PUBLISH_TOKEN`              | Actions secret           | Registry publisher authorized for `nocobase/multi-tenant-platform-app`; Docker username is `ci` |
-| `RELEASE_RESULT_FEISHU_WEBHOOK_URL` | Actions secret, optional | Existing release-result notification webhook                                                    |
+| Setting                             | Kind                     | Required access                                                                             |
+| ----------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------- |
+| `NOCOBASE_APP_ID`                   | Actions variable         | Existing NocoBase GitHub App ID                                                             |
+| `NOCOBASE_APP_PRIVATE_KEY`          | Actions secret           | App installed on `multi-tenant-platform-app` and `nocobase3-pro`                            |
+| `DOCKER_PUBLISH_TOKEN`              | Actions secret           | Registry publisher authorized for `nocobase/multi-tenant-platform`; Docker username is `ci` |
+| `RELEASE_RESULT_FEISHU_WEBHOOK_URL` | Actions secret, optional | Existing release-result notification webhook                                                |
 
 Source tokens request contents read only and are revoked before application installation/build code runs. After image publication, the release job creates a fresh token for the application alone, with contents write and pull requests write. Pro receives no write grant. Branch protections remain in force; the copied merge behavior does not bypass required checks. The built-in `GITHUB_TOKEN` has contents read only. Confirm the App's effective permissions and the application's required-check policy before release, including its interaction with Studio's retained `[skip ci]` commits.
 
