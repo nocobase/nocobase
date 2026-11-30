@@ -8,6 +8,5 @@
  */
 
 export const authType = 'Email';
-export const namespace = 'auth-email';
 
 export const EMAIL_OTP_VERIFICATION_TYPE = 'email-otp';

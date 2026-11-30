@@ -1,15 +1,13 @@
 # @onetwosmall/plugin-auth-email
 
-Email authentication plugin for NocoBase with verification code (OTP) and auto-signup support.
+Email sign-in plugin for NocoBase: users sign in with an email address plus a one-time code delivered by the email verifier.
 
 ## Features
 
-- **Email OTP Authentication** — Users sign in using email + verification code sent via SMTP
-- **Auto Signup** — Automatically register users who don't exist on first login
-- **SMTP Provider Management** — Configurable SMTP settings (host, port, SSL, credentials, email templates)
-- **Verification Code Settings** — Customizable code length, type (numeric/alphabetic/alphanumeric), expiry time, and resend interval
-- **Authenticator Integration** — Registers as an authenticator type in the NocoBase Authentication plugin
-- **V1 & V2 Client Support** — Compatible with both legacy SchemaComponent-based pages and modern FlowEngine-based v2 runtime
+- **Email OTP sign-in** — the `Email` auth type resolves the verifier selected on the authenticator and validates the code through `@nocobase/plugin-verification`
+- **Auto signup** — optionally create the user on first successful sign-in
+- **Verifier selection** — the administrator picks an existing email verifier (scene `auth-email`) on the authenticator
+- **V1 & V2 client support** — sign-in form and authenticator settings for the legacy SchemaComponent runtime and the FlowEngine v2 runtime
 
 ## Installation
 
@@ -19,28 +17,16 @@ yarn add @onetwosmall/plugin-auth-email
 
 ## Configuration
 
-### Enable the Plugin
-
-Enable the plugin via the Plugin Manager in the NocoBase admin panel.
-
-### Configure SMTP
-
-1. Go to **Authentication** > **Authenticators** > **Add new** > **Email**
-2. Select a **Verifier** (created in Verification plugin)
-3. Optionally enable **"Sign up automatically when the user does not exist"**
-4. Configure SMTP settings under the selected verifier
-
-### Verification Code Settings
-
-- **Code Length** — Number of digits in the verification code
-- **Code Type** — Numeric, Alphabetic, or Alphanumeric
-- **Expires In (seconds)** — How long the verification code is valid
-- **Resend Interval (seconds)** — Minimum interval before requesting a new code
+1. Install and enable `@nocobase/plugin-verification` and `@onetwosmall/plugin-verification-email`, and create an **Email OTP** verifier (this is where the SMTP settings live).
+2. Enable this plugin.
+3. Go to **Authentication** > **Authenticators** > **Add new** > **Email**.
+4. Select the email verifier, optionally enable **"Sign up automatically when the user does not exist"**.
 
 ## Dependencies
 
-- `@nocobase/plugin-auth` — Core authentication plugin
-- `@nocobase/plugin-verification` — Verification code infrastructure
+- `@nocobase/plugin-auth` — core authentication plugin
+- `@nocobase/plugin-verification` — verification infrastructure
+- `@onetwosmall/plugin-verification-email` — provides the `email-otp` verification type, the SMTP provider and the `emailOTP` resource (required at runtime)
 
 ## License
 

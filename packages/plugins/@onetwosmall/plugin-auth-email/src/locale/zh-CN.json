@@ -2,6 +2,8 @@
     "The email is incorrect, please re-enter": "邮箱有误，请重新输入",
     "Please fill in your email address": "请填写邮箱",
     "The password is incorrect, please re-enter": "密码有误，请重新输入",
+    "Invalid email or verification code": "邮箱或验证码不正确",
+    "Email verifier is not configured or invalid": "邮箱验证器未配置或无效",
     "Not a valid email address, please re-enter": "不是有效的邮箱地址，请重新输入",
     "The email has been registered, please login directly": "邮箱已注册，请直接登录",
     "The email is not registered, please register first": "邮箱未注册，请先注册",

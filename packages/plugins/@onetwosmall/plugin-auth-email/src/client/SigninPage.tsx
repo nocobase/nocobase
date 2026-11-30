@@ -43,7 +43,8 @@ const emailForm: ISchema = {
     tip: {
       type: 'void',
       'x-component': 'div',
-      'x-content': '{{t("User will be registered automatically if not exists.", {ns: "auth-email"})}}',
+      'x-content':
+        '{{t("User will be registered automatically if not exists.", {ns: "@onetwosmall/plugin-auth-email"})}}',
       'x-component-props': { style: { color: '#ccc' } },
       'x-visible': '{{ autoSignup }}',
     },

@@ -8,9 +8,10 @@
  */
 
 import { AuthConfig, BaseAuth } from '@nocobase/auth';
+import { Model } from '@nocobase/database';
 import { AuthModel } from '@nocobase/plugin-auth';
 import VerificationPlugin from '@nocobase/plugin-verification';
-import { namespace } from '../constants';
+import { EMAIL_OTP_VERIFICATION_TYPE, EMAIL_SIGN_IN_ACTION, namespace } from '../constants';
 
 export class EmailAuth extends BaseAuth {
   constructor(config: AuthConfig) {
@@ -19,6 +20,30 @@ export class EmailAuth extends BaseAuth {
       ...config,
       userCollection: ctx.db.getCollection('users'),
     });
+  }
+
+  /**
+   * Verifier configured on the authenticator, resolved before any verification work starts.
+   * It must exist and be of the `email-otp` type: `auth:signIn:email` is registered without a
+   * scene, so `verificationManager.validateAndGetVerifier` looks the verifier up by name only.
+   * Without this check a mis-configured authenticator (or a disabled verification plugin) ends
+   * up throwing from `new Verification(...)` and surfaces as a 500.
+   */
+  private async getEmailVerifier() {
+    const ctx = this.ctx;
+    const verifierName: string | undefined = this.options.public?.verifier;
+    if (!verifierName) {
+      return null;
+    }
+    const verifier = await ctx.db.getRepository('verifiers').findOne({
+      filter: {
+        name: verifierName,
+      },
+    });
+    if (!verifier || verifier.get('verificationType') !== EMAIL_OTP_VERIFICATION_TYPE) {
+      return null;
+    }
+    return verifier;
   }
 
   async validate() {
@@ -30,13 +55,19 @@ export class EmailAuth extends BaseAuth {
       });
       ctx.throw(500);
     }
-    let user: any;
+
+    const verifier = await this.getEmailVerifier();
+    if (!verifier) {
+      ctx.throw(400, ctx.t('Email verifier is not configured or invalid', { ns: namespace }));
+    }
+
+    let user: Model | undefined;
     // 发送验证码使用的是 'auth:signIn:email'，但登录请求走 /api/auth:signIn
     // 临时将 ctx.action.actionName 改为 'signIn:email'，并设置 params.values.action 为 'auth:signIn:email'
     ctx.action.mergeParams({
       values: {
-        verifier: this.options.public?.verifier,
-        action: 'auth:signIn:email',
+        verifier: verifier.name,
+        action: EMAIL_SIGN_IN_ACTION,
       },
     });
     const originalActionName = ctx.action.actionName;
@@ -71,7 +102,9 @@ export class EmailAuth extends BaseAuth {
           }
           user = await authenticator.findUser(email);
           if (!user) {
-            throw new Error(ctx.t('The email is not registered, please register first', { ns: namespace }));
+            // Same message for "unknown email" and "wrong code" so the endpoint cannot be used
+            // to enumerate registered addresses.
+            throw new Error(ctx.t('Invalid email or verification code', { ns: namespace }));
           }
         } catch (err) {
           ctx.log.error(err, { method: 'validate' });

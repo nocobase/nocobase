@@ -9,9 +9,3 @@
 
 export { default, PluginAuthEmailClientV2 } from './plugin';
 export { NAMESPACE, useAuthEmailTranslation, useT } from './locale';
-export { EmailOTPProviderManager } from './email-otp-provider-manager';
-export type { EmailOTPProviderOptions } from './email-otp-provider-manager';
-export { EmailOTPVerificationManager } from './verification-manager';
-export type { VerificationFormProps, BindFormProps, VerificationTypeOptions } from './verification-manager';
-export { VerificationCode } from './components/VerificationCode';
-export type { VerificationCodeProps } from './components/VerificationCode';

@@ -8,4 +8,8 @@
  */
 
 export const authType = 'Email';
-export const namespace = 'auth-email';
+/** Verification type the sign-in flow consumes (provided by `@onetwosmall/plugin-verification-email`). */
+export const EMAIL_OTP_VERIFICATION_TYPE = 'email-otp';
+/** Action id the email OTP is issued/verified for. Registered in `server/plugin.ts`. */
+export const EMAIL_SIGN_IN_ACTION = 'auth:signIn:email';
+export const namespace = '@onetwosmall/plugin-auth-email';

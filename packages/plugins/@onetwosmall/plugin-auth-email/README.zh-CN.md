@@ -1,15 +1,13 @@
 # @onetwosmall/plugin-auth-email
 
-NocoBase 邮箱验证码认证插件，支持 OTP 登录与用户自动注册。
+NocoBase 邮箱验证码登录插件：用户使用邮箱地址 + 一次性验证码登录。
 
 ## 功能特性
 
-- **邮箱验证码认证** — 用户通过邮箱 + SMTP 发送的验证码登录
-- **自动注册** — 首次登录时自动创建不存在的用户账号
-- **SMTP 服务管理** — 可配置 SMTP 设置（主机、端口、SSL、凭证、邮件模板）
-- **验证码设置** — 自定义验证码长度、类型（数字/字母/混合）、有效期和重发间隔
-- **认证器集成** — 在 NocoBase 认证插件中注册为认证器类型
-- **V1 与 V2 客户端支持** — 兼容旧版 SchemaComponent 页面和现代 FlowEngine V2 运行时
+- **邮箱验证码登录** — `Email` 认证类型读取认证器上选择的验证器，并通过 `@nocobase/plugin-verification` 校验验证码
+- **自动注册** — 可选：首次登录成功时自动创建用户
+- **验证器选择** — 管理员在认证器上选择已有的邮箱验证器（场景 `auth-email`）
+- **V1 与 V2 客户端支持** — 登录表单与认证器设置同时兼容旧版 SchemaComponent 与 FlowEngine V2 运行时
 
 ## 安装
 
@@ -19,29 +17,17 @@ yarn add @onetwosmall/plugin-auth-email
 
 ## 配置
 
-### 启用插件
-
-在 NocoBase 管理后台通过插件管理器启用本插件。
-
-### 配置 SMTP
-
-1. 进入 **认证** > **认证器** > **新建** > **邮箱**
-2. 选择**验证器**（需先在验证插件中创建）
-3. 可选启用**"用户不存在时自动注册"**
-4. 在所选的验证器中配置 SMTP 设置
-
-### 验证码设置
-
-- **验证码长度** — 验证码的位数
-- **验证码类型** — 数字、字母或数字字母混合
-- **有效期（秒）** — 验证码的有效时长
-- **重发间隔（秒）** — 两次请求验证码的最小间隔
+1. 安装并启用 `@nocobase/plugin-verification` 与 `@onetwosmall/plugin-verification-email`，并创建 **邮箱验证码** 验证器（SMTP 配置在该验证器中完成）。
+2. 启用本插件。
+3. 进入 **认证** > **认证器** > **新建** > **邮箱**。
+4. 选择邮箱验证器，可选开启 **"用户不存在时自动注册"**。
 
 ## 依赖
 
 - `@nocobase/plugin-auth` — 核心认证插件
 - `@nocobase/plugin-verification` — 验证码基础设施
+- `@onetwosmall/plugin-verification-email` — 提供 `email-otp` 验证类型、SMTP 服务商与 `emailOTP` 资源（运行时必需）
 
-## 许可证
+## 许可
 
 AGPL-3.0

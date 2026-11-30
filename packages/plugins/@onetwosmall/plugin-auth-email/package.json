@@ -23,7 +23,8 @@
     "@nocobase/plugin-auth": ">=0.17.0-alpha.7",
     "@nocobase/plugin-verification": "2.x",
     "@nocobase/server": "2.x",
-    "@nocobase/test": "2.x"
+    "@nocobase/test": "2.x",
+    "@onetwosmall/plugin-verification-email": "2.x"
   },
   "scripts": {
     "build": "nocobase-build",
