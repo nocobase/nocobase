@@ -351,6 +351,7 @@ const getProviderSortIndex = (value: string) => {
     'kimi',
     'mistral',
     'orcarouter',
+    'morse',
     'openai-completions',
     'ollama',
   ];
@@ -374,6 +375,7 @@ const getProviderDescription = (provider: string, t: ReturnType<typeof useT>) =>
     mistral: 'Mistral models',
     orcarouter: 'OrcaRouter (model routing gateway)',
     shengsuanyun: '300+ latest mainstream models across leading model families',
+    morse: 'Morse (private open-weight models)',
   };
   return descriptions[provider] ? t(descriptions[provider]) : '';
 };
