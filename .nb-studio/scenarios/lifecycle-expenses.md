@@ -51,6 +51,11 @@ function: Expense lifecycle example
     "title": "An authorized user returns an expense to draft",
     "expected": "The expense is editable again under its draft rules.",
     "permission": true
+  },
+  {
+    "key": "lifecycle-expenses.phone-first-screen",
+    "title": "A person opens expense reports on a phone and sees their reports without scrolling",
+    "expected": "On a 375×667 screen with no saved guide preference, About this example shows only its folded title and the first reports card starts within the top 300 px."
   }
 ]
 ```
