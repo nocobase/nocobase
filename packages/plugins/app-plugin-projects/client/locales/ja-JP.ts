@@ -233,7 +233,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     rowsPerPage: 'ページあたりの行数',
     selectedCount: '{{total}} 行中 {{selected}} 行が選択されました。',
     sortAscending: '昇順',
-    sortDescending: '説明',
+    sortDescending: '降順',
     toggleColumns: '列の切り替え',
     view: '表示',
   },
