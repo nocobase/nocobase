@@ -207,6 +207,7 @@ const esES: LocaleResource<typeof enUS> = {
     searchRoles: 'Buscar roles',
     searchRolesFor: 'Buscar roles para {{label}}',
     roleScopeFor: 'Tipo de rol para {{label}}',
+    multipleRoles: 'Varios roles',
     noRolesFound: 'No se encontraron roles',
     loadRolesFailed: 'No se pudieron cargar los roles.',
     missingRole: 'Rol eliminado: {{role}}',

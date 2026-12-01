@@ -205,6 +205,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     searchRoles: 'ロールを検索',
     searchRolesFor: '{{label}}のロールを検索',
     roleScopeFor: '{{label}}のロールの種類',
+    multipleRoles: '複数のロール',
     noRolesFound: 'ロールが見つかりません',
     loadRolesFailed: 'ロールを読み込めませんでした。',
     missingRole: '削除されたロール：{{role}}',

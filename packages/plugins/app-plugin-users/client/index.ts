@@ -42,6 +42,11 @@ export {
 } from './user-scopes/built-in.js';
 export { RoleEditor, type RoleParams } from './user-scopes/role-editor.js';
 export {
+  UserScopeChoiceField,
+  type UserScopeChoiceFieldProps,
+  type UserScopeChoiceOption,
+} from './user-scopes/choice-field.js';
+export {
   SpecificUsersEditor,
   type SpecificUsersParams,
 } from './user-scopes/specific-users-editor.js';

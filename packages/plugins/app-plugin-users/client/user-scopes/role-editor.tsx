@@ -3,18 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import {
-  Combobox,
-  ComboboxChip,
-  ComboboxChips,
-  ComboboxChipsInput,
-  ComboboxContent,
-  ComboboxEmpty,
-  ComboboxItem,
-  ComboboxList,
-  ComboboxValue,
-  useComboboxAnchor,
-} from '../components/ui/combobox.js';
-import {
   Select,
   SelectContent,
   SelectItem,
@@ -27,17 +15,20 @@ import {
   type UserRoleOption,
   type UserRoleScopeOption,
 } from '../user-client.js';
+import { UserScopeChoiceField } from './choice-field.js';
 import type { UserScopeParamsEditorProps } from './registry.js';
 
 export interface RoleParams {
   /** The role scope, `app` for the application's roles. */
   readonly scope: string;
   readonly roles: readonly string[];
+  /** Whether several roles may be chosen; without it the condition names exactly one. */
+  readonly multiple?: boolean;
 }
 
 /**
- * Chooses roles of one role scope; the scope selector appears only when the application has more than one. A saved
- * role that no longer exists stays visible, marked, until it is removed.
+ * Chooses one role of a role scope, or several once Multiple roles is on; the scope selector appears only when the
+ * application has more than one. A saved role that no longer exists stays visible, marked, until it is removed.
  */
 export function RoleEditor({
   value,
@@ -50,7 +41,6 @@ export function RoleEditor({
   const { t } = useTranslation(USERS_NAMESPACE);
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
-  const anchor = useComboboxAnchor();
   const [scopes, setScopes] = useState<readonly UserRoleScopeOption[]>();
   const [loadError, setLoadError] = useState(false);
 
@@ -73,8 +63,8 @@ export function RoleEditor({
   // A new condition names no scope until the application's are known.
   useEffect(() => {
     if (!value.scope && scopes?.[0])
-      onChange({ scope: scopes[0].key, roles: value.roles });
-  }, [scopes, value.scope, value.roles, onChange]);
+      onChange({ ...value, scope: scopes[0].key });
+  }, [scopes, value, onChange]);
 
   const translate = (
     item: Pick<UserRoleOption, 'label' | 'labelI18nKey' | 'labelI18nNs'>,
@@ -82,17 +72,6 @@ export function RoleEditor({
     item.labelI18nKey
       ? t(item.labelI18nKey, { ns: item.labelI18nNs, defaultValue: item.label })
       : item.label;
-  const options = scope?.options ?? [];
-  const known = new Set(options.map((option) => option.value));
-  const roleLabel = (role: string) => {
-    const option = options.find((item) => item.value === role);
-    return option
-      ? translate(option)
-      : scopes
-        ? t('userScopes.missingRole', { role })
-        : role;
-  };
-  const describedBy = error ? errorId : undefined;
 
   return (
     <div className='flex min-w-0 flex-col gap-1.5 sm:flex-row sm:items-start'>
@@ -100,7 +79,13 @@ export function RoleEditor({
         <Select
           value={value.scope}
           disabled={disabled}
-          onValueChange={(next) => onChange({ scope: String(next), roles: [] })}
+          onValueChange={(next) =>
+            onChange({
+              scope: String(next),
+              roles: [],
+              ...(value.multiple ? { multiple: true } : {}),
+            })
+          }
         >
           <SelectTrigger
             className='w-full sm:w-44'
@@ -123,59 +108,33 @@ export function RoleEditor({
         </Select>
       )}
       <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
-        <Combobox<string, true>
-          multiple
-          items={options.map((option) => option.value)}
-          value={[...value.roles]}
-          disabled={disabled || !scope}
-          itemToStringLabel={roleLabel}
-          onValueChange={(next) =>
-            onChange({ scope: value.scope, roles: next })
+        <UserScopeChoiceField
+          options={
+            scope
+              ? scope.options.map((option) => ({
+                  value: option.value,
+                  label: translate(option),
+                }))
+              : undefined
           }
-        >
-          <ComboboxChips ref={anchor} className='w-full'>
-            <ComboboxValue>
-              {(roles: string[]) => (
-                <>
-                  {roles.map((role) => (
-                    <ComboboxChip
-                      key={role}
-                      className={
-                        scopes && !known.has(role)
-                          ? 'bg-destructive/10 text-destructive'
-                          : undefined
-                      }
-                    >
-                      <span className='max-w-48 truncate'>
-                        {roleLabel(role)}
-                      </span>
-                    </ComboboxChip>
-                  ))}
-                  <ComboboxChipsInput
-                    aria-label={t('userScopes.searchRolesFor', { label })}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={describedBy}
-                    placeholder={
-                      roles.length ? '' : t('userScopes.searchRoles')
-                    }
-                  />
-                </>
-              )}
-            </ComboboxValue>
-          </ComboboxChips>
-          <ComboboxContent anchor={anchor}>
-            <ComboboxEmpty>{t('userScopes.noRolesFound')}</ComboboxEmpty>
-            <ComboboxList>
-              {(role: string) => (
-                <ComboboxItem key={role} value={role}>
-                  <span className='min-w-0 whitespace-normal break-words'>
-                    {roleLabel(role)}
-                  </span>
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-          </ComboboxContent>
-        </Combobox>
+          value={value.roles}
+          multiple={value.multiple === true}
+          disabled={disabled}
+          searchLabel={t('userScopes.searchRolesFor', { label })}
+          placeholder={t('userScopes.searchRoles')}
+          emptyText={t('userScopes.noRolesFound')}
+          multipleLabel={t('userScopes.multipleRoles')}
+          missingLabel={(role) => t('userScopes.missingRole', { role })}
+          error={error}
+          errorId={errorId}
+          onChange={(roles, multiple) =>
+            onChange({
+              scope: value.scope,
+              roles,
+              ...(multiple ? { multiple: true } : {}),
+            })
+          }
+        />
         {loadError && (
           <p role='alert' className='text-sm text-destructive'>
             {t('userScopes.loadRolesFailed')}

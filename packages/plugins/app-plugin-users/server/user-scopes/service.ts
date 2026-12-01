@@ -104,11 +104,18 @@ const UsersParams = z.strictObject({
   userIds: z.array(z.string().min(1)).min(1).max(500),
 });
 
-const RoleParams = z.strictObject({
-  /** The role scope, `app` for the application's permission sets. */
-  scope: z.string().min(1),
-  roles: z.array(z.string().min(1)).min(1).max(100),
-});
+const RoleParams = z
+  .strictObject({
+    /** The role scope, `app` for the application's permission sets. */
+    scope: z.string().min(1),
+    roles: z.array(z.string().min(1)).min(1).max(100),
+    /** Whether the condition may name several roles; without it, it names exactly one. */
+    multiple: z.boolean().optional(),
+  })
+  .refine((params) => params.multiple === true || params.roles.length === 1, {
+    path: ['roles'],
+    message: 'Choose one role, or set `multiple` to choose several.',
+  });
 
 export function createUserScopeService(options: {
   readonly database: DatabaseManager;

@@ -212,6 +212,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     searchRoles: 'Искать роли',
     searchRolesFor: 'Искать роли для {{label}}',
     roleScopeFor: 'Тип роли для {{label}}',
+    multipleRoles: 'Несколько ролей',
     noRolesFound: 'Роли не найдены',
     loadRolesFailed: 'Не удалось загрузить роли.',
     missingRole: 'Удалённая роль: {{role}}',

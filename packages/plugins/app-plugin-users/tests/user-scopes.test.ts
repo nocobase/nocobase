@@ -195,6 +195,161 @@ describe('user scopes', () => {
       });
     });
 
+    it('resolves one role, or several in the configured order when the condition allows multiple roles', async () => {
+      await authorization.permissionSets.create({
+        key: 'approver',
+        title: 'Approver',
+        grants: [],
+      });
+      for (const name of ['Erin', 'Carol', 'Dave'])
+        await authorization.permissionSets.assign({
+          subject: { type: 'user', id: ids[name]! },
+          permissionSet: 'approver',
+        });
+      const single = (role: string) =>
+        scopes.resolve([{ type: 'role', params: { scope: 'app', roles: [role] } }]);
+      const approvers = await single('approver');
+      const reviewers = await single('reviewer');
+      expect(names(approvers).sort()).toEqual(['Carol', 'Erin']);
+      expect(names(reviewers).sort()).toEqual(['Alice', 'Carol']);
+      // A saved single-role condition reads the same with `multiple: false`.
+      await expect(
+        scopes.resolve([
+          {
+            type: 'role',
+            params: { scope: 'app', roles: ['approver'], multiple: false },
+          },
+        ]),
+      ).resolves.toEqual(approvers);
+
+      // Several roles: each role's people in the configured role order, each person once, disabled Dave left out.
+      const several = await scopes.resolve([
+        {
+          type: 'role',
+          params: {
+            scope: 'app',
+            roles: ['approver', 'reviewer'],
+            multiple: true,
+          },
+        },
+      ]);
+      expect(several).toEqual([...new Set([...approvers, ...reviewers])]);
+      expect(several).toHaveLength(3);
+      const reversed = await scopes.resolve([
+        {
+          type: 'role',
+          params: {
+            scope: 'app',
+            roles: ['reviewer', 'approver'],
+            multiple: true,
+          },
+        },
+      ]);
+      expect(reversed).toEqual([...new Set([...reviewers, ...approvers])]);
+    });
+
+    it('refuses several roles in a condition that does not allow multiple roles', async () => {
+      for (const params of [
+        { scope: 'app', roles: ['reviewer', 'reviewer'] },
+        { scope: 'app', roles: ['reviewer', 'reviewer'], multiple: false },
+      ])
+        await expect(
+          scopes.resolve([
+            { type: 'users', params: { userIds: [ids.Alice] } },
+            { type: 'role', params },
+          ]),
+        ).rejects.toMatchObject({
+          code: 'INVALID_USER_SCOPE_PARAMS',
+          index: 1,
+          field: 'params.roles',
+        });
+      await expect(
+        scopes.resolve([
+          {
+            type: 'role',
+            params: { scope: 'app', roles: ['reviewer'], multiple: 'yes' },
+          },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'INVALID_USER_SCOPE_PARAMS',
+        field: 'params.multiple',
+      });
+    });
+
+    it('resolves one or several departments of a type another plugin registers with a multiple switch', async () => {
+      const members: Record<string, string[]> = {
+        sales: [ids.Erin!, ids.Bob!, ids.Dave!],
+        support: [ids.Carol!, ids.Bob!, ids.Alice!],
+      };
+      // What a departments plugin registers: one department, or several with `multiple: true`.
+      scopes.register({
+        key: 'department',
+        title: 'Department members',
+        params: z
+          .strictObject({
+            departmentIds: z.array(z.string().min(1)).min(1),
+            multiple: z.boolean().optional(),
+          })
+          .refine(
+            (params) =>
+              params.multiple === true || params.departmentIds.length === 1,
+            { path: ['departmentIds'], message: 'Choose one department.' },
+          ),
+        resolve: ({ departmentIds }) => {
+          const missing = departmentIds.findIndex((id) => !members[id]);
+          if (missing >= 0)
+            throw new UserScopeError(
+              'USER_SCOPE_REFERENCE_NOT_FOUND',
+              `Department "${departmentIds[missing]}" no longer exists.`,
+              { field: `params.departmentIds.${missing}` },
+            );
+          return Promise.resolve(departmentIds.flatMap((id) => members[id]!));
+        },
+      });
+      await expect(
+        scopes
+          .resolve([
+            { type: 'department', params: { departmentIds: ['sales'] } },
+          ])
+          .then(names),
+      ).resolves.toEqual(['Erin', 'Bob']);
+      await expect(
+        scopes
+          .resolve([
+            { type: 'users', params: { userIds: [ids.Alice] } },
+            {
+              type: 'department',
+              params: { departmentIds: ['sales', 'support'], multiple: true },
+            },
+          ])
+          .then(names),
+      ).resolves.toEqual(['Alice', 'Erin', 'Bob', 'Carol']);
+      await expect(
+        scopes.resolve([
+          {
+            type: 'department',
+            params: { departmentIds: ['sales', 'support'] },
+          },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'INVALID_USER_SCOPE_PARAMS',
+        index: 0,
+        field: 'params.departmentIds',
+      });
+      await expect(
+        scopes.resolve([
+          {
+            type: 'department',
+            params: { departmentIds: ['sales', 'closed'], multiple: true },
+          },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_REFERENCE_NOT_FOUND',
+        index: 0,
+        field: 'params.departmentIds.1',
+      });
+    });
+
     it('refuses a role that has been deleted, and a role scope that does not exist', async () => {
       await authorization.permissionSets.create({
         key: 'temporary',
@@ -207,7 +362,11 @@ describe('user scopes', () => {
           { type: 'users', params: { userIds: [ids.Alice] } },
           {
             type: 'role',
-            params: { scope: 'app', roles: ['reviewer', 'temporary'] },
+            params: {
+              scope: 'app',
+              roles: ['reviewer', 'temporary'],
+              multiple: true,
+            },
           },
         ]),
       ).rejects.toMatchObject({
@@ -364,6 +523,46 @@ describe('user scopes', () => {
       expect(names(data.userIds)).toEqual(['Bob', 'Alice', 'Carol']);
       expect(data.total).toBe(3);
       expect(data.users.map((user) => user.name)).toEqual(['Bob', 'Alice']);
+    });
+
+    it('previews several roles as the service resolves them, and refuses several roles without multiple', async () => {
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const conditions = [
+        { type: 'users', params: { userIds: [ids.Erin] } },
+        {
+          type: 'role',
+          params: { scope: 'app', roles: ['reviewer', 'reviewer'], multiple: true },
+        },
+      ];
+      const response = await router.request(
+        '/users/scopes/resolve',
+        post({ conditions }),
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { userIds: string[] };
+      };
+      expect(data.userIds).toEqual(await scopes.resolve(conditions));
+      expect(names(data.userIds)).toEqual(['Erin', 'Carol', 'Alice']);
+
+      const refused = await router.request(
+        '/users/scopes/resolve',
+        post({
+          conditions: [
+            {
+              type: 'role',
+              params: { scope: 'app', roles: ['reviewer', 'reviewer'] },
+            },
+          ],
+        }),
+      );
+      expect(refused.status).toBe(400);
+      expect(await refused.json()).toMatchObject({
+        error: {
+          reason: 'INVALID_USER_SCOPE_PARAMS',
+          fieldViolations: [{ field: 'conditions.0.params.roles' }],
+        },
+      });
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {

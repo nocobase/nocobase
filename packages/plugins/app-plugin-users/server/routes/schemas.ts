@@ -454,7 +454,7 @@ export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
           }),
           params: z.unknown().optional().meta({
             description:
-              "The type's parameters, such as `{ userIds }` for `users` and `{ scope, roles }` for `role`.",
+              "The type's parameters, such as `{ userIds }` for `users` and `{ scope, roles, multiple? }` for `role`, where `roles` holds one role unless `multiple` is true.",
           }),
         }),
       )

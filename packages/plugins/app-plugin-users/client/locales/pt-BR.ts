@@ -207,6 +207,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     searchRoles: 'Pesquisar funções',
     searchRolesFor: 'Pesquisar funções para {{label}}',
     roleScopeFor: 'Tipo de função para {{label}}',
+    multipleRoles: 'Várias funções',
     noRolesFound: 'Nenhuma função encontrada',
     loadRolesFailed: 'Não foi possível carregar as funções.',
     missingRole: 'Função excluída: {{role}}',

@@ -198,6 +198,7 @@ const messages = {
     searchRoles: 'Search roles',
     searchRolesFor: 'Search roles for {{label}}',
     roleScopeFor: 'Role type for {{label}}',
+    multipleRoles: 'Multiple roles',
     noRolesFound: 'No roles found',
     loadRolesFailed: 'Roles could not be loaded.',
     missingRole: 'Deleted role: {{role}}',

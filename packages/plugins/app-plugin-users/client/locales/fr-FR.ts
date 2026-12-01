@@ -209,6 +209,7 @@ const frFR: LocaleResource<typeof enUS> = {
     searchRoles: 'Rechercher des rôles',
     searchRolesFor: 'Rechercher des rôles pour {{label}}',
     roleScopeFor: 'Type de rôle pour {{label}}',
+    multipleRoles: 'Plusieurs rôles',
     noRolesFound: 'Aucun rôle trouvé',
     loadRolesFailed: 'Impossible de charger les rôles.',
     missingRole: 'Rôle supprimé : {{role}}',

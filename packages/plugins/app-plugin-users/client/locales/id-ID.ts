@@ -204,6 +204,7 @@ const idID: LocaleResource<typeof enUS> = {
     searchRoles: 'Cari peran',
     searchRolesFor: 'Cari peran untuk {{label}}',
     roleScopeFor: 'Jenis peran untuk {{label}}',
+    multipleRoles: 'Beberapa peran',
     noRolesFound: 'Tidak ada peran',
     loadRolesFailed: 'Peran tidak dapat dimuat.',
     missingRole: 'Peran yang dihapus: {{role}}',

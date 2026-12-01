@@ -188,6 +188,7 @@ const zhCN: UsersResource = {
     searchRoles: '搜索角色',
     searchRolesFor: '为{{label}}搜索角色',
     roleScopeFor: '{{label}}的角色类型',
+    multipleRoles: '多个角色',
     noRolesFound: '没有找到角色',
     loadRolesFailed: '无法加载角色。',
     missingRole: '已删除的角色：{{role}}',

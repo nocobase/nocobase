@@ -203,6 +203,7 @@ const viVN: LocaleResource<typeof enUS> = {
     searchRoles: 'Tìm vai trò',
     searchRolesFor: 'Tìm vai trò cho {{label}}',
     roleScopeFor: 'Loại vai trò cho {{label}}',
+    multipleRoles: 'Nhiều vai trò',
     noRolesFound: 'Không tìm thấy vai trò',
     loadRolesFailed: 'Không thể tải vai trò.',
     missingRole: 'Vai trò đã xóa: {{role}}',

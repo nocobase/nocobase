@@ -190,6 +190,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     searchRoles: '搜尋角色',
     searchRolesFor: '為{{label}}搜尋角色',
     roleScopeFor: '{{label}}的角色類型',
+    multipleRoles: '多個角色',
     noRolesFound: '找不到角色',
     loadRolesFailed: '無法載入角色。',
     missingRole: '已刪除的角色：{{role}}',

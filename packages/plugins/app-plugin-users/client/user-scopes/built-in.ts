@@ -21,7 +21,10 @@ export const specificUsersScopeType: UserScopeTypeDefinition<SpecificUsersParams
     Editor: SpecificUsersEditor,
   };
 
-/** Everyone holding one of the chosen roles. Matches the server's built-in `role` type. */
+/**
+ * Everyone holding the chosen role, or one of the chosen roles with `multiple: true`. Matches the server's built-in
+ * `role` type, which refuses several roles without `multiple`, so such saved settings show as invalid here too.
+ */
 export const roleScopeType: UserScopeTypeDefinition<RoleParams> = {
   key: 'role',
   title: 'Users with a role',
@@ -32,7 +35,9 @@ export const roleScopeType: UserScopeTypeDefinition<RoleParams> = {
   validate: (params): params is RoleParams =>
     isRecord(params) &&
     typeof params.scope === 'string' &&
-    isStringArray(params.roles),
+    isStringArray(params.roles) &&
+    (params.multiple === undefined || typeof params.multiple === 'boolean') &&
+    (params.multiple === true || params.roles.length <= 1),
   isComplete: (params) => Boolean(params.scope) && params.roles.length > 0,
   Editor: RoleEditor,
 };

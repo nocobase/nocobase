@@ -198,6 +198,7 @@ const koKR: LocaleResource<typeof enUS> = {
     searchRoles: '역할 검색',
     searchRolesFor: '{{label}}의 역할 검색',
     roleScopeFor: '{{label}}의 역할 유형',
+    multipleRoles: '여러 역할',
     noRolesFound: '역할을 찾을 수 없습니다',
     loadRolesFailed: '역할을 불러오지 못했습니다.',
     missingRole: '삭제된 역할: {{role}}',
