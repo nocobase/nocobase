@@ -34,7 +34,6 @@ import { css } from '@emotion/css';
 import { useAPIClient, useRequest } from '../api-client';
 import { useToken } from '../style';
 import { PluginCard } from './PluginCard';
-import { PluginAddModal } from './PluginForm/modal/PluginAddModal';
 import { useStyles } from './style';
 import { IPluginData } from './types';
 
@@ -170,7 +169,7 @@ function BulkEnableButton({ plugins = [] }) {
 const LocalPlugins = () => {
   const { t } = useTranslation();
   const { theme } = useStyles();
-  const { data, loading, refresh } = useRequest<TData>({
+  const { data, loading } = useRequest<TData>({
     url: 'pm:list',
   });
   const filterList = useMemo(() => {
@@ -201,7 +200,6 @@ const LocalPlugins = () => {
   }, [data?.data]);
 
   const [filterIndex, setFilterIndex] = useState(0);
-  const [isShowAddForm, setShowAddForm] = useState(false);
   const [searchValue, setSearchValue] = useState('');
   const [keyword, setKeyword] = useState(null);
   const [categoryOpen, setCategoryOpen] = useState(false);
@@ -298,13 +296,6 @@ const LocalPlugins = () => {
 
   return (
     <>
-      <PluginAddModal
-        isShow={isShowAddForm}
-        onClose={(isRefresh) => {
-          setShowAddForm(false);
-          // if (isRefresh) refresh();
-        }}
-      />
       <div style={{ width: '100%' }}>
         <div
           style={{ marginBottom: theme.marginLG }}
@@ -359,12 +350,7 @@ const LocalPlugins = () => {
               style={{ flex: '1 1 auto', maxWidth: 320, minWidth: 160 }}
             />
             <div style={{ flexShrink: 0 }}>
-              <Space>
-                <BulkEnableButton plugins={data?.data || []} />
-                <Button onClick={() => setShowAddForm(true)} type="primary">
-                  {t('Add & Update')}
-                </Button>
-              </Space>
+              <BulkEnableButton plugins={data?.data || []} />
             </div>
           </div>
         </div>
