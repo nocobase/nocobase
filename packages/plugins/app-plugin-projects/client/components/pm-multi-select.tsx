@@ -55,6 +55,9 @@ export function PmMultiSelect({
   readonly 'aria-label'?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  // The remove label comes from this plugin's own copy: an application page that places the select (its members' roles)
+  // translates the rest in its own namespace, which need not carry this key.
+  const { t: pmT } = useTranslation('@nocobase/app-plugin-projects');
   const anchor = useComboboxAnchor();
   const [input, setInput] = useState('');
   const [creating, setCreating] = useState(false);
@@ -118,7 +121,9 @@ export function PmMultiSelect({
                   render={<Button variant='ghost' size='icon-xs' />}
                   className='-ml-1 opacity-50 hover:opacity-100'
                   data-slot='combobox-chip-remove'
-                  aria-label={t('common.removeOption', { name: labelOf(item) })}
+                  aria-label={pmT('common.removeOption', {
+                    name: labelOf(item),
+                  })}
                 >
                   <XIcon className='pointer-events-none' />
                 </ComboboxPrimitive.ChipRemove>
