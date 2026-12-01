@@ -207,6 +207,8 @@ It reads the installed metadata and entrypoint declarations, using the artifact
 checksum as the immutable revision fingerprint. Missing
 installed revisions require an explicit deployment. Lazy Apps remain inactive.
 
+A caller can opt in to per-deployment preflight results by passing `partial: true` to `restoreDeploymentSet` after checking `describeHost().capabilities?.partialRestore`. The result's `rejected` array identifies each skipped entry by its original index, IDs, and stable error code. Existing Apps referenced by a rejected entry keep their state and scope. Runtime failures still appear in `status.deployments`. Invalid sets or scopes and conflicting revisions are request errors. Stale revisions and exact retries return `accepted: false` with an empty `rejected` array. This option applies to restore only. Callers that omit it keep the original all-or-nothing preflight behavior.
+
 The `lifecycle` fixture is a complete lifecycle example. It registers a
 `scope.onBeforeDestroy(...)` hook, registers a `scope.registerDisposer(...)`
 cleanup function, and implements the actual `dispose()` logic.

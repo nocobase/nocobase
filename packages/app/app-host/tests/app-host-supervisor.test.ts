@@ -368,6 +368,7 @@ describe('AppHostSupervisor', () => {
       expect(supervisor.getReadyManagementClient()).toBe(management);
       const described = await management.describeHost();
       // The child runs untrusted App code: it offers no backend that holds platform credentials.
+      expect(described.capabilities?.partialRestore).toBe(true);
       expect(described.backends.map((backend) => backend.name)).toEqual([
         'in-process',
       ]);
@@ -433,12 +434,34 @@ describe('AppHostSupervisor', () => {
         undefined,
       );
       // The control plane sends the scope's set again; an on-demand App stays stopped until requested.
-      const restored = await restarted.restoreDeploymentSet({
+      const restored = await supervisor.restoreDeploymentSet({
         scope,
         revision: 1,
-        deployments: [spec],
+        partial: true,
+        deployments: [
+          spec,
+          {
+            ...spec,
+            id: 'invalid',
+            appId: 'invalid',
+            artifact: { ...spec.artifact, appId: 'invalid' },
+            basePath: '/__reserved',
+          },
+        ],
       });
-      expect(restored).toMatchObject({ accepted: true, revision: 1 });
+      expect(restored).toMatchObject({
+        accepted: true,
+        revision: 1,
+        rejected: [
+          {
+            index: 1,
+            appId: 'invalid',
+            deploymentId: 'invalid',
+            errorCode: 'DEPLOYMENT_SPEC_INVALID',
+            field: 'basePath',
+          },
+        ],
+      });
       const status = await restarted.getStatus({ scope: 'preview' });
       expect(status.scope).toEqual({ id: 'preview', revision: 1 });
       expect(status.deployments[0]).toMatchObject({

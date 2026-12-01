@@ -21,7 +21,7 @@ import {
 import type { AppHostMode } from '../host-mode.ts';
 import { ManagedReconciler } from './managed-reconciler.ts';
 import type { OperationLog } from './operation-log.ts';
-import { ManagedScopes } from './scopes.ts';
+import { ManagedScopes, UNSCOPED } from './scopes.ts';
 import { readHostRuntime } from './runtime.ts';
 import type {
   ApplyDeploymentSetResult,
@@ -224,10 +224,16 @@ export class HostManager implements HostManagementService {
   ): Promise<ApplyDeploymentSetResult> {
     if (this.state.mode !== 'managed')
       throw new Error('Deployment restoration requires managed host mode');
-    if (deploymentSet?.scope)
-      return this.state.scopes.applySet(deploymentSet, true);
-    this.state.scopes.assertAccepting();
-    return this.state.reconciler.restoreDeploymentSet(deploymentSet);
+    const { scopes, reconciler } = this.state;
+    if (
+      deploymentSet?.scope ||
+      (deploymentSet?.partial === true && deploymentSet.scope !== undefined)
+    )
+      return scopes.applySet(deploymentSet, true);
+    scopes.assertAccepting();
+    return reconciler.restoreDeploymentSet(deploymentSet, (spec) =>
+      scopes.ownershipIssue(UNSCOPED, spec.appId),
+    );
   }
   reloadAppConfig(
     appId: string,
