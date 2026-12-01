@@ -330,6 +330,60 @@ describe.each(['in-process', 'IPC'])('partial restore over %s', (channel) => {
     expect(restoreArtifact).toHaveBeenCalledTimes(3);
   });
 
+  it.each([false, true])(
+    'replaces an omitted whole-Host deployment ID with partial=%s',
+    async (partial) => {
+      await management.restoreDeploymentSet({
+        revision: 1,
+        deployments: [deployment('app', { id: 'old' })],
+      });
+      const result = await management.restoreDeploymentSet({
+        revision: 2,
+        ...(partial && { partial: true }),
+        deployments: [deployment('app', { id: 'new' })],
+      });
+      expect(result.accepted).toBe(true);
+      expect(result.rejected).toEqual(partial ? [] : undefined);
+      expect(result.status.deployments).toMatchObject([
+        { id: 'new', appId: 'app', observedState: 'running', revision: 2 },
+      ]);
+    },
+  );
+
+  it('keeps the old deployment when a rejected entry references its ID', async () => {
+    await management.restoreDeploymentSet({
+      revision: 1,
+      deployments: [deployment('app', { id: 'old' })],
+    });
+    const result = await management.restoreDeploymentSet({
+      revision: 2,
+      partial: true,
+      deployments: [
+        deployment('app', { id: 'new' }),
+        deployment('other-app', { id: 'old' }),
+        deployment('valid'),
+      ],
+    });
+    expect(result.rejected).toMatchObject([
+      {
+        index: 0,
+        deploymentId: 'new',
+        appId: 'app',
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+      },
+      {
+        index: 1,
+        deploymentId: 'old',
+        appId: 'other-app',
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+      },
+    ]);
+    expect(result.status.deployments).toMatchObject([
+      { id: 'old', appId: 'app', observedState: 'running', revision: 1 },
+      { id: 'valid', appId: 'valid', observedState: 'running', revision: 2 },
+    ]);
+  });
+
   it('reports whole-set errors and treats concurrent same-revision restores as a repeat', async () => {
     const set = {
       scope,

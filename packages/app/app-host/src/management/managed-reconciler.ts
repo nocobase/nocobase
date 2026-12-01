@@ -945,12 +945,8 @@ export class ManagedReconciler {
     } else {
       validateDeploymentSet(deploymentSet);
       for (const spec of deploymentSet.deployments) {
-        const previous = this.statuses.get(spec.id);
-        if (previous && previous.appId !== spec.appId) {
-          throw new Error(
-            `Deployment "${spec.id}" cannot change app ID from "${previous.appId}" to "${spec.appId}"`,
-          );
-        }
+        const issue = this.deploymentIdIssue(spec);
+        if (issue) throw new Error(issue.error);
       }
     }
     const setPayload = deploymentSetPayload(deploymentSet, restoring);
@@ -974,7 +970,7 @@ export class ManagedReconciler {
     }
 
     const { deployments, rejected } = partial
-      ? this.preflightRestore(deploymentSet.deployments, check)
+      ? this.preflightWholeHostRestore(deploymentSet.deployments, check)
       : { deployments: deploymentSet.deployments, rejected: [] };
     const accepted = deploymentSet.revision > this.desiredRevision;
     if (accepted) {
@@ -1466,9 +1462,8 @@ export class ManagedReconciler {
     if (issue) throw new Error(issue.error);
   }
 
-  private identityIssue(
+  private deploymentIdIssue(
     deployment: HostDeploymentSpec,
-    byAppId?: ReadonlyMap<string, HostDeploymentStatus>,
   ): DeploymentIssue | undefined {
     const statusById = this.statuses.get(deployment.id);
     if (statusById && statusById.appId !== deployment.appId) {
@@ -1477,6 +1472,14 @@ export class ManagedReconciler {
         error: `Deployment "${deployment.id}" cannot change app ID from "${statusById.appId}" to "${deployment.appId}"`,
       };
     }
+  }
+
+  private identityIssue(
+    deployment: HostDeploymentSpec,
+    byAppId?: ReadonlyMap<string, HostDeploymentStatus>,
+  ): DeploymentIssue | undefined {
+    const issue = this.deploymentIdIssue(deployment);
+    if (issue) return issue;
     const statusByAppId = byAppId
       ? byAppId.get(deployment.appId)
       : [...this.statuses.values()].find(
@@ -1488,6 +1491,45 @@ export class ManagedReconciler {
         error: `App "${deployment.appId}" is already managed by deployment "${statusByAppId.id}"`,
       };
     }
+  }
+
+  private preflightWholeHostRestore(
+    specs: HostDeploymentSpec[],
+    check?: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
+  ) {
+    // Whole-Host sets replace omitted deployments, so an App can change deployment IDs.
+    const result = filterDeployments(
+      specs,
+      (spec) => check?.(spec) ?? this.deploymentIdIssue(spec),
+    );
+    if (!result.rejected.length) return result;
+
+    // If a rejected entry names the old ID, its App must stay in place even when
+    // another entry requests that App under a new ID.
+    const reserved = new Map<string, string>();
+    for (const item of result.rejected) {
+      const status =
+        item.deploymentId === null
+          ? undefined
+          : this.statuses.get(item.deploymentId);
+      if (status) reserved.set(status.appId, status.id);
+    }
+    if (!reserved.size) return result;
+    const indexes = new Map(specs.map((spec, index) => [spec, index]));
+    result.deployments = result.deployments.filter((spec) => {
+      const oldId = reserved.get(spec.appId);
+      if (oldId === undefined || oldId === spec.id) return true;
+      result.rejected.push({
+        index: indexes.get(spec)!,
+        appId: spec.appId,
+        deploymentId: spec.id,
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+        error: `App "${spec.appId}" is already managed by deployment "${oldId}"`,
+      });
+      return false;
+    });
+    result.rejected.sort((a, b) => a.index - b.index);
+    return result;
   }
 
   private preflightRestore(

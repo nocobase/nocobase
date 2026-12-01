@@ -15,6 +15,11 @@ function: App Host deployment set recovery
     "expected": "Each existing application referenced by a rejected entry keeps its prior runtime state and scope."
   },
   {
+    "key": "app-host-restore.replace-deployment-id",
+    "title": "A control plane recovers an existing application under a new deployment ID",
+    "expected": "The whole-Host recovery status shows the application running under the new deployment ID, with the old deployment removed."
+  },
+  {
     "key": "app-host-restore.legacy",
     "title": "An older control plane submits an invalid deployment set for recovery",
     "expected": "The App Host returns the original whole-set error and leaves the deployments unchanged."
