@@ -20,8 +20,19 @@
  * breaks.
  */
 import { createHash } from 'node:crypto';
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  lstat,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { RuntimeModulesManifestSource } from './manifest.js';
@@ -236,11 +247,93 @@ export function incompatibleImports(
   return problems;
 }
 
+/**
+ * Whether a directory can hold code served to browsers: no one but this user (or root) can change what is in it,
+ * which an ancestor writable by others, without the sticky bit, would allow by renaming it away. Always true where
+ * files have no owner, as on Windows.
+ */
+async function trusted(directory: string, own: boolean): Promise<boolean> {
+  const uid = process.getuid?.();
+  if (uid === undefined) return true;
+  const link = await lstat(directory);
+  if (own) return link.isDirectory() && link.uid === uid;
+  // An ancestor may be a symbolic link, as `/var` is on macOS, when its owner is trusted too.
+  if (link.uid !== uid && link.uid !== 0) return false;
+  const target = link.isSymbolicLink() ? await stat(directory) : link;
+  if (!target.isDirectory()) return false;
+  if (target.uid !== uid && target.uid !== 0) return false;
+  return (target.mode & 0o022) === 0 || (target.mode & 0o1000) !== 0;
+}
+
+/**
+ * The cache directory when it is safe to use, created private to this user; otherwise, such as when another user of
+ * the machine created it first in the shared temporary directory, a new private directory that lasts until restart.
+ */
+async function privateDirectory(directory: string): Promise<string> {
+  try {
+    let ancestor = path.dirname(path.resolve(directory));
+    const ancestors: string[] = [];
+    for (;;) {
+      ancestors.push(ancestor);
+      const parent = path.dirname(ancestor);
+      if (parent === ancestor) break;
+      ancestor = parent;
+    }
+    for (const candidate of ancestors) {
+      const exists = await lstat(candidate).then(
+        () => true,
+        () => false,
+      );
+      if (exists && !(await trusted(candidate, false)))
+        throw new Error('untrusted');
+    }
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    if (!(await trusted(directory, true))) throw new Error('untrusted');
+    await chmod(directory, 0o700);
+    return directory;
+  } catch {
+    return mkdtemp(path.join(tmpdir(), 'nocobase-runtime-modules-'));
+  }
+}
+
+/** The installed version of each bundled package: an upgrade changes what is compiled in, and so the build. */
+async function bundledVersions(
+  bundle: RuntimeModuleBundle,
+): Promise<[string, string | null][]> {
+  const versions: [string, string | null][] = [];
+  for (const name of bundle.packages) {
+    let version: string | null = null;
+    for (let directory = bundle.resolveDir; ;) {
+      const text = await readFile(
+        path.join(directory, 'node_modules', name, 'package.json'),
+        'utf8',
+      ).catch(() => undefined);
+      if (text !== undefined) {
+        try {
+          const parsed = JSON.parse(text) as { version?: unknown };
+          version = typeof parsed.version === 'string' ? parsed.version : null;
+        } catch {
+          version = null;
+        }
+        break;
+      }
+      const parent = path.dirname(directory);
+      if (parent === directory) break;
+      directory = parent;
+    }
+    versions.push([name, version]);
+  }
+  return versions;
+}
+
 export interface RuntimeModuleCompilerOptions {
   readonly manifest: RuntimeModulesManifestSource;
   /** The application's public mount path, such as `/main`; the shims are addressed under it. */
   readonly publicBasePath: string;
-  /** Where builds are kept between restarts. */
+  /**
+   * Where builds are kept between restarts. Used only when no other user can change it; otherwise builds go to a new
+   * private directory.
+   */
   readonly cacheDir: string;
   /** How many builds stay in memory. */
   readonly memoryEntries?: number;
@@ -261,6 +354,11 @@ interface StoredBuild {
 export class RuntimeModuleCompiler {
   private readonly builds = new Map<string, Promise<RuntimeModuleBuild>>();
   private readonly require = createRequire(import.meta.url);
+  private cacheRoot: Promise<string> | undefined;
+  private readonly versions = new Map<
+    string,
+    Promise<[string, string | null][]>
+  >();
 
   public constructor(private readonly options: RuntimeModuleCompilerOptions) {}
 
@@ -294,7 +392,7 @@ export class RuntimeModuleCompiler {
           hash,
           source.entries,
           source.publicPath,
-          source.bundle?.packages ?? [],
+          source.bundle ? await this.bundledVersions(source.bundle) : [],
           source.componentsDir ?? null,
           // `null` generates no stylesheet; only an absent option means the default.
           source.stylesheet === undefined ? 'styles.css' : source.stylesheet,
@@ -314,8 +412,15 @@ export class RuntimeModuleCompiler {
       (stored) => stored ?? this.compileNow(source, hash, manifest, key),
     );
     this.builds.set(key, build);
-    build.catch(() => {
-      if (this.builds.get(key) === build) this.builds.delete(key);
+    // A source that does not compile keeps failing until the source, manifest or options change, and those change the
+    // key: remembered, so a broken version is not compiled again for every page that shows it. Anything else, such as
+    // a full disk, is tried again.
+    build.catch((error: unknown) => {
+      if (
+        !(error instanceof RuntimeModuleCompileError) &&
+        this.builds.get(key) === build
+      )
+        this.builds.delete(key);
     });
     const limit = this.options.memoryEntries ?? 200;
     while (this.builds.size > limit) {
@@ -348,14 +453,31 @@ export class RuntimeModuleCompiler {
     return (await this.options.manifest.load())?.manifest;
   }
 
-  private directory(key: string): string {
-    return path.join(this.options.cacheDir, key.slice(0, 2), key);
+  private root(): Promise<string> {
+    return (this.cacheRoot ??= privateDirectory(this.options.cacheDir));
+  }
+
+  /** Read once per bundle directory: a plugin's dependencies change only with a restart. */
+  private bundledVersions(
+    bundle: RuntimeModuleBundle,
+  ): Promise<[string, string | null][]> {
+    const id = JSON.stringify([bundle.resolveDir, bundle.packages]);
+    let versions = this.versions.get(id);
+    if (!versions) {
+      versions = bundledVersions(bundle);
+      this.versions.set(id, versions);
+    }
+    return versions;
+  }
+
+  private async directory(key: string): Promise<string> {
+    return path.join(await this.root(), key.slice(0, 2), key);
   }
 
   private async readStored(
     key: string,
   ): Promise<RuntimeModuleBuild | undefined> {
-    const directory = this.directory(key);
+    const directory = await this.directory(key);
     let stored: StoredBuild;
     try {
       stored = JSON.parse(
@@ -386,7 +508,7 @@ export class RuntimeModuleCompiler {
   }
 
   private async store(key: string, build: RuntimeModuleBuild): Promise<void> {
-    const directory = this.directory(key);
+    const directory = await this.directory(key);
     const staging = `${directory}.${process.pid}.${Date.now()}.tmp`;
     try {
       for (const [file, content] of build.files) {
@@ -669,7 +791,7 @@ export class RuntimeModuleCompiler {
         /^(\s*@import\s+)(['"])tailwindcss\2/gm,
         (_match, prefix: string) => `${prefix}${JSON.stringify(tailwind)}`,
       );
-      const file = path.join(this.options.cacheDir, 'theme', `${digest}.css`);
+      const file = path.join(await this.root(), 'theme', `${digest}.css`);
       await mkdir(path.dirname(file), { recursive: true });
       await writeFile(file, resolved);
       return file;

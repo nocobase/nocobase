@@ -1,6 +1,14 @@
 // Runtime-compiled front-end modules: shared imports become shims, bundled packages are compiled in, other imports
 // are refused with their file and line, styles are generated against the theme, and a build is compiled once.
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -70,6 +78,7 @@ beforeAll(async () => {
     path.join(icons, 'package.json'),
     JSON.stringify({
       name: 'fixture-icons',
+      version: '1.0.0',
       type: 'module',
       exports: './index.js',
       sideEffects: false,
@@ -245,6 +254,53 @@ describe('RuntimeModuleCompiler', () => {
       incompatibleImports(build.imports, { ...manifest, modules }),
     ).toEqual([{ id: '#components/ui/button', missing: ['*'] }]);
   });
+
+  it('remembers a source that does not compile, so a broken version is not compiled again for every page', async () => {
+    const shared = compiler(path.join(root, 'cache-broken'));
+    const broken = source({ 'steps/fin.tsx': 'export default (' });
+    const first = await shared
+      .compile(broken)
+      .catch((caught: unknown) => caught);
+    expect(first).toBeInstanceOf(RuntimeModuleCompileError);
+    expect(
+      await shared.compile(broken).catch((caught: unknown) => caught),
+    ).toBe(first);
+  });
+
+  it('compiles again when a bundled package is upgraded, at another address', async () => {
+    const cacheDir = path.join(root, 'cache-upgrade');
+    const before = await compiler(cacheDir).compile(source(files));
+    const manifestFile = path.join(
+      pluginDir,
+      'node_modules/fixture-icons/package.json',
+    );
+    const original = await readFile(manifestFile, 'utf8');
+    await writeFile(
+      manifestFile,
+      original.replace('"version":"1.0.0"', '"version":"1.0.1"'),
+    );
+    try {
+      const after = await compiler(cacheDir).compile(source(files));
+      expect(after.hash).toBe(before.hash);
+      expect(after.id).not.toBe(before.id);
+    } finally {
+      await writeFile(manifestFile, original);
+    }
+  });
+
+  it.skipIf(process.getuid === undefined)(
+    'keeps no builds in a cache directory others can change',
+    async () => {
+      const shared = path.join(root, 'shared-tmp');
+      await mkdir(shared);
+      // Writable by everyone and without the sticky bit: anyone could swap the cache for code of their own.
+      await chmod(shared, 0o777);
+      const cacheDir = path.join(shared, 'cache');
+      const build = await compiler(cacheDir).compile(source(files));
+      expect(build.files.get('steps/fin.js')).toBeDefined();
+      expect(existsSync(cacheDir)).toBe(false);
+    },
+  );
 
   it('refuses an import the application neither shares nor bundles, naming the file and line', async () => {
     const error = await compiler()
