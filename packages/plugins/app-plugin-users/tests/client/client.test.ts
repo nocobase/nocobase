@@ -58,9 +58,7 @@ describe('@nocobase/app-plugin-users Client routes', () => {
   it('serves the invitation page to visitors without a session', async () => {
     const registration = users();
     // The only service it registers is the user scope condition type registry.
-    expect(registration.serviceProviders).toEqual([
-      UsersClientServiceProvider,
-    ]);
+    expect(registration.serviceProviders).toEqual([UsersClientServiceProvider]);
     const invite = byId(resolve(registration), INVITE_ROUTE_ID);
     expect(invite).toMatchObject({
       path: '/invite/:token',
