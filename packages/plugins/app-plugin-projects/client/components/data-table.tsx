@@ -1,6 +1,5 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  type Column,
   type ColumnDef,
   type ColumnFiltersState,
   type Row,
@@ -24,7 +23,6 @@ import {
 } from 'react';
 
 import { DataTablePagination } from './data-table-pagination.js';
-import { DataTableSortMenu } from './data-table-sort-menu.js';
 import { DataTableVirtual } from './data-table-virtual.js';
 import {
   Table,
@@ -80,8 +78,7 @@ export interface DataTableProps<TData, TValue = unknown> {
   /**
    * Renders one row as a compact card. When given, screens narrower than the `md` breakpoint (768px) show the rows as
    * a list of these cards instead of a table that scrolls sideways, keeping the same filtering, sorting and pagination.
-   * Cards have no column headers: pass `getColumnLabel` for the phone "Sort" menu. A card opens its record through its
-   * own link or button; `onRowClick` applies to table rows only.
+   * A card opens its record through its own link or button; `onRowClick` applies to table rows only.
    *
    * The second argument holds the row's actions: the cell of the `actionsColumnId` column, the same menu the desktop
    * row shows. Place `card.actions` where the card's layout wants it; a card that does not read it gets it in its
@@ -96,12 +93,6 @@ export interface DataTableProps<TData, TValue = unknown> {
    * `renderCard`). `null` leaves the cards without it.
    */
   readonly actionsColumnId?: string | null;
-  /**
-   * The translated label of a sortable column, as its header shows it. With it and `renderCard`, phones get an icon
-   * "Sort" menu at the end of the toolbar row (`DataTableSortMenu`), driving the same sorting state as the desktop
-   * headers; do not render another one in `toolbar`.
-   */
-  readonly getColumnLabel?: (column: Column<TData, unknown>) => ReactNode;
 }
 
 export interface DataTableCardParts {
@@ -163,7 +154,6 @@ export function DataTable<TData, TValue = unknown>({
   fillHeight = false,
   renderCard,
   actionsColumnId = 'actions',
-  getColumnLabel,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -193,8 +183,6 @@ export function DataTable<TData, TValue = unknown>({
 
   const rows = table.getRowModel().rows;
   const cards = useIsPhone(renderCard !== undefined) ? renderCard : undefined;
-  const phoneSort =
-    cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
   const virtualized =
     !cards &&
     !pagination &&
@@ -209,17 +197,8 @@ export function DataTable<TData, TValue = unknown>({
         className,
       )}
     >
-      {toolbar || phoneSort ? (
-        <div data-slot='data-table-toolbar' className='flex items-center gap-2'>
-          {toolbar?.(table)}
-          {phoneSort ? (
-            <DataTableSortMenu
-              table={table}
-              compact
-              getColumnLabel={phoneSort}
-            />
-          ) : null}
-        </div>
+      {toolbar ? (
+        <div className='flex items-center gap-2'>{toolbar(table)}</div>
       ) : null}
       {cards ? (
         rows.length > 0 ? (

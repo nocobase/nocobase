@@ -15,14 +15,6 @@ import { usePmFormatters } from '../../lib/format.js';
 import { progressFromCounts } from './progress.js';
 import { ProjectProgressBar, ProjectStatusBadge } from './project-badges.js';
 
-/** The translation key of each sortable column's header, shared with the phone "Sort" menu. */
-export const PROJECT_SORT_LABELS: Readonly<Record<string, string>> = {
-  name: 'projects.columns.name',
-  status: 'projects.columns.status',
-  priority: 'projects.columns.priority',
-  dueDate: 'dates.due',
-};
-
 /**
  * Columns of the project list; the name links to the detail page so rows are keyboard-reachable. Sorting is the
  * table's own: every visible project is loaded.
@@ -38,7 +30,7 @@ export function useProjectColumns(): ColumnDef<ProjectListItem, unknown>[] {
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t(PROJECT_SORT_LABELS.name)}
+            title={t('projects.columns.name')}
           />
         ),
         sortingFn: (a, b) => a.original.name.localeCompare(b.original.name),
@@ -63,7 +55,7 @@ export function useProjectColumns(): ColumnDef<ProjectListItem, unknown>[] {
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t(PROJECT_SORT_LABELS.status)}
+            title={t('projects.columns.status')}
           />
         ),
         sortingFn: (a, b) =>
@@ -76,7 +68,7 @@ export function useProjectColumns(): ColumnDef<ProjectListItem, unknown>[] {
         header: ({ column }) => (
           <DataTableColumnHeader
             column={column}
-            title={t(PROJECT_SORT_LABELS.priority)}
+            title={t('projects.columns.priority')}
           />
         ),
         sortingFn: (a, b) =>
@@ -125,10 +117,7 @@ export function useProjectColumns(): ColumnDef<ProjectListItem, unknown>[] {
       {
         accessorKey: 'dueDate',
         header: ({ column }) => (
-          <DataTableColumnHeader
-            column={column}
-            title={t(PROJECT_SORT_LABELS.dueDate)}
-          />
+          <DataTableColumnHeader column={column} title={t('dates.due')} />
         ),
         // Projects without a due date sort last either way round.
         sortingFn: (a, b) =>
