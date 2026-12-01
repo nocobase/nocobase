@@ -546,6 +546,9 @@ jobs:
       smoke_tree: ${{ steps.tested.outputs.smoke_tree }}
       smoke_unmerged_tags: ${{ steps.tested.outputs.smoke_unmerged_tags }}
       smoke_complete: ${{ steps.tested.outputs.smoke_complete }}
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first.
       - name: Check out workflow tooling
@@ -553,6 +556,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -594,12 +603,6 @@ jobs:
         env:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:
@@ -782,6 +785,9 @@ jobs:
       batch: ${{ steps.release_name.outputs.batch }}
       rows: ${{ steps.changed.outputs.rows }}
       specs: ${{ steps.changed.outputs.specs }}
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first.
       - name: Check out workflow tooling
@@ -789,6 +795,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -855,12 +867,6 @@ jobs:
         env:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:
@@ -1522,6 +1528,9 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first. The failure notification uses this copy, so it also works when the job failed before the submodule was checked out.
       - name: Check out workflow tooling
@@ -1529,6 +1538,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -1576,12 +1591,6 @@ jobs:
           git -C vendor/nocobase3 checkout --quiet --detach "$TAG_SHA"
           git submodule absorbgitdirs vendor/nocobase3
           test -z "$(git status --porcelain --untracked-files=no)" || { git status --short; echo '::error::The candidate checkout is not clean'; exit 1; }
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:

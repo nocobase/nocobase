@@ -1,5 +1,25 @@
 # @nocobase/app-plugin-projects
 
+## 0.1.0-beta.38
+
+### Patch Changes
+
+- deb6faa: Keep runner system prompts stable across resumed turns and deliver workspace changes and recovery history through the user turn.
+- Updated dependencies [10906e8]
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+
 ## 0.1.0-beta.37
 
 ### Patch Changes

@@ -288,7 +288,7 @@ describe('build pipeline hook stages', () => {
       expect(result.status).toBe(0);
       expect(commands).toEqual([
         'pnpm demo before',
-        'pnpm -r --workspace-concurrency=2 --filter fixture-dependency --if-present build',
+        'pnpm -r --fail-if-no-match --workspace-concurrency=2 --filter fixture-dependency --if-present build',
         'pnpm exec tsc',
         'pnpm exec tsc -p tsconfig.node.json',
         'pnpm exec vite build',
