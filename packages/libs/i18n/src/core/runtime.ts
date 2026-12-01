@@ -237,6 +237,8 @@ export class I18nRuntime {
       // Resources are added by `ensureLocaleLoaded` rather than by a backend plugin, so there is nothing to defer and
       // `t()` is usable the moment `init` resolves.
       initAsync: false,
+      // An explicitly empty translation suppresses the fallback text.
+      returnEmptyString: true,
       interpolation: { escapeValue: false },
       react: {
         // Without this react-i18next keeps only the first namespace of the list it is given, which would drop the

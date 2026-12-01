@@ -17,7 +17,7 @@ import path from 'node:path';
  * because `allowBuilds` — which lets the database driver compile its native addon — did not exist before then.
  * Version 11.11 also retains remote tarball integrity during production resolution, as required by SheetJS.
  */
-export const REQUIRED_PACKAGE_MANAGER = 'pnpm@11.11.0';
+export const REQUIRED_PACKAGE_MANAGER = 'pnpm@11.28.5';
 
 async function isEmptyDirectory(directory: string): Promise<boolean> {
   try {

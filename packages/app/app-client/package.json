@@ -67,7 +67,7 @@
     "@tanstack/react-query": "catalog:",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
-    "react-i18next": "^17.0.0",
+    "react-i18next": "^17.1.13",
     "react-router": "^7.0.0",
     "@noble/hashes": "2.3.0"
   },
