@@ -48,7 +48,11 @@ import { useRouteOverlay } from '../../components/use-route-overlay.js';
 import { useUnsavedChanges } from '@nocobase/app-client';
 import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { usePmApi } from '../../hooks/use-pm-api.js';
-import { useViewer } from '../../hooks/use-viewer.js';
+import {
+  useFetchViewer,
+  useViewer,
+  useViewerQuery,
+} from '../../hooks/use-viewer.js';
 import { useExecutorOptions } from '../../lib/kinds.js';
 import { canUseSetting, canUploadAttachments } from '../../lib/permissions.js';
 import {
@@ -112,7 +116,9 @@ function writeDraft(key: string, draft: NewIssueDraft | null): void {
  * mixed with it. Another person signing in meanwhile rebuilds them from their own draft and leaves the first one's.
  */
 export function NewIssueForm(props: NewIssueFormProps): ReactElement {
-  const viewer = useViewer();
+  const { t } = useTranslation();
+  const viewerQuery = useViewerQuery();
+  const viewer = viewerQuery.data;
   // The full address includes the application's base path, so two applications on one origin keep apart.
   const address = useHref(useLocation().pathname);
   // The profile reloads after a permission change; the last known person keeps the form until it arrives again.
@@ -123,8 +129,44 @@ export function NewIssueForm(props: NewIssueFormProps): ReactElement {
   useLayoutEffect(() => {
     userRef.current = userId;
   }, [userId]);
+  // Left (cancelled, discarded, navigated away) before the person was known, the form still ends that person's draft:
+  // the profile request goes on, and its answer names whose draft to drop. Another account's draft stays. A form that
+  // comes back at once (a development double mount) is not left.
+  const fetchViewer = useFetchViewer();
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (userRef.current) return;
+      void Promise.resolve()
+        .then(async () => {
+          if (mountedRef.current) return;
+          const person = await fetchViewer();
+          if (!mountedRef.current)
+            writeDraft(`${DRAFT_PREFIX}${person.userId}:${address}`, null);
+        })
+        // Unknown, the person keeps their draft.
+        .catch(() => undefined);
+    };
+  }, [address, fetchViewer]);
   if (!userId)
-    return (
+    return viewerQuery.isError && !viewerQuery.isFetching ? (
+      <Alert variant='destructive'>
+        <AlertCircleIcon />
+        <AlertDescription className='flex flex-wrap items-center gap-2'>
+          {t('common.requestFailed')}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => void viewerQuery.refetch()}
+          >
+            {t('common.retry')}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ) : (
       <div className='flex justify-center py-8'>
         <Spinner />
       </div>

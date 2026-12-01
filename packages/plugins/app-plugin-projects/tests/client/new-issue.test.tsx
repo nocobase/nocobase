@@ -378,6 +378,55 @@ describe('the new issue dialog', () => {
     );
   });
 
+  it('drops the draft of whoever is signed in when cancelled before the fields show', async () => {
+    const other = 'pm.newIssueDraft:u2:/issues/new';
+    sessionStorage.setItem(DRAFT, JSON.stringify({ title: 'Abandoned' }));
+    sessionStorage.setItem(other, JSON.stringify({ title: 'Not mine' }));
+    let answer!: (value: unknown) => void;
+    api.routes['projects/me'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(answer).toBeTypeOf('function'));
+    fireEvent.click(within(dialog).getByText('actions.cancel'));
+    await waitFor(() => expect(location()).not.toContain('/issues/new'));
+    // Still unknown: nothing is dropped yet.
+    expect(sessionStorage.getItem(DRAFT)).not.toBeNull();
+    answer({ data: me('admin') });
+    await waitFor(() => expect(sessionStorage.getItem(DRAFT)).toBeNull());
+    expect(JSON.parse(sessionStorage.getItem(other) ?? 'null')).toEqual({
+      title: 'Not mine',
+    });
+  });
+
+  it('says the profile failed, keeps the draft and shows it after a retry', async () => {
+    sessionStorage.setItem(DRAFT, JSON.stringify({ title: 'Survives' }));
+    let failing = true;
+    api.routes['projects/me'] = () => {
+      if (failing) throw new Error('offline');
+      return { data: me('admin') };
+    };
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      await within(dialog).findByText('common.requestFailed'),
+    ).toBeTruthy();
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'issueForm.titleLabel' }),
+    ).toBeNull();
+    expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toEqual({
+      title: 'Survives',
+    });
+    failing = false;
+    fireEvent.click(within(dialog).getByText('common.retry'));
+    const title = await within(dialog).findByRole<HTMLInputElement>('textbox', {
+      name: 'issueForm.titleLabel',
+    });
+    expect(title.value).toBe('Survives');
+  });
+
   it('rebuilds the fields from their own draft when another person signs in while open', async () => {
     const other = 'pm.newIssueDraft:u2:/issues/new';
     sessionStorage.setItem(other, JSON.stringify({ title: 'Second draft' }));
