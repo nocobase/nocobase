@@ -79,7 +79,7 @@ catalog:
   class-variance-authority: ^0.7.1
   cmdk: ^1.1.1
   cn: ^0.4.0
-  cross-spawn: ^7.0.6
+  cross-spawn: ^7.1.1
   date-fns: ^4.1.0
   esbuild: ^0.28.2
   eslint: ^10.0.0
@@ -113,14 +113,14 @@ catalog:
   react-dom: ^19.2.8
   react-i18next: ^17.1.13
   react-markdown: ^10.1.0
-  react-router: ^7.0.2
+  react-router: ^7.18.5
   react-virtuoso: ^4.18.15
   remark-gfm: ^4.0.1
   rotating-file-stream: 4.0.0
   shadcn: ^4.13.1
   tailwindcss: ^4.1.4
   tar: ^7.5.22
-  tedious: ^20.0.0
+  tedious: ^20.4.1
   tsx: ^4.21.0
   tw-animate-css: ^1.2.5
   typescript: ^7.0.2
@@ -142,20 +142,26 @@ catalog:
 # part of the stack onto it: the `openai` client and LangChain then load different copies, types stop agreeing, and
 # LangGraph's interrupt handling changes behavior. Pinning keeps one copy throughout the stack.
 overrides:
-  # GHSA-p4f5-76q4-ffq7; remove when Astro requires Vite >= 8.3.7.
-  'astro>vite': 8.3.7
   # GHSA-35jh-r3h4-6jhm, GHSA-4xc9-xhrj-v574, GHSA-jf85-cpcp-j695; remove when Mammoth requires argparse >= 1.0.10, which removes its vulnerable Lodash 3 dependency.
   'argparse@>=1.0.0 <1.0.10': ^1.0.10
   # GHSA-93q8-gq69-wqmw; remove when all CLI / Docker dependencies require ansi-regex >= 5.0.1.
   'ansi-regex@>=5.0.0 <5.0.1': ^5.0.1
+  # GHSA-ghv9-86vm-4v8m and GHSA-w3gc-668g-rf8f. Remove when the AI SDK, MCP SDK, ESLint and Execa raise their v7 floors.
+  'cross-spawn@>=7.0.0 <7.1.1': ^7.1.1
+  # GHSA-mc5p-3gj7-h877. Mermaid and Recharts still allow affected versions.
+  'es-toolkit@>=1.26.0 <1.53.1': 1.53.1
+  # GHSA-x2gq-3jjh-794h. Oclif still uses wsl-utils 0.4, whose PowerShell imports remain compatible with 0.2.
+  'wsl-utils@0.4.0>powershell-utils': 0.2.1
+  # open still allows wsl-utils 1.0.0. The 1.0.1 release accepts the patched PowerShell dependency.
+  'wsl-utils@>=1.0.0 <1.0.1': 1.0.1
   # GHSA-xcx6-jx8p-x3h5; remove when tedious / unstorage requires @azure/identity >= 4.14.1, which supports patched MSAL 7 without forcing its old MSAL 5 contract.
   '@azure/identity@>=4.0.0 <4.14.1': ^4.14.1
   # GHSA-hq66-cqwq-w95j; remove when officeparser requires pdfjs-dist >= 6.2.108. Its PDF and worker APIs are covered by extraction tests.
   'pdfjs-dist@>=5.0.0 <6.2.108': ^6.2.108
-  # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm; remove when the AI SDK requires undici >= 7.30.1.
-  'undici@>=7.0.0 <7.30.1': ^7.30.1
-  # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-vp8m-p9jh-q5pm, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm; remove when jsdom and unifont require undici >= 8.12.2.
-  'undici@>=8.0.0 <8.12.2': 8.12.2
+  # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-mqg3-3v4r-cm32; remove when the AI SDK and remaining v7 consumers require undici >= 7.30.2.
+  'undici@>=7.0.0 <7.30.2': ^7.30.2
+  # GHSA-rfgv-xxqx-mfg5, GHSA-w293-vg96-wgc3, GHSA-vp8m-p9jh-q5pm, GHSA-xjj6-f33q-929c, GHSA-4w7w-5xrc-9h26, GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-mqg3-3v4r-cm32; remove when jsdom requires undici >= 8.12.4.
+  'undici@>=8.0.0 <8.12.4': 8.12.4
   # GHSA-6qxp-vccf-f47h, GHSA-22jm-h49p-29qw, GHSA-46jr-4wx8-v453, GHSA-f897-62hf-6gxq; remove when the Claude agent SDK requires @modelcontextprotocol/sdk >= 1.32.0.
   '@modelcontextprotocol/sdk@>=1.0.0 <1.32.0': ^1.32.0
   # GHSA-27r3-jxmh-p828; remove when the MCP SDK requires body-parser >= 2.4.0.
@@ -168,8 +174,8 @@ overrides:
   'brace-expansion@>=5.0.0 <5.0.12': ^5.0.12
   # GHSA-c8x8-7fp4-3x9w; remove when Tiptap / ProseMirror requires prosemirror-view >= 1.42.3.
   'prosemirror-view@>=1.0.0 <1.42.3': ^1.42.3
-  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj; remove when @dotenvx/dotenvx requires systeminformation >= 5.33.16.
-  'systeminformation@>=5.0.0 <5.33.16': ^5.33.16
+  # GHSA-4vjg-vx72-qq4g, GHSA-7648-jmwf-vw7j, GHSA-3f7j-7jwc-fxfj, GHSA-4rq7-f537-x35q; remove when @dotenvx/dotenvx v1 requires systeminformation >= 5.33.23.
+  'systeminformation@>=5.0.0 <5.33.23': 5.33.23
   # Keep transitive Zod 4 consumers patched without moving the AI stack off Zod 3.
   'zod@^4.0.0': 'catalog:'
   # Ollama declares a provider-utils range; constrain workspace builds to the same release set.
