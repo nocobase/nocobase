@@ -18,6 +18,11 @@ function: Choosing people example
     "key": "user-scope-examples.combined",
     "title": "A user combines specific users, a role and several departments and previews them",
     "expected": "Adding specific users, a role and Department members with Multiple departments on for Support and the East sales team previews each person once, in the order of the conditions, with every department's leader before its members."
+  },
+  {
+    "key": "user-scope-examples.missing-person",
+    "title": "A user cannot preview as a sample person whose account is missing",
+    "expected": "When Jack Lee's sample account does not exist, Preview as still names Jack Lee but Preview users is disabled with the message that Jack Lee has no account in this application, and no preview is shown for the signed-in user instead; choosing Me enables Preview again."
   }
 ]
 ```

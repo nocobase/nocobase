@@ -1,3 +1,4 @@
+import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import OnboardingRegistration from './onboarding-registration.js';
 import ProcurementRegistration from './procurement-registration.js';
@@ -24,6 +25,7 @@ export {
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   ConversationSharingProvider,
+  CliActionGateProvider,
   ProcurementRegistration,
   OnboardingRegistration,
   AppExampleProvider,

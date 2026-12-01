@@ -30,7 +30,7 @@ export interface RoleParams {
 }
 
 /** Whether a role condition names several roles: `multiple: true`, or several roles saved before the flag existed. */
-export function isMultipleRoles(params: RoleParams): boolean {
+function isMultipleRoles(params: RoleParams): boolean {
   return (
     params.multiple === true ||
     (params.multiple === undefined && params.roles.length > 1)
