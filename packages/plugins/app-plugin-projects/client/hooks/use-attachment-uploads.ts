@@ -39,10 +39,6 @@ export interface AttachmentUploads {
   readonly remove: (key: string) => void;
   /** Forgets the files once they were sent, without deleting them. */
   readonly clear: () => void;
-  /** Takes back files uploaded earlier and not sent yet, such as a form's draft kept across a reload. */
-  readonly restore: (
-    files: readonly { name: string; size: number; attachment: Attachment }[],
-  ) => void;
   /** Pasted files (a screenshot, say) are added instead of pasted as text. */
   readonly onPaste: (event: ClipboardEvent) => void;
   readonly onDragOver: (event: DragEvent) => void;
@@ -67,12 +63,21 @@ function named(file: File, index: number): File {
  * `ATTACHMENTS_PER_REQUEST_MAX`, each within the size limit. Taking one back deletes the upload; leaving the page
  * leaves it to the server's purge.
  */
-export function useAttachmentUploads(): AttachmentUploads {
+export function useAttachmentUploads(
+  /** Files uploaded earlier and not sent yet, such as those of a form's draft kept across a reload. */
+  initial: readonly {
+    name: string;
+    size: number;
+    attachment: Attachment;
+  }[] = [],
+): AttachmentUploads {
   const { t } = useTranslation(ACCESS_NAMESPACE);
   const limit = useFileUploadLimit();
   const api = usePmApi();
   const notify = useNotify();
-  const [uploads, setUploads] = useState<readonly PendingUpload[]>([]);
+  const [uploads, setUploads] = useState<readonly PendingUpload[]>(() =>
+    initial.map((file, index) => ({ ...file, key: `restored-${index}` })),
+  );
   const counterRef = useRef(0);
   const activeRef = useRef(new Set<string>());
   const controllersRef = useRef(new Map<string, AbortController>());
@@ -170,15 +175,6 @@ export function useAttachmentUploads(): AttachmentUploads {
     clear: () => {
       activeRef.current.clear();
       setUploads([]);
-    },
-    restore: (files) => {
-      setUploads((current) => [
-        ...current,
-        ...files.map((file) => {
-          counterRef.current += 1;
-          return { ...file, key: `upload-${counterRef.current}` };
-        }),
-      ]);
     },
     onPaste: (event) => {
       const files = [...event.clipboardData.files];

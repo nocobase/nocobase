@@ -283,7 +283,7 @@ describe('Projects pages in the application route host', () => {
       try {
         await screen.findByRole('button', { name: create, exact: true }, LOAD);
         await user.type(
-          screen.getByLabelText(title, { exact: true }),
+          await screen.findByLabelText(title, { exact: true }, LOAD),
           'Hosted issue',
         );
         await user.click(

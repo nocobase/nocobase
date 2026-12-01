@@ -6,8 +6,10 @@ import { AlertCircleIcon } from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
+  type RefObject,
   useState,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
 } from 'react';
@@ -105,38 +107,72 @@ function writeDraft(key: string, draft: NewIssueDraft | null): void {
  * Created, the issue opens. Anything entered counts as unsaved for the enclosing `UnsavedChangesBoundary`, and is kept
  * in this tab's session storage, per signed-in user and application address, so a reload restores it to the same
  * person; leaving the form (cancelled, discarded or created) drops it.
+ *
+ * The fields appear once the signed-in person is known, filled from that person's draft, so nothing typed before can be
+ * mixed with it. Another person signing in meanwhile rebuilds them from their own draft and leaves the first one's.
  */
-export function NewIssueForm({
-  onSubmittingChange,
-  onUploadingChange,
-  onStartChange,
-  onCreated,
-}: {
+export function NewIssueForm(props: NewIssueFormProps): ReactElement {
+  const viewer = useViewer();
+  // The full address includes the application's base path, so two applications on one origin keep apart.
+  const address = useHref(useLocation().pathname);
+  // The profile reloads after a permission change; the last known person keeps the form until it arrives again.
+  const [userId, setUserId] = useState<string>();
+  if (viewer && viewer.userId !== userId) setUserId(viewer.userId);
+  // Read by the fields when they go away, after this has seen the next person: only leaving the form ends a draft.
+  const userRef = useRef(userId);
+  useLayoutEffect(() => {
+    userRef.current = userId;
+  }, [userId]);
+  if (!userId)
+    return (
+      <div className='flex justify-center py-8'>
+        <Spinner />
+      </div>
+    );
+  return (
+    <IssueFields
+      key={userId}
+      {...props}
+      draftKey={`${DRAFT_PREFIX}${userId}:${address}`}
+      currentUser={userRef}
+      userId={userId}
+    />
+  );
+}
+
+interface NewIssueFormProps {
   readonly onSubmittingChange: (submitting: boolean) => void;
   readonly onUploadingChange?: (uploading: boolean) => void;
   /** Whether the issue starts right away, for the footer's button. */
   readonly onStartChange?: (startNow: boolean) => void;
   /** Where to go once created; by default the issue's page. */
   readonly onCreated?: (issue: { readonly id: string }) => void;
+}
+
+function IssueFields({
+  onSubmittingChange,
+  onUploadingChange,
+  onStartChange,
+  onCreated,
+  draftKey,
+  currentUser,
+  userId,
+}: NewIssueFormProps & {
+  readonly draftKey: string;
+  readonly currentUser: RefObject<string | undefined>;
+  readonly userId: string;
 }): ReactElement {
   const { t } = useTranslation();
   const api = usePmApi();
   const notify = useNotify();
   const navigate = useNavigate();
-  // The full address includes the application's base path, so two applications on one origin keep apart.
-  const address = useHref(useLocation().pathname);
+  // Read once (the fields are rebuilt for another person): what was entered lives in state from then on.
+  const draft = useMemo(() => readDraft(draftKey), [draftKey]);
   const titleRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const viewer = useViewer();
-  // Keyed by the person as well: another account signed in meanwhile in this browser never sees this draft. The
-  // profile reloads after a permission change; the last known person keeps the key until it arrives again.
-  const [draftUser, setDraftUser] = useState<string>();
-  if (viewer && viewer.userId !== draftUser) setDraftUser(viewer.userId);
-  const draftKey = draftUser
-    ? `${DRAFT_PREFIX}${draftUser}:${address}`
-    : undefined;
   const candidates = useMentionCandidates();
-  const uploads = useAttachmentUploads();
+  const uploads = useAttachmentUploads(draft.uploads);
   const editorRef = useRef<PmRichTextHandle>(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
@@ -158,16 +194,20 @@ export function NewIssueForm({
     queryFn: () => api.labels(),
   });
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<Priority>('none');
+  const [title, setTitle] = useState(draft.title ?? '');
+  const [description, setDescription] = useState(draft.description ?? '');
+  const [priority, setPriority] = useState<Priority>(draft.priority ?? 'none');
   const presetProjectId = usePresetProjectId();
-  const [projectId, setProjectId] = useState<string | null>(presetProjectId);
-  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(
+    draft.projectId === undefined ? presetProjectId : draft.projectId,
+  );
+  const [ownerUserId, setOwnerUserId] = useState<string | null>(
+    draft.ownerUserId ?? null,
+  );
   // Untouched, the executor shown is the default one and the server applies it.
   const [chosenExecutor, setChosenExecutor] = useState<
     Executor | null | undefined
-  >(undefined);
+  >(draft.executor);
   const defaultExecutor = otherExecutors.find((option) => option.isDefault);
   const executor =
     chosenExecutor === undefined
@@ -175,10 +215,12 @@ export function NewIssueForm({
         ? { type: defaultExecutor.type, id: defaultExecutor.id }
         : null
       : chosenExecutor;
-  const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [startDate, setStartDate] = useState<string | null>(null);
-  const [dueDate, setDueDate] = useState<string | null>(null);
-  const [startNow, setStartNow] = useState(true);
+  const [labelIds, setLabelIds] = useState<string[]>(draft.labelIds ?? []);
+  const [startDate, setStartDate] = useState<string | null>(
+    draft.startDate ?? null,
+  );
+  const [dueDate, setDueDate] = useState<string | null>(draft.dueDate ?? null);
+  const [startNow, setStartNow] = useState(draft.startNow ?? true);
   const [titleError, setTitleError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const owner = ownerUserId ?? viewer?.userId ?? null;
@@ -209,29 +251,9 @@ export function NewIssueForm({
     [pendingUploads],
   );
   const markSaved = useUnsavedChanges(entered || uploads.uploads.length > 0);
-  // The person is known only once their profile loads; the draft is restored then, unless they already started typing.
-  const [restoredKey, setRestoredKey] = useState<string>();
   const createdRef = useRef(false);
-  if (draftKey && restoredKey !== draftKey) {
-    setRestoredKey(draftKey);
-    const draft = readDraft(draftKey);
-    if (!entered && uploads.uploads.length === 0) {
-      if (draft.title !== undefined) setTitle(draft.title);
-      if (draft.description !== undefined) setDescription(draft.description);
-      if (draft.priority !== undefined) setPriority(draft.priority);
-      if (draft.projectId !== undefined) setProjectId(draft.projectId);
-      if (draft.ownerUserId !== undefined) setOwnerUserId(draft.ownerUserId);
-      if (draft.executor !== undefined) setChosenExecutor(draft.executor);
-      if (draft.labelIds !== undefined) setLabelIds(draft.labelIds);
-      if (draft.startDate !== undefined) setStartDate(draft.startDate);
-      if (draft.dueDate !== undefined) setDueDate(draft.dueDate);
-      if (draft.startNow !== undefined) setStartNow(draft.startNow);
-      if (draft.uploads?.length) uploads.restore(draft.uploads);
-    }
-  }
   useEffect(() => {
-    // Until the draft of this key was read, writing would replace it with the empty form.
-    if (!draftKey || restoredKey !== draftKey || createdRef.current) return;
+    if (createdRef.current) return;
     writeDraft(
       draftKey,
       entered || savedUploads.length
@@ -254,7 +276,6 @@ export function NewIssueForm({
     );
   }, [
     draftKey,
-    restoredKey,
     savedUploads,
     entered,
     title,
@@ -268,12 +289,13 @@ export function NewIssueForm({
     dueDate,
     startNow,
   ]);
-  // A reload never unmounts the form; anything that does (cancel, discard, creation, navigation) ends the draft.
+  // A reload never unmounts the form; anything that does (cancel, discard, creation, navigation) ends the draft,
+  // except another person signing in, whose own fields replace these.
   useEffect(
     () => () => {
-      if (draftKey) writeDraft(draftKey, null);
+      if (currentUser.current === userId) writeDraft(draftKey, null);
     },
-    [draftKey],
+    [draftKey, currentUser, userId],
   );
   useEffect(() => {
     onStartChange?.(startNow);
@@ -328,7 +350,7 @@ export function NewIssueForm({
       markSaved();
       // Created, nothing is kept any more, even while the form is still on screen.
       createdRef.current = true;
-      if (draftKey) writeDraft(draftKey, null);
+      writeDraft(draftKey, null);
       if (onCreated) onCreated(issue);
       else void navigate(`/issues/${encodeURIComponent(issue.id)}`);
     } catch (error) {

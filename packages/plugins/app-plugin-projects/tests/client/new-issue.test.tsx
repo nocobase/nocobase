@@ -1,4 +1,5 @@
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -77,10 +78,17 @@ const renderNewIssue = (search = '?tab=manual') =>
 
 const location = () => screen.getByTestId('location').textContent;
 
+/** The dialog, once its fields show: they wait for the signed-in person and their draft. */
+async function openDialog(): Promise<HTMLElement> {
+  const dialog = await screen.findByRole('dialog');
+  await within(dialog).findByRole('textbox', { name: 'issueForm.titleLabel' });
+  return dialog;
+}
+
 describe('the new issue dialog', () => {
   it('opens the manual form from an old AI draft link', async () => {
     renderNewIssue('?tab=ai&draft=previous');
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     expect(within(dialog).queryByRole('tablist')).toBeNull();
     fireEvent.change(
       within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
@@ -93,7 +101,7 @@ describe('the new issue dialog', () => {
   });
   it('closes at once when nothing was entered', async () => {
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     fireEvent.click(within(dialog).getByText('actions.cancel'));
     await waitFor(() => expect(location()).not.toContain('/issues/new'));
     expect(screen.queryByText('unsavedChanges.title')).toBeNull();
@@ -101,7 +109,7 @@ describe('the new issue dialog', () => {
 
   it('asks before discarding what was typed', async () => {
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     fireEvent.change(
       within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
       {
@@ -125,7 +133,7 @@ describe('the new issue dialog', () => {
   it('offers agents as executors when the agent kind is registered', async () => {
     api.routes['projects/me'] = () => ({ data: withAgents() });
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     await waitFor(() =>
       expect(api.calls.some((call) => call.path === 'projects/executors')).toBe(
         true,
@@ -154,7 +162,7 @@ describe('the new issue dialog', () => {
         ),
       },
     ]);
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     await userEvent.click(within(dialog).getByLabelText('properties.executor'));
     expect(await screen.findByText('Coder quota detail menu')).toBeVisible();
     expect(screen.queryByText('Unregistered agent')).toBeNull();
@@ -174,7 +182,7 @@ describe('the new issue dialog', () => {
       return { data: { id: 'i1', identifier: 'PM-1' } };
     };
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     // The default executor is shown as chosen.
     await waitFor(() =>
       expect(
@@ -205,7 +213,7 @@ describe('the new issue dialog', () => {
       return { data: { id: 'i1', identifier: 'PM-1' } };
     };
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     fireEvent.change(
       within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
       {
@@ -234,7 +242,7 @@ describe('the new issue dialog', () => {
 
   it('marks the title as required and returns focus to it after an empty submit', async () => {
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     const title = within(dialog).getByRole('textbox', {
       name: 'issueForm.titleLabel',
     });
@@ -253,7 +261,7 @@ describe('the new issue dialog', () => {
 
   it('keeps what was entered for a reload and drops it on cancel', async () => {
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     fireEvent.change(
       within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
       { target: { value: 'Kept' } },
@@ -297,7 +305,7 @@ describe('the new issue dialog', () => {
       return { data: { id: 'i1', identifier: 'PM-1' } };
     };
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     await waitFor(() =>
       expect(
         within(dialog).getByRole<HTMLInputElement>('textbox', {
@@ -318,7 +326,7 @@ describe('the new issue dialog', () => {
     const other = 'pm.newIssueDraft:u2:/issues/new';
     sessionStorage.setItem(other, JSON.stringify({ title: 'Not yours' }));
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     await waitFor(() =>
       expect(api.calls.some((call) => call.path === 'projects/me')).toBe(true),
     );
@@ -341,6 +349,67 @@ describe('the new issue dialog', () => {
     });
   });
 
+  it('waits for the signed-in person before showing the fields of a reloaded draft', async () => {
+    sessionStorage.setItem(
+      DRAFT,
+      JSON.stringify({ title: 'Reloaded', description: 'Kept text' }),
+    );
+    let answer!: (value: unknown) => void;
+    api.routes['projects/me'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() => expect(answer).toBeTypeOf('function'));
+    expect(
+      within(dialog).queryByRole('textbox', { name: 'issueForm.titleLabel' }),
+    ).toBeNull();
+    answer({ data: me('admin') });
+    const title = await within(dialog).findByRole<HTMLInputElement>('textbox', {
+      name: 'issueForm.titleLabel',
+    });
+    expect(title.value).toBe('Reloaded');
+    fireEvent.change(title, { target: { value: 'Reloaded, edited' } });
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toMatchObject(
+        { title: 'Reloaded, edited', description: 'Kept text' },
+      ),
+    );
+  });
+
+  it('rebuilds the fields from their own draft when another person signs in while open', async () => {
+    const other = 'pm.newIssueDraft:u2:/issues/new';
+    sessionStorage.setItem(other, JSON.stringify({ title: 'Second draft' }));
+    const view = renderNewIssue();
+    const dialog = await openDialog();
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      { target: { value: 'First draft' } },
+    );
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toMatchObject(
+        { title: 'First draft' },
+      ),
+    );
+    api.routes['projects/me'] = () => ({ data: me('admin', 'u2') });
+    await act(() => view.queryClient.invalidateQueries());
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole<HTMLInputElement>('textbox', {
+          name: 'issueForm.titleLabel',
+        }).value,
+      ).toBe('Second draft'),
+    );
+    // Neither person's draft takes the other's text, and the first one's stays for them.
+    expect(JSON.parse(sessionStorage.getItem(other) ?? 'null')).toMatchObject({
+      title: 'Second draft',
+    });
+    expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toMatchObject({
+      title: 'First draft',
+    });
+  });
+
   it('restores a reloaded draft and drops it once created', async () => {
     sessionStorage.setItem(
       DRAFT,
@@ -352,7 +421,7 @@ describe('the new issue dialog', () => {
       return { data: { id: 'i1', identifier: 'PM-1' } };
     };
     renderNewIssue();
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog();
     await waitFor(() =>
       expect(
         within(dialog).getByRole<HTMLInputElement>('textbox', {
