@@ -37,6 +37,8 @@ it('names a chip remove button in the plugin copy in all languages, wherever the
         options={[{ value: 'member', label: 'Member' }]}
         value={['member']}
         onChange={() => undefined}
+        // Its other copy comes from the namespace of the page placing it; this tree has none.
+        emptyText='None'
       />
     </TestI18nProvider>,
   );
