@@ -121,6 +121,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     save: 'Сохранить',
     saving: 'Сохранение',
     unknown: 'Неизвестно',
+    removeOption: 'Убрать {{name}}',
   },
   attachments: {
     attach: 'Прикрепить файлы',
@@ -135,7 +136,6 @@ const ruRU: LocaleResource<typeof enUS> = {
     preview: 'Просмотр {{name}}',
     previous: 'Предыдущий файл',
     remove: 'Удалить {{name}}',
-    removeOption: 'Убрать {{name}}',
     removeConfirm: 'Удалить',
     removeDescription: '«{{name}}» будет удалён для всех.',
     removeTitle: 'Удалить этот файл?',

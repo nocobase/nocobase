@@ -117,6 +117,7 @@ const pages = {
     save: '保存',
     saving: '正在保存',
     unknown: '未知',
+    removeOption: '移除 {{name}}',
   },
   attachments: {
     attach: '添加附件',
@@ -130,7 +131,6 @@ const pages = {
     preview: '预览 {{name}}',
     previous: '上一个文件',
     remove: '移除 {{name}}',
-    removeOption: '移除 {{name}}',
     removeConfirm: '移除',
     removeDescription: '“{{name}}”将被删除，所有人都看不到它。',
     removeTitle: '移除这个附件？',

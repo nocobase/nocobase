@@ -118,6 +118,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     save: '儲存',
     saving: '節省',
     unknown: '未知',
+    removeOption: '移除 {{name}}',
   },
   attachments: {
     attach: '附加檔案',
@@ -131,7 +132,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     preview: '預覽 {{name}}',
     previous: '上一個檔案',
     remove: '刪除 {{name}}',
-    removeOption: '移除 {{name}}',
     removeConfirm: '刪除',
     removeDescription: '「{{name}}」已為大家刪除。',
     removeTitle: '刪除此檔案？',

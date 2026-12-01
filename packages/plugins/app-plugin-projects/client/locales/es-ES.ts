@@ -124,6 +124,7 @@ const esES: LocaleResource<typeof enUS> = {
     save: 'Guardar',
     saving: 'Ahorro',
     unknown: 'Desconocido',
+    removeOption: 'Quitar {{name}}',
   },
   attachments: {
     attach: 'Adjuntar archivos',
@@ -138,7 +139,6 @@ const esES: LocaleResource<typeof enUS> = {
     preview: 'Vista previa {{name}}',
     previous: 'Archivo anterior',
     remove: 'Eliminar {{name}}',
-    removeOption: 'Quitar {{name}}',
     removeConfirm: 'Quitar',
     removeDescription: 'Se elimina “{{name}}” para todos.',
     removeTitle: '¿Eliminar este archivo?',

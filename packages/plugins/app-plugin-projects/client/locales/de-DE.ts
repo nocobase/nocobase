@@ -127,6 +127,7 @@ const deDE: LocaleResource<typeof enUS> = {
     save: 'Speichern',
     saving: 'Speichern',
     unknown: 'Unbekannt',
+    removeOption: '{{name}} entfernen',
   },
   attachments: {
     attach: 'Dateien anhängen',
@@ -142,7 +143,6 @@ const deDE: LocaleResource<typeof enUS> = {
     preview: 'Vorschau {{name}}',
     previous: 'Vorherige Datei',
     remove: '{{name}} entfernen',
-    removeOption: '{{name}} entfernen',
     removeConfirm: 'Entfernen',
     removeDescription: '„{{name}}“ wird für alle gelöscht.',
     removeTitle: 'Diese Datei entfernen?',

@@ -123,6 +123,7 @@ const frFR: LocaleResource<typeof enUS> = {
     save: 'Enregistrer',
     saving: 'Sauvegarde',
     unknown: 'Inconnu',
+    removeOption: 'Retirer {{name}}',
   },
   attachments: {
     attach: 'Joindre des fichiers',
@@ -137,7 +138,6 @@ const frFR: LocaleResource<typeof enUS> = {
     preview: 'Aperçu {{name}}',
     previous: 'Fichier précédent',
     remove: 'Supprimer {{name}}',
-    removeOption: 'Retirer {{name}}',
     removeConfirm: 'Supprimer',
     removeDescription: '« {{name}} » est supprimé pour tout le monde.',
     removeTitle: 'Supprimer ce fichier ?',

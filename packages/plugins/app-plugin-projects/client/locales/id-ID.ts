@@ -122,6 +122,7 @@ const idID: LocaleResource<typeof enUS> = {
     save: 'Simpan',
     saving: 'Menyimpan',
     unknown: 'Tidak diketahui',
+    removeOption: 'Hapus pilihan {{name}}',
   },
   attachments: {
     attach: 'Lampirkan file',
@@ -137,7 +138,6 @@ const idID: LocaleResource<typeof enUS> = {
     preview: 'Pratinjau {{name}}',
     previous: 'Berkas sebelumnya',
     remove: 'Hapus {{name}}',
-    removeOption: 'Hapus pilihan {{name}}',
     removeConfirm: 'Hapus',
     removeDescription: '“{{name}}” dihapus untuk semua orang.',
     removeTitle: 'Hapus file ini?',

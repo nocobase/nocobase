@@ -120,6 +120,7 @@ const pages = {
     save: 'Save',
     saving: 'Saving',
     unknown: 'Unknown',
+    removeOption: 'Remove {{name}}',
   },
   attachments: {
     attach: 'Attach files',
@@ -134,7 +135,6 @@ const pages = {
     preview: 'Preview {{name}}',
     previous: 'Previous file',
     remove: 'Remove {{name}}',
-    removeOption: 'Remove {{name}}',
     removeConfirm: 'Remove',
     removeDescription: '“{{name}}” is deleted for everyone.',
     removeTitle: 'Remove this file?',
