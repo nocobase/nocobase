@@ -11,6 +11,11 @@ function: User administration
     "permission": true
   },
   {
+    "key": "users.phone-list",
+    "title": "An administrator finds and manages a user on a phone",
+    "expected": "At phone width the Users list shows one card per user with name, status, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
+  },
+  {
     "key": "users.create",
     "title": "An administrator creates a user",
     "expected": "A new account with the specified name appears in the Users list.",
