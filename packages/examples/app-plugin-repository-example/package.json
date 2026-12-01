@@ -91,7 +91,7 @@
     "cn": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
-    "react-router": "^7.0.2",
+    "react-router": "catalog:",
     "@nocobase/api-client": "workspace:^"
   },
   "devDependencies": {

@@ -30,7 +30,7 @@
     "@types/mdast": "4.0.4",
     "@types/node": "catalog:",
     "ali-oss": "^6.20.0",
-    "astro": "7.3.5",
+    "astro": "7.4.13",
     "eslint": "catalog:",
     "oxlint": "catalog:",
     "oxlint-tsgolint": "catalog:",
