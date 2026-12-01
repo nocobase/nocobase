@@ -1,0 +1,250 @@
+import type { UserAdministrationService } from '@nocobase/app-plugin-authentication';
+import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
+import { z } from 'zod';
+
+import type { UserRoleScopeRegistry } from '../tokens.js';
+
+/** One condition of a user scope: a registered type's `key` and that type's parameters. */
+export interface UserScopeCondition {
+  readonly type: string;
+  readonly params?: unknown;
+}
+
+export interface UserScopeResolveContext {
+  /** The caller's transaction, or the application's connection; read through it and never commit or roll it back. */
+  readonly connection: DatabaseConnection;
+}
+
+/**
+ * A way to name people, such as "these users", "everyone with this role" or, registered by the plugin that owns the
+ * data, "everyone in this department". `params` validates and normalizes a condition's parameters before `resolve` is
+ * called; `resolve` answers user ids in its own meaningful order and may include disabled accounts, which the service
+ * drops. Refuse a parameter that names something that no longer exists by throwing
+ * `UserScopeError('USER_SCOPE_REFERENCE_NOT_FOUND', …)` rather than answering nobody.
+ */
+export interface UserScopeType<TParams = unknown> {
+  /** Unique, such as `users`, `role` or `department`; stored in configurations, so never renamed. */
+  readonly key: string;
+  /** A readable English fallback for the title. */
+  readonly title: string;
+  readonly titleI18nKey?: string;
+  readonly titleI18nNs?: string;
+  readonly params: z.ZodType<TParams>;
+  resolve(
+    params: TParams,
+    context: UserScopeResolveContext,
+  ): Promise<readonly string[]>;
+}
+
+/** What `list()` tells a caller about a registered type. */
+export interface UserScopeTypeInfo {
+  readonly key: string;
+  readonly title: string;
+  readonly titleI18nKey?: string;
+  readonly titleI18nNs?: string;
+}
+
+export interface UserScopeResolveOptions {
+  /** Resolve inside this transaction, for example the one that starts an approval. */
+  readonly connection?: DatabaseConnection;
+}
+
+export interface UserScopeService {
+  /** Registers a condition type and returns what removes it; a second type with the same key is refused. */
+  register<TParams>(type: UserScopeType<TParams>): () => void;
+  has(key: string): boolean;
+  list(): readonly UserScopeTypeInfo[];
+  /**
+   * The enabled people the conditions name, without duplicates, ordered by where each person first appears: the first
+   * condition's people in its own order, then the people only the second one adds, and so on. Throws a
+   * `UserScopeError` naming the condition for an unregistered type, invalid parameters or a reference that no longer
+   * exists.
+   */
+  resolve(
+    conditions: readonly UserScopeCondition[],
+    options?: UserScopeResolveOptions,
+  ): Promise<string[]>;
+}
+
+export type UserScopeErrorCode =
+  | 'USER_SCOPE_TYPE_NOT_FOUND'
+  | 'INVALID_USER_SCOPE_PARAMS'
+  | 'USER_SCOPE_REFERENCE_NOT_FOUND';
+
+/** A condition the service cannot resolve. `index` is the condition's position, `field` its offending parameter. */
+export class UserScopeError extends Error {
+  constructor(
+    readonly code: UserScopeErrorCode,
+    message: string,
+    readonly details: { readonly index?: number; readonly field?: string } = {},
+  ) {
+    super(message);
+    this.name = 'UserScopeError';
+  }
+
+  get index(): number | undefined {
+    return this.details.index;
+  }
+
+  get field(): string | undefined {
+    return this.details.field;
+  }
+}
+
+/** The keys of the types this plugin registers itself. */
+export const BUILT_IN_USER_SCOPE_TYPES: {
+  readonly users: 'users';
+  readonly role: 'role';
+} = Object.freeze({ users: 'users', role: 'role' });
+
+const ACCOUNT_PAGE_SIZE = 100;
+const KEY_PATTERN = /^[A-Za-z][\w.-]{0,63}$/u;
+
+const UsersParams = z.strictObject({
+  userIds: z.array(z.string().min(1)).min(1).max(500),
+});
+
+const RoleParams = z.strictObject({
+  /** The role scope, `app` for the application's permission sets. */
+  scope: z.string().min(1),
+  roles: z.array(z.string().min(1)).min(1).max(100),
+});
+
+export function createUserScopeService(options: {
+  readonly database: DatabaseManager;
+  readonly users: UserAdministrationService;
+  readonly roleScopes: UserRoleScopeRegistry;
+}): UserScopeService {
+  const types = new Map<string, UserScopeType<never>>();
+
+  const service: UserScopeService = {
+    register(type) {
+      if (!KEY_PATTERN.test(type.key))
+        throw new TypeError(`Invalid user scope type key: ${type.key}`);
+      if (types.has(type.key))
+        throw new Error(`User scope type "${type.key}" is already registered.`);
+      const entry = Object.freeze({ ...type }) as UserScopeType<never>;
+      types.set(type.key, entry);
+      return () => {
+        if (types.get(type.key) === entry) types.delete(type.key);
+      };
+    },
+    has: (key) => types.has(key),
+    list: () =>
+      [...types.values()].map((type) => ({
+        key: type.key,
+        title: type.title,
+        ...(type.titleI18nKey ? { titleI18nKey: type.titleI18nKey } : {}),
+        ...(type.titleI18nNs ? { titleI18nNs: type.titleI18nNs } : {}),
+      })),
+    async resolve(conditions, resolveOptions = {}) {
+      const connection =
+        resolveOptions.connection ?? options.database.connection();
+      // Every condition is checked before any is resolved, so a broken configuration fails the same way whatever its
+      // order, and without having read anything.
+      const parsed = conditions.map((condition, index) => {
+        const type = types.get(condition.type);
+        if (!type)
+          throw new UserScopeError(
+            'USER_SCOPE_TYPE_NOT_FOUND',
+            `User scope type "${condition.type}" is not registered.`,
+            { index, field: 'type' },
+          );
+        const result = type.params.safeParse(condition.params ?? {});
+        if (!result.success) {
+          const issue = result.error.issues[0];
+          const path = issue?.path.map(String).join('.');
+          throw new UserScopeError(
+            'INVALID_USER_SCOPE_PARAMS',
+            `Invalid parameters for user scope type "${type.key}"${
+              issue ? `: ${path ? `${path}: ` : ''}${issue.message}` : '.'
+            }`,
+            { index, field: path ? `params.${path}` : 'params' },
+          );
+        }
+        return { type, params: result.data };
+      });
+      const ordered = new Set<string>();
+      for (const [index, { type, params }] of parsed.entries()) {
+        let ids: readonly string[];
+        try {
+          ids = await type.resolve(params, { connection });
+        } catch (error) {
+          if (error instanceof UserScopeError && error.index === undefined)
+            throw new UserScopeError(error.code, error.message, {
+              ...error.details,
+              index,
+            });
+          throw error;
+        }
+        for (const id of ids) ordered.add(String(id));
+      }
+      const enabled = await enabledPeople(
+        options.users.withConnection(connection),
+        [...ordered],
+      );
+      return [...ordered].filter((id) => enabled.has(id));
+    },
+  };
+
+  service.register<z.infer<typeof UsersParams>>({
+    key: BUILT_IN_USER_SCOPE_TYPES.users,
+    title: 'Specific users',
+    titleI18nKey: 'userScopes.types.users',
+    titleI18nNs: '@nocobase/app-plugin-users',
+    params: UsersParams,
+    // Removed and disabled accounts drop out with every other disabled one: a person leaving does not break the
+    // configurations that name them.
+    resolve: (params) => Promise.resolve(params.userIds),
+  });
+  service.register<z.infer<typeof RoleParams>>({
+    key: BUILT_IN_USER_SCOPE_TYPES.role,
+    title: 'Users with a role',
+    titleI18nKey: 'userScopes.types.role',
+    titleI18nNs: '@nocobase/app-plugin-users',
+    params: RoleParams,
+    async resolve(params, { connection }) {
+      const scope = options.roleScopes.get(params.scope);
+      if (!scope)
+        throw new UserScopeError(
+          'USER_SCOPE_REFERENCE_NOT_FOUND',
+          `Role scope "${params.scope}" does not exist.`,
+          { field: 'params.scope' },
+        );
+      const available = new Set(
+        (await scope.options()).map((option) => option.value),
+      );
+      const missing = params.roles.findIndex((role) => !available.has(role));
+      if (missing >= 0)
+        throw new UserScopeError(
+          'USER_SCOPE_REFERENCE_NOT_FOUND',
+          `Role "${params.roles[missing]}" no longer exists.`,
+          { field: `params.roles.${missing}` },
+        );
+      const ids: string[] = [];
+      for (const role of params.roles)
+        ids.push(...(await scope.findUserIds(role, connection)));
+      return ids;
+    },
+  });
+
+  return service;
+}
+
+/** The enabled people among `ids`, one page per batch rather than one query per account. */
+async function enabledPeople(
+  users: UserAdministrationService,
+  ids: readonly string[],
+): Promise<Set<string>> {
+  const enabled = new Set<string>();
+  for (let start = 0; start < ids.length; start += ACCOUNT_PAGE_SIZE) {
+    const page = await users.list({
+      userIds: ids.slice(start, start + ACCOUNT_PAGE_SIZE),
+      status: 'enabled',
+      kind: 'person',
+      pageSize: ACCOUNT_PAGE_SIZE,
+    });
+    for (const user of page.items) enabled.add(user.id);
+  }
+  return enabled;
+}

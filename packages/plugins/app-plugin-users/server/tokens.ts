@@ -10,6 +10,21 @@ import type {
 } from '@nocobase/app-plugin-authentication';
 
 import type { UserPreferencesService } from './preferences/service.js';
+import type { UserScopeService } from './user-scopes/service.js';
+
+export type {
+  UserScopeCondition,
+  UserScopeResolveContext,
+  UserScopeResolveOptions,
+  UserScopeService,
+  UserScopeType,
+  UserScopeTypeInfo,
+} from './user-scopes/service.js';
+export {
+  BUILT_IN_USER_SCOPE_TYPES,
+  UserScopeError,
+  type UserScopeErrorCode,
+} from './user-scopes/service.js';
 
 export type UserRoleSelection = 'single' | 'multiple';
 
@@ -385,6 +400,14 @@ export interface UsersConfig {
     readonly emailChannel?: string;
   };
 }
+
+/**
+ * Resolves a user scope, an ordered list of conditions such as "these users" or "everyone with this role", into the
+ * enabled people it names, and holds the condition types other plugins register (`register()`), such as a department
+ * or a manager chain.
+ */
+export const userScopeServiceToken: ServiceToken<UserScopeService> =
+  createServiceToken<UserScopeService>('@nocobase/app-plugin-users/user-scopes');
 
 export const userPreferencesServiceToken: ServiceToken<UserPreferencesService> =
   createServiceToken<UserPreferencesService>(

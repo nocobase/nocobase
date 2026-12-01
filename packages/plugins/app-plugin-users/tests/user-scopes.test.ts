@@ -1,0 +1,442 @@
+import {
+  Auth,
+  authenticationToken,
+  createUserAdministrationService,
+  userAdministrationServiceToken,
+  type UserAdministrationService,
+} from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  createAppAuthorization,
+  type Authorization,
+} from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  findApiDocumentSchemaProblems,
+  findUndeclaredApiRoutes,
+  generateApiDocument,
+} from '@nocobase/app-server/router';
+import { AuthorizationDeniedError } from '@nocobase/authorization/core';
+import type { PermissionSetsAuthorizationApi } from '@nocobase/authorization/permission-sets';
+import {
+  createTestDatabase,
+  type TestDatabase,
+} from '@nocobase/app-testing/server';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { z } from 'zod';
+
+import { apiRoutes } from '../server/routes/index.js';
+import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
+import { createUserRoleScopeRegistry } from '../server/services/users.js';
+import {
+  UserScopeError,
+  userManagementServiceToken,
+  userScopeServiceToken,
+  type UserScopeService,
+} from '../server/tokens.js';
+import { createUserScopeService } from '../server/user-scopes/service.js';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+} from './fixtures/migrations.js';
+
+describe('user scopes', () => {
+  let fixture: TestDatabase;
+  let users: UserAdministrationService;
+  let authorization: Authorization & PermissionSetsAuthorizationApi;
+  let scopes: UserScopeService;
+  const ids: Record<string, string> = {};
+
+  beforeEach(async () => {
+    fixture = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, authorizationMigrations],
+    });
+    const connection = fixture.database.connection();
+    users = createUserAdministrationService({
+      auth: new Auth({
+        connection,
+        baseURL: 'http://localhost/api/auth',
+        secret: 'user-scope-test-secret-at-least-32-characters',
+        session: { storeSessionInDatabase: true },
+      }),
+      connection,
+    });
+    for (const name of ['Alice', 'Bob', 'Carol', 'Dave', 'Erin'])
+      ids[name] = (
+        await users.create({
+          name,
+          email: `${name.toLowerCase()}@example.test`,
+          password: 'secret-password',
+        })
+      ).id;
+    ids.Robot = (await users.createServiceAccount({ name: 'Robot' })).id;
+    await users.disable(ids.Dave!);
+
+    authorization = createAppAuthorization({ connection });
+    await authorization.permissionSets.create({
+      key: 'reviewer',
+      title: 'Reviewer',
+      grants: [],
+    });
+    for (const name of ['Carol', 'Alice', 'Dave', 'Robot'])
+      await authorization.permissionSets.assign({
+        subject: { type: 'user', id: ids[name]! },
+        permissionSet: 'reviewer',
+      });
+    const roleScopes = createUserRoleScopeRegistry();
+    roleScopes.register(
+      createApplicationUserRoleScope(authorization.permissionSets),
+    );
+    scopes = createUserScopeService({
+      database: fixture.database,
+      users,
+      roleScopes,
+    });
+  });
+
+  afterEach(async () => {
+    await fixture.destroy();
+  });
+
+  const names = (resolved: readonly string[]) =>
+    resolved.map((id) => Object.keys(ids).find((name) => ids[name] === id));
+
+  describe('service', () => {
+    it('merges specific users and a role without duplicates, in first-appearance order, leaving disabled accounts out', async () => {
+      const resolved = await scopes.resolve([
+        { type: 'users', params: { userIds: [ids.Bob, ids.Alice] } },
+        { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+      ]);
+      // Alice comes from the first condition, so the role adds only Carol; Dave is disabled and Robot is not a person.
+      expect(names(resolved)).toEqual(['Bob', 'Alice', 'Carol']);
+    });
+
+    it('drops specific users that are disabled or no longer exist', async () => {
+      await expect(
+        scopes
+          .resolve([
+            {
+              type: 'users',
+              params: { userIds: [ids.Dave, 'missing', ids.Erin] },
+            },
+          ])
+          .then(names),
+      ).resolves.toEqual(['Erin']);
+    });
+
+    it('resolves a type another plugin registers, in its place in the order', async () => {
+      const release = scopes.register({
+        key: 'department',
+        title: 'Department members',
+        params: z.strictObject({ department: z.string() }),
+        resolve: ({ department }) =>
+          Promise.resolve(
+            department === 'sales' ? [ids.Erin!, ids.Bob!, ids.Dave!] : [],
+          ),
+      });
+      expect(scopes.list().map((type) => type.key)).toEqual([
+        'users',
+        'role',
+        'department',
+      ]);
+      await expect(
+        scopes
+          .resolve([
+            { type: 'department', params: { department: 'sales' } },
+            { type: 'users', params: { userIds: [ids.Alice, ids.Bob] } },
+          ])
+          .then(names),
+      ).resolves.toEqual(['Erin', 'Bob', 'Alice']);
+      expect(() =>
+        scopes.register({
+          key: 'department',
+          title: 'Again',
+          params: z.object({}),
+          resolve: () => Promise.resolve([]),
+        }),
+      ).toThrow(/already registered/u);
+
+      release();
+      await expect(
+        scopes.resolve([
+          { type: 'department', params: { department: 'sales' } },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_TYPE_NOT_FOUND',
+        index: 0,
+      });
+    });
+
+    it('names the condition that refers to an unregistered type before resolving any', async () => {
+      const error = await scopes
+        .resolve([
+          { type: 'users', params: { userIds: [ids.Alice] } },
+          { type: 'manager', params: {} },
+        ])
+        .catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(UserScopeError);
+      expect(error).toMatchObject({
+        code: 'USER_SCOPE_TYPE_NOT_FOUND',
+        index: 1,
+        field: 'type',
+      });
+    });
+
+    it('refuses invalid parameters', async () => {
+      await expect(
+        scopes.resolve([{ type: 'users', params: { userIds: [] } }]),
+      ).rejects.toMatchObject({
+        code: 'INVALID_USER_SCOPE_PARAMS',
+        index: 0,
+        field: 'params.userIds',
+      });
+    });
+
+    it('refuses a role that has been deleted, and a role scope that does not exist', async () => {
+      await authorization.permissionSets.create({
+        key: 'temporary',
+        title: 'Temporary',
+        grants: [],
+      });
+      await authorization.permissionSets.delete('temporary');
+      await expect(
+        scopes.resolve([
+          { type: 'users', params: { userIds: [ids.Alice] } },
+          {
+            type: 'role',
+            params: { scope: 'app', roles: ['reviewer', 'temporary'] },
+          },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_REFERENCE_NOT_FOUND',
+        index: 1,
+        field: 'params.roles.1',
+        message: 'Role "temporary" no longer exists.',
+      });
+      await expect(
+        scopes.resolve([
+          { type: 'role', params: { scope: 'hub', roles: ['reviewer'] } },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'USER_SCOPE_REFERENCE_NOT_FOUND',
+        field: 'params.scope',
+      });
+    });
+
+    it('checks enabled accounts in batches rather than one query per person', async () => {
+      const calls: number[] = [];
+      const counting: UserAdministrationService = {
+        ...users,
+        withConnection: (connection) => {
+          const inner = users.withConnection(connection);
+          return {
+            ...inner,
+            list: (input) => {
+              calls.push(input?.userIds?.length ?? 0);
+              return inner.list(input);
+            },
+          } as UserAdministrationService;
+        },
+      } as UserAdministrationService;
+      const service = createUserScopeService({
+        database: fixture.database,
+        users: counting,
+        roleScopes: createUserRoleScopeRegistry(),
+      });
+      const many = Array.from({ length: 250 }, (_, index) => `id-${index}`);
+      await service.resolve([
+        { type: 'users', params: { userIds: [ids.Alice, ...many] } },
+      ]);
+      expect(calls).toEqual([100, 100, 51]);
+    });
+  });
+
+  describe('HTTP API', () => {
+    function application(
+      mode: 'anonymous' | 'forbidden' | 'allowed',
+    ): AppPluginApplication {
+      const container = new ServiceContainer();
+      container.instance(authenticationToken, {
+        optional: () => async (_context, next) => {
+          await next();
+        },
+        required: () => async (context, next) => {
+          if (mode === 'anonymous')
+            return context.json({ code: 'UNAUTHORIZED' }, 401);
+          await next();
+        },
+      } as Auth);
+      container.instance(authorizationToken, {
+        middleware: () => async (context, next) => {
+          context.set('authz', {
+            identity: { principal: { type: 'user', id: ids.Alice } },
+            require: (request: { resource: unknown; action: string }) =>
+              mode === 'forbidden'
+                ? Promise.reject(
+                    new AuthorizationDeniedError({
+                      effect: 'deny',
+                      reasons: [{ code: 'DENIED', message: 'Forbidden' }],
+                    }),
+                  )
+                : request.action === 'read'
+                  ? Promise.resolve()
+                  : Promise.reject(new Error(`Unexpected ${request.action}`)),
+          });
+          await next();
+        },
+      } as unknown as Authorization);
+      container.instance(userManagementServiceToken, {} as never);
+      container.instance(userAdministrationServiceToken, users);
+      container.instance(userScopeServiceToken, scopes);
+      return {
+        appName: 'test',
+        publicBasePath: '',
+        config: {} as AppPluginApplication['config'],
+        paths: {} as AppPluginApplication['paths'],
+        router: {} as AppPluginApplication['router'],
+        container,
+      };
+    }
+
+    const post = (body: unknown): RequestInit => ({
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    it('resolves a scope with a named preview', async () => {
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const response = await router.request(
+        '/users/scopes/resolve',
+        post({
+          conditions: [
+            { type: 'users', params: { userIds: [ids.Bob, ids.Alice] } },
+            { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+          ],
+          previewSize: 2,
+        }),
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { userIds: string[]; total: number; users: { name: string }[] };
+      };
+      expect(names(data.userIds)).toEqual(['Bob', 'Alice', 'Carol']);
+      expect(data.total).toBe(3);
+      expect(data.users.map((user) => user.name)).toEqual(['Bob', 'Alice']);
+    });
+
+    it('answers an unregistered type and a deleted role with a field violation', async () => {
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const unknown = await router.request(
+        '/users/scopes/resolve',
+        post({ conditions: [{ type: 'department', params: {} }] }),
+      );
+      expect(unknown.status).toBe(400);
+      expect(await unknown.json()).toMatchObject({
+        error: {
+          status: 'INVALID_ARGUMENT',
+          reason: 'USER_SCOPE_TYPE_NOT_FOUND',
+          domain: 'users',
+          fieldViolations: [{ field: 'conditions.0.type' }],
+        },
+      });
+      const deleted = await router.request(
+        '/users/scopes/resolve',
+        post({
+          conditions: [
+            { type: 'role', params: { scope: 'app', roles: ['gone'] } },
+          ],
+        }),
+      );
+      expect(deleted.status).toBe(400);
+      expect(await deleted.json()).toMatchObject({
+        error: {
+          reason: 'USER_SCOPE_REFERENCE_NOT_FOUND',
+          fieldViolations: [{ field: 'conditions.0.params.roles.0' }],
+        },
+      });
+    });
+
+    it('searches enabled people by name, page by page, and looks up a saved selection', async () => {
+      for (let index = 0; index < 30; index += 1)
+        await users.create({
+          name: `Zed ${String(index).padStart(2, '0')}`,
+          email: `zed${index}@example.test`,
+          password: 'secret-password',
+        });
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const first = await router.request(
+        '/users/scopes/candidates?q=zed&pageSize=20',
+      );
+      expect(first.status).toBe(200);
+      const firstPage = (await first.json()) as {
+        data: { name: string }[];
+        meta: { total: number; page: number };
+      };
+      expect(firstPage.meta).toMatchObject({ total: 30, page: 1 });
+      expect(firstPage.data).toHaveLength(20);
+      expect(firstPage.data[0]?.name).toBe('Zed 00');
+      const second = (await (
+        await router.request('/users/scopes/candidates?q=zed&pageSize=20&page=2')
+      ).json()) as { data: { name: string }[] };
+      expect(second.data.map((user) => user.name)).toEqual(
+        Array.from({ length: 10 }, (_, index) => `Zed ${20 + index}`),
+      );
+      const disabled = (await (
+        await router.request('/users/scopes/candidates?q=dave')
+      ).json()) as { data: unknown[] };
+      expect(disabled.data).toEqual([]);
+      const saved = (await (
+        await router.request(
+          `/users/scopes/candidates?ids=${ids.Carol},${ids.Dave},${ids.Alice}`,
+        )
+      ).json()) as { data: { name: string }[] };
+      expect(saved.data.map((user) => user.name)).toEqual(['Carol', 'Alice']);
+    });
+
+    it('lists registered types', async () => {
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const response = await router.request('/users/scopes/types');
+      expect(await response.json()).toMatchObject({
+        data: [{ key: 'users' }, { key: 'role' }],
+        meta: { total: 2 },
+      });
+    });
+
+    it.each([
+      ['anonymous', 401],
+      ['forbidden', 403],
+    ] as const)('refuses %s callers', async (mode, status) => {
+      const router = await apiRoutes.createRouter(application(mode));
+      for (const request of [
+        router.request('/users/scopes/types'),
+        router.request('/users/scopes/candidates?q=a'),
+        router.request(
+          '/users/scopes/resolve',
+          post({ conditions: [{ type: 'users', params: { userIds: ['x'] } }] }),
+        ),
+      ])
+        expect((await request).status).toBe(status);
+    });
+
+    it('declares its routes in the API document', async () => {
+      const router = await apiRoutes.createRouter(application('allowed'));
+      expect(findUndeclaredApiRoutes(router)).toEqual([]);
+      const document = await generateApiDocument(router, {
+        info: { title: 'Test', version: '1.0.0' },
+      });
+      expect(findApiDocumentSchemaProblems(document)).toEqual([]);
+      expect(
+        document.paths?.['/api/users/scopes/resolve']?.post?.operationId,
+      ).toBe('usersResolveScope');
+      expect(
+        document.paths?.['/api/users/scopes/candidates']?.get?.operationId,
+      ).toBe('usersListScopeCandidates');
+      expect(document.paths?.['/api/users/scopes/types']?.get?.operationId).toBe(
+        'usersListScopeTypes',
+      );
+    });
+  });
+});

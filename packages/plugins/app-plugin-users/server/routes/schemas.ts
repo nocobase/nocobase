@@ -421,3 +421,123 @@ export const UserPreferenceSchema: z.ZodType<{ value: unknown }> = z.object({
 export const InvitationsMeta: z.ZodType<{ total: number }> = z.object({
   total: z.number().int(),
 });
+
+export interface UserScopeUserView {
+  readonly id: string;
+  readonly name: string;
+  readonly username?: string;
+  readonly email: string;
+}
+
+export const UserScopeUserSchema: z.ZodType<UserScopeUserView> = z
+  .object({
+    id: z.string(),
+    name: z.string(),
+    username: z.string().optional(),
+    email: z.string(),
+  })
+  .meta({ ref: 'UsersScopeUser' });
+
+export interface ResolveUserScopeBody {
+  readonly conditions: readonly { type: string; params?: unknown }[];
+  readonly previewSize?: number;
+}
+
+export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
+  z.strictObject({
+    conditions: z
+      .array(
+        z.strictObject({
+          type: z.string().min(1).meta({
+            description:
+              'A registered condition type, such as `users`, `role` or one another plugin registers.',
+          }),
+          params: z.unknown().optional().meta({
+            description:
+              "The type's parameters, such as `{ userIds }` for `users` and `{ scope, roles }` for `role`.",
+          }),
+        }),
+      )
+      .max(50)
+      .meta({ description: 'The conditions, in the order the result follows.' }),
+    previewSize: z.number().int().min(0).max(100).optional().meta({
+      description:
+        'How many of the resolved people to return with their names, from the start; 20 by default.',
+    }),
+  });
+
+export interface ResolvedUserScopeView {
+  readonly userIds: readonly string[];
+  readonly total: number;
+  readonly users: readonly UserScopeUserView[];
+}
+
+export const ResolvedUserScopeSchema: z.ZodType<ResolvedUserScopeView> = z
+  .object({
+    userIds: z.array(z.string()).meta({
+      description:
+        'Every enabled person the conditions name, without duplicates, in the order each first appears.',
+    }),
+    total: z.number().int(),
+    users: z.array(UserScopeUserSchema).meta({
+      description: 'The first `previewSize` people of `userIds`, with names.',
+    }),
+  })
+  .meta({ ref: 'UsersResolvedScope' });
+
+export interface UserScopeTypeView {
+  readonly key: string;
+  readonly title: string;
+  readonly titleI18nKey?: string;
+  readonly titleI18nNs?: string;
+}
+
+export const UserScopeTypeSchema: z.ZodType<UserScopeTypeView> = z
+  .object({
+    key: z.string(),
+    title: z.string(),
+    titleI18nKey: z.string().optional(),
+    titleI18nNs: z.string().optional(),
+  })
+  .meta({ ref: 'UsersScopeType' });
+
+export const UserScopeTypesMeta: z.ZodType<{ total: number }> = z.object({
+  total: z.number().int(),
+});
+
+export interface ListUserScopeCandidatesParams {
+  readonly page?: number;
+  readonly pageSize?: number;
+  readonly q?: string;
+  readonly ids?: string;
+}
+
+export const ListUserScopeCandidatesQuery: z.ZodType<ListUserScopeCandidatesParams> =
+  z.object({
+    page: z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .describe('The page number, starting at 1.'),
+    pageSize: z.coerce
+      .number()
+      .int()
+      .positive()
+      .max(100)
+      .optional()
+      .describe('Users per page, 20 by default and at most 100.'),
+    q: z
+      .string()
+      .trim()
+      .max(200)
+      .optional()
+      .describe('Matches name, username and email.'),
+    ids: z
+      .string()
+      .max(4000)
+      .optional()
+      .describe(
+        'Comma-separated user ids to look up instead of searching, such as the ones a saved condition names.',
+      ),
+  });
