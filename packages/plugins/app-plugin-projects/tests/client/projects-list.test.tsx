@@ -64,7 +64,9 @@ describe('the project list', () => {
       expect(within(table).getByText('Apollo')).toBeTruthy();
       expect(within(table).getByText('Ada')).toBeTruthy();
       expect(document.querySelector('[data-slot=data-table-card]')).toBeNull();
-      expect(screen.getByRole('textbox', { name: 'projects.search' })).toBeTruthy();
+      expect(
+        screen.getByRole('textbox', { name: 'projects.search' }),
+      ).toBeTruthy();
     },
   );
 });
@@ -81,7 +83,9 @@ describe('DataTable cards', () => {
         renderCard={(row) => <span>{row.original.name}</span>}
       />,
     );
-    const card = screen.getByText('Apollo').closest('[data-slot=data-table-card]');
+    const card = screen
+      .getByText('Apollo')
+      .closest('[data-slot=data-table-card]');
     expect(card).not.toBeNull();
     expect(screen.queryByRole('table')).toBeNull();
   });
