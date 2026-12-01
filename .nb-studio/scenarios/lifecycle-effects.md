@@ -47,6 +47,11 @@ function: Durable workflow examples
     "permission": true
   },
   {
+    "key": "lifecycle-effects.export-phone",
+    "title": "A user opens the exports list on a phone for the first time",
+    "expected": "At 375×667 with no saved guide preference and without scrolling, the About this example guide is folded to its title and the top edge of the Exports card is at most 300px from the top of the screen."
+  },
+  {
     "key": "lifecycle-effects.purchase",
     "title": "A user confirms a sample purchase",
     "expected": "The purchase shows the resulting confirmation and the reserved inventory.",
