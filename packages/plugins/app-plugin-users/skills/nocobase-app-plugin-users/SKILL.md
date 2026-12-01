@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-users
-description: Integrate the Users plugin into a NocoBase App, use or replace its User management pages under System settings, configure their permissions, or add an application-owned role scope through the public Server contracts.
+description: Integrate the Users plugin into a NocoBase App, use or replace its User management pages under System settings, configure their permissions, add an application-owned role scope through the public Server contracts, or let people choose a set of users (approvers, recipients) with the user scope picker and resolution service, including registering a new way to choose people such as by department.
 metadata:
   short-description: Integrate reusable user administration
 ---
@@ -79,6 +79,81 @@ The invitation page reports results through `useToaster()` from `@nocobase/app-c
 
 The default `app` permission-set scope is supplied by Users whenever the Authorization plugin's `authorizationToken` is available. Do not copy a user-roles Provider into an application. Set `users.permissionSets: false` to replace the default with an application-owned scope.
 
+## Choose people with a user scope
+
+Use a user scope whenever a feature lets someone configure who is involved, such as the approvers of a step, the recipients of a notice or the members a task is shared with. Do not build another user picker or resolve roles yourself: store the scope and resolve it through Users, so every way of choosing people, including ones other plugins add, works everywhere.
+
+A scope is an ordered JSON array, `[{ type, params }]`. Store it as it is, in a JSON field of the caller's own record. Built-in types: `users` with `{ userIds: string[] }`, and `role` with `{ scope: string, roles: string[] }`, where `scope` is a role scope key such as `app`.
+
+### In a configuration page
+
+```tsx
+import {
+  UserScopePicker,
+  type UserScopeCondition,
+} from '@nocobase/app-plugin-users/client';
+
+const [approvers, setApprovers] = useState<UserScopeCondition[]>(saved ?? []);
+<UserScopePicker value={approvers} onChange={setApprovers} />;
+```
+
+The picker adds, reorders and removes conditions, offers every registered type in its Add condition menu, searches specific users by name page by page, and its Preview asks the server whom the scope names. A condition the server refuses, such as one naming a deleted role, is marked in place; a saved user who is disabled or removed shows as unavailable. It works at phone width without changes. Pass `preview={false}` to hide Preview, `disabled` while saving. The person configuring needs `read` on `{ type: 'user', id: '*' }`, which the picker's requests check.
+
+### At run time, on the server
+
+```ts
+import {
+  userScopeServiceToken,
+  UserScopeError,
+} from '@nocobase/app-plugin-users/server';
+
+const userIds = await container
+  .resolve(userScopeServiceToken)
+  .resolve(record.approvers, { connection: transaction });
+```
+
+The result is the enabled people the scope names, without duplicates, in the order each first appears: the first condition's people in its order, then the people only the second one adds, and so on. Disabled accounts and service accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists (`USER_SCOPE_REFERENCE_NOT_FOUND`) throws `UserScopeError` with `code`, the condition's `index` and `field`; report it to whoever maintains the configuration instead of treating it as nobody. The service checks no permission: the caller decides who may start the work that resolves it. `POST /api/users/scopes/resolve` (`{ conditions, previewSize? }`) answers the same for a client, and `GET /api/users/scopes/candidates` and `GET /api/users/scopes/types` serve the picker; all three require `read` on `user`.
+
+### Register a new way to choose people
+
+The plugin that owns the data registers the type on both sides with the same `key`; Users never learns about departments or reporting lines. On the server, in a provider's `boot()`, keeping the returned function to call in `shutdown()`:
+
+```ts
+this.release = this.app.container.resolve(userScopeServiceToken).register({
+  key: 'department',
+  title: 'Department members',
+  titleI18nKey: 'userScope.department',
+  titleI18nNs: '@acme/app-plugin-departments',
+  params: z.strictObject({ departmentIds: z.array(z.string()).min(1) }),
+  async resolve({ departmentIds }, { connection }) {
+    const missing = await findMissingDepartments(departmentIds, connection);
+    if (missing.length)
+      throw new UserScopeError(
+        'USER_SCOPE_REFERENCE_NOT_FOUND',
+        `Department ${missing[0]} no longer exists.`,
+        { field: 'params.departmentIds' },
+      );
+    return memberIds(departmentIds, connection);
+  },
+});
+```
+
+Read through the `connection` given. Answer ids in an order that means something for the type; disabled accounts may be included, since the service removes them. A key is stored in configurations, so never rename it. On the client, in a client service provider's `boot()`:
+
+```ts
+this.app.container.resolve(userScopeTypesToken).add({
+  key: 'department',
+  title: 'Department members',
+  titleI18nKey: 'userScope.department',
+  titleI18nNs: '@acme/app-plugin-departments',
+  defaultParams: () => ({ departmentIds: [] }),
+  isComplete: (params) => params.departmentIds.length > 0,
+  Editor: DepartmentEditor,
+});
+```
+
+`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`) and `error`, the translated refusal to show beside its fields. It must fit a 390 px wide condition card. `isComplete` keeps an unfinished condition out of the preview. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
+
 ## Add an application role scope
 
 Resolve `userRoleScopeRegistryToken` in an application or business plugin
@@ -121,8 +196,10 @@ New accounts register directly from the invitation link with a name and password
   hashing, and Sessions.
 - Authorization owns Permission Sets, grants, and assignments.
 - Users owns the management API, the User management pages, the invitation
-  page, orchestration transaction, `user` authorization handler, and
-  role-scope registry.
+  page, orchestration transaction, `user` authorization handler,
+  role-scope registry, and the user scope service, picker and type registries.
+- A plugin that owns organizational data, such as departments or a reporting
+  line, owns the user scope types built on it, on both server and client.
 - The App or business plugin owns role definitions, role grants, assignments,
   any replacement of a User management page, and role-specific invariants.
 - The plugin's `skills/` source is authoritative. `.agents/skills/` is a

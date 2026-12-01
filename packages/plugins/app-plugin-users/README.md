@@ -70,6 +70,9 @@ a stable `409 ALREADY_EXISTS` instead of exposing a database error.
 | `DELETE` | `/api/users/invitations/:invitationId`        | `204`, revokes a pending invitation                            |
 | `POST`   | `/api/users/invitations/lookup`               | `200 { data }`, public, `{ token }`                            |
 | `POST`   | `/api/users/invitations/accept`               | `200 { data }`, public, `{ token, name, password, username? }` |
+| `GET`    | `/api/users/scopes/types`                     | `200 { data: [...], meta: { total } }`                         |
+| `GET`    | `/api/users/scopes/candidates`                | `200 { data: [...], meta: { page, pageSize, total } }`         |
+| `POST`   | `/api/users/scopes/resolve`                   | `200 { data: { userIds, total, users } }`                      |
 
 The invitation list holds pending and expired invitations only, so it is not paged. `lookup` needs no session. New accounts supply the invitation token, name and password to `accept`, with an optional username they can use to sign in. Usernames are trimmed and lowercased as in account creation; a username matching an existing username or email returns `409 USER_IDENTITY_CONFLICT`, leaving the invitation pending for retry. Existing accounts must authenticate with the invited email; supplied name, username and password do not change their account.
 
@@ -86,11 +89,20 @@ The list accepts `page`, `pageSize` (default 20, capped at 100), `q` (name, user
 | `INVITATION_NOT_FOUND`: no invitation by that id, or, from `lookup` and `accept`, by that token (`400` with a field violation on `token`) | `404 NOT_FOUND` or `400 INVALID_ARGUMENT` | `users`          |
 | `INVITATION_EXPIRED`, `INVITATION_ACCEPTED`, `INVITATION_REVOKED`, `INVITATION_CLOSED`                                                    | `400 FAILED_PRECONDITION`                 | `users`          |
 | `INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`                                                              | `400 INVALID_ARGUMENT`                    | `users`          |
+| `USER_SCOPE_TYPE_NOT_FOUND`, `INVALID_USER_SCOPE_PARAMS`, `USER_SCOPE_REFERENCE_NOT_FOUND`, with a field violation `conditions.<index>…`  | `400 INVALID_ARGUMENT`                    | `users`          |
 | `LAST_ASSIGNMENT`                                                                                                                         | `400 FAILED_PRECONDITION`                 | `authorization`  |
 | `USER_EMAIL_CONFLICT`, `USER_USERNAME_CONFLICT`, `USER_IDENTITY_CONFLICT`                                                                 | `409 ALREADY_EXISTS`                      | `authentication` |
 | `PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`                                                                                                 | `400 INVALID_ARGUMENT`                    | `authentication` |
 
 A role scope reports a refusal by throwing `UserRoleScopeError(reason, message, status)`: `404` answers `NOT_FOUND`, `409` answers `FAILED_PRECONDITION`, and `400` answers `INVALID_ARGUMENT`.
+
+## User scopes
+
+A user scope is an ordered list of conditions, `[{ type, params }]`, that names people, such as the approvers of a step. `userScopeServiceToken` from `@nocobase/app-plugin-users/server` resolves one: `resolve(conditions, { connection? })` resolves each condition in order, merges the results without duplicates with each person where they first appear, and leaves out disabled accounts and service accounts. Two types are built in: `users` (`{ userIds }`) and `role` (`{ scope, roles }`, the role scope's `findUserIds`). A plugin that owns other data, such as departments or a reporting line, registers its own type with `register({ key, title, params, resolve })` in its provider's `boot()`, where `params` is a zod schema and `resolve(params, { connection })` answers user ids. An unregistered type, invalid parameters or a reference that no longer exists, such as a deleted role, throws `UserScopeError` with `code`, the condition's `index` and the offending `field`.
+
+The routes under `/api/users/scopes` require `read` on `user`: `types` lists the registered types, `candidates` searches enabled people by `q` with `page` and `pageSize` (or looks up `ids`), and `resolve` takes `{ conditions, previewSize? }` and answers every resolved id with the first `previewSize` people named.
+
+On the client, `UserScopePicker` from `@nocobase/app-plugin-users/client` edits a scope: conditions can be added, reordered and removed, each edited by its type's editor, and Preview shows whom the server resolves them to. The types it offers come from `userScopeTypesToken`, which holds the built-in `specificUsersScopeType` and `roleScopeType`; another plugin adds its own `{ key, title, defaultParams, isComplete?, Editor }` in its client service provider's `boot()`, with the same `key` as its server type.
 
 ## Client contract
 
