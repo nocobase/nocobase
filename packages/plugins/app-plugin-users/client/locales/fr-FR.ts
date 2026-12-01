@@ -220,6 +220,8 @@ const frFR: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Complétez cette condition ou supprimez-la.',
       typeNotFound: 'Ce type de condition n’est pas disponible sur le serveur.',
+      subjectRequired:
+        'Cette condition dépend de la personne qui lance le travail, et aucune personne n’est disponible pour la prévisualiser.',
       referenceNotFound:
         'Un élément auquel cette condition fait référence n’existe plus, comme un rôle supprimé. Modifiez-la ou supprimez-la.',
       invalidParams: 'Cette condition est incomplète ou invalide.',

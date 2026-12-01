@@ -215,6 +215,8 @@ const idID: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Lengkapi atau hapus ketentuan ini.',
       typeNotFound: 'Jenis ketentuan ini tidak tersedia di server.',
+      subjectRequired:
+        'Kondisi ini bergantung pada siapa yang memulai pekerjaan, dan tidak ada orang untuk pratinjaunya.',
       referenceNotFound:
         'Sesuatu yang dirujuk ketentuan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus ketentuan ini.',
       invalidParams: 'Ketentuan ini tidak lengkap atau tidak valid.',

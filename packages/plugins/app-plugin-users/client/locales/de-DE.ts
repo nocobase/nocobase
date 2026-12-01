@@ -220,6 +220,8 @@ const deDE: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Vervollständigen oder entfernen Sie diese Bedingung.',
       typeNotFound: 'Dieser Bedingungstyp ist auf dem Server nicht verfügbar.',
+      subjectRequired:
+        'Diese Bedingung hängt davon ab, wer den Vorgang startet, und es gibt keine Person, für die sie in der Vorschau angezeigt werden kann.',
       referenceNotFound:
         'Etwas, worauf sich diese Bedingung bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie sie.',
       invalidParams: 'Diese Bedingung ist unvollständig oder ungültig.',

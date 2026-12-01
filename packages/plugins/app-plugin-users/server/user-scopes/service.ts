@@ -13,6 +13,12 @@ export interface UserScopeCondition {
 export interface UserScopeResolveContext {
   /** The caller's transaction, or the application's connection; read through it and never commit or roll it back. */
   readonly connection: DatabaseConnection;
+  /**
+   * The person the scope is resolved for, such as whoever starts an approval, when the caller names one. A type that
+   * names people relative to someone, such as "my department's leaders", reads it, and refuses to resolve without it
+   * by throwing `UserScopeError('USER_SCOPE_SUBJECT_REQUIRED', …)`.
+   */
+  readonly subjectId?: string;
 }
 
 /**
@@ -47,6 +53,8 @@ export interface UserScopeTypeInfo {
 export interface UserScopeResolveOptions {
   /** Resolve inside this transaction, for example the one that starts an approval. */
   readonly connection?: DatabaseConnection;
+  /** The person the scope is resolved for, such as whoever starts the approval; see `UserScopeResolveContext`. */
+  readonly subjectId?: string;
 }
 
 export interface UserScopeService {
@@ -69,7 +77,8 @@ export interface UserScopeService {
 export type UserScopeErrorCode =
   | 'USER_SCOPE_TYPE_NOT_FOUND'
   | 'INVALID_USER_SCOPE_PARAMS'
-  | 'USER_SCOPE_REFERENCE_NOT_FOUND';
+  | 'USER_SCOPE_REFERENCE_NOT_FOUND'
+  | 'USER_SCOPE_SUBJECT_REQUIRED';
 
 /** A condition the service cannot resolve. `index` is the condition's position, `field` its offending parameter. */
 export class UserScopeError extends Error {
@@ -175,7 +184,12 @@ export function createUserScopeService(options: {
       for (const [index, { type, params }] of parsed.entries()) {
         let ids: readonly string[];
         try {
-          ids = await type.resolve(params, { connection });
+          ids = await type.resolve(params, {
+            connection,
+            ...(resolveOptions.subjectId
+              ? { subjectId: resolveOptions.subjectId }
+              : {}),
+          });
         } catch (error) {
           if (error instanceof UserScopeError && error.index === undefined)
             throw new UserScopeError(error.code, error.message, {

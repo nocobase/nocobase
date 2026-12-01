@@ -218,6 +218,8 @@ const esES: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Completa esta condición o quítala.',
       typeNotFound: 'Este tipo de condición no está disponible en el servidor.',
+      subjectRequired:
+        'Esta condición depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
       referenceNotFound:
         'Algo a lo que hace referencia esta condición ya no existe, como un rol eliminado. Actualízala o quítala.',
       invalidParams: 'Esta condición está incompleta o no es válida.',

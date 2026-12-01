@@ -200,6 +200,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: '請完成或刪除此條件。',
       typeNotFound: '伺服器沒有這種條件類型。',
+      subjectRequired: '此條件取決於發起人，目前沒有可用於預覽的人員。',
       referenceNotFound:
         '此條件參照的內容已不存在，例如角色已被刪除。請修改或刪除此條件。',
       invalidParams: '此條件不完整或無效。',

@@ -352,6 +352,42 @@ describe('user scopes', () => {
       });
     });
 
+    it('resolves a condition relative to a person for the subject the caller names, and refuses it without one', async () => {
+      const managers: Record<string, string> = {
+        [ids.Bob!]: ids.Carol!,
+        [ids.Carol!]: ids.Erin!,
+      };
+      scopes.register({
+        key: 'manager',
+        title: 'Manager',
+        params: z.strictObject({}),
+        resolve: (_params, { subjectId }) => {
+          if (!subjectId)
+            throw new UserScopeError(
+              'USER_SCOPE_SUBJECT_REQUIRED',
+              'A manager is relative to a person.',
+            );
+          return Promise.resolve(
+            managers[subjectId] ? [managers[subjectId]] : [],
+          );
+        },
+      });
+      const conditions = [
+        { type: 'manager', params: {} },
+        { type: 'users', params: { userIds: [ids.Alice] } },
+      ];
+      await expect(
+        scopes.resolve(conditions, { subjectId: ids.Bob }).then(names),
+      ).resolves.toEqual(['Carol', 'Alice']);
+      await expect(
+        scopes.resolve(conditions, { subjectId: ids.Carol }).then(names),
+      ).resolves.toEqual(['Erin', 'Alice']);
+      await expect(scopes.resolve(conditions)).rejects.toMatchObject({
+        code: 'USER_SCOPE_SUBJECT_REQUIRED',
+        index: 0,
+      });
+    });
+
     it('refuses a role that has been deleted, and a role scope that does not exist', async () => {
       await authorization.permissionSets.create({
         key: 'temporary',
@@ -569,6 +605,28 @@ describe('user scopes', () => {
           fieldViolations: [{ field: 'conditions.0.params.roles' }],
         },
       });
+    });
+
+    it('previews a condition relative to a person for the signed-in user, or for the subject asked for', async () => {
+      scopes.register({
+        key: 'self',
+        title: 'The person themselves',
+        params: z.strictObject({}),
+        resolve: (_params, { subjectId }) =>
+          Promise.resolve(subjectId ? [subjectId] : []),
+      });
+      const router = await apiRoutes.createRouter(application('allowed'));
+      const ask = async (body: object) =>
+        (
+          (await (
+            await router.request('/users/scopes/resolve', post(body))
+          ).json()) as { data: { userIds: string[] } }
+        ).data.userIds;
+      const conditions = [{ type: 'self', params: {} }];
+      expect(names(await ask({ conditions }))).toEqual(['Alice']);
+      expect(names(await ask({ conditions, subjectId: ids.Erin }))).toEqual([
+        'Erin',
+      ]);
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {

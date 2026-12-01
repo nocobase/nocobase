@@ -198,6 +198,7 @@ const zhCN: UsersResource = {
     errors: {
       incomplete: '请完成或删除此条件。',
       typeNotFound: '服务端没有这种条件类型。',
+      subjectRequired: '此条件取决于发起人，当前没有可用于预览的人员。',
       referenceNotFound:
         '此条件引用的内容已不存在，例如角色已被删除。请修改或删除此条件。',
       invalidParams: '此条件不完整或无效。',

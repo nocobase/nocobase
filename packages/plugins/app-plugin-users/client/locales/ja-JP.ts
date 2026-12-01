@@ -216,6 +216,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'この条件を完成させるか、削除してください。',
       typeNotFound: 'サーバーにこの条件タイプはありません。',
+      subjectRequired:
+        'この条件は開始する人によって決まりますが、プレビューの対象となる人がいません。',
       referenceNotFound:
         'この条件が参照するもの（削除されたロールなど）が存在しません。修正するか削除してください。',
       invalidParams: 'この条件は不完全か無効です。',

@@ -441,6 +441,7 @@ export const UserScopeUserSchema: z.ZodType<UserScopeUserView> = z
 export interface ResolveUserScopeBody {
   readonly conditions: readonly { type: string; params?: unknown }[];
   readonly previewSize?: number;
+  readonly subjectId?: string;
 }
 
 export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
@@ -465,6 +466,10 @@ export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
     previewSize: z.number().int().min(0).max(100).optional().meta({
       description:
         'How many of the resolved people to return with their names, from the start; 20 by default.',
+    }),
+    subjectId: z.string().min(1).optional().meta({
+      description:
+        'The person to resolve for, such as whoever would start the approval, for conditions relative to a person; the signed-in user by default.',
     }),
   });
 

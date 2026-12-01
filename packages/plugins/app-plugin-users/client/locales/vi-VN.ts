@@ -214,6 +214,8 @@ const viVN: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Hãy hoàn thành hoặc xóa điều kiện này.',
       typeNotFound: 'Máy chủ không có loại điều kiện này.',
+      subjectRequired:
+        'Điều kiện này phụ thuộc vào người bắt đầu công việc và không có người nào để xem trước.',
       referenceNotFound:
         'Thứ mà điều kiện này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa điều kiện.',
       invalidParams: 'Điều kiện này chưa đầy đủ hoặc không hợp lệ.',

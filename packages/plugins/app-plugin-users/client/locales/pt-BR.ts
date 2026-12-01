@@ -218,6 +218,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: 'Complete esta condição ou remova-a.',
       typeNotFound: 'Este tipo de condição não está disponível no servidor.',
+      subjectRequired:
+        'Esta condição depende de quem inicia o trabalho, e não há nenhuma pessoa para quem visualizá-la.',
       referenceNotFound:
         'Algo a que esta condição se refere não existe mais, como uma função excluída. Atualize-a ou remova-a.',
       invalidParams: 'Esta condição está incompleta ou é inválida.',

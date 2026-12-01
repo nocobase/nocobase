@@ -43,6 +43,11 @@ export interface UserScopePickerProps {
   readonly preview?: boolean;
   /** How many resolved people the preview names; the rest are counted. Defaults to 20. */
   readonly previewSize?: number;
+  /**
+   * Whom the preview resolves conditions relative to a person for, such as "my department's leaders": the person who
+   * would start the work. Defaults to the signed-in user.
+   */
+  readonly previewSubjectId?: string;
   readonly className?: string;
 }
 
@@ -90,6 +95,7 @@ export function UserScopePicker({
   disabled = false,
   preview = true,
   previewSize = 20,
+  previewSubjectId,
   className,
 }: UserScopePickerProps): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
@@ -102,7 +108,10 @@ export function UserScopePicker({
   // the caller, shows none of it, and an answer that arrives after another preview started is dropped.
   const [previewState, setPreviewState] = useState<PreviewState>();
   const request = useRef(0);
-  const valueKey = useMemo(() => scopeKey(value), [value]);
+  const valueKey = useMemo(
+    () => `${previewSubjectId ?? ''}:${scopeKey(value)}`,
+    [value, previewSubjectId],
+  );
   const current = previewState?.key === valueKey ? previewState : undefined;
   const result = current?.status === 'done' ? current.result : undefined;
   const errors: ConditionErrors = current?.errors ?? NO_ERRORS;
@@ -166,7 +175,7 @@ export function UserScopePicker({
       return;
     }
     setPreviewState({ key, status: 'loading', errors: NO_ERRORS });
-    client.resolveScope(value, previewSize).then(
+    client.resolveScope(value, previewSize, previewSubjectId).then(
       (resolved) => {
         if (id !== request.current) return;
         setPreviewState({
@@ -544,6 +553,8 @@ function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
       return t('userScopes.errors.typeNotFound');
     case 'USER_SCOPE_REFERENCE_NOT_FOUND':
       return t('userScopes.errors.referenceNotFound');
+    case 'USER_SCOPE_SUBJECT_REQUIRED':
+      return t('userScopes.errors.subjectRequired');
     case 'INVALID_USER_SCOPE_PARAMS':
       return t('userScopes.errors.invalidParams');
     default:

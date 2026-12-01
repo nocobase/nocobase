@@ -786,3 +786,46 @@ it('marks several roles or departments saved without multiple as invalid, as the
     expect.objectContaining({ path: 'users/scopes/resolve' }),
   );
 });
+
+it('previews for the person the caller names, and drops the preview when that person changes', async () => {
+  const user = userEvent.setup();
+  const sent: unknown[] = [];
+  const calls = api((call) => {
+    sent.push((call.json as { subjectId?: string }).subjectId);
+    return { data: { userIds: ['u2'], total: 1, users: [people[2]] } };
+  });
+  function Subject(): ReactElement {
+    const [subject, setSubject] = useState('u7');
+    return (
+      <>
+        <button type='button' onClick={() => setSubject('u8')}>
+          As u8
+        </button>
+        <UserScopePicker
+          value={[{ type: 'users', params: { userIds: ['u2'] } }]}
+          onChange={() => undefined}
+          previewSubjectId={subject}
+        />
+      </>
+    );
+  }
+  await renderWithApp(<Subject />, {
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview users' }),
+  );
+  expect(
+    await screen.findByRole('region', { name: 'Preview result' }),
+  ).toHaveTextContent('Person 02');
+  await user.click(screen.getByRole('button', { name: 'As u8' }));
+  expect(
+    screen.queryByRole('region', { name: 'Preview result' }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  await screen.findByRole('region', { name: 'Preview result' });
+  expect(sent).toEqual(['u7', 'u8']);
+});

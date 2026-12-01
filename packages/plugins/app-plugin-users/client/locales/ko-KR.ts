@@ -209,6 +209,8 @@ const koKR: LocaleResource<typeof enUS> = {
     errors: {
       incomplete: '이 조건을 완성하거나 삭제하세요.',
       typeNotFound: '서버에 이 조건 유형이 없습니다.',
+      subjectRequired:
+        '이 조건은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
       referenceNotFound:
         '이 조건이 참조하는 항목(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
       invalidParams: '이 조건이 불완전하거나 올바르지 않습니다.',

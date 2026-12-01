@@ -1239,7 +1239,7 @@ function userScopeRoutes(
         action: USER_READ_ACTION,
       }),
       description:
-        'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), answers `400` with a field violation naming the condition.',
+        'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it.',
       responses: {
         200: dataResponse(ResolvedUserScopeSchema),
         ...apiErrorResponses,
@@ -1247,8 +1247,18 @@ function userScopeRoutes(
     }),
     apiValidator('json', ResolveUserScopeInput),
     async (context) => {
-      const { conditions, previewSize = 20 } = context.req.valid('json');
-      const userIds = await scopes().resolve(conditions);
+      const {
+        conditions,
+        previewSize = 20,
+        subjectId,
+      } = context.req.valid('json');
+      const principal = context.get('authz').identity.principal;
+      const subject =
+        subjectId ?? (principal.type === 'user' ? principal.id : undefined);
+      const userIds = await scopes().resolve(
+        conditions,
+        subject ? { subjectId: subject } : {},
+      );
       const head = userIds.slice(0, previewSize);
       const found = head.length
         ? (

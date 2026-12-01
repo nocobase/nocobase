@@ -348,14 +348,19 @@ export class UsersClient {
     );
   }
 
-  /** The enabled people a scope names; an unusable condition is an `ApiClientError` whose field names it. */
+  /**
+   * The enabled people a scope names, for `subjectId` (the signed-in user by default) where a condition is relative to
+   * a person; an unusable condition is an `ApiClientError` whose field names it.
+   */
   resolveScope(
     conditions: readonly UserScopeCondition[],
     previewSize?: number,
+    subjectId?: string,
   ): Promise<ResolvedUserScope> {
     return this.send<ResolvedUserScope>('users/scopes/resolve', 'POST', {
       conditions,
       ...(previewSize === undefined ? {} : { previewSize }),
+      ...(subjectId ? { subjectId } : {}),
     });
   }
 
