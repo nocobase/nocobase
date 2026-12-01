@@ -77,7 +77,7 @@ describe('the project list header', () => {
     renderAt('/projects', [{ path: '/projects', element: <ProjectsPage /> }]);
     await screen.findByRole('table');
     const header = screen.getByRole('banner');
-    const button = within(header).getByRole('link', { name: 'projects.new' });
+    const button = within(header).getByRole('button', { name: 'projects.new' });
     // The label stays in the accessibility tree; below `sm` only its visual box is hidden.
     expect(within(button).getByText('projects.new').className).toBe(
       'max-sm:sr-only',
