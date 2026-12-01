@@ -11,7 +11,6 @@ import {
   DeleteOutlined,
   LoadingOutlined,
   ReadOutlined,
-  ReloadOutlined,
   SettingOutlined,
   CloseCircleFilled,
   WarningFilled,
@@ -25,7 +24,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAPIClient } from '../api-client';
 import { useApp } from '../application';
 import { PluginDetail } from './PluginDetail';
-import { PluginUpgradeModal } from './PluginForm/modal/PluginUpgradeModal';
 import { useStyles } from './style';
 import type { IPluginData } from './types';
 
@@ -36,38 +34,16 @@ interface IPluginInfo extends IPluginCard {
 function PluginInfo(props: IPluginInfo) {
   const { data, onClick } = props;
   const app = useApp();
-  const {
-    name,
-    displayName,
-    isCompatible,
-    packageName,
-    updatable,
-    builtIn,
-    enabled,
-    removable,
-    description,
-    error,
-    homepage,
-  } = data;
-  const { styles, theme } = useStyles();
+  const { name, displayName, isCompatible, packageName, builtIn, enabled, removable, description, error, homepage } =
+    data;
+  const { styles } = useStyles();
   const navigate = useNavigate();
   const { t } = useTranslation();
   const api = useAPIClient();
   const { modal } = App.useApp();
-  const [showUploadForm, setShowUploadForm] = useState(false);
-  const reload = () => window.location.reload();
   const title = displayName || name || packageName;
   return (
     <>
-      {showUploadForm && (
-        <PluginUpgradeModal
-          isShow={showUploadForm}
-          pluginData={data}
-          onClose={(isRefresh) => {
-            setShowUploadForm(false);
-          }}
-        />
-      )}
       <Card
         role="button"
         aria-label={title}
@@ -144,17 +120,6 @@ function PluginInfo(props: IPluginInfo) {
                 rel="noreferrer"
               >
                 <ReadOutlined /> {t('Docs')}
-              </a>
-            )}
-            {updatable && (
-              <a
-                key={'3'}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowUploadForm(true);
-                }}
-              >
-                <ReloadOutlined /> {t('Update')}
               </a>
             )}
             {enabled && app.pluginSettingsManager.has(name) && (
