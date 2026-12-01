@@ -133,7 +133,9 @@ export default function ExpensesPage(): ReactElement {
   );
 
   return (
-    <PageContainer>
+    // Tighter spacing below `md` keeps the first reports in a phone's first
+    // screen under the header, identity and folded guide.
+    <PageContainer className='space-y-4 md:space-y-6'>
       <PageHeader
         title={t('expenses.title')}
         description={
