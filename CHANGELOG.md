@@ -2,6 +2,26 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
+
+### 🚀 Improvements
+
+- **[Notifications]** Web Push notifications can show the application's own small icon in the Android status bar instead of the browser's. ([#11785](https://github.com/nocobase/nocobase/pull/11785))
+- **[Agents]**
+  - Reduce the database work needed when runners report run events. ([#11802](https://github.com/nocobase/nocobase/pull/11802))
+  - Conversation usage loads faster on large deployments. ([#11804](https://github.com/nocobase/nocobase/pull/11804))
+
+### 🐛 Bug Fixes
+
+- **[CLI]** Development servers use patched Vite and listen only on this machine by default, with explicit opt-in for LAN access. ([#11788](https://github.com/nocobase/nocobase/pull/11788))
+- **[App host]** Managed applications can be deployed at a nested base path. ([#11791](https://github.com/nocobase/nocobase/pull/11791))
+- **[Agents]**
+  - Resumed Claude conversations no longer double-count prior spend, and conversation usage uses configured prices and includes cache-write tokens. ([#11795](https://github.com/nocobase/nocobase/pull/11795))
+  - Resumed runner conversations preserve the cached system prompt while receiving current workspace details. ([#11798](https://github.com/nocobase/nocobase/pull/11798))
+  - Reduce database contention and delays when many Runner requests arrive at once. ([#11801](https://github.com/nocobase/nocobase/pull/11801))
+  - Load and acknowledge agent conversations with fewer database reads and pause conversation polling in hidden tabs. ([#11803](https://github.com/nocobase/nocobase/pull/11803))
+- **[Database]** Speed up indexed enum lookups, agent session lookups and scheduler reconciliation. ([#11799](https://github.com/nocobase/nocobase/pull/11799))
+
 ## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
 
 ### 🎉 New Features

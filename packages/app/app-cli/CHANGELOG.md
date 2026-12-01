@@ -1,5 +1,16 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.43
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+  - @nocobase/dev-config@0.1.0-beta.28
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/db@1.0.0-beta.32
+
 ## 1.0.0-beta.42
 
 ### Minor Changes

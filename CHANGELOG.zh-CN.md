@@ -2,6 +2,26 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
+
+### 🚀 优化
+
+- **[通知]** Web Push 通知可在安卓状态栏显示应用自己的小图标，而不是浏览器图标。 ([#11785](https://github.com/nocobase/nocobase/pull/11785))
+- **[Agent]**
+  - 减少运行器上报运行事件时的数据库开销。 ([#11802](https://github.com/nocobase/nocobase/pull/11802))
+  - 大规模部署下，对话用量加载更快。 ([#11804](https://github.com/nocobase/nocobase/pull/11804))
+
+### 🐛 修复
+
+- **[命令行]** 开发服务器使用已修复的 Vite，默认只监听本机，局域网访问需显式启用。 ([#11788](https://github.com/nocobase/nocobase/pull/11788))
+- **[应用托管]** 托管应用可以部署到多段基础路径下。 ([#11791](https://github.com/nocobase/nocobase/pull/11791))
+- **[Agent]**
+  - Claude 续接会话不再重复计入历史费用，会话用量按配置价格估算并返回缓存写入 token。 ([#11795](https://github.com/nocobase/nocobase/pull/11795))
+  - 执行机续接会话时保留系统提示词缓存，并收到当前工作区说明。 ([#11798](https://github.com/nocobase/nocobase/pull/11798))
+  - 减少大量 Runner 请求并发时的数据库竞争和响应延迟。 ([#11801](https://github.com/nocobase/nocobase/pull/11801))
+  - 减少加载 Agent 对话和标记已读时的数据库查询，并在标签页处于后台时暂停对话轮询。 ([#11803](https://github.com/nocobase/nocobase/pull/11803))
+- **[数据库]** 加快使用索引的枚举查询、Agent 会话查询及调度任务对账。 ([#11799](https://github.com/nocobase/nocobase/pull/11799))
+
 ## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
 
 ### 🎉 新特性

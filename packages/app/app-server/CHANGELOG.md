@@ -1,5 +1,24 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.14
+
+### Patch Changes
+
+- 10906e8: Allow managed applications to be deployed at a nested base path.
+  Allow standalone proxies to prepare upstream HTTP and WebSocket headers after resolving the target.
+- Updated dependencies [99a369c]
+  - @nocobase/db-postgres@0.1.0-beta.6
+  - @nocobase/db-mysql@0.1.0-beta.6
+  - @nocobase/db-mssql@0.1.0-beta.7
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 5.0.0-beta.13
 
 ### Patch Changes

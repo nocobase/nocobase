@@ -1,5 +1,20 @@
 # @nocobase/app-plugin-notification-web-push
 
+## 0.1.0-beta.14
+
+### Patch Changes
+
+- cf17fe2: Accept a `badge` worker option: a monochrome image the worker passes to every notification, so Android shows the application's small icon in the status bar and notification header instead of the browser's.
+- Updated dependencies [10906e8]
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+
 ## 0.1.0-beta.13
 
 ### Patch Changes
