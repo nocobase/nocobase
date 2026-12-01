@@ -67,7 +67,7 @@ afterEach(() => {
   sessionStorage.clear();
 });
 
-const DRAFT = 'pm.newIssueDraft:/issues/new';
+const DRAFT = 'pm.newIssueDraft:u1:/issues/new';
 
 const renderNewIssue = (search = '?tab=manual') =>
   renderAt(`/issues/new${search}`, [
@@ -270,6 +270,77 @@ describe('the new issue dialog', () => {
     expect(sessionStorage.getItem(DRAFT)).toBeNull();
   });
 
+  it('binds an image uploaded before a reload when the restored draft is created', async () => {
+    const contentUrl = '/api/projects/attachments/f1/content';
+    sessionStorage.setItem(
+      DRAFT,
+      JSON.stringify({
+        title: 'With image',
+        description: `![shot.png](${contentUrl})`,
+        uploads: [
+          {
+            name: 'shot.png',
+            size: 3,
+            attachment: {
+              id: 'f1',
+              filename: 'shot.png',
+              contentUrl,
+              previewable: true,
+            },
+          },
+        ],
+      }),
+    );
+    const created: unknown[] = [];
+    api.routes['POST projects/issues'] = (request) => {
+      created.push(request.json);
+      return { data: { id: 'i1', identifier: 'PM-1' } };
+    };
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole<HTMLInputElement>('textbox', {
+          name: 'issueForm.titleLabel',
+        }).value,
+      ).toBe('With image'),
+    );
+    expect(within(dialog).getByText('shot.png')).toBeTruthy();
+    fireEvent.click(within(dialog).getByText('issueForm.createAndStart'));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      title: 'With image',
+      attachmentIds: ['f1'],
+    });
+  });
+
+  it('never restores the draft another account left in this tab', async () => {
+    const other = 'pm.newIssueDraft:u2:/issues/new';
+    sessionStorage.setItem(other, JSON.stringify({ title: 'Not yours' }));
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    await waitFor(() =>
+      expect(api.calls.some((call) => call.path === 'projects/me')).toBe(true),
+    );
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      { target: { value: 'Mine' } },
+    );
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toMatchObject(
+        { title: 'Mine' },
+      ),
+    );
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', {
+        name: 'issueForm.titleLabel',
+      }).value,
+    ).toBe('Mine');
+    expect(JSON.parse(sessionStorage.getItem(other) ?? 'null')).toEqual({
+      title: 'Not yours',
+    });
+  });
+
   it('restores a reloaded draft and drops it once created', async () => {
     sessionStorage.setItem(
       DRAFT,
@@ -282,11 +353,13 @@ describe('the new issue dialog', () => {
     };
     renderNewIssue();
     const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByRole<HTMLInputElement>('textbox', {
-        name: 'issueForm.titleLabel',
-      }).value,
-    ).toBe('Restored');
+    await waitFor(() =>
+      expect(
+        within(dialog).getByRole<HTMLInputElement>('textbox', {
+          name: 'issueForm.titleLabel',
+        }).value,
+      ).toBe('Restored'),
+    );
     fireEvent.click(await within(dialog).findByText('common.create'));
     await waitFor(() => expect(created).toHaveLength(1));
     expect(created[0]).toMatchObject({

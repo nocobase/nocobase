@@ -39,6 +39,10 @@ export interface AttachmentUploads {
   readonly remove: (key: string) => void;
   /** Forgets the files once they were sent, without deleting them. */
   readonly clear: () => void;
+  /** Takes back files uploaded earlier and not sent yet, such as a form's draft kept across a reload. */
+  readonly restore: (
+    files: readonly { name: string; size: number; attachment: Attachment }[],
+  ) => void;
   /** Pasted files (a screenshot, say) are added instead of pasted as text. */
   readonly onPaste: (event: ClipboardEvent) => void;
   readonly onDragOver: (event: DragEvent) => void;
@@ -166,6 +170,15 @@ export function useAttachmentUploads(): AttachmentUploads {
     clear: () => {
       activeRef.current.clear();
       setUploads([]);
+    },
+    restore: (files) => {
+      setUploads((current) => [
+        ...current,
+        ...files.map((file) => {
+          counterRef.current += 1;
+          return { ...file, key: `upload-${counterRef.current}` };
+        }),
+      ]);
     },
     onPaste: (event) => {
       const files = [...event.clipboardData.files];
