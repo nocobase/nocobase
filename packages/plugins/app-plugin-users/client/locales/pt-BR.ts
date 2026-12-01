@@ -195,6 +195,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     resolvedCount_other: '{{count}} usuários',
     andMore_one: 'e mais {{count}}',
     andMore_other: 'e mais {{count}}',
+    resolvedCount_many: '{{count}} de usuários',
+    andMore_many: 'e mais {{count}}',
     searchUsers: 'Pesquisar usuários por nome',
     searchUsersFor: 'Pesquisar usuários para {{label}}',
     unavailableUser: 'Usuário indisponível',

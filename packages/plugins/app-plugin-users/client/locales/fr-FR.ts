@@ -197,6 +197,8 @@ const frFR: LocaleResource<typeof enUS> = {
     resolvedCount_other: '{{count}} utilisateurs',
     andMore_one: 'et {{count}} de plus',
     andMore_other: 'et {{count}} de plus',
+    resolvedCount_many: '{{count}} d’utilisateurs',
+    andMore_many: 'et {{count}} de plus',
     searchUsers: 'Rechercher des utilisateurs par nom',
     searchUsersFor: 'Rechercher des utilisateurs pour {{label}}',
     unavailableUser: 'Utilisateur indisponible',
