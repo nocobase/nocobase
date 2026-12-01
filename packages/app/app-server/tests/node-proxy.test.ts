@@ -27,6 +27,7 @@ import {
   defineStandaloneServer,
   startNodeAppServer,
   shutdownNodeAppServer,
+  type NodeServerProxyOptions,
   type StandaloneServer,
 } from '../src/node/index.js';
 
@@ -295,6 +296,37 @@ describe('standalone proxy', () => {
       'one:/one/c',
       'two:/two/d',
     ]);
+  });
+
+  it('prepares only upstream HTTP and WebSocket headers after resolving the target', async () => {
+    const upstream = createServer((req, res) =>
+      res.end(req.headers.cookie ?? 'no cookie'),
+    );
+    upstream.on('upgrade', (req, socket) => {
+      socket.end(
+        'HTTP/1.1 101 Switching Protocols\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n' +
+          `X-Upstream-Cookie: ${req.headers.cookie}\r\n\r\n`,
+      );
+    });
+    const target = await listen(upstream);
+    const { url } = await startProxy(
+      (request) => {
+        expect(request.headers.get('cookie')).toBe('session=demo');
+        return target;
+      },
+      async (headers) => {
+        await Promise.resolve();
+        headers.set('cookie', 'tenant=demo');
+      },
+    );
+    const response = await fetch(url + '/crm/', {
+      headers: { cookie: 'session=demo' },
+    });
+    expect(await response.text()).toBe('tenant=demo');
+    const upgraded = await upgrade(url, '/crm/ws', url);
+    upgraded.socket?.destroy();
+    expect(upgraded.status).toBe(101);
+    expect(upgraded.headers['x-upstream-cookie']).toBe('tenant=demo');
   });
 
   it('resolves each WebSocket upgrade to its own upstream from the original path and query', async () => {
@@ -573,7 +605,10 @@ describe('standalone proxy', () => {
   });
 });
 
-async function startProxy(target: (request: Request) => URL | null) {
+async function startProxy(
+  target: (request: Request) => URL | null,
+  prepareHeaders?: NodeServerProxyOptions['prepareHeaders'],
+) {
   const directory = mkdtempSync(path.join(tmpdir(), 'nocobase-proxy-'));
   directories.push(directory);
   const definition = defineStandaloneServer({
@@ -614,6 +649,7 @@ async function startProxy(target: (request: Request) => URL | null) {
         pathname !== application.publicBasePath &&
         !pathname.startsWith(`${application.publicBasePath}/`),
       target,
+      prepareHeaders,
     }),
   });
   const app = await definition.create();

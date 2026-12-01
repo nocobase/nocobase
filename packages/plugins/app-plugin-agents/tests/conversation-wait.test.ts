@@ -32,6 +32,7 @@ it('diagnoses only the latest queued unclaimed turn, never lists, idle or held c
   expect(diagnostic).toHaveBeenCalledExactlyOnceWith(
     sent.run!.id,
     runner.runnerId,
+    expect.objectContaining({ runners: expect.any(Array) }),
   );
   diagnostic.mockClear();
   await conversations.list('alice', {});
@@ -124,7 +125,7 @@ it('withdraws an unclaimed initial turn and refuses once the runner has claimed 
   expect((await h.services.runs.get(second.run!.id)).status).toBe('dispatched');
 });
 
-it('bounds the queued diagnosis to six reads and zero writes, locks or transactions', async () => {
+it('bounds the queued diagnosis to four extra reads and zero writes, locks or transactions', async () => {
   const { id, conversations } = await fixture();
   await conversations.send('alice', id, { content: 'Measure waiting' });
   const client = await h.database.connection().client<Knex>();
@@ -147,7 +148,7 @@ it('bounds the queued diagnosis to six reads and zero writes, locks or transacti
   const after = await measure();
   const reads = (queries: string[]) =>
     queries.filter((sql) => /^select/iu.test(sql)).length;
-  expect(reads(after) - reads(before)).toBe(6);
+  expect(reads(after) - reads(before)).toBe(4);
   expect(after.every((sql) => /^select/iu.test(sql))).toBe(true);
   expect(after.some((sql) => /for update/iu.test(sql))).toBe(false);
   if (process.env.CONVERSATION_WAIT_COST_FILE)

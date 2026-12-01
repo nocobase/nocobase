@@ -17,6 +17,12 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.resume",
+    "title": "A user continues a conversation on their Runner",
+    "expected": "A follow-up receives a reply that uses the previous turn in the same conversation.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-chat.rename",
     "title": "A user renames a conversation",
     "expected": "The conversation list shows the updated title after refresh.",
@@ -56,6 +62,13 @@ function: Agent conversations
     "key": "agent-chat.send",
     "title": "A user asks an agent a question",
     "expected": "The conversation shows the submitted message and the agent's reply in the thread.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.usage",
+    "title": "A user checks usage for a resumed agent conversation",
+    "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",
     "permission": true,
     "requires": ["runner"]
   },

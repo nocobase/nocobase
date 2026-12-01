@@ -1689,6 +1689,9 @@ export const ConversationUsageSchema: z.ZodType<ConversationUsage> = z
     cacheReadTokens: tokenCount.meta({
       description: 'Input tokens read from the cache over every run.',
     }),
+    cacheWriteTokens: tokenCount.optional().meta({
+      description: 'Input tokens written to the cache over every run.',
+    }),
     outputTokens: tokenCount.meta({
       description: 'Output tokens over every run.',
     }),
@@ -1708,7 +1711,7 @@ export const ConversationUsageSchema: z.ZodType<ConversationUsage> = z
       }),
     costUsd: z.number().nonnegative().nullable().meta({
       description:
-        'What the runs cost in US dollars, over the runs whose coding tool priced them (Claude Code, Pi, OpenCode); null when none did.',
+        'Estimated cost at the current USD model prices, including subscriptions; null when no usage is priced in USD.',
     }),
   })
   .meta({ ref: 'AgentsConversationUsage' });

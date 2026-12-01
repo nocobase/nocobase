@@ -97,6 +97,11 @@ function: Mail settings and operations
     "title": "Mail settings show providers and logs to readers and retries to managers",
     "expected": "An identity holding Mail settings · View sees System settings › Messages › Mail with providers, every account's status and the sync and send logs, without retry or cancel controls for other members' work. Mail settings · Manage adds retry and cancel. A member without either does not see Mail settings, and its API answers 403.",
     "permission": true
+  },
+  {
+    "key": "mail-settings.providers-layout",
+    "title": "An administrator reviews mail Providers on a phone and on a desktop",
+    "expected": "At 390 px wide, the Providers tab of System settings › Mailbox connections shows one card per Provider, and each card's name, type, capabilities, account count and source are readable without scrolling sideways. At 1440 px wide, the same Providers appear as a table with Name, Type, Capabilities, Accounts and Source columns."
   }
 ]
 ```

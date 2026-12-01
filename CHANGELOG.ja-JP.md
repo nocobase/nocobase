@@ -2,6 +2,26 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
+
+### 🚀 改善
+
+- **[通知]** Web Push 通知で、Android のステータスバーにブラウザではなくアプリ独自の小さなアイコンを表示できます。 ([#11785](https://github.com/nocobase/nocobase/pull/11785))
+- **[Agent]**
+  - ランナーが実行イベントを報告する際のデータベース負荷を軽減します。 ([#11802](https://github.com/nocobase/nocobase/pull/11802))
+  - 大規模な環境で、会話の使用量がより速く読み込まれます。 ([#11804](https://github.com/nocobase/nocobase/pull/11804))
+
+### 🐛 不具合修正
+
+- **[CLI]** 開発サーバーは修正済みの Vite を使用し、既定ではローカルのみで接続を受け付け、LAN アクセスは明示的に有効化できます。 ([#11788](https://github.com/nocobase/nocobase/pull/11788))
+- **[アプリホスティング]** 管理対象のアプリを階層化されたベースパスにデプロイできます。 ([#11791](https://github.com/nocobase/nocobase/pull/11791))
+- **[Agent]**
+  - Claude の再開セッションで過去の費用が重複計上されず、会話の利用量には設定された料金とキャッシュ書き込みトークンが反映されます。 ([#11795](https://github.com/nocobase/nocobase/pull/11795))
+  - ランナーで会話を再開すると、システムプロンプトのキャッシュを維持しながら最新の作業環境情報を受け取れます。 ([#11798](https://github.com/nocobase/nocobase/pull/11798))
+  - Runner リクエストが集中した際のデータベース競合と応答遅延を軽減します。 ([#11801](https://github.com/nocobase/nocobase/pull/11801))
+  - エージェントの会話表示と既読処理に必要なデータベースの読み取りを減らし、非表示のタブで会話の定期取得を停止します。 ([#11803](https://github.com/nocobase/nocobase/pull/11803))
+- **[データベース]** インデックスを使った列挙値とエージェントセッションの検索、およびスケジューラーの実行状況の照合を高速化します。 ([#11799](https://github.com/nocobase/nocobase/pull/11799))
+
 ## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
 
 ### 🎉 新機能

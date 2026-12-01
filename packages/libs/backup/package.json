@@ -61,7 +61,7 @@
   },
   "dependencies": {
     "better-sqlite3": "catalog:",
-    "mysql2": "^3.23.3",
+    "mysql2": "^3.25.0",
     "pg": "^8.23.0",
     "tar": "catalog:",
     "zod": "catalog:"

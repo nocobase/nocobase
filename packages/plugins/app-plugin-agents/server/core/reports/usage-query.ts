@@ -148,6 +148,28 @@ export interface RunBucket extends UsageBucket {
 }
 
 const sourceColumns = ['usage.tool', 'usage.modelService', 'usage.model'];
+
+/** Group usage after the caller has applied its run filters. */
+export function groupUsageTokens(
+  query: SelectQuery,
+  columns: readonly string[] = [],
+): Promise<TokenBucket[]> {
+  return query
+    .select(sourceColumns)
+    .select(({ fn }) => [
+      fn.countAll().as('records'),
+      fn.min('usage.id').as('firstId'),
+      fn.sum('usage.inputTokens').as('inputTokens'),
+      fn.sum('usage.outputTokens').as('outputTokens'),
+      fn.sum('usage.cacheReadTokens').as('cacheReadTokens'),
+      fn.sum('usage.cacheWriteTokens').as('cacheWriteTokens'),
+      fn.sum('usage.reasoningTokens').as('reasoningTokens'),
+    ])
+    .groupBy([...new Set([...columns, ...sourceColumns])])
+    .orderBy('firstId')
+    .execute<TokenBucket>();
+}
+
 const dimensionColumns = {
   agent: 'run.agentId',
   person: 'run.actorUserId',
@@ -285,20 +307,7 @@ export function createUsageQueries(
       byDay: boolean,
     ): Promise<TokenBucket[]> {
       const { query, columns } = project(scoped, projection, groupBy, byDay);
-      return query
-        .select(sourceColumns)
-        .select(({ fn }) => [
-          fn.countAll().as('records'),
-          fn.min('usage.id').as('firstId'),
-          fn.sum('usage.inputTokens').as('inputTokens'),
-          fn.sum('usage.outputTokens').as('outputTokens'),
-          fn.sum('usage.cacheReadTokens').as('cacheReadTokens'),
-          fn.sum('usage.cacheWriteTokens').as('cacheWriteTokens'),
-          fn.sum('usage.reasoningTokens').as('reasoningTokens'),
-        ])
-        .groupBy([...new Set([...columns, ...sourceColumns])])
-        .orderBy('firstId')
-        .execute<TokenBucket>();
+      return groupUsageTokens(query, columns);
     },
 
     async runs(

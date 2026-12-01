@@ -375,7 +375,7 @@ describe('historical Runner conversation domain', () => {
     const id = await newConversation(agentId);
     const first = await send(id, 'Remember the number 42.');
     const one = await h.registerRunner({ name: 'one', slots: 1 });
-    await claim(h, one);
+    const [initial] = await claim(h, one);
     await runner(one).post(first.run.id, 'start', start);
     await runner(one).post(first.run.id, 'events', {
       events: [
@@ -403,7 +403,8 @@ describe('historical Runner conversation domain', () => {
       session: 'resume',
       resumeSessionId: 'session-1',
     });
-    expect(resumed.prompt.system).not.toContain('Earlier in this conversation');
+    expect(resumed.prompt.system).toBe(initial.prompt.system);
+    expect(resumed.prompt.turn).not.toContain('Earlier in this conversation');
     // Back to the queue, as if the runner went away; another runner takes it.
     await runner(one).post(second.run.id, 'fail', { reason: 'runnerOffline' });
     await h.database
@@ -428,9 +429,9 @@ describe('historical Runner conversation domain', () => {
       status: 'online',
     });
     expect(fresh.prompt.session).toBe('fresh');
-    expect(fresh.prompt.system).toContain('Earlier in this conversation');
-    expect(fresh.prompt.system).toContain('Noted: 42.');
-    expect(fresh.prompt.system).not.toContain('What was the number?');
+    expect(fresh.prompt.turn).toContain('Earlier in this conversation');
+    expect(fresh.prompt.turn).toContain('Noted: 42.');
+    expect(fresh.prompt.turn).not.toContain('What was the number?');
     expect(fresh.prompt.turn).toContain('Remembered 42.');
   });
 
@@ -491,9 +492,9 @@ describe('historical Runner conversation domain', () => {
     expect(fresh.run.id).toBe(third.run.id);
     expect(fresh.prompt.session).toBe('fresh');
     expect(fresh.prompt.recoveryContext).toBeUndefined();
-    expect(fresh.prompt.system).toContain('Earlier in this conversation');
-    expect(fresh.prompt.system).toContain('Create a test task for me.');
-    expect(fresh.prompt.system).toContain('Studio Platform');
+    expect(fresh.prompt.turn).toContain('Earlier in this conversation');
+    expect(fresh.prompt.turn).toContain('Create a test task for me.');
+    expect(fresh.prompt.turn).toContain('Studio Platform');
   });
 
   it('saves messages while the agent cannot answer and reports why', async () => {

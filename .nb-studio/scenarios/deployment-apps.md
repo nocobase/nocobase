@@ -47,6 +47,11 @@ function: Deployable applications
     "permission": true
   },
   {
+    "key": "deployment-apps.nested-address",
+    "title": "An operator publishes a managed application at a nested address",
+    "expected": "The configured nested URL opens the managed application's entry page."
+  },
+  {
     "key": "deployment-apps.start",
     "title": "An operator starts a stopped application",
     "expected": "The application reports a running state and its entry page becomes reachable.",

@@ -1261,7 +1261,7 @@ describe('working directories, initialization prompts and skills', () => {
     const own = path.join(scratch, 'project');
     mkdirSync(own);
     writeFileSync(path.join(own, 'existing.txt'), 'mine');
-    const enqueue = (id: string, clean = false) =>
+    const enqueue = (id: string, clean = false, resumeSessionId?: string) =>
       server.enqueue({
         run: { id },
         subject: { key: 'PM-20', url: 'http://app.test/PM-20' },
@@ -1290,7 +1290,9 @@ describe('working directories, initialization prompts and skills', () => {
         prompt: {
           system:
             'Rules.\n\n{{runner.workspaceInit}}\n\nNotes:\n{{runner.workspaceNotes}}',
-          session: 'fresh',
+          ...(resumeSessionId
+            ? { session: 'resume', resumeSessionId }
+            : { session: 'fresh' }),
           turn: [
             'system',
             'skills',
@@ -1307,13 +1309,16 @@ describe('working directories, initialization prompts and skills', () => {
     const first = enqueue('d-1');
     await waitFor(() => texts('d-1').includes('inspect-private-skills'), 20000);
     expect(first.fail).toBeUndefined();
-    const [system, skills] = texts('d-1');
-    expect(system).toContain(
+    const firstTexts = texts('d-1');
+    const system = 'Rules.\n\nNotes:';
+    expect(firstTexts).toContain(system);
+    expect(firstTexts[0]).toContain(`You start in ${own}.`);
+    expect(firstTexts).toContain(
       `This working directory was just prepared for this task. Before you start working, do the following in ${own}:`,
     );
-    expect(system).toContain('copy .env.example to .env');
-    expect(system).toContain(`You start in ${own}.`);
-    expect(system).not.toContain('{{runner.');
+    expect(firstTexts).toContain(
+      'Run pnpm install, then copy .env.example to .env.',
+    );
     const workDir = (await readRecords(runnerPaths(home))).find(
       (record) => record.runId === 'd-1',
     )!.privateDir!;
@@ -1323,7 +1328,7 @@ describe('working directories, initialization prompts and skills', () => {
       'plugin',
       'skills',
     );
-    expect(skills).toBe(`skills: pr-etiquette at ${skillsDir}`);
+    expect(firstTexts).toContain(`skills: pr-etiquette at ${skillsDir}`);
     expect(
       readFileSync(
         path.join(skillsDir, 'pr-etiquette', 'references', 'example.md'),
@@ -1369,14 +1374,21 @@ describe('working directories, initialization prompts and skills', () => {
 
     server.addInput('d-1', 'finish');
     await ended(first);
-    const second = enqueue('d-2');
+    expect(first.complete?.sessionId).toBeDefined();
+    const second = enqueue('d-2', false, first.complete?.sessionId);
     await ended(second);
-    expect(texts('d-2')[0]).not.toContain('just prepared');
+    expect(second.complete?.sessionId).toBe(first.complete?.sessionId);
+    const resumedTexts = texts('d-2');
+    expect(resumedTexts).toContain(system);
+    expect(resumedTexts.join('\n')).not.toContain('just prepared');
+    expect(resumedTexts.find((line) => line.startsWith('TMPDIR,'))).not.toBe(
+      firstTexts.find((line) => line.startsWith('TMPDIR,')),
+    );
     expect(server.skillFetches.get('pr-etiquette')).toBe(1);
 
     const third = enqueue('d-3', true);
     await ended(third);
-    expect(texts('d-3')[0]).not.toContain('just prepared');
+    expect(texts('d-3').join('\n')).not.toContain('just prepared');
     expect(readFileSync(path.join(own, 'existing.txt'), 'utf8')).toBe('mine');
   });
 
@@ -1426,7 +1438,7 @@ describe('working directories, initialization prompts and skills', () => {
       readFileSync(path.join(target, 'project', 'setup.md'), 'utf8'),
     ).toContain('version: 3');
     expect(existsSync(path.join(target, '.complete'))).toBe(false);
-    expect(texts('m-1')[0]).toContain(
+    expect(texts('m-1')).toContain(
       `- ${target}: The team knowledge base; start with INDEX.md.`,
     );
 
@@ -1463,21 +1475,41 @@ describe('working directories, initialization prompts and skills', () => {
     await ended(second);
   });
 
-  it('starts in an empty directory of its own when the run names none', async () => {
-    const run = server.enqueue({
-      subject: { key: 'PM-21', url: 'http://app.test/PM-21' },
-      prompt: {
-        system: '{{runner.workspaceInit}}{{runner.workspaceNotes}}',
-        session: 'fresh',
-        turn: 'system\nwrite scratch.txt ok',
-      },
+  it('keeps the direct conversation system prompt stable while its workspace notes change', async () => {
+    const enqueue = (id: string, resumeSessionId?: string) =>
+      server.enqueue({
+        run: { id },
+        subject: { key: 'chat-21', url: 'http://app.test/?chat=21' },
+        prompt: {
+          system: 'Conversation rules.\n\n{{runner.workspaceNotes}}',
+          turn: 'system\nwrite scratch.txt ok',
+          ...(resumeSessionId
+            ? { session: 'resume', resumeSessionId }
+            : { session: 'fresh' }),
+        },
+      });
+    const first = enqueue('chat-first');
+    await ended(first);
+    expect(first.complete?.sessionId).toBeDefined();
+    const second = enqueue('chat-second', first.complete?.sessionId);
+    await ended(second);
+    expect(second.complete?.sessionId).toBe(first.complete?.sessionId);
+    const prompts = [first, second].map((run) => {
+      const lines = texts(run.payload.run.id);
+      expect(lines[0]).toContain(
+        `Your working directory is ${run.start?.workDir}, an empty directory kept for this task`,
+      );
+      expect(lines[1]).toMatch(/^TMPDIR,/u);
+      expect(lines).toContain('Conversation rules.');
+      return lines[1];
     });
-    await ended(run);
-    const workDir = String(run.start?.workDir);
-    expect(texts(run.payload.run.id)[0]).toContain(
-      `Your working directory is ${workDir}, an empty directory kept for this task`,
-    );
-    expect(readFileSync(path.join(workDir, 'scratch.txt'), 'utf8')).toBe('ok');
+    expect(prompts[0]).not.toBe(prompts[1]);
+    expect(
+      readFileSync(
+        path.join(String(first.start?.workDir), 'scratch.txt'),
+        'utf8',
+      ),
+    ).toBe('ok');
   });
 
   it('fails with checkoutFailed when a directory is not on this runner', async () => {

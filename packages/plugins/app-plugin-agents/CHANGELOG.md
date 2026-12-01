@@ -1,5 +1,30 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.24
+
+### Patch Changes
+
+- 99a369c: Allow indexed enum equality lookups while preserving case-sensitive filtering under the supported default collations. Add indexes for agent session lookups by subject and scheduler occurrence reconciliation by status.
+- b2f673a: Load conversation usage faster by keeping each conversation run's latest context window on the run instead of searching its event history.
+- 3969b7e: Reduce duplicate reads when loading or acknowledging agent conversations and pause conversation polling in hidden tabs.
+- a54f2e0: Reduce database contention from frequent Runner requests by throttling authentication timestamp writes.
+- deb6faa: Keep runner system prompts stable across resumed turns and deliver workspace changes and recovery history through the user turn.
+- d25946f: Report run-only Claude usage after resuming a session and use the reporting price table to estimate conversation costs, including cache-write tokens.
+- 14ea7dd: Reduce database work when runners report a batch of run events.
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+  - @nocobase/app-cli@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+
 ## 2.0.0-beta.23
 
 ### Minor Changes

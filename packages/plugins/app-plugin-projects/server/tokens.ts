@@ -41,6 +41,7 @@ export type {
   StatusEventTypes,
 } from './domains/statuses/index.js';
 export type { StatusCatalog, StatusService } from './domains/issues/index.js';
+export { CONTEXT_COMMENT_LIMIT } from './domains/issues/index.js';
 export type { Actor, ActorTrace, ActorVia } from './kernel/actor.js';
 export type { Tx as ProjectsTx } from './kernel/tx.js';
 export type { Viewer } from './access/viewer.js';

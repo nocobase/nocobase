@@ -142,7 +142,7 @@ describe('conversations bound to a runner', () => {
     const [fresh] = await claim(h, two);
     expect(fresh.run.id).toBe(queued.run!.id);
     expect(fresh.prompt.session).toBe('fresh');
-    expect(fresh.prompt.system).toContain('Earlier in this conversation');
+    expect(fresh.prompt.turn).toContain('Earlier in this conversation');
     expect((await domain().get(ALICE, id)).runner?.id).toBe(two.runnerId);
   });
 
@@ -199,7 +199,7 @@ describe('conversations bound to a runner', () => {
     const [fresh] = await claim(h, one);
     expect(fresh.run.id).toBe(third.run!.id);
     expect(fresh.prompt.session).toBe('fresh');
-    expect(fresh.prompt.system).toContain('Noted: 42.');
+    expect(fresh.prompt.turn).toContain('Noted: 42.');
   });
 
   it('accepts a Runner OnlineAgent turn while its bound runner is offline, and lets it wait', async () => {
@@ -282,7 +282,7 @@ describe('conversations bound to a runner', () => {
     expect(await claim(h, one)).toEqual([]);
     const [next] = await claim(h, two);
     expect(next.prompt.session).toBe('fresh');
-    expect(next.prompt.system).toContain('Noted 42');
+    expect(next.prompt.turn).toContain('Noted 42');
     await answer(two, next.run.id, 'Noted 99', 'session-two');
     await drain();
     await agent.send([{ role: 'user', content: 'What do you remember?' }], {
@@ -290,7 +290,7 @@ describe('conversations bound to a runner', () => {
     });
     const [back] = await claim(h, one);
     expect(back.prompt.session).toBe('fresh');
-    expect(back.prompt.system).toContain('Noted 99');
+    expect(back.prompt.turn).toContain('Noted 99');
   });
 
   it('lists only eligible online runtimes and refuses stale, private and incompatible choices at send', async () => {

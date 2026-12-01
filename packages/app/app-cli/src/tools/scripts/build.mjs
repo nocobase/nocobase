@@ -57,6 +57,7 @@ const {
 } = await import('./utils/cli-hooks.mjs');
 const { resolveBuildWorkspacePackages, buildNodeOptions } =
   await import('./utils/build-workspace.mjs');
+const { findWorkspaceRoot } = await import('./utils/workspace-packages.mjs');
 
 // Applies to compiler, bundler and hook subprocesses; callers can still choose their own heap limit.
 process.env.NODE_OPTIONS = buildNodeOptions(process.env.NODE_OPTIONS);
@@ -264,12 +265,15 @@ if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
       'pnpm',
       [
         '-r',
+        '--fail-if-no-match',
         '--workspace-concurrency=2',
         ...dependencies.flatMap((name) => ['--filter', name]),
         '--if-present',
         'build',
       ],
       {
+        // The Default reference build runs from a staging directory outside the workspace package globs.
+        cwd: findWorkspaceRoot(rootDir) ?? rootDir,
         env: { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' },
       },
     );

@@ -18,9 +18,11 @@ function createRuntime() {
 
   runtime.registerApplicationNamespace(APP_NS, {
     'en-US': () =>
-      Promise.resolve({ default: { save: 'Save', welcome: 'Welcome' } }),
+      Promise.resolve({
+        default: { save: 'Save', welcome: 'Welcome', help: 'Help' },
+      }),
     'zh-CN': () =>
-      Promise.resolve({ default: { save: '保存', welcome: '欢迎' } }),
+      Promise.resolve({ default: { save: '保存', welcome: '欢迎', help: '' } }),
   });
 
   runtime.registerNamespace(PLUGIN_NS, {
@@ -47,6 +49,13 @@ describe('I18nRuntime', () => {
     await runtime.init('en-US');
 
     expect(runtime.getFixedT(PLUGIN_NS)('trigger.hint')).toBe('Pick one');
+  });
+
+  it('preserves an empty translation when the fallback has text', async () => {
+    const runtime = createRuntime();
+    await runtime.init('zh-CN');
+
+    expect(runtime.getFixedT(APP_NS)('help')).toBe('');
   });
 
   it('falls back from a plugin namespace to the application', async () => {

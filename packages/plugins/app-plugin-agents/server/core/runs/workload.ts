@@ -33,7 +33,7 @@ import {
 import type { Clock } from '../../kernel/clock.js';
 import { covers, jsonObject } from '../../kernel/values.js';
 import { variableRefs } from '../variables/index.js';
-import { listAgents } from '../agents/index.js';
+import { findAgent, listAgents } from '../agents/index.js';
 import {
   ACTIVE,
   eventsRepo,
@@ -330,6 +330,7 @@ async function readQueueState(
   conn: DatabaseConnection,
   clock: Clock,
   runnerSource: WorkloadRunners,
+  loaded?: Pick<QueueState, 'runners' | 'agents'>,
 ): Promise<QueueState> {
   const now = clock.now();
   const queued = (
@@ -341,10 +342,10 @@ async function readQueueState(
   const held = await runsRepo(conn).findMany({
     filter: (f) => f.or(ACTIVE.map((status) => f.string('status').eq(status))),
   });
-  const runners = await runnerSource.all(conn);
+  const runners = loaded?.runners ?? (await runnerSource.all(conn));
   const online = runners.filter((runner) => runner.status === 'online');
   const jobs = await runnerSource.jobsByRunner(conn);
-  const agents = await listAgents(conn);
+  const agents = loaded?.agents ?? (await listAgents(conn));
   const agentById = new Map(agents.map((agent) => [agent.id, agent]));
 
   const runnerUsed = new Map<string, number>();
@@ -682,6 +683,12 @@ export async function readWorkload(
   };
 }
 
+/** The roster and agent records already read for the conversation detail. */
+export interface QueueWaitSnapshot {
+  readonly runners: readonly Runner[];
+  readonly agents: ReadonlyMap<string, Agent | null>;
+}
+
 /**
  * Exactly why one queued run waits: the claim's rules refined by its read-only diagnosis of the run's candidate
  * runners (`ClaimService.diagnose`). Null when the run does not exist or is not queued.
@@ -693,11 +700,19 @@ export async function readQueueWait(
   runId: string,
   diagnose?: ClaimService['diagnose'],
   conversationRunnerId?: string | null,
+  snapshot?: QueueWaitSnapshot,
 ): Promise<RunWait | null> {
   const record = await runsRepo(conn).findOne({ filter: { id: runId } });
   if (!record || record.status !== 'queued' || record.runnerId !== null)
     return null;
-  const state = await readQueueState(conn, clock, runnerSource);
+  let loaded: Pick<QueueState, 'runners' | 'agents'> | undefined;
+  if (snapshot && !diagnose) {
+    const known = snapshot.agents.get(record.agentId);
+    const agent =
+      known === undefined ? await findAgent(conn, record.agentId) : known;
+    loaded = { runners: snapshot.runners, agents: agent ? [agent] : [] };
+  }
+  const state = await readQueueState(conn, clock, runnerSource, loaded);
   const run = toRun(record);
   const agent = state.agentById.get(run.agentId);
   // Conversation binding is stricter than an Agent's general availability. This is read-only; claim is unchanged.

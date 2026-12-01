@@ -1289,6 +1289,17 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       throw new Error(
         `No context provider is registered for subjects of kind "${run.subjectKind}".`,
       );
+    const session = await sessionsRepo(conn).findOne({
+      filter: {
+        agentId: run.agentId,
+        runnerId: runner.id,
+        subjectKind: run.subjectKind,
+        subjectId: run.subjectId,
+        threadScope: run.threadScope,
+      },
+    });
+    const strict = Boolean(run.runnerPinId && !run.freshSession);
+    const resumeSessionId = strict ? run.sessionId : session?.sessionId;
     const view: Run = toRun(run);
     const claim: ClaimContext = {
       run: view,
@@ -1297,6 +1308,7 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       inputs,
       cli: deps.cli.name,
       appName: deps.app.name,
+      ...(resumeSessionId && !run.freshSession ? { resumeSessionId } : {}),
     };
     let assembly = await binding.context.assemble(
       conn,
@@ -1382,15 +1394,6 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       nowText,
     );
 
-    const session = await sessionsRepo(conn).findOne({
-      filter: {
-        agentId: run.agentId,
-        runnerId: runner.id,
-        subjectKind: run.subjectKind,
-        subjectId: run.subjectId,
-        threadScope: run.threadScope,
-      },
-    });
     const token = await mintRunToken(conn, deps, run, runner.id);
     const git = await repoAccessFor(
       conn,
@@ -1446,7 +1449,6 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
       skills,
       assembly.readOnly === true,
     );
-    const strict = Boolean(run.runnerPinId && !run.freshSession);
     const resume = strict
       ? Boolean(run.sessionId)
       : !run.freshSession &&
@@ -1457,18 +1459,25 @@ export function createClaimService(deps: ClaimDeps): ClaimService {
         session.fingerprint === briefFingerprint;
     // A kept session that cannot be resumed: the new one is told what came before, as a first one is. The history
     // is outside the fingerprint, so it does not change.
-    let recoveryContext: string | undefined;
-    if (session && !strict && !binding.context.recoveryIndependent) {
+    let recoveryContext =
+      resume && !strict ? assembly.recoveryContext : undefined;
+    if (
+      session &&
+      !strict &&
+      !binding.context.recoveryIndependent &&
+      !recoveryContext
+    ) {
       const fresh = await binding.context.assemble(
         conn,
-        { ...claim, freshSession: true },
+        { ...claim, freshSession: true, resumeSessionId: undefined },
         prepared.get('subject'),
       );
       if (resume) {
         // Should the kept session be gone on the runner, the new one hears what came before from this.
         const kept = assembly;
         assembly = fresh;
-        const context = (await render()).layers.context;
+        const context =
+          fresh.recoveryContext ?? (await render()).layers.context;
         assembly = kept;
         if (context.trim() && context !== brief.layers.context)
           recoveryContext = context;

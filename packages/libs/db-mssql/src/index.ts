@@ -113,10 +113,13 @@ export const mssqlDriver: DatabaseDriverDefinition<
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
         ) {
-          query[method](
-            `cast(?? as varbinary(max)) ${node.operator === '$eq' ? '=' : '<>'} cast(? as varbinary(max))`,
-            [name, node.value],
-          );
+          // The column comparison can seek, and the binary comparison keeps
+          // collating equivalents such as different cases or trailing spaces distinct.
+          const comparison =
+            node.operator === '$eq'
+              ? '(?? = ? and cast(?? as varbinary(max)) = cast(? as varbinary(max)))'
+              : '(?? <> ? or cast(?? as varbinary(max)) <> cast(? as varbinary(max)))';
+          query[method](comparison, [name, node.value, name, node.value]);
           return { handled: true };
         }
         if (
