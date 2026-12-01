@@ -25,6 +25,10 @@ import { useViewer } from '../../hooks/use-viewer.js';
 import { canCreateIssues, canCreateProjects } from '../../lib/permissions.js';
 import { useProjectColumns } from './columns.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 /**
  * Route `/projects`: every project the viewer can see, with status, lead, progress and membership. A private project
  * (visibility `members`) is left out by the server for those who did not join it. The list is small, so search and
@@ -47,6 +51,7 @@ export default function ProjectsPage(): ReactElement {
   const newButton = (compact = false) =>
     canCreate ? (
       <Button
+        className={compact ? PHONE_PLUS : undefined}
         nativeButton={false}
         render={<Link to='new' />}
         aria-label={t('projects.new')}
