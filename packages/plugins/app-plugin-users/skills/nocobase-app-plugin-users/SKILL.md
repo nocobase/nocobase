@@ -147,7 +147,7 @@ this.release = this.app.container.resolve(userScopeServiceToken).register({
 });
 ```
 
-Read through the `connection` given; a type relative to a person reads `subjectId` from the same context and throws `UserScopeError('USER_SCOPE_SUBJECT_REQUIRED', …)` when it is absent. The Examples application's `client/pages/user-scopes/` and `server/providers/user-scope-examples.ts` show a department type and a "leaders up N levels" type over a sample hierarchy. Answer ids in an order that means something for the type; disabled accounts may be included, since the service removes them. A key is stored in configurations, so never rename it. On the client, in a client service provider's `boot()`:
+Read through the `connection` given; a type relative to a person reads `subjectId` from the same context and throws `UserScopeError('USER_SCOPE_SUBJECT_REQUIRED', …)` when it is absent. The Examples application's Choosing people page shows a department type and a "leaders up N levels" type over a sample hierarchy, registered in `server/providers/user-scope-examples.ts` and `client/lib/user-scope-types.ts`. Answer ids in an order that means something for the type; disabled accounts may be included, since the service removes them. A key is stored in configurations, so never rename it. On the client, in a client service provider's `boot()`:
 
 ```ts
 this.app.container.resolve(userScopeTypesToken).add({

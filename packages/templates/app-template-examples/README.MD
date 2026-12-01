@@ -275,6 +275,15 @@ Requests use `POST <app-base>/api/<repository>/<action>`, for example
 The response is wrapped in `{ "data": ... }`. Use the application's authenticated
 API client, for example `api.repository('analyticsChannels').findMany({ limit: 10 })`.
 
+### Choosing people example
+
+Open **Choosing people** from the homepage or navigation (`/user-scopes`). The page in `client/pages/user-scopes/index.tsx` renders the Users plugin's `UserScopePicker` the way an approval step would: conditions are combined in order and Preview shows whom they name, each person once. Specific users and users with a role come with the Users plugin; this application adds two more ways of choosing people, the way a departments plugin would. `server/providers/user-scope-examples.ts` registers them on `userScopeServiceToken` and `client/lib/user-scope-types.ts` on `userScopeTypesToken` (editors in `client/components/user-scope-editors.tsx`):
+
+- **Department members (example)** (`examples.department`): one department, or several with Multiple departments, including the departments below it, each leader before its members.
+- **Leaders above the person (example)** (`examples.leaders`, `{ levels: 1–3 }`): the leaders of the person's own department and those above it, nearest first. It resolves for the person the scope is for (`subjectId`), such as whoever starts an approval; **Preview as** chooses that person, and the signed-in user is the default.
+
+The sample organization lives in code, in `shared/user-scopes.ts`: Company (Grace Chen) → Sales (Henry Wu) → East sales team (Iris Park; Jack Lee, Kate Moore), and Company → Support (Liam Zhao; Mia Rossi). Its people are sample accounts created with sample data (`APP_SAMPLE_DATA=true`, or `pnpm nocobase db sample` later), emails ending in `@user-scopes.example.com`. Previewing leaders above Jack Lee lists Iris Park at one level, then Henry Wu at two and Grace Chen at three.
+
 ### External database example
 
 Not every database an application reads is one it owns. The `externalCrm`

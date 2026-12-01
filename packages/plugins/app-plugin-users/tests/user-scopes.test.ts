@@ -585,7 +585,10 @@ describe('user scopes', () => {
         data: { userIds: string[] };
       };
       expect(data.userIds).toEqual(await scopes.resolve(conditions));
-      expect(names(data.userIds)).toEqual(['Erin', 'Carol', 'Alice']);
+      // The role scope answers its holders in no particular order; Erin comes first from the first condition.
+      const [first, ...rest] = names(data.userIds);
+      expect(first).toBe('Erin');
+      expect(rest.sort()).toEqual(['Alice', 'Carol']);
 
       const refused = await router.request(
         '/users/scopes/resolve',

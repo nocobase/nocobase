@@ -93,7 +93,8 @@ export default class UserScopeExamplesProvider extends ServiceProvider<Applicati
     if (this.app.container.has(sampleDataToken))
       this.app.container.resolve(sampleDataToken).register({
         name: 'app/user-scope-example-people',
-        packageName: '@nocobase/app-template-examples',
+        // The application itself, whose package name a generated application replaces.
+        packageName: 'app',
         run: () => this.createPeople(),
       });
     return Promise.resolve();
