@@ -648,6 +648,11 @@ const enUS = {
       'Conditions are combined in order, and each person appears once. Leaders above the person depend on whom the scope is resolved for: Preview resolves it for the person chosen in Preview as.',
     previewAs: 'Preview as',
     me: 'Me (signed-in user)',
+    subjectLoading: 'Loading {{name}}’s account before previewing for them…',
+    subjectFailed:
+      'The sample people could not be loaded, so Preview cannot resolve for {{name}}. Choose Me or reload the page.',
+    subjectMissing:
+      '{{name}} has no account in this application, so Preview cannot resolve for them. Choose someone else or Me.',
     saved: 'Saved configuration',
     organization: 'Sample organization',
     leader: 'Leader: {{name}}',

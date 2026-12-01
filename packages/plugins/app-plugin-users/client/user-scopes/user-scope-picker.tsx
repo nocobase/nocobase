@@ -48,6 +48,11 @@ export interface UserScopePickerProps {
    * would start the work. Defaults to the signed-in user.
    */
   readonly previewSubjectId?: string;
+  /**
+   * Why the preview cannot run yet, such as the person to preview for still loading. When set, the Preview button is
+   * disabled and this text is shown beside it.
+   */
+  readonly previewUnavailable?: string;
   readonly className?: string;
 }
 
@@ -96,6 +101,7 @@ export function UserScopePicker({
   preview = true,
   previewSize = 20,
   previewSubjectId,
+  previewUnavailable,
   className,
 }: UserScopePickerProps): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
@@ -208,117 +214,133 @@ export function UserScopePicker({
           {t('userScopes.empty')}
         </p>
       ) : (
-        <ol
-          className='flex flex-col gap-2'
-          aria-label={t('userScopes.conditions')}
-        >
-          {value.map((condition, index) => {
-            const type = types.find((item) => item.key === condition.type);
-            const label = t('userScopes.conditionLabel', {
-              position: index + 1,
-              title: type ? title(type) : condition.type,
-            });
-            const Editor = type?.Editor;
-            const state = states[index];
-            return (
-              <li
-                key={keys.list[index]}
-                aria-label={label}
-                className={cn(
-                  'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
-                  errors.has(index) && 'border-destructive',
-                )}
-              >
-                <div className='flex items-center gap-2'>
-                  <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums'>
-                    {index + 1}
-                  </span>
-                  <span className='min-w-0 flex-1 truncate text-sm font-medium'>
-                    {type ? title(type) : condition.type}
-                  </span>
-                  {index > 0 && (
-                    <Badge variant='outline' className='hidden sm:inline-flex'>
-                      {t('userScopes.or')}
-                    </Badge>
+        <>
+          {value.length > 1 && (
+            <p
+              id={`${idBase}-relation`}
+              className='text-sm text-muted-foreground'
+            >
+              {t('userScopes.anyCondition')}
+            </p>
+          )}
+          <ol
+            className='flex flex-col gap-2'
+            aria-label={t('userScopes.conditions')}
+            {...(value.length > 1
+              ? { 'aria-describedby': `${idBase}-relation` }
+              : {})}
+          >
+            {value.map((condition, index) => {
+              const type = types.find((item) => item.key === condition.type);
+              const label = t('userScopes.conditionLabel', {
+                position: index + 1,
+                title: type ? title(type) : condition.type,
+              });
+              const Editor = type?.Editor;
+              const state = states[index];
+              return (
+                <li
+                  key={keys.list[index]}
+                  aria-label={label}
+                  className={cn(
+                    'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    errors.has(index) && 'border-destructive',
                   )}
-                  <div className='flex shrink-0 items-center'>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label={t('userScopes.moveUp', { label })}
-                      disabled={disabled || index === 0}
-                      onClick={() => move(index, -1)}
-                    >
-                      <ArrowUpIcon />
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label={t('userScopes.moveDown', { label })}
-                      disabled={disabled || index === value.length - 1}
-                      onClick={() => move(index, 1)}
-                    >
-                      <ArrowDownIcon />
-                    </Button>
-                    <Button
-                      type='button'
-                      variant='ghost'
-                      size='icon-sm'
-                      aria-label={t('userScopes.remove', { label })}
-                      disabled={disabled}
-                      onClick={() => remove(index)}
-                    >
-                      <Trash2Icon />
-                    </Button>
-                  </div>
-                </div>
-                {!type || !Editor ? (
-                  <p className='text-sm text-destructive'>
-                    {t('userScopes.unknownType', { type: condition.type })}
-                  </p>
-                ) : state === 'invalid' ? (
-                  <InvalidCondition
-                    disabled={disabled}
-                    onReset={() => replace(index, type.defaultParams())}
-                  />
-                ) : (
-                  <EditorBoundary
-                    params={condition.params}
-                    fallback={
-                      <InvalidCondition
+                >
+                  <div className='flex items-center gap-2'>
+                    <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums'>
+                      {index + 1}
+                    </span>
+                    <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                      {type ? title(type) : condition.type}
+                    </span>
+                    {index > 0 && (
+                      <Badge
+                        variant='outline'
+                        className='hidden sm:inline-flex'
+                      >
+                        {t('userScopes.or')}
+                      </Badge>
+                    )}
+                    <div className='flex shrink-0 items-center'>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.moveUp', { label })}
+                        disabled={disabled || index === 0}
+                        onClick={() => move(index, -1)}
+                      >
+                        <ArrowUpIcon />
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.moveDown', { label })}
+                        disabled={disabled || index === value.length - 1}
+                        onClick={() => move(index, 1)}
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.remove', { label })}
                         disabled={disabled}
-                        onReset={() => replace(index, type.defaultParams())}
-                      />
-                    }
-                  >
-                    <Editor
-                      value={condition.params}
-                      label={label}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </div>
+                  {!type || !Editor ? (
+                    <p className='text-sm text-destructive'>
+                      {t('userScopes.unknownType', { type: condition.type })}
+                    </p>
+                  ) : state === 'invalid' ? (
+                    <InvalidCondition
                       disabled={disabled}
-                      {...(errors.has(index)
-                        ? {
-                            error: errors.get(index),
-                            errorId: `${idBase}-${index}-error`,
-                          }
-                        : {})}
-                      onChange={(params) => replace(index, params)}
+                      onReset={() => replace(index, type.defaultParams())}
                     />
-                  </EditorBoundary>
-                )}
-                {errors.has(index) && (
-                  <p
-                    id={`${idBase}-${index}-error`}
-                    className='text-sm text-destructive'
-                  >
-                    {errors.get(index)}
-                  </p>
-                )}
-              </li>
-            );
-          })}
-        </ol>
+                  ) : (
+                    <EditorBoundary
+                      params={condition.params}
+                      fallback={
+                        <InvalidCondition
+                          disabled={disabled}
+                          onReset={() => replace(index, type.defaultParams())}
+                        />
+                      }
+                    >
+                      <Editor
+                        value={condition.params}
+                        label={label}
+                        disabled={disabled}
+                        {...(errors.has(index)
+                          ? {
+                              error: errors.get(index),
+                              errorId: `${idBase}-${index}-error`,
+                            }
+                          : {})}
+                        onChange={(params) => replace(index, params)}
+                      />
+                    </EditorBoundary>
+                  )}
+                  {errors.has(index) && (
+                    <p
+                      id={`${idBase}-${index}-error`}
+                      className='text-sm text-destructive'
+                    >
+                      {errors.get(index)}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
       )}
       <div className='flex flex-wrap items-center gap-2'>
         <DropdownMenu>
@@ -343,8 +365,14 @@ export function UserScopePicker({
             variant='ghost'
             size='sm'
             disabled={
-              disabled || current?.status === 'loading' || value.length === 0
+              disabled ||
+              current?.status === 'loading' ||
+              value.length === 0 ||
+              Boolean(previewUnavailable)
             }
+            {...(previewUnavailable
+              ? { 'aria-describedby': `${idBase}-preview-unavailable` }
+              : {})}
             onClick={runPreview}
           >
             <UsersIcon />
@@ -352,6 +380,15 @@ export function UserScopePicker({
               ? t('userScopes.previewing')
               : t('userScopes.preview')}
           </Button>
+        )}
+        {preview && previewUnavailable && (
+          <p
+            id={`${idBase}-preview-unavailable`}
+            role='status'
+            className='text-sm text-muted-foreground'
+          >
+            {previewUnavailable}
+          </p>
         )}
       </div>
       {preview && current?.status === 'failed' && (

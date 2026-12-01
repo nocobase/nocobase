@@ -332,6 +332,84 @@ it('searches specific users by name and loads further pages', async () => {
   ]);
 });
 
+it('offers none of the previous search’s people while a changed search waits for its answer', async () => {
+  const user = userEvent.setup();
+  const plain = api();
+  // The answer for "Person 2" is held until the test releases it, as on a slow connection.
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const calls = vi.fn(async (call: ApiCall) => {
+    if (call.path === 'users/scopes/candidates' && call.query?.q === 'Person 2')
+      await held;
+    return plain(call);
+  });
+  const changes = vi.fn();
+  await renderWithApp(
+    <Harness
+      initial={[{ type: 'users', params: { userIds: [] } }]}
+      onChange={changes}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  const search = await screen.findByRole('combobox', {
+    name: 'Search users for Condition 1: Specific users',
+  });
+  await user.click(search);
+  await user.type(search, 'Person 1');
+  await waitFor(() =>
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Person 10'),
+  );
+
+  await user.clear(search);
+  await user.type(search, 'Person 2');
+  // Before the new answer: Person 1x is no longer offered, and the list says it is searching.
+  expect(screen.queryAllByRole('option')).toEqual([]);
+  expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+  expect(changes).not.toHaveBeenCalled();
+  // Still nothing to choose while the request is on its way.
+  await waitFor(() =>
+    expect(calls).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: expect.objectContaining({ q: 'Person 2' }),
+      }),
+    ),
+  );
+  expect(screen.queryAllByRole('option')).toEqual([]);
+  expect(screen.getByRole('status')).toHaveTextContent('Searching…');
+
+  release();
+  await waitFor(() =>
+    expect(screen.getAllByRole('option')[0]).toHaveTextContent('Person 20'),
+  );
+  await user.click(screen.getByRole('option', { name: /Person 21/u }));
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'users', params: { userIds: ['u21'] } },
+  ]);
+});
+
+it('says that people matching any condition are included once there are two conditions', async () => {
+  const hint =
+    'Anyone who matches any condition is included; people who match several are counted once.';
+  await renderWithApp(
+    <Harness initial={[{ type: 'users', params: { userIds: ['u1'] } }]} />,
+    { namespace, namespaces, services, fetch: answerApi(api()) },
+  );
+  await screen.findByRole('listitem', { name: 'Condition 1: Specific users' });
+  expect(screen.queryByText(hint)).not.toBeInTheDocument();
+
+  const user = userEvent.setup();
+  await user.click(screen.getByRole('button', { name: 'Add condition' }));
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Users with a role' }),
+  );
+  expect(await screen.findByText(hint)).toBeInTheDocument();
+  expect(
+    screen.getByRole('list', { name: 'Conditions' }),
+  ).toHaveAccessibleDescription(hint);
+});
+
 it('names saved users, and marks ones that are no longer available', async () => {
   await renderWithApp(
     <Harness
@@ -754,7 +832,42 @@ it('opens a saved single-role condition as one role, and keeps it when Multiple 
   expect(await screen.findByText('Finance')).toBeInTheDocument();
 });
 
-it('marks several roles or departments saved without multiple as invalid, as the server does, without asking it', async () => {
+it('opens several roles saved before Multiple roles existed with the switch on, and previews them all', async () => {
+  const user = userEvent.setup();
+  const sent: unknown[] = [];
+  const calls = api((call) => {
+    sent.push((call.json as { conditions: unknown }).conditions);
+    return { data: { userIds: ['u1'], total: 1, users: [people[1]] } };
+  });
+  const legacy = [
+    { type: 'role', params: { scope: 'app', roles: ['reviewer', 'finance'] } },
+  ];
+  await renderWithApp(<Harness initial={legacy} />, {
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  const card = await screen.findByRole('listitem', {
+    name: 'Condition 1: Users with a role',
+  });
+  expect(await within(card).findByText('Reviewer')).toBeInTheDocument();
+  expect(within(card).getByText('Finance')).toBeInTheDocument();
+  expect(
+    within(card).getByRole('switch', { name: 'Multiple roles' }),
+  ).toBeChecked();
+  expect(
+    within(card).queryByText(
+      "This condition's saved settings are invalid. Reset it or remove it.",
+    ),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(await screen.findByText('Person 01')).toBeInTheDocument();
+  // The saved settings are previewed as they are, as the server resolves them at run time.
+  expect(sent).toEqual([legacy]);
+});
+
+it('marks several roles with Multiple roles off, or several departments without multiple, as invalid, as the server does, without asking it', async () => {
   const user = userEvent.setup();
   const calls = api();
   await renderWithApp(
@@ -762,7 +875,11 @@ it('marks several roles or departments saved without multiple as invalid, as the
       initial={[
         {
           type: 'role',
-          params: { scope: 'app', roles: ['reviewer', 'finance'] },
+          params: {
+            scope: 'app',
+            roles: ['reviewer', 'finance'],
+            multiple: false,
+          },
         },
         { type: 'department', params: { departmentIds: ['sales', 'support'] } },
       ]}

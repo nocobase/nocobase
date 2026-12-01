@@ -181,6 +181,8 @@ const esES: LocaleResource<typeof enUS> = {
     empty: 'Aún no hay condiciones. Añade una para elegir a quién se incluye.',
     addCondition: 'Añadir condición',
     or: 'o',
+    anyCondition:
+      'Se incluye a quien cumpla cualquiera de las condiciones; quien cumpla varias cuenta una sola vez.',
     moveUp: 'Subir {{label}}',
     moveDown: 'Bajar {{label}}',
     remove: 'Quitar {{label}}',
@@ -201,6 +203,7 @@ const esES: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Buscar usuarios para {{label}}',
     unavailableUser: 'Usuario no disponible',
     loading: 'Cargando…',
+    searching: 'Buscando…',
     loadMore: 'Cargar más ({{shown}} de {{total}})',
     noUsersFound: 'No se encontraron usuarios',
     loadUsersFailed: 'No se pudieron cargar los usuarios.',

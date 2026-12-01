@@ -174,6 +174,8 @@ const messages = {
     empty: 'No conditions yet. Add one to choose who is included.',
     addCondition: 'Add condition',
     or: 'or',
+    anyCondition:
+      'Anyone who matches any condition is included; people who match several are counted once.',
     moveUp: 'Move {{label}} up',
     moveDown: 'Move {{label}} down',
     remove: 'Remove {{label}}',
@@ -192,6 +194,7 @@ const messages = {
     searchUsersFor: 'Search users for {{label}}',
     unavailableUser: 'Unavailable user',
     loading: 'Loading…',
+    searching: 'Searching…',
     loadMore: 'Load more ({{shown}} of {{total}})',
     noUsersFound: 'No users found',
     loadUsersFailed: 'Users could not be loaded.',

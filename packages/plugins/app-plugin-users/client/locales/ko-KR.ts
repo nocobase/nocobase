@@ -174,6 +174,8 @@ const koKR: LocaleResource<typeof enUS> = {
     empty: '아직 조건이 없습니다. 조건을 추가해 포함할 사람을 고르세요.',
     addCondition: '조건 추가',
     or: '또는',
+    anyCondition:
+      '조건 중 하나라도 일치하는 사용자가 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
     moveUp: '{{label}} 위로 이동',
     moveDown: '{{label}} 아래로 이동',
     remove: '{{label}} 삭제',
@@ -192,6 +194,7 @@ const koKR: LocaleResource<typeof enUS> = {
     searchUsersFor: '{{label}}의 사용자 검색',
     unavailableUser: '사용할 수 없는 사용자',
     loading: '불러오는 중…',
+    searching: '검색 중…',
     loadMore: '더 불러오기 ({{shown}} / {{total}})',
     noUsersFound: '사용자를 찾을 수 없습니다',
     loadUsersFailed: '사용자를 불러오지 못했습니다.',

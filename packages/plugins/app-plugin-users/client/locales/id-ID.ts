@@ -180,6 +180,8 @@ const idID: LocaleResource<typeof enUS> = {
       'Belum ada ketentuan. Tambahkan satu untuk memilih siapa yang disertakan.',
     addCondition: 'Tambah ketentuan',
     or: 'atau',
+    anyCondition:
+      'Siapa pun yang memenuhi salah satu kondisi akan disertakan; yang memenuhi beberapa kondisi dihitung sekali.',
     moveUp: 'Pindahkan {{label}} ke atas',
     moveDown: 'Pindahkan {{label}} ke bawah',
     remove: 'Hapus {{label}}',
@@ -198,6 +200,7 @@ const idID: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Cari pengguna untuk {{label}}',
     unavailableUser: 'Pengguna tidak tersedia',
     loading: 'Memuat…',
+    searching: 'Mencari…',
     loadMore: 'Muat lebih banyak ({{shown}} dari {{total}})',
     noUsersFound: 'Tidak ada pengguna',
     loadUsersFailed: 'Pengguna tidak dapat dimuat.',

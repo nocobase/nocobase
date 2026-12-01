@@ -181,6 +181,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       'Ainda não há condições. Adicione uma para escolher quem é incluído.',
     addCondition: 'Adicionar condição',
     or: 'ou',
+    anyCondition:
+      'Quem atende a qualquer condição é incluído; quem atende a várias é contado uma vez.',
     moveUp: 'Mover {{label}} para cima',
     moveDown: 'Mover {{label}} para baixo',
     remove: 'Remover {{label}}',
@@ -201,6 +203,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Pesquisar usuários para {{label}}',
     unavailableUser: 'Usuário indisponível',
     loading: 'Carregando…',
+    searching: 'Pesquisando…',
     loadMore: 'Carregar mais ({{shown}} de {{total}})',
     noUsersFound: 'Nenhum usuário encontrado',
     loadUsersFailed: 'Não foi possível carregar os usuários.',

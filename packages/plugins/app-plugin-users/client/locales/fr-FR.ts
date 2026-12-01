@@ -183,6 +183,8 @@ const frFR: LocaleResource<typeof enUS> = {
       'Aucune condition pour l’instant. Ajoutez-en une pour choisir qui est inclus.',
     addCondition: 'Ajouter une condition',
     or: 'ou',
+    anyCondition:
+      'Toute personne qui remplit l’une des conditions est incluse ; une personne qui en remplit plusieurs n’est comptée qu’une fois.',
     moveUp: 'Monter {{label}}',
     moveDown: 'Descendre {{label}}',
     remove: 'Supprimer {{label}}',
@@ -203,6 +205,7 @@ const frFR: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Rechercher des utilisateurs pour {{label}}',
     unavailableUser: 'Utilisateur indisponible',
     loading: 'Chargement…',
+    searching: 'Recherche…',
     loadMore: 'Charger plus ({{shown}} sur {{total}})',
     noUsersFound: 'Aucun utilisateur trouvé',
     loadUsersFailed: 'Impossible de charger les utilisateurs.',

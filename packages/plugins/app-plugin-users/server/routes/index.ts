@@ -1239,7 +1239,7 @@ function userScopeRoutes(
         action: USER_READ_ACTION,
       }),
       description:
-        'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it.',
+        'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it. Naming anyone other than the signed-in user also requires `update` on that user (`403` otherwise).',
       responses: {
         200: dataResponse(ResolvedUserScopeSchema),
         ...apiErrorResponses,
@@ -1253,8 +1253,12 @@ function userScopeRoutes(
         subjectId,
       } = context.req.valid('json');
       const principal = context.get('authz').identity.principal;
-      const subject =
-        subjectId ?? (principal.type === 'user' ? principal.id : undefined);
+      const self = principal.type === 'user' ? principal.id : undefined;
+      // Resolving for someone else can reveal what a type knows about them, such as whom they report to, so it takes
+      // the same grant as changing that person's account; anyone who may read users may resolve for themselves.
+      if (subjectId !== undefined && subjectId !== self)
+        await requireUserAction(context, subjectId, 'update');
+      const subject = subjectId ?? self;
       const userIds = await scopes().resolve(
         conditions,
         subject ? { subjectId: subject } : {},

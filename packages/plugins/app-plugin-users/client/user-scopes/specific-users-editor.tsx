@@ -149,8 +149,12 @@ export function SpecificUsersEditor({
         email: '',
       },
   );
-  const items = results?.items ?? [];
-  const hasMore = results ? results.items.length < results.total : false;
+  // Only the answer for what the search box says now can be chosen: while a changed term waits for its answer, the
+  // previous term's people are not offered, so none of them is picked by mistake under the new name.
+  const term = query.trim();
+  const current = results?.search === term ? results : undefined;
+  const items = current?.items ?? [];
+  const hasMore = current ? current.items.length < current.total : false;
   const describedBy = error ? errorId : undefined;
 
   return (
@@ -228,9 +232,11 @@ export function SpecificUsersEditor({
             >
               {loadError
                 ? t('userScopes.loadUsersFailed')
-                : loading || !results
-                  ? t('userScopes.loading')
-                  : t('userScopes.noUsersFound')}
+                : !current && term
+                  ? t('userScopes.searching')
+                  : loading || !current
+                    ? t('userScopes.loading')
+                    : t('userScopes.noUsersFound')}
             </p>
           )}
           {hasMore && (
@@ -241,13 +247,13 @@ export function SpecificUsersEditor({
                 size='sm'
                 className='w-full'
                 disabled={loading}
-                onClick={() => load(results!.search, results!.page + 1)}
+                onClick={() => load(current!.search, current!.page + 1)}
               >
                 {loading
                   ? t('userScopes.loading')
                   : t('userScopes.loadMore', {
-                      shown: results!.items.length,
-                      total: results!.total,
+                      shown: current!.items.length,
+                      total: current!.total,
                     })}
               </Button>
             </div>

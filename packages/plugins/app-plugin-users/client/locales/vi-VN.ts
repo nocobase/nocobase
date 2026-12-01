@@ -179,6 +179,8 @@ const viVN: LocaleResource<typeof enUS> = {
       'Chưa có điều kiện nào. Thêm một điều kiện để chọn những ai được bao gồm.',
     addCondition: 'Thêm điều kiện',
     or: 'hoặc',
+    anyCondition:
+      'Bất kỳ ai khớp với một điều kiện bất kỳ đều được chọn; người khớp nhiều điều kiện chỉ được tính một lần.',
     moveUp: 'Di chuyển {{label}} lên',
     moveDown: 'Di chuyển {{label}} xuống',
     remove: 'Xóa {{label}}',
@@ -197,6 +199,7 @@ const viVN: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Tìm người dùng cho {{label}}',
     unavailableUser: 'Người dùng không khả dụng',
     loading: 'Đang tải…',
+    searching: 'Đang tìm kiếm…',
     loadMore: 'Tải thêm ({{shown}} / {{total}})',
     noUsersFound: 'Không tìm thấy người dùng',
     loadUsersFailed: 'Không thể tải người dùng.',

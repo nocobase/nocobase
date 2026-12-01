@@ -22,8 +22,19 @@ export interface RoleParams {
   /** The role scope, `app` for the application's roles. */
   readonly scope: string;
   readonly roles: readonly string[];
-  /** Whether several roles may be chosen; without it the condition names exactly one. */
+  /**
+   * Whether several roles may be chosen. Left out, a condition holding several roles was saved before the flag existed
+   * and still names them all (`isMultipleRoles`).
+   */
   readonly multiple?: boolean;
+}
+
+/** Whether a role condition names several roles: `multiple: true`, or several roles saved before the flag existed. */
+export function isMultipleRoles(params: RoleParams): boolean {
+  return (
+    params.multiple === true ||
+    (params.multiple === undefined && params.roles.length > 1)
+  );
 }
 
 /**
@@ -83,7 +94,7 @@ export function RoleEditor({
             onChange({
               scope: String(next),
               roles: [],
-              ...(value.multiple ? { multiple: true } : {}),
+              ...(isMultipleRoles(value) ? { multiple: true } : {}),
             })
           }
         >
@@ -118,7 +129,7 @@ export function RoleEditor({
               : undefined
           }
           value={value.roles}
-          multiple={value.multiple === true}
+          multiple={isMultipleRoles(value)}
           disabled={disabled}
           searchLabel={t('userScopes.searchRolesFor', { label })}
           placeholder={t('userScopes.searchRoles')}

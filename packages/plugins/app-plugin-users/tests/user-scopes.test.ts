@@ -250,21 +250,57 @@ describe('user scopes', () => {
       expect(reversed).toEqual([...new Set([...reviewers, ...approvers])]);
     });
 
-    it('refuses several roles in a condition that does not allow multiple roles', async () => {
-      for (const params of [
-        { scope: 'app', roles: ['reviewer', 'reviewer'] },
-        { scope: 'app', roles: ['reviewer', 'reviewer'], multiple: false },
-      ])
-        await expect(
-          scopes.resolve([
-            { type: 'users', params: { userIds: [ids.Alice] } },
-            { type: 'role', params },
-          ]),
-        ).rejects.toMatchObject({
-          code: 'INVALID_USER_SCOPE_PARAMS',
-          index: 1,
-          field: 'params.roles',
-        });
+    it('resolves several roles saved before the multiple flag existed, in their order', async () => {
+      await authorization.permissionSets.create({
+        key: 'approver',
+        title: 'Approver',
+        grants: [],
+      });
+      await authorization.permissionSets.assign({
+        subject: { type: 'user', id: ids.Erin! },
+        permissionSet: 'approver',
+      });
+      // What the role editor saved before `multiple` existed: several roles, no flag.
+      const legacy = await scopes.resolve([
+        {
+          type: 'role',
+          params: { scope: 'app', roles: ['approver', 'reviewer'] },
+        },
+      ]);
+      expect(legacy).toEqual(
+        await scopes.resolve([
+          {
+            type: 'role',
+            params: {
+              scope: 'app',
+              roles: ['approver', 'reviewer'],
+              multiple: true,
+            },
+          },
+        ]),
+      );
+      expect(names(legacy)[0]).toBe('Erin');
+      expect(names(legacy).slice(1).sort()).toEqual(['Alice', 'Carol']);
+    });
+
+    it('refuses several roles in a condition that explicitly allows only one', async () => {
+      await expect(
+        scopes.resolve([
+          { type: 'users', params: { userIds: [ids.Alice] } },
+          {
+            type: 'role',
+            params: {
+              scope: 'app',
+              roles: ['reviewer', 'reviewer'],
+              multiple: false,
+            },
+          },
+        ]),
+      ).rejects.toMatchObject({
+        code: 'INVALID_USER_SCOPE_PARAMS',
+        index: 1,
+        field: 'params.roles',
+      });
       await expect(
         scopes.resolve([
           {
@@ -423,6 +459,26 @@ describe('user scopes', () => {
       });
     });
 
+    it('resolves a role inside the caller’s transaction, seeing a role and member that transaction added', async () => {
+      // A single-connection database (SQLite) waits forever for a second connection while the transaction holds the
+      // first, so every read of the resolution has to go through the transaction's own connection.
+      const resolved = await fixture.database.transaction(
+        async (connection) => {
+          const sets = authorization.permissionSets.withTransaction(connection);
+          await sets.create({ key: 'approver', title: 'Approver', grants: [] });
+          await sets.assign({
+            subject: { type: 'user', id: ids.Erin! },
+            permissionSet: 'approver',
+          });
+          return scopes.resolve(
+            [{ type: 'role', params: { scope: 'app', roles: ['approver'] } }],
+            { connection },
+          );
+        },
+      );
+      expect(names(resolved)).toEqual(['Erin']);
+    });
+
     it('resolves a role with more members than a call can take as arguments', async () => {
       const members = Array.from(
         { length: 300_000 },
@@ -491,8 +547,15 @@ describe('user scopes', () => {
 
   describe('HTTP API', () => {
     function application(
-      mode: 'anonymous' | 'forbidden' | 'allowed',
+      mode: 'anonymous' | 'forbidden' | 'allowed' | 'manager',
     ): AppPluginApplication {
+      const deny = () =>
+        Promise.reject(
+          new AuthorizationDeniedError({
+            effect: 'deny',
+            reasons: [{ code: 'DENIED', message: 'Forbidden' }],
+          }),
+        );
       const container = new ServiceContainer();
       container.instance(authenticationToken, {
         optional: () => async (_context, next) => {
@@ -508,17 +571,17 @@ describe('user scopes', () => {
         middleware: () => async (context, next) => {
           context.set('authz', {
             identity: { principal: { type: 'user', id: ids.Alice } },
+            // `allowed` may read users; `manager` may also update them. Anything else is unexpected.
             require: (request: { resource: unknown; action: string }) =>
               mode === 'forbidden'
-                ? Promise.reject(
-                    new AuthorizationDeniedError({
-                      effect: 'deny',
-                      reasons: [{ code: 'DENIED', message: 'Forbidden' }],
-                    }),
-                  )
+                ? deny()
                 : request.action === 'read'
                   ? Promise.resolve()
-                  : Promise.reject(new Error(`Unexpected ${request.action}`)),
+                  : request.action === 'update'
+                    ? mode === 'manager'
+                      ? Promise.resolve()
+                      : deny()
+                    : Promise.reject(new Error(`Unexpected ${request.action}`)),
           });
           await next();
         },
@@ -563,7 +626,7 @@ describe('user scopes', () => {
       expect(data.users.map((user) => user.name)).toEqual(['Bob', 'Alice']);
     });
 
-    it('previews several roles as the service resolves them, and refuses several roles without multiple', async () => {
+    it('previews several roles as the service resolves them, and refuses several roles with multiple off', async () => {
       const router = await apiRoutes.createRouter(application('allowed'));
       const conditions = [
         { type: 'users', params: { userIds: [ids.Erin] } },
@@ -596,7 +659,11 @@ describe('user scopes', () => {
           conditions: [
             {
               type: 'role',
-              params: { scope: 'app', roles: ['reviewer', 'reviewer'] },
+              params: {
+                scope: 'app',
+                roles: ['reviewer', 'reviewer'],
+                multiple: false,
+              },
             },
           ],
         }),
@@ -610,7 +677,7 @@ describe('user scopes', () => {
       });
     });
 
-    it('previews a condition relative to a person for the signed-in user, or for the subject asked for', async () => {
+    it('previews a condition relative to a person for the signed-in user, and for someone else only with update on that user', async () => {
       scopes.register({
         key: 'self',
         title: 'The person themselves',
@@ -618,18 +685,36 @@ describe('user scopes', () => {
         resolve: (_params, { subjectId }) =>
           Promise.resolve(subjectId ? [subjectId] : []),
       });
-      const router = await apiRoutes.createRouter(application('allowed'));
-      const ask = async (body: object) =>
-        (
-          (await (
-            await router.request('/users/scopes/resolve', post(body))
-          ).json()) as { data: { userIds: string[] } }
-        ).data.userIds;
       const conditions = [{ type: 'self', params: {} }];
-      expect(names(await ask({ conditions }))).toEqual(['Alice']);
-      expect(names(await ask({ conditions, subjectId: ids.Erin }))).toEqual([
-        'Erin',
-      ]);
+      const ask = async (
+        mode: 'allowed' | 'manager',
+        body: object,
+      ): Promise<{ status: number; userIds?: string[] }> => {
+        const router = await apiRoutes.createRouter(application(mode));
+        const response = await router.request(
+          '/users/scopes/resolve',
+          post({ conditions, ...body }),
+        );
+        const json = (await response.json()) as {
+          data?: { userIds: string[] };
+        };
+        return { status: response.status, userIds: json.data?.userIds };
+      };
+      // Someone who may only read users previews for themselves, named or not.
+      for (const body of [{}, { subjectId: ids.Alice }])
+        expect(await ask('allowed', body)).toEqual({
+          status: 200,
+          userIds: [ids.Alice],
+        });
+      // Resolving for someone else could reveal what a type knows about them, such as their reporting line.
+      expect(await ask('allowed', { subjectId: ids.Erin })).toEqual({
+        status: 403,
+      });
+      // Who may update that person's account may preview for them.
+      expect(await ask('manager', { subjectId: ids.Erin })).toEqual({
+        status: 200,
+        userIds: [ids.Erin],
+      });
     });
 
     it('answers an unregistered type and a deleted role with a field violation', async () => {

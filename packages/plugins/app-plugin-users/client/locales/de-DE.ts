@@ -185,6 +185,8 @@ const deDE: LocaleResource<typeof enUS> = {
       'Noch keine Bedingungen. Fügen Sie eine hinzu, um festzulegen, wer einbezogen wird.',
     addCondition: 'Bedingung hinzufügen',
     or: 'oder',
+    anyCondition:
+      'Alle, die eine der Bedingungen erfüllen, werden einbezogen; wer mehrere erfüllt, zählt einmal.',
     moveUp: '{{label}} nach oben verschieben',
     moveDown: '{{label}} nach unten verschieben',
     remove: '{{label}} entfernen',
@@ -203,6 +205,7 @@ const deDE: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Benutzer für {{label}} suchen',
     unavailableUser: 'Nicht verfügbarer Benutzer',
     loading: 'Wird geladen…',
+    searching: 'Suche läuft…',
     loadMore: 'Mehr laden ({{shown}} von {{total}})',
     noUsersFound: 'Keine Benutzer gefunden',
     loadUsersFailed: 'Benutzer konnten nicht geladen werden.',

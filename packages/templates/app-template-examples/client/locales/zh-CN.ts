@@ -611,6 +611,11 @@ const zhCN: AppResource = {
       '条件按顺序合并，每人只出现一次。“某人的上级领导”取决于为谁解析：预览会为“预览身份”中选择的人解析。',
     previewAs: '预览身份',
     me: '我（当前登录用户）',
+    subjectLoading: '正在加载 {{name}} 的账号，加载后才能为其预览…',
+    subjectFailed:
+      '示例人员加载失败，无法为 {{name}} 预览。请选择“我”或刷新页面。',
+    subjectMissing:
+      '{{name}} 在本应用中没有账号，无法为其预览。请选择其他人或“我”。',
     saved: '保存的配置',
     organization: '示例组织',
     leader: '负责人：{{name}}',

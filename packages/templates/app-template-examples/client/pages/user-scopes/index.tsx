@@ -65,9 +65,20 @@ export default function UserScopesExamplePage(): ReactElement {
     return person ? byEmail.get(person.email) : undefined;
   };
   const missingPeople = accounts.isSuccess && byEmail.size === 0;
-  const subjectId = subject === ME ? undefined : accountOf(subject)?.id;
   const nameOf = (key: string) =>
     accountOf(key)?.name ?? examplePerson(key)?.name ?? key;
+  // Only Me leaves the person out, so the server resolves for the signed-in user. Anyone else is previewed for once
+  // their account is known; until then Preview stays off and says why, rather than quietly resolving for Me.
+  const subjectId = subject === ME ? undefined : accountOf(subject)?.id;
+  const subjectName = subject === ME ? '' : nameOf(subject);
+  const previewUnavailable =
+    subject === ME || subjectId
+      ? undefined
+      : accounts.isError
+        ? t('userScopeExample.subjectFailed', { name: subjectName })
+        : accounts.isSuccess
+          ? t('userScopeExample.subjectMissing', { name: subjectName })
+          : t('userScopeExample.subjectLoading', { name: subjectName });
 
   return (
     <PageContainer>
@@ -127,6 +138,7 @@ export default function UserScopesExamplePage(): ReactElement {
             value={value}
             onChange={setValue}
             {...(subjectId ? { previewSubjectId: subjectId } : {})}
+            {...(previewUnavailable ? { previewUnavailable } : {})}
           />
           <details className='rounded-lg border bg-muted/40 p-3 text-sm'>
             <summary className='cursor-pointer font-medium'>

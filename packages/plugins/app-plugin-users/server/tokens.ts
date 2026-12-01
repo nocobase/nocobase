@@ -63,7 +63,11 @@ export interface UserRoleScope {
   /** The scope shows direct roles while authenticated-subject permissions apply separately. */
   readonly hasAuthenticatedDefaultAccess?: boolean | (() => Promise<boolean>);
   readonly defaultValue?: UserRoleValue;
-  options(): Promise<readonly UserRoleOption[]>;
+  /**
+   * The roles a person may hold. A caller inside a transaction passes its `connection`, so the roles that transaction
+   * created are listed and the read never waits for another connection.
+   */
+  options(connection?: DatabaseConnection): Promise<readonly UserRoleOption[]>;
   get(userId: string, connection: DatabaseConnection): Promise<UserRoleValue>;
   getMany?(
     userIds: readonly string[],

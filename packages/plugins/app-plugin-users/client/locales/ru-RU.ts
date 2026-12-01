@@ -184,6 +184,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     empty: 'Условий пока нет. Добавьте условие, чтобы выбрать, кто включён.',
     addCondition: 'Добавить условие',
     or: 'или',
+    anyCondition:
+      'Включаются все, кто соответствует любому из условий; соответствующие нескольким учитываются один раз.',
     moveUp: 'Переместить {{label}} вверх',
     moveDown: 'Переместить {{label}} вниз',
     remove: 'Удалить {{label}}',
@@ -206,6 +208,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     searchUsersFor: 'Искать пользователей для {{label}}',
     unavailableUser: 'Недоступный пользователь',
     loading: 'Загрузка…',
+    searching: 'Поиск…',
     loadMore: 'Загрузить ещё ({{shown}} из {{total}})',
     noUsersFound: 'Пользователи не найдены',
     loadUsersFailed: 'Не удалось загрузить пользователей.',

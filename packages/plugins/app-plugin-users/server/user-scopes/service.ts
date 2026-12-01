@@ -118,10 +118,13 @@ const RoleParams = z
     /** The role scope, `app` for the application's permission sets. */
     scope: z.string().min(1),
     roles: z.array(z.string().min(1)).min(1).max(100),
-    /** Whether the condition may name several roles; without it, it names exactly one. */
+    /**
+     * Whether the condition may name several roles. Settings saved before the flag existed leave it out and keep
+     * however many roles they hold; only an explicit `false` limits the condition to one.
+     */
     multiple: z.boolean().optional(),
   })
-  .refine((params) => params.multiple === true || params.roles.length === 1, {
+  .refine((params) => params.multiple !== false || params.roles.length === 1, {
     path: ['roles'],
     message: 'Choose one role, or set `multiple` to choose several.',
   });
@@ -233,7 +236,7 @@ export function createUserScopeService(options: {
           { field: 'params.scope' },
         );
       const available = new Set(
-        (await scope.options()).map((option) => option.value),
+        (await scope.options(connection)).map((option) => option.value),
       );
       const missing = params.roles.findIndex((role) => !available.has(role));
       if (missing >= 0)

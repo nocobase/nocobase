@@ -181,6 +181,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     empty: '条件はまだありません。条件を追加して対象者を選びます。',
     addCondition: '条件を追加',
     or: 'または',
+    anyCondition:
+      'いずれかの条件に一致するユーザーが含まれます。重複するユーザーは 1 人として数えます。',
     moveUp: '{{label}}を上へ移動',
     moveDown: '{{label}}を下へ移動',
     remove: '{{label}}を削除',
@@ -199,6 +201,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     searchUsersFor: '{{label}}のユーザーを検索',
     unavailableUser: '利用できないユーザー',
     loading: '読み込み中…',
+    searching: '検索中…',
     loadMore: 'さらに読み込む（{{shown}} / {{total}} 件表示）',
     noUsersFound: 'ユーザーが見つかりません',
     loadUsersFailed: 'ユーザーを読み込めませんでした。',
