@@ -513,7 +513,10 @@ export default function UsersPage(): ReactElement {
                   value={status}
                   onValueChange={(value) => update('status', String(value))}
                 >
-                  <SelectTrigger aria-label={t('management.status')}>
+                  <SelectTrigger
+                    className='w-full'
+                    aria-label={t('management.status')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
@@ -555,7 +558,10 @@ export default function UsersPage(): ReactElement {
                     );
                   }}
                 >
-                  <SelectTrigger aria-label={t('management.roleFilter')}>
+                  <SelectTrigger
+                    className='w-full'
+                    aria-label={t('management.roleFilter')}
+                  >
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
