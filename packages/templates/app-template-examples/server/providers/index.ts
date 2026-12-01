@@ -1,3 +1,4 @@
+import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import OnboardingRegistration from './onboarding-registration.js';
 import ProcurementRegistration from './procurement-registration.js';
@@ -14,6 +15,7 @@ import ExternalCrmProvider from './external-crm.js';
 import KnowledgeAccessProvider from './knowledge-access.js';
 import KnowledgeChatProvider from './knowledge-chat.js';
 import CustomerContactsAuthorizationProvider from './customer-contacts-authorization.js';
+import UserScopeExamplesProvider from './user-scope-examples.js';
 
 export {
   appExampleServiceToken,
@@ -23,6 +25,7 @@ export {
 const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   SubmissionProvider,
   ConversationSharingProvider,
+  CliActionGateProvider,
   ProcurementRegistration,
   OnboardingRegistration,
   AppExampleProvider,
@@ -33,6 +36,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   KnowledgeAccessProvider,
   KnowledgeChatProvider,
   CustomerContactsAuthorizationProvider,
+  UserScopeExamplesProvider,
 ];
 
 export default serviceProviders;

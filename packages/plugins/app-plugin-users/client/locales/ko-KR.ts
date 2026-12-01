@@ -163,6 +163,63 @@ const koKR: LocaleResource<typeof enUS> = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: '특정 사용자',
+      role: '역할별 사용자',
+    },
+    conditions: '조건',
+    conditionLabel: '조건 {{position}}: {{title}}',
+    empty: '아직 조건이 없습니다. 조건을 추가해 포함할 사람을 고르세요.',
+    addCondition: '조건 추가',
+    or: '또는',
+    anyCondition:
+      '조건 중 하나라도 일치하는 사용자가 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
+    moveUp: '{{label}} 위로 이동',
+    moveDown: '{{label}} 아래로 이동',
+    remove: '{{label}} 삭제',
+    unknownType:
+      '이 애플리케이션에서는 조건 유형 “{{type}}”을(를) 사용할 수 없습니다. 삭제하거나 이를 제공하는 플러그인을 설치하세요.',
+    preview: '사용자 미리 보기',
+    previewing: '미리 보는 중…',
+    previewResult: '미리 보기 결과',
+    previewRefused:
+      '해석할 수 없는 조건이 있습니다. 표시된 조건을 수정한 뒤 다시 미리 보세요.',
+    resolvedCount_one: '사용자 {{count}}명',
+    resolvedCount_other: '사용자 {{count}}명',
+    andMore_one: '외 {{count}}명',
+    andMore_other: '외 {{count}}명',
+    searchUsers: '이름으로 사용자 검색',
+    searchUsersFor: '{{label}}의 사용자 검색',
+    unavailableUser: '사용할 수 없는 사용자',
+    loading: '불러오는 중…',
+    searching: '검색 중…',
+    loadMore: '더 불러오기 ({{shown}} / {{total}})',
+    noUsersFound: '사용자를 찾을 수 없습니다',
+    loadUsersFailed: '사용자를 불러오지 못했습니다.',
+    searchRoles: '역할 검색',
+    searchRolesFor: '{{label}}의 역할 검색',
+    roleScopeFor: '{{label}}의 역할 유형',
+    multipleRoles: '여러 역할',
+    noRolesFound: '역할을 찾을 수 없습니다',
+    loadRolesFailed: '역할을 불러오지 못했습니다.',
+    missingRole: '삭제된 역할: {{role}}',
+    missingRoleScope: '역할 유형 “{{scope}}”이(가) 더 이상 없습니다.',
+    invalidCondition:
+      '이 조건에 저장된 설정이 올바르지 않습니다. 초기화하거나 삭제하세요.',
+    resetCondition: '조건 초기화',
+    errors: {
+      incomplete: '이 조건을 완성하거나 삭제하세요.',
+      typeNotFound: '서버에 이 조건 유형이 없습니다.',
+      subjectRequired:
+        '이 조건은 작업을 시작하는 사람에 따라 달라지며, 미리 볼 대상자가 없습니다.',
+      referenceNotFound:
+        '이 조건이 참조하는 항목(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',
+      invalidParams: '이 조건이 불완전하거나 올바르지 않습니다.',
+      previewFailed: '사용자를 미리 볼 수 없습니다. 다시 시도하세요.',
+    },
+  },
   accept: {
     title: '초대 수락',
     language: '언어',

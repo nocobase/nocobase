@@ -170,6 +170,64 @@ const jaJP: LocaleResource<typeof enUS> = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: '指定ユーザー',
+      role: 'ロールで指定',
+    },
+    conditions: '条件',
+    conditionLabel: '条件 {{position}}：{{title}}',
+    empty: '条件はまだありません。条件を追加して対象者を選びます。',
+    addCondition: '条件を追加',
+    or: 'または',
+    anyCondition:
+      'いずれかの条件に一致するユーザーが含まれます。重複するユーザーは 1 人として数えます。',
+    moveUp: '{{label}}を上へ移動',
+    moveDown: '{{label}}を下へ移動',
+    remove: '{{label}}を削除',
+    unknownType:
+      'このアプリケーションでは条件タイプ「{{type}}」を利用できません。削除するか、提供するプラグインをインストールしてください。',
+    preview: 'ユーザーをプレビュー',
+    previewing: 'プレビュー中…',
+    previewResult: 'プレビュー結果',
+    previewRefused:
+      '解決できない条件があります。示された条件を修正してもう一度プレビューしてください。',
+    resolvedCount_one: '{{count}} 人のユーザー',
+    resolvedCount_other: '{{count}} 人のユーザー',
+    andMore_one: 'ほか {{count}} 人',
+    andMore_other: 'ほか {{count}} 人',
+    searchUsers: '名前でユーザーを検索',
+    searchUsersFor: '{{label}}のユーザーを検索',
+    unavailableUser: '利用できないユーザー',
+    loading: '読み込み中…',
+    searching: '検索中…',
+    loadMore: 'さらに読み込む（{{shown}} / {{total}} 件表示）',
+    noUsersFound: 'ユーザーが見つかりません',
+    loadUsersFailed: 'ユーザーを読み込めませんでした。',
+    searchRoles: 'ロールを検索',
+    searchRolesFor: '{{label}}のロールを検索',
+    roleScopeFor: '{{label}}のロールの種類',
+    multipleRoles: '複数のロール',
+    noRolesFound: 'ロールが見つかりません',
+    loadRolesFailed: 'ロールを読み込めませんでした。',
+    missingRole: '削除されたロール：{{role}}',
+    missingRoleScope: 'ロールの種類「{{scope}}」は存在しません。',
+    invalidCondition:
+      'この条件の保存された設定は無効です。リセットするか削除してください。',
+    resetCondition: '条件をリセット',
+    errors: {
+      incomplete: 'この条件を完成させるか、削除してください。',
+      typeNotFound: 'サーバーにこの条件タイプはありません。',
+      subjectRequired:
+        'この条件は開始する人によって決まりますが、プレビューの対象となる人がいません。',
+      referenceNotFound:
+        'この条件が参照するもの（削除されたロールなど）が存在しません。修正するか削除してください。',
+      invalidParams: 'この条件は不完全か無効です。',
+      previewFailed:
+        'ユーザーをプレビューできませんでした。もう一度お試しください。',
+    },
+  },
   accept: {
     title: '招待を受ける',
     language: '言語',

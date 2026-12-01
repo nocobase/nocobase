@@ -133,6 +133,35 @@ export interface AcceptedUserInvitation {
   readonly existingAccount: boolean;
 }
 
+/** One condition of a user scope: a registered type's key and that type's parameters. */
+export interface UserScopeCondition {
+  readonly type: string;
+  readonly params?: unknown;
+}
+
+/** A person as the user scope picker shows them. */
+export interface UserScopeUser {
+  readonly id: string;
+  readonly name: string;
+  readonly username?: string;
+  readonly email: string;
+}
+
+export interface ResolvedUserScope {
+  /** Every enabled person the conditions name, without duplicates, in the order each first appears. */
+  readonly userIds: readonly string[];
+  readonly total: number;
+  /** The first `previewSize` people, with names. */
+  readonly users: readonly UserScopeUser[];
+}
+
+export interface UserScopeCandidatePage {
+  readonly items: readonly UserScopeUser[];
+  readonly total: number;
+  readonly page: number;
+  readonly pageSize: number;
+}
+
 /** Addresses as people type them: one per line, or separated by commas, semicolons or spaces. */
 export function parseEmailList(text: string): string[] {
   const seen = new Set<string>();
@@ -317,6 +346,45 @@ export class UsersClient {
       'POST',
       input,
     );
+  }
+
+  /**
+   * The enabled people a scope names, for `subjectId` (the signed-in user by default) where a condition is relative to
+   * a person; an unusable condition is an `ApiClientError` whose field names it.
+   */
+  resolveScope(
+    conditions: readonly UserScopeCondition[],
+    previewSize?: number,
+    subjectId?: string,
+  ): Promise<ResolvedUserScope> {
+    return this.send<ResolvedUserScope>('users/scopes/resolve', 'POST', {
+      conditions,
+      ...(previewSize === undefined ? {} : { previewSize }),
+      ...(subjectId ? { subjectId } : {}),
+    });
+  }
+
+  /** Enabled people matching `q` one page at a time, or the enabled ones among `ids` in that order. */
+  listScopeCandidates(
+    input: {
+      readonly q?: string;
+      readonly page?: number;
+      readonly pageSize?: number;
+      readonly ids?: readonly string[];
+    } = {},
+  ): Promise<UserScopeCandidatePage> {
+    const { ids, ...rest } = input;
+    return this.api
+      .request<ListResponse<UserScopeUser>>({
+        path: 'users/scopes/candidates',
+        query: Object.fromEntries(
+          Object.entries({
+            ...rest,
+            ...(ids ? { ids: ids.join(',') } : {}),
+          }).filter(([, value]) => value !== undefined && value !== ''),
+        ),
+      })
+      .then(({ data, meta }) => ({ items: data, ...meta }));
   }
 
   private getData<T>(path: string): Promise<T> {

@@ -21,7 +21,9 @@ import {
   userManagementServiceToken,
   userPreferencesServiceToken,
   userRoleScopeRegistryToken,
+  userScopeServiceToken,
 } from '../tokens.js';
+import { createUserScopeService } from '../user-scopes/service.js';
 import { createUserPreferencesService } from '../preferences/service.js';
 import {
   createUserManagementService,
@@ -72,6 +74,13 @@ export class UsersProvider extends ServiceProvider<AppPluginApplication> {
     this.invitationMailer = createNotificationMailer(this.app);
     this.app.container.singleton(userRoleScopeRegistryToken, () =>
       createUserRoleScopeRegistry(),
+    );
+    this.app.container.singleton(userScopeServiceToken, (resolver) =>
+      createUserScopeService({
+        database: resolver.resolve(databaseManagerToken),
+        users: resolver.resolve(userAdministrationServiceToken),
+        roleScopes: resolver.resolve(userRoleScopeRegistryToken),
+      }),
     );
     this.app.container.singleton(userPreferencesServiceToken, (resolver) =>
       createUserPreferencesService({
