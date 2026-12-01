@@ -69,6 +69,10 @@
     "./vite/plugins": {
       "types": "./dist/vite/plugins.d.ts",
       "import": "./dist/vite/plugins.js"
+    },
+    "./vite/runtime-modules": {
+      "types": "./dist/vite/runtime-modules.d.ts",
+      "import": "./dist/vite/runtime-modules.js"
     }
   },
   "publishConfig": {
@@ -91,7 +95,8 @@
   "dependencies": {
     "@eslint/js": "catalog:",
     "import-meta-resolve": "^4.2.0",
-    "oxc-parser": "catalog:"
+    "oxc-parser": "catalog:",
+    "typescript6": "catalog:"
   },
   "devDependencies": {
     "@arethetypeswrong/cli": "catalog:",

@@ -90,6 +90,10 @@
       "types": "./src/proxy/index.ts",
       "import": "./src/proxy/index.ts"
     },
+    "./runtime-modules": {
+      "types": "./src/runtime-modules/index.ts",
+      "import": "./src/runtime-modules/index.ts"
+    },
     "./spa": {
       "types": "./src/spa/index.ts",
       "import": "./src/spa/index.ts"
@@ -200,6 +204,10 @@
         "types": "./dist/proxy/index.d.ts",
         "import": "./dist/proxy/index.js"
       },
+      "./runtime-modules": {
+        "types": "./dist/runtime-modules/index.d.ts",
+        "import": "./dist/runtime-modules/index.js"
+      },
       "./spa": {
         "types": "./dist/spa/index.d.ts",
         "import": "./dist/spa/index.js"
@@ -255,9 +263,14 @@
     "@nocobase/snowflake": "workspace:^",
     "@sinclair/typebox": "catalog:",
     "@standard-schema/spec": "^1.0.0",
+    "@tailwindcss/node": "catalog:",
+    "@tailwindcss/oxide": "catalog:",
+    "esbuild": "catalog:",
     "hono": "catalog:",
     "hono-openapi": "catalog:",
+    "lightningcss": "catalog:",
     "openapi-types": "^12.1.3",
+    "tailwindcss": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

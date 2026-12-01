@@ -48,6 +48,17 @@ A registered package may export `./vite` with a default factory accepting `{ app
 
 A contribution must not require the package's client code to import an id that only its Vite plugin can resolve. An installing application pre-bundles that client code from `node_modules` with esbuild, which runs no Vite plugin, and an application that does not call the loader must still build. When the page needs a virtual module, inject it from the plugin, for example with a development-only `transformIndexHtml` script, as the Workflow contribution does.
 
+## Runtime modules
+
+`createAppViteConfig` includes `runtimeModules()` from `@nocobase/dev-config/vite/runtime-modules`. It lets code a plugin holds as data, such as an approval's node pages, be compiled on the server after the application is built and still use the application's own React, `cn` and `#components/ui/*` instances. The build writes `dist/client/runtime-modules/`:
+
+- `manifest.json` — every shared module id, the stable shim file it is served from and the names it exports;
+- `shared/<name>-<hash>.js` — one shim per shared module, which takes the instance from the registry the page installs as `globalThis.__NB_SHARED__`; the file names do not change between builds, so code compiled against one build keeps working after a rebuild that still exports the names it imports;
+- `theme.css` — the application's styles entry with its imports inlined, which the compiler references so generated utilities use the application's tokens;
+- `types/index.d.ts` — `declare module` blocks for editors and type checks of runtime code.
+
+The shared ids are `react`, `react/jsx-runtime`, `cn`, `class-variance-authority`, `react-day-picker` and the installed `@base-ui/react/*` subpaths, every `client/components/ui/*.tsx` as `#components/ui/<name>`, and what an application plugin contributes through its Vite plugin's `api.nocobaseSharedModules` (`{ [id]: path | { import, types? } }`); a contribution may not replace an id the application shares. The development server serves the same files under `<base>/runtime-modules/` and rebuilds them when a component or the styles change. `@nocobase/app-server/runtime-modules` compiles against them.
+
 ## What stays out
 
 Browser code reads its runtime values from the client configuration the server renders into the page, so do not add `define` entries or `envPrefix` settings that bake environment values into the client. Keep proxy settings, aliases and package-specific plugins local.
