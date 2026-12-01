@@ -113,7 +113,9 @@ export default function ProjectsPage(): ReactElement {
       <PageHeader
         title={t('projects.title')}
         description={t('projects.description')}
-        actions={projects.data && projects.data.length > 0 ? newButton(true) : null}
+        actions={
+          projects.data && projects.data.length > 0 ? newButton(true) : null
+        }
       />
       <PmShortcuts canCreate={canCreateIssues(viewer)} />
       {content}
