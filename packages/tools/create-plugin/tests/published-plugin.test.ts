@@ -136,7 +136,7 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
     >;
   };
   // Frozen installs restore package contents, not the registry metadata pnpm add needs.
-  // Seed a private pnpm 11 metadata cache from actual installed, locked versions,
+  // Seed a private pnpm 11.28 metadata cache from actual installed, locked versions,
   // including the generated plugin's catalog dependencies and their transitives.
   // The real CLI still resolves dependencies and updates its own manifest/lockfile offline.
   const metadataByName = new Map<
@@ -238,9 +238,9 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
     for (const kind of ['metadata', 'metadata-full']) {
       const file = path.join(
         cache,
-        'v11',
+        'v12',
         kind,
-        'registry.npmjs.org',
+        'https%3A+registry.npmjs.org',
         `${name}.jsonl`,
       );
       await mkdir(path.dirname(file), { recursive: true });
@@ -351,6 +351,9 @@ it('installs a real registry item, builds and packs a generated plugin, and load
     ) as Record<string, unknown>;
     // This fixture has synthetic offline metadata without publish timestamps.
     workspaceConfig.minimumReleaseAge = 0;
+    // Keep shadcn's add scoped to the generated plugin and its own lockfile.
+    workspaceConfig.recursiveInstall = false;
+    workspaceConfig.sharedWorkspaceLockfile = false;
     await writeFile(workspaceConfigPath, stringify(workspaceConfig));
     for (const category of await readdir(path.join(repository, 'packages'))) {
       const source = path.join(repository, 'packages', category);
