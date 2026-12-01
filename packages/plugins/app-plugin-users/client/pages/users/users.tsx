@@ -51,6 +51,10 @@ import {
 } from '../../components/ui/select.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 function UserName({ user }: { readonly user: ManagedUser }): ReactElement {
   const canUpdate = useUserPermission('update', user.id);
   const canAssign = useUserPermission('assign-role', user.id);
@@ -446,11 +450,14 @@ export default function UsersPage(): ReactElement {
   const create =
     canCreate && canAssign ? (
       <Button
+        className={PHONE_PLUS}
         nativeButton={false}
         render={<Link to={{ pathname: 'create', search: location.search }} />}
+        aria-label={t('management.newUser')}
       >
-        <PlusIcon />
-        {t('management.newUser')}
+        <PlusIcon data-icon='inline-start' />
+        {/* A phone shows the plus alone, beside the page's title. */}
+        <span className='max-sm:sr-only'>{t('management.newUser')}</span>
       </Button>
     ) : null;
   return (

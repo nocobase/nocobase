@@ -121,6 +121,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     save: 'Сохранить',
     saving: 'Сохранение',
     unknown: 'Неизвестно',
+    removeOption: 'Убрать {{name}}',
   },
   attachments: {
     attach: 'Прикрепить файлы',

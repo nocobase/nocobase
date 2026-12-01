@@ -123,6 +123,7 @@ const viVN: LocaleResource<typeof enUS> = {
     save: 'Lưu',
     saving: 'Tiết kiệm',
     unknown: 'Không rõ',
+    removeOption: 'Bỏ chọn {{name}}',
   },
   attachments: {
     attach: 'Đính kèm tập tin',

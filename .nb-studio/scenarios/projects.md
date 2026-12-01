@@ -12,8 +12,8 @@ function: 项目与项目访问
   },
   {
     "key": "projects.create",
-    "title": "A project administrator creates a project",
-    "expected": "The newly named project appears in the Projects list.",
+    "title": "项目管理员新建项目",
+    "expected": "新命名的项目出现在项目列表中。手机宽度（390px）下，项目列表标题同一行右侧的新建入口只显示加号，读屏名称为「新建项目」；桌面宽度显示加号和「新建项目」文字。",
     "permission": true
   },
   {
@@ -78,8 +78,8 @@ function: 项目与项目访问
   },
   {
     "key": "projects.invite",
-    "title": "A project administrator sends a project invitation",
-    "expected": "The pending invitation shows the intended recipient and project.",
+    "title": "项目管理员发出项目邀请",
+    "expected": "待处理邀请显示目标收件人和项目。邀请对话框中每个已选项目标签的 × 按钮以「移除 <项目名>」命名，按名称点击后只移除该项目。",
     "permission": true
   },
   {

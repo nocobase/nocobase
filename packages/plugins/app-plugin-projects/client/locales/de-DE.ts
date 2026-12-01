@@ -127,6 +127,7 @@ const deDE: LocaleResource<typeof enUS> = {
     save: 'Speichern',
     saving: 'Speichern',
     unknown: 'Unbekannt',
+    removeOption: '{{name}} entfernen',
   },
   attachments: {
     attach: 'Dateien anhängen',

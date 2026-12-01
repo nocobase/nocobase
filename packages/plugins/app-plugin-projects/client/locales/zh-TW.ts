@@ -118,6 +118,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     save: '儲存',
     saving: '節省',
     unknown: '未知',
+    removeOption: '移除 {{name}}',
   },
   attachments: {
     attach: '附加檔案',

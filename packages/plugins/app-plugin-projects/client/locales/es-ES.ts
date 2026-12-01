@@ -124,6 +124,7 @@ const esES: LocaleResource<typeof enUS> = {
     save: 'Guardar',
     saving: 'Ahorro',
     unknown: 'Desconocido',
+    removeOption: 'Quitar {{name}}',
   },
   attachments: {
     attach: 'Adjuntar archivos',

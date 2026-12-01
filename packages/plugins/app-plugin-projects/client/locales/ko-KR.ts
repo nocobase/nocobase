@@ -122,6 +122,7 @@ const koKR: LocaleResource<typeof enUS> = {
     save: '저장',
     saving: '저장 중',
     unknown: '알 수 없음',
+    removeOption: '{{name}} 제거',
   },
   attachments: {
     attach: '파일 첨부',

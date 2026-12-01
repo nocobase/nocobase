@@ -121,6 +121,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     save: 'Salvar',
     saving: 'Salvando',
     unknown: 'Desconhecido',
+    removeOption: 'Remover {{name}}',
   },
   attachments: {
     attach: 'Anexar arquivos',

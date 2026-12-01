@@ -117,6 +117,7 @@ const pages = {
     save: '保存',
     saving: '正在保存',
     unknown: '未知',
+    removeOption: '移除 {{name}}',
   },
   attachments: {
     attach: '添加附件',

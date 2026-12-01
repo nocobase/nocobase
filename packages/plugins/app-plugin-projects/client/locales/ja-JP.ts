@@ -124,6 +124,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     save: '保存',
     saving: '節約',
     unknown: '不明',
+    removeOption: '{{name}}を外す',
   },
   attachments: {
     attach: 'ファイルを添付する',

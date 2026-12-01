@@ -123,6 +123,7 @@ const frFR: LocaleResource<typeof enUS> = {
     save: 'Enregistrer',
     saving: 'Sauvegarde',
     unknown: 'Inconnu',
+    removeOption: 'Retirer {{name}}',
   },
   attachments: {
     attach: 'Joindre des fichiers',

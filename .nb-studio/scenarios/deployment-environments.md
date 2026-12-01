@@ -1,5 +1,5 @@
 ---
-function: Deployment environments and registries
+function: 部署环境与镜像仓库
 ---
 
 ```json
@@ -12,8 +12,8 @@ function: Deployment environments and registries
   },
   {
     "key": "deployment-environments.environment-create",
-    "title": "An operator registers a deployment environment",
-    "expected": "The registered environment appears with the configured name and driver.",
+    "title": "运维人员登记部署环境",
+    "expected": "登记的环境以所填名称和驱动出现在列表中。手机宽度（390px）下，托管环境标题与只显示加号的「添加环境」按钮同一行，描述最多两行；桌面宽度显示加号和文字。",
     "permission": true
   },
   {

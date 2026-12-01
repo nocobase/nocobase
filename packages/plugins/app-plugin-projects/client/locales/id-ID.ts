@@ -122,6 +122,7 @@ const idID: LocaleResource<typeof enUS> = {
     save: 'Simpan',
     saving: 'Menyimpan',
     unknown: 'Tidak diketahui',
+    removeOption: 'Hapus pilihan {{name}}',
   },
   attachments: {
     attach: 'Lampirkan file',

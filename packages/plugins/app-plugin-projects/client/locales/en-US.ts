@@ -120,6 +120,7 @@ const pages = {
     save: 'Save',
     saving: 'Saving',
     unknown: 'Unknown',
+    removeOption: 'Remove {{name}}',
   },
   attachments: {
     attach: 'Attach files',

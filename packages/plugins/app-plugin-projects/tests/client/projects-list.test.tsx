@@ -71,6 +71,21 @@ describe('the project list', () => {
   );
 });
 
+describe('the project list header', () => {
+  it('shows New project as a plus with its name beside the title on a phone', async () => {
+    viewport(375);
+    renderAt('/projects', [{ path: '/projects', element: <ProjectsPage /> }]);
+    await screen.findByRole('table');
+    const header = screen.getByRole('banner');
+    const button = within(header).getByRole('button', { name: 'projects.new' });
+    // The button carries its own name; below `sm` only the visible label is hidden.
+    expect(button.getAttribute('aria-label')).toBe('projects.new');
+    expect(within(button).getByText('projects.new').className).toBe(
+      'max-sm:sr-only',
+    );
+  });
+});
+
 describe('DataTable cards', () => {
   const columns = [{ accessorKey: 'name', header: 'Name' }];
 

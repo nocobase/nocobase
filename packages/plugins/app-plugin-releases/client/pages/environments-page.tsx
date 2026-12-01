@@ -52,6 +52,10 @@ import {
 } from '../hooks/use-releases.js';
 import { canEnterEnvironments } from '../lib/permissions.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 /** The page's heading, when the application that mounts it names the page in its own words. */
 export interface EnvironmentsPageProps {
   readonly title?: ReactNode;
@@ -274,11 +278,18 @@ export function EnvironmentsList({
     },
   ];
 
-  const addButton = () =>
+  // Beside the page's title a phone shows the plus alone; the empty state keeps its label.
+  const addButton = (compact = false) =>
     canManage ? (
-      <Button onClick={() => setAdding(true)}>
+      <Button
+        className={compact ? PHONE_PLUS : undefined}
+        onClick={() => setAdding(true)}
+        aria-label={t('ui.environments.add')}
+      >
         <PlusIcon data-icon='inline-start' />
-        {t('ui.environments.add')}
+        <span className={compact ? 'max-sm:sr-only' : undefined}>
+          {t('ui.environments.add')}
+        </span>
       </Button>
     ) : null;
 
@@ -321,7 +332,9 @@ export function EnvironmentsList({
         title={title ?? t('ui.environments.title')}
         description={description ?? t('ui.environments.description')}
         actions={
-          environments.data && environments.data.length > 0 ? addButton() : null
+          environments.data && environments.data.length > 0
+            ? addButton(true)
+            : null
         }
       />
       {content}

@@ -34,6 +34,10 @@ import { useApiKeysApi, type OwnKeysMeta } from '../lib/api.js';
 import { IDLE_REMINDER_DAYS, formatDate, idleDays } from '../lib/format.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 /** What the list's outlet gives the create and detail pages: a way to refresh the list after a change. */
 export interface PersonalKeysOutletContext {
   readonly reload: () => void;
@@ -93,9 +97,15 @@ export default function PersonalKeysPage(): ReactElement {
         description={t('personal.description')}
         actions={
           mayCreate ? (
-            <Button nativeButton={false} render={<Link to='create' />}>
-              <PlusIcon aria-hidden />
-              {t('personal.newKey')}
+            <Button
+              className={PHONE_PLUS}
+              nativeButton={false}
+              render={<Link to='create' />}
+              aria-label={t('personal.newKey')}
+            >
+              <PlusIcon aria-hidden data-icon='inline-start' />
+              {/* A phone shows the plus alone, beside the page's title. */}
+              <span className='max-sm:sr-only'>{t('personal.newKey')}</span>
             </Button>
           ) : null
         }

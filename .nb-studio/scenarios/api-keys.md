@@ -1,5 +1,5 @@
 ---
-function: Personal API keys
+function: 个人 API 密钥
 ---
 
 ```json
@@ -12,8 +12,8 @@ function: Personal API keys
   },
   {
     "key": "api-keys.create",
-    "title": "A user creates a personal key with selected access",
-    "expected": "The issued key can read the resource covered by its scope.",
+    "title": "用户以所选权限新建个人密钥",
+    "expected": "签发的密钥可以读取其权限范围内的资源。手机宽度（390px）下，个人 API 密钥标题旁的新建入口只显示加号，读屏名称为「新建密钥」；桌面宽度显示加号和文字。",
     "permission": true
   },
   {
@@ -48,8 +48,8 @@ function: Personal API keys
   },
   {
     "key": "api-keys.system-keys-admin",
-    "title": "Only API key administrators see and change system keys",
-    "expected": "An identity holding API keys · View sees System settings › API keys and its keys and rules without create, rotate or revoke controls; one holding API keys · Manage can also create, rotate and revoke them. A member without either does not see the page. Any API key, even one belonging to an administrator, is refused when it tries to create, rotate or revoke a key.",
+    "title": "只有 API 密钥管理者能查看和管理系统密钥",
+    "expected": "持有「API 密钥 · 查看」的身份能看到「系统设置 › API 密钥」及其中的密钥和规则，但没有创建、轮换或吊销操作；持有「API 密钥 · 管理」的身份还能创建、轮换和吊销：手机宽度（390px）下标题同一行显示只有加号的创建按钮，读屏名称为「新建系统密钥」，旁边保留「更多操作」按钮，桌面宽度显示加号和「新建系统密钥」文字，点击进入新建系统密钥页面。两者都没有的成员看不到该页面。任何 API 密钥（即使属于管理员）尝试创建、轮换或吊销密钥时都会被拒绝。",
     "permission": true
   }
 ]
