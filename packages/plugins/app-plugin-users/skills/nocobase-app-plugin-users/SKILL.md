@@ -97,7 +97,7 @@ const [approvers, setApprovers] = useState<UserScopeCondition[]>(saved ?? []);
 <UserScopePicker value={approvers} onChange={setApprovers} />;
 ```
 
-The picker adds, reorders and removes conditions, offers every registered type in its Add condition menu, searches specific users by name page by page, and its Preview asks the server whom the scope names. A condition the server refuses, such as one naming a deleted role, is marked in place; a saved user who is disabled or removed shows as unavailable. It works at phone width without changes. Pass `preview={false}` to hide Preview, `disabled` while saving. The person configuring needs `read` on `{ type: 'user', id: '*' }`, which the picker's requests check.
+The picker adds, reorders and removes conditions, offers every registered type in its Add condition menu, searches specific users by name page by page, and its Preview asks the server whom the scope names. A preview belongs to the configuration it was made for, so it disappears when the caller passes another `value`. A condition the server refuses, such as one naming a deleted role, is marked in place; a saved user who is disabled or removed shows as unavailable. It works at phone width without changes. Pass `preview={false}` to hide Preview, `disabled` while saving. The person configuring needs `read` on `{ type: 'user', id: '*' }`, which the picker's requests check.
 
 ### At run time, on the server
 
@@ -112,7 +112,7 @@ const userIds = await container
   .resolve(record.approvers, { connection: transaction });
 ```
 
-The result is the enabled people the scope names, without duplicates, in the order each first appears: the first condition's people in its order, then the people only the second one adds, and so on. Disabled accounts and service accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists (`USER_SCOPE_REFERENCE_NOT_FOUND`) throws `UserScopeError` with `code`, the condition's `index` and `field`; report it to whoever maintains the configuration instead of treating it as nobody. The service checks no permission: the caller decides who may start the work that resolves it. `POST /api/users/scopes/resolve` (`{ conditions, previewSize? }`) answers the same for a client, and `GET /api/users/scopes/candidates` and `GET /api/users/scopes/types` serve the picker; all three require `read` on `user`.
+The result is the enabled people the scope names, without duplicates, in the order each first appears: the first condition's people in its order, then the people only the second one adds, and so on. Disabled accounts and service accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists (`USER_SCOPE_REFERENCE_NOT_FOUND`) throws `UserScopeError` with `code`, the condition's `index` and `field`; report it to whoever maintains the configuration instead of treating it as nobody. The service checks no permission: the caller decides who may start the work that resolves it. `POST /api/users/scopes/resolve` (`{ conditions, previewSize? }`) answers the same for a client, and `GET /api/users/scopes/candidates` and `GET /api/users/scopes/types` serve the picker; all three require `read` on `user` and declare the CLI business action `user/read`.
 
 ### Register a new way to choose people
 
@@ -147,12 +147,16 @@ this.app.container.resolve(userScopeTypesToken).add({
   titleI18nKey: 'userScope.department',
   titleI18nNs: '@acme/app-plugin-departments',
   defaultParams: () => ({ departmentIds: [] }),
+  validate: (params): params is DepartmentParams =>
+    isStringArray(
+      (params as Partial<DepartmentParams> | undefined)?.departmentIds,
+    ),
   isComplete: (params) => params.departmentIds.length > 0,
   Editor: DepartmentEditor,
 });
 ```
 
-`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`) and `error`, the translated refusal to show beside its fields. It must fit a 390 px wide condition card. `isComplete` keeps an unfinished condition out of the preview. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
+`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`), and `error` with `errorId` while the condition cannot resolve: the picker shows the message below the editor, so mark the fields with `aria-invalid` and `aria-describedby={errorId}` rather than repeating it. It must fit a 390 px wide condition card. Always provide `validate`: saved configurations outlive code changes, and parameters it rejects are shown as invalid with Reset and Remove instead of reaching `isComplete` or the editor (an editor that still throws is caught the same way). Preview marks a condition `isComplete` rejects and asks the server nothing, as the server refuses the whole scope when it is used, and a preview is shown only beside the exact configuration it was made for. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
 
 ## Add an application role scope
 

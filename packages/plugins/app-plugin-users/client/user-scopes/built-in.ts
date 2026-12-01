@@ -15,6 +15,8 @@ export const specificUsersScopeType: UserScopeTypeDefinition<SpecificUsersParams
     titleI18nNs: USERS_NAMESPACE,
     order: -20,
     defaultParams: () => ({ userIds: [] }),
+    validate: (params): params is SpecificUsersParams =>
+      isRecord(params) && isStringArray(params.userIds),
     isComplete: (params) => params.userIds.length > 0,
     Editor: SpecificUsersEditor,
   };
@@ -27,6 +29,20 @@ export const roleScopeType: UserScopeTypeDefinition<RoleParams> = {
   titleI18nNs: USERS_NAMESPACE,
   order: -10,
   defaultParams: () => ({ scope: '', roles: [] }),
+  validate: (params): params is RoleParams =>
+    isRecord(params) &&
+    typeof params.scope === 'string' &&
+    isStringArray(params.roles),
   isComplete: (params) => Boolean(params.scope) && params.roles.length > 0,
   Editor: RoleEditor,
 };
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === 'string')
+  );
+}

@@ -3,7 +3,6 @@ import { useTranslation } from '@nocobase/i18n/client';
 import {
   useCallback,
   useEffect,
-  useId,
   useMemo,
   useRef,
   useState,
@@ -41,6 +40,7 @@ export function SpecificUsersEditor({
   onChange,
   disabled,
   error,
+  errorId,
   label,
 }: UserScopeParamsEditorProps<SpecificUsersParams>): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
@@ -151,7 +151,6 @@ export function SpecificUsersEditor({
   );
   const items = results?.items ?? [];
   const hasMore = results ? results.items.length < results.total : false;
-  const errorId = useId();
   const describedBy = error ? errorId : undefined;
 
   return (
@@ -255,11 +254,6 @@ export function SpecificUsersEditor({
           )}
         </ComboboxContent>
       </Combobox>
-      {error && (
-        <p id={describedBy} className='text-sm text-destructive'>
-          {error}
-        </p>
-      )}
     </div>
   );
 }

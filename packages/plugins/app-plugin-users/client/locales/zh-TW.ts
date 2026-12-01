@@ -194,7 +194,10 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadRolesFailed: '無法載入角色。',
     missingRole: '已刪除的角色：{{role}}',
     missingRoleScope: '角色類型「{{scope}}」已不存在。',
+    invalidCondition: '此條件儲存的設定無效。請重設或刪除它。',
+    resetCondition: '重設條件',
     errors: {
+      incomplete: '請完成或刪除此條件。',
       typeNotFound: '伺服器沒有這種條件類型。',
       referenceNotFound:
         '此條件參照的內容已不存在，例如角色已被刪除。請修改或刪除此條件。',

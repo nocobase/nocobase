@@ -74,6 +74,30 @@ function Harness({
   );
 }
 
+/** A caller that swaps the whole configuration, such as a page moving from one approval step to the next. */
+function Switcher({
+  configurations,
+}: {
+  readonly configurations: Readonly<Record<string, UserScopeCondition[]>>;
+}): ReactElement {
+  const names = Object.keys(configurations);
+  const [name, setName] = useState(names[0]!);
+  const [values, setValues] = useState(configurations);
+  return (
+    <>
+      {names.map((item) => (
+        <button key={item} type='button' onClick={() => setName(item)}>
+          Show {item}
+        </button>
+      ))}
+      <UserScopePicker
+        value={values[name]!}
+        onChange={(next) => setValues({ ...values, [name]: next })}
+      />
+    </>
+  );
+}
+
 function api(
   resolve: (call: ApiCall) => unknown = () => ({
     data: { userIds: [], total: 0, users: [] },
@@ -157,8 +181,16 @@ it('offers a condition type another plugin registers and previews the users it r
   );
 
   const preview = screen.getByRole('button', { name: 'Preview users' });
-  // An empty department is not ready to resolve.
-  expect(preview).toBeDisabled();
+  // An empty department is not ready to resolve: it is marked, and the server is not asked.
+  await user.click(preview);
+  expect(
+    within(
+      screen.getByRole('listitem', { name: 'Condition 1: Department members' }),
+    ).getByText('Complete this condition or remove it.'),
+  ).toBeInTheDocument();
+  expect(calls).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: 'users/scopes/resolve' }),
+  );
   await user.type(
     screen.getByRole('textbox', {
       name: 'Department for Condition 1: Department members',
@@ -331,5 +363,178 @@ it('marks a deleted role and the condition the server refuses', async () => {
   ).toBeInTheDocument();
   expect(screen.getByRole('alert')).toHaveTextContent(
     'A condition could not be resolved.',
+  );
+});
+
+it('shows saved conditions with missing or malformed settings as invalid, and lets them be reset or removed', async () => {
+  const user = userEvent.setup();
+  const changes = vi.fn();
+  function Broken(): ReactElement {
+    throw new Error('Cannot read the saved settings');
+  }
+  await renderWithApp(
+    <Harness
+      initial={[
+        { type: 'users', params: {} },
+        { type: 'role', params: 'reviewer' },
+        { type: 'users', params: { userIds: [42] } },
+        { type: 'fragile', params: { anything: true } },
+      ]}
+      onChange={changes}
+    />,
+    {
+      namespace,
+      namespaces,
+      services: (app) => {
+        services(app);
+        // Another plugin's type without `validate`, whose editor fails on these settings.
+        app.container.resolve(userScopeTypesToken).add({
+          key: 'fragile',
+          title: 'Fragile',
+          defaultParams: () => ({ ok: true }),
+          Editor: Broken,
+        });
+      },
+      fetch: answerApi(api()),
+    },
+  );
+  const invalid =
+    "This condition's saved settings are invalid. Reset it or remove it.";
+  expect(await screen.findAllByText(invalid)).toHaveLength(4);
+  expect(changes).not.toHaveBeenCalled();
+
+  // Preview refuses locally, naming each invalid condition, without asking the server.
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(
+    within(
+      screen.getByRole('listitem', { name: 'Condition 2: Users with a role' }),
+    ).getByText('This condition is incomplete or invalid.'),
+  ).toBeInTheDocument();
+
+  await user.click(
+    within(
+      screen.getByRole('listitem', { name: 'Condition 1: Specific users' }),
+    ).getByRole('button', { name: 'Reset condition' }),
+  );
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'users', params: { userIds: [] } },
+    { type: 'role', params: 'reviewer' },
+    { type: 'users', params: { userIds: [42] } },
+    { type: 'fragile', params: { anything: true } },
+  ]);
+  expect(
+    await screen.findByRole('combobox', {
+      name: 'Search users for Condition 1: Specific users',
+    }),
+  ).toBeInTheDocument();
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Remove Condition 2: Users with a role',
+    }),
+  );
+  await user.click(
+    within(
+      screen.getByRole('listitem', { name: 'Condition 3: Fragile' }),
+    ).getByRole('button', { name: 'Reset condition' }),
+  );
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'users', params: { userIds: [] } },
+    { type: 'users', params: { userIds: [42] } },
+    { type: 'fragile', params: { ok: true } },
+  ]);
+  // The editor gets another try once its settings change; this one still fails, so it stays marked.
+  expect(await screen.findAllByText(invalid)).toHaveLength(2);
+});
+
+it('never shows a preview beside a configuration it was not made for', async () => {
+  const user = userEvent.setup();
+  let release: (() => void) | undefined;
+  const calls = api(async (call) => {
+    const { conditions } = call.json as { conditions: UserScopeCondition[] };
+    const ids = (conditions[0]!.params as { userIds: string[] }).userIds;
+    if (ids[0] === 'u2')
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    const users = people.filter((person) => ids.includes(person.id));
+    return {
+      data: { userIds: ids, total: users.length, users },
+    };
+  });
+  await renderWithApp(
+    <Switcher
+      configurations={{
+        A: [{ type: 'users', params: { userIds: ['u1'] } }],
+        B: [{ type: 'users', params: { userIds: ['u5'] } }],
+        C: [{ type: 'users', params: { userIds: ['u2'] } }],
+      }}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview users' }),
+  );
+  expect(
+    await screen.findByRole('region', { name: 'Preview result' }),
+  ).toHaveTextContent('Person 01');
+
+  // The caller switches to another configuration: the preview of the first one disappears.
+  await user.click(screen.getByRole('button', { name: 'Show B' }));
+  expect(await screen.findByText('Person 05')).toBeInTheDocument();
+  expect(
+    screen.queryByRole('region', { name: 'Preview result' }),
+  ).not.toBeInTheDocument();
+
+  // A slow answer for C arrives after the caller moved back to A: it is not shown beside A.
+  await user.click(screen.getByRole('button', { name: 'Show C' }));
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  await waitFor(() => expect(release).toBeDefined());
+  await user.click(screen.getByRole('button', { name: 'Show A' }));
+  release?.();
+  await waitFor(() =>
+    expect(
+      calls.mock.results.filter((item) => item.type === 'return'),
+    ).not.toHaveLength(0),
+  );
+  await screen.findByRole('button', { name: 'Preview users', disabled: false });
+  expect(
+    screen.queryByRole('region', { name: 'Preview result' }),
+  ).not.toBeInTheDocument();
+  // Back on C, its answer is shown, because it was made for C.
+  await user.click(screen.getByRole('button', { name: 'Show C' }));
+  expect(
+    await screen.findByRole('region', { name: 'Preview result' }),
+  ).toHaveTextContent('Person 02');
+});
+
+it('marks an unfinished condition mixed with complete ones instead of previewing without it', async () => {
+  const user = userEvent.setup();
+  const calls = api();
+  await renderWithApp(
+    <Harness
+      initial={[
+        { type: 'users', params: { userIds: ['u1'] } },
+        { type: 'role', params: { scope: 'app', roles: [] } },
+        { type: 'department', params: { department: 'sales' } },
+      ]}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview users' }),
+  );
+  expect(
+    within(
+      screen.getByRole('listitem', { name: 'Condition 2: Users with a role' }),
+    ).getByText('Complete this condition or remove it.'),
+  ).toBeInTheDocument();
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'A condition could not be resolved.',
+  );
+  expect(
+    screen.queryByRole('region', { name: 'Preview result' }),
+  ).not.toBeInTheDocument();
+  expect(calls).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: 'users/scopes/resolve' }),
   );
 });

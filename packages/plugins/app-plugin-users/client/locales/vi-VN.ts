@@ -207,7 +207,11 @@ const viVN: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'Không thể tải vai trò.',
     missingRole: 'Vai trò đã xóa: {{role}}',
     missingRoleScope: 'Loại vai trò “{{scope}}” không còn tồn tại.',
+    invalidCondition:
+      'Thiết lập đã lưu của điều kiện này không hợp lệ. Hãy đặt lại hoặc xóa nó.',
+    resetCondition: 'Đặt lại điều kiện',
     errors: {
+      incomplete: 'Hãy hoàn thành hoặc xóa điều kiện này.',
       typeNotFound: 'Máy chủ không có loại điều kiện này.',
       referenceNotFound:
         'Thứ mà điều kiện này tham chiếu không còn tồn tại, chẳng hạn vai trò đã bị xóa. Hãy cập nhật hoặc xóa điều kiện.',

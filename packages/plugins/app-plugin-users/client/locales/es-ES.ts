@@ -209,7 +209,11 @@ const esES: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'No se pudieron cargar los roles.',
     missingRole: 'Rol eliminado: {{role}}',
     missingRoleScope: 'El tipo de rol «{{scope}}» ya no existe.',
+    invalidCondition:
+      'La configuración guardada de esta condición no es válida. Restablécela o quítala.',
+    resetCondition: 'Restablecer condición',
     errors: {
+      incomplete: 'Completa esta condición o quítala.',
       typeNotFound: 'Este tipo de condición no está disponible en el servidor.',
       referenceNotFound:
         'Algo a lo que hace referencia esta condición ya no existe, como un rol eliminado. Actualízala o quítala.',

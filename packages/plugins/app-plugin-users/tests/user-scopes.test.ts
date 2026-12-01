@@ -14,6 +14,7 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
+  deriveCliCommands,
   generateApiDocument,
 } from '@nocobase/app-server/router';
 import { AuthorizationDeniedError } from '@nocobase/authorization/core';
@@ -223,6 +224,44 @@ describe('user scopes', () => {
         code: 'USER_SCOPE_REFERENCE_NOT_FOUND',
         field: 'params.scope',
       });
+    });
+
+    it('resolves a role with more members than a call can take as arguments', async () => {
+      const members = Array.from(
+        { length: 300_000 },
+        (_, index) => `m${index}`,
+      );
+      const roleScopes = createUserRoleScopeRegistry();
+      roleScopes.register({
+        key: 'big',
+        label: 'Big',
+        selection: 'multiple',
+        options: () => Promise.resolve([{ value: 'everyone', label: 'All' }]),
+        get: () => Promise.resolve([]),
+        findUserIds: () => Promise.resolve(members),
+        replace: () => Promise.resolve(),
+      });
+      // Every account is an enabled person, so only the size of the role is under test.
+      const enabled: UserAdministrationService = {
+        withConnection: () => enabled,
+        list: (input) =>
+          Promise.resolve({
+            items: (input?.userIds ?? []).map((id) => ({ id })),
+            total: input?.userIds?.length ?? 0,
+            page: 1,
+            pageSize: 100,
+          }),
+      } as unknown as UserAdministrationService;
+      const service = createUserScopeService({
+        database: fixture.database,
+        users: enabled,
+        roleScopes,
+      });
+      const resolved = await service.resolve([
+        { type: 'role', params: { scope: 'big', roles: ['everyone'] } },
+      ]);
+      expect(resolved).toHaveLength(300_000);
+      expect(resolved.at(-1)).toBe('m299999');
     });
 
     it('checks enabled accounts in batches rather than one query per person', async () => {
@@ -439,6 +478,31 @@ describe('user scopes', () => {
       expect(
         document.paths?.['/api/users/scopes/types']?.get?.operationId,
       ).toBe('usersListScopeTypes');
+      // The command line offers them only to callers holding the action their middleware checks.
+      for (const operation of [
+        document.paths?.['/api/users/scopes/resolve']?.post,
+        document.paths?.['/api/users/scopes/candidates']?.get,
+        document.paths?.['/api/users/scopes/types']?.get,
+      ])
+        expect(
+          (operation as { 'x-cli'?: { action?: string } })['x-cli']?.action,
+        ).toBe('user/read');
+      const commandsOf = (actions: readonly string[]) =>
+        deriveCliCommands(document, {
+          kind: 'person',
+          userId: 'someone',
+          displayName: 'Someone',
+          actions: new Set(actions),
+        })
+          .commands.map((command) => command.id)
+          .filter((id) => id.startsWith('user:scope:'))
+          .sort();
+      expect(commandsOf([])).toEqual([]);
+      expect(commandsOf(['user/read'])).toEqual([
+        'user:scope:candidates',
+        'user:scope:resolve',
+        'user:scope:types',
+      ]);
     });
   });
 });

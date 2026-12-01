@@ -1,6 +1,6 @@
 import { useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useId, useMemo, useState, type ReactElement } from 'react';
+import { useEffect, useMemo, useState, type ReactElement } from 'react';
 
 import {
   Combobox,
@@ -44,13 +44,13 @@ export function RoleEditor({
   onChange,
   disabled,
   error,
+  errorId,
   label,
 }: UserScopeParamsEditorProps<RoleParams>): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
   const anchor = useComboboxAnchor();
-  const errorId = useId();
   const [scopes, setScopes] = useState<readonly UserRoleScopeOption[]>();
   const [loadError, setLoadError] = useState(false);
 
@@ -184,11 +184,6 @@ export function RoleEditor({
         {scopes && value.scope && !scope && (
           <p className='text-sm text-destructive'>
             {t('userScopes.missingRoleScope', { scope: value.scope })}
-          </p>
-        )}
-        {error && (
-          <p id={describedBy} className='text-sm text-destructive'>
-            {error}
           </p>
         )}
       </div>

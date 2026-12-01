@@ -10,8 +10,13 @@ export interface UserScopeParamsEditorProps<TParams = unknown> {
   readonly value: TParams;
   readonly onChange: (value: TParams) => void;
   readonly disabled?: boolean;
-  /** Why the server refused this condition, already translated, for the editor to show beside its fields. */
+  /**
+   * Why this condition cannot resolve, already translated. The picker shows it below the editor; mark the fields
+   * invalid with it (`aria-invalid`) and point them at the message with `aria-describedby={errorId}`.
+   */
   readonly error?: string;
+  /** The id of the message the picker shows while there is an `error`. */
+  readonly errorId?: string;
   /** The accessible name of the condition, such as "Condition 2: Users with a role". */
   readonly label: string;
 }
@@ -27,6 +32,7 @@ export interface UserScopeParamsEditorProps<TParams = unknown> {
  *   titleI18nKey: 'userScope.department',
  *   titleI18nNs: '@acme/app-plugin-departments',
  *   defaultParams: () => ({ departmentIds: [] }),
+ *   validate: (params): params is { departmentIds: string[] } => isStringArray((params as any)?.departmentIds),
  *   isComplete: (params) => params.departmentIds.length > 0,
  *   Editor: DepartmentEditor,
  * });
@@ -42,7 +48,16 @@ export interface UserScopeTypeDefinition<TParams = unknown> {
   readonly order?: number;
   /** The parameters of a newly added condition. */
   readonly defaultParams: () => TParams;
-  /** False while the condition is not ready to resolve, such as before anything is chosen; it is then left out of the preview. */
+  /**
+   * Whether saved parameters have this type's shape. A stored configuration can be edited or outdated, so the picker
+   * calls this before `isComplete` and the editor; parameters it rejects are shown as invalid, with Reset and Remove,
+   * instead of reaching the editor.
+   */
+  readonly validate?: (params: unknown) => params is TParams;
+  /**
+   * False while the condition is not ready to resolve, such as before anything is chosen. The server refuses such a
+   * condition, so the picker marks it and previews nothing until it is completed or removed.
+   */
   readonly isComplete?: (params: TParams) => boolean;
   readonly Editor: ComponentType<UserScopeParamsEditorProps<TParams>>;
 }

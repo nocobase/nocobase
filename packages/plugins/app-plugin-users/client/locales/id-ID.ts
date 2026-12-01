@@ -208,7 +208,11 @@ const idID: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'Peran tidak dapat dimuat.',
     missingRole: 'Peran yang dihapus: {{role}}',
     missingRoleScope: 'Jenis peran “{{scope}}” sudah tidak ada.',
+    invalidCondition:
+      'Pengaturan tersimpan ketentuan ini tidak valid. Atur ulang atau hapus.',
+    resetCondition: 'Atur ulang ketentuan',
     errors: {
+      incomplete: 'Lengkapi atau hapus ketentuan ini.',
       typeNotFound: 'Jenis ketentuan ini tidak tersedia di server.',
       referenceNotFound:
         'Sesuatu yang dirujuk ketentuan ini sudah tidak ada, misalnya peran yang dihapus. Perbarui atau hapus ketentuan ini.',

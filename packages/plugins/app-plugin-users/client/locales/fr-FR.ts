@@ -211,7 +211,11 @@ const frFR: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'Impossible de charger les rôles.',
     missingRole: 'Rôle supprimé : {{role}}',
     missingRoleScope: 'Le type de rôle « {{scope}} » n’existe plus.',
+    invalidCondition:
+      'Les paramètres enregistrés de cette condition ne sont pas valides. Réinitialisez-la ou supprimez-la.',
+    resetCondition: 'Réinitialiser la condition',
     errors: {
+      incomplete: 'Complétez cette condition ou supprimez-la.',
       typeNotFound: 'Ce type de condition n’est pas disponible sur le serveur.',
       referenceNotFound:
         'Un élément auquel cette condition fait référence n’existe plus, comme un rôle supprimé. Modifiez-la ou supprimez-la.',

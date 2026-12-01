@@ -209,7 +209,11 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'ロールを読み込めませんでした。',
     missingRole: '削除されたロール：{{role}}',
     missingRoleScope: 'ロールの種類「{{scope}}」は存在しません。',
+    invalidCondition:
+      'この条件の保存された設定は無効です。リセットするか削除してください。',
+    resetCondition: '条件をリセット',
     errors: {
+      incomplete: 'この条件を完成させるか、削除してください。',
       typeNotFound: 'サーバーにこの条件タイプはありません。',
       referenceNotFound:
         'この条件が参照するもの（削除されたロールなど）が存在しません。修正するか削除してください。',

@@ -213,7 +213,11 @@ const deDE: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'Rollen konnten nicht geladen werden.',
     missingRole: 'Gelöschte Rolle: {{role}}',
     missingRoleScope: 'Der Rollentyp „{{scope}}“ existiert nicht mehr.',
+    invalidCondition:
+      'Die gespeicherten Einstellungen dieser Bedingung sind ungültig. Setzen Sie sie zurück oder entfernen Sie sie.',
+    resetCondition: 'Bedingung zurücksetzen',
     errors: {
+      incomplete: 'Vervollständigen oder entfernen Sie diese Bedingung.',
       typeNotFound: 'Dieser Bedingungstyp ist auf dem Server nicht verfügbar.',
       referenceNotFound:
         'Etwas, worauf sich diese Bedingung bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie sie.',

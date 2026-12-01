@@ -1125,6 +1125,9 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
  * Configuring and previewing user scopes: who may list the application's people (`read` on `user`) may also see whom a
  * scope names. Server-side callers, such as an approval starting, use `userScopeServiceToken` and are not checked here.
  */
+/** The business action of the user scope routes, the same `read` on `user` their middleware requires. */
+const USER_READ_ACTION = 'user/read';
+
 function userScopeRoutes(
   container: AppPluginApplication['container'],
 ): Hono<AuthorizationEnv> {
@@ -1157,7 +1160,11 @@ function userScopeRoutes(
       tags,
       summary: 'List the condition types a user scope can use',
       operationId: 'usersListScopeTypes',
-      ...cliRoute({ command: 'user scope types', columns: ['key', 'title'] }),
+      ...cliRoute({
+        command: 'user scope types',
+        columns: ['key', 'title'],
+        action: USER_READ_ACTION,
+      }),
       description:
         'The built-in `users` and `role` types and every type another plugin registered on the server. A bounded list, not paged.',
       responses: {
@@ -1180,6 +1187,7 @@ function userScopeRoutes(
       ...cliRoute({
         command: 'user scope candidates',
         columns: ['id', 'name', 'email'],
+        action: USER_READ_ACTION,
       }),
       description:
         'Enabled people, by name, for choosing specific users. `ids` looks up the named people instead, in the order given, for labelling a saved selection; absent and disabled accounts are left out.',
@@ -1225,7 +1233,11 @@ function userScopeRoutes(
       tags,
       summary: 'Resolve a user scope into the people it names',
       operationId: 'usersResolveScope',
-      ...cliRoute({ command: 'user scope resolve', bodyFile: 'file' }),
+      ...cliRoute({
+        command: 'user scope resolve',
+        bodyFile: 'file',
+        action: USER_READ_ACTION,
+      }),
       description:
         'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), answers `400` with a field violation naming the condition.',
       responses: {

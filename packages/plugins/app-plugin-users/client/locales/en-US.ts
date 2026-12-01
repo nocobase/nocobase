@@ -202,7 +202,11 @@ const messages = {
     loadRolesFailed: 'Roles could not be loaded.',
     missingRole: 'Deleted role: {{role}}',
     missingRoleScope: 'The role type “{{scope}}” no longer exists.',
+    invalidCondition:
+      "This condition's saved settings are invalid. Reset it or remove it.",
+    resetCondition: 'Reset condition',
     errors: {
+      incomplete: 'Complete this condition or remove it.',
       typeNotFound: 'This condition type is not available on the server.',
       referenceNotFound:
         'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',

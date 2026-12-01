@@ -202,7 +202,11 @@ const koKR: LocaleResource<typeof enUS> = {
     loadRolesFailed: '역할을 불러오지 못했습니다.',
     missingRole: '삭제된 역할: {{role}}',
     missingRoleScope: '역할 유형 “{{scope}}”이(가) 더 이상 없습니다.',
+    invalidCondition:
+      '이 조건에 저장된 설정이 올바르지 않습니다. 초기화하거나 삭제하세요.',
+    resetCondition: '조건 초기화',
     errors: {
+      incomplete: '이 조건을 완성하거나 삭제하세요.',
       typeNotFound: '서버에 이 조건 유형이 없습니다.',
       referenceNotFound:
         '이 조건이 참조하는 항목(예: 삭제된 역할)이 더 이상 없습니다. 수정하거나 삭제하세요.',

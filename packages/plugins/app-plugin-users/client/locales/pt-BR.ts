@@ -209,7 +209,11 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadRolesFailed: 'Não foi possível carregar as funções.',
     missingRole: 'Função excluída: {{role}}',
     missingRoleScope: 'O tipo de função “{{scope}}” não existe mais.',
+    invalidCondition:
+      'As configurações salvas desta condição são inválidas. Redefina-a ou remova-a.',
+    resetCondition: 'Redefinir condição',
     errors: {
+      incomplete: 'Complete esta condição ou remova-a.',
       typeNotFound: 'Este tipo de condição não está disponível no servidor.',
       referenceNotFound:
         'Algo a que esta condição se refere não existe mais, como uma função excluída. Atualize-a ou remova-a.',

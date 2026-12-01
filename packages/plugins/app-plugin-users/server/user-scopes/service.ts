@@ -222,8 +222,10 @@ export function createUserScopeService(options: {
           { field: `params.roles.${missing}` },
         );
       const ids: string[] = [];
+      // Appended one by one: a large role would exceed the engine's argument limit as spread arguments.
       for (const role of params.roles)
-        ids.push(...(await scope.findUserIds(role, connection)));
+        for (const id of await scope.findUserIds(role, connection))
+          ids.push(id);
       return ids;
     },
   });

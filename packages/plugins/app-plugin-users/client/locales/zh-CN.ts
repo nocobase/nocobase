@@ -192,7 +192,10 @@ const zhCN: UsersResource = {
     loadRolesFailed: '无法加载角色。',
     missingRole: '已删除的角色：{{role}}',
     missingRoleScope: '角色类型“{{scope}}”已不存在。',
+    invalidCondition: '此条件保存的设置无效。请重置或删除它。',
+    resetCondition: '重置条件',
     errors: {
+      incomplete: '请完成或删除此条件。',
       typeNotFound: '服务端没有这种条件类型。',
       referenceNotFound:
         '此条件引用的内容已不存在，例如角色已被删除。请修改或删除此条件。',
