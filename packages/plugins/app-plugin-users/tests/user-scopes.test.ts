@@ -379,7 +379,9 @@ describe('user scopes', () => {
       expect(firstPage.data).toHaveLength(20);
       expect(firstPage.data[0]?.name).toBe('Zed 00');
       const second = (await (
-        await router.request('/users/scopes/candidates?q=zed&pageSize=20&page=2')
+        await router.request(
+          '/users/scopes/candidates?q=zed&pageSize=20&page=2',
+        )
       ).json()) as { data: { name: string }[] };
       expect(second.data.map((user) => user.name)).toEqual(
         Array.from({ length: 10 }, (_, index) => `Zed ${20 + index}`),
@@ -434,9 +436,9 @@ describe('user scopes', () => {
       expect(
         document.paths?.['/api/users/scopes/candidates']?.get?.operationId,
       ).toBe('usersListScopeCandidates');
-      expect(document.paths?.['/api/users/scopes/types']?.get?.operationId).toBe(
-        'usersListScopeTypes',
-      );
+      expect(
+        document.paths?.['/api/users/scopes/types']?.get?.operationId,
+      ).toBe('usersListScopeTypes');
     });
   });
 });

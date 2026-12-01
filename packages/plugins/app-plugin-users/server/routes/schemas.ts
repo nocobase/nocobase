@@ -459,7 +459,9 @@ export const ResolveUserScopeInput: z.ZodType<ResolveUserScopeBody> =
         }),
       )
       .max(50)
-      .meta({ description: 'The conditions, in the order the result follows.' }),
+      .meta({
+        description: 'The conditions, in the order the result follows.',
+      }),
     previewSize: z.number().int().min(0).max(100).optional().meta({
       description:
         'How many of the resolved people to return with their names, from the start; 20 by default.',

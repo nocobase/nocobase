@@ -17,6 +17,7 @@ import {
   UsersClient,
 } from '../../client/index.js';
 import users from '../../client/plugin.js';
+import { UsersClientServiceProvider } from '../../client/service-provider.js';
 import UserFormPage from '../../client/pages/users/user-form.js';
 import UsersPage from '../../client/pages/users/users.js';
 
@@ -56,7 +57,10 @@ const replacement = (name: string): AppClientRouteComponentLoader => {
 describe('@nocobase/app-plugin-users Client routes', () => {
   it('serves the invitation page to visitors without a session', async () => {
     const registration = users();
-    expect(registration.serviceProviders).toEqual([]);
+    // The only service it registers is the user scope condition type registry.
+    expect(registration.serviceProviders).toEqual([
+      UsersClientServiceProvider,
+    ]);
     const invite = byId(resolve(registration), INVITE_ROUTE_ID);
     expect(invite).toMatchObject({
       path: '/invite/:token',

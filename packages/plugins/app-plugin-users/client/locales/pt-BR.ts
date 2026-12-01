@@ -169,6 +169,55 @@ const ptBR: LocaleResource<typeof enUS> = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: 'Usuários específicos',
+      role: 'Usuários com uma função',
+    },
+    conditions: 'Condições',
+    conditionLabel: 'Condição {{position}}: {{title}}',
+    empty:
+      'Ainda não há condições. Adicione uma para escolher quem é incluído.',
+    addCondition: 'Adicionar condição',
+    or: 'ou',
+    moveUp: 'Mover {{label}} para cima',
+    moveDown: 'Mover {{label}} para baixo',
+    remove: 'Remover {{label}}',
+    unknownType:
+      'O tipo de condição “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que o fornece.',
+    preview: 'Visualizar usuários',
+    previewing: 'Visualizando…',
+    previewResult: 'Resultado da visualização',
+    previewRefused:
+      'Não foi possível resolver uma condição. Corrija a condição marcada e visualize novamente.',
+    resolvedCount_one: '{{count}} usuário',
+    resolvedCount_other: '{{count}} usuários',
+    andMore_one: 'e mais {{count}}',
+    andMore_other: 'e mais {{count}}',
+    searchUsers: 'Pesquisar usuários por nome',
+    searchUsersFor: 'Pesquisar usuários para {{label}}',
+    unavailableUser: 'Usuário indisponível',
+    loading: 'Carregando…',
+    loadMore: 'Carregar mais ({{shown}} de {{total}})',
+    noUsersFound: 'Nenhum usuário encontrado',
+    loadUsersFailed: 'Não foi possível carregar os usuários.',
+    searchRoles: 'Pesquisar funções',
+    searchRolesFor: 'Pesquisar funções para {{label}}',
+    roleScopeFor: 'Tipo de função para {{label}}',
+    noRolesFound: 'Nenhuma função encontrada',
+    loadRolesFailed: 'Não foi possível carregar as funções.',
+    missingRole: 'Função excluída: {{role}}',
+    missingRoleScope: 'O tipo de função “{{scope}}” não existe mais.',
+    errors: {
+      typeNotFound: 'Este tipo de condição não está disponível no servidor.',
+      referenceNotFound:
+        'Algo a que esta condição se refere não existe mais, como uma função excluída. Atualize-a ou remova-a.',
+      invalidParams: 'Esta condição está incompleta ou é inválida.',
+      previewFailed:
+        'Não foi possível visualizar os usuários. Tente novamente.',
+    },
+  },
   accept: {
     title: 'Aceite o convite',
     language: 'Idioma',

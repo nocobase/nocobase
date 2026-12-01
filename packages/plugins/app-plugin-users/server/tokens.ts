@@ -407,7 +407,9 @@ export interface UsersConfig {
  * or a manager chain.
  */
 export const userScopeServiceToken: ServiceToken<UserScopeService> =
-  createServiceToken<UserScopeService>('@nocobase/app-plugin-users/user-scopes');
+  createServiceToken<UserScopeService>(
+    '@nocobase/app-plugin-users/user-scopes',
+  );
 
 export const userPreferencesServiceToken: ServiceToken<UserPreferencesService> =
   createServiceToken<UserPreferencesService>(
