@@ -10,19 +10,33 @@ import { Card, CardContent } from './ui/card.js';
 const storageKey = (page: GuidePage): string =>
   `lifecycleExample.guide.${page}`;
 
-// Only a convenience: a browser that keeps nothing shows the guide open.
+// Below Tailwind's `md` breakpoint the guide would fill a phone's first
+// screen and push the page itself out of view.
+const PHONE_QUERY = '(max-width: 767.98px)';
+
+function isPhone(): boolean {
+  return window.matchMedia?.(PHONE_QUERY).matches ?? false;
+}
+
+// Only a convenience: a browser that keeps nothing shows the guide open on a
+// wide screen and folded on a phone, until the reader chooses otherwise.
 function readCollapsed(page: GuidePage): boolean {
   try {
-    return window.localStorage.getItem(storageKey(page)) === 'collapsed';
+    const stored = window.localStorage.getItem(storageKey(page));
+    if (stored === 'collapsed') return true;
+    if (stored === 'expanded') return false;
+    return isPhone();
   } catch {
-    return false;
+    return isPhone();
   }
 }
 
 function writeCollapsed(page: GuidePage, collapsed: boolean): void {
   try {
-    if (collapsed) window.localStorage.setItem(storageKey(page), 'collapsed');
-    else window.localStorage.removeItem(storageKey(page));
+    window.localStorage.setItem(
+      storageKey(page),
+      collapsed ? 'collapsed' : 'expanded',
+    );
   } catch {
     // Nothing to remember it in.
   }
