@@ -2201,7 +2201,7 @@ importers:
         specifier: ^19.0.0
         version: 19.2.8
       react-router:
-        specifier: 'catalog:'
+        specifier: ^7.0.2
         version: 7.18.7(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
     devDependencies:
       '@nocobase/api-client':
@@ -3764,7 +3764,7 @@ importers:
         specifier: 'catalog:'
         version: 10.1.0(@types/react@19.2.18)(react@19.2.8)
       react-router:
-        specifier: 'catalog:'
+        specifier: ^7.0.0
         version: 7.18.7(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       remark-gfm:
         specifier: 'catalog:'
@@ -5585,7 +5585,7 @@ importers:
         specifier: ^19.0.0
         version: 19.2.8(react@19.2.8)
       react-router:
-        specifier: 'catalog:'
+        specifier: ^7.0.0
         version: 7.18.7(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       zod:
         specifier: 'catalog:'

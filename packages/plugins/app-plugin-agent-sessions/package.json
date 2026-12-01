@@ -147,7 +147,7 @@
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-markdown": "catalog:",
-    "react-router": "catalog:",
+    "react-router": "^7.0.0",
     "remark-gfm": "catalog:"
   },
   "devDependencies": {
