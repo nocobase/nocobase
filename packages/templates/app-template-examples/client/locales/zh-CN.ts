@@ -602,6 +602,38 @@ const zhCN: AppResource = {
       null: '空值',
     },
   },
+  userScopeExample: {
+    title: '选人',
+    description:
+      '用户插件提供的选人组件，按审批步骤的方式使用。指定用户和角色由用户插件提供；部门和某人的上级领导由本应用基于示例组织注册。',
+    scope: '包含哪些人',
+    scopeHint:
+      '条件按顺序合并，每人只出现一次。“某人的上级领导”取决于为谁解析：预览会为“预览身份”中选择的人解析。',
+    previewAs: '预览身份',
+    me: '我（当前登录用户）',
+    saved: '保存的配置',
+    organization: '示例组织',
+    leader: '负责人：{{name}}',
+    noPeople: '尚未创建示例人员。运行 pnpm nocobase db sample 添加。',
+    types: {
+      department: '部门成员（示例）',
+      leaders: '某人的上级领导（示例）',
+    },
+    departments: {
+      company: '公司',
+      sales: '销售部',
+      salesEast: '华东销售组',
+      support: '客服部',
+    },
+    searchDepartments: '搜索部门',
+    searchDepartmentsFor: '为 {{label}} 搜索部门',
+    noDepartments: '没有匹配的部门',
+    multipleDepartments: '多个部门',
+    missingDepartment: '已删除的部门：{{id}}',
+    levelsFor: '{{label}} 的层数',
+    levels_one: '向上最多 {{count}} 层',
+    levels_other: '向上最多 {{count}} 层',
+  },
   examples: {
     onboarding: {
       title: onboarding.title,
@@ -648,6 +680,11 @@ const zhCN: AppResource = {
       title: '外部数据库',
       description:
         '通过 external 连接和元数据文件，读取另一个系统拥有的数据库中的订单和客户。',
+    },
+    userScopes: {
+      title: '选人',
+      description:
+        '组合指定用户、角色、部门和某人的上级领导，并预览配置选中的人。',
     },
     eyebrow: 'NocoBase 示例中心',
     title: '从可运行的示例开始',
@@ -753,6 +790,7 @@ const zhCN: AppResource = {
     ...systemZhCN.navigation,
     i18nExamples: '多语言示例',
     numbers: '数字类型',
+    userScopes: '选人',
     externalCrm: '外部 CRM',
     routeOverlays: '路由弹窗与抽屉',
     articles: '文章',

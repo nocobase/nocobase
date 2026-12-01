@@ -14,6 +14,7 @@ import ExternalCrmProvider from './external-crm.js';
 import KnowledgeAccessProvider from './knowledge-access.js';
 import KnowledgeChatProvider from './knowledge-chat.js';
 import CustomerContactsAuthorizationProvider from './customer-contacts-authorization.js';
+import UserScopeExamplesProvider from './user-scope-examples.js';
 
 export {
   appExampleServiceToken,
@@ -33,6 +34,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   KnowledgeAccessProvider,
   KnowledgeChatProvider,
   CustomerContactsAuthorizationProvider,
+  UserScopeExamplesProvider,
 ];
 
 export default serviceProviders;

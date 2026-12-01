@@ -16,6 +16,7 @@ import {
   Printer,
   Plug,
   ShieldCheck,
+  UserCheck,
   Users,
   UsersRound,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ const examples = [
   { key: 'numbers', path: '/numeric-examples', icon: Hash },
   { key: 'i18n', path: '/i18n-examples', icon: Languages },
   { key: 'externalCrm', path: '/external-crm', icon: Plug },
+  { key: 'userScopes', path: '/user-scopes', icon: UserCheck },
   { key: 'repository', path: '/repository-example/find-many', icon: Database },
   { key: 'crm', path: '/repository-example/crm', icon: Users },
   { key: 'orders', path: '/repository-example/orders', icon: ShoppingCart },
