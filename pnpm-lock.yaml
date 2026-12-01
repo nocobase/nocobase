@@ -838,6 +838,12 @@ importers:
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.101.4(react@19.2.8)
+      postcss:
+        specifier: 'catalog:'
+        version: 8.5.26
+      typescript6:
+        specifier: 'catalog:'
+        version: typescript@6.0.3
     devDependencies:
       '@nocobase/dev-config':
         specifier: workspace:*
@@ -1054,15 +1060,30 @@ importers:
       '@standard-schema/spec':
         specifier: ^1.0.0
         version: 1.1.0
+      '@tailwindcss/oxide':
+        specifier: ^4.3.3
+        version: 4.3.3
+      acorn:
+        specifier: ^8.18.0
+        version: 8.18.0
+      esbuild:
+        specifier: 'catalog:'
+        version: 0.28.2
       hono:
         specifier: 'catalog:'
         version: 4.13.2
       hono-openapi:
         specifier: 'catalog:'
         version: 1.3.3(hono@4.13.2)(zod-to-json-schema@3.25.2(zod@4.6.7))(zod@4.6.7)
+      lucide-react:
+        specifier: 'catalog:'
+        version: 0.487.0(react@19.2.8)
       openapi-types:
         specifier: ^12.1.3
         version: 12.1.3
+      tailwindcss:
+        specifier: 'catalog:'
+        version: 4.3.3
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -6766,6 +6787,9 @@ importers:
       react:
         specifier: 'catalog:'
         version: 19.2.8
+      react-day-picker:
+        specifier: ^10.0.2
+        version: 10.0.2(@types/react@19.2.18)(react@19.2.8)
       react-dom:
         specifier: 'catalog:'
         version: 19.2.8(react@19.2.8)
