@@ -48,6 +48,22 @@ async function proSources() {
   return sources;
 }
 
+test('joint Pro release jobs keep the pnpm version declared by the release tooling', async () => {
+  for (const job of ['pro-check', 'pro-candidate', 'pro-release']) {
+    const source = await jointProJob(job);
+    const setup = source.match(
+      /uses: pnpm\/action-setup@v4\n\s+with:\n\s+package_json_file: \.workflow-tools\/package\.json\n\s+run_install: false/u,
+    );
+    assert.ok(setup, job);
+    assert.ok(source.indexOf('path: .workflow-tools') < setup.index, job);
+    assert.ok(
+      setup.index < source.indexOf('repository: nocobase/nocobase3-pro'),
+      job,
+    );
+    assert.match(source, /^      pnpm_config_pm_on_fail: ignore$/mu, job);
+  }
+});
+
 test('Pro workflows do not export commercial artifacts or caches', async () => {
   for (const [name, source] of await proSources()) {
     assert.doesNotMatch(source, /actions\/upload-artifact/u, name);
