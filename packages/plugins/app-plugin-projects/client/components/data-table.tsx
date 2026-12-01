@@ -85,7 +85,10 @@ export interface DataTableProps<TData, TValue = unknown> {
    * row shows. Place `card.actions` where the card's layout wants it; a card that does not read it gets it in its
    * top-right corner, so a card never silently drops the row's actions.
    */
-  readonly renderCard?: (row: Row<TData>, card: DataTableCardParts) => ReactNode;
+  readonly renderCard?: (
+    row: Row<TData>,
+    card: DataTableCardParts,
+  ) => ReactNode;
   /**
    * The id of the row actions column, `'actions'` by default, whose cell each phone card shows as well (see
    * `renderCard`). `null` leaves the cards without it.
