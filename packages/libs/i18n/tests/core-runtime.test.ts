@@ -18,7 +18,9 @@ function createRuntime() {
 
   runtime.registerApplicationNamespace(APP_NS, {
     'en-US': () =>
-      Promise.resolve({ default: { save: 'Save', welcome: 'Welcome', help: 'Help' } }),
+      Promise.resolve({
+        default: { save: 'Save', welcome: 'Welcome', help: 'Help' },
+      }),
     'zh-CN': () =>
       Promise.resolve({ default: { save: '保存', welcome: '欢迎', help: '' } }),
   });
