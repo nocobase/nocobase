@@ -83,7 +83,7 @@ The default `app` permission-set scope is supplied by Users whenever the Authori
 
 Use a user scope whenever a feature lets someone configure who is involved, such as the approvers of a step, the recipients of a notice or the members a task is shared with. Do not build another user picker or resolve roles yourself: store the scope and resolve it through Users, so every way of choosing people, including ones other plugins add, works everywhere.
 
-A scope is an ordered JSON array, `[{ type, params }]`. Store it as it is, in a JSON field of the caller's own record. Built-in types: `users` with `{ userIds: string[] }`, and `role` with `{ scope: string, roles: string[] }`, where `scope` is a role scope key such as `app`.
+A scope is an ordered JSON array, `[{ type, params }]`. Store it as it is, in a JSON field of the caller's own record. Built-in types: `users` with `{ userIds: string[] }`, and `role` with `{ scope: string, roles: string[], multiple?: boolean }`, where `scope` is a role scope key such as `app`. A role condition names exactly one role unless `multiple` is `true`; with it, several roles resolve in the order they are listed. The server refuses several roles without `multiple` (`INVALID_USER_SCOPE_PARAMS` on `params.roles`), and the picker shows such saved settings as invalid, so its preview and run-time resolution never disagree. A saved `{ scope, roles: ['x'] }` is a single-role condition.
 
 ### In a configuration page
 
@@ -124,7 +124,16 @@ this.release = this.app.container.resolve(userScopeServiceToken).register({
   title: 'Department members',
   titleI18nKey: 'userScope.department',
   titleI18nNs: '@acme/app-plugin-departments',
-  params: z.strictObject({ departmentIds: z.array(z.string()).min(1) }),
+  // One department, or several with `multiple: true`, like the built-in role condition.
+  params: z
+    .strictObject({
+      departmentIds: z.array(z.string()).min(1),
+      multiple: z.boolean().optional(),
+    })
+    .refine((p) => p.multiple === true || p.departmentIds.length === 1, {
+      path: ['departmentIds'],
+      message: 'Choose one department, or set `multiple` to choose several.',
+    }),
   async resolve({ departmentIds }, { connection }) {
     const missing = await findMissingDepartments(departmentIds, connection);
     if (missing.length)
@@ -147,16 +156,20 @@ this.app.container.resolve(userScopeTypesToken).add({
   titleI18nKey: 'userScope.department',
   titleI18nNs: '@acme/app-plugin-departments',
   defaultParams: () => ({ departmentIds: [] }),
-  validate: (params): params is DepartmentParams =>
-    isStringArray(
-      (params as Partial<DepartmentParams> | undefined)?.departmentIds,
-    ),
+  // The same rule as the server's schema, so the picker never previews what the server would refuse.
+  validate: (params): params is DepartmentParams => {
+    const value = params as Partial<DepartmentParams> | undefined;
+    return (
+      isStringArray(value?.departmentIds) &&
+      (value.multiple === true || value.departmentIds.length <= 1)
+    );
+  },
   isComplete: (params) => params.departmentIds.length > 0,
   Editor: DepartmentEditor,
 });
 ```
 
-`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`), and `error` with `errorId` while the condition cannot resolve: the picker shows the message below the editor, so mark the fields with `aria-invalid` and `aria-describedby={errorId}` rather than repeating it. It must fit a 390 px wide condition card. Always provide `validate`: saved configurations outlive code changes, and parameters it rejects are shown as invalid with Reset and Remove instead of reaching `isComplete` or the editor (an editor that still throws is caught the same way). Preview marks a condition `isComplete` rejects and asks the server nothing, as the server refuses the whole scope when it is used, and a preview is shown only beside the exact configuration it was made for. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
+`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`), and `error` with `errorId` while the condition cannot resolve: the picker shows the message below the editor, so mark the fields with `aria-invalid` and `aria-describedby={errorId}` rather than repeating it. It must fit a 390 px wide condition card. Always provide `validate`: saved configurations outlive code changes, and parameters it rejects are shown as invalid with Reset and Remove instead of reaching `isComplete` or the editor (an editor that still throws is caught the same way). Preview marks a condition `isComplete` rejects and asks the server nothing, as the server refuses the whole scope when it is used, and a preview is shown only beside the exact configuration it was made for. For a type that chooses records, such as departments, offer one or several the way the role condition does: render `UserScopeChoiceField` in the editor with the translated `options`, `value={params.departmentIds}`, `multiple={params.multiple === true}`, your own `searchLabel`, `placeholder`, `emptyText`, `multipleLabel` and `missingLabel`, and `onChange={(departmentIds, multiple) => onChange({ departmentIds, ...(multiple ? { multiple: true } : {}) })}`. It shows a searchable single choice, or chips once its switch is on, keeps only the first value when the switch is turned off, and marks a saved value missing from `options`. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
 
 ## Add an application role scope
 

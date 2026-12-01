@@ -10,6 +10,7 @@ import { useState, type ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
 
 import {
+  UserScopeChoiceField,
   UserScopePicker,
   userScopeTypesToken,
   type UserScopeCondition,
@@ -29,28 +30,63 @@ const people = Array.from({ length: 45 }, (_, index) => ({
   email: `person${index}@example.test`,
 }));
 
+interface DepartmentParams {
+  readonly departmentIds: readonly string[];
+  readonly multiple?: boolean;
+}
+
+const departments = [
+  { value: 'sales', label: 'Sales' },
+  { value: 'support', label: 'Support' },
+];
+
+/** What a departments plugin's editor does: the same one-or-several field the role condition uses. */
 function DepartmentEditor({
   value,
   onChange,
+  disabled,
+  error,
+  errorId,
   label,
-}: UserScopeParamsEditorProps<{ department: string }>): ReactElement {
+}: UserScopeParamsEditorProps<DepartmentParams>): ReactElement {
   return (
-    <input
-      aria-label={`Department for ${label}`}
-      value={value.department}
-      onChange={(event) => onChange({ department: event.target.value })}
+    <UserScopeChoiceField
+      options={departments}
+      value={value.departmentIds}
+      multiple={value.multiple === true}
+      disabled={disabled}
+      error={error}
+      errorId={errorId}
+      searchLabel={`Departments for ${label}`}
+      placeholder='Search departments'
+      emptyText='No departments found'
+      multipleLabel='Multiple departments'
+      missingLabel={(id) => `Deleted department: ${id}`}
+      onChange={(departmentIds, multiple) =>
+        onChange({ departmentIds, ...(multiple ? { multiple: true } : {}) })
+      }
     />
+  );
+}
+
+function isDepartmentParams(params: unknown): params is DepartmentParams {
+  const value = params as Partial<DepartmentParams> | null;
+  return (
+    Array.isArray(value?.departmentIds) &&
+    value.departmentIds.every((id) => typeof id === 'string') &&
+    (value.multiple === true || value.departmentIds.length <= 1)
   );
 }
 
 /** What another plugin's client service provider does in `boot()`. */
 function services(app: ClientApplication): void {
   new UsersClientServiceProvider(app).register();
-  app.container.resolve(userScopeTypesToken).add({
+  app.container.resolve(userScopeTypesToken).add<DepartmentParams>({
     key: 'department',
     title: 'Department members',
-    defaultParams: () => ({ department: '' }),
-    isComplete: (params) => Boolean(params.department),
+    defaultParams: () => ({ departmentIds: [] }),
+    validate: isDepartmentParams,
+    isComplete: (params) => params.departmentIds.length > 0,
     Editor: DepartmentEditor,
   });
 }
@@ -147,13 +183,11 @@ function api(
   });
 }
 
-it('offers a condition type another plugin registers and previews the users it resolves to', async () => {
+it('offers a condition type another plugin registers, with one or several departments, and previews the users it resolves to', async () => {
   const user = userEvent.setup();
+  const sent: unknown[] = [];
   const calls = api((call) => {
-    const { conditions } = call.json as { conditions: UserScopeCondition[] };
-    expect(conditions).toEqual([
-      { type: 'department', params: { department: 'sales' } },
-    ]);
+    sent.push((call.json as { conditions: unknown }).conditions);
     return {
       data: {
         userIds: ['u3', 'u7'],
@@ -191,15 +225,39 @@ it('offers a condition type another plugin registers and previews the users it r
   expect(calls).not.toHaveBeenCalledWith(
     expect.objectContaining({ path: 'users/scopes/resolve' }),
   );
-  await user.type(
-    screen.getByRole('textbox', {
-      name: 'Department for Condition 1: Department members',
+  // One department, chosen from a single-choice list.
+  await user.click(
+    screen.getByRole('combobox', {
+      name: 'Departments for Condition 1: Department members',
     }),
-    'sales',
+  );
+  await user.click(await screen.findByRole('option', { name: 'Sales' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'department', params: { departmentIds: ['sales'] } },
+  ]);
+  // Several departments once Multiple departments is on; the chosen one stays.
+  await user.click(
+    screen.getByRole('switch', { name: 'Multiple departments' }),
   );
   expect(changes).toHaveBeenLastCalledWith([
-    { type: 'department', params: { department: 'sales' } },
+    {
+      type: 'department',
+      params: { departmentIds: ['sales'], multiple: true },
+    },
   ]);
+  await user.click(
+    screen.getByRole('combobox', {
+      name: 'Departments for Condition 1: Department members',
+    }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Support' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    {
+      type: 'department',
+      params: { departmentIds: ['sales', 'support'], multiple: true },
+    },
+  ]);
+  await user.keyboard('{Escape}');
   await user.click(preview);
   const result = await screen.findByRole('region', { name: 'Preview result' });
   expect(within(result).getByText('2 users')).toBeInTheDocument();
@@ -208,6 +266,15 @@ it('offers a condition type another plugin registers and previews the users it r
       .getAllByRole('listitem')
       .map((item) => item.textContent),
   ).toEqual(['Person 03', 'Person 07']);
+  // The preview asks for exactly what is saved, so it resolves as the scope does when used.
+  expect(sent).toEqual([
+    [
+      {
+        type: 'department',
+        params: { departmentIds: ['sales', 'support'], multiple: true },
+      },
+    ],
+  ]);
 });
 
 it('searches specific users by name and loads further pages', async () => {
@@ -345,7 +412,9 @@ it('marks a deleted role and the condition the server refuses', async () => {
     />,
     { namespace, namespaces, services, fetch: answerApi(calls) },
   );
-  expect(await screen.findByText('Deleted role: archived')).toBeInTheDocument();
+  expect(
+    await screen.findByDisplayValue('Deleted role: archived'),
+  ).toBeInTheDocument();
   expect(
     screen.getByText(
       'The condition type “manager” is not available in this application. Remove it or install the plugin that provides it.',
@@ -515,7 +584,7 @@ it('marks an unfinished condition mixed with complete ones instead of previewing
       initial={[
         { type: 'users', params: { userIds: ['u1'] } },
         { type: 'role', params: { scope: 'app', roles: [] } },
-        { type: 'department', params: { department: 'sales' } },
+        { type: 'department', params: { departmentIds: ['sales'] } },
       ]}
     />,
     { namespace, namespaces, services, fetch: answerApi(calls) },
@@ -594,4 +663,126 @@ it('previews again after a condition is added and removed while a preview is on 
   expect(
     screen.getByRole('region', { name: 'Preview result' }),
   ).not.toHaveTextContent('Person 09');
+});
+
+it('chooses one role, or several once Multiple roles is on, and previews what is saved', async () => {
+  const user = userEvent.setup();
+  const sent: unknown[] = [];
+  const calls = api((call) => {
+    sent.push((call.json as { conditions: unknown }).conditions);
+    return { data: { userIds: ['u4'], total: 1, users: [people[4]] } };
+  });
+  const changes = vi.fn();
+  await renderWithApp(<Harness onChange={changes} />, {
+    namespace,
+    namespaces,
+    services,
+    fetch: answerApi(calls),
+  });
+  await user.click(
+    await screen.findByRole('button', { name: 'Add condition' }),
+  );
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Users with a role' }),
+  );
+  const switchControl = await screen.findByRole('switch', {
+    name: 'Multiple roles',
+  });
+  expect(switchControl).not.toBeChecked();
+  const search = await screen.findByRole('combobox', {
+    name: 'Search roles for Condition 1: Users with a role',
+  });
+  await waitFor(() => expect(search).toBeEnabled());
+  await user.click(search);
+  await user.click(await screen.findByRole('option', { name: 'Reviewer' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+  ]);
+  // A single choice replaces the role rather than adding one.
+  await user.click(search);
+  await user.click(await screen.findByRole('option', { name: 'Finance' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'role', params: { scope: 'app', roles: ['finance'] } },
+  ]);
+
+  await user.click(switchControl);
+  await user.click(
+    screen.getByRole('combobox', {
+      name: 'Search roles for Condition 1: Users with a role',
+    }),
+  );
+  await user.click(await screen.findByRole('option', { name: 'Reviewer' }));
+  const several = {
+    type: 'role',
+    params: { scope: 'app', roles: ['finance', 'reviewer'], multiple: true },
+  };
+  expect(changes).toHaveBeenLastCalledWith([several]);
+  await user.keyboard('{Escape}');
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(
+    await screen.findByRole('region', { name: 'Preview result' }),
+  ).toHaveTextContent('Person 04');
+  expect(sent).toEqual([[several]]);
+
+  // Back to one role: the first chosen one stays.
+  await user.click(screen.getByRole('switch', { name: 'Multiple roles' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    { type: 'role', params: { scope: 'app', roles: ['finance'] } },
+  ]);
+});
+
+it('opens a saved single-role condition as one role, and keeps it when Multiple roles is turned on', async () => {
+  const user = userEvent.setup();
+  const changes = vi.fn();
+  await renderWithApp(
+    <Harness
+      initial={[{ type: 'role', params: { scope: 'app', roles: ['finance'] } }]}
+      onChange={changes}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(api()) },
+  );
+  expect(await screen.findByDisplayValue('Finance')).toBeInTheDocument();
+  const switchControl = screen.getByRole('switch', { name: 'Multiple roles' });
+  expect(switchControl).not.toBeChecked();
+  await user.click(switchControl);
+  expect(changes).toHaveBeenLastCalledWith([
+    {
+      type: 'role',
+      params: { scope: 'app', roles: ['finance'], multiple: true },
+    },
+  ]);
+  expect(await screen.findByText('Finance')).toBeInTheDocument();
+});
+
+it('marks several roles or departments saved without multiple as invalid, as the server does, without asking it', async () => {
+  const user = userEvent.setup();
+  const calls = api();
+  await renderWithApp(
+    <Harness
+      initial={[
+        {
+          type: 'role',
+          params: { scope: 'app', roles: ['reviewer', 'finance'] },
+        },
+        { type: 'department', params: { departmentIds: ['sales', 'support'] } },
+      ]}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  for (const name of [
+    'Condition 1: Users with a role',
+    'Condition 2: Department members',
+  ])
+    expect(
+      within(await screen.findByRole('listitem', { name })).getByText(
+        "This condition's saved settings are invalid. Reset it or remove it.",
+      ),
+    ).toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: 'Preview users' }));
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'A condition could not be resolved.',
+  );
+  expect(calls).not.toHaveBeenCalledWith(
+    expect.objectContaining({ path: 'users/scopes/resolve' }),
+  );
 });

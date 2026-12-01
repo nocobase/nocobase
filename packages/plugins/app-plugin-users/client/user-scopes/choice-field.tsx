@@ -90,7 +90,9 @@ export function UserScopeChoiceField({
   return (
     <div className='flex min-w-0 flex-col gap-2'>
       {multiple ? (
+        // Keyed apart: a combobox keeps its own state, which does not carry over between one value and a list.
         <Combobox<string, true>
+          key='multiple'
           multiple
           items={items}
           value={[...value]}
@@ -128,6 +130,7 @@ export function UserScopeChoiceField({
         </Combobox>
       ) : (
         <Combobox<string>
+          key='single'
           items={items}
           value={value[0] ?? null}
           disabled={disabled || !options}

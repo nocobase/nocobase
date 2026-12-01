@@ -207,7 +207,9 @@ describe('user scopes', () => {
           permissionSet: 'approver',
         });
       const single = (role: string) =>
-        scopes.resolve([{ type: 'role', params: { scope: 'app', roles: [role] } }]);
+        scopes.resolve([
+          { type: 'role', params: { scope: 'app', roles: [role] } },
+        ]);
       const approvers = await single('approver');
       const reviewers = await single('reviewer');
       expect(names(approvers).sort()).toEqual(['Carol', 'Erin']);
@@ -531,7 +533,11 @@ describe('user scopes', () => {
         { type: 'users', params: { userIds: [ids.Erin] } },
         {
           type: 'role',
-          params: { scope: 'app', roles: ['reviewer', 'reviewer'], multiple: true },
+          params: {
+            scope: 'app',
+            roles: ['reviewer', 'reviewer'],
+            multiple: true,
+          },
         },
       ];
       const response = await router.request(
