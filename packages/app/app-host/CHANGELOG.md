@@ -1,5 +1,14 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 10906e8: Allow managed applications to be deployed at a nested base path.
+  Allow standalone proxies to prepare upstream HTTP and WebSocket headers after resolving the target.
+- Updated dependencies [10906e8]
+  - @nocobase/app-server@5.0.0-beta.14
+
 ## 0.1.0-beta.28
 
 ### Minor Changes

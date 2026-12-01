@@ -1,5 +1,14 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.38
+
+### Patch Changes
+
+- deb6faa: Keep runner system prompts stable across resumed turns and deliver workspace changes and recovery history through the user turn.
+- d25946f: Report run-only Claude usage after resuming a session and use the reporting price table to estimate conversation costs, including cache-write tokens.
+- @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/agent-protocol@0.1.0-beta.25
+
 ## 0.1.0-beta.37
 
 ### Patch Changes
