@@ -648,7 +648,7 @@ const esES: LocaleResource<typeof enUS> = {
     noResults: 'Ningún proyecto coincide.',
     notFound: 'Este proyecto no existe o no puedes verlo.',
     progressLabel: '{{done}} de {{total}} tareas terminadas',
-    search: 'Buscar proyectos',
+    search: 'Buscar por nombre de proyecto',
     sidePanel: 'Detalles del proyecto',
     title: 'Proyectos',
     visibility: {

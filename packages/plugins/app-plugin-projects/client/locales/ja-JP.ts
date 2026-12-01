@@ -643,7 +643,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     noResults: '一致するプロジェクトはありません。',
     notFound: 'このプロジェクトは存在しないか、表示する権限がありません。',
     progressLabel: '{{total}} 件中 {{done}} 件のタスクが完了',
-    search: 'プロジェクトを検索',
+    search: 'プロジェクト名で検索',
     sidePanel: 'プロジェクト詳細',
     title: 'プロジェクト',
     visibility: {

@@ -638,7 +638,7 @@ const viVN: LocaleResource<typeof enUS> = {
     noResults: 'Không có dự án nào phù hợp.',
     notFound: 'Dự án này không tồn tại hoặc bạn không thể nhìn thấy nó.',
     progressLabel: 'Đã xong {{done}}/{{total}} nhiệm vụ',
-    search: 'Tìm kiếm dự án',
+    search: 'Tìm theo tên dự án',
     sidePanel: 'Chi tiết dự án',
     title: 'Dự án',
     visibility: {

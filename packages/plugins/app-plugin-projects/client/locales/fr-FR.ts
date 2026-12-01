@@ -652,7 +652,7 @@ const frFR: LocaleResource<typeof enUS> = {
     noResults: 'Aucun projet ne correspond.',
     notFound: "Ce projet n'existe pas ou vous ne pouvez pas le voir.",
     progressLabel: '{{done}} tâches terminées sur {{total}}',
-    search: 'Rechercher des projets',
+    search: 'Rechercher par nom de projet',
     sidePanel: 'Détails du projet',
     title: 'Projets',
     visibility: {

@@ -24,6 +24,7 @@ import { usePmApi } from '../../hooks/use-pm-api.js';
 import { useViewer } from '../../hooks/use-viewer.js';
 import { canCreateIssues, canCreateProjects } from '../../lib/permissions.js';
 import { useProjectColumns } from './columns.js';
+import { ProjectCard } from './project-card.js';
 
 /**
  * Route `/projects`: every project the viewer can see, with status, lead, progress and membership. A private project
@@ -99,6 +100,7 @@ export default function ProjectsPage(): ReactElement {
           onRowClick={(row) =>
             void navigate(encodeURIComponent(row.original.id))
           }
+          renderCard={(row) => <ProjectCard row={row} />}
           emptyMessage={t('projects.noResults')}
         />
       </div>

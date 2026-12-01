@@ -601,7 +601,7 @@ const pages = {
     noResults: '没有匹配的项目。',
     notFound: '这个项目不存在，或你无权查看。',
     progressLabel: '{{total}} 个任务中已完成 {{done}} 个',
-    search: '搜索项目',
+    search: '按项目名称搜索',
     sidePanel: '项目信息',
     title: '项目',
     visibility: {

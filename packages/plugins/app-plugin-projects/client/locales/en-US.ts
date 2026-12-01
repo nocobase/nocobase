@@ -629,7 +629,7 @@ const pages = {
     noResults: 'No project matches.',
     notFound: 'This project does not exist or you cannot see it.',
     progressLabel: '{{done}} of {{total}} issues done',
-    search: 'Search projects',
+    search: 'Search by project name',
     sidePanel: 'Project details',
     title: 'Projects',
     visibility: {

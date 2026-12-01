@@ -601,7 +601,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     noResults: '沒有專案匹配。',
     notFound: '該專案不存在或您看不到它。',
     progressLabel: '已完成 {{done}}/{{total}} 個任務',
-    search: '搜尋專案',
+    search: '依專案名稱搜尋',
     sidePanel: '專案詳情',
     title: '專案',
     visibility: {

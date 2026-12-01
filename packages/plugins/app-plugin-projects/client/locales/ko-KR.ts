@@ -625,7 +625,7 @@ const koKR: LocaleResource<typeof enUS> = {
     noResults: '일치하는 프로젝트가 없습니다.',
     notFound: '이 프로젝트가 없거나 볼 수 없습니다.',
     progressLabel: '작업 {{total}}개 중 {{done}}개 완료',
-    search: '프로젝트 검색',
+    search: '프로젝트 이름으로 검색',
     sidePanel: '프로젝트 상세',
     title: '프로젝트',
     visibility: {

@@ -640,7 +640,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     noResults: 'Nenhum projeto corresponde.',
     notFound: 'Este projeto não existe ou você não consegue vê-lo.',
     progressLabel: '{{done}} de {{total}} tarefas concluídas',
-    search: 'Pesquisar projetos',
+    search: 'Pesquisar por nome do projeto',
     sidePanel: 'Detalhes do projeto',
     title: 'Projetos',
     visibility: {

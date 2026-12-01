@@ -641,7 +641,7 @@ const idID: LocaleResource<typeof enUS> = {
     noResults: 'Tidak ada proyek yang cocok.',
     notFound: 'Proyek ini tidak ada atau Anda tidak dapat melihatnya.',
     progressLabel: '{{done}} dari {{total}} tugas selesai',
-    search: 'Cari proyek',
+    search: 'Cari berdasarkan nama proyek',
     sidePanel: 'Detail proyek',
     title: 'Proyek',
     visibility: {

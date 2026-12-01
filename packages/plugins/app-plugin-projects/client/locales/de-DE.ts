@@ -664,7 +664,7 @@ const deDE: LocaleResource<typeof enUS> = {
     noResults: 'Keine Projektübereinstimmungen.',
     notFound: 'Dieses Projekt existiert nicht oder Sie können es nicht sehen.',
     progressLabel: '{{done}} von {{total}} Aufgaben erledigt',
-    search: 'Projekte suchen',
+    search: 'Nach Projektname suchen',
     sidePanel: 'Projektdetails',
     title: 'Projekte',
     visibility: {

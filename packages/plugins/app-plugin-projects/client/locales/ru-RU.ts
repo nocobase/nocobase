@@ -639,7 +639,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     noResults: 'Нет подходящих проектов.',
     notFound: 'Этот проект не существует, или у вас нет к нему доступа.',
     progressLabel: 'Выполнено {{done}} из {{total}} задач',
-    search: 'Поиск проектов',
+    search: 'Поиск по названию проекта',
     sidePanel: 'Сведения о проекте',
     title: 'Проекты',
     visibility: {
