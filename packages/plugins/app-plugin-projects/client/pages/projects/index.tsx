@@ -23,7 +23,8 @@ import {
 import { usePmApi } from '../../hooks/use-pm-api.js';
 import { useViewer } from '../../hooks/use-viewer.js';
 import { canCreateIssues, canCreateProjects } from '../../lib/permissions.js';
-import { useProjectColumns } from './columns.js';
+import { PROJECT_SORT_LABELS, useProjectColumns } from './columns.js';
+import { ProjectCard } from './project-card.js';
 
 /**
  * Route `/projects`: every project the viewer can see, with status, lead, progress and membership. A private project
@@ -78,30 +79,32 @@ export default function ProjectsPage(): ReactElement {
     );
   else
     content = (
-      <div className='space-y-4'>
-        <InputGroup className='max-w-sm'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
-            value={search}
-            placeholder={t('projects.search')}
-            aria-label={t('projects.search')}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </InputGroup>
-        <DataTable
-          columns={columns}
-          data={rows}
-          pageSize={20}
-          showSelectedCount={false}
-          getRowId={(project) => project.id}
-          onRowClick={(row) =>
-            void navigate(encodeURIComponent(row.original.id))
-          }
-          emptyMessage={t('projects.noResults')}
-        />
-      </div>
+      <DataTable
+        columns={columns}
+        data={rows}
+        toolbar={() => (
+          <InputGroup className='min-w-0 flex-1 md:max-w-sm'>
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              value={search}
+              placeholder={t('projects.search')}
+              aria-label={t('projects.search')}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          </InputGroup>
+        )}
+        pageSize={20}
+        showSelectedCount={false}
+        getRowId={(project) => project.id}
+        onRowClick={(row) => void navigate(encodeURIComponent(row.original.id))}
+        renderCard={(row) => <ProjectCard row={row} />}
+        getColumnLabel={(column) =>
+          t(PROJECT_SORT_LABELS[column.id] ?? column.id)
+        }
+        emptyMessage={t('projects.noResults')}
+      />
     );
 
   return (

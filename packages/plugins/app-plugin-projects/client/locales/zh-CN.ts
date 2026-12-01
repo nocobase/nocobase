@@ -220,7 +220,9 @@ const pages = {
     previousPage: '上一页',
     rowsPerPage: '每页行数',
     selectedCount: '已选择 {{selected}} / {{total}} 行。',
+    sort: '排序',
     sortAscending: '升序',
+    sortBy: '排序方式',
     sortDescending: '降序',
     toggleColumns: '显示列',
     view: '视图',
@@ -601,7 +603,7 @@ const pages = {
     noResults: '没有匹配的项目。',
     notFound: '这个项目不存在，或你无权查看。',
     progressLabel: '{{total}} 个任务中已完成 {{done}} 个',
-    search: '搜索项目',
+    search: '按项目名称搜索',
     sidePanel: '项目信息',
     title: '项目',
     visibility: {

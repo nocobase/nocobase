@@ -228,7 +228,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     previousPage: 'На предыдущую страницу',
     rowsPerPage: 'Строк на странице',
     selectedCount: 'Выбрано строк: {{selected}} из {{total}}.',
+    sort: 'Сортировка',
     sortAscending: 'По возрастанию',
+    sortBy: 'Сортировать по',
     sortDescending: 'По убыванию',
     toggleColumns: 'Показать или скрыть столбцы',
     view: 'Вид',
@@ -639,7 +641,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     noResults: 'Нет подходящих проектов.',
     notFound: 'Этот проект не существует, или у вас нет к нему доступа.',
     progressLabel: 'Выполнено {{done}} из {{total}} задач',
-    search: 'Поиск проектов',
+    search: 'Поиск по названию проекта',
     sidePanel: 'Сведения о проекте',
     title: 'Проекты',
     visibility: {

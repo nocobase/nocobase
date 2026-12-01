@@ -1,5 +1,6 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import {
+  type Column,
   type ColumnDef,
   type ColumnFiltersState,
   type Row,
@@ -14,9 +15,16 @@ import {
   getSortedRowModel,
   useReactTable,
 } from '@tanstack/react-table';
-import { type ReactElement, type ReactNode, useState } from 'react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 
 import { DataTablePagination } from './data-table-pagination.js';
+import { DataTableSortMenu } from './data-table-sort-menu.js';
 import { DataTableVirtual } from './data-table-virtual.js';
 import {
   Table,
@@ -69,6 +77,64 @@ export interface DataTableProps<TData, TValue = unknown> {
    * page itself does not scroll. The parent must give the table a bounded height.
    */
   readonly fillHeight?: boolean;
+  /**
+   * Renders one row as a compact card. When given, screens narrower than the `md` breakpoint (768px) show the rows as
+   * a list of these cards instead of a table that scrolls sideways, keeping the same filtering, sorting and pagination.
+   * Cards have no column headers: pass `getColumnLabel` for the phone "Sort" menu. A card opens its record through its
+   * own link or button; `onRowClick` applies to table rows only.
+   *
+   * The second argument holds the row's actions: the cell of the `actionsColumnId` column, the same menu the desktop
+   * row shows. Place `card.actions` where the card's layout wants it; a card that does not read it gets it in its
+   * top-right corner, so a card never silently drops the row's actions.
+   */
+  readonly renderCard?: (
+    row: Row<TData>,
+    card: DataTableCardParts,
+  ) => ReactNode;
+  /**
+   * The id of the row actions column, `'actions'` by default, whose cell each phone card shows as well (see
+   * `renderCard`). `null` leaves the cards without it.
+   */
+  readonly actionsColumnId?: string | null;
+  /**
+   * The translated label of a sortable column, as its header shows it. With it and `renderCard`, phones get an icon
+   * "Sort" menu at the end of the toolbar row (`DataTableSortMenu`), driving the same sorting state as the desktop
+   * headers; do not render another one in `toolbar`.
+   */
+  readonly getColumnLabel?: (column: Column<TData, unknown>) => ReactNode;
+}
+
+export interface DataTableCardParts {
+  /** The row's actions cell, or `null` when the table has no visible actions column. */
+  readonly actions: ReactNode;
+}
+
+/** Below the `md` breakpoint, the width the application's sidebar also switches at. */
+const PHONE_QUERY = '(max-width: 767px)';
+
+function phoneMedia(): MediaQueryList | undefined {
+  return typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+    ? window.matchMedia(PHONE_QUERY)
+    : undefined;
+}
+
+/** Whether the viewport is phone-sized, read on the first render so a phone never flashes the table. */
+function useIsPhone(enabled: boolean): boolean {
+  const subscribe = useCallback(
+    (onChange: () => void) => {
+      const media = enabled ? phoneMedia() : undefined;
+      if (typeof media?.addEventListener !== 'function') return () => {};
+      media.addEventListener('change', onChange);
+      return () => media.removeEventListener('change', onChange);
+    },
+    [enabled],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => enabled && phoneMedia()?.matches === true,
+    () => false,
+  );
 }
 
 /**
@@ -95,6 +161,9 @@ export function DataTable<TData, TValue = unknown>({
   onRowClick,
   virtualizeAfter,
   fillHeight = false,
+  renderCard,
+  actionsColumnId = 'actions',
+  getColumnLabel,
 }: DataTableProps<TData, TValue>): ReactElement {
   const { t } = useTranslation();
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -123,7 +192,11 @@ export function DataTable<TData, TValue = unknown>({
   });
 
   const rows = table.getRowModel().rows;
+  const cards = useIsPhone(renderCard !== undefined) ? renderCard : undefined;
+  const phoneSort =
+    cards && getColumnLabel !== undefined ? getColumnLabel : undefined;
   const virtualized =
+    !cards &&
     !pagination &&
     virtualizeAfter !== undefined &&
     rows.length > virtualizeAfter;
@@ -136,10 +209,37 @@ export function DataTable<TData, TValue = unknown>({
         className,
       )}
     >
-      {toolbar ? (
-        <div className='flex items-center gap-2'>{toolbar(table)}</div>
+      {toolbar || phoneSort ? (
+        <div data-slot='data-table-toolbar' className='flex items-center gap-2'>
+          {toolbar?.(table)}
+          {phoneSort ? (
+            <DataTableSortMenu
+              table={table}
+              compact
+              getColumnLabel={phoneSort}
+            />
+          ) : null}
+        </div>
       ) : null}
-      {virtualized ? (
+      {cards ? (
+        rows.length > 0 ? (
+          <ul data-slot='data-table-cards' className='flex flex-col gap-2'>
+            {rows.map((row) => (
+              <DataTableCard
+                key={row.id}
+                row={row}
+                render={cards}
+                actionsColumnId={actionsColumnId}
+              />
+            ))}
+          </ul>
+        ) : (
+          <div className='flex h-24 items-center justify-center rounded-lg border bg-card px-4 text-center text-sm text-muted-foreground'>
+            {emptyMessage ??
+              t('dataTable.noResults', { defaultValue: 'No results.' })}
+          </div>
+        )
+      ) : virtualized ? (
         <div
           className={cn(
             'rounded-lg border bg-card',
@@ -238,5 +338,52 @@ export function DataTable<TData, TValue = unknown>({
         />
       ) : null}
     </div>
+  );
+}
+
+/**
+ * One phone card: the host's `renderCard` and the row's actions cell. Actions the card does not place itself go to its
+ * top-right corner, with room kept for them so they never cover its text.
+ */
+function DataTableCard<TData>({
+  row,
+  render,
+  actionsColumnId,
+}: {
+  readonly row: Row<TData>;
+  readonly render: NonNullable<DataTableProps<TData>['renderCard']>;
+  readonly actionsColumnId: string | null;
+}): ReactElement {
+  const cell =
+    actionsColumnId === null
+      ? undefined
+      : row
+          .getVisibleCells()
+          .find((candidate) => candidate.column.id === actionsColumnId);
+  // Phone tap targets are at least 32px, even when the row's cell uses a smaller icon button.
+  const actions = cell ? (
+    <div
+      data-slot='data-table-card-actions'
+      className='flex shrink-0 items-center gap-1 [&_a]:min-h-8 [&_button]:min-h-8 [&_button]:min-w-8'
+    >
+      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+    </div>
+  ) : null;
+  let placed = actions === null;
+  const content = render(row, {
+    get actions() {
+      placed = true;
+      return actions;
+    },
+  });
+  return (
+    <li
+      data-slot='data-table-card'
+      data-state={row.getIsSelected() ? 'selected' : undefined}
+      className={placed ? undefined : 'relative [&>*:first-child]:pr-14'}
+    >
+      {content}
+      {placed ? null : <div className='absolute top-2 right-2'>{actions}</div>}
+    </li>
   );
 }
