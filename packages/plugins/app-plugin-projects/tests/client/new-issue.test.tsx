@@ -62,7 +62,12 @@ beforeEach(() => {
     }),
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  sessionStorage.clear();
+});
+
+const DRAFT = 'pm.newIssueDraft:/issues/new';
 
 const renderNewIssue = (search = '?tab=manual') =>
   renderAt(`/issues/new${search}`, [
@@ -77,9 +82,12 @@ describe('the new issue dialog', () => {
     renderNewIssue('?tab=ai&draft=previous');
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).queryByRole('tablist')).toBeNull();
-    fireEvent.change(within(dialog).getByLabelText('issueForm.titleLabel'), {
-      target: { value: 'Manual fallback' },
-    });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      {
+        target: { value: 'Manual fallback' },
+      },
+    );
     fireEvent.click(within(dialog).getByText('actions.cancel'));
     expect(await screen.findByText('unsavedChanges.title')).toBeTruthy();
   });
@@ -94,9 +102,12 @@ describe('the new issue dialog', () => {
   it('asks before discarding what was typed', async () => {
     renderNewIssue();
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('issueForm.titleLabel'), {
-      target: { value: 'Draft' },
-    });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      {
+        target: { value: 'Draft' },
+      },
+    );
 
     fireEvent.click(within(dialog).getByText('actions.cancel'));
     expect(await screen.findByText('unsavedChanges.title')).toBeTruthy();
@@ -171,9 +182,12 @@ describe('the new issue dialog', () => {
       ).toContain('Project manager'),
     );
     expect(within(dialog).getByText('issueForm.createAndStart')).toBeTruthy();
-    fireEvent.change(within(dialog).getByLabelText('issueForm.titleLabel'), {
-      target: { value: 'Now' },
-    });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      {
+        target: { value: 'Now' },
+      },
+    );
     fireEvent.click(within(dialog).getByText('issueForm.createAndStart'));
     await waitFor(() => expect(created).toHaveLength(1));
     expect(created[0]).toMatchObject({
@@ -192,9 +206,12 @@ describe('the new issue dialog', () => {
     };
     renderNewIssue();
     const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByLabelText('issueForm.titleLabel'), {
-      target: { value: 'Later' },
-    });
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      {
+        target: { value: 'Later' },
+      },
+    );
     await userEvent.click(within(dialog).getByText('issueForm.startLater'));
     await waitFor(() =>
       expect(within(dialog).getByText('common.create')).toBeTruthy(),
@@ -213,6 +230,72 @@ describe('the new issue dialog', () => {
     expect(api.calls.some((call) => call.path === 'projects/executors')).toBe(
       false,
     );
+  });
+
+  it('marks the title as required and returns focus to it after an empty submit', async () => {
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    const title = within(dialog).getByRole('textbox', {
+      name: 'issueForm.titleLabel',
+    });
+    expect(title.hasAttribute('required')).toBe(true);
+    expect(
+      dialog.querySelector('label[for="pm-issue-title"]')?.textContent,
+    ).toBe('issueForm.titleLabel*');
+    const submit = within(dialog).getByText('issueForm.createAndStart');
+    submit.focus();
+    fireEvent.click(submit);
+    expect(
+      await within(dialog).findByText('issueForm.titleRequired'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(title);
+  });
+
+  it('keeps what was entered for a reload and drops it on cancel', async () => {
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(
+      within(dialog).getByRole('textbox', { name: 'issueForm.titleLabel' }),
+      { target: { value: 'Kept' } },
+    );
+    await userEvent.click(within(dialog).getByText('issueForm.startLater'));
+    await waitFor(() =>
+      expect(JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null')).toMatchObject(
+        { title: 'Kept', startNow: false },
+      ),
+    );
+    fireEvent.click(within(dialog).getByText('actions.cancel'));
+    fireEvent.click(await screen.findByText('unsavedChanges.discard'));
+    await waitFor(() => expect(location()).not.toContain('/issues/new'));
+    expect(sessionStorage.getItem(DRAFT)).toBeNull();
+  });
+
+  it('restores a reloaded draft and drops it once created', async () => {
+    sessionStorage.setItem(
+      DRAFT,
+      JSON.stringify({ title: 'Restored', priority: 'high', startNow: false }),
+    );
+    const created: unknown[] = [];
+    api.routes['POST projects/issues'] = (request) => {
+      created.push(request.json);
+      return { data: { id: 'i1', identifier: 'PM-1' } };
+    };
+    renderNewIssue();
+    const dialog = await screen.findByRole('dialog');
+    expect(
+      within(dialog).getByRole<HTMLInputElement>('textbox', {
+        name: 'issueForm.titleLabel',
+      }).value,
+    ).toBe('Restored');
+    fireEvent.click(await within(dialog).findByText('common.create'));
+    await waitFor(() => expect(created).toHaveLength(1));
+    expect(created[0]).toMatchObject({
+      title: 'Restored',
+      priority: 'high',
+      statusKey: 'backlog',
+    });
+    await waitFor(() => expect(location()).not.toContain('/issues/new'));
+    expect(sessionStorage.getItem(DRAFT)).toBeNull();
   });
 });
 
@@ -244,9 +327,12 @@ it('pastes an image at the caret, blocks creation until upload finishes, and bin
   const description = await screen.findByRole('textbox', {
     name: 'issueForm.descriptionLabel',
   });
-  fireEvent.change(screen.getByLabelText('issueForm.titleLabel'), {
-    target: { value: 'Screenshot' },
-  });
+  fireEvent.change(
+    screen.getByRole('textbox', { name: 'issueForm.titleLabel' }),
+    {
+      target: { value: 'Screenshot' },
+    },
+  );
   description.focus();
   fireEvent.paste(description, {
     clipboardData: {

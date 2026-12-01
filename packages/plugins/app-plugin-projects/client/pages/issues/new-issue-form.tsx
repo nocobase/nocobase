@@ -8,9 +8,10 @@ import {
   type ReactElement,
   useState,
   useEffect,
+  useMemo,
   useRef,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { PRIORITIES, type Priority } from '../../../shared/common.js';
 import { ISSUE_TITLE_MAX, type Executor } from '../../../shared/issues.js';
@@ -56,13 +57,47 @@ import { useMentionCandidates } from './use-mention-candidates.js';
 import { usePresetProjectId } from './use-preset-project.js';
 
 const FORM_ID = 'pm-issue-new-form';
+const DRAFT_PREFIX = 'pm.newIssueDraft:';
+
+/** What a reload keeps of the form. Pasted images are left out: their uploads are not restored. */
+interface NewIssueDraft {
+  readonly title: string;
+  readonly description: string;
+  readonly priority: Priority;
+  readonly projectId: string | null;
+  readonly ownerUserId: string | null;
+  readonly executor?: Executor | null;
+  readonly labelIds: string[];
+  readonly startDate: string | null;
+  readonly dueDate: string | null;
+  readonly startNow: boolean;
+}
+
+function readDraft(key: string): Partial<NewIssueDraft> {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDraft(key: string, draft: NewIssueDraft | null): void {
+  try {
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Storage can be unavailable or full; the form then simply does not survive a reload.
+  }
+}
 
 /**
  * The new-issue form: title, description, when to start, priority, project (preselected by `usePresetProjectId`), owner
  * (the signed-in user by default), executor (another registered kind, such as an agent, or a member; the default
  * executor a kind names is preselected, `ExecutorCandidate.isDefault`), labels and dates. "Start now" creates the issue
  * in `in_progress`, where its work starts; "Later" in `backlog`, where nothing starts until it is started from its page.
- * Created, the issue opens. Anything entered counts as unsaved for the enclosing `UnsavedChangesBoundary`.
+ * Created, the issue opens. Anything entered counts as unsaved for the enclosing `UnsavedChangesBoundary`, and is kept
+ * in this tab's session storage so a reload restores it; leaving the form (cancelled, discarded or created) drops it.
  */
 export function NewIssueForm({
   onSubmittingChange,
@@ -81,6 +116,10 @@ export function NewIssueForm({
   const api = usePmApi();
   const notify = useNotify();
   const navigate = useNavigate();
+  const draftKey = DRAFT_PREFIX + useLocation().pathname;
+  // Read once per address: what was entered lives in state from then on.
+  const draft = useMemo(() => readDraft(draftKey), [draftKey]);
+  const titleRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const viewer = useViewer();
   const candidates = useMentionCandidates();
@@ -106,16 +145,20 @@ export function NewIssueForm({
     queryFn: () => api.labels(),
   });
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<Priority>('none');
+  const [title, setTitle] = useState(draft.title ?? '');
+  const [description, setDescription] = useState(draft.description ?? '');
+  const [priority, setPriority] = useState<Priority>(draft.priority ?? 'none');
   const presetProjectId = usePresetProjectId();
-  const [projectId, setProjectId] = useState<string | null>(presetProjectId);
-  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(
+    draft.projectId === undefined ? presetProjectId : draft.projectId,
+  );
+  const [ownerUserId, setOwnerUserId] = useState<string | null>(
+    draft.ownerUserId ?? null,
+  );
   // Untouched, the executor shown is the default one and the server applies it.
   const [chosenExecutor, setChosenExecutor] = useState<
     Executor | null | undefined
-  >(undefined);
+  >(draft.executor);
   const defaultExecutor = otherExecutors.find((option) => option.isDefault);
   const executor =
     chosenExecutor === undefined
@@ -123,30 +166,72 @@ export function NewIssueForm({
         ? { type: defaultExecutor.type, id: defaultExecutor.id }
         : null
       : chosenExecutor;
-  const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [startDate, setStartDate] = useState<string | null>(null);
-  const [dueDate, setDueDate] = useState<string | null>(null);
-  const [startNow, setStartNow] = useState(true);
+  const [labelIds, setLabelIds] = useState<string[]>(draft.labelIds ?? []);
+  const [startDate, setStartDate] = useState<string | null>(
+    draft.startDate ?? null,
+  );
+  const [dueDate, setDueDate] = useState<string | null>(draft.dueDate ?? null);
+  const [startNow, setStartNow] = useState(draft.startNow ?? true);
   const [titleError, setTitleError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const owner = ownerUserId ?? viewer?.userId ?? null;
-  const markSaved = useUnsavedChanges(
-    Boolean(title.trim() || description.trim() || uploads.uploads.length) ||
-      priority !== 'none' ||
-      projectId !== presetProjectId ||
-      ownerUserId !== null ||
-      chosenExecutor !== undefined ||
-      !startNow ||
-      labelIds.length > 0 ||
-      startDate !== null ||
-      dueDate !== null,
-  );
+  const entered =
+    Boolean(title.trim() || description.trim()) ||
+    priority !== 'none' ||
+    projectId !== presetProjectId ||
+    ownerUserId !== null ||
+    chosenExecutor !== undefined ||
+    !startNow ||
+    labelIds.length > 0 ||
+    startDate !== null ||
+    dueDate !== null;
+  const markSaved = useUnsavedChanges(entered || uploads.uploads.length > 0);
+  useEffect(() => {
+    writeDraft(
+      draftKey,
+      entered
+        ? {
+            title,
+            description,
+            priority,
+            projectId,
+            ownerUserId,
+            ...(chosenExecutor === undefined
+              ? {}
+              : { executor: chosenExecutor }),
+            labelIds,
+            startDate,
+            dueDate,
+            startNow,
+          }
+        : null,
+    );
+  }, [
+    draftKey,
+    entered,
+    title,
+    description,
+    priority,
+    projectId,
+    ownerUserId,
+    chosenExecutor,
+    labelIds,
+    startDate,
+    dueDate,
+    startNow,
+  ]);
+  // A reload never unmounts the form; anything that does (cancel, discard, creation, navigation) ends the draft.
+  useEffect(() => () => writeDraft(draftKey, null), [draftKey]);
+  useEffect(() => {
+    onStartChange?.(startNow);
+  }, [startNow, onStartChange]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) {
       setTitleError(t('issueForm.titleRequired'));
+      titleRef.current?.focus();
       return;
     }
     setTitleError(undefined);
@@ -210,10 +295,15 @@ export function NewIssueForm({
         <Field data-invalid={titleError ? true : undefined}>
           <FieldLabel htmlFor='pm-issue-title'>
             {t('issueForm.titleLabel')}
+            <span aria-hidden className='text-destructive'>
+              *
+            </span>
           </FieldLabel>
           <Input
             id='pm-issue-title'
+            ref={titleRef}
             value={title}
+            required
             autoFocus
             maxLength={ISSUE_TITLE_MAX}
             aria-invalid={titleError ? true : undefined}
@@ -283,9 +373,7 @@ export function NewIssueForm({
           <RadioGroup
             value={startNow ? IN_PROGRESS_STATUS : BACKLOG_STATUS}
             onValueChange={(value) => {
-              const next = value === IN_PROGRESS_STATUS;
-              setStartNow(next);
-              onStartChange?.(next);
+              setStartNow(value === IN_PROGRESS_STATUS);
             }}
           >
             <FieldLabel htmlFor='pm-issue-start-now'>
