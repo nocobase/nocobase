@@ -32,9 +32,10 @@ import {
   type StatusResponse,
   type Usage,
 } from '@nocobase/agent-protocol';
-import type { DatabaseConnection } from '@nocobase/db';
+import type { DatabaseConnection, FilterBuilder } from '@nocobase/db';
 import { z } from 'zod';
 import type { RunEffortReport } from '../../../shared/runs.js';
+import { CONVERSATION_SUBJECT } from '../../../shared/conversations.js';
 
 import { runnersRepo } from '../../runners/runner.store.js';
 import type { Runner } from '../../../shared/runners.js';
@@ -65,6 +66,7 @@ import {
   isTerminal,
   markDelivered,
   reposRepo,
+  runContextValues,
   runsRepo,
   sessionsRepo,
   toInput,
@@ -558,6 +560,8 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
         const reportedUsage: Usage[] = [];
         const efforts: RunEffortReport[] = [];
         let checkoutSshFailure: GitSshFailure | undefined;
+        // The batch's latest context window; all of its events share one receipt time.
+        let context: { seq: number; meta: unknown } | undefined;
         for (const event of request.events) {
           lastSeq = Math.max(lastSeq, event.seq);
           if (stored.has(event.seq)) continue;
@@ -599,6 +603,13 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
               Boolean(output?.truncated),
             createdAt: now,
           });
+          if (
+            run.subjectKind === CONVERSATION_SUBJECT &&
+            event.type === 'status' &&
+            content?.text === 'context' &&
+            (!context || event.seq > context.seq)
+          )
+            context = { seq: event.seq, meta };
           if (outputBlock(event.meta)?.phase === 'end')
             completed.push({ ...event, content: content?.text, meta });
           if (event.type === 'usage') {
@@ -636,24 +647,55 @@ export function createRunnerReports(deps: RunnerReportsDeps): RunnerReports {
             ],
           });
         const accepted = rows.length;
-        await runsRepo(conn).updateMany({
-          filter:
-            checkoutSshFailure === undefined
-              ? { id: run.id }
-              : {
-                  id: run.id,
-                  status: 'dispatched',
-                  runnerId: runner.id,
-                  attempt: run.attempt,
-                },
-          values: {
-            lastActivityAt: now,
-            // The worker drains preparation events before failing. Keep this attempt's code in the same write.
-            ...(checkoutSshFailure === undefined
-              ? {}
-              : { failureParams: { gitSshFailure: checkoutSshFailure } }),
-          },
-        });
+        const values = {
+          lastActivityAt: now,
+          // The worker drains preparation events before failing. Keep this attempt's code in the same write.
+          ...(checkoutSshFailure === undefined
+            ? {}
+            : { failureParams: { gitSshFailure: checkoutSshFailure } }),
+        };
+        const holding = (f: FilterBuilder<RunRecord>) =>
+          checkoutSshFailure === undefined
+            ? [f.string('id').eq(run.id)]
+            : [
+                f.string('id').eq(run.id),
+                f.string('status').eq('dispatched'),
+                f.string('runnerId').eq(runner.id),
+                f.number('attempt').eq(run.attempt),
+              ];
+        // Usage reads the latest window by receipt time, then sequence. The
+        // UPDATE compares with the row as committed, so a slower batch that
+        // arrived earlier never replaces a window a later batch already wrote.
+        const replaced =
+          context !== undefined &&
+          (
+            await runsRepo(conn).updateMany({
+              filter: (f) =>
+                f.and([
+                  ...holding(f),
+                  f.or([
+                    f.date('contextUpdatedAt').empty(),
+                    f.date('contextUpdatedAt').before(now),
+                    f.and([
+                      f.date('contextUpdatedAt').notBefore(now),
+                      f.date('contextUpdatedAt').notAfter(now),
+                      f.number('contextSeq').lt(context.seq),
+                    ]),
+                  ]),
+                ]),
+              values: {
+                ...values,
+                ...runContextValues(asJson(context.meta)),
+                contextUpdatedAt: now,
+                contextSeq: context.seq,
+              },
+            })
+          ).updatedCount > 0;
+        if (!replaced)
+          await runsRepo(conn).updateMany({
+            filter: (f) => f.and(holding(f)),
+            values,
+          });
         await recordActualModels(conn, run, reportedUsage, now, efforts, true);
         if (accepted > 0)
           unit.emit({ type: 'run.events', runId: run.id, lastSeq });
