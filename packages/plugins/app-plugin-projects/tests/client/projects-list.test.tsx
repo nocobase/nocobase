@@ -1,4 +1,5 @@
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { userEvent } from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ProjectListItem } from '../../shared/projects.js';
@@ -70,5 +71,51 @@ describe('the project list', () => {
     renderAt('/projects', [{ path: '/projects', element: <ProjectsPage /> }]);
     expect(await screen.findByRole('table')).toBeTruthy();
     expect(document.querySelector('[data-slot=data-table-card]')).toBeNull();
+  });
+
+  it('sorts the phone cards from the Sort menu', async () => {
+    resetApi({
+      'projects/me': () => ({ data: me('admin') }),
+      projects: () => ({
+        data: [
+          { ...project, id: 'p1', name: 'Apollo' },
+          { ...project, id: 'p2', name: 'Zephyr' },
+        ],
+      }),
+    });
+    viewport(375);
+    const user = userEvent.setup();
+    renderAt('/projects', [{ path: '/projects', element: <ProjectsPage /> }]);
+    await screen.findByRole('link', { name: /Zephyr/ });
+    const order = (): string[] =>
+      Array.from(
+        document.querySelectorAll('[data-slot=data-table-card] a'),
+        (card) => card.getAttribute('href') ?? '',
+      );
+    expect(order()).toEqual(['/projects/p1', '/projects/p2']);
+
+    await user.click(screen.getByRole('button', { name: 'dataTable.sort' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: 'projects.columns.name · dataTable.sortDescending',
+      }),
+    );
+    expect(order()).toEqual(['/projects/p2', '/projects/p1']);
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+
+    await user.click(screen.getByRole('button', { name: 'dataTable.sort' }));
+    await user.click(
+      await screen.findByRole('menuitemradio', {
+        name: 'projects.columns.name · dataTable.sortAscending',
+      }),
+    );
+    expect(order()).toEqual(['/projects/p1', '/projects/p2']);
+  });
+
+  it('offers no Sort menu above the desktop table, whose headers sort', async () => {
+    viewport(1440);
+    renderAt('/projects', [{ path: '/projects', element: <ProjectsPage /> }]);
+    await screen.findByRole('table');
+    expect(screen.queryByRole('button', { name: 'dataTable.sort' })).toBeNull();
   });
 });
