@@ -6,8 +6,8 @@ function: Projects and project access
 [
   {
     "key": "projects.browse",
-    "title": "A member opens their project",
-    "expected": "The project page shows the selected project's details and issues visible to that member.",
+    "title": "成员在项目列表中找到并打开自己的项目",
+    "expected": "按项目名称搜索并按名称排序后，目标项目出现在列表中（手机上每个项目显示为一张卡片，无需左右拖动）；打开后项目页显示该项目的详情和该成员可见的任务。",
     "permission": true
   },
   {
