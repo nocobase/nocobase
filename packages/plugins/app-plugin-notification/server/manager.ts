@@ -714,6 +714,8 @@ export class NotificationManager<
       return rendering;
     };
     const recipients: ExpandedRecipient[] = [];
+    let unavailableRequiredType: string | undefined;
+    let hasRequiredDelivery = false;
     for (const { type, policy } of kind.policies) {
       const receivers = userIds.filter((userId) => {
         if (policy === 'required') return true;
@@ -726,6 +728,7 @@ export class NotificationManager<
       if (!receivers.length) continue;
       const channel = await this.userChannelOf(type);
       if (!channel) {
+        if (policy === 'required') unavailableRequiredType ??= type;
         for (const userId of receivers)
           skipped.push({ userId, channelType: type, reason: 'no_channel' });
         continue;
@@ -749,11 +752,16 @@ export class NotificationManager<
           { ...content, ...(await render(locale)) },
           addressed,
         );
-        recipients.push(
-          ...(await this.expandMessage(channel.name, composed)).recipients,
-        );
+        const expanded = await this.expandMessage(channel.name, composed);
+        if (policy === 'required' && expanded.recipients.length)
+          hasRequiredDelivery = true;
+        recipients.push(...expanded.recipients);
       }
     }
+    if (unavailableRequiredType !== undefined && !hasRequiredDelivery)
+      throw new NotificationTransportUnavailableError(
+        `Required notification channel type "${unavailableRequiredType}" is unavailable.`,
+      );
     if (!recipients.length && input.idempotencyKey === undefined)
       return { kind: kindId, skipped };
     return outcome(
