@@ -215,9 +215,7 @@ async function renderEditor(
         app.container.resolve(authorizationClientToken).invalidate(),
       );
       await waitFor(() =>
-        expect(
-          screen.getByLabelText(TITLE, { exact: true }),
-        ).not.toBeVisible(),
+        expect(screen.getByLabelText(TITLE, { exact: true })).not.toBeVisible(),
       );
       return async (allowed = true) => {
         await act(async () =>
