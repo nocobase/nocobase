@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-notification-web-push
 
+## 0.1.0-beta.15
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+
 ## 0.1.0-beta.14
 
 ### Patch Changes

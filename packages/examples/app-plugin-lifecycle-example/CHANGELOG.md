@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-lifecycle-example
 
+## 0.1.0-beta.24
+
+### Patch Changes
+
+- f872a29: Fold the lifecycle example's "About this example" guide by default on phone-width screens so the list shows on the first screen; an opened or folded guide is still remembered in the browser.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+
 ## 0.1.0-beta.23
 
 ### Patch Changes

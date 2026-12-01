@@ -2,6 +2,13 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
+
+### 🐛 Bug Fixes
+
+- **[Mail]** Show mail Providers as cards on phones in Mailbox connections settings, so every field is visible without scrolling sideways. ([#11812](https://github.com/nocobase/nocobase/pull/11812))
+- **[App templates]** The lifecycle example's "About this example" guide is folded by default on phones so the page's list shows on the first screen. ([#11813](https://github.com/nocobase/nocobase/pull/11813))
+
 ## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
 
 ### 🚀 Improvements

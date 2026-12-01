@@ -2,6 +2,13 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
+
+### 🐛 修复
+
+- **[邮件]** 邮箱连接设置在手机上以卡片显示邮件服务商，无需横向滚动即可看到全部信息。 ([#11812](https://github.com/nocobase/nocobase/pull/11812))
+- **[应用模板]** 生命周期示例的「About this example」说明在手机上默认收起，第一屏即可看到页面列表。 ([#11813](https://github.com/nocobase/nocobase/pull/11813))
+
 ## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
 
 ### 🚀 优化

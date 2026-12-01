@@ -1,5 +1,13 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.16
+
+### Patch Changes
+
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+
 ## 4.0.0-beta.15
 
 ### Patch Changes
