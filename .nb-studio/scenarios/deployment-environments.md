@@ -1,5 +1,5 @@
 ---
-function: Deployment environments and registries
+function: 部署环境与镜像仓库
 ---
 
 ```json

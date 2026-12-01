@@ -1,5 +1,5 @@
 ---
-function: User administration
+function: 用户管理
 ---
 
 ```json
