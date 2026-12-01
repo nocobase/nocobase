@@ -1,6 +1,6 @@
 // Code compiled at run time, such as an approval's node pages, imports this application's shared modules through
 // shims the build writes (the runtimeModules Vite plugin of @nocobase/dev-config). Each shim must export exactly what
-// its component exports, and the date picker's dependencies must be shared so runtime code can use `calendar`.
+// its component exports, and the packages holding React context or module state must be shared.
 import { readdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -39,7 +39,7 @@ describe('runtime modules', () => {
     const files = (await readdir(componentsDir)).filter((file) =>
       file.endsWith('.tsx'),
     );
-    expect(files).toContain('calendar.tsx');
+    expect(files).toContain('button.tsx');
     for (const file of files) {
       const id = `#components/ui/${file.slice(0, -'.tsx'.length)}`;
       const source = await readFile(path.join(componentsDir, file), 'utf8');
@@ -51,7 +51,6 @@ describe('runtime modules', () => {
     for (const id of [
       'react',
       'react/jsx-runtime',
-      'react-day-picker',
       'cn',
       'class-variance-authority',
       '@base-ui/react/popover',
