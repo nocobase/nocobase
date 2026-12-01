@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { resolve as resolveImport } from 'import-meta-resolve';
-import ts from 'typescript6';
+import type ts from 'typescript6';
 
 /** The directory, inside the client build, that holds the runtime-module output. */
 export const RUNTIME_MODULES_DIR = 'runtime-modules';
@@ -152,7 +152,20 @@ export async function collectSharedModules(options: {
   return modules;
 }
 
-const PROGRAM_OPTIONS: ts.CompilerOptions = {
+type TypeScript = typeof ts;
+
+let typescript: Promise<TypeScript> | undefined;
+
+/**
+ * The TypeScript 6 compiler, loaded on first use: only analyzing the shared modules needs it, so loading the Vite
+ * configuration, and a development server nothing requests runtime modules from, never pays for it.
+ */
+function loadTypeScript(): Promise<TypeScript> {
+  typescript ??= import('typescript6').then((module) => module.default);
+  return typescript;
+}
+
+const programOptions = (ts: TypeScript): ts.CompilerOptions => ({
   target: ts.ScriptTarget.ES2022,
   module: ts.ModuleKind.ESNext,
   moduleResolution: ts.ModuleResolutionKind.Bundler,
@@ -167,9 +180,9 @@ const PROGRAM_OPTIONS: ts.CompilerOptions = {
   emitDeclarationOnly: true,
   noEmitOnError: false,
   types: [],
-};
+});
 
-function isTypeOnlyExport(symbol: ts.Symbol): boolean {
+function isTypeOnlyExport(ts: TypeScript, symbol: ts.Symbol): boolean {
   return (symbol.declarations ?? []).some(
     (declaration) =>
       (ts.isExportSpecifier(declaration) &&
@@ -179,10 +192,14 @@ function isTypeOnlyExport(symbol: ts.Symbol): boolean {
 }
 
 /** The value names a module exports, read through the type checker, sorted. */
-function valueExports(checker: ts.TypeChecker, module: ts.Symbol): string[] {
+function valueExports(
+  ts: TypeScript,
+  checker: ts.TypeChecker,
+  module: ts.Symbol,
+): string[] {
   const names: string[] = [];
   for (const symbol of checker.getExportsOfModule(module)) {
-    if (symbol.name === 'default' || isTypeOnlyExport(symbol)) continue;
+    if (symbol.name === 'default' || isTypeOnlyExport(ts, symbol)) continue;
     const target =
       symbol.flags & ts.SymbolFlags.Alias
         ? checker.getAliasedSymbol(symbol)
@@ -224,7 +241,9 @@ export async function analyzeSharedModules(
         `import * as m${index} from ${JSON.stringify(module.kind === 'plugin' ? (module.types ?? module.import) : module.import)};\nvoid m${index};`,
     )
     .join('\n');
-  const host = ts.createCompilerHost(PROGRAM_OPTIONS, true);
+  const ts = await loadTypeScript();
+  const options = programOptions(ts);
+  const host = ts.createCompilerHost(options, true);
   const getSourceFile = host.getSourceFile.bind(host);
   host.getSourceFile = (fileName, language, onError, shouldCreate) =>
     path.resolve(fileName) === probe
@@ -236,7 +255,7 @@ export async function analyzeSharedModules(
   const components = modules.filter((module) => module.kind === 'component');
   const program = ts.createProgram({
     rootNames: [probe, ...components.map((module) => module.import)],
-    options: PROGRAM_OPTIONS,
+    options,
     host,
   });
   const checker = program.getTypeChecker();
@@ -254,7 +273,7 @@ export async function analyzeSharedModules(
       throw new Error(
         `The shared module "${module.id}" cannot be resolved from ${appRoot} (${module.import}).`,
       );
-    exports.set(module.id, valueExports(checker, symbol));
+    exports.set(module.id, valueExports(ts, checker, symbol));
   });
   // A package's declarations can name more than it exports, or less: what it exports when loaded decides.
   const parent = pathToFileURL(path.join(appRoot, 'package.json')).href;
