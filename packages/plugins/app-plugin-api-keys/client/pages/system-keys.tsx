@@ -101,8 +101,9 @@ export default function SystemKeysPage(): ReactElement {
           <>
             {mayManage && (
               <Button nativeButton={false} render={<Link to='create' />}>
-                <PlusIcon aria-hidden />
-                {t('system.newKey')}
+                <PlusIcon aria-hidden data-icon='inline-start' />
+                {/* A phone shows the plus alone, beside the page's title. */}
+                <span className='max-sm:sr-only'>{t('system.newKey')}</span>
               </Button>
             )}
             <Popover open={moreOpen} onOpenChange={setMoreOpen}>

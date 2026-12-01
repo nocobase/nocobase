@@ -274,11 +274,14 @@ export function EnvironmentsList({
     },
   ];
 
-  const addButton = () =>
+  // Beside the page's title a phone shows the plus alone; the empty state keeps its label.
+  const addButton = (compact = false) =>
     canManage ? (
       <Button onClick={() => setAdding(true)}>
         <PlusIcon data-icon='inline-start' />
-        {t('ui.environments.add')}
+        <span className={compact ? 'max-sm:sr-only' : undefined}>
+          {t('ui.environments.add')}
+        </span>
       </Button>
     ) : null;
 
@@ -321,7 +324,9 @@ export function EnvironmentsList({
         title={title ?? t('ui.environments.title')}
         description={description ?? t('ui.environments.description')}
         actions={
-          environments.data && environments.data.length > 0 ? addButton() : null
+          environments.data && environments.data.length > 0
+            ? addButton(true)
+            : null
         }
       />
       {content}

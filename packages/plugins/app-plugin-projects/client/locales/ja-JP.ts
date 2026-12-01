@@ -139,6 +139,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     preview: 'プレビュー {{name}}',
     previous: '前のファイル',
     remove: '{{name}}を削除',
+    removeOption: '{{name}}を外す',
     removeConfirm: '削除',
     removeDescription: '「{{name}}」を全員削除しました。',
     removeTitle: 'このファイルを削除しますか?',

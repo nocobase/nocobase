@@ -135,6 +135,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     preview: 'Просмотр {{name}}',
     previous: 'Предыдущий файл',
     remove: 'Удалить {{name}}',
+    removeOption: 'Убрать {{name}}',
     removeConfirm: 'Удалить',
     removeDescription: '«{{name}}» будет удалён для всех.',
     removeTitle: 'Удалить этот файл?',

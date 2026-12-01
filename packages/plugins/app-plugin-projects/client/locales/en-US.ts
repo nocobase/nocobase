@@ -134,6 +134,7 @@ const pages = {
     preview: 'Preview {{name}}',
     previous: 'Previous file',
     remove: 'Remove {{name}}',
+    removeOption: 'Remove {{name}}',
     removeConfirm: 'Remove',
     removeDescription: '“{{name}}” is deleted for everyone.',
     removeTitle: 'Remove this file?',

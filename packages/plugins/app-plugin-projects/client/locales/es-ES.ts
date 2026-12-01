@@ -138,6 +138,7 @@ const esES: LocaleResource<typeof enUS> = {
     preview: 'Vista previa {{name}}',
     previous: 'Archivo anterior',
     remove: 'Eliminar {{name}}',
+    removeOption: 'Quitar {{name}}',
     removeConfirm: 'Quitar',
     removeDescription: 'Se elimina “{{name}}” para todos.',
     removeTitle: '¿Eliminar este archivo?',

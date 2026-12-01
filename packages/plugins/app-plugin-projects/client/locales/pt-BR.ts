@@ -135,6 +135,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     preview: 'Visualização {{name}}',
     previous: 'Arquivo anterior',
     remove: 'Remover {{name}}',
+    removeOption: 'Remover {{name}}',
     removeConfirm: 'Remover',
     removeDescription: '“{{name}}” é excluído para todos.',
     removeTitle: 'Remover este arquivo?',

@@ -136,6 +136,7 @@ const koKR: LocaleResource<typeof enUS> = {
     preview: '{{name}} 미리 보기',
     previous: '이전 파일',
     remove: '{{name}} 삭제',
+    removeOption: '{{name}} 제거',
     removeConfirm: '삭제',
     removeDescription: '“{{name}}”이(가) 모든 사람에게서 삭제됩니다.',
     removeTitle: '이 파일을 삭제할까요?',

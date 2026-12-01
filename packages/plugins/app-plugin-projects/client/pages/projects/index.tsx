@@ -43,12 +43,16 @@ export default function ProjectsPage(): ReactElement {
   });
   const columns = useProjectColumns();
 
-  const newButton = canCreate ? (
-    <Button nativeButton={false} render={<Link to='new' />}>
-      <PlusIcon data-icon='inline-start' />
-      {t('projects.new')}
-    </Button>
-  ) : null;
+  // Beside the page's title a phone shows the plus alone; the empty state keeps its label.
+  const newButton = (compact = false) =>
+    canCreate ? (
+      <Button nativeButton={false} render={<Link to='new' />}>
+        <PlusIcon data-icon='inline-start' />
+        <span className={compact ? 'max-sm:sr-only' : undefined}>
+          {t('projects.new')}
+        </span>
+      </Button>
+    ) : null;
 
   const needle = search.trim().toLowerCase();
   const rows = (projects.data ?? []).filter(
@@ -73,7 +77,7 @@ export default function ProjectsPage(): ReactElement {
         description={t(
           canCreate ? 'projects.emptyDescription' : 'projects.emptyNoAccess',
         )}
-        action={newButton}
+        action={newButton()}
       />
     );
   else
@@ -109,7 +113,7 @@ export default function ProjectsPage(): ReactElement {
       <PageHeader
         title={t('projects.title')}
         description={t('projects.description')}
-        actions={projects.data && projects.data.length > 0 ? newButton : null}
+        actions={projects.data && projects.data.length > 0 ? newButton(true) : null}
       />
       <PmShortcuts canCreate={canCreateIssues(viewer)} />
       {content}

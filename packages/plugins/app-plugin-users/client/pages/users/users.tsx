@@ -449,8 +449,9 @@ export default function UsersPage(): ReactElement {
         nativeButton={false}
         render={<Link to={{ pathname: 'create', search: location.search }} />}
       >
-        <PlusIcon />
-        {t('management.newUser')}
+        <PlusIcon data-icon='inline-start' />
+        {/* A phone shows the plus alone, beside the page's title. */}
+        <span className='max-sm:sr-only'>{t('management.newUser')}</span>
       </Button>
     ) : null;
   return (

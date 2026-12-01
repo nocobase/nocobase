@@ -137,6 +137,7 @@ const idID: LocaleResource<typeof enUS> = {
     preview: 'Pratinjau {{name}}',
     previous: 'Berkas sebelumnya',
     remove: 'Hapus {{name}}',
+    removeOption: 'Hapus pilihan {{name}}',
     removeConfirm: 'Hapus',
     removeDescription: '“{{name}}” dihapus untuk semua orang.',
     removeTitle: 'Hapus file ini?',

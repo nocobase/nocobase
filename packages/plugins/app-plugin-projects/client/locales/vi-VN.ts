@@ -137,6 +137,7 @@ const viVN: LocaleResource<typeof enUS> = {
     preview: 'Xem trước {{name}}',
     previous: 'Tệp trước đó',
     remove: 'Loại bỏ {{name}}',
+    removeOption: 'Bỏ chọn {{name}}',
     removeConfirm: 'Loại bỏ',
     removeDescription: '“{{name}}” bị xóa đối với mọi người.',
     removeTitle: 'Xóa tập tin này?',
