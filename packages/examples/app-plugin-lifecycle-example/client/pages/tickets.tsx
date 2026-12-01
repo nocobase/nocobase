@@ -125,16 +125,21 @@ export default function TicketsPage(): ReactElement {
     },
   );
 
+  // On a phone the queue has to start on the first screen: the page keeps
+  // tighter gaps and shows the opening lines of its description, whose full
+  // story is in the example guide.
   return (
-    <PageContainer>
+    <PageContainer className='space-y-4 md:space-y-6'>
       <PageHeader
         title={t('tickets.title')}
         description={
-          isAgent
-            ? t('tickets.agentDescription')
-            : t('tickets.customerDescription', {
-                days: number(parameters.reopenDays, 7),
-              })
+          <span className='line-clamp-2 md:line-clamp-none'>
+            {isAgent
+              ? t('tickets.agentDescription')
+              : t('tickets.customerDescription', {
+                  days: number(parameters.reopenDays, 7),
+                })}
+          </span>
         }
         actions={
           <IdentitySelect

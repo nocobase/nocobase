@@ -21,6 +21,11 @@ function: Ticket lifecycle example
     "title": "An operator updates a ticket's management fields",
     "expected": "The selected ticket shows the saved management change.",
     "permission": true
+  },
+  {
+    "key": "lifecycle-tickets.queue-phone",
+    "title": "An agent opens the ticket queue on a phone for the first time",
+    "expected": "At 375×667 with no saved guide preference and without scrolling, the About this example guide is folded to its title and the top edge of the Ticket queue card is at most 300px from the top of the screen."
   }
 ]
 ```
