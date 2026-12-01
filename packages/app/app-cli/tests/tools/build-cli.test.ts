@@ -410,7 +410,7 @@ describe('native module retargeting', () => {
     expect(result.status).toBe(0);
     // The plain `linux-x64` name means glibc outside a statically linked set, so only the musl member is tried.
     expect(npmCalls).toEqual([
-      'pack @tailwindcss/oxide-linux-x64-musl --loglevel error',
+      'pack @tailwindcss/oxide-linux-x64-musl@1.0.0 --loglevel error',
     ]);
     expect(
       existsSync(path.join(nodeModules, '@tailwindcss/oxide-linux-x64-gnu')),
