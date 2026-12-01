@@ -17,8 +17,8 @@ function: User administration
   },
   {
     "key": "users.create",
-    "title": "An administrator creates a user",
-    "expected": "A new account with the specified name appears in the Users list.",
+    "title": "管理员新建用户",
+    "expected": "指定名称的新账号出现在用户列表中。手机宽度（390px）下，用户页标题旁的新建入口只显示加号，读屏名称为「新建用户」；桌面宽度显示加号和文字。",
     "permission": true
   },
   {

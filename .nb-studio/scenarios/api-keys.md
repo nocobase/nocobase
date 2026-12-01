@@ -12,8 +12,8 @@ function: Personal API keys
   },
   {
     "key": "api-keys.create",
-    "title": "A user creates a personal key with selected access",
-    "expected": "The issued key can read the resource covered by its scope.",
+    "title": "用户以所选权限新建个人密钥",
+    "expected": "签发的密钥可以读取其权限范围内的资源。手机宽度（390px）下，个人 API 密钥标题旁的新建入口只显示加号，读屏名称为「新建密钥」；桌面宽度显示加号和文字。",
     "permission": true
   },
   {

@@ -46,7 +46,11 @@ export default function ProjectsPage(): ReactElement {
   // Beside the page's title a phone shows the plus alone; the empty state keeps its label.
   const newButton = (compact = false) =>
     canCreate ? (
-      <Button nativeButton={false} render={<Link to='new' />}>
+      <Button
+        nativeButton={false}
+        render={<Link to='new' />}
+        aria-label={t('projects.new')}
+      >
         <PlusIcon data-icon='inline-start' />
         <span className={compact ? 'max-sm:sr-only' : undefined}>
           {t('projects.new')}

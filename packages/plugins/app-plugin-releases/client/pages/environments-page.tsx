@@ -277,7 +277,10 @@ export function EnvironmentsList({
   // Beside the page's title a phone shows the plus alone; the empty state keeps its label.
   const addButton = (compact = false) =>
     canManage ? (
-      <Button onClick={() => setAdding(true)}>
+      <Button
+        onClick={() => setAdding(true)}
+        aria-label={t('ui.environments.add')}
+      >
         <PlusIcon data-icon='inline-start' />
         <span className={compact ? 'max-sm:sr-only' : undefined}>
           {t('ui.environments.add')}

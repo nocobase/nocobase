@@ -78,7 +78,8 @@ describe('the project list header', () => {
     await screen.findByRole('table');
     const header = screen.getByRole('banner');
     const button = within(header).getByRole('button', { name: 'projects.new' });
-    // The label stays in the accessibility tree; below `sm` only its visual box is hidden.
+    // The button carries its own name; below `sm` only the visible label is hidden.
+    expect(button.getAttribute('aria-label')).toBe('projects.new');
     expect(within(button).getByText('projects.new').className).toBe(
       'max-sm:sr-only',
     );

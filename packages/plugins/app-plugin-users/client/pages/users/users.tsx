@@ -448,6 +448,7 @@ export default function UsersPage(): ReactElement {
       <Button
         nativeButton={false}
         render={<Link to={{ pathname: 'create', search: location.search }} />}
+        aria-label={t('management.newUser')}
       >
         <PlusIcon data-icon='inline-start' />
         {/* A phone shows the plus alone, beside the page's title. */}

@@ -93,7 +93,11 @@ export default function PersonalKeysPage(): ReactElement {
         description={t('personal.description')}
         actions={
           mayCreate ? (
-            <Button nativeButton={false} render={<Link to='create' />}>
+            <Button
+              nativeButton={false}
+              render={<Link to='create' />}
+              aria-label={t('personal.newKey')}
+            >
               <PlusIcon aria-hidden data-icon='inline-start' />
               {/* A phone shows the plus alone, beside the page's title. */}
               <span className='max-sm:sr-only'>{t('personal.newKey')}</span>

@@ -100,7 +100,11 @@ export default function SystemKeysPage(): ReactElement {
         actions={
           <>
             {mayManage && (
-              <Button nativeButton={false} render={<Link to='create' />}>
+              <Button
+                nativeButton={false}
+                render={<Link to='create' />}
+                aria-label={t('system.newKey')}
+              >
                 <PlusIcon aria-hidden data-icon='inline-start' />
                 {/* A phone shows the plus alone, beside the page's title. */}
                 <span className='max-sm:sr-only'>{t('system.newKey')}</span>
