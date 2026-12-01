@@ -64,16 +64,4 @@ describe('runtime modules', () => {
         shared: true,
       });
   }, 60_000);
-
-  it('ships the UI Registry snapshot runtime code adds components from', async () => {
-    const calendar = JSON.parse(
-      await readFile(path.join(appRoot, 'ui-registry/calendar.json'), 'utf8'),
-    ) as {
-      registryDependencies: string[];
-      files: { path: string; content: string }[];
-    };
-    expect(calendar.registryDependencies).toContain('button');
-    expect(calendar.files[0]!.path).toBe('components/ui/calendar.tsx');
-    expect(calendar.files[0]!.content).not.toMatch(/@\/(?:registry|lib|app)\//);
-  });
 });

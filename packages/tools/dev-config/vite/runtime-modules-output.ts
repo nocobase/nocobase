@@ -1,6 +1,6 @@
 // What an application build hands to code it loads at run time: one shim per shared module, the manifest listing the
-// shims and their export names, the application's theme as one stylesheet, the shared modules' declarations, and the
-// UI Registry snapshot. Kept apart from the Vite plugin so the server side and tests can produce the same output.
+// shims and their export names, the application's theme as one stylesheet and the shared modules' declarations. Kept
+// apart from the Vite plugin so the server side and tests can produce the same output.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -38,8 +38,6 @@ export interface RuntimeModulesManifest {
   readonly theme: string | null;
   /** The declarations of every shared module, relative to the manifest. */
   readonly types: string;
-  /** The UI Registry snapshot directory, relative to the manifest, when the application ships one. */
-  readonly registry: string | null;
 }
 
 /** Packages every application shares with runtime code: the ones holding React context or module state. */
@@ -400,8 +398,6 @@ export interface RuntimeModulesOutputOptions {
   readonly modules: readonly SharedModule[];
   /** The application's styles entry; none skips the theme. */
   readonly styles?: string | undefined;
-  /** The UI Registry snapshot directory; skipped when it does not exist. */
-  readonly registryDir?: string | undefined;
 }
 
 /** Every file of the runtime-module output, keyed by its path inside {@link RUNTIME_MODULES_DIR}. */
@@ -428,24 +424,11 @@ export async function createRuntimeModulesOutput(
     files.set('theme.css', await inlineTheme(options.styles, options.appRoot));
     theme = 'theme.css';
   }
-  let registry: string | null = null;
-  if (options.registryDir) {
-    const items = await fs.readdir(options.registryDir).catch(() => undefined);
-    if (items) {
-      registry = 'registry';
-      for (const item of items.filter((name) => name.endsWith('.json')).sort())
-        files.set(
-          `registry/${item}`,
-          await fs.readFile(path.join(options.registryDir, item), 'utf8'),
-        );
-    }
-  }
   const manifest: RuntimeModulesManifest = {
     version: 1,
     modules,
     theme,
     types: 'types/index.d.ts',
-    registry,
   };
   files.set('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);
   return { manifest, files };

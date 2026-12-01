@@ -85,7 +85,6 @@ beforeAll(async () => {
     ].join('\n'),
   );
   await write('client/theme/default.css', ':root { --primary: red; }');
-  await write('ui-registry/progress.json', '{"name":"progress"}');
 });
 
 afterAll(async () => {
@@ -118,7 +117,7 @@ describe('runtime modules output', () => {
     ).rejects.toThrow('cannot replace a module the application shares');
   });
 
-  it('writes shims exporting what each module exports, the declarations, the theme and the registry snapshot', async () => {
+  it('writes shims exporting what each module exports, the declarations, and the theme', async () => {
     const modules = await collectSharedModules({
       appRoot: root,
       componentsDir: path.join(root, 'client/components/ui'),
@@ -132,7 +131,6 @@ describe('runtime modules output', () => {
       appRoot: root,
       modules,
       styles: path.join(root, 'client/styles.css'),
-      registryDir: path.join(root, 'ui-registry'),
     });
     expect(manifest.modules).toEqual({
       cn: { shim: `shared/${shimFileName('cn')}`, exports: ['cn', 'twMerge'] },
@@ -151,7 +149,6 @@ describe('runtime modules output', () => {
     });
     expect(manifest).toMatchObject({
       theme: 'theme.css',
-      registry: 'registry',
       types: 'types/index.d.ts',
     });
     expect(files.get(manifest.modules['#components/ui/button']!.shim)).toBe(
@@ -165,7 +162,6 @@ describe('runtime modules output', () => {
       `declare module "@nocobase/approval-ui" {\n  export * from ${JSON.stringify(path.join(root, 'client/plugin-ui.ts'))};`,
     );
     expect(types).not.toContain('declare module "cn"');
-    expect(files.get('registry/progress.json')).toBe('{"name":"progress"}');
     expect(JSON.parse(files.get('manifest.json')!)).toEqual(manifest);
   });
 

@@ -8,7 +8,7 @@
 //   re-exports the names it had at build time. Compiled runtime code imports the shims, never the application's
 //   content-hashed chunks.
 // - `runtime-modules/manifest.json` lists the shims and their export names, the theme the server generates runtime
-//   utilities against, the shared modules' declarations, and the UI Registry snapshot.
+//   utilities against, and the shared modules' declarations.
 //
 // Plugins share modules of their own through a Vite plugin whose `api.nocobaseSharedModules` maps each id to what to
 // import; the approval plugin shares `@nocobase/approval-ui` this way.
@@ -54,8 +54,6 @@ export interface RuntimeModulesPluginOptions {
   readonly componentsDir?: string;
   /** The styles entry, relative to the root. */
   readonly styles?: string;
-  /** The UI Registry snapshot directory, relative to the root. */
-  readonly registryDir?: string;
   /** The shared packages; defaults to {@link DEFAULT_SHARED_PACKAGES} and the `@base-ui/react` primitives. */
   readonly packages?: readonly string[];
 }
@@ -97,7 +95,6 @@ export function runtimeModules(
       options.componentsDir ?? 'client/components/ui',
     ),
     styles: path.resolve(appRoot, options.styles ?? 'client/styles.css'),
-    registryDir: path.resolve(appRoot, options.registryDir ?? 'ui-registry'),
   });
   const sharedModules = () =>
     (modules ??= collectSharedModules({
@@ -112,7 +109,6 @@ export function runtimeModules(
         appRoot,
         modules: list,
         styles: paths().styles,
-        registryDir: paths().registryDir,
       }),
     ));
   const invalidate = (server?: ViteDevServer) => {
@@ -169,10 +165,9 @@ export function runtimeModules(
       },
     },
     configureServer(server) {
-      const { componentsDir, styles, registryDir } = paths();
+      const { componentsDir, styles } = paths();
       const watched = (file: string) =>
         file.startsWith(`${componentsDir}${path.sep}`) ||
-        file.startsWith(`${registryDir}${path.sep}`) ||
         file === styles ||
         file.startsWith(`${path.dirname(styles)}${path.sep}theme${path.sep}`);
       server.watcher.on('add', (file) => {

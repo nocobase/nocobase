@@ -29,6 +29,3 @@ database/*/seeds/
 
 # Internal packages run their own formatting through check:packages.
 packages/
-
-# Written by `scripts/snapshot-ui-registry.mjs` of the NocoBase repository as shadcn/ui registry items; regenerated, not edited.
-ui-registry/

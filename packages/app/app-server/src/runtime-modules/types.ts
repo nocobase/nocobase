@@ -12,6 +12,4 @@ export interface RuntimeModulesManifest {
   readonly theme: string | null;
   /** The shared modules' declarations, relative to the manifest. */
   readonly types: string;
-  /** The UI Registry snapshot directory, relative to the manifest. */
-  readonly registry: string | null;
 }

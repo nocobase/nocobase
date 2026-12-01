@@ -39,7 +39,6 @@ const manifest: RuntimeModulesManifest = {
   },
   theme: 'theme.css',
   types: 'types/index.d.ts',
-  registry: null,
 };
 
 beforeAll(async () => {
@@ -297,19 +296,6 @@ describe('RuntimeModuleCompiler', () => {
     await expect(missing.compile(source(files))).rejects.toBeInstanceOf(
       RuntimeModulesUnavailableError,
     );
-  });
-
-  it('reads files of the output beside the manifest, and nothing outside it', async () => {
-    const compiler = new RuntimeModuleCompiler({
-      manifest: directoryManifestSource(manifestDir),
-      publicBasePath: '',
-      cacheDir: path.join(root, 'cache-read'),
-    });
-    expect(await compiler.read('shared/react.js')).toBe(
-      'export const useState = 1;',
-    );
-    expect(await compiler.read('../manifest.json')).toBeUndefined();
-    expect(await compiler.read('registry/none.json')).toBeUndefined();
   });
 });
 

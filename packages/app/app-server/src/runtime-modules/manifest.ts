@@ -13,8 +13,6 @@ export interface RuntimeModulesManifestSource {
   >;
   /** The theme stylesheet the manifest names; none without one. */
   theme(): Promise<string | undefined>;
-  /** A file of the output, by its path relative to the manifest, such as `registry/calendar.json`. */
-  read(file: string): Promise<string | undefined>;
 }
 
 function parse(
@@ -68,7 +66,6 @@ export function directoryManifestSource(
       const manifest = (await source.load())?.manifest;
       return manifest?.theme ? read(manifest.theme) : undefined;
     },
-    read,
   };
   return source;
 }
@@ -99,7 +96,6 @@ export function viteManifestSource(
       const manifest = (await source.load())?.manifest;
       return manifest?.theme ? read(manifest.theme) : undefined;
     },
-    read,
   };
   return source;
 }
