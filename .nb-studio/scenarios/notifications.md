@@ -66,6 +66,11 @@ function: Notification delivery and inbox
     "permission": true
   },
   {
+    "key": "notifications.retry-required-channel",
+    "title": "A recipient gets a notification after the required inbox channel recovers",
+    "expected": "The recipient's inbox contains exactly one copy after the application retries the same notification event following the outage."
+  },
+  {
     "key": "notifications.settings-read-vs-manage",
     "title": "Notification settings show channels to readers and test sends to managers",
     "expected": "An identity holding Notifications · View sees channels with their secrets masked, notification kinds and the delivery log without message contents, but no test-send or retry controls. Notifications · Manage adds test sends and retries. A member without either does not see Notifications in System settings, and its API answers 403.",
