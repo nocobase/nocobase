@@ -10,6 +10,8 @@ export interface RuntimeModulesManifest {
   >;
   /** The application's theme, relative to the manifest. */
   readonly theme: string | null;
+  /** A digest of the theme's content; absent from manifests written before it was added. */
+  readonly themeDigest?: string | null;
   /** The shared modules' declarations, relative to the manifest. */
   readonly types: string;
 }

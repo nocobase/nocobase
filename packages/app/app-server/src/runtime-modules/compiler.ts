@@ -9,9 +9,11 @@
  *   compiled in, tree-shaken; anything else is refused with the file and line of the import.
  * - **Styles.** Tailwind generates the utilities the source uses, against the application's theme by reference: theme
  *   variables, dark mode and custom variants are the application's, and nothing it already has is emitted again.
- * - **Cache.** A build is keyed by the source's content hash together with the manifest and the mount path: compiled
- *   once, kept in memory and in a local directory, and compiled at most once at a time. Instances compile alike, so
- *   none needs another's cache.
+ * - **Cache.** A build is keyed by the source's content hash together with everything else its output depends on: the
+ *   manifest (which carries the theme's digest), the options and the mount path. It is compiled once, kept in memory
+ *   and in a local directory, and compiled at most once at a time. Instances compile alike, so none needs another's
+ *   cache. A build is served under both the source's hash and the key's digest (`<hash>/<id>/`), so an address that
+ *   is cached for good never names different output.
  *
  * The output depends only on the shims' addresses and export names, never on the application's chunk hashes, so
  * rebuilding the application leaves builds working; {@link incompatibleImports} finds the ones a changed manifest
@@ -66,8 +68,14 @@ export interface RuntimeModuleFile {
 }
 
 export interface RuntimeModuleBuild {
+  /** The content hash of the source's files: the version the build is of. */
   readonly hash: string;
-  /** `<mount path><publicPath>/<hash>`: where the files below are served. */
+  /**
+   * The digest of everything the output depends on besides the files: options, manifest, theme and mount path. The
+   * same source compiled differently gets another id, and so other addresses.
+   */
+  readonly id: string;
+  /** `<mount path><publicPath>/<hash>/<id>`: where the files below are served. */
   readonly baseUrl: string;
   /** Output path → file, such as `steps/fin.js`, `chunks/3MKQ.js`, `steps.css`. */
   readonly files: ReadonlyMap<string, RuntimeModuleFile>;
@@ -75,7 +83,9 @@ export interface RuntimeModuleBuild {
   readonly entries: Readonly<
     Record<string, { readonly js: string; readonly css: string | null }>
   >;
-  /** The shared modules the output imports and the names it imports from each (`*` for a namespace import). */
+  /**
+   * The shared modules the output imports and the names it imports from each (`*` for a namespace or dynamic import).
+   */
   readonly imports: Readonly<Record<string, readonly string[]>>;
 }
 
@@ -143,10 +153,14 @@ function contentTypeOf(file: string): string {
   return CONTENT_TYPES[path.posix.extname(file)] ?? 'application/octet-stream';
 }
 
-/** The names each shared module is imported with, read from the compiled output. */
+/**
+ * The names each shared module is imported with, read from the compiled output; a module imported dynamically, which
+ * `dynamic` lists by address, counts as a namespace import.
+ */
 function readImports(
   outputs: readonly string[],
   shims: ReadonlyMap<string, string>,
+  dynamic: Iterable<string>,
 ): Record<string, string[]> {
   const found = new Map<string, Set<string>>();
   const add = (url: string, names: readonly string[]) => {
@@ -156,6 +170,7 @@ function readImports(
     if (!set) found.set(id, (set = new Set()));
     for (const name of names) set.add(name);
   };
+  for (const url of dynamic) add(url, ['*']);
   const pattern =
     /\bimport\s*(?:([\w$]+)\s*,?\s*)?(?:\*\s*as\s*[\w$]+|\{([^}]*)\})?\s*(?:from\s*)?(["'])([^"']+)\3/g;
   const reexport = /\bexport\s*(?:\*|\{([^}]*)\})\s*from\s*(["'])([^"']+)\2/g;
@@ -233,6 +248,7 @@ export interface RuntimeModuleCompilerOptions {
 
 interface StoredBuild {
   readonly hash: string;
+  readonly id: string;
   readonly baseUrl: string;
   readonly entries: RuntimeModuleBuild['entries'];
   readonly imports: RuntimeModuleBuild['imports'];
@@ -280,7 +296,8 @@ export class RuntimeModuleCompiler {
           source.publicPath,
           source.bundle?.packages ?? [],
           source.componentsDir ?? null,
-          source.stylesheet ?? 'styles.css',
+          // `null` generates no stylesheet; only an absent option means the default.
+          source.stylesheet === undefined ? 'styles.css' : source.stylesheet,
           source.styleScope ?? null,
           digest,
           this.basePath(),
@@ -357,8 +374,10 @@ export class RuntimeModuleCompiler {
     } catch {
       return undefined;
     }
+    if (typeof stored.id !== 'string') return undefined;
     return {
       hash: stored.hash,
+      id: stored.id,
       baseUrl: stored.baseUrl,
       entries: stored.entries,
       imports: stored.imports,
@@ -377,6 +396,7 @@ export class RuntimeModuleCompiler {
       }
       const stored: StoredBuild = {
         hash: build.hash,
+        id: build.id,
         baseUrl: build.baseUrl,
         entries: build.entries,
         imports: build.imports,
@@ -406,7 +426,8 @@ export class RuntimeModuleCompiler {
     const esbuild = await import('esbuild');
     const base = this.basePath();
     const runtimeBase = `${base}/runtime-modules/`;
-    const baseUrl = `${base}${source.publicPath.replace(/\/+$/, '')}/${hash}`;
+    const id = key.slice(0, 16);
+    const baseUrl = `${base}${source.publicPath.replace(/\/+$/, '')}/${hash}/${id}`;
     const shims = new Map<string, string>();
     const shimOf = (id: string): string | undefined => {
       const module = Object.hasOwn(manifest.modules, id)
@@ -614,12 +635,19 @@ export class RuntimeModuleCompiler {
       const js = `${entry.slice(0, -path.posix.extname(entry).length)}.js`;
       entries[entry] = { js: `${baseUrl}/${js}`, css };
     }
+    const dynamic = Object.values(result.metafile?.outputs ?? {}).flatMap(
+      (file) =>
+        file.imports
+          .filter((item) => item.kind === 'dynamic-import' && item.external)
+          .map((item) => item.path),
+    );
     const build: RuntimeModuleBuild = {
       hash,
+      id,
       baseUrl,
       files: output,
       entries,
-      imports: readImports(scripts, shims),
+      imports: readImports(scripts, shims, dynamic),
     };
     await this.store(key, build);
     return build;

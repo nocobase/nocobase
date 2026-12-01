@@ -135,7 +135,10 @@ describe('RuntimeModuleCompiler', () => {
     );
     const hash = runtimeModuleHash(files);
     expect(build.hash).toBe(hash);
-    expect(build.baseUrl).toBe(`/crm/api/approvalFlows/trip/modules/${hash}`);
+    expect(build.id).toMatch(/^[0-9a-f]{16}$/);
+    expect(build.baseUrl).toBe(
+      `/crm/api/approvalFlows/trip/modules/${hash}/${build.id}`,
+    );
     expect(build.entries['steps/fin.tsx']).toEqual({
       js: `${build.baseUrl}/steps/fin.js`,
       css: `${build.baseUrl}/steps.css`,
@@ -197,11 +200,50 @@ describe('RuntimeModuleCompiler', () => {
       for (const part of selector.split(/,(?![^(]*\))/))
         expect(part.trim()).toMatch(/^:where\(\[data-approval-page\]\) /);
     // Unscoped, the same source styles the whole document.
+    // Unscoped, the same source is the same version but other output, so it is served at another address.
     const plain = await compiler().compile(source(scoped));
     expect(plain.hash).toBe(build.hash);
+    expect(plain.id).not.toBe(build.id);
+    expect(plain.entries['steps/fin.tsx']!.css).not.toBe(
+      build.entries['steps/fin.tsx']!.css,
+    );
     expect(
       Buffer.from(plain.files.get('steps.css')!.contents).toString(),
     ).toMatch(/(?:^|\n)\.hidden\s*\{/);
+  });
+
+  it('generates no stylesheet when told so, whichever build of the source came first', async () => {
+    const own = {
+      'steps/fin.tsx': 'export default () => <p className="mt-4" />;',
+    };
+    for (const order of [
+      [undefined, null],
+      [null, undefined],
+    ] as const) {
+      const shared = compiler(
+        path.join(root, `cache-styles-${String(order[0])}`),
+      );
+      for (const stylesheet of order) {
+        const build = await shared.compile({ ...source(own), stylesheet });
+        expect(build.entries['steps/fin.tsx']!.css).toBe(
+          stylesheet === null ? null : `${build.baseUrl}/styles.css`,
+        );
+      }
+    }
+  });
+
+  it('records a shared module imported dynamically, so a manifest dropping it is found', async () => {
+    const build = await compiler().compile(
+      source({
+        'steps/fin.tsx':
+          "export default async function Fin() { const { Button } = await import('#components/ui/button'); return Button; }",
+      }),
+    );
+    expect(build.imports).toEqual({ '#components/ui/button': ['*'] });
+    const { '#components/ui/button': _dropped, ...modules } = manifest.modules;
+    expect(
+      incompatibleImports(build.imports, { ...manifest, modules }),
+    ).toEqual([{ id: '#components/ui/button', missing: ['*'] }]);
   });
 
   it('refuses an import the application neither shares nor bundles, naming the file and line', async () => {
@@ -269,21 +311,32 @@ describe('RuntimeModuleCompiler', () => {
 
   it('serves a version for good and a draft never', async () => {
     const build = await compiler().compile(source(files));
-    const version = respondWithRuntimeModule(build, 'steps/fin.js', {
-      immutable: true,
-    });
+    const version = respondWithRuntimeModule(
+      build,
+      `${build.id}/steps/fin.js`,
+      {
+        immutable: true,
+      },
+    );
     expect(version.status).toBe(200);
     expect(version.headers.get('cache-control')).toBe(
       'public, max-age=31536000, immutable',
     );
     expect(version.headers.get('content-type')).toContain('text/javascript');
-    const draft = respondWithRuntimeModule(build, 'steps.css', {
+    const draft = respondWithRuntimeModule(build, `${build.id}/steps.css`, {
       immutable: false,
     });
     expect(draft.headers.get('cache-control')).toBe('no-store');
     expect(
-      respondWithRuntimeModule(build, 'steps/other.js', { immutable: true })
-        .status,
+      respondWithRuntimeModule(build, `${build.id}/steps/other.js`, {
+        immutable: true,
+      }).status,
+    ).toBe(404);
+    // Another build of the same source, such as before the theme changed: never answered with this build's files.
+    expect(
+      respondWithRuntimeModule(build, '0000000000000000/steps/fin.js', {
+        immutable: true,
+      }).status,
     ).toBe(404);
   });
 

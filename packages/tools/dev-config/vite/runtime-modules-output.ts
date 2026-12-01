@@ -36,6 +36,11 @@ export interface RuntimeModulesManifest {
   >;
   /** The application's theme, relative to the manifest: the styles entry with its imports inlined. */
   readonly theme: string | null;
+  /**
+   * A digest of the theme's content: a compiler keys its builds by the manifest, so a changed theme, under the same
+   * file name, gives runtime code new styles.
+   */
+  readonly themeDigest: string | null;
   /** The declarations of every shared module, relative to the manifest. */
   readonly types: string;
 }
@@ -416,18 +421,22 @@ export async function createRuntimeModulesOutput(
   }
   files.set('types/index.d.ts', analysis.types);
   let theme: string | null = null;
+  let themeDigest: string | null = null;
   // An application without a styles entry gets no theme: runtime code then has no utilities generated.
   if (
     options.styles &&
     (await fs.stat(options.styles).catch(() => undefined))
   ) {
-    files.set('theme.css', await inlineTheme(options.styles, options.appRoot));
+    const text = await inlineTheme(options.styles, options.appRoot);
+    files.set('theme.css', text);
     theme = 'theme.css';
+    themeDigest = createHash('sha256').update(text).digest('hex').slice(0, 16);
   }
   const manifest: RuntimeModulesManifest = {
     version: 1,
     modules,
     theme,
+    themeDigest,
     types: 'types/index.d.ts',
   };
   files.set('manifest.json', `${JSON.stringify(manifest, null, 2)}\n`);

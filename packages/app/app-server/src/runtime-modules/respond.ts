@@ -9,13 +9,20 @@ export interface RuntimeModuleResponseOptions {
   readonly method?: string;
 }
 
-/** The response serving one file of a build; 404 for a file it does not have. */
+/**
+ * The response serving one file of a build, by its path after the build's hash: `<id>/steps/fin.js`. 404 for a file it
+ * does not have, and for another id: the same source compiled otherwise, such as before the application's theme
+ * changed, whose files this build does not hold.
+ */
 export function respondWithRuntimeModule(
   build: RuntimeModuleBuild,
   file: string,
   options: RuntimeModuleResponseOptions,
 ): Response {
-  const content = build.files.get(file);
+  const prefix = `${build.id}/`;
+  const content = file.startsWith(prefix)
+    ? build.files.get(file.slice(prefix.length))
+    : undefined;
   if (!content)
     return Response.json(
       {

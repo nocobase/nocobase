@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
@@ -149,6 +150,10 @@ describe('runtime modules output', () => {
     });
     expect(manifest).toMatchObject({
       theme: 'theme.css',
+      themeDigest: createHash('sha256')
+        .update(files.get('theme.css')!)
+        .digest('hex')
+        .slice(0, 16),
       types: 'types/index.d.ts',
     });
     expect(files.get(manifest.modules['#components/ui/button']!.shim)).toBe(
