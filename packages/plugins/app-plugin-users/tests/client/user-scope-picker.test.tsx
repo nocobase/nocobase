@@ -538,3 +538,60 @@ it('marks an unfinished condition mixed with complete ones instead of previewing
     expect.objectContaining({ path: 'users/scopes/resolve' }),
   );
 });
+
+it('previews again after a condition is added and removed while a preview is on its way, ignoring the older answer', async () => {
+  const user = userEvent.setup();
+  const pending: (() => void)[] = [];
+  let answers = 0;
+  const calls = api(async () => {
+    const answer = (answers += 1);
+    await new Promise<void>((resolve) => {
+      pending.push(resolve);
+    });
+    const users = answer === 1 ? [people[9]!] : [people[1]!];
+    return {
+      data: { userIds: users.map((person) => person.id), total: 1, users },
+    };
+  });
+  await renderWithApp(
+    <Harness initial={[{ type: 'users', params: { userIds: ['u1'] } }]} />,
+    { namespace, namespaces, services, fetch: answerApi(calls) },
+  );
+  await user.click(
+    await screen.findByRole('button', { name: 'Preview users' }),
+  );
+  await waitFor(() => expect(pending).toHaveLength(1));
+
+  // Add a condition and remove it again: the configuration is the one being previewed.
+  await user.click(screen.getByRole('button', { name: 'Add condition' }));
+  await user.click(
+    await screen.findByRole('menuitem', { name: 'Users with a role' }),
+  );
+  await user.click(
+    screen.getByRole('button', {
+      name: 'Remove Condition 2: Users with a role',
+    }),
+  );
+  const preview = screen.getByRole('button', { name: 'Preview users' });
+  expect(preview).toBeEnabled();
+
+  await user.click(preview);
+  await waitFor(() => expect(pending).toHaveLength(2));
+  // The second answer arrives first, then the first one: only the second is shown.
+  pending[1]!();
+  const result = await screen.findByRole('region', { name: 'Preview result' });
+  expect(result).toHaveTextContent('Person 01');
+  pending[0]!();
+  await waitFor(() =>
+    expect(
+      calls.mock.results.filter((item) => item.type === 'return'),
+    ).toHaveLength(calls.mock.calls.length),
+  );
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(
+    screen.getByRole('region', { name: 'Preview result' }),
+  ).toHaveTextContent('Person 01');
+  expect(
+    screen.getByRole('region', { name: 'Preview result' }),
+  ).not.toHaveTextContent('Person 09');
+});

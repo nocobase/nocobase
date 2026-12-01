@@ -112,8 +112,11 @@ export function UserScopePicker({
       ? t(type.titleI18nKey, { ns: type.titleI18nNs, defaultValue: type.title })
       : type.title;
 
+  // An edit drops the preview and any answer still on its way, so the configuration can be previewed again even when
+  // the edit is undone and the conditions match the ones that were being previewed.
   const change = (next: UserScopeCondition[]) => {
     request.current += 1;
+    setPreviewState(undefined);
     onChange(next);
   };
 
