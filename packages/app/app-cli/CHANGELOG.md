@@ -1,5 +1,15 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.44
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [93313a4]
+  - @nocobase/backup@0.1.0-beta.1
+  - @nocobase/app-server@5.0.0-beta.14
+
 ## 1.0.0-beta.43
 
 ### Patch Changes

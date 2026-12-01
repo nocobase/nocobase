@@ -2,6 +2,13 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
+
+### 🐛 不具合修正
+
+- **[メール]** メールボックス接続の設定で、スマートフォンではメールプロバイダーをカード表示し、横スクロールせずにすべての項目を確認できるようにしました。 ([#11812](https://github.com/nocobase/nocobase/pull/11812))
+- **[アプリテンプレート]** ライフサイクル例の「About this example」ガイドはスマートフォンでは既定で折りたたまれ、最初の画面でページの一覧が見えるようになりました。 ([#11813](https://github.com/nocobase/nocobase/pull/11813))
+
 ## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
 
 ### 🚀 改善

@@ -1,5 +1,11 @@
 # @nocobase/db-mssql
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+
 ## 0.1.0-beta.7
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # @nocobase/app-template-default
 
+## 2.0.0-beta.9
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [919e61b]
+- Updated dependencies [93313a4]
+- Updated dependencies [18fc7f3]
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-cli@1.0.0-beta.44
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-agents@2.0.0-beta.24
+
 ## 2.0.0-beta.8
 
 ### Patch Changes

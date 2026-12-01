@@ -1,5 +1,16 @@
 # @nocobase/app-plugin-mail
 
+## 1.0.0-beta.33
+
+### Patch Changes
+
+- 919e61b: Show each Provider as a card on phones in Mailbox connections settings, so its type, capabilities, account count and source are visible without scrolling sideways.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+
 ## 1.0.0-beta.32
 
 ### Patch Changes
