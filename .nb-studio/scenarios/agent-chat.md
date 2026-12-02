@@ -11,6 +11,16 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.pick-chat-agent",
+    "title": "A user starts a chat with a Chat Agent they choose",
+    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, and the reply in the new conversation comes from the chosen agent's provider and model."
+  },
+  {
+    "key": "agent-chat.chat-agent-gone",
+    "title": "A user reopens a conversation whose Chat Agent was disabled",
+    "expected": "The conversation opens with its transcript, and sending a new message is refused with a notice that its agent is no longer available."
+  },
+  {
     "key": "agent-chat.open",
     "title": "A user opens an existing conversation",
     "expected": "The conversation shows the retained transcript for the selected thread.",
