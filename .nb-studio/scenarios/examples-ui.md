@@ -39,6 +39,11 @@ function: Examples gallery
     "title": "A user opens customer data from the external CRM",
     "expected": "The CRM example lists records from the configured external connection.",
     "permission": true
+  },
+  {
+    "key": "examples-ui.content-width",
+    "title": "A user reads pages and a covering child page on a wide screen",
+    "expected": "On a screen wider than 1440px plus the sidebar, each page's content, including plugin pages and covering child pages, is at most 1440px wide and centered beside the sidebar; on a phone it uses the full width."
   }
 ]
 ```
