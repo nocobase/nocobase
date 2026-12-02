@@ -1,7 +1,9 @@
 import { useI18n, usePageData } from '@rspress/core/runtime';
-import { useEffect, useRef, useState } from 'react';
+import { Link } from '@rspress/core/theme-original';
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import ReactMarkdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import type { Paragraph, PhrasingContent, Root, RootContent } from 'mdast';
 import './DocsAssistant.scss';
 
 interface Citation {
@@ -13,6 +15,7 @@ interface Citation {
 }
 
 interface AnswerResponse {
+  continuationId?: string;
   requestId: string;
   status:
     | 'answered'
@@ -33,33 +36,38 @@ interface DocsAssistantI18n {
   docsAiOpen: string;
   docsAiTitle: string;
   docsAiClose: string;
-  docsAiExpand: string;
-  docsAiCollapse: string;
   docsAiQuestionPlaceholder: string;
   docsAiSubmit: string;
   docsAiQuestionLabel: string;
-  docsAiProgress: string;
+  docsAiElapsed: string;
+  docsAiReviewing: string;
   docsAiLoading: string;
-  docsAiProgressSubmitted: string;
   docsAiProgressCallingModel: string;
   docsAiProgressParsingCitations: string;
   docsAiProgressVerifyingSources: string;
   docsAiProgressSourcesVerified: string;
   docsAiProgressRetrying: string;
   docsAiSources: string;
+  docsAiCopy: string;
+  docsAiCopied: string;
+  docsAiCopyManually: string;
   docsAiAppliesWhen: string;
-  docsAiSuggestions: string;
+  docsAiFollowUpHint: string;
+  searchPlaceholderText: string;
   docsAiSuggestionOne: string;
   docsAiSuggestionTwo: string;
   docsAiSuggestionThree: string;
   docsAiError: string;
   docsAiRequestId: string;
   docsAiEmptyQuestion: string;
+  docsAiContextExpired: string;
 }
 
 interface AnswerProgress {
   type: 'progress';
   stage: string;
+  source_count?: number;
+  source_title?: string;
   message: string;
   attempt?: number;
   maxAttempts?: number;
@@ -76,22 +84,28 @@ const CONFIGURED_API_BASE_URL = import.meta.env.DOCS_AI_API_URL.replace(
 );
 const SITE_ORIGIN = import.meta.env.DOCS_SITE_ORIGIN;
 const SITE_HOST = new URL(SITE_ORIGIN).hostname;
-// The docs-ai-service backend may still return citations on the legacy hosts; they are linked on the site origin.
+// The docs-ai-service backend may still return citations on the legacy hosts; they use the same routes as the current v2 site.
 const LEGACY_DOCS_HOSTS = new Set([
   'docs.nocobase.com',
   'v2.docs.nocobase.com',
 ]);
 
+interface ChatTurn {
+  question: string;
+  startedAt: number;
+  progress?: AnswerProgress;
+  answer?: AnswerResponse;
+  error?: string;
+  errorRequestId?: string;
+}
+
 export function DocsAssistant() {
   const [open, setOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
   const [question, setQuestion] = useState('');
-  const [submittedQuestion, setSubmittedQuestion] = useState('');
-  const [answer, setAnswer] = useState<AnswerResponse>();
-  const [progress, setProgress] = useState<AnswerProgress[]>([]);
+  const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [errorRequestId, setErrorRequestId] = useState('');
+  const latestTurnRef = useRef<HTMLDivElement>(null);
+  const continuationRef = useRef<string>();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const abortRef = useRef<AbortController>();
   const t = useI18n<DocsAssistantI18n>();
@@ -110,19 +124,8 @@ export function DocsAssistant() {
   }, [open]);
 
   useEffect(() => {
-    document.documentElement.classList.toggle(
-      'docs-ai-workspace-expanded',
-      open && expanded,
-    );
-    return () => {
-      document.documentElement.classList.remove('docs-ai-workspace-expanded');
-    };
-  }, [expanded, open]);
-
-  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape' && open) {
-        abortRef.current?.abort();
         setOpen(false);
       }
     };
@@ -132,25 +135,33 @@ export function DocsAssistant() {
 
   useEffect(() => () => abortRef.current?.abort(), []);
 
+  useLayoutEffect(() => {
+    if (open) latestTurnRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [open, turns.length]);
+
   const submit = async (suggestedQuestion?: string) => {
     const nextQuestion = (suggestedQuestion ?? question).trim();
-    if (!nextQuestion) {
-      setError(t('docsAiEmptyQuestion'));
-      return;
-    }
-    setQuestion('');
-    setSubmittedQuestion(nextQuestion);
-    setProgress([]);
-    abortRef.current?.abort();
+    if (!nextQuestion || abortRef.current) return;
     const controller = new AbortController();
     abortRef.current = controller;
+    const turnIndex = turns.length;
+    const updateTurn = (update: (turn: ChatTurn) => ChatTurn) => {
+      setTurns((current) =>
+        current.map((turn, index) =>
+          index === turnIndex ? update(turn) : turn,
+        ),
+      );
+    };
+    const startedAt = Date.now();
+    setQuestion('');
+    setTurns((current) => [
+      ...current,
+      { question: nextQuestion, startedAt },
+    ]);
     setLoading(true);
-    setError('');
-    setErrorRequestId('');
-    setAnswer(undefined);
 
     try {
-      const response = await fetch(`${apiBaseUrl()}/v1/answers/stream`, {
+      const response = await fetch(`${apiBaseUrl()}/v2/answers/stream`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -158,6 +169,7 @@ export function DocsAssistant() {
         },
         body: JSON.stringify({
           question: nextQuestion,
+          previousAnswerId: continuationRef.current,
           language: normalizeLanguage(lang),
           productVersion: version || 'current',
           currentPage: window.location.href,
@@ -165,13 +177,23 @@ export function DocsAssistant() {
         signal: controller.signal,
       });
       const responseRequestId = response.headers.get('x-request-id') ?? '';
+      if (response.status === 409) {
+        continuationRef.current = undefined;
+        updateTurn((turn) => ({ ...turn, error: t('docsAiContextExpired') }));
+        return;
+      }
       if (!response.ok) {
         throw new DocsAssistantRequestError(responseRequestId);
       }
       const nextAnswer = await readAnswerStream(response, (event) => {
-        setProgress((current) => [...current.slice(-5), event]);
+        updateTurn((turn) => ({
+          ...turn,
+          progress: event,
+        }));
       });
-      setAnswer(nextAnswer);
+      if (nextAnswer.continuationId)
+        continuationRef.current = nextAnswer.continuationId;
+      updateTurn((turn) => ({ ...turn, answer: nextAnswer, progress: undefined }));
     } catch (requestError) {
       if (
         requestError instanceof DOMException &&
@@ -179,12 +201,17 @@ export function DocsAssistant() {
       ) {
         return;
       }
-      if (requestError instanceof DocsAssistantRequestError) {
-        setErrorRequestId(requestError.requestId);
-      }
-      setError(t('docsAiError'));
+      updateTurn((turn) => ({
+        ...turn,
+        error: t('docsAiError'),
+        errorRequestId:
+          requestError instanceof DocsAssistantRequestError
+            ? requestError.requestId
+            : undefined,
+      }));
     } finally {
       if (abortRef.current === controller) {
+        abortRef.current = undefined;
         setLoading(false);
       }
     }
@@ -207,7 +234,7 @@ export function DocsAssistant() {
 
       {open ? (
         <aside
-          className={`docs-ai-panel${expanded ? ' docs-ai-panel--expanded' : ''}`}
+          className="docs-ai-panel"
           role="dialog"
           aria-modal="false"
           aria-labelledby="docs-ai-title"
@@ -221,18 +248,22 @@ export function DocsAssistant() {
               <button
                 type="button"
                 className="docs-ai-icon-button"
-                aria-label={expanded ? t('docsAiCollapse') : t('docsAiExpand')}
-                aria-pressed={expanded}
-                onClick={() => setExpanded((value) => !value)}
+                aria-label={t('searchPlaceholderText')}
+                onClick={() => {
+                  const trigger = document.querySelector<HTMLButtonElement>('.rp-nav .rp-search-button');
+                  if (trigger) {
+                    setOpen(false);
+                    trigger.click();
+                  }
+                }}
               >
-                <ExpandIcon expanded={expanded} />
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7.5" /><path d="m16 16 5 5" /></svg>
               </button>
               <button
                 type="button"
                 className="docs-ai-icon-button"
                 aria-label={t('docsAiClose')}
                 onClick={() => {
-                  abortRef.current?.abort();
                   setOpen(false);
                 }}
               >
@@ -241,68 +272,97 @@ export function DocsAssistant() {
             </div>
           </header>
 
-          <div className="docs-ai-body" aria-live="polite">
-            {submittedQuestion ? (
-              <section className="docs-ai-submitted-question">
-                <strong>{t('docsAiQuestionLabel')}</strong>
-                <p>{submittedQuestion}</p>
+          <div
+            className="docs-ai-body"
+            role="log"
+            aria-live="polite"
+            onClick={(event) => {
+              if (
+                event.button === 0 &&
+                !event.metaKey &&
+                !event.ctrlKey &&
+                !event.shiftKey &&
+                !event.altKey &&
+                event.target instanceof Element &&
+                event.target.closest('a[href]') &&
+                window.matchMedia('(max-width: 640px)').matches
+              ) {
+                setOpen(false);
+              }
+            }}
+          >
+            {turns.length === 0 ? (
+              <section
+                className="docs-ai-welcome"
+                aria-labelledby="docs-ai-suggestions-title"
+              >
+                <span className="docs-ai-welcome-mark"><SparklesIcon /></span>
+                <h3 id="docs-ai-suggestions-title">{t('docsAiQuestionPlaceholder')}</h3>
+                <div className="docs-ai-suggestions">
+                  {[
+                    t('docsAiSuggestionOne'),
+                    t('docsAiSuggestionTwo'),
+                    t('docsAiSuggestionThree'),
+                  ].map((suggestion) => (
+                    <button
+                      key={suggestion}
+                      type="button"
+                      onClick={() => submit(suggestion)}
+                    >
+                      {suggestion}
+                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 18 18 6M7 6h11v11" /></svg>
+                    </button>
+                  ))}
+                </div>
               </section>
             ) : null}
-            {loading ? (
-              <section className="docs-ai-progress">
-                <h3>{t('docsAiProgress')}</h3>
-                <ol>
-                  {progress.length > 0 ? (
-                    progress.map((item, index) => (
-                      <li key={`${item.stage}-${item.attempt ?? 0}-${index}`}>
-                        <span aria-hidden="true" />
-                        {progressMessage(item, t)}
-                      </li>
-                    ))
-                  ) : (
-                    <li>
-                      <span aria-hidden="true" />
-                      {t('docsAiLoading')}
-                    </li>
-                  )}
-                </ol>
-              </section>
-            ) : null}
-            {error ? (
-              <p className="docs-ai-error">
-                {error}
-                {errorRequestId ? (
-                  <small>
-                    {t('docsAiRequestId')}: {errorRequestId}
-                  </small>
-                ) : null}
-              </p>
-            ) : null}
-            {answer ? <AnswerView answer={answer} t={t} /> : null}
+            {turns.map(
+              (
+                {
+                  question: submittedQuestion,
+                  progress,
+                  startedAt,
+                  answer,
+                  error,
+                  errorRequestId,
+                },
+                index,
+              ) => (
+                <div
+                  className="docs-ai-turn"
+                  key={index}
+                  ref={index === turns.length - 1 ? latestTurnRef : undefined}
+                >
+                  <section
+                    className="docs-ai-submitted-question"
+                    aria-label={t('docsAiQuestionLabel')}
+                  >
+                    <p>{submittedQuestion}</p>
+                  </section>
+                  {loading &&
+                  index === turns.length - 1 &&
+                  !answer &&
+                  !error ? (
+                    <RetrievalProgress startedAt={startedAt} progress={progress} t={t} />
+                  ) : null}
+                  {error ? (
+                    <p className="docs-ai-error">
+                      {error}
+                      {errorRequestId ? (
+                        <small>
+                          {t('docsAiRequestId')}: {errorRequestId}
+                        </small>
+                      ) : null}
+                    </p>
+                  ) : null}
+                  {answer ? <AnswerView answer={answer} t={t} /> : null}
+                </div>
+              ),
+            )}
           </div>
 
           <footer className="docs-ai-footer">
-            {!answer && !loading ? (
-              <section
-                className="docs-ai-suggestions"
-                aria-labelledby="docs-ai-suggestions-title"
-              >
-                <h3 id="docs-ai-suggestions-title">{t('docsAiSuggestions')}</h3>
-                {[
-                  t('docsAiSuggestionOne'),
-                  t('docsAiSuggestionTwo'),
-                  t('docsAiSuggestionThree'),
-                ].map((suggestion) => (
-                  <button
-                    key={suggestion}
-                    type="button"
-                    onClick={() => submit(suggestion)}
-                  >
-                    {suggestion}
-                  </button>
-                ))}
-              </section>
-            ) : null}
+            <p className="docs-ai-hint">{t('docsAiFollowUpHint')}</p>
 
             <form
               className="docs-ai-form"
@@ -314,7 +374,7 @@ export function DocsAssistant() {
               <textarea
                 ref={textareaRef}
                 value={question}
-                maxLength={2_000}
+                maxLength={500}
                 rows={2}
                 placeholder={t('docsAiQuestionPlaceholder')}
                 aria-label={t('docsAiQuestionPlaceholder')}
@@ -354,18 +414,6 @@ function SparklesIcon() {
   );
 }
 
-function ExpandIcon({ expanded }: { expanded: boolean }) {
-  return expanded ? (
-    <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-      <path d="m9 3 .1 5.9L3 9m12 12-.1-5.9L21 15M3 9l6-6m6 18 6-6" />
-    </svg>
-  ) : (
-    <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-      <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
-    </svg>
-  );
-}
-
 function CloseIcon() {
   return (
     <svg aria-hidden="true" viewBox="0 0 24 24" focusable="false">
@@ -392,16 +440,104 @@ function AnswerView({
   const safeCitations = answer.citations.filter((citation) =>
     isOfficialDocsUrl(citation.url),
   );
-  const answerContainsAllSources =
-    safeCitations.length > 0 &&
-    safeCitations.every((citation) => answer.answer.includes(citation.url));
+  const sourceLabel = t('docsAiSources');
+  const verified = useMemo(
+    () =>
+      new Map(
+        answer.citations
+          .filter(
+            (item) =>
+              isOfficialDocsUrl(item.url) &&
+              (item.verificationStatus === 'index_verified' ||
+                item.verificationStatus === 'live_verified'),
+          )
+          // Markdown encodes non-ASCII fragments when rendering an anchor.
+          .flatMap((item) => [
+            [item.url, item] as const,
+            [new URL(item.url).href, item] as const,
+          ]),
+      ),
+    [answer.citations],
+  );
+  const paragraphSources = useMemo(
+    () => () => (tree: Root) => {
+      function isMarker(node: PhrasingContent) {
+        return (
+          node.type === 'link' &&
+          node.children.length === 1 &&
+          node.children[0].type === 'text' &&
+          node.children[0].value === 'source'
+        );
+      }
+      function appendSource(paragraph: Paragraph, source: PhrasingContent) {
+        const last = paragraph.children[paragraph.children.length - 1];
+        // Keep a short tail of prose and its icon on the same line.
+        const tail = last?.type === 'text' &&
+          last.value.trimEnd().match(/(?:[\p{Script=Latin}\d]+|[^\s])\p{P}*$/u);
+        if (last?.type === 'text' && tail) {
+          last.value = last.value.slice(0, tail.index);
+          paragraph.children.push({
+            type: 'emphasis',
+            data: { hName: 'span', hProperties: { className: 'docs-ai-source-tail' } },
+            children: [{ type: 'text', value: tail[0] }, source],
+          });
+        } else {
+          paragraph.children.push(source);
+        }
+      }
 
+      let uncitedParagraph: Paragraph | undefined;
+      function visit(node: Root | RootContent) {
+        if (node.type === 'paragraph') {
+          const source = node.children.find(
+            (child) => isMarker(child) && child.type === 'link' && verified.has(child.url),
+          );
+          node.children = node.children.filter((child) => !isMarker(child));
+          const hasProse = node.children.some((child) => child.type !== 'text' || child.value.trim());
+          if (hasProse) uncitedParagraph = node;
+          // Models sometimes put a command's citation alone below its fence.
+          if (source && uncitedParagraph) {
+            appendSource(uncitedParagraph, source);
+            uncitedParagraph = undefined;
+          }
+        } else if ('children' in node) {
+          if (node.type === 'heading' || node.type === 'listItem') uncitedParagraph = undefined;
+          node.children.forEach(visit);
+        }
+      }
+      visit(tree);
+    },
+    [verified],
+  );
+  const components = useMemo<Components>(
+    () => ({
+      ...MARKDOWN_COMPONENTS,
+      a({ href, children }) {
+        if (children === 'source') {
+          const citation = href && verified.get(href);
+          if (!citation) return null;
+          const label = `${sourceLabel} · ${citationTitle(citation)}`;
+          return (
+            <Link
+              className="docs-ai-inline-source"
+              href={toSitePath(citation.url)}
+              title={label}
+              aria-label={label}
+            />
+          );
+        }
+        if (!isOfficialDocsUrl(href)) return <span>{children}</span>;
+        return <Link href={toSitePath(href)}>{children}</Link>;
+      },
+    }),
+    [verified, sourceLabel],
+  );
   return (
     <article className="docs-ai-answer">
       <div className="docs-ai-answer-text">
         <ReactMarkdown
-          components={MARKDOWN_COMPONENTS}
-          remarkPlugins={[remarkGfm]}
+          components={components}
+          remarkPlugins={[remarkGfm, paragraphSources]}
           skipHtml
         >
           {answer.answer}
@@ -424,23 +560,19 @@ function AnswerView({
           </ul>
         </div>
       ) : null}
-      {safeCitations.length > 0 && !answerContainsAllSources ? (
-        <section className="docs-ai-sources">
-          <h3>{t('docsAiSources')}</h3>
+      {safeCitations.length > 0 ? (
+        <details className="docs-ai-sources">
+          <summary>{t('docsAiSources')} ({safeCitations.length})</summary>
           <ul>
             {safeCitations.map((citation) => (
               <li key={citation.citationId}>
-                <a
-                  href={toSiteUrl(citation.url)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
+                <Link href={toSitePath(citation.url)}>
                   {citationTitle(citation)}
-                </a>
+                </Link>
               </li>
             ))}
           </ul>
-        </section>
+        </details>
       ) : null}
     </article>
   );
@@ -461,16 +593,54 @@ function citationTitle(citation: Citation): string {
   }
 }
 
-const MARKDOWN_COMPONENTS: Components = {
-  a({ href, children }) {
-    if (!isOfficialDocsUrl(href)) {
-      return <span>{children}</span>;
+function CodeBlock({ children, language }: { children: ReactNode; language?: string }) {
+  const ref = useRef<HTMLPreElement>(null);
+  const [feedback, setFeedback] = useState<'docsAiCopied' | 'docsAiCopyManually'>();
+  const t = useI18n<DocsAssistantI18n>();
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = window.setTimeout(() => setFeedback(undefined), 2000);
+    return () => window.clearTimeout(timer);
+  }, [feedback]);
+
+  async function copyCode() {
+    const pre = ref.current;
+    if (!pre) return;
+    try {
+      await navigator.clipboard.writeText(pre.textContent ?? '');
+      setFeedback('docsAiCopied');
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(pre);
+      const selection = window.getSelection();
+      selection?.removeAllRanges();
+      selection?.addRange(range);
+      setFeedback('docsAiCopyManually');
     }
-    return (
-      <a href={toSiteUrl(href)} target="_blank" rel="noopener noreferrer">
-        {children}
-      </a>
-    );
+  }
+
+  return (
+    <div className="docs-ai-code">
+      <div className="docs-ai-code-tools">
+        <span>{language}</span>
+        <button type="button" onClick={copyCode} aria-live="polite">{t(feedback ?? 'docsAiCopy')}</button>
+      </div>
+      <pre ref={ref}>{children}</pre>
+    </div>
+  );
+}
+
+const MARKDOWN_COMPONENTS: Components = {
+  pre({ node, children }) {
+    const code = node?.children[0];
+    const classes = code?.type === 'element' ? code.properties.className : undefined;
+    const language = Array.isArray(classes)
+      ? classes.map(String).find((name) => name.startsWith('language-'))?.slice(9)
+      : undefined;
+    return <CodeBlock language={language}>{children}</CodeBlock>;
+  },
+  table({ children }) {
+    return <div className="docs-ai-table"><table>{children}</table></div>;
   },
   img() {
     return null;
@@ -485,6 +655,7 @@ function isOfficialDocsUrl(value?: string): value is string {
     const url = new URL(value);
     return (
       url.protocol === 'https:' &&
+      !/^\/[\\/]/.test(decodeURIComponent(url.pathname)) &&
       (url.hostname === SITE_HOST || LEGACY_DOCS_HOSTS.has(url.hostname))
     );
   } catch {
@@ -492,16 +663,9 @@ function isOfficialDocsUrl(value?: string): value is string {
   }
 }
 
-function toSiteUrl(value: string): string {
-  try {
-    const url = new URL(value);
-    if (!LEGACY_DOCS_HOSTS.has(url.hostname)) {
-      return value;
-    }
-    return `${SITE_ORIGIN}${url.pathname}${url.search}${url.hash}`;
-  } catch {
-    return value;
-  }
+function toSitePath(value: string): string {
+  const url = new URL(value);
+  return url.pathname + url.search + url.hash;
 }
 
 function apiBaseUrl(): string {
@@ -574,12 +738,39 @@ function normalizeLanguage(lang: string): string {
   return languageMap[lang.toLowerCase()] ?? 'en-US';
 }
 
+function RetrievalProgress({ startedAt, progress, t }: {
+  startedAt: number;
+  progress?: AnswerProgress;
+  t: ReturnType<typeof useI18n<DocsAssistantI18n>>;
+}) {
+  const [seconds, setSeconds] = useState(() => Math.floor((Date.now() - startedAt) / 1000));
+  useEffect(() => {
+    const timer = window.setInterval(() => setSeconds(Math.floor((Date.now() - startedAt) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+
+  return (
+    <details className="docs-retrieval" open>
+      <summary aria-live="off">
+        <span>{t('docsAiElapsed').replace('{s}', String(seconds))}</span>
+        <span className="docs-retrieval-count">{progress?.source_count !== undefined && `${t('docsAiSources')} (${progress.source_count})`}</span>
+      </summary>
+      {progress?.source_title && <div className="docs-retrieval-row docs-retrieval-source">{progress.source_title}</div>}
+      <div className="docs-retrieval-row docs-retrieval-active" role="status">
+        {progress ? progressMessage(progress, t) : t('docsAiLoading')}
+      </div>
+    </details>
+  );
+}
+
 function progressMessage(
   progress: AnswerProgress,
   t: ReturnType<typeof useI18n<DocsAssistantI18n>>,
 ): string {
   const messageKeys: Readonly<Record<string, keyof DocsAssistantI18n>> = {
-    submitted: 'docsAiProgressSubmitted',
+    submitted: 'docsAiLoading',
+    searching_docs: 'docsAiLoading',
+    reviewing_evidence: 'docsAiReviewing',
     calling_model: 'docsAiProgressCallingModel',
     parsing_citations: 'docsAiProgressParsingCitations',
     verifying_sources: 'docsAiProgressVerifyingSources',
@@ -587,10 +778,7 @@ function progressMessage(
     retrying: 'docsAiProgressRetrying',
   };
   const key = messageKeys[progress.stage];
-  const message = key ? t(key) : progress.message;
-  return progress.attempt && progress.maxAttempts
-    ? `${message} (${progress.attempt}/${progress.maxAttempts})`
-    : message;
+  return key ? t(key) : progress.message;
 }
 
 const DOCS_AI_SESSION_KEY = 'nocobase-docs-ai-session';

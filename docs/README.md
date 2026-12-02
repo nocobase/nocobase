@@ -27,20 +27,15 @@ Absolute links to `https://docs.nocobase.com/...` in the markdown content are re
 
 ## Documentation AI assistant
 
-The documentation assistant calls an independent Rust backend from the `docs-ai-service` repository. The backend searches and verifies live pages of the documentation site. The assistant accepts citations on the configured site host (`DOCS_SITE_ORIGIN`) and on the legacy `docs.nocobase.com` host, and links legacy citations on the configured site origin. The documentation build does not generate a local AI index.
+The v2 assistant sends questions and follow-ups to `POST /v2/answers/stream` on the Rust service. The server selects the v2 documentation corpus. The UI renders Markdown replies and links to sources on the v2 documentation site.
 
-For local Chinese development, start the backend, then restart Rspress with the backend URL defined at build time:
+For local Chinese development, start the backend using its local sites configuration (see `sites.versions.local.yml` and `DOCS_AI_V2_DOCS_DIR` in `docs-ai-service`), then run the following in this documentation directory:
 
-```powershell
-Set-Location <path-to-docs-ai-service>
-cargo run
-
-Set-Location <path-to-nocobase>
-$env:DOCS_AI_API_URL = 'http://127.0.0.1:3100'
-corepack yarn --cwd docs dev --lang=cn
+```sh
+yarn dev --lang cn --port 3000
 ```
 
-Configure the backend for the approved DeepSeek online search provider before starting it. The UI always displays server-provided official citations and renders answer text without raw HTML.
+Open `http://localhost:3000/cn/`. The local frontend calls `http://127.0.0.1:3100` by default. Set `DOCS_AI_API_URL` when starting or building Rspress to use a different backend base URL.
 
 ## eject `rspress components`
 
