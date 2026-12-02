@@ -47,13 +47,13 @@ const shellZhCN: typeof shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '通过模型服务商的 API Key 接入。秒级回答，适合对话、查数据、处理审批；不需要运行环境，不能改代码。',
+        '使用应用已配置的模型服务，可回答问题、查询数据，并按权限执行业务操作，例如配置审批草稿。',
       codingHint:
-        '接入运行环境上的编码工具（Codex、Claude Code 等），能在工作目录里读写代码、执行命令。',
+        '使用已连接运行环境中的 Codex、Claude Code 等工具，可在项目目录里读写文件、执行命令和运行测试。',
     },
     search: '搜索 Agent',
     pageDescription:
-      'Chat Agent 通过模型服务商的 API Key 接入，适合对话、查数据、处理审批；Coding Agent 接入运行环境上的编码工具，能读写代码、执行命令。',
+      'Chat Agent 通过模型服务商的 API Key 接入，可回答问题、查询数据，并按权限执行业务操作；Coding Agent 接入运行环境上的编码工具，可在项目目录里读写文件、执行命令和运行测试。',
     goodAtHint: '写清适合做什么、不适合做什么，选择 Agent 时会参考这段话。',
     source: {
       label: '来源',

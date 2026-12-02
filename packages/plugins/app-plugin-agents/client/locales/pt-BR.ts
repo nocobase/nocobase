@@ -301,13 +301,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Usa a chave de API de um provedor de modelos. Responde em segundos: conversa, consulta dados e trata aprovações. Não precisa de ambiente de execução e não altera código.',
+        'Usa os serviços de modelos do aplicativo. Responde perguntas, consulta dados e, conforme suas permissões, executa ações de negócio, como configurar rascunhos de aprovação.',
       codingHint:
-        'Usa uma ferramenta de programação em um ambiente de execução, como Codex ou Claude Code. Lê e escreve código e executa comandos em um diretório de trabalho.',
+        'Usa Codex, Claude Code ou outra ferramenta de um ambiente de execução conectado. Lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
     },
     search: 'Buscar agentes',
     pageDescription:
-      'Um Chat Agent usa a chave de API de um provedor de modelos, para conversar, consultar dados e tratar aprovações; um Coding Agent usa uma ferramenta de programação em um ambiente de execução, lê e escreve código e executa comandos.',
+      'Um Chat Agent se conecta pela chave de API de um provedor de modelos: responde perguntas, consulta dados e executa ações de negócio conforme as permissões. Um Coding Agent usa uma ferramenta de programação em um ambiente de execução: lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
     goodAtHint:
       'Diga para que este agente serve e para que não serve: isso é lido ao escolher um agente.',
     source: {

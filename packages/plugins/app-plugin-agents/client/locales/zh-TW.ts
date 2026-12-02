@@ -278,13 +278,13 @@ const zhTW: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '透過模型服務商的 API Key 接入。秒級回答，適合對話、查資料、處理審批；不需要執行環境，不能改程式碼。',
+        '使用應用已設定的模型服務，可回答問題、查詢資料，並依權限執行業務操作，例如設定審批草稿。',
       codingHint:
-        '接入執行環境上的編碼工具（Codex、Claude Code 等），能在工作目錄裡讀寫程式碼、執行命令。',
+        '使用已連線執行環境中的 Codex、Claude Code 等工具，可在專案目錄裡讀寫檔案、執行命令和執行測試。',
     },
     search: '搜尋 Agent',
     pageDescription:
-      'Chat Agent 透過模型服務商的 API Key 接入，適合對話、查資料、處理審批；Coding Agent 接入執行環境上的編碼工具，能讀寫程式碼、執行命令。',
+      'Chat Agent 透過模型服務商的 API Key 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行命令和執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
     source: {
       label: '來源',

@@ -2,8 +2,8 @@
 
 The Agent page lists two kinds of agent in one table.
 
-- A **Chat Agent** is one chat model of one model service (`agAgents` row with `source: 'service'`, `modelEntries[0] = { modelService, model, effort, webSearch }`). Its id is fixed by the service and model (`chatAgentId()`), so a service and model have at most one; the same model offered by two services is two agents. It needs no runtime and does not change code.
-- A **Coding Agent** is a coding tool and model runtimes report (`source: 'runner'`), unchanged.
+- A **Chat Agent** is one chat model of one model service (`agAgents` row with `source: 'service'`, `modelEntries[0] = { modelService, model, effort, webSearch }`). Its id is fixed by the service and model (`chatAgentId()`), so a service and model have at most one; the same model offered by two services is two agents. It needs no runtime: it answers questions, looks up data and takes business actions within the permissions of the person chatting, and may run scripts in its sandbox, but it has no project working directory.
+- A **Coding Agent** is a coding tool and model runtimes report (`source: 'runner'`), unchanged: it reads and writes files, runs commands and runs tests in a project working directory.
 
 The source of an agent never changes; to use another model, add another agent.
 

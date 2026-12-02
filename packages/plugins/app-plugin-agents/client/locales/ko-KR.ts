@@ -283,13 +283,13 @@ const koKR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '모델 제공업체의 API 키로 연결합니다. 몇 초 만에 답하며 대화, 데이터 조회, 결재 처리에 적합합니다. 실행 환경이 필요 없고 코드를 변경하지 않습니다.',
+        '앱에 설정된 모델 서비스를 사용합니다. 질문에 답하고 데이터를 조회하며, 권한 범위에서 업무 작업(예: 결재 초안 구성)을 수행합니다.',
       codingHint:
-        '실행 환경의 코딩 도구(Codex, Claude Code 등)에 연결하여 작업 디렉터리에서 코드를 읽고 쓰며 명령을 실행합니다.',
+        '연결된 실행 환경의 Codex, Claude Code 등 도구를 사용해 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
     },
     search: 'Agent 검색',
     pageDescription:
-      'Chat Agent는 모델 제공업체의 API 키로 연결되어 대화, 데이터 조회, 결재 처리에 적합합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 코드를 읽고 쓰며 명령을 실행합니다.',
+      'Chat Agent는 모델 제공업체의 API 키로 연결되어 질문에 답하고 데이터를 조회하며 권한 범위에서 업무 작업을 수행합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
     goodAtHint:
       '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
     source: {

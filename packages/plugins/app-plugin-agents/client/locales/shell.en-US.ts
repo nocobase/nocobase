@@ -54,13 +54,13 @@ const shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        "Uses a model provider's API key. Answers in seconds: chats, looks up data and handles approvals. Needs no runtime and does not change code.",
+        "Uses the application's model services. Answers questions, looks up data and, within your permissions, takes business actions such as configuring approval drafts.",
       codingHint:
-        'Uses a coding tool on a runtime, such as Codex or Claude Code. Reads and writes code and runs commands in a working directory.',
+        'Uses Codex, Claude Code or another tool on a connected runtime. Reads and writes files, runs commands and runs tests in the project directory.',
     },
     search: 'Search agents',
     pageDescription:
-      'A Chat Agent uses a model provider’s API key, for chatting, looking up data and handling approvals; a Coding Agent uses a coding tool on a runtime, and reads and writes code and runs commands.',
+      "A Chat Agent connects through a model provider's API key; it answers questions, looks up data and takes business actions within permissions. A Coding Agent connects to a coding tool on a runtime; it reads and writes files, runs commands and runs tests in the project directory.",
     goodAtHint:
       'Say what this agent suits and what it does not: it is read when an agent is chosen.',
     source: {

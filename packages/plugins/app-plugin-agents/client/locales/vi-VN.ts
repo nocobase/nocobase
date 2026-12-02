@@ -287,13 +287,13 @@ const viVN: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Dùng khóa API của nhà cung cấp mô hình. Trả lời trong vài giây: trò chuyện, tra cứu dữ liệu, xử lý phê duyệt. Không cần môi trường chạy và không sửa mã.',
+        'Dùng dịch vụ mô hình đã cấu hình trong ứng dụng. Trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền, ví dụ cấu hình bản nháp phê duyệt.',
       codingHint:
-        'Dùng công cụ lập trình trên môi trường chạy, như Codex hoặc Claude Code. Đọc, ghi mã và chạy lệnh trong thư mục làm việc.',
+        'Dùng Codex, Claude Code hoặc công cụ khác trên môi trường chạy đã kết nối. Đọc, ghi tệp, chạy lệnh và chạy kiểm thử trong thư mục dự án.',
     },
     search: 'Tìm Agent',
     pageDescription:
-      'Chat Agent dùng khóa API của nhà cung cấp mô hình, để trò chuyện, tra cứu dữ liệu và xử lý phê duyệt; Coding Agent dùng công cụ lập trình trên môi trường chạy, đọc, ghi mã và chạy lệnh.',
+      'Chat Agent kết nối qua khóa API của nhà cung cấp mô hình: trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền. Coding Agent dùng công cụ lập trình trên môi trường chạy: đọc, ghi tệp, chạy lệnh và kiểm thử trong thư mục dự án.',
     goodAtHint:
       'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
     source: {

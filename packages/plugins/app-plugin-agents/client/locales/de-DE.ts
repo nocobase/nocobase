@@ -294,13 +294,13 @@ const deDE: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Nutzt den API-Schlüssel eines Modellanbieters. Antwortet in Sekunden: chatten, Daten abfragen, Genehmigungen bearbeiten. Braucht keine Laufzeitumgebung und ändert keinen Code.',
+        'Nutzt die Modelldienste der Anwendung. Beantwortet Fragen, fragt Daten ab und führt im Rahmen Ihrer Berechtigungen Geschäftsaktionen aus, etwa Genehmigungsentwürfe konfigurieren.',
       codingHint:
-        'Nutzt ein Coding-Tool auf einer Laufzeitumgebung, etwa Codex oder Claude Code. Liest und schreibt Code und führt Befehle in einem Arbeitsverzeichnis aus.',
+        'Nutzt Codex, Claude Code oder ein anderes Tool auf einer verbundenen Laufzeitumgebung. Liest und schreibt Dateien, führt Befehle und Tests im Projektverzeichnis aus.',
     },
     search: 'Agents suchen',
     pageDescription:
-      'Ein Chat Agent nutzt den API-Schlüssel eines Modellanbieters – zum Chatten, Abfragen von Daten und Bearbeiten von Genehmigungen; ein Coding Agent nutzt ein Coding-Tool auf einer Laufzeitumgebung, liest und schreibt Code und führt Befehle aus.',
+      'Ein Chat Agent verbindet sich über den API-Schlüssel eines Modellanbieters; er beantwortet Fragen, fragt Daten ab und führt im Rahmen der Berechtigungen Geschäftsaktionen aus. Ein Coding Agent nutzt ein Coding-Tool auf einer Laufzeitumgebung; er liest und schreibt Dateien und führt Befehle und Tests im Projektverzeichnis aus.',
     goodAtHint:
       'Beschreiben Sie, wofür sich dieser Agent eignet und wofür nicht: Das wird bei der Auswahl eines Agents gelesen.',
     source: {
