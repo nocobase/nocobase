@@ -48,7 +48,7 @@ test('internal hard links survive the actual release inspector and safe host ext
     const result = await deduplicateStaging(root);
     assert.equal(result.links, 1);
     const archive = path.join(root, 'probe.tgz');
-    tar.c({ cwd: root, file: archive, gzip: true, sync: true }, ['dist']);
+    await tar.c({ cwd: root, file: archive, gzip: true }, ['dist']);
     assert.equal((await inspectArtifact(archive)).version, '1.0.0');
     const catalog = new DeploymentCatalog({
       deploymentsDir: path.join(root, 'revisions'),
