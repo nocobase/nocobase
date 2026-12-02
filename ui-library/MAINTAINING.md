@@ -28,7 +28,6 @@ ui-library/
 │   ├── authorization/          the permission-editor component
 │   ├── file/                   file-component-ui: uploads and multi-format previews over File Repository services
 │   ├── notification/           notification-logs-ui: delivery and provider-attempt logs
-│   ├── projects/               projects and issues: the project-detail and issue-detail blocks, issue-table
 │   └── components/             the group of components: registry.json, a README, and every
 │                               component's files side by side, as they land in client/components/
 ├── tests/<group>/              each item's tests, rendering its sources the way the preview does
