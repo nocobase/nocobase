@@ -509,11 +509,19 @@ export const MessageListQuerySchema: z.ZodType<
   ),
 });
 
-export const ModelCatalogQuery: z.ZodType<{ kind: ModelKind }> = z.object({
+export const ModelCatalogQuery: z.ZodType<{
+  kind: ModelKind;
+  chatAgents?: boolean | undefined;
+}> = z.object({
   kind: z
     .enum(MODEL_KINDS)
     .default('chat')
     .describe('The model capability: chat, embedding, or rerank.'),
+  chatAgents: queryBoolean
+    .optional()
+    .describe(
+      'Only the chat models that are enabled Chat Agents the caller may chat with, each named as its agent.',
+    ),
 });
 
 export const ClaimQuery: z.ZodType<{ wait?: boolean | undefined }> = z.object({
@@ -687,8 +695,25 @@ const agentObject = z.object({
     .meta({ description: 'An image URL; null shows the bot icon.' }),
   source: z.enum(AGENT_SOURCES).meta({
     description:
-      '`runner`: one of the coding tools and models runners report; `system`: kept by the application.',
+      '`runner`: one of the coding tools and models runners report (a Coding Agent); `system`: kept by the application; `service`: a model service’s chat model (a Chat Agent).',
   }),
+  chat: z
+    .object({
+      modelService: z.string().meta({ description: 'Its model service.' }),
+      model: z.string().meta({ description: 'The service’s chat model.' }),
+      effort: z.string().nullable().meta({
+        description:
+          "Its default thinking level; null for the provider's default.",
+      }),
+      webSearch: z
+        .boolean()
+        .meta({ description: 'Whether it may search the web.' }),
+    })
+    .nullable()
+    .meta({
+      description:
+        'A Chat Agent: the model it answers with, fixed when it was added; null for any other agent.',
+    }),
   status: z.enum(AGENT_STATUSES).meta({
     description: 'Enabled or disabled; only `enabled` agents are offered work.',
   }),
@@ -775,6 +800,10 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
+    canDelete: z.boolean().optional().meta({
+      description:
+        'Whether the caller may remove it: a Chat Agent only; a Coding Agent is disabled instead.',
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
 
@@ -1576,6 +1605,18 @@ const modelKind = z.enum(MODEL_KINDS as [ModelKind, ...ModelKind[]]);
 const modelOption = z.object({
   value: z.string(),
   label: z.string(),
+  agent: z
+    .object({
+      id: z.string(),
+      description: z.string().nullable(),
+      effort: z.string().nullable(),
+      webSearch: z.boolean(),
+    })
+    .optional()
+    .meta({
+      description:
+        'With `chatAgents`, the Chat Agent the model stands for; `label` is then its name.',
+    }),
   kind: modelKind,
   dimensions: z.number().int().nullable(),
   capabilities: z.object({
