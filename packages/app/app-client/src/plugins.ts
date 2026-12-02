@@ -26,7 +26,12 @@ const RESERVED_APPLICATION_ROUTE_PATHS = new Set([
 ]);
 
 export type AppClientRouteAuth = 'required' | 'guest' | 'optional';
-export type AppClientRouteLayout = 'none';
+/**
+ * How the signed-in application shell lays out a route: `none` omits the shell, `fullWidth` keeps it and lets the page
+ * span the whole content column instead of the theme's maximum content width. Omitted, the page renders in the shell
+ * within that width.
+ */
+export type AppClientRouteLayout = 'none' | 'fullWidth';
 
 /**
  * Authorization checked before this page loads. `skip` opts out and does not
@@ -245,7 +250,10 @@ export interface AppClientRoutePageDefinition {
   readonly name: string;
   readonly path: string;
   readonly auth?: AppClientRouteAuth;
-  /** Omit the application shell on a signed-in App Route. Children share a page's layout. */
+  /**
+   * On a signed-in App Route, `none` omits the application shell and `fullWidth` spans the shell's whole content column
+   * (`AppClientRouteLayout`). Children share a page's layout.
+   */
   readonly layout?: AppClientRouteLayout;
   /** Omitted: inherited from the nearest ancestor page, else an auth-based default. Declare it on the first page. */
   readonly authz?: AppClientRouteAuthz;
@@ -262,7 +270,7 @@ export interface AppClientRouteGroupDefinition {
   readonly name: string;
   readonly path?: string;
   readonly auth?: AppClientRouteAuth;
-  /** Omit the application shell on this signed-in App Route group's descendants. */
+  /** The layout of this signed-in App Route group's descendants (`AppClientRouteLayout`). */
   readonly layout?: AppClientRouteLayout;
   readonly breadcrumb?: AppClientRouteBreadcrumb;
   readonly navigation: AppClientRouteNavigation;
@@ -1698,8 +1706,10 @@ function normalizeRouteLayout(
   if (layout === undefined) return undefined;
   if (surface !== 'app')
     throw new Error(`${label} can only declare layout in defineAppRoutes().`);
-  if (layout !== 'none')
-    throw new Error(`${label} must use layout "none" or leave it out.`);
+  if (layout !== 'none' && layout !== 'fullWidth')
+    throw new Error(
+      `${label} must use layout "none" or "fullWidth", or leave it out.`,
+    );
   return layout;
 }
 

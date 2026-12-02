@@ -176,7 +176,11 @@ function RouteChildPageLayer({
           {/* A create or edit page asks before discarding its form's input, as a route dialog does (mobile.md M7.4):
               leaving by the back button, a breadcrumb, a link or browser back asks "Discard changes?", and a reload
               gets the browser's warning. */}
-          <DiscardScope containerRef={layerRef}>{children}</DiscardScope>
+          {/* The layer covers the whole content area while its page keeps the layout's content width, centered;
+              unpositioned, so a layer inside it still anchors to this one. */}
+          <div className='mx-auto h-full w-full max-w-(--app-content-max-width)'>
+            <DiscardScope containerRef={layerRef}>{children}</DiscardScope>
+          </div>
         </EnclosingLayerContext.Provider>
       </div>
     </div>
