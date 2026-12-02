@@ -9,10 +9,7 @@ import type {
 
 export type ListCollectionsOptions = ListPhysicalCollectionsOptions;
 
-export interface ScanCollectionsOptions extends ScanPhysicalCollectionsOptions {
-  /** Scan only tables with all of these physical-backed logical Fields. */
-  readonly requiredFields?: readonly string[];
-}
+export type ScanCollectionsOptions = ScanPhysicalCollectionsOptions;
 
 export interface CollectionSummary {
   readonly name: string;

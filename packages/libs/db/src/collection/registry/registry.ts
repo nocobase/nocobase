@@ -207,52 +207,15 @@ export class CollectionRegistry
   async *scan(
     options: ScanCollectionsOptions = {},
   ): AsyncIterable<CollectionDefinition> {
-    const { requiredFields, ...physicalOptions } = options;
-    const { inspector, metadataStore } = this.options;
-    const batch =
-      !options.kinds &&
-      !options.pageSize &&
-      typeof inspector.inspectTablesWithColumns === 'function';
-    const scanGeneration = this.generation;
-    const scanCollectionGenerations =
-      batch && requiredFields?.length
-        ? new Map(this.collectionGenerations)
-        : undefined;
     await this.initialize();
     const index = await this.namingIndex();
     const tableNamePrefixes = index.physicalTableNamePrefixes(
       options.tableNamePrefixes,
     );
-    const candidates =
-      batch && requiredFields?.length
-        ? await inspector.inspectTablesWithColumns?.(
-            [true, false].map((underscored) => {
-              const naming = new DefaultNamingStrategy({ underscored });
-              return requiredFields.map((field) =>
-                naming.fieldToColumnName(field),
-              );
-            }),
-            tableNamePrefixes,
-            options.schemas,
-          )
-        : undefined;
-    const names = candidates?.flatMap((physical) => {
-      if (this.options.isInternalPhysicalCollection?.(physical)) return [];
-      const identity = index.resolvePhysicalCollection(physical);
-      if (!identity) throw physicalNameError(physical);
-      return [identity.name];
-    });
-    const metadata = names?.length
-      ? await metadataStore.getMany?.(names)
-      : undefined;
     const seen = new Map<string, PhysicalCollectionSchema>();
-    const physicalCollections =
-      candidates ??
-      inspector.scanPhysicalCollections({
-        ...physicalOptions,
-        tableNamePrefixes,
-      });
-    for await (const physical of physicalCollections) {
+    for await (const physical of this.options.inspector.scanPhysicalCollections(
+      { ...options, tableNamePrefixes },
+    )) {
       if (this.options.isInternalPhysicalCollection?.(physical)) continue;
       const identity = index.resolvePhysicalCollection(physical);
       if (!identity) throw physicalNameError(physical);
@@ -265,29 +228,8 @@ export class CollectionRegistry
         throw logicalNameConflict(identity.name, duplicate, physical);
       }
       seen.set(identity.name, physical);
-      if (requiredFields?.length) {
-        if (physical.kind === 'view' || physical.kind === 'materializedView')
-          continue;
-        const naming = new DefaultNamingStrategy(identity.naming);
-        const columns = new Set(
-          physical.columns.map(({ columnName }) => columnName),
-        );
-        if (
-          !requiredFields.every((field) =>
-            columns.has(naming.fieldToColumnName(field)),
-          )
-        )
-          continue;
-      }
-      const stored = metadata
-        ? metadata.get(identity.name)
-        : await metadataStore.get(identity.name);
-      const token = scanCollectionGenerations
-        ? ([
-            scanGeneration,
-            scanCollectionGenerations.get(identity.name) ?? 0,
-          ] as const)
-        : this.generationToken(identity.name);
+      const stored = await this.options.metadataStore.get(identity.name);
+      const token = this.generationToken(identity.name);
       const result = this.resolver.resolve({
         physical,
         metadata: stored?.document,

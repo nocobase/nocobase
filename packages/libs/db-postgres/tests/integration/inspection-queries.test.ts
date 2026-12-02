@@ -56,37 +56,6 @@ describeIntegrationDatabases('PostgreSQL inspection query cost', (context) => {
     }
   });
 
-  it('inspects only tables with the requested columns in a single catalog read', async () => {
-    await context.builder.createCollection('files', (collection) => {
-      collection.increments('id');
-      collection.string('disk');
-      collection.text('filename');
-    });
-    await context.builder.createCollection('notes', (collection) => {
-      collection.increments('id');
-      collection.string('disk');
-    });
-    const statements: string[] = [];
-    const record = ({ sql }: { sql: string }): void => {
-      statements.push(sql);
-    };
-    context.db.on('query', record);
-    try {
-      const matches = [];
-      for await (const collection of context.database
-        .connection()
-        .collections.scan({ requiredFields: ['id', 'disk', 'filename'] })) {
-        matches.push(collection.name);
-      }
-      expect(matches).toEqual(['files']);
-      expect(
-        statements.filter((sql) => sql.includes('pg_catalog.pg_attribute')),
-      ).toHaveLength(1);
-    } finally {
-      context.db.off('query', record);
-    }
-  });
-
   it('inspects raw DDL through the transaction and discards rolled-back schema', async () => {
     await context.builder.createCollection('inspection', (collection) => {
       collection.increments('id');

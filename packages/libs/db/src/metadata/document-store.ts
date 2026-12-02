@@ -41,9 +41,6 @@ export interface CollectionMetadataStore {
 
   initialize(): Promise<void>;
   get(name: string): Promise<StoredCollectionMetadata | undefined>;
-  getMany?(
-    names: readonly string[],
-  ): Promise<ReadonlyMap<string, StoredCollectionMetadata>>;
   list(
     options?: ListCollectionMetadataOptions,
   ): Promise<CollectionMetadataPage>;

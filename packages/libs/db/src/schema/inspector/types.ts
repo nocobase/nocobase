@@ -231,12 +231,6 @@ export interface SchemaInspector {
   scanPhysicalCollections(
     options?: ScanPhysicalCollectionsOptions,
   ): AsyncIterable<PhysicalCollectionSchema>;
-  /** Inspect only tables containing every column in at least one of the supplied sets. */
-  inspectTablesWithColumns?(
-    columnSets: readonly (readonly string[])[],
-    tableNamePrefixes: readonly string[],
-    schemas?: readonly string[],
-  ): Promise<readonly PhysicalCollectionSchema[]>;
 }
 
 export interface SchemaInspectorFactoryContext<

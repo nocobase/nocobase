@@ -132,7 +132,7 @@ it('finds existing local files in an unregistered Collection with an S3 default'
   });
 });
 
-it('checks file Collections after Collection metadata is invalidated', async () => {
+it('uses one metadata query plus one existence query per file Collection', async () => {
   const { manager, db } = await fixture('s3');
   for (let index = 0; index < 20; index += 1) {
     await db.builder().createCollection(`extra${index}`, (collection) => {
@@ -141,7 +141,7 @@ it('checks file Collections after Collection metadata is invalidated', async () 
     });
   }
   const connection = db.connection();
-  connection.collections.invalidate();
+  await manager.localDiskUsage();
   const client = await connection.client<{
     on(event: 'query', listener: () => void): void;
     off(event: 'query', listener: () => void): void;
@@ -152,13 +152,28 @@ it('checks file Collections after Collection metadata is invalidated', async () 
     expect((await manager.localDiskUsage()).collections).toEqual([
       { connection: 'main', collection: 'taskFiles' },
     ]);
-    if (
-      typeof connection.schemaInspector.inspectTablesWithColumns === 'function'
-    )
-      expect(count.mock.calls.length).toBeLessThanOrEqual(12);
+    expect(count.mock.calls.length).toBe(4);
   } finally {
     client.off('query', count);
   }
+});
+
+it('continues checking the connection when a file table is dropped outside the Collection builder', async () => {
+  const { manager, db } = await fixture('s3');
+  const connection = db.connection();
+  const removed = await connection.collections.get('emptyFiles');
+  await connection.schema.execute([
+    { type: 'dropTable', tableName: 'empty_files', db: removed?.db },
+  ]);
+  expect(await connection.collectionMetadata.get('emptyFiles')).toBeDefined();
+  const expected = {
+    defaultDiskIsLocal: false,
+    collections: [{ connection: 'main', collection: 'taskFiles' }],
+    uncheckedConnections: [],
+  };
+  expect(await manager.localDiskUsage()).toEqual(expected);
+  connection.collections.invalidate();
+  expect(await manager.localDiskUsage()).toEqual(expected);
 });
 
 it('finds local files on a connection other than the default', async () => {

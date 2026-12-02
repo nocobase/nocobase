@@ -164,54 +164,14 @@ export class PostgresSchemaInspector extends BaseSchemaInspector {
     identifier: PhysicalCollectionIdentifier,
   ): Promise<PhysicalCollectionSchema | undefined> {
     const knex = await this.options.resolveClient();
-    const query = this.collectionQuery(knex).where(
-      'c.relname',
-      identifier.tableName,
-    );
     if (identifier.schema) {
       await this.assertSchema(knex, identifier.schema);
-      query.where('n.nspname', identifier.schema);
-    } else {
-      query.whereRaw('pg_catalog.pg_table_is_visible(c.oid)');
     }
-    const [collection] = await this.readCollections(knex, query.limit(1));
-    return collection;
-  }
+    const collection = await this.findCollection(knex, identifier);
+    if (!collection) {
+      return undefined;
+    }
 
-  async inspectTablesWithColumns(
-    columnSets: readonly (readonly string[])[],
-    tableNamePrefixes: readonly string[],
-    requestedSchemas?: readonly string[],
-  ): Promise<readonly PhysicalCollectionSchema[]> {
-    if (columnSets.length === 0 || tableNamePrefixes.length === 0) return [];
-    const knex = await this.options.resolveClient();
-    const schemas = requestedSchemas ?? (await this.defaultSchemas(knex));
-    for (const schema of schemas) await this.assertSchema(knex, schema);
-    const query = this.collectionQuery(knex)
-      .whereIn('n.nspname', schemas)
-      .whereIn('c.relkind', ['r', 'p', 'f'])
-      .where((matches) => {
-        for (const columnSet of columnSets) {
-          const columns = [...new Set(columnSet)];
-          matches.orWhereExists(
-            knex('pg_catalog.pg_attribute as a')
-              .select(knex.raw('1'))
-              .whereRaw('a.attrelid = c.oid')
-              .where('a.attnum', '>', 0)
-              .where('a.attisdropped', false)
-              .whereIn('a.attname', columns)
-              .havingRaw('count(*) = ?', [columns.length]),
-          );
-        }
-      })
-      .orderBy(['n.nspname', 'c.relname']);
-    applyPostgresPrefixes(query, tableNamePrefixes);
-    return this.readCollections(knex, query);
-  }
-
-  private resolveCollection(
-    collection: PostgresCollectionRow,
-  ): PhysicalCollectionSchema {
     const rawColumns = collection.columns;
     const constraints = collection.constraints;
     const indexes = this.resolveIndexes(collection.indexes, rawColumns);
@@ -396,53 +356,61 @@ export class PostgresSchemaInspector extends BaseSchemaInspector {
     }
   }
 
-  private collectionQuery(knex: Knex): Knex.QueryBuilder {
-    return knex('pg_catalog.pg_class as c')
-      .join('pg_catalog.pg_namespace as n', 'n.oid', 'c.relnamespace')
-      .select(
-        'c.oid',
-        'n.nspname as schema',
-        'c.relname as table_name',
-        'c.relkind',
-      )
-      .select(
-        knex.raw(`
-        exists (
-          select 1
-          from pg_catalog.pg_inherits i
-          join pg_catalog.pg_class child on child.oid = i.inhrelid
-          where i.inhparent = c.oid and not child.relispartition
-        ) as has_inherited_children,
-        pg_catalog.obj_description(c.oid, 'pg_class') as comment,
-        case when c.relkind in ('v', 'm')
-          then pg_catalog.pg_get_viewdef(c.oid, true)
-        end as view_definition
-      `),
-      )
-      .whereIn('c.relkind', ['r', 'p', 'f', 'v', 'm'])
-      .whereRaw("n.nspname !~ '^pg_'")
-      .whereNot('n.nspname', 'information_schema')
-      .whereRaw("has_schema_privilege(n.oid, 'USAGE')");
-  }
-
-  private async readCollections(
+  private async findCollection(
     knex: Knex,
-    source: Knex.QueryBuilder,
-  ): Promise<PhysicalCollectionSchema[]> {
+    identifier: PhysicalCollectionIdentifier,
+  ): Promise<PostgresCollectionRow | undefined> {
+    const bindings: string[] = [identifier.tableName];
+    let schemaPredicate = 'pg_catalog.pg_table_is_visible(c.oid)';
+    if (identifier.schema) {
+      schemaPredicate = 'n.nspname = ?';
+      bindings.push(identifier.schema);
+    }
     // Inspect every aspect in one statement on the caller's connection. This
     // retains transaction snapshots and raw DDL detection without per-aspect
     // round trips (or per-expression index queries).
     const oid = knex.ref('collection.oid');
     const rows = await knex
-      .from(source.as('collection'))
+      .from(
+        knex
+          .raw(
+            `
+          select
+            c.oid,
+            n.nspname as schema,
+            c.relname as table_name,
+            c.relkind,
+            exists (
+              select 1
+              from pg_catalog.pg_inherits i
+              join pg_catalog.pg_class child on child.oid = i.inhrelid
+              where i.inhparent = c.oid and not child.relispartition
+            ) as has_inherited_children,
+            pg_catalog.obj_description(c.oid, 'pg_class') as comment,
+            case when c.relkind in ('v', 'm')
+              then pg_catalog.pg_get_viewdef(c.oid, true)
+              else null
+            end as view_definition
+          from pg_catalog.pg_class c
+          join pg_catalog.pg_namespace n on n.oid = c.relnamespace
+          where c.relname = ?
+            and ${schemaPredicate}
+            and c.relkind in ('r', 'p', 'f', 'v', 'm')
+            and n.nspname !~ '^pg_'
+            and n.nspname <> 'information_schema'
+            and has_schema_privilege(n.oid, 'USAGE')
+          limit 1
+        `,
+            bindings,
+          )
+          .wrap('(', ') as collection'),
+      )
       .select('collection.*', {
         columns: catalogRows(knex, this.columnsQuery(knex, oid)),
         constraints: catalogRows(knex, this.constraintsQuery(knex, oid)),
         indexes: catalogRows(knex, this.indexesQuery(knex, oid)),
       });
-    return (rows as PostgresCollectionRow[]).map((row) =>
-      this.resolveCollection(row),
-    );
+    return (rows as PostgresCollectionRow[])[0];
   }
 
   private columnsQuery(knex: Knex, collectionOid: Knex.Raw): Knex.Raw {
