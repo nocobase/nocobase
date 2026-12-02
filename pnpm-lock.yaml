@@ -319,8 +319,8 @@ catalogs:
       specifier: ^4.1.4
       version: 4.3.3
     tar:
-      specifier: 8.0.0
-      version: 8.0.0
+      specifier: 8.0.2
+      version: 8.0.2
     tedious:
       specifier: ^20.4.1
       version: 20.4.3
@@ -724,7 +724,7 @@ importers:
         version: 0.3.24
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -760,7 +760,7 @@ importers:
         version: 4.14.0
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -919,7 +919,7 @@ importers:
         version: link:../../libs/logging
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
     devDependencies:
       '@nocobase/dev-config':
         specifier: workspace:*
@@ -987,7 +987,7 @@ importers:
         version: 3.9.6
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       tsx:
         specifier: 'catalog:'
         version: 4.23.12
@@ -2731,7 +2731,7 @@ importers:
         version: 8.23.0
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -6100,7 +6100,7 @@ importers:
         version: 7.18.7(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       yaml:
         specifier: ^2.8.1
         version: 2.9.1
@@ -6819,7 +6819,7 @@ importers:
         version: 4.3.3
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       tsc-alias:
         specifier: ^1.9.2
         version: 1.9.2
@@ -7231,7 +7231,7 @@ importers:
         version: 4.3.3
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       tsc-alias:
         specifier: ^1.9.2
         version: 1.9.2
@@ -7261,7 +7261,7 @@ importers:
         version: 4.14.0
       tar:
         specifier: 'catalog:'
-        version: 8.0.0
+        version: 8.0.2
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -16643,8 +16643,8 @@ packages:
     resolution: {integrity: sha512-ujeqbceABgwMZxEJnk2HDY2DlnUZ+9oEcb1KzTVfYHio0UE6dG71n60d8D2I4qNvleWrrXpmjpt7vZeF1LnMZQ==}
     engines: {node: '>=6'}
 
-  tar@8.0.0:
-    resolution: {integrity: sha512-tpXKQS/jFJRDHsrSWBJf4SFCS7R2L/l7yDlujqDVMtb/Vafxcix6pbpHRjAsWUC0MwUfgjo+LYcYwQEpxbGV5Q==}
+  tar@8.0.2:
+    resolution: {integrity: sha512-1keL/dBVXwzliTinVjILeV/qZ2K3NNVFpg4JM1h3REOUJFamSLZmzVbCJXS6mF91//NwSaCbQ0gqmNwzE+ExCA==}
     engines: {node: '>=22'}
 
   tarn@3.1.2:
@@ -27111,7 +27111,7 @@ snapshots:
       inherits: 2.0.4
       readable-stream: 3.6.2
 
-  tar@8.0.0: {}
+  tar@8.0.2: {}
 
   tarn@3.1.2: {}
 
