@@ -714,7 +714,7 @@ export class FlowModelRepository extends Repository {
       }
 
       // Keep model creation hooks, including template usage tracking. All path endpoints belong to this new tree.
-      await this.insertSchemaRecord(newUid, newUid, optionsObj, transaction);
+      await this.insertSchemaRecord(newUid, newUid, optionsObj, transaction, n.uid);
       paths.push({
         ancestor: newUid,
         descendant: newUid,
@@ -1624,7 +1624,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
     });
   }
 
-  private async insertSchemaRecord(name, uid, schema, transaction) {
+  private async insertSchemaRecord(name, uid, schema, transaction, duplicatedFrom?: string) {
     const node = await this.create({
       values: {
         name,
@@ -1634,6 +1634,7 @@ WHERE TreeTable.depth = 1 AND  TreeTable.ancestor = :ancestor and TreeTable.sort
       transaction,
       context: {
         disableInsertHook: true,
+        duplicatedFrom,
       },
     });
 
