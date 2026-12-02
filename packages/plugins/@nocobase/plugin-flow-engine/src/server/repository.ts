@@ -49,6 +49,16 @@ interface FlowModelMoveOptions {
   position?: FlowModelMovePosition;
 }
 
+interface DuplicateModelNode {
+  uid: string;
+  parent: string | null;
+  type: string | null;
+  depth: number;
+  sort: number | null;
+  async: boolean;
+  options: Record<string, unknown> | string;
+}
+
 interface SiblingInfo {
   parentUid: string;
   type: string;
@@ -71,6 +81,8 @@ export interface removeParentOptions extends Transactionable {
 interface InsertAdjacentOptions extends removeParentOptions {
   wrap?: any;
 }
+
+const duplicatePathBatchSize = 500;
 
 const nodeKeys = ['properties', 'definitions', 'patternProperties', 'additionalProperties', 'items'];
 
@@ -626,20 +638,20 @@ export class FlowModelRepository extends Repository {
 
   @transaction()
   async duplicate(modelUid: string, options?: Transactionable) {
-    let nodes = await this.findNodesById(modelUid, { ...options, includeAsyncNode: true });
+    const nodes = (await this.findNodesById(modelUid, { ...options, includeAsyncNode: true })) as DuplicateModelNode[];
     if (!nodes?.length) {
       return null;
     }
 
-    nodes = this.dedupeNodesForDuplicate(nodes, modelUid);
+    const uniqueNodes = this.dedupeNodesForDuplicate(nodes, modelUid);
 
     // 1) 生成 old -> new uid 映射
-    const uidMap: Record<string, string> = {};
-    for (const n of nodes) {
-      uidMap[n['uid']] = uid();
+    const uidMap: Record<string, string> = Object.create(null);
+    for (const n of uniqueNodes) {
+      uidMap[n.uid] = uid();
     }
     // 2) 父先于子，同时在同一父/同一分组内按原 sort 顺序插入
-    const sorted: any[] = [...nodes].sort((a: any, b: any) => {
+    const sorted = uniqueNodes.sort((a, b) => {
       if (a.depth !== b.depth) return a.depth - b.depth;
       const ap = a.parent || '';
       const bp = b.parent || '';
@@ -652,11 +664,22 @@ export class FlowModelRepository extends Repository {
       return as - bs;
     });
 
+    const treePath = this.database.getModel('flowModelTreePath');
+    const transaction = options?.transaction;
+    const parents = new Map<string, string | null>();
+    const siblingCounts = new Map<string, Map<string | null, number>>();
+    const paths: Array<{
+      ancestor: string;
+      descendant: string;
+      depth: number;
+      type?: string | null;
+      async?: boolean;
+      sort?: number | null;
+    }> = [];
+
     for (const n of sorted) {
-      const oldUid = n['uid'];
-      const newUid = uidMap[oldUid];
-      const oldParentUid = n['parent'];
-      const newParentUid = uidMap[oldParentUid] ?? null;
+      const newUid = uidMap[n.uid];
+      const newParentUid = n.uid !== modelUid && n.parent ? uidMap[n.parent] ?? null : null;
 
       const optionsObj = this.replaceStepParamsModelUids(
         lodash.cloneDeep(FlowModelRepository.optionsToJson(n.options)),
@@ -674,29 +697,47 @@ export class FlowModelRepository extends Repository {
         delete optionsObj.parentId;
       }
 
-      const schemaNode: SchemaNode = {
-        ...optionsObj,
-        uid: newUid,
-        name: newUid,
-        ['x-async']: !!n.async,
-      };
-
-      if (newParentUid) {
-        schemaNode.childOptions = {
-          parentUid: newParentUid,
-          type: n.type,
-          position: 'last',
-        };
+      // Keep model creation hooks, including template usage tracking. All path endpoints belong to this new tree.
+      await this.insertSchemaRecord(newUid, newUid, optionsObj, transaction);
+      paths.push({
+        ancestor: newUid,
+        descendant: newUid,
+        depth: 0,
+        type: newParentUid ? n.type : null,
+        async: !!n.async,
+      });
+      const pathParent = parents.has(newParentUid) ? newParentUid : null;
+      if (pathParent) {
+        const counts = siblingCounts.get(pathParent) ?? new Map<string | null, number>();
+        const sort = (counts.get(n.type) ?? 0) + 1;
+        counts.set(n.type, sort);
+        siblingCounts.set(pathParent, counts);
+        let ancestor: string | null = pathParent;
+        let depth = 1;
+        while (ancestor) {
+          paths.push({ ancestor, descendant: newUid, depth, sort: depth === 1 ? sort : null });
+          ancestor = parents.get(ancestor) ?? null;
+          depth++;
+        }
       }
-
-      await this.insertSingleNode(schemaNode, { transaction: (options as any)?.transaction });
+      parents.set(newUid, pathParent);
+      while (paths.length >= duplicatePathBatchSize) {
+        await treePath.bulkCreate(paths.splice(0, duplicatePathBatchSize), {
+          transaction,
+          hooks: false,
+          returning: false,
+        });
+      }
+    }
+    if (paths.length) {
+      await treePath.bulkCreate(paths, { transaction, hooks: false, returning: false });
     }
 
     // 3) 返回新根节点的完整模型
     return this.findModelById(uidMap[modelUid], { ...options });
   }
 
-  private dedupeNodesForDuplicate(nodes: any[], rootUid: string) {
+  private dedupeNodesForDuplicate(nodes: DuplicateModelNode[], rootUid: string) {
     if (!Array.isArray(nodes) || nodes.length <= 1) {
       return nodes;
     }
@@ -715,7 +756,7 @@ export class FlowModelRepository extends Repository {
       rootDepthByUid.set(uid, depths.length ? Math.min(...depths) : 0);
     }
 
-    const pickRowForUid = (uid: string, rows: any[]) => {
+    const pickRowForUid = (uid: string, rows: DuplicateModelNode[]) => {
       if (!rows?.length) return null;
       if (rows.length === 1) return rows[0];
       if (uid === rootUid) return rows[0];

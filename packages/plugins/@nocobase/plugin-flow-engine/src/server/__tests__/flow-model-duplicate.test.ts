@@ -8,6 +8,7 @@
  */
 
 import { MockServer } from '@nocobase/test';
+import { vi } from 'vitest';
 import FlowModelRepository from '../repository';
 import { createFlowEngineMockServer } from './test-utils';
 
@@ -72,6 +73,57 @@ describe('flow-model duplicate', () => {
 
     // stepParams deep replacement: refRoot should point to new root uid
     expect(newAction.stepParams?.refRoot).toBe(newRootUid);
+  });
+
+  it('batches closure paths for a large copy and preserves group order, async descendants and creation hooks', async () => {
+    const items = Array.from({ length: 100 }, (_, index) => ({
+      uid: `item-${index}`,
+      use: 'Item',
+      stepParams: { index },
+      subModels: { detail: { uid: `detail-${index}`, use: 'Detail', async: true } },
+    }));
+    await repository.insertModel({
+      uid: 'source',
+      use: 'Root',
+      subModels: { items, toolbar: [{ uid: 'tool', use: 'Tool' }] },
+    });
+
+    const created = vi.fn();
+    app.db.on('flowModels.afterSaveWithAssociations', created);
+    const query = vi.spyOn(app.db.sequelize, 'query');
+    const pathTable = app.db.getModel('flowModelTreePath').tableName.toLowerCase();
+    const copy = await repository.duplicate('source');
+    const pathSql = query.mock.calls
+      .map(([sql]) => (typeof sql === 'string' ? sql : sql.query).toLowerCase())
+      .filter((sql) => sql.includes(pathTable));
+    query.mockRestore();
+    expect(created).toHaveBeenCalledTimes(202);
+    // 503 closure rows: two tree reads and two path inserts, with no per-model path queries.
+    expect(pathSql.map((sql) => sql.trimStart().split(/\s+/)[0])).toEqual(['select', 'insert', 'insert', 'select']);
+    expect(copy.subModels.items.map((item: { stepParams: { index: number } }) => item.stepParams.index)).toEqual(
+      items.map((item) => item.stepParams.index),
+    );
+    expect(copy.subModels.items[0].subModels?.detail).toBeUndefined();
+    const full = await repository.findModelById(copy.uid, { includeAsyncNode: true });
+    const last = full.subModels.items[99];
+    const detail = last.subModels.detail;
+    expect(detail.parentId).toBe(last.uid);
+    const paths = app.db.getModel('flowModelTreePath');
+    expect(await paths.count({ where: { ancestor: copy.uid } })).toBe(202);
+    expect(await paths.findOne({ where: { ancestor: copy.uid, descendant: detail.uid }, raw: true })).toMatchObject({
+      depth: 2,
+      sort: null,
+    });
+    expect(await paths.findOne({ where: { ancestor: copy.uid, descendant: last.uid }, raw: true })).toMatchObject({
+      depth: 1,
+      sort: 100,
+    });
+    expect(
+      await paths.findOne({ where: { ancestor: copy.uid, descendant: copy.subModels.toolbar[0].uid }, raw: true }),
+    ).toMatchObject({
+      depth: 1,
+      sort: 1,
+    });
   });
 
   it('should duplicate when a node has multiple parents in tree path', async () => {

@@ -99,6 +99,33 @@ describe('ui templates and usages', () => {
     expect(await countUsage({ templateUid: 'tpl-2', modelUid: 'ref-1' })).toBe(1);
   });
 
+  it('duplicates nested template usages and rolls them back with the copied model tree', async () => {
+    await flowRepo.insertModel({
+      uid: 'source-root',
+      use: 'RootModel',
+      subModels: { block: { uid: 'source-block', ...buildOptions('copy-template') } },
+    });
+    const paths = app.db.getModel('flowModelTreePath');
+    let rootUid: string;
+    let blockUid: string;
+    await expect(
+      app.db.sequelize.transaction(async (transaction) => {
+        const copy = await flowRepo.duplicate('source-root', { transaction });
+        rootUid = copy.uid;
+        blockUid = copy.subModels.block.uid;
+        expect(
+          await usageRepo.count({ filter: { modelUid: blockUid, templateUid: 'copy-template' }, transaction }),
+        ).toBe(1);
+        expect(await paths.count({ where: { ancestor: rootUid }, transaction })).toBe(2);
+        throw new Error('roll back copy');
+      }),
+    ).rejects.toThrow('roll back copy');
+    expect(await flowRepo.model.findByPk(rootUid)).toBeNull();
+    expect(await paths.count({ where: { ancestor: rootUid } })).toBe(0);
+    expect(await countUsage({ modelUid: blockUid })).toBe(0);
+    expect(await countUsage({ modelUid: 'source-block', templateUid: 'copy-template' })).toBe(1);
+  });
+
   it('should remove usages when reference block is destroyed', async () => {
     const block = await createReferenceBlock('ref-3', 'tpl-destroy');
     expect(await countUsage({ modelUid: 'ref-3' })).toBe(1);
