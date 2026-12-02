@@ -73,13 +73,16 @@ import { domainRouter } from '../../kernel/http.js';
 import { upgradeRequiredOf, type RunnerEnv } from '../../runners/index.js';
 import { ClaimQuery, JobParams } from '../schemas.js';
 import {
-  heldWorkErrors,
   jsonRequestBody,
   protocolHeader,
   runnerKeyErrors,
   runnerKeySecurity,
   tags,
 } from '../openapi.js';
+import {
+  decodeGzipReport,
+  describeRunnerReport as job,
+} from './report-body.js';
 import { mountRunnerRunRoutes } from './runs.js';
 
 export interface RunnerRoutesOptions {
@@ -237,7 +240,7 @@ export function createRunnerRoutes(
       // Runner protocol: only a runner calls it.
       ...cliRoute(false),
       description:
-        "Reports what the runner holds and its load, every `heartbeatIntervalMs`, and answers which runs and jobs to cancel or release, and whether an upgrade is available: a tarball in `upgrade`, or, only to a runner with the `npm` feature when the application has no tarball of its product, a package to install from npm in `npmUpgrade`. A runner of a protocol this application does not serve is answered with `compatibility` and told to release everything it holds. The body is validated in the handler, against what the runner's protocol allows.",
+        "Reports what the runner holds and its load, every `heartbeatIntervalMs`, and answers which runs and jobs to cancel or release, and whether an upgrade is available: a tarball in `upgrade`, or, only to a runner with the `npm` feature when the application has no tarball of its product, a package to install from npm in `npmUpgrade`. The `gzipRequests` capability announces support for compressed run and job reports. A runner of a protocol this application does not serve is answered with `compatibility` and told to release everything it holds. The body is validated in the handler, against what the runner's protocol allows.",
       security: runnerKeySecurity,
       parameters: [protocolHeader],
       requestBody: jsonRequestBody(HeartbeatRequestSchema),
@@ -295,6 +298,7 @@ export function createRunnerRoutes(
       const upgrade = await upgradeFor(services.dist, runner);
       const response: HeartbeatResponse = {
         ok: true,
+        gzipRequests: true,
         serverTime: services.clock.now().toISOString(),
         protocolVersion: PROTOCOL_VERSION,
         enabledTools: runner.enabledTools ?? [],
@@ -512,23 +516,6 @@ export function createRunnerRoutes(
 
   // Jobs (protocol 4): the same reports as a run's, on the job.
   router.use('/jobs/*', authenticated, served);
-  const job = (
-    operationId: string,
-    summary: string,
-    response: z.ZodType,
-    description?: string,
-  ) =>
-    describeRoute({
-      tags,
-      summary,
-      operationId,
-      // Runner protocol: only a runner calls it.
-      ...cliRoute(false),
-      ...(description ? { description } : {}),
-      security: runnerKeySecurity,
-      parameters: [protocolHeader],
-      responses: { 200: dataResponse(response), ...heldWorkErrors },
-    });
   router.post(
     '/jobs/:jobId/lease',
     job(
@@ -570,8 +557,10 @@ export function createRunnerRoutes(
       'agentsRunnerReportJobEvents',
       "Report a job's events",
       EventsResponseSchema,
+      { gzip: true },
     ),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobEventsRequestSchema),
     async (context) =>
       context.json({
@@ -588,7 +577,10 @@ export function createRunnerRoutes(
       'agentsRunnerGetJobStatus',
       "Get a job's status",
       JobStatusResponseSchema,
-      'Whether the job should go on or stop (a cancellation was asked for). Reading it does not count as the runner being seen.',
+      {
+        description:
+          'Whether the job should go on or stop (a cancellation was asked for). Reading it does not count as the runner being seen.',
+      },
     ),
     apiValidator('param', JobParams),
     async (context) =>
@@ -601,8 +593,11 @@ export function createRunnerRoutes(
   );
   router.post(
     '/jobs/:jobId/complete',
-    job('agentsRunnerCompleteJob', 'Complete a job', JobFinishResponseSchema),
+    job('agentsRunnerCompleteJob', 'Complete a job', JobFinishResponseSchema, {
+      gzip: true,
+    }),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobCompleteRequestSchema),
     async (context) =>
       context.json({
@@ -615,8 +610,11 @@ export function createRunnerRoutes(
   );
   router.post(
     '/jobs/:jobId/fail',
-    job('agentsRunnerFailJob', 'Fail a job', JobFinishResponseSchema),
+    job('agentsRunnerFailJob', 'Fail a job', JobFinishResponseSchema, {
+      gzip: true,
+    }),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobFailRequestSchema),
     async (context) =>
       context.json({

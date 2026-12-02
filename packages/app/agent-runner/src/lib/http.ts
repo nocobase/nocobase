@@ -1,6 +1,8 @@
 // A small JSON client for an application server. Answers are `{ data }`; `get` and `post` return `data`. Every
 // failure becomes an `ApiError` carrying the standard error body's `reason`, `NETWORK` when no response arrived, and
 // `HTTP_<status>` otherwise.
+import { promisify } from 'node:util';
+import { gzip } from 'node:zlib';
 import { sanitizeLog } from '@nocobase/logging';
 import type { z } from 'zod';
 
@@ -13,6 +15,10 @@ import {
   readErrorBody,
   type ExitCode,
 } from '../protocol/index.ts';
+
+const gzipAsync = promisify(gzip);
+const reportRoute =
+  /^\/api\/agents\/runners\/(?:runs|jobs)\/[^/]+\/(?:events|complete|fail)$/u;
 
 export class ApiError extends Error {
   /** The HTTP status; 0 when no response arrived. */
@@ -73,6 +79,7 @@ export function dataOf(body: unknown): unknown {
 export interface ApiClientOptions {
   server: string;
   headers: Record<string, string>;
+  gzipRequests?: boolean;
   /** Per-request timeout; long polls pass their own. */
   timeoutMs?: number;
   fetch?: typeof fetch;
@@ -125,9 +132,12 @@ function responseDiagnostic(
 
 export class ApiClient {
   private readonly options: ApiClientOptions;
+  /** The latest heartbeat capability for this application, inherited by workers at startup. */
+  gzipRequests: boolean;
 
   constructor(options: ApiClientOptions) {
     this.options = options;
+    this.gzipRequests = options.gzipRequests === true;
   }
 
   get server(): string {
@@ -269,18 +279,39 @@ export class ApiClient {
       options.signal === undefined
         ? timeout
         : AbortSignal.any([timeout, options.signal]);
-    let response: Response;
-    try {
-      response = await (this.options.fetch ?? fetch)(url, {
+    const send = (
+      payload: string | Uint8Array<ArrayBuffer> | undefined,
+      compressed = false,
+    ) =>
+      (this.options.fetch ?? fetch)(url, {
         method,
         headers: {
           accept: 'application/json',
           ...(body === undefined ? {} : { 'content-type': 'application/json' }),
           ...this.options.headers,
+          ...(compressed ? { 'content-type': 'application/gzip' } : {}),
         },
-        body: body === undefined ? undefined : JSON.stringify(body),
+        body: payload,
         signal,
       });
+    let response: Response;
+    try {
+      const json = body === undefined ? undefined : JSON.stringify(body);
+      if (
+        this.gzipRequests &&
+        method === 'POST' &&
+        json !== undefined &&
+        reportRoute.test(route)
+      ) {
+        const compressed = await gzipAsync(json);
+        response = await send(new Uint8Array(compressed), true);
+        if (response.status === 415) {
+          await response.body?.cancel().catch(() => undefined);
+          response = await send(json);
+        }
+      } else {
+        response = await send(json);
+      }
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
       throw new ApiError(

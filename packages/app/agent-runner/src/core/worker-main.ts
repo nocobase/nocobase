@@ -4,7 +4,7 @@
 // Signals: SIGUSR2 polls the run's status now (the daemon learned of a cancel); SIGTERM stops the run because the
 // runner is stopping.
 import { loadAdapters } from '../agent/adapters/registry.ts';
-import { readConnection, readSettings } from '../lib/config.ts';
+import { readConnection, readSettings, runnerClient } from '../lib/config.ts';
 import { runnerPaths, readJson } from '../lib/home.ts';
 import { JobPayloadSchema, RunPayloadSchema } from '../protocol/index.ts';
 import { JobWorker } from './job-worker.ts';
@@ -73,7 +73,12 @@ async function runJob(
   const worker = new JobWorker(
     payload,
     job.timings,
-    { paths, connection, log },
+    {
+      paths,
+      connection,
+      log,
+      client: runnerClient(connection, job.gzipRequests),
+    },
     record,
   );
   process.on('SIGUSR2', () => void worker.pollStatus());
@@ -125,6 +130,7 @@ async function main(): Promise<number> {
     {
       paths,
       connection,
+      client: runnerClient(connection, job.gzipRequests),
       settings,
       ...(job.toolVersion === undefined
         ? {}
