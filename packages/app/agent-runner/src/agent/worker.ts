@@ -647,9 +647,12 @@ export class RunWorker {
           Date.now() > deadline
         )
           throw error;
-        this.deps.log(
-          `run ${this.runId}: report failed (${error.reason}); retrying`,
-        );
+        const terminal = route.endsWith('/complete') || route.endsWith('/fail');
+        const detail =
+          terminal && error.apiStatus === undefined
+            ? error.message
+            : error.reason;
+        this.deps.log(`run ${this.runId}: report failed (${detail}); retrying`);
         await delay(backoff(attempt, 500, 10_000));
       }
     }

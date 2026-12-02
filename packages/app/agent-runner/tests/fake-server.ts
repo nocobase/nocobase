@@ -594,6 +594,7 @@ export class FakeServer {
   authFailure:
     | { route: string; reason: 'RUNNER_REVOKED' | 'RUNNER_KEY_INVALID' }
     | undefined;
+  gatewayErrorOnNextReport: string | undefined;
 
   private routes(): void {
     const { app } = this;
@@ -602,6 +603,15 @@ export class FakeServer {
       this.requests += 1;
       if (this.authFailure?.route === c.req.path)
         return error(c, 401, this.authFailure.reason);
+      if (
+        c.req.method === 'POST' &&
+        this.gatewayErrorOnNextReport === c.req.path
+      ) {
+        this.gatewayErrorOnNextReport = undefined;
+        return c.html('<html><title>502 Bad Gateway</title></html>', 502, {
+          server: 'nginx',
+        });
+      }
       return next();
     });
 
