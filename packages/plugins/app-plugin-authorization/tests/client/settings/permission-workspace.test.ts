@@ -449,6 +449,20 @@ describe('role permission workspace', () => {
         (action) => action.label,
       ),
     ).toEqual(['View flows']);
+    // An entry without an action it shows hides the business rather than listing all of it.
+    for (const actions of [[], ['unregistered']]) {
+      const { workspace: hidden } = await workspace(
+        {
+          ...selection,
+          business: [
+            ...selection.business,
+            { type: 'fixtureApprovals', id: 'fixtureApprovals.flows', actions },
+          ],
+        },
+        withPlugin,
+      );
+      expect(objectOf(hidden, 'Approval flows')).toBeUndefined();
+    }
   });
 
   it('lists every menu with the objects its page uses, for reference only', async () => {

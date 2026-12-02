@@ -51,6 +51,33 @@ describe('resource types', () => {
         actions: [{ name: 'void', humanOnly: 'No.', agentDefault: true }],
       }),
     ).toThrow(/both humanOnly and agentDefault/u);
+    // Half on the type and half on the item conflicts as well, whichever is registered first.
+    const invoices = new ResourceItems();
+    authz.resourceTypes.add({
+      type: 'billing',
+      actions: [{ name: 'void', humanOnly: 'Only a person voids.' }],
+      items: invoices,
+    });
+    expect(() =>
+      invoices.add({
+        id: 'billing.invoices',
+        title: 'Invoices',
+        actions: [{ name: 'void', agentDefault: true }],
+      }),
+    ).toThrow(/both humanOnly and agentDefault/u);
+    const refunds = new ResourceItems();
+    refunds.add({
+      id: 'payments.refunds',
+      title: 'Refunds',
+      actions: [{ name: 'issue', agentDefault: true }],
+    });
+    expect(() =>
+      authz.resourceTypes.add({
+        type: 'payments',
+        actions: [{ name: 'issue', humanOnly: 'Only a person issues.' }],
+        items: refunds,
+      }),
+    ).toThrow(/both humanOnly and agentDefault/u);
   });
 
   it('registers a type with its capabilities and no display data', () => {

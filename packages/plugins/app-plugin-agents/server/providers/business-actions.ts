@@ -28,12 +28,26 @@ function i18n(title: AuthorizationTitle | undefined): I18nText | undefined {
   return typeof title === 'string' ? { key: title, ns: '' } : title;
 }
 
-/** Whether a section is Business or one of its subsections. */
+/**
+ * The subsection an item is listed in, as the permission workspace lists it: its own placement, else its type's
+ * default section (`authz.ui.defaultSection`); undefined for an item the workspace does not show.
+ */
+function sectionOf(
+  authz: AppAuthorization,
+  resource: ResourceRef,
+  defaultSection: string | undefined,
+): string | undefined {
+  const placed = authz.ui.placementOf(resource);
+  if (placed && authz.ui.sections.isSubsection(placed.section))
+    return placed.section;
+  return defaultSection === undefined
+    ? undefined
+    : authz.ui.sections.other(defaultSection);
+}
+
+/** Whether a subsection is under Business. */
 function inBusiness(authz: AppAuthorization, section: string): boolean {
-  return (
-    section === BUSINESS_SECTION ||
-    authz.ui.sections.get(section)?.parent === BUSINESS_SECTION
-  );
+  return authz.ui.sections.get(section)?.parent === BUSINESS_SECTION;
 }
 
 /** Each offered action's key, with the resource and action a permission check names. */
@@ -50,10 +64,11 @@ export function businessActions(
   const found: BusinessAction[] = [];
   for (const type of authz.resourceTypes.list()) {
     if (type.type === COMPOSITE_TYPE || !type.items) continue;
+    const defaultSection = authz.ui.defaultSectionOf(type.type);
     for (const item of type.items.list()) {
       const resource = { type: type.type, id: item.id };
-      const placement = authz.ui.placementOf(resource);
-      if (!placement || !inBusiness(authz, placement.section)) continue;
+      const section = sectionOf(authz, resource, defaultSection);
+      if (section === undefined || !inBusiness(authz, section)) continue;
       const groupTitle = i18n(item.title);
       for (const action of item.actions) {
         const title = i18n(action.title);

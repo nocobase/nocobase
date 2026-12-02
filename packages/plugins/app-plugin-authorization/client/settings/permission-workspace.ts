@@ -463,13 +463,16 @@ export function permissionWorkspace(
   }
   // A plugin's own businesses, placed under Business, are listed whether or not the application selects them: the
   // application reads what is registered rather than keeping a list of the plugins' actions. Composites stay the
-  // application's to select, with their scopes.
+  // application's to select, with their scopes. A business the application selects is its to decide, even when its
+  // entry shows no action, which is how it hides one.
+  const selected = new Set(selection.business.map(resourceKey));
   for (const section of source.sections)
     if (section.name === BUSINESS_SECTION)
       for (const sub of section.subsections)
         for (const resource of sub.resources) {
           const key = resourceKey(resource);
           if (
+            selected.has(key) ||
             objectIds.has(key) ||
             resource.type === COMPOSITE_TYPE ||
             !resource.actions.length

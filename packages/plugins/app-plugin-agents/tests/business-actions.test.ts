@@ -30,6 +30,13 @@ deals.add({
 });
 const reports = new ResourceItems();
 reports.add({ id: 'reports.sales', title: 'Sales', actions: ['view'] });
+// A type the plugin files under Business by its default section, with no placement of its own.
+const books = new ResourceItems();
+books.add({
+  id: 'books.loans',
+  title: 'Loans',
+  actions: [{ name: 'view', agentDefault: true }],
+});
 
 /** Bob's roles grant these; a key scope narrows them further. */
 const grants: Record<string, readonly string[]> = {
@@ -42,7 +49,10 @@ function authorization(): AppAuthorization {
     business: {},
     crm: { parent: 'business' },
     administration: {},
+    'business.other': { parent: 'business' },
+    'administration.other': { parent: 'administration' },
   };
+  const defaults: Record<string, string> = { books: 'business' };
   const placements: Record<string, string> = {
     'crm:crm.deals': 'crm',
     // Placed outside Business: a settings-like resource, not offered.
@@ -53,11 +63,17 @@ function authorization(): AppAuthorization {
       list: () => [
         { type: 'crm', actions: [], recordAccess: false, items: deals },
         { type: 'reports', actions: [], recordAccess: false, items: reports },
+        { type: 'books', actions: [], recordAccess: false, items: books },
         { type: 'composite', actions: [], recordAccess: false },
       ],
     },
     ui: {
-      sections: { get: (name: string) => sections[name] },
+      sections: {
+        get: (name: string) => sections[name],
+        isSubsection: (name: string) => sections[name]?.parent !== undefined,
+        other: (parent: string) => `${parent}.other`,
+      },
+      defaultSectionOf: (type: string) => defaults[type],
       placementOf: (resource: ResourceRef) => {
         const section = placements[`${resource.type}:${resource.id}`];
         return section ? { section } : undefined;
@@ -109,6 +125,13 @@ describe('business actions from the authorization plugin', () => {
         grantable: false,
         reason: { key: 'deleteHuman', ns: 'crm' },
       },
+      // Filed under Business by its type's default section, as the permission workspace lists it.
+      {
+        key: 'books.loans/view',
+        group: 'books.loans',
+        groupTitle: { key: 'Loans', ns: '' },
+        defaultOn: true,
+      },
     ]);
   });
 
@@ -116,7 +139,11 @@ describe('business actions from the authorization plugin', () => {
     const authz = authorization();
     const catalog = createAgentActionCatalog();
     catalog.fallback(() => businessActions(authz).map((entry) => entry.option));
-    expect(catalog.defaults()).toEqual(['crm.deals/view', 'crm.deals/comment']);
+    expect(catalog.defaults()).toEqual([
+      'crm.deals/view',
+      'crm.deals/comment',
+      'books.loans/view',
+    ]);
     const gate = createCallerGate();
     gate.fallback(businessActionGate(authz, catalog));
     expect(gate.custom()).toBe(false);

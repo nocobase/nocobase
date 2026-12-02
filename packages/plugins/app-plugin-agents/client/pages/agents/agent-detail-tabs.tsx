@@ -97,10 +97,23 @@ export function AgentSummary({
   );
 }
 
-/** An action's label: its title, else the title's own key (a plain title), else the action key. */
-function useActionLabel(): (option: AgentActionOption) => string {
+/**
+ * A catalog text: an i18n key in its namespace, or a plain text the catalog carries as its own key with no namespace
+ * (a plugin that registered a string rather than a translation); the fallback when absent.
+ */
+function useCatalogText(): (
+  value: AgentActionOption['title'],
+  fallback: string,
+) => string {
   const text = useText();
-  return (option) => text(option.title, option.title?.key || option.key);
+  return (value, fallback) =>
+    value && !value.ns ? value.key : text(value, fallback);
+}
+
+/** An action's label: its title, else the action key. */
+function useActionLabel(): (option: AgentActionOption) => string {
+  const text = useCatalogText();
+  return (option) => text(option.title, option.key);
 }
 
 interface ActionGroup {
@@ -119,7 +132,7 @@ export function AgentActionsTab({
   readonly agent: AgentView;
 }): ReactElement {
   const { t } = useTranslation();
-  const text = useText();
+  const text = useCatalogText();
   const label = useActionLabel();
   const options = useAgentActions(agent.actions);
   if (!options) return <Skeleton className='h-16' />;

@@ -181,6 +181,11 @@ function validateItem(
         `Resource type ${binding.type} does not declare action ${name}`,
       );
   }
+  // The type and the item may each say half: check what the item's actions resolve to.
+  assertAgentDefaults(
+    `Resource item ${binding.type}:${item.id}`,
+    resolveItem(item, binding).actions,
+  );
 }
 
 function resolveItem(
