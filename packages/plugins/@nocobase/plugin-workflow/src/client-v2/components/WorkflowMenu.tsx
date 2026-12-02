@@ -12,6 +12,7 @@ import { useFlowContext } from '@nocobase/flow-engine';
 import { useMemoizedFn } from 'ahooks';
 import { App, Button, Dropdown } from 'antd';
 import React, { useState } from 'react';
+import { useWorkflowCopy } from '../../shared/useWorkflowCopy';
 import { useWorkflowRuntimePaths } from '../hooks/useWorkflowRuntimePaths';
 import { useWorkflowTranslation } from '../locale';
 import { ExecutionHistoryDrawer } from '../pages/ExecutionHistoryDrawer';
@@ -48,7 +49,7 @@ export function WorkflowMenu({
     });
   });
 
-  const onRevision = useMemoizedFn(async () => {
+  const { runCopy: onRevision } = useWorkflowCopy(t('Copying version…'), async () => {
     const response = await resource.revision({ filterByTk: record.id, filter: { key: record.key } });
     const revision = normalizeRecordResponse(response);
     message.success(t('Operation succeeded'));
