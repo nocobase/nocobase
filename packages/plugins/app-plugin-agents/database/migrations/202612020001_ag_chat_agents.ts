@@ -84,17 +84,17 @@ const migration: MigrationDefinition = defineMigration({
             status: 'enabled',
             tool: null,
             model: model.value,
-            modelEntries: JSON.stringify([
+            modelEntries: [
               {
                 modelService: String(service.name),
                 model: model.value,
                 effort: null,
                 webSearch: true,
               },
-            ]),
+            ],
             instructions: null,
-            runnerIds: JSON.stringify([]),
-            actions: JSON.stringify([]),
+            runnerIds: [],
+            actions: [],
             confirmChanges: 'larger',
             access: 'everyone',
             ownerUserId: 'system',
@@ -119,7 +119,7 @@ const migration: MigrationDefinition = defineMigration({
             revision: 1,
             action: 'created',
             actorUserId: null,
-            changes: JSON.stringify([]),
+            changes: [],
             createdAt: now,
           })
           .execute();
