@@ -27,7 +27,7 @@ NocoBase adalah platform open source bagi perusahaan untuk membangun dan menjala
 
 Repositori ini berisi kode sumber **NocoBase Core**, fondasi aplikasi open source yang dirancang untuk pengembangan berbasis AI. Setiap aplikasi baru diinisialisasi dengan lebih dari 30 komponen dasar siap pakai, satu arsitektur yang konsisten, dan kapabilitas AI bawaan, sehingga agen pemrograman fokus pada logika bisnis Anda dan sistem yang dirilis dapat berjalan secara mandiri.
 
-https://github.com/user-attachments/assets/485d7516-8261-4834-887f-3c811b13808b
+https://github.com/user-attachments/assets/27366b33-d8b8-4b6f-afdd-88b947852f2d
 
 [Situs web](https://www.nocobase.com/id-ID/) · [Ringkasan Core](https://www.nocobase.com/id-ID/core/) · [Dokumentasi](https://docs.nocobase.com/) · [Mulai cepat](#mulai-cepat) · [Studio](https://www.nocobase.com/id-ID/studio/) · [Aplikasi Open Source](https://www.nocobase.com/id-ID/solutions/) · [Komunitas](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ Buka URL `Local:` yang diberikan oleh agen pemrograman atau dicetak oleh `pnpm d
 
 Setelah masuk, halaman beranda menampilkan daftar komponen dasar bawaan Core beserta prompt awal yang siap disalin:
 
-![Halaman beranda NocoBase Core](./.github/assets/readme/home-en.png)
+![Halaman beranda NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Buka **System settings** di sudut kiri bawah sidebar untuk menjelajahi kemampuan bawaan yang siap pakai, termasuk pengguna dan izin peran, metode login, alur kerja, notifikasi, layanan model AI, penyimpanan file, penjelajah basis data, dan plugin:
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Peran dan izin akses"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Peran dan izin akses"><br>
       <sub><b>Peran &amp; izin akses</b>: aturan akses halaman, tindakan, dan data</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Autentikasi"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Autentikasi"><br>
       <sub><b>Autentikasi</b>: kata sandi, login CLI, kunci API, OIDC SSO, 2FA, passkey</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Layanan model"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Layanan model"><br>
       <sub><b>Layanan model</b>: model cloud dan lokal dalam satu antarmuka</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Plugin"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugin"><br>
       <sub><b>Plugin</b>: kapabilitas modular yang diaktifkan dan dikelola via CLI</sub>
     </td>
   </tr>

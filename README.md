@@ -27,7 +27,7 @@ NocoBase is the open-source platform for enterprises to build and run business s
 
 This repository is the source code for **NocoBase Core**, the open-source application foundation built for AI development. Every new app initializes with 30+ ready-made building blocks, one consistent architecture, and built-in AI capabilities, so coding agents focus on your business logic and released systems run independently.
 
-https://github.com/user-attachments/assets/0cd611d9-a55e-4306-85a5-65137654a4fc
+https://github.com/user-attachments/assets/007bac15-397a-42ba-a2d3-7ca90d92820f
 
 [Website](https://www.nocobase.com/) · [Core Overview](https://www.nocobase.com/core/) · [Documentation](https://docs.nocobase.com/) · [Quick Start](#quick-start) · [Studio](https://www.nocobase.com/studio/) · [Open-Source Apps](https://www.nocobase.com/solutions/) · [Community](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ Open the `Local:` URL returned by your coding agent or printed by `pnpm dev` (fo
 
 After signing in, the home page lists Core's built-in building blocks along with copyable starter prompts:
 
-![NocoBase Core home page](./.github/assets/readme/home-en.png)
+![NocoBase Core home page](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Open **System settings** in the bottom-left sidebar to explore the built-in capabilities ready out of the box, including users and role permissions, sign-in methods, workflows, notifications, AI model services, file storage, database explorer, and plugins:
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Roles and permissions"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Roles and permissions"><br>
       <sub><b>Roles &amp; permissions</b>: page, action, and data access rules</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Authentication"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Authentication"><br>
       <sub><b>Authentication</b>: password, CLI login, API keys, OIDC SSO, 2FA, passkeys</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Model services"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Model services"><br>
       <sub><b>Model services</b>: cloud and locally hosted models under one interface</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Plugins"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugins"><br>
       <sub><b>Plugins</b>: modular capabilities enabled and managed via CLI</sub>
     </td>
   </tr>

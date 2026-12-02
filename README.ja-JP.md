@@ -27,7 +27,7 @@ NocoBase は、企業が AI とともに業務システムを構築・運用す�
 
 このリポジトリは、AI 開発向けに設計されたオープンソースのアプリケーション基盤 **NocoBase Core** のソースコードです。新しいアプリを初期化するだけで、30 以上のすぐに使える共通機能、一貫したアーキテクチャ、組み込みの AI 機能が整うため、コーディングエージェントは自社の業務ロジックに専念でき、リリースしたシステムは独立して稼働します。
 
-https://github.com/user-attachments/assets/3eaea666-d3c6-45cb-99ec-999d70ecc2ba
+https://github.com/user-attachments/assets/2937ab72-9a33-4bb1-ba46-73901ce1d12a
 
 [公式サイト](https://www.nocobase.com/ja-JP/) · [Core 概要](https://www.nocobase.com/ja-JP/core/) · [ドキュメント](https://docs.nocobase.com/ja-JP/) · [クイックスタート](#クイックスタート) · [Studio](https://www.nocobase.com/ja-JP/studio/) · [オープンソースアプリ](https://www.nocobase.com/ja-JP/solutions/) · [コミュニティ](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 サインインすると、ホーム画面に Core の組み込み機能とそのままコピーして使えるスタータープロンプトが表示されます。
 
-![NocoBase Core ホーム画面](./.github/assets/readme/home-en.png)
+![NocoBase Core ホーム画面](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 左下のサイドバーから **System settings**（システム設定）を開くと、ユーザーとロール権限、ログイン方式、ワークフロー、通知、AI モデルサービス、ファイルストレージ、データベースエクスプローラー、プラグインなど、すぐに使える標準機能を確認できます。
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="ロールと権限"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="ロールと権限"><br>
       <sub><b>ロールと権限</b>：ページ・操作・データアクセスの制御ルール</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="認証"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="認証"><br>
       <sub><b>認証</b>：パスワード、CLI ログイン、API キー、OIDC SSO、2FA、パスキー</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="モデルサービス"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="モデルサービス"><br>
       <sub><b>モデルサービス</b>：クラウドモデルとローカルモデルを単一インターフェースで統合</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="プラグイン"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="プラグイン"><br>
       <sub><b>プラグイン</b>：CLI で有効化・管理できるモジュール式の共通機能</sub>
     </td>
   </tr>

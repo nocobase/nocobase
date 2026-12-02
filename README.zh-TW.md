@@ -27,7 +27,7 @@ NocoBase 是企業以 AI 開發和運行業務系統的開源平台。人提需�
 
 本儲存庫是 **NocoBase Core**（開源應用基礎平台）的原始碼。初始化新應用程式即具備 30 多項開箱即用的基礎能力、統一架構與內建 AI 能力，讓 Coding Agent 專心撰寫業務邏輯，搭配你熟悉的 Claude Code、Codex、Cursor、OpenCode、Antigravity 等開發工具即可獨立起步，系統發布後也能獨立運行。
 
-https://github.com/user-attachments/assets/be82aae6-403d-4317-9441-167e83b85819
+https://github.com/user-attachments/assets/e5f41caa-00b9-4782-bb3b-e4f1eb7e4eaa
 
 [官網](https://www.nocobase.com/zh-TW/) · [Core 介紹](https://www.nocobase.com/zh-TW/core/) · [文件](https://docs.nocobase.com/) · [快速開始](#快速開始) · [NocoBase Studio](https://www.nocobase.com/zh-TW/studio/) · [開源應用](https://www.nocobase.com/zh-TW/solutions/) · [社群論壇](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 登入後，首頁直接列出 Core 的內建基礎能力與可複製的起步提示詞：
 
-![NocoBase Core 首頁](./.github/assets/readme/home-zh.png)
+![NocoBase Core 首頁](https://github.com/user-attachments/assets/b87be443-627e-4132-afd9-6db90ccbee05)
 
 點擊左下角 **系統設定**，即可檢視開箱即用的各項基礎能力，涵蓋使用者與角色權限、登入驗證、流程管理、通知、AI 模型服務、檔案儲存、資料庫瀏覽器與外掛等：
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-zh.png" alt="角色與權限"><br>
+      <img src="https://github.com/user-attachments/assets/471133c8-f4aa-40f3-9996-37d7eaac8b22" alt="角色與權限"><br>
       <sub><b>角色與權限</b>：頁面、操作與資料存取權限規則</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-zh.png" alt="身份驗證"><br>
+      <img src="https://github.com/user-attachments/assets/5884c64d-c91f-4a12-85e5-2011f5e3f4dd" alt="身份驗證"><br>
       <sub><b>身份驗證</b>：帳號密碼、CLI 登入、API 金鑰、企業 SSO、2FA 與通行金鑰</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-zh.png" alt="模型服務"><br>
+      <img src="https://github.com/user-attachments/assets/68a10264-1d20-4ad1-8d70-6ff2b82a0b82" alt="模型服務"><br>
       <sub><b>模型服務</b>：統一整合雲端模型與本地部署模型</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-zh.png" alt="外掛管理"><br>
+      <img src="https://github.com/user-attachments/assets/0a6293c4-60d2-428e-a491-d46c5d949d1c" alt="外掛管理"><br>
       <sub><b>外掛</b>：開箱即用的模組化基礎能力，透過 CLI 管理</sub>
     </td>
   </tr>

@@ -27,7 +27,7 @@ NocoBase — платформа с открытым кодом, с помощь�
 
 В этом репозитории находится исходный код **NocoBase Core** — фундамента приложений с открытым кодом для разработки с ИИ. Каждое новое приложение сразу включает более 30 готовых базовых модулей, единую архитектуру и встроенные ИИ-возможности, чтобы агенты для разработки сосредоточились на вашей бизнес-логике, а выпущенные системы работали автономно.
 
-https://github.com/user-attachments/assets/bbdc4f03-457f-4dad-b59d-eeb25e1d9225
+https://github.com/user-attachments/assets/834b997a-5c6a-47e3-a52f-c27f3edcbf23
 
 [Сайт](https://www.nocobase.com/ru-RU/) · [Обзор Core](https://www.nocobase.com/ru-RU/core/) · [Документация](https://docs.nocobase.com/) · [Быстрый старт](#быстрый-старт) · [Studio](https://www.nocobase.com/ru-RU/studio/) · [Открытые приложения](https://www.nocobase.com/ru-RU/solutions/) · [Сообщество](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 После входа на главной странице показаны встроенные базовые модули Core и готовые стартовые промпты, которые можно скопировать:
 
-![Главная страница NocoBase Core](./.github/assets/readme/home-en.png)
+![Главная страница NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Откройте **System settings** в левом нижнем углу боковой панели, чтобы изучить встроенные возможности, готовые к работе из коробки: пользователи и ролевые права, способы входа, бизнес-процессы, уведомления, сервисы ИИ-моделей, файловое хранилище, обозреватель баз данных и плагины:
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Роли и права доступа"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Роли и права доступа"><br>
       <sub><b>Роли и права доступа</b>: правила доступа к страницам, действиям и данным</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Аутентификация"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Аутентификация"><br>
       <sub><b>Аутентификация</b>: пароль, вход через CLI, API-ключи, OIDC SSO, 2FA, passkeys</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Сервисы моделей"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Сервисы моделей"><br>
       <sub><b>Сервисы моделей</b>: облачные и локальные модели в едином интерфейсе</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Плагины"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Плагины"><br>
       <sub><b>Плагины</b>: модульные возможности, подключаемые и управляемые через CLI</sub>
     </td>
   </tr>

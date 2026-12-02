@@ -27,7 +27,7 @@ NocoBase ist die Open-Source-Plattform, mit der Unternehmen Geschäftssysteme mi
 
 Dieses Repository enthält den Quellcode für **NocoBase Core**, das Open-Source-Anwendungsfundament für die KI-gestützte Entwicklung. Jede neue Anwendung startet mit über 30 sofort einsatzbereiten Bausteinen, einer einheitlichen Architektur und integrierten KI-Funktionen, sodass sich Coding-Agenten auf Ihre Geschäftslogik konzentrieren und fertige Systeme eigenständig laufen.
 
-https://github.com/user-attachments/assets/dbab44de-ea93-4fc1-b3eb-36e1c0ce9849
+https://github.com/user-attachments/assets/ae78f0c7-60a7-4eda-a013-d8a6425fc8e8
 
 [Website](https://www.nocobase.com/de-DE/) · [Core-Übersicht](https://www.nocobase.com/de-DE/core/) · [Dokumentation](https://docs.nocobase.com/) · [Schnellstart](#schnellstart) · [Studio](https://www.nocobase.com/de-DE/studio/) · [Open-Source-Apps](https://www.nocobase.com/de-DE/solutions/) · [Community](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 Nach der Anmeldung zeigt die Startseite die integrierten Bausteine von Core zusammen mit kopierbaren Starter-Prompts:
 
-![Startseite von NocoBase Core](./.github/assets/readme/home-en.png)
+![Startseite von NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Öffnen Sie **System settings** in der Seitenleiste unten links, um die sofort einsatzbereiten Funktionen zu erkunden, darunter Benutzer und Rollenberechtigungen, Anmeldemethoden, Workflows, Benachrichtigungen, KI-Modelldienste, Dateispeicher, Datenbank-Explorer und Plugins:
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Rollen und Berechtigungen"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Rollen und Berechtigungen"><br>
       <sub><b>Rollen &amp; Berechtigungen</b>: Zugriffsregeln für Seiten, Aktionen und Daten</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Authentifizierung"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Authentifizierung"><br>
       <sub><b>Authentifizierung</b>: Passwort, CLI-Anmeldung, API-Schlüssel, OIDC-SSO, 2FA, Passkeys</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Modelldienste"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Modelldienste"><br>
       <sub><b>Modelldienste</b>: Cloud- und lokal gehostete Modelle unter einer Oberfläche</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Plugins"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugins"><br>
       <sub><b>Plugins</b>: modulare Funktionen, die per CLI aktiviert und verwaltet werden</sub>
     </td>
   </tr>

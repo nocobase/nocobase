@@ -27,7 +27,7 @@ NocoBase est la plateforme open source permettant aux entreprises de construire 
 
 Ce dépôt contient le code source de **NocoBase Core**, le socle applicatif open source conçu pour le développement avec l'IA. Chaque nouvelle application s'initialise avec plus de 30 briques prêtes à l'emploi, une architecture cohérente et des capacités d'IA intégrées, afin que les agents de programmation se concentrent sur votre logique métier et que les systèmes publiés fonctionnent de manière indépendante.
 
-https://github.com/user-attachments/assets/c5143769-706f-4502-a70a-9fd633278d07
+https://github.com/user-attachments/assets/927b89ca-2aa6-47b2-909b-734e56c0f543
 
 [Site web](https://www.nocobase.com/fr-FR/) · [Aperçu de Core](https://www.nocobase.com/fr-FR/core/) · [Documentation](https://docs.nocobase.com/) · [Démarrage rapide](#démarrage-rapide) · [Studio](https://www.nocobase.com/fr-FR/studio/) · [Apps open source](https://www.nocobase.com/fr-FR/solutions/) · [Communauté](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ Ouvrez l'URL `Local:` renvoyée par votre agent de programmation ou affichée pa
 
 Après la connexion, la page d'accueil répertorie les briques intégrées de Core ainsi que des prompts de démarrage prêts à copier :
 
-![Page d'accueil de NocoBase Core](./.github/assets/readme/home-en.png)
+![Page d'accueil de NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Ouvrez **System settings** en bas à gauche de la barre latérale pour explorer les capacités intégrées prêtes à l'emploi, notamment les utilisateurs et permissions par rôle, les méthodes de connexion, les workflows, les notifications, les services de modèles IA, le stockage de fichiers, l'explorateur de base de données et les plugins :
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Rôles et permissions"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Rôles et permissions"><br>
       <sub><b>Rôles &amp; permissions</b> : règles d'accès aux pages, actions et données</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Authentification"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Authentification"><br>
       <sub><b>Authentification</b> : mot de passe, connexion CLI, clés API, OIDC SSO, 2FA, passkeys</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Services de modèles"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Services de modèles"><br>
       <sub><b>Services de modèles</b> : modèles cloud et hébergés localement sous une même interface</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Plugins"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugins"><br>
       <sub><b>Plugins</b> : capacités modulaires activées et gérées via CLI</sub>
     </td>
   </tr>
