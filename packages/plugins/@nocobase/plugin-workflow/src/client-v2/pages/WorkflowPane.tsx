@@ -26,6 +26,7 @@ import {
   Table,
 } from '@nocobase/client-v2';
 import { css } from '@emotion/css';
+import type { IResource } from '@nocobase/sdk';
 import { useFlowContext } from '@nocobase/flow-engine';
 import { useMemoizedFn, useRequest } from 'ahooks';
 import { App, Button, Flex, Form, Input, Space, Switch, Tag, Tooltip, theme } from 'antd';
@@ -33,6 +34,7 @@ import type { ColumnsType } from 'antd/es/table';
 import React, { useEffect, useMemo, useState } from 'react';
 import workflowCollection from '../../common/collections/workflows';
 import { defaultWorkflowFilter } from '../../common/defaultWorkflowFilter';
+import { useWorkflowCopy } from '../../shared/useWorkflowCopy';
 import { SyncModeTag } from '../components/SyncModeTag';
 import { useWorkflowRuntimePaths } from '../hooks/useWorkflowRuntimePaths';
 import { useT, useWorkflowTranslation } from '../locale';
@@ -220,27 +222,24 @@ function DuplicateWorkflowForm({
   onSubmitted,
 }: {
   record: WorkflowRecord;
-  resource: any;
+  resource: IResource;
   onSubmitted: () => void;
 }) {
   const { t } = useWorkflowTranslation();
-  const [form] = Form.useForm();
-  const [submitting, setSubmitting] = useState(false);
+  const [form] = Form.useForm<{ title?: string }>();
+  const { copying, runCopy } = useWorkflowCopy(t('Copying workflow…'), async (values: { title?: string }) => {
+    await resource.revision({ filterByTk: record.id, values });
+    onSubmitted();
+  });
   const handleSubmit = useMemoizedFn(async () => {
     const values = await form.validateFields();
-    setSubmitting(true);
-    try {
-      await resource.revision({ filterByTk: record.id, values });
-      onSubmitted();
-    } finally {
-      setSubmitting(false);
-    }
+    await runCopy(values);
   });
   return (
     <DialogFormLayout
       title={t('Duplicate to new workflow')}
       onSubmit={handleSubmit}
-      submitting={submitting}
+      submitting={copying}
       submitText={t('Submit')}
       cancelText={t('Cancel')}
     >
