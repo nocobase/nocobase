@@ -7,19 +7,31 @@ function: Agent configuration and runs
   {
     "key": "agents.list",
     "title": "An administrator opens the Agents list",
-    "expected": "The list shows configured agents and opens the selected agent's details.",
+    "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, what it is good at, its source and state, and the type and state filters and the search narrow the list.",
     "permission": true
   },
   {
     "key": "agents.create",
-    "title": "An administrator creates an agent configuration",
-    "expected": "The new agent appears with the selected tool and model in Agents.",
+    "title": "An administrator adds Coding Agents from the available models",
+    "expected": "After choosing Coding Agent under Add agent and adding a reported model, the new agent appears in Agents with its coding tool and model.",
     "permission": true
   },
   {
     "key": "agents.edit",
-    "title": "An administrator updates an agent configuration",
-    "expected": "The detail page shows the saved instructions and model selection.",
+    "title": "An administrator updates an agent's settings",
+    "expected": "The agent's single settings page shows the saved name, what it is good at, reasoning effort, who may chat with it and its kind's own setting (web search, or a Coding Agent's permission level) when reopened, and its source cannot be changed.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-chat-agent",
+    "title": "An administrator adds Chat Agents from a model provider's chat models",
+    "expected": "After choosing Chat Agent, a provider and two of its chat models and writing what each is good at, both appear in Agents as enabled Chat Agents, and models that already have an agent are marked Added.",
+    "permission": true
+  },
+  {
+    "key": "agents.delete-chat-agent",
+    "title": "An administrator deletes a Chat Agent",
+    "expected": "The agent disappears from Agents and from the chat panel's agent list, and its earlier conversations still open but cannot continue.",
     "permission": true
   },
   {
