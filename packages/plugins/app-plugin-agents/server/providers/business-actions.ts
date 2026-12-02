@@ -4,7 +4,8 @@
  * actions; an action marked `agentDefault` is one every agent has, and a `humanOnly` one is listed only to show that no
  * agent takes it. A person holds the actions their roles grant (within an API key's scope); an agent's run holds those
  * every agent has that the person who woke it holds. Composites, settings and pages are the application's and are not
- * offered.
+ * offered. The two answer together or not at all: an application that provides either the catalog or the gate keeps
+ * its own wiring for both (`installBusinessActionFallbacks`).
  */
 import type { AppAuthorization } from '@nocobase/app-plugin-authorization';
 import type {
@@ -15,7 +16,11 @@ import type {
 import type { AgentActionOption } from '../../shared/agents.js';
 import type { I18nText } from '../../shared/i18n.js';
 import type { AgentActionCatalog } from '../core/agents/actions.js';
-import type { ActionGate, CallerIdentity } from '../core/callers/index.js';
+import type {
+  ActionGate,
+  CallerGate,
+  CallerIdentity,
+} from '../core/callers/index.js';
 
 /** The workspace section plugins place their businesses in. */
 const BUSINESS_SECTION = 'business';
@@ -57,11 +62,21 @@ export interface BusinessAction {
   readonly action: string;
 }
 
+export interface BusinessActionsOptions {
+  /**
+   * Told when two resource types offer the same key (an item id and action both use): the first registered is kept
+   * and the other left out, so a person's grant on one never counts for the other.
+   */
+  readonly onConflict?: (key: string, kept: string, skipped: string) => void;
+}
+
 /** The business actions the other plugins register, in their registration order. */
 export function businessActions(
   authz: AppAuthorization,
+  options: BusinessActionsOptions = {},
 ): readonly BusinessAction[] {
   const found: BusinessAction[] = [];
+  const typeOfKey = new Map<string, string>();
   for (const type of authz.resourceTypes.list()) {
     if (type.type === COMPOSITE_TYPE || !type.items) continue;
     const defaultSection = authz.ui.defaultSectionOf(type.type);
@@ -71,6 +86,13 @@ export function businessActions(
       if (section === undefined || !inBusiness(authz, section)) continue;
       const groupTitle = i18n(item.title);
       for (const action of item.actions) {
+        const key = `${item.id}/${action.name}`;
+        const owner = typeOfKey.get(key);
+        if (owner !== undefined) {
+          if (owner !== type.type) options.onConflict?.(key, owner, type.type);
+          continue;
+        }
+        typeOfKey.set(key, type.type);
         const title = i18n(action.title);
         const description = i18n(action.description);
         const reason = i18n(action.humanOnly);
@@ -78,7 +100,7 @@ export function businessActions(
           resource,
           action: action.name,
           option: {
-            key: `${item.id}/${action.name}`,
+            key,
             group: item.id,
             ...(groupTitle ? { groupTitle } : {}),
             ...(title ? { title } : {}),
@@ -103,10 +125,11 @@ export function businessActions(
 export function businessActionGate(
   authz: AppAuthorization,
   catalog: Pick<AgentActionCatalog, 'defaults'>,
+  options: BusinessActionsOptions = {},
 ): ActionGate {
   return {
     async allowed(identity: CallerIdentity) {
-      const all = businessActions(authz);
+      const all = businessActions(authz, options);
       const wanted =
         identity.kind === 'run' ? new Set(catalog.defaults()) : undefined;
       const candidates = all.filter(
@@ -133,5 +156,47 @@ export function businessActionGate(
           .map((entry) => entry.option.key),
       );
     },
+  };
+}
+
+/**
+ * Installs both fallbacks; returns what removes them. Each stands down while the application provides the other's
+ * counterpart, so an application that wired only its catalog or only its gate keeps exactly what it had: the plugin's
+ * own universal actions besides what it provides, and keys from one source are never matched against the other's.
+ */
+export function installBusinessActionFallbacks(
+  authz: AppAuthorization,
+  services: {
+    readonly actions: AgentActionCatalog;
+    readonly gate: CallerGate;
+  },
+  warn: (message: string) => void = (message) => console.warn(message),
+): () => void {
+  const warned = new Set<string>();
+  const options: BusinessActionsOptions = {
+    onConflict: (key, kept, skipped) => {
+      if (warned.has(key)) return;
+      warned.add(key);
+      warn(
+        `Agents: resource types ${kept} and ${skipped} both offer the business action ${key}; ${skipped}'s is left out. Give the items distinct ids.`,
+      );
+    },
+  };
+  const gate = businessActionGate(authz, services.actions, options);
+  const releases = [
+    services.actions.fallback(() =>
+      services.gate.custom()
+        ? []
+        : businessActions(authz, options).map((entry) => entry.option),
+    ),
+    services.gate.fallback({
+      allowed: (identity) =>
+        services.actions.provided()
+          ? Promise.resolve(new Set<string>())
+          : gate.allowed(identity),
+    }),
+  ];
+  return () => {
+    for (const release of releases) release();
   };
 }

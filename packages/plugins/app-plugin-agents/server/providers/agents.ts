@@ -41,7 +41,7 @@ import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../routes/openapi.js';
 import { agentsToken } from '../tokens.js';
-import { businessActionGate, businessActions } from './business-actions.js';
+import { installBusinessActionFallbacks } from './business-actions.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { CommandSurface } from '../online/sandbox/types.js';
 import {
@@ -293,12 +293,7 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     // The business actions of the other plugins, for an application that wires none of its own.
     if (container.has(authorizationToken)) {
       const authz = container.resolve(authorizationToken);
-      this.releases.push(
-        services.actions.fallback(() =>
-          businessActions(authz).map((entry) => entry.option),
-        ),
-        services.gate.fallback(businessActionGate(authz, services.actions)),
-      );
+      this.releases.push(installBusinessActionFallbacks(authz, services));
     }
     // Command hosts also start Providers, but do not replace the serving process. Detected by
     // `consoleLogStream`, which `app-cli` sets to `stderr` for a command and leaves unset for

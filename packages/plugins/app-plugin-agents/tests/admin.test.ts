@@ -195,7 +195,16 @@ describe('admin API', () => {
         })
       ).status,
     ).toBe(403);
-    // With a gate of the application's own, each agent keeps its own actions.
+    // With a catalog of the application's own, each agent keeps its own actions.
+    const remove = h.services.actions.provide(() => [
+      { key: 'app.orders/view', group: 'app.orders', defaultOn: true },
+    ]);
+    expect(
+      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
+        .actions,
+    ).toEqual([]);
+    remove();
+    // So it does with a gate of the application's own.
     h.services.gate.set({ allowed: () => Promise.resolve(new Set<string>()) });
     expect(
       (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data

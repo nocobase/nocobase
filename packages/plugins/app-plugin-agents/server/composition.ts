@@ -305,7 +305,7 @@ export interface Agents {
   readonly subjects: SubjectRegistry;
   /** Which business actions each caller holds, as the application says (`gate.set`). */
   readonly gate: CallerGate;
-  /** The business actions an agent has: its own under the application's gate, else those every agent has. */
+  /** The business actions an agent has: its own when the application wires a catalog or a gate, else those every agent has. */
   readonly agentActions: (agent: Agent) => readonly string[];
   /** The business actions an agent may be configured with, as the application offers them. */
   readonly actions: AgentActionCatalog;
@@ -646,9 +646,9 @@ export function createAgents(deps: AgentsDeps): Agents {
   subjects.register(conversations.binding);
   registerCoreContextKinds(conversations, agents, runs);
   const gate = createCallerGate();
-  // Without a gate of the application's own, every agent has the same actions: those offered by default.
+  // Without a catalog or a gate of the application's own, every agent has the same actions: those offered by default.
   const agentActions = (agent: Agent): readonly string[] =>
-    gate.custom() ? agent.actions : actions.defaults();
+    gate.custom() || actions.provided() ? agent.actions : actions.defaults();
 
   events.on('run.queued', () => signal.notify());
   events.on('run.requeued', () => signal.notify());

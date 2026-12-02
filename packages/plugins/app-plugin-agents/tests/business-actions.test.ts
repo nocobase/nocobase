@@ -15,6 +15,7 @@ import {
 import {
   businessActionGate,
   businessActions,
+  installBusinessActionFallbacks,
 } from '../server/providers/business-actions.js';
 
 const deals = new ResourceItems();
@@ -202,5 +203,95 @@ describe('business actions from the authorization plugin', () => {
     expect(
       await gate.allowed({ kind: 'user', userId: 'u', displayName: 'U' }),
     ).toEqual(new Set(['b/y', AGENTS_VIEW_ACTION]));
+  });
+
+  it('stands down as a pair when the application wires either the catalog or the gate', async () => {
+    const authz = authorization();
+    const bob = { kind: 'user' as const, userId: 'bob', displayName: 'Bob' };
+
+    // Only a catalog of the application's own: its keys are never matched against the plugins', and a person holds
+    // what they held before the fallback existed.
+    let actions = createAgentActionCatalog();
+    let gate = createCallerGate();
+    installBusinessActionFallbacks(authz, { actions, gate });
+    expect(actions.defaults()).toContain('crm.deals/view');
+    actions.provide(() => [{ key: 'app.orders/view', group: 'app.orders' }]);
+    expect(await gate.allowed(bob)).toEqual(new Set([AGENTS_VIEW_ACTION]));
+
+    // Only a gate of the application's own: the plugins' catalog stands down too.
+    actions = createAgentActionCatalog();
+    gate = createCallerGate();
+    const remove = installBusinessActionFallbacks(authz, { actions, gate });
+    gate.set({ allowed: () => Promise.resolve(new Set(['app.orders/view'])) });
+    expect(actions.list()).toEqual([]);
+    expect(await gate.allowed(bob)).toEqual(
+      new Set(['app.orders/view', AGENTS_VIEW_ACTION]),
+    );
+
+    remove();
+    expect(actions.list()).toEqual([]);
+  });
+
+  it('offers a key two resource types share once, the first registered, and warns', async () => {
+    const first = new ResourceItems();
+    first.add({
+      id: 'shared.records',
+      title: 'First',
+      actions: [{ name: 'view', agentDefault: true }],
+    });
+    const second = new ResourceItems();
+    second.add({
+      id: 'shared.records',
+      title: 'Second',
+      actions: [{ name: 'view', agentDefault: true }, { name: 'edit' }],
+    });
+    // Bob holds only the second type's View.
+    const authz = {
+      resourceTypes: {
+        list: () => [
+          { type: 'first', actions: [], recordAccess: false, items: first },
+          { type: 'second', actions: [], recordAccess: false, items: second },
+        ],
+      },
+      ui: {
+        sections: {
+          get: (name: string) =>
+            name === 'shared' ? { parent: 'business' } : undefined,
+          isSubsection: (name: string) => name === 'shared',
+          other: (parent: string) => `${parent}.other`,
+        },
+        defaultSectionOf: () => undefined,
+        placementOf: () => ({ section: 'shared' }),
+      },
+      subjects: { resolveFor: () => Promise.resolve([]) },
+      for: () => ({
+        can: ({ resource }: { resource: ResourceRef }) =>
+          Promise.resolve(resource.type === 'second'),
+      }),
+    } as unknown as AppAuthorization;
+    const conflicts: string[][] = [];
+    expect(
+      businessActions(authz, {
+        onConflict: (...args) => conflicts.push(args),
+      }).map((entry) => [entry.resource.type, entry.option.key]),
+    ).toEqual([
+      ['first', 'shared.records/view'],
+      ['second', 'shared.records/edit'],
+    ]);
+    expect(conflicts).toEqual([['shared.records/view', 'first', 'second']]);
+
+    const warnings: string[] = [];
+    const actions = createAgentActionCatalog();
+    const gate = createCallerGate();
+    installBusinessActionFallbacks(authz, { actions, gate }, (message) =>
+      warnings.push(message),
+    );
+    actions.list();
+    actions.list();
+    expect(warnings).toHaveLength(1);
+    // The second type's View is not taken for the first's.
+    expect(
+      await gate.allowed({ kind: 'user', userId: 'bob', displayName: 'Bob' }),
+    ).toEqual(new Set(['shared.records/edit', AGENTS_VIEW_ACTION]));
   });
 });
