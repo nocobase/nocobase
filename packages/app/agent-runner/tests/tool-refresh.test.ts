@@ -157,7 +157,7 @@ it('refreshes stale detection before claiming even when the next heartbeat is no
   expect(detect).toHaveBeenCalledTimes(initial + 2);
 });
 
-// Protocol 16 receivers predating requested detection validate this closed vocabulary before ignoring unknown fields.
+// Protocol 18 receivers predating requested detection validate this closed vocabulary before ignoring unknown fields.
 const legacyFeatures = z.object({
   features: z.array(
     z.enum([
@@ -168,6 +168,7 @@ const legacyFeatures = z.object({
       'workspaceKey',
       'gitCredentials',
       'gitTools',
+      'gitSsh',
       'input',
       'steer',
       'attachments',
