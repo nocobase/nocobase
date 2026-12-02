@@ -280,7 +280,10 @@ const selection: PermissionWorkspaceSelection = {
   },
 };
 
-async function workspace(chosen: PermissionWorkspaceSelection = selection) {
+async function workspace(
+  chosen: PermissionWorkspaceSelection = selection,
+  options: AuthorizationOptionsResponse = source,
+) {
   const { routes } = resolveAppClientContributions([
     {
       packageName: '@nocobase/app-testing',
@@ -295,7 +298,7 @@ async function workspace(chosen: PermissionWorkspaceSelection = selection) {
   ]);
   return {
     workspace: permissionWorkspace(
-      source,
+      options,
       defaultPermissionPageCatalog(routes),
       {},
       words,
@@ -369,6 +372,83 @@ describe('role permission workspace', () => {
     expect(contracts.actions.some((action) => action.label.includes('·'))).toBe(
       false,
     );
+  });
+
+  it('lists the businesses a plugin places under Business without the application selecting them', async () => {
+    const [businessSection, ...rest] = source.sections;
+    const withPlugin = {
+      ...source,
+      sections: [
+        {
+          ...businessSection!,
+          subsections: [
+            ...businessSection!.subsections,
+            {
+              name: 'fixtureApprovals',
+              title: 'Approvals',
+              resources: [
+                {
+                  type: 'fixtureApprovals',
+                  id: 'fixtureApprovals.flows',
+                  title: 'Approval flows',
+                  actions: [
+                    { name: 'view', title: 'View flows' },
+                    { name: 'design', title: 'Design drafts' },
+                    {
+                      name: 'publish',
+                      title: 'Publish',
+                      risk: 'sensitive',
+                      humanOnly: 'Publishing is a person’s decision.',
+                    },
+                  ],
+                },
+                // A composite the application does not select stays out: it selects its own with their scopes.
+                {
+                  type: 'composite',
+                  id: 'unselected',
+                  title: 'Unselected',
+                  actions: [{ name: 'view', title: 'View' }],
+                },
+              ],
+            },
+          ],
+        },
+        ...rest,
+      ],
+    } as AuthorizationOptionsResponse;
+    const { workspace: ws } = await workspace(selection, withPlugin);
+    const flows = objectOf(ws, 'Approval flows');
+    expect(flows?.actions.map((action) => action.label)).toEqual([
+      'View flows',
+      'Design drafts',
+      'Publish',
+    ]);
+    expect(flows?.actions[0]).toMatchObject({ view: true });
+    expect(flows?.actions[2]).toMatchObject({
+      risk: 'sensitive',
+      humanOnly: 'Publishing is a person’s decision.',
+    });
+    expect(objectOf(ws, 'Unselected')).toBeUndefined();
+    // Selecting it still decides: the application's entry is used, not the plugin's full list.
+    const { workspace: selected } = await workspace(
+      {
+        ...selection,
+        business: [
+          ...selection.business,
+          {
+            type: 'fixtureApprovals',
+            id: 'fixtureApprovals.flows',
+            actions: ['view'],
+          },
+        ],
+      },
+      withPlugin,
+    );
+    expect(
+      objectOf(selected, 'Approval flows')?.actions.map(
+        (action) => action.label,
+      ),
+    ).toEqual(['View flows']);
   });
 
   it('lists every menu with the objects its page uses, for reference only', async () => {

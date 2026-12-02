@@ -825,7 +825,7 @@ function OperationItem({
           'cursor-pointer text-sm leading-5 break-words',
           dimmed && 'text-muted-foreground',
           locked && 'cursor-default',
-          action.humanOnly && 'text-muted-foreground',
+          action.humanOnly && locked && 'text-muted-foreground',
           action.lapsed && 'text-muted-foreground line-through',
         )}
       >

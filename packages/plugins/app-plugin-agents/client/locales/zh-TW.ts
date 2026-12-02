@@ -255,8 +255,17 @@ const zhTW: LocaleResource<typeof enUS> = {
         runs: '執行記錄',
       },
       actionsHint:
-        '應用允許這個 Agent 在業務資料裡做的事。只有喚起它的人也有許可權時，它才會執行。',
+        '所有 Agent 的業務操作都相同，由應用的外掛聲明。Agent 只在喚起它的人也有權限時執行：要讓某人能透過 Agent 做某事，在這裡給他的角色授權：',
+      actionsRoles: '角色與權限',
+      actionsHumanOnly: '只能由人做',
       actionsNone: '這個 Agent 沒有業務操作。',
+      reachTitle: '按人預覽',
+      reachPick: '選擇一個人',
+      reachHint: '選一個人，看他喚起這個 Agent 時能做其中哪些操作。',
+      reachUnavailable: '暫時無法預覽。',
+      reachAll: '{{name}} 喚起這個 Agent 時，這些操作都能做。',
+      reachNone: '{{name}} 的角色沒有這些權限，這個 Agent 不能替他做任何事。',
+      reachSome: '劃掉的是 {{name}} 的角色沒有的權限，可以去這裡授權：',
       skillsHint:
         '每個 Agent 的每次執行都會帶上的團隊預設技能，在「技能」頁修改。',
       skillsNone: '還沒有團隊預設技能。',

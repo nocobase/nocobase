@@ -24,6 +24,11 @@ export interface ResourceActionMetadata {
    */
   readonly humanOnly?: AuthorizationTitle;
   readonly risk?: ResourceActionRisk;
+  /**
+   * Offered to agents by default: an agent acting for a person who holds the action may take it. Never together with
+   * `humanOnly`, which no agent takes; the agents plugin reads it to build the actions every agent has.
+   */
+  readonly agentDefault?: boolean;
 }
 
 export interface ResourceItemAction extends ResourceActionMetadata {
@@ -140,11 +145,24 @@ function normalizeItem(
       throw new TypeError(
         `Resource item ${definition.id} needs unique, nonempty actions`,
       );
+    assertAgentDefaults(`Resource item ${definition.id}`, actions);
   }
   return structuredClone({
     ...definition,
     ...(actions ? { actions } : {}),
   });
+}
+
+/** An action no agent may take cannot also be one every agent has. */
+function assertAgentDefaults(
+  owner: string,
+  actions: readonly ResourceActionMetadata[],
+): void {
+  for (const action of actions)
+    if (action.agentDefault === true && action.humanOnly !== undefined)
+      throw new TypeError(
+        `${owner} declares an action both humanOnly and agentDefault`,
+      );
 }
 
 function validateItem(
@@ -359,18 +377,27 @@ export class ResourceTypeRegistry {
       throw new TypeError(
         `Resource type ${type} needs unique, nonempty actions`,
       );
+    assertAgentDefaults(`Resource type ${type}`, actions ?? []);
     const items = definition.items;
     if (!items && !actions?.length)
       throw new TypeError(
         `Resource type ${type} needs items or declared actions`,
       );
     const declared = actions?.map(
-      ({ name, title, description, humanOnly, risk }): ResourceItemAction => ({
+      ({
+        name,
+        title,
+        description,
+        humanOnly,
+        risk,
+        agentDefault,
+      }): ResourceItemAction => ({
         name,
         ...(title === undefined ? {} : { title }),
         ...(description === undefined ? {} : { description }),
         ...(humanOnly === undefined ? {} : { humanOnly }),
         ...(risk === undefined ? {} : { risk }),
+        ...(agentDefault === undefined ? {} : { agentDefault }),
       }),
     );
     if (items) {

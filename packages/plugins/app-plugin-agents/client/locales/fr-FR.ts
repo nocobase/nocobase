@@ -276,8 +276,19 @@ const frFR: LocaleResource<typeof enUS> = {
         runs: 'Exécutions',
       },
       actionsHint:
-        'Actions que l’application autorise cet agent à effectuer sur les données métier. La personne qui l’a lancé doit également y être autorisée.',
+        'Tous les agents ont les mêmes actions, déclarées par les plugins de l’application. Un agent n’agit que là où la personne qui l’a lancé peut agir aussi : pour permettre à quelqu’un de faire quelque chose via un agent, accordez-le à son rôle dans',
+      actionsRoles: 'Rôles et permissions',
+      actionsHumanOnly: 'Personnes uniquement',
       actionsNone: 'Cet agent n’a aucune action métier.',
+      reachTitle: 'Aperçu pour une personne',
+      reachPick: 'Choisir une personne',
+      reachHint:
+        'Choisissez une personne pour voir lesquelles de ces actions elle pourrait effectuer via cet agent.',
+      reachUnavailable: 'L’aperçu n’est pas disponible.',
+      reachAll: '{{name}} pourrait faire tout cela via cet agent.',
+      reachNone:
+        'Les rôles de {{name}} n’accordent aucune de ces actions : cet agent ne peut rien faire pour cette personne.',
+      reachSome: 'Barré : non accordé aux rôles de {{name}}. Accordez-le dans',
       skillsHint:
         'Compétences par défaut de l’équipe utilisées à chaque exécution de chaque agent. Modifiez-les sur la page des compétences.',
       skillsNone: 'L’équipe n’a pas encore de compétences par défaut.',

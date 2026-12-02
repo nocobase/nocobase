@@ -55,6 +55,7 @@ import {
   type Agent,
   type ChatRole,
   type AgentActionOption,
+  type AgentReach,
   type AgentChange,
   type AgentName,
   type AgentView,
@@ -977,6 +978,22 @@ export const AgentActionOptionSchema: z.ZodType<AgentActionOption> = z.object({
   grantable: z.boolean().optional(),
   reason: I18nTextSchema.optional(),
 });
+
+export const AgentReachQuery: z.ZodType<{ readonly userId: string }> = z.object(
+  {
+    userId: z.string().min(1).describe('The person who would wake the agent.'),
+  },
+);
+
+export const AgentReachSchema: z.ZodType<AgentReach> = z
+  .object({
+    userId: z.string(),
+    actions: z.array(z.string()).meta({
+      description:
+        'The business action keys the agent would hold, of those `GET /api/agents/actions` lists.',
+    }),
+  })
+  .meta({ ref: 'AgentsAgentReach' });
 
 export const UserRefSchema: z.ZodType<UserRef> = z.object({
   id: z.string(),

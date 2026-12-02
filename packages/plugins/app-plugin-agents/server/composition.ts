@@ -85,7 +85,7 @@ import {
   type AgentActionCatalog,
   type AgentService,
 } from './core/agents/index.js';
-import type { AgentView, AvailableAgent } from '../shared/agents.js';
+import type { Agent, AgentView, AvailableAgent } from '../shared/agents.js';
 import {
   createChatAttachments,
   createChatFileStorage,
@@ -305,6 +305,8 @@ export interface Agents {
   readonly subjects: SubjectRegistry;
   /** Which business actions each caller holds, as the application says (`gate.set`). */
   readonly gate: CallerGate;
+  /** The business actions an agent has: its own under the application's gate, else those every agent has. */
+  readonly agentActions: (agent: Agent) => readonly string[];
   /** The business actions an agent may be configured with, as the application offers them. */
   readonly actions: AgentActionCatalog;
   /** What runs used and cost (`usage`), and how they went (`runFigures`), for the application's reports. */
@@ -644,6 +646,9 @@ export function createAgents(deps: AgentsDeps): Agents {
   subjects.register(conversations.binding);
   registerCoreContextKinds(conversations, agents, runs);
   const gate = createCallerGate();
+  // Without a gate of the application's own, every agent has the same actions: those offered by default.
+  const agentActions = (agent: Agent): readonly string[] =>
+    gate.custom() ? agent.actions : actions.defaults();
 
   events.on('run.queued', () => signal.notify());
   events.on('run.requeued', () => signal.notify());
@@ -709,6 +714,7 @@ export function createAgents(deps: AgentsDeps): Agents {
           canEdit: options.canEdit,
           now: clock.now(),
           suggestion: agents.suggestion,
+          actionsOf: agentActions,
         },
       ),
     eligibility,
@@ -758,6 +764,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     scopes,
     subjects,
     gate,
+    agentActions,
     actions,
     reporting: createReportService({
       tx,

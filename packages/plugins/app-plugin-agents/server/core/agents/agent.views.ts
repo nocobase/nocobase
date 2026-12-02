@@ -51,6 +51,8 @@ export async function agentViews(
     readonly canEdit: boolean;
     readonly suggestion: AgentService['suggestion'];
     readonly now: Date;
+    /** The business actions an agent has, when the application does not keep them on each agent. */
+    readonly actionsOf?: (agent: Agent) => readonly string[];
   },
 ): Promise<AgentView[]> {
   const availability = await options.availability(conn, agents, options.userId);
@@ -59,6 +61,7 @@ export async function agentViews(
     const load = availability.get(agent.id);
     return {
       ...agent,
+      actions: options.actionsOf?.(agent) ?? agent.actions,
       effort: entry?.effort ?? null,
       efforts: agent.source === 'runner' && entry ? effortsFor(entry) : [],
       reported: isReported(agent, options.now),

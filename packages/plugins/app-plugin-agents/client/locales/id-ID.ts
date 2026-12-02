@@ -262,8 +262,19 @@ const idID: LocaleResource<typeof enUS> = {
         runs: 'Proses',
       },
       actionsHint:
-        'Tindakan yang diizinkan aplikasi untuk dilakukan agen ini pada data bisnis. Pengguna yang menjalankan agen juga harus memiliki izin untuk tindakan tersebut.',
+        'Semua agen memiliki tindakan yang sama, yang dideklarasikan oleh plugin aplikasi. Agen hanya bertindak jika pengguna yang menjalankannya juga berwenang: agar seseorang dapat melakukan sesuatu melalui agen, berikan izinnya ke perannya di',
+      actionsRoles: 'Peran & izin',
+      actionsHumanOnly: 'Hanya manusia',
       actionsNone: 'Agen ini tidak memiliki tindakan bisnis.',
+      reachTitle: 'Pratinjau untuk seseorang',
+      reachPick: 'Pilih seseorang',
+      reachHint:
+        'Pilih seseorang untuk melihat tindakan mana yang dapat ia lakukan melalui agen ini.',
+      reachUnavailable: 'Pratinjau tidak tersedia.',
+      reachAll: '{{name}} dapat melakukan semua ini melalui agen ini.',
+      reachNone:
+        'Peran {{name}} tidak memberikan tindakan ini, jadi agen ini tidak dapat melakukan apa pun untuknya.',
+      reachSome: 'Dicoret: tidak diberikan ke peran {{name}}. Berikan di',
       skillsHint:
         'Keterampilan bawaan tim yang digunakan pada setiap eksekusi semua agen. Ubah di halaman Keterampilan.',
       skillsNone: 'Belum ada keterampilan bawaan tim.',

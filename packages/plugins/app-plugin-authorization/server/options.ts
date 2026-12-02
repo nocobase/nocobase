@@ -15,6 +15,8 @@ export interface AuthorizationOptionsAction {
   readonly title: OptionText;
   readonly description?: OptionText;
   readonly risk?: ResourceActionRisk;
+  /** Why only a person may take it: no credential, nor an agent acting for a person, holds it. */
+  readonly humanOnly?: OptionText;
   /** Composites only: page ids whose access a role editor turns this action on with. */
   readonly defaultFor?: readonly string[];
 }
@@ -113,6 +115,9 @@ function actionOption(action: ResourceItemAction): AuthorizationOptionsAction {
     name: action.name,
     title: title(action.title, action.name),
     ...(action.risk ? { risk: action.risk } : {}),
+    ...(action.humanOnly === undefined
+      ? {}
+      : { humanOnly: title(action.humanOnly, '') }),
     ...(action.description === undefined
       ? {}
       : { description: title(action.description, '') }),

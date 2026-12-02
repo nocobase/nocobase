@@ -19,6 +19,40 @@ function withGrants(
 }
 
 describe('resource types', () => {
+  it('keeps which actions agents have by default, never on a human-only action', () => {
+    const authz = createAuthorization({ plugins: [] });
+    const items = new ResourceItems();
+    items.add({
+      id: 'crm.deals',
+      title: 'Deals',
+      actions: [
+        { name: 'view', agentDefault: true },
+        { name: 'delete', humanOnly: 'Only a person deletes deals.' },
+      ],
+    });
+    authz.resourceTypes.add({
+      type: 'crm',
+      actions: [{ name: 'view' }, { name: 'delete' }],
+      items,
+    });
+    expect(
+      authz.resourceTypes.action({ type: 'crm', id: 'crm.deals' }, 'view'),
+    ).toEqual({ name: 'view', agentDefault: true });
+    expect(() =>
+      new ResourceItems().add({
+        id: 'crm.leads',
+        title: 'Leads',
+        actions: [{ name: 'delete', humanOnly: 'No.', agentDefault: true }],
+      }),
+    ).toThrow(/both humanOnly and agentDefault/u);
+    expect(() =>
+      authz.resourceTypes.add({
+        type: 'erp',
+        actions: [{ name: 'void', humanOnly: 'No.', agentDefault: true }],
+      }),
+    ).toThrow(/both humanOnly and agentDefault/u);
+  });
+
   it('registers a type with its capabilities and no display data', () => {
     const authz = createAuthorization({ plugins: [] });
     const items = new ResourceItems();
