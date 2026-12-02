@@ -27,6 +27,11 @@ import {
 import { RunWorker } from '../agent/worker.ts';
 
 import { workerJournal } from '../lib/journal.ts';
+
+// Keep the supervisor's existing run marker visible in ps for orphan recovery across upgrades.
+const marker = process.argv[2];
+process.title = marker === undefined ? 'nb-r-worker' : `nb-r-worker ${marker}`;
+
 const journal = workerJournal(
   runnerPaths(),
   process.env.NOCOBASE_RUNNER_LOG_ID ?? 'unknown',
