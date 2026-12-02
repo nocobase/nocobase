@@ -27,7 +27,7 @@ NocoBase는 기업이 AI로 비즈니스 시스템을 구축하고 운영하기 
 
 이 저장소는 AI 개발을 위해 설계된 오픈소스 애플리케이션 기반인 **NocoBase Core**의 소스 코드입니다. 새 앱을 초기화하면 30개 이상의 즉시 사용 가능한 기본 모듈, 일관된 아키텍처, 내장 AI 기능이 함께 준비되므로 코딩 에이전트는 비즈니스 로직에 집중할 수 있고, 배포된 시스템은 독립적으로 실행됩니다.
 
-https://github.com/user-attachments/assets/bf40dc4c-39da-4bd9-8484-e6ea31da0af6
+https://github.com/user-attachments/assets/a6611b33-e233-4672-9783-97b101fb6502
 
 [공식 사이트](https://www.nocobase.com/ko-KR/) · [Core 소개](https://www.nocobase.com/ko-KR/core/) · [문서](https://docs.nocobase.com/) · [빠른 시작](#빠른-시작) · [Studio](https://www.nocobase.com/ko-KR/studio/) · [오픈소스 앱](https://www.nocobase.com/ko-KR/solutions/) · [커뮤니티](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 로그인하면 홈 화면에서 Core의 내장 기능 목록과 복사해 바로 쓸 수 있는 시작 프롬프트를 확인할 수 있습니다.
 
-![NocoBase Core 홈 화면](./.github/assets/readme/home-en.png)
+![NocoBase Core 홈 화면](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 왼쪽 하단 사이드바의 **System settings**(시스템 설정)를 열면 사용자 및 역할 권한, 로그인 방식, 워크플로, 알림, AI 모델 서비스, 파일 저장소, 데이터베이스 탐색기, 플러그인 등 바로 사용할 수 있는 내장 기능을 살펴볼 수 있습니다.
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="역할 및 권한"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="역할 및 권한"><br>
       <sub><b>역할 및 권한</b>: 페이지, 작업, 데이터 접근 규칙</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="인증"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="인증"><br>
       <sub><b>인증</b>: 비밀번호, CLI 로그인, API 키, OIDC SSO, 2FA, 패스키</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="모델 서비스"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="모델 서비스"><br>
       <sub><b>모델 서비스</b>: 클라우드 모델과 로컬 호스팅 모델을 하나의 인터페이스로 통합</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="플러그인"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="플러그인"><br>
       <sub><b>플러그인</b>: CLI로 활성화하고 관리하는 모듈형 기능</sub>
     </td>
   </tr>

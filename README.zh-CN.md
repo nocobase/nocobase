@@ -27,7 +27,7 @@ NocoBase 是企业用 AI 开发和运行业务系统的开源平台。人提需�
 
 本仓库是 **NocoBase 应用底座（Core）** 的开源源码。初始化新应用即具备 30 多项开箱即用的基础能力、统一架构和内置 AI 能力，让 Coding Agent 专心写业务，搭配你熟悉的 Claude Code、Codex、Cursor、OpenCode、Antigravity 等编码工具即可独立起步，系统发布后独立运行。
 
-https://github.com/user-attachments/assets/5015460b-955d-4883-84c2-19c1f49be58d
+https://github.com/user-attachments/assets/2899e714-40c2-4636-ab36-1b1333645ecc
 
 [官网](https://www.nocobase.com/zh-CN/) · [Core 介绍](https://www.nocobase.com/zh-CN/core/) · [文档](https://docs.nocobase.com/zh-CN/) · [快速开始](#快速开始) · [工作台（Studio）](https://www.nocobase.com/zh-CN/studio/) · [开源应用](https://www.nocobase.com/zh-CN/solutions/) · [社区论坛](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ pnpm dev
 
 登录后，首页直接展示 Core 的内置能力与可复制的起步提示词：
 
-![NocoBase Core 首页](./.github/assets/readme/home-zh.png)
+![NocoBase Core 首页](https://github.com/user-attachments/assets/b87be443-627e-4132-afd9-6db90ccbee05)
 
 点击左下角 **系统设置**，即可查看开箱即用的各项基础能力，涵盖用户与角色权限、身份认证、流程管理、通知、AI 模型服务、文件存储、数据库与插件等：
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-zh.png" alt="角色与权限"><br>
+      <img src="https://github.com/user-attachments/assets/471133c8-f4aa-40f3-9996-37d7eaac8b22" alt="角色与权限"><br>
       <sub><b>角色与权限</b>：页面、操作与数据权限规则</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-zh.png" alt="身份认证"><br>
+      <img src="https://github.com/user-attachments/assets/5884c64d-c91f-4a12-85e5-2011f5e3f4dd" alt="身份认证"><br>
       <sub><b>身份认证</b>：账号密码、CLI 登录、API 密钥、企业 SSO、2FA 与通行密钥</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-zh.png" alt="模型服务"><br>
+      <img src="https://github.com/user-attachments/assets/68a10264-1d20-4ad1-8d70-6ff2b82a0b82" alt="模型服务"><br>
       <sub><b>模型服务</b>：统一接入云端大模型与本地部署模型</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-zh.png" alt="插件管理"><br>
+      <img src="https://github.com/user-attachments/assets/0a6293c4-60d2-428e-a491-d46c5d949d1c" alt="插件管理"><br>
       <sub><b>插件</b>：开箱即用的模块化基础能力，通过 CLI 管理</sub>
     </td>
   </tr>

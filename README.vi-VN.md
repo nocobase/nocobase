@@ -27,7 +27,7 @@ NocoBase là nền tảng mã nguồn mở giúp doanh nghiệp xây dựng và 
 
 Kho mã này chứa mã nguồn của **NocoBase Core**, nền móng ứng dụng mã nguồn mở được thiết kế cho phát triển bằng AI. Mỗi ứng dụng mới khởi tạo đều có sẵn hơn 30 khối chức năng nền tảng, một kiến trúc thống nhất và năng lực AI tích hợp, giúp coding agent tập trung vào logic nghiệp vụ của bạn và hệ thống sau khi phát hành chạy độc lập.
 
-https://github.com/user-attachments/assets/7a6a5f82-f969-402a-a47e-ab70cf4caa21
+https://github.com/user-attachments/assets/2db83c71-e6e1-4ca4-a8b4-3afe746e4dc9
 
 [Trang web](https://www.nocobase.com/vi-VN/) · [Tổng quan Core](https://www.nocobase.com/vi-VN/core/) · [Tài liệu](https://docs.nocobase.com/) · [Bắt đầu nhanh](#bắt-đầu-nhanh) · [Studio](https://www.nocobase.com/vi-VN/studio/) · [Ứng dụng mã nguồn mở](https://www.nocobase.com/vi-VN/solutions/) · [Cộng đồng](https://forum.nocobase.com/)
 
@@ -84,28 +84,28 @@ Mở URL `Local:` do coding agent trả về hoặc do `pnpm dev` in ra (ví d�
 
 Sau khi đăng nhập, trang chủ liệt kê các khối chức năng có sẵn của Core kèm các prompt mẫu có thể sao chép ngay:
 
-![Trang chủ NocoBase Core](./.github/assets/readme/home-en.png)
+![Trang chủ NocoBase Core](https://github.com/user-attachments/assets/62048a51-476d-4479-bd6c-f5ba13a6d0b0)
 
 Mở **System settings** (Cài đặt hệ thống) ở thanh bên góc dưới bên trái để xem các tính năng nền tảng có sẵn ngay khi khởi tạo, gồm người dùng và phân quyền vai trò, phương thức đăng nhập, workflow, thông báo, dịch vụ AI model, lưu trữ tệp tin, trình duyệt cơ sở dữ liệu và plugin:
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/roles-en.png" alt="Vai trò và phân quyền"><br>
+      <img src="https://github.com/user-attachments/assets/171e041d-f712-41b6-9925-1307b1e437b2" alt="Vai trò và phân quyền"><br>
       <sub><b>Vai trò &amp; phân quyền</b>: quy tắc truy cập trang, thao tác và dữ liệu</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/auth-en.png" alt="Xác thực"><br>
+      <img src="https://github.com/user-attachments/assets/94bcc4b4-5073-409e-8416-3db140052a3d" alt="Xác thực"><br>
       <sub><b>Xác thực</b>: mật khẩu, đăng nhập CLI, API key, OIDC SSO, 2FA, passkey</sub>
     </td>
   </tr>
   <tr>
     <td width="50%">
-      <img src="./.github/assets/readme/models-en.png" alt="Dịch vụ model"><br>
+      <img src="https://github.com/user-attachments/assets/3084f9dd-0408-4a2e-b64e-ac2b335fd95b" alt="Dịch vụ model"><br>
       <sub><b>Dịch vụ model</b>: kết nối model đám mây và model tự triển khai qua một giao diện thống nhất</sub>
     </td>
     <td width="50%">
-      <img src="./.github/assets/readme/plugins-en.png" alt="Plugin"><br>
+      <img src="https://github.com/user-attachments/assets/80933e77-c4cd-430a-bc55-ae40736ad24f" alt="Plugin"><br>
       <sub><b>Plugin</b>: các năng lực dạng mô-đun bật và quản lý qua CLI</sub>
     </td>
   </tr>
