@@ -13,11 +13,15 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import { runnerPaths } from '../src/lib/home.ts';
+import { runLogPath, runnerPaths } from '../src/lib/home.ts';
 import ConfigSet from '../src/commands/config/set.ts';
 import { localCommand } from './command-fixture.ts';
 import { readRecords } from '../src/core/supervisor.ts';
-import { PROTOCOL_VERSION } from '../src/protocol/index.ts';
+import {
+  PROTOCOL_VERSION,
+  RUNNER_ROUTES,
+  routePath,
+} from '../src/protocol/index.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
 import {
   cli,
@@ -668,6 +672,24 @@ describe('runner end to end', () => {
     );
     await waitFor(() => run.status === 'completed', 15_000, 'completion');
     expect(run.complete?.handledInputIds).toEqual([pending.id]);
+  });
+
+  it('logs the gateway error before retrying run completion', async () => {
+    const run = server.enqueue();
+    const runId = run.payload.run.id;
+    const route = routePath(RUNNER_ROUTES.complete, { runId });
+    server.gatewayErrorOnNextReport = route;
+
+    await daemon();
+    await waitFor(() => run.status === 'completed', 15_000, 'completion');
+
+    const messages = readFileSync(runLogPath(runnerPaths(home), runId), 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).msg);
+    expect(messages).toContain(
+      `run ${runId}: report failed (POST ${route} answered 502 (server="nginx" body="502 Bad Gateway")); retrying`,
+    );
   });
 
   it('starts another turn when complete answers RUN_INPUT_PENDING', async () => {

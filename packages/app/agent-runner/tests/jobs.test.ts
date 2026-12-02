@@ -2,7 +2,7 @@
 // repository into a worktree of its own, runs a tiny build that produces a tarball, and streams it to the fake
 // server's upload route; plus failures, the timeout, cancelling, and what the command can see.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import {
   afterAll,
@@ -16,7 +16,13 @@ import {
 
 import { buildJobEnv } from '../src/core/jobs/env.ts';
 import { LineChunker } from '../src/core/jobs/process.ts';
-import type { BuildJobSpec } from '../src/protocol/index.ts';
+import { jobRecordKey } from '../src/core/supervisor.ts';
+import { runLogPath, runnerPaths } from '../src/lib/home.ts';
+import {
+  RUNNER_ROUTES,
+  routePath,
+  type BuildJobSpec,
+} from '../src/protocol/index.ts';
 import { FakeServer, waitFor, type FakeJob } from './fake-server.ts';
 import {
   cliEnv,
@@ -290,6 +296,29 @@ describe('jobs', () => {
     expect(byRef.result).toMatchObject({ kind: 'build', sha: head });
     await ended(missing);
     expect(missing.fail).toMatchObject({ reason: 'checkoutFailed' });
+  });
+
+  it('logs the gateway error before retrying the job failure report', async () => {
+    const job = server.enqueueJob({
+      kind: 'build',
+      spec: build({ command: { shell: 'exit 3' } }),
+    });
+    const jobId = job.payload.job.id;
+    const route = routePath(RUNNER_ROUTES.jobFail, { jobId });
+    server.gatewayErrorOnNextReport = route;
+
+    daemon();
+    await ended(job);
+
+    expect(job.fail).toMatchObject({ reason: 'commandFailed', exitCode: 3 });
+    const logFile = runLogPath(runnerPaths(home), jobRecordKey(jobId));
+    const messages = readFileSync(logFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).msg);
+    expect(messages).toContain(
+      `job ${jobId}: report failed (POST ${route} answered 502 (server="nginx" body="502 Bad Gateway")); retrying`,
+    );
   });
 
   it('reports a failing command with its exit code, and a missing output', async () => {

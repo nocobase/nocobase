@@ -232,8 +232,10 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
       } catch (error) {
         if (error instanceof ApiError && !error.transient) {
           this.fatal = error;
+          const detail =
+            error.apiStatus === undefined ? error.message : error.reason;
           this.options.log?.(
-            `events: giving up on run ${this.options.runId}: ${error.reason}`,
+            `events: giving up on run ${this.options.runId}: ${detail}`,
           );
           this.options.onFatal?.(error);
           return;

@@ -1,11 +1,14 @@
 // A small JSON client for an application server. Answers are `{ data }`; `get` and `post` return `data`. Every
 // failure becomes an `ApiError` carrying the standard error body's `reason`, `NETWORK` when no response arrived, and
 // `HTTP_<status>` otherwise.
+import { sanitizeLog } from '@nocobase/logging';
 import type { z } from 'zod';
 
 import {
   ERROR_API_STATUS,
   EXIT_CODES,
+  HEADERS,
+  createRedactor,
   exitCodeFor,
   readErrorBody,
   type ExitCode,
@@ -79,6 +82,45 @@ export interface RequestOptions {
   query?: Record<string, string>;
   timeoutMs?: number;
   signal?: AbortSignal;
+}
+
+function responseDiagnostic(
+  headers: Headers,
+  text: string,
+  requestHeaders: Record<string, string>,
+): string {
+  const redactor = createRedactor(
+    Object.entries(requestHeaders)
+      .filter(([name]) => name.toLowerCase() !== HEADERS.protocol)
+      .map(([, value]) => value),
+  );
+  const excerpt = (value: string, limit: number): string => {
+    const safe = String(sanitizeLog(redactor.text(value)))
+      .replace(/[\p{Cc}\p{Cf}\s]+/gu, ' ')
+      .trim();
+    return safe.length > limit ? `${safe.slice(0, limit - 1)}…` : safe;
+  };
+  const server = excerpt(headers.get('server') ?? '', 100);
+  const sample = text.trimStart().slice(0, 8192);
+  const contentType = headers
+    .get('content-type')
+    ?.split(';')[0]
+    .trim()
+    .toLowerCase();
+  // Gateway pages can echo request details below the heading or inside HTML attributes.
+  const page = sample.startsWith('<') || contentType === 'text/html';
+  const preview = page
+    ? (/<(title|h1)\b[^>]*>([^<]*)<\/\1\s*>/iu.exec(sample)?.[2] ?? '')
+    : contentType === 'text/plain' || contentType === undefined
+      ? sample
+      : '';
+  const body = excerpt(preview, 200);
+  return [
+    server ? `server=${JSON.stringify(server)}` : '',
+    body ? `body=${JSON.stringify(body)}` : '',
+  ]
+    .filter(Boolean)
+    .join(' ');
 }
 
 export class ApiClient {
@@ -266,10 +308,15 @@ export class ApiClient {
           error.metadata,
           error.status,
         );
+      const diagnostic = responseDiagnostic(
+        response.headers,
+        parsed === undefined ? text : '',
+        this.options.headers,
+      );
       throw new ApiError(
         response.status,
         `HTTP_${response.status}`,
-        `${method} ${url.pathname} answered ${response.status}`,
+        `${method} ${url.pathname} answered ${response.status}${diagnostic ? ` (${diagnostic})` : ''}`,
       );
     }
     return parsed;
