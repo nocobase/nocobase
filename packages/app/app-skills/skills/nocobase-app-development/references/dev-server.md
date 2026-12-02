@@ -24,7 +24,13 @@ When developing with `PROXY_TARGET_URL`, set only `APP_VITE_DEV_HOST=0.0.0.0` to
 
 ## Isolated UI verification
 
-Use [`pnpm nocobase screenshot`](screenshots.md) to start a disposable app for UI verification. It selects its own loopback ports and Vite cache. Keep it running with `--serve` for repeated captures and use Ctrl+C to stop it. Never use `pkill` or `killall` against shared development processes or take over default development ports.
+Use [`pnpm nocobase screenshot`](screenshots.md) to start a disposable app for UI verification. It selects its own loopback ports and Vite cache. Keep it running with `--serve` for repeated captures and use Ctrl+C to stop it. Keep default development ports available to the processes that already own them.
+
+## Stopping a development server
+
+Use Ctrl+C in the terminal that started a foreground server. For a background server, signal the exact PID you recorded when you started it. If you have only the task's dedicated listening port, find its listener PID and check that the process's working directory belongs to this task before sending `SIGTERM` to that PID. If you cannot verify ownership, leave the process running.
+
+The machine may also host the Runner and other tasks' development servers. Never use `pkill -f`, `pgrep | kill`, `killall`, or any other name, pattern, or path match to terminate processes. The Runner automatically cleans up leftover child processes when its run ends.
 
 ## What restarts the development run
 

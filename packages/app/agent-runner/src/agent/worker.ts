@@ -186,6 +186,8 @@ export function workspaceNotes(options: {
   lines.push(
     `TMPDIR, TMP and TEMP point to ${tmpDir}, which you and your child processes may write.`,
     'All runs of this task share a fixed workspace on this machine, including other agents and read-only runs. Coordinate concurrent changes yourself. Each agent resumes its own session here; old attempt directories and sessions are not migrated.',
+    'This machine can run the Runner and development servers from several tasks at once. Never terminate processes by matching names, patterns, or paths, including with `pkill -f`, `pgrep | kill`, or `killall` targeting `nocobase`, `pnpm dev`, `vite`, or `node`.',
+    "To stop a background service, signal only the exact PID you recorded when you started it, or find the listening PID on your task's dedicated port and verify that its working directory (cwd) belongs to this task before stopping it. The Runner automatically cleans up this run's leftover child processes when it ends.",
   );
   if (dirs.length > 0) {
     lines.push(

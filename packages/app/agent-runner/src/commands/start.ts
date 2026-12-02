@@ -60,6 +60,7 @@ export default class Start extends RunnerCommand {
 
   async run(): Promise<{ pid: number }> {
     const { flags } = await this.parse(Start);
+    if (flags.foreground) process.title = 'nb-r-daemon';
     const paths = this.paths;
     const registered = await readConnections(paths);
     const connections = registered.filter(

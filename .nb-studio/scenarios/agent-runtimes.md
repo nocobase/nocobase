@@ -18,6 +18,12 @@ function: Agent runtime administration
     "requires": ["runner"]
   },
   {
+    "key": "agent-runtimes.identify-processes",
+    "title": "An operator identifies the Runner processes on a shared Linux host",
+    "expected": "The process list shows distinct titles for the Runner launcher, daemon, and worker without exposing their versioned executable paths.",
+    "requires": ["runner"]
+  },
+  {
     "key": "agent-runtimes.configure",
     "title": "An operator changes Runner settings",
     "expected": "The runtime details show the saved name and configuration.",
