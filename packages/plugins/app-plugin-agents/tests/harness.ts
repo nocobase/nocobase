@@ -42,6 +42,7 @@ import type {
   SettingsItem,
 } from '../shared/access.js';
 import type { AgentStatus, RunnerModelEntry } from '../shared/agents.js';
+import type { ModelServiceView } from '../shared/models.js';
 import { agentsRepo } from '../server/core/agents/agent.store.js';
 import { replaceAttachments } from '../server/core/skills/skill.store.js';
 
@@ -310,6 +311,8 @@ export async function createHarness(
     /** The application's skill policy the admin routes enforce. */
     readonly skillPolicy?: SkillPolicy;
     readonly usagePolicy?: UsagePolicy;
+    /** False: no Chat Agent is added for the chat models of the services a test adds. */
+    readonly chatAgents?: boolean;
   } = {},
 ): Promise<Harness> {
   const testDatabase = await createTestDatabase({
@@ -371,6 +374,40 @@ export async function createHarness(
     onError: () => undefined,
   });
 
+  if (options.chatAgents !== false) {
+    // Online chats in the panel answer through Chat Agents. Most tests are about something else, so every enabled
+    // chat model a test's service offers becomes a Chat Agent, as an administrator would add it; a test of Chat Agents
+    // themselves turns this off (`chatAgents: false`).
+    const store = services.models.services;
+    const addChatAgents = async (view: ModelServiceView): Promise<void> => {
+      if (!view.enabled) return;
+      for (const model of view.models) {
+        if (model.kind !== 'chat') continue;
+        try {
+          await services.agents.createChatAgents(
+            { modelService: view.name, agents: [{ model: model.value }] },
+            null,
+          );
+        } catch {
+          // Already a Chat Agent.
+        }
+      }
+    };
+    const create = store.create.bind(store);
+    const update = store.update.bind(store);
+    Object.assign(store, {
+      create: async (input: Parameters<typeof store.create>[0]) => {
+        const view = await create(input);
+        await addChatAgents(view);
+        return view;
+      },
+      update: async (...args: Parameters<typeof store.update>) => {
+        const view = await update(...args);
+        await addChatAgents(view);
+        return view;
+      },
+    });
+  }
   const runners = services;
   const finished: Run[] = [];
   const harness = {

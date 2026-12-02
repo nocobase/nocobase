@@ -18,6 +18,7 @@ import type { Hono, MiddlewareHandler } from 'hono';
 
 import type { SettingsAction } from '../../shared/access.js';
 import type { Agents } from '../composition.js';
+import { chatAgentModels, usableChatAgents } from '../core/agents/index.js';
 import { forbidden } from '../kernel/errors.js';
 import { domainRouter } from '../kernel/http.js';
 import type { AdminEnv } from '../routes/admin.js';
@@ -85,7 +86,7 @@ export function createModelRoutes(
         columns: ['name', 'title', 'provider', 'models'],
       }),
       description:
-        'The enabled model services and their models of one kind (`chat` by default), for whoever picks a model; names only, never keys.',
+        'The enabled model services and their models of one kind (`chat` by default), for whoever picks a model; names only, never keys. With `chatAgents`, only the chat models that are enabled Chat Agents the caller may chat with, each labelled with its agent’s name: the chat panel’s list.',
       responses: {
         200: listResponse(ModelCatalogServiceSchema),
         ...apiErrorResponses,
@@ -93,10 +94,21 @@ export function createModelRoutes(
     }),
     apiValidator('query', ModelCatalogQuery),
     async (context) => {
-      const { services } = await online.gateway.catalog(
-        context.req.valid('query').kind,
+      const query = context.req.valid('query');
+      const { services } = await online.gateway.catalog(query.kind);
+      if (!query.chatAgents || query.kind !== 'chat')
+        return context.json({
+          data: services,
+          meta: { total: services.length },
+        });
+      // The chat panel's list: only the models people added as Chat Agents and the caller may talk to.
+      const usable = usableChatAgents(
+        await agents.agents.list(),
+        await online.services.list(),
+        await context.get('caller').chatAudience(),
       );
-      return context.json({ data: services, meta: { total: services.length } });
+      const data = chatAgentModels(services, usable);
+      return context.json({ data, meta: { total: data.length } });
     },
   );
   router.post(

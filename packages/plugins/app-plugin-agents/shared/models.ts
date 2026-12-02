@@ -200,9 +200,21 @@ export function isOpenCodeUrl(baseUrl: string | null | undefined): boolean {
   }
 }
 
+/** The Chat Agent a chat model stands for in the chat panel's list (`GET agents/models?chatAgents=true`). */
+export interface ModelChatAgent {
+  readonly id: string;
+  /** What it is good at; null when nobody wrote it. */
+  readonly description: string | null;
+  /** Its thinking level; null for the provider's default. */
+  readonly effort: string | null;
+  readonly webSearch: boolean;
+}
+
 export interface ModelOption {
   /** Derived by the server; absent on older servers means unsupported. */
   readonly capabilities?: ModelCapabilities;
+  /** In the chat panel's list, the Chat Agent this model stands for; its label is the agent's name. */
+  readonly agent?: ModelChatAgent;
   /** The provider's model id. */
   readonly value: string;
   readonly label: string;
