@@ -17,7 +17,7 @@ const service = (
   baseUrl: null,
   apiKeyEncrypted: null,
   enabled,
-  models: JSON.stringify(models),
+  models,
   sort: 0,
   createdAt: at,
   updatedAt: at,
@@ -46,7 +46,16 @@ describeMigration('202612020001_ag_chat_agents', {
   up: async ({ connection }) => {
     const rows = await connection.query
       .selectFrom('agAgents')
-      .select(['id', 'name', 'source', 'type', 'status', 'model'])
+      .select([
+        'id',
+        'name',
+        'source',
+        'type',
+        'status',
+        'model',
+        'modelEntries',
+        'runnerIds',
+      ])
       .where('source', '=', 'service')
       .orderBy('name')
       .execute();
@@ -58,6 +67,16 @@ describeMigration('202612020001_ag_chat_agents', {
         type: 'online',
         status: 'enabled',
         model: 'deepseek-flash',
+        // Stored as JSON values, read back as the application reads them.
+        modelEntries: [
+          {
+            modelService: 'deepseek',
+            model: 'deepseek-flash',
+            effort: null,
+            webSearch: true,
+          },
+        ],
+        runnerIds: [],
       },
       {
         id: chatAgentId('deepseek', 'deepseek-v4'),
@@ -66,6 +85,15 @@ describeMigration('202612020001_ag_chat_agents', {
         type: 'online',
         status: 'enabled',
         model: 'deepseek-v4',
+        modelEntries: [
+          {
+            modelService: 'deepseek',
+            model: 'deepseek-v4',
+            effort: null,
+            webSearch: true,
+          },
+        ],
+        runnerIds: [],
       },
     ]);
   },
