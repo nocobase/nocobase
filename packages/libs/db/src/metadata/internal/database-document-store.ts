@@ -187,6 +187,25 @@ export class DatabaseCollectionMetadataStore implements CollectionMetadataStore 
     return row ? this.fromRow(row) : undefined;
   }
 
+  async getMany(
+    names: readonly string[],
+  ): Promise<ReadonlyMap<string, StoredCollectionMetadata>> {
+    const records = new Map<string, StoredCollectionMetadata>();
+    for (const name of names) validateCollectionMetadataStoreName(name);
+    await this.initialize();
+    const knex = await this.options.resolveClient();
+    for (let offset = 0; offset < names.length; offset += 1000) {
+      const rows = (await this.table(knex)
+        .select(['name', 'document', 'revision'])
+        .whereIn(
+          'name',
+          names.slice(offset, offset + 1000),
+        )) as CollectionMetadataRow[];
+      for (const row of rows) records.set(row.name, this.fromRow(row));
+    }
+    return records;
+  }
+
   async list(
     options: ListCollectionMetadataOptions = {},
   ): Promise<CollectionMetadataPage> {

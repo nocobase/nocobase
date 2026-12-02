@@ -108,4 +108,4 @@ if (this.app.container.has(serverFileRepositoryManagerToken))
 
 ## Local disk usage
 
-`manager.localDiskUsage()` reports whether the Drive's default disk uses the `fs` driver and which registered file Collections hold at least one record on an `fs` disk. It returns `{ connection, collection }` pairs and lists unreadable connections in `uncheckedConnections`. It checks stored disk names once per registered Collection and connection, including when new uploads use a different disk. Register custom file Collections at startup with `registerUsage()` or `defineFileRepositoryApiRoutes()` so the report includes their existing files.
+`manager.localDiskUsage()` reports whether the Drive's default disk uses the `fs` driver and which file Collections hold at least one record on an `fs` disk. It returns `{ connection, collection }` pairs and lists unreadable connections in `uncheckedConnections`. PostgreSQL filters and inspects tables with the file field layout in a batch. Each matching Collection gets one existence query, covering older Collections created directly in migrations as well as registered features.

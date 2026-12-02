@@ -1,5 +1,7 @@
 ---
 '@nocobase/app-plugin-file': patch
+'@nocobase/db': patch
+'@nocobase/db-postgres': patch
 ---
 
-Speed up cluster readiness checks by querying registered file collections for records on local disks.
+Speed up PostgreSQL cluster readiness checks by inspecting file collections in batches, including collections created by older applications.

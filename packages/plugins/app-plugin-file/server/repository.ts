@@ -165,7 +165,7 @@ export interface LocalDiskCollection {
 export interface LocalDiskUsage {
   /** The Drive's default disk stores objects on this host's file system. */
   readonly defaultDiskIsLocal: boolean;
-  /** Registered file Collections holding at least one record on a local disk. */
+  /** File Collections holding at least one record on a local disk. */
   readonly collections: readonly LocalDiskCollection[];
   /** Connections whose Collections could not be read, so their files are of unknown location. */
   readonly uncheckedConnections: readonly string[];
@@ -256,8 +256,8 @@ export class ServerFileRepositoryManager {
   }
 
   /**
-   * Reports which registered file Collections keep objects on a local file-system disk, which other instances of the
-   * application cannot read. The check reads each Collection's stored disk names regardless of where new files go.
+   * Reports which file Collections keep objects on a local file-system disk, which other instances of the application
+   * cannot read. The check uses the file field layout and reads each Collection's stored disk names.
    * Disks are identified by name and driver only; their locations and credentials are never read. A connection that
    * cannot be read is listed in `uncheckedConnections` instead of failing the whole report.
    */
@@ -282,25 +282,15 @@ export class ServerFileRepositoryManager {
       this.config?.get<DatabaseConnectionsConfig>('database'),
     );
     const names = connectionNames?.length ? connectionNames : [undefined];
-    const usages = this.usages.list();
     for (const name of names) {
       let connection: DatabaseConnection | undefined;
       try {
         connection = this.database.connection(name);
-        const defaultName = names[0] ?? connection.name;
-        const candidates = new Set<string>();
-        for (const usage of usages) {
-          if ((usage.connection ?? defaultName) === connection.name) {
-            candidates.add(usage.collection);
-          }
-        }
-        if (candidates.size === 0) {
-          // Keep reporting unavailable connections even when no file usage is registered there.
-          await connection.schemaInspector.listSchemas();
-        }
-        for (const collection of candidates) {
-          const definition = await connection.collections.get(collection);
-          if (!definition || (definition.kind ?? 'table') !== 'table') continue;
+        for await (const definition of connection.collections.scan({
+          requiredFields: FILE_COLUMNS,
+        })) {
+          const collection = definition.name;
+          if (!collection || (definition.kind ?? 'table') !== 'table') continue;
           const fields = new Set(
             (definition.fields ?? []).map(({ name }) => name),
           );
