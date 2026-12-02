@@ -650,19 +650,28 @@ export class FlowModelRepository extends Repository {
     for (const n of uniqueNodes) {
       uidMap[n.uid] = uid();
     }
-    // 2) 父先于子，同时在同一父/同一分组内按原 sort 顺序插入
-    const sorted = uniqueNodes.sort((a, b) => {
-      if (a.depth !== b.depth) return a.depth - b.depth;
-      const ap = a.parent || '';
-      const bp = b.parent || '';
-      if (ap !== bp) return ap < bp ? -1 : 1;
-      const at = a.type || '';
-      const bt = b.type || '';
-      if (at !== bt) return at < bt ? -1 : 1;
-      const as = a.sort ?? 0;
-      const bs = b.sort ?? 0;
-      return as - bs;
-    });
+    // A legacy closure row can report a different depth from the chain of selected direct parents.
+    const byUid = new Map(uniqueNodes.map((node) => [node.uid, node]));
+    const depths = new Map([[modelUid, 0]]);
+    for (const node of uniqueNodes) {
+      const chain = new Set<DuplicateModelNode>();
+      let current = node;
+      while (!depths.has(current.uid)) {
+        const parent = byUid.get(current.parent);
+        if (!parent || chain.has(current)) {
+          // The source query establishes membership in this subtree even if the parent chain is broken or cyclic.
+          current.parent = modelUid;
+          depths.set(current.uid, 1);
+          break;
+        }
+        chain.add(current);
+        current = parent;
+      }
+      for (const child of Array.from(chain).reverse()) {
+        if (child !== current) depths.set(child.uid, depths.get(child.parent) + 1);
+      }
+    }
+    const sorted = _.orderBy(uniqueNodes, [(node) => depths.get(node.uid), 'parent', 'type', (node) => node.sort ?? 0]);
 
     const treePath = this.database.getModel('flowModelTreePath');
     const transaction = options?.transaction;
@@ -677,7 +686,14 @@ export class FlowModelRepository extends Repository {
       sort?: number | null;
     }> = [];
 
+    let previousDepth = 0;
     for (const n of sorted) {
+      const depth = depths.get(n.uid);
+      if (depth !== previousDepth && paths.length) {
+        // A child's creation hooks can query the paths of its parent and ancestors in this transaction.
+        await treePath.bulkCreate(paths.splice(0), { transaction, hooks: false, returning: false });
+      }
+      previousDepth = depth;
       const newUid = uidMap[n.uid];
       const newParentUid = n.uid !== modelUid && n.parent ? uidMap[n.parent] ?? null : null;
 
@@ -706,13 +722,12 @@ export class FlowModelRepository extends Repository {
         type: newParentUid ? n.type : null,
         async: !!n.async,
       });
-      const pathParent = parents.has(newParentUid) ? newParentUid : null;
-      if (pathParent) {
-        const counts = siblingCounts.get(pathParent) ?? new Map<string | null, number>();
+      if (newParentUid) {
+        const counts = siblingCounts.get(newParentUid) ?? new Map<string | null, number>();
         const sort = (counts.get(n.type) ?? 0) + 1;
         counts.set(n.type, sort);
-        siblingCounts.set(pathParent, counts);
-        let ancestor: string | null = pathParent;
+        siblingCounts.set(newParentUid, counts);
+        let ancestor: string | null = newParentUid;
         let depth = 1;
         while (ancestor) {
           paths.push({ ancestor, descendant: newUid, depth, sort: depth === 1 ? sort : null });
@@ -720,7 +735,7 @@ export class FlowModelRepository extends Repository {
           depth++;
         }
       }
-      parents.set(newUid, pathParent);
+      parents.set(newUid, newParentUid);
       while (paths.length >= duplicatePathBatchSize) {
         await treePath.bulkCreate(paths.splice(0, duplicatePathBatchSize), {
           transaction,
