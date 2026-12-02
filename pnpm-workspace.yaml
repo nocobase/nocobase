@@ -122,7 +122,7 @@ catalog:
   shadcn: ^4.13.1
   lightningcss: ^1.32.0
   tailwindcss: ^4.1.4
-  tar: ^7.5.22
+  tar: 8.0.0
   tedious: ^20.4.1
   tsx: ^4.21.0
   tw-animate-css: ^1.2.5

@@ -6,7 +6,9 @@ import {
   readFile,
   readdir,
   rm,
+  stat,
   symlink,
+  truncate,
   writeFile,
 } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -157,6 +159,14 @@ describe('SQLite application backup', () => {
       excludeDisks: ['artifacts'],
     });
   }
+
+  it('rejects a backup with a truncated gzip trailer', async () => {
+    await createOnline();
+    await truncate(archive, (await stat(archive)).size - 1);
+    await expect(verifyBackup(archive, { target })).resolves.toMatchObject({
+      ok: false,
+    });
+  });
 
   it('creates and verifies a backup with 200,000 snapshot references', async () => {
     const db = new Sqlite(dbFile);

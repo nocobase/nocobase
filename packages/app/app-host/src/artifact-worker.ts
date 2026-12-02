@@ -29,8 +29,8 @@ async function main(): Promise<void> {
     await extractTar({
       cwd: destination,
       file: archive,
-      gzip: true,
       preservePaths: false,
+      chmod: true,
       strict: true,
       filter(entryPath) {
         const normalized = path.posix.normalize(

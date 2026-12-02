@@ -133,14 +133,13 @@ export async function inspectArtifact(
 ): Promise<ArtifactMetadata> {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'releases-artifact-'));
   try {
-    // tar invokes filter from stream callbacks, outside the extraction promise: skip rejected entries and throw only
-    // after extraction has settled, so the temporary directory can be cleaned safely.
+    // Skip invalid entries and report validation errors after extraction has settled.
     let validationError: ReleasesError | undefined;
     await extractTar({
       cwd: directory,
       file: archivePath,
-      gzip: true,
       preservePaths: false,
+      chmod: true,
       strict: true,
       filter: (entryPath, entry): boolean => {
         if (validationError) return false;
@@ -168,8 +167,7 @@ export async function inspectArtifact(
           normalized === EMBEDDED_ENTRY_PATH;
         if (
           selected &&
-          (!('type' in entry ? entry.type === 'File' : entry.isFile()) ||
-            entry.size > 16 * 1024 * 1024)
+          (entry.type !== 'File' || entry.size > 16 * 1024 * 1024)
         ) {
           validationError = new ReleasesError(
             'Artifact metadata and entry point must be regular files no larger than 16 MiB.',

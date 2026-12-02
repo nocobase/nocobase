@@ -126,13 +126,12 @@ export async function unpackRelease(
   try {
     await mkdir(stagedApp, { recursive: true });
     try {
-      // The library `pnpm build --tar` packs with, so a deployment needs no `tar` of its own. Synchronous for the same
-      // reason the packing is: on a tree this size the promise form can leave the event loop with nothing pending.
-      extract({
+      // Use the same archive library as `pnpm build --tar` so deployment works without a system tar command.
+      await extract({
         file: options.archive,
         cwd: stagedApp,
         strict: true,
-        sync: true,
+        chmod: true,
       });
     } catch (error) {
       throw stepFailure(
