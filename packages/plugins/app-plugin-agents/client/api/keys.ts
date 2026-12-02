@@ -15,6 +15,10 @@ export const agentsKeys: {
     agentId: string,
   ) => readonly ['agents', 'agent-history', string];
   readonly users: readonly ['agents', 'users'];
+  readonly agentReach: (
+    agentId: string,
+    userId: string,
+  ) => readonly ['agents', 'agent-reach', string, string];
   readonly models: readonly ['agents', 'models'];
   readonly services: readonly ['agents', 'services'];
   readonly modelProviders: readonly ['agents', 'model-providers'];
@@ -90,6 +94,7 @@ export const agentsKeys: {
   agent: (agentId) => ['agents', 'agent', agentId],
   agentHistory: (agentId) => ['agents', 'agent-history', agentId],
   users: ['agents', 'users'],
+  agentReach: (agentId, userId) => ['agents', 'agent-reach', agentId, userId],
   models: ['agents', 'models'],
   services: ['agents', 'services'],
   modelProviders: ['agents', 'model-providers'],

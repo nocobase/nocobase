@@ -80,6 +80,8 @@ interface OptionsActionResponse {
   title: LocalizedText;
   description?: LocalizedText;
   risk?: 'sensitive' | 'high';
+  /** Why only a person may take it: no credential, nor an agent acting for a person, holds it. */
+  humanOnly?: LocalizedText;
   /** Composites only: page ids whose access the role editor turns this action on with. */
   defaultFor?: readonly string[];
 }

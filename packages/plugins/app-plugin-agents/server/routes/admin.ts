@@ -61,7 +61,7 @@ import {
   type SkillView,
 } from '../../shared/skills.js';
 import { CONVERSATION_SUBJECT } from '../../shared/conversations.js';
-import type { ChatAudience } from '../../shared/agents.js';
+import type { AgentReach, ChatAudience } from '../../shared/agents.js';
 import type { Run } from '../../shared/runs.js';
 import type { VariableScope } from '../../shared/variables.js';
 import type { AgentsVocabulary } from '../../shared/vocabulary.js';
@@ -101,6 +101,8 @@ import type { KeyScope } from '@nocobase/authorization/core';
 import { tags } from './openapi.js';
 import {
   AgentActionOptionSchema,
+  AgentReachQuery,
+  AgentReachSchema,
   AgentChangeSchema,
   AgentHistoryQuery,
   AgentParams,
@@ -2091,6 +2093,7 @@ export function createAdminRoutes(
         userId: who.userId,
         canEdit: await who.can('agents.agents', 'manage'),
         now: services.clock.now(),
+        actionsOf: services.agentActions,
       });
       return context.json({ data });
     },
@@ -2150,6 +2153,48 @@ export function createAdminRoutes(
               }
             : {},
       });
+    },
+  );
+  router.get(
+    '/:agentId/reach',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Preview what an agent would do for a person',
+      operationId: 'agentsGetAgentReach',
+      ...cliRoute({
+        command: 'agent reach',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' }, userId: { name: 'user' } },
+      }),
+      description:
+        'The business actions the agent would hold were the person to wake it: of those the agent has, the ones the person holds. Needs `agents.agents` read.',
+      responses: {
+        200: dataResponse(AgentReachSchema),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    apiValidator('query', AgentReachQuery),
+    async (context) => {
+      const agent = await services.agents.get(
+        context.req.valid('param').agentId,
+      );
+      const { userId } = context.req.valid('query');
+      const held = await services.gate.allowed({
+        kind: 'run',
+        userId,
+        displayName: agent.name,
+        agent,
+      });
+      const offered = new Set(services.actions.keys());
+      const data: AgentReach = {
+        userId,
+        actions: [...held].filter((key) => offered.has(key)),
+      };
+      return context.json({ data });
     },
   );
   router.patch(

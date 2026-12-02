@@ -12,6 +12,7 @@ import type { RunStatus } from '@nocobase/agent-protocol';
 import type {
   Agent,
   AgentActionOption,
+  AgentReach,
   AgentChange,
   AgentName,
   AgentPatch,
@@ -188,6 +189,11 @@ export class AgentsApi {
   /** Replaces the whole price table and the subscriptions. */
   public savePrices(input: PricesInput): Promise<PricesAnswer> {
     return this.send('prices', 'PUT', input);
+  }
+
+  /** What the agent would hold were `userId` to wake it: of its business actions, those the person holds. */
+  public agentReach(agentId: string, userId: string): Promise<AgentReach> {
+    return this.get(`${id(agentId)}/reach`, { userId });
   }
 
   /** People to pick from (who may use an agent); empty without a directory of people. */
