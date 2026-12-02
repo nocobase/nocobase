@@ -289,13 +289,13 @@ const idID: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Memakai kunci API penyedia model. Menjawab dalam hitungan detik: mengobrol, mencari data, menangani persetujuan. Tidak perlu runtime dan tidak mengubah kode.',
+        'Memakai layanan model yang dikonfigurasi aplikasi. Menjawab pertanyaan, mencari data, dan sesuai izin menjalankan tindakan bisnis, misalnya mengonfigurasi draf persetujuan.',
       codingHint:
-        'Memakai alat coding di runtime, seperti Codex atau Claude Code. Membaca dan menulis kode serta menjalankan perintah di direktori kerja.',
+        'Memakai Codex, Claude Code, atau alat lain di runtime yang terhubung. Membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
     },
     search: 'Cari agen',
     pageDescription:
-      'Chat Agent memakai kunci API penyedia model, untuk mengobrol, mencari data, dan menangani persetujuan; Coding Agent memakai alat coding di runtime, membaca dan menulis kode, serta menjalankan perintah.',
+      'Chat Agent terhubung melalui kunci API penyedia model: menjawab pertanyaan, mencari data, dan menjalankan tindakan bisnis sesuai izin. Coding Agent memakai alat coding di runtime: membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
     goodAtHint:
       'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
     source: {

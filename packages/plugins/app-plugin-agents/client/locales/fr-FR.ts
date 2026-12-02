@@ -304,13 +304,13 @@ const frFR: LocaleResource<typeof enUS> = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        'Utilise la clé API d’un fournisseur de modèles. Répond en quelques secondes : discussion, consultation de données, traitement des approbations. Aucun environnement d’exécution requis ; ne modifie pas le code.',
+        'Utilise les services de modèles de l’application. Répond aux questions, consulte des données et, selon vos autorisations, effectue des actions métier, comme configurer des brouillons d’approbation.',
       codingHint:
-        'Utilise un outil de développement sur un environnement d’exécution, comme Codex ou Claude Code. Lit et écrit du code et exécute des commandes dans un répertoire de travail.',
+        'Utilise Codex, Claude Code ou un autre outil d’un environnement d’exécution connecté. Lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
     },
     search: 'Rechercher des agents',
     pageDescription:
-      'Un Chat Agent utilise la clé API d’un fournisseur de modèles, pour discuter, consulter des données et traiter des approbations ; un Coding Agent utilise un outil de développement sur un environnement d’exécution, lit et écrit du code et exécute des commandes.',
+      'Un Chat Agent se connecte avec la clé API d’un fournisseur de modèles : il répond aux questions, consulte des données et effectue des actions métier selon les autorisations. Un Coding Agent utilise un outil de développement sur un environnement d’exécution : il lit et écrit des fichiers, exécute des commandes et des tests dans le répertoire du projet.',
     goodAtHint:
       'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
     source: {
