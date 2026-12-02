@@ -76,10 +76,11 @@ test('internal hard links survive the actual release inspector and safe host ext
     const a = await stat(path.join(expanded, 'a.js')),
       b = await stat(path.join(expanded, 'b.js'));
     assert.equal(a.ino, b.ino);
-    assert.equal(a.mode & 0o777, 0o644);
+    const umask = process.umask();
+    assert.equal(a.mode & 0o777, 0o644 & ~umask);
     assert.equal(
       (await stat(path.join(expanded, 'executable.js'))).mode & 0o777,
-      0o755,
+      0o755 & ~umask,
     );
     assert.equal(
       await readFile(path.join(expanded, 'b.js'), 'utf8'),

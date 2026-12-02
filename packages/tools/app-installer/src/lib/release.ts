@@ -131,7 +131,6 @@ export async function unpackRelease(
         file: options.archive,
         cwd: stagedApp,
         strict: true,
-        chmod: true,
       });
     } catch (error) {
       throw stepFailure(

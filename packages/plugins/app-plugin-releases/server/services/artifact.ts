@@ -139,7 +139,6 @@ export async function inspectArtifact(
       cwd: directory,
       file: archivePath,
       preservePaths: false,
-      chmod: true,
       strict: true,
       filter: (entryPath, entry): boolean => {
         if (validationError) return false;

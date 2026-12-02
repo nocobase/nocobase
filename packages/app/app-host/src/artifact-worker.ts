@@ -30,7 +30,6 @@ async function main(): Promise<void> {
       cwd: destination,
       file: archive,
       preservePaths: false,
-      chmod: true,
       strict: true,
       filter(entryPath) {
         const normalized = path.posix.normalize(

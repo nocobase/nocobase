@@ -150,7 +150,6 @@ export async function buildApp(options: {
       cwd: temporary,
       strip: 1,
       strict: true,
-      chmod: true,
     });
     const manifest = JSON.parse(
       await readFile(path.join(temporary, 'package.json'), 'utf8'),
