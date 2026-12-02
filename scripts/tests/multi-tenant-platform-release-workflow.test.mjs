@@ -121,7 +121,7 @@ test('single-image publication and digest artifacts retain Studio contracts', ()
       step(job(studio, 'image'), name).trimEnd(),
     );
   }
-  assert.match(image, /edition: \[multi-tenant-platform\]/);
+  assert.match(image, /edition: \[multi-tenant\]/);
   assert.match(image, /arch: \[amd64, arm64\]/);
   assert.match(image, /push-by-digest=true,name-canonical=true,push=true/);
   assert.match(image, /type=cacheonly/);
@@ -244,7 +244,7 @@ function runScript(t, body, env = {}, setup = '') {
         SOURCE_BRANCH: 'main',
         BUMP_BRANCH: 'release/test',
         REGISTRY: 'example.test',
-        IMAGE_REPOSITORY: 'nocobase/multi-tenant-platform',
+        IMAGE_REPOSITORY: 'nocobase/multi-tenant',
         RUN_URL: 'https://example.test/run',
         ...env,
       },
@@ -314,9 +314,9 @@ test('GitHub Release failures remain best-effort and do not report a created rel
 // contract in scripts/release/release-notes.mjs and .agents/rules/pull-requests.md.
 // The source repository is not the image name; registry notes exclude private PR links.
 test('the image plan, matrix and notices use the application image, not its source repository', async () => {
-  const repository = 'nocobase/multi-tenant-platform';
-  assert.match(workflow, /IMAGE_REPOSITORY: nocobase\/multi-tenant-platform\n/);
-  assert.deepEqual(editions, ['multi-tenant-platform']);
+  const repository = 'nocobase/multi-tenant';
+  assert.match(workflow, /IMAGE_REPOSITORY: nocobase\/multi-tenant\n/);
+  assert.deepEqual(editions, ['multi-tenant']);
   const plan = await prepareImages(null, {
     version: '1.2.3',
     commit: 'a'.repeat(40),
@@ -324,7 +324,7 @@ test('the image plan, matrix and notices use the application image, not its sour
   });
   assert.equal(plan.images[0].repository, repository);
   const image = job(workflow, 'image');
-  assert.match(image, /edition: \[multi-tenant-platform\]/);
+  assert.match(image, /edition: \[multi-tenant\]/);
   assert.ok(
     step(image, 'Build and push').includes(
       "format('nocobase/{0}', matrix.edition)",
@@ -336,7 +336,7 @@ test('the image plan, matrix and notices use the application image, not its sour
     /--repo nocobase\/multi-tenant-platform-app /,
   );
   assert.ok(
-    script(release, 'Notify success').includes('multi-tenant-platform:${tag}'),
+    script(release, 'Notify success').includes('multi-tenant:${tag}'),
   );
   assert.ok(
     !script(release, 'Notify success').includes(
@@ -349,7 +349,7 @@ const publicNotesSetup = `
 mkdir -p "$RUNNER_TEMP/notes"
 for locale in en zh-CN ja-JP; do
   printf 'Full notes with private PR links\\n' > "$RUNNER_TEMP/notes/release-notes.$locale.md"
-  printf 'Wrong per-image notes\\n' > "$RUNNER_TEMP/notes/release-notes.multi-tenant-platform.$locale.md"
+  printf 'Wrong per-image notes\\n' > "$RUNNER_TEMP/notes/release-notes.multi-tenant.$locale.md"
   if [ "$locale" != "$OMIT_LOCALE" ]; then
     printf 'Public %s notes\\n' "$locale" > "$RUNNER_TEMP/notes/release-notes.public.$locale.md"
   fi
@@ -384,7 +384,7 @@ test('registry uploads public notes to the application update endpoint, with Jap
       .split('\n');
     assert.equal(
       args.at(-1),
-      'https://example.test/-/release-notes/nocobase/multi-tenant-platform/1.2.3',
+      'https://example.test/-/release-notes/nocobase/multi-tenant/1.2.3',
     );
     assert.equal(args[args.indexOf('--request') + 1], 'PUT');
     const body = JSON.parse(

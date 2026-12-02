@@ -34,7 +34,7 @@ permissions:
 
 env:
   REGISTRY: pkg-v3.nocobase.com
-  IMAGE_REPOSITORY: nocobase/multi-tenant-platform
+  IMAGE_REPOSITORY: nocobase/multi-tenant
   DOCKER_BUILD_RECORD_UPLOAD: 'false'
   DOCKER_BUILD_SUMMARY: 'false'
 
@@ -256,7 +256,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        edition: [multi-tenant-platform]
+        edition: [multi-tenant]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -833,7 +833,7 @@ jobs:
           notes="${RUNNER_TEMP}/notes"
           published_tags=
           while IFS= read -r tag; do
-            if [ -n "$tag" ]; then published_tags="${published_tags:+${published_tags} }\`multi-tenant-platform:${tag}\`"; fi
+            if [ -n "$tag" ]; then published_tags="${published_tags:+${published_tags} }\`multi-tenant:${tag}\`"; fi
           done <<< "$STANDARD_TAGS"
           # The card stays readable and under Feishu's size limit: the Chinese notes are cut at a line boundary within
           # 3000 characters (code points, not bytes), and the full notes are one click away on the release.

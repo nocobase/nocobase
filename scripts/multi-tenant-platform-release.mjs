@@ -3,7 +3,7 @@ import { appendFileSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const editions = ['multi-tenant-platform'];
+export const editions = ['multi-tenant'];
 const architectures = ['amd64', 'arm64'];
 const indexType = 'application/vnd.oci.image.index.v1+json';
 const hash = (bytes) =>
@@ -124,11 +124,11 @@ export async function publishImages(registry, plan, platforms) {
       manifests,
       annotations: {
         'org.opencontainers.image.description': {
-          'multi-tenant-platform': 'NocoBase Multi-tenant Platform',
+          'multi-tenant': 'NocoBase Multi-tenant Platform',
         }[image.edition],
         'org.opencontainers.image.revision': plan.commit,
         'org.opencontainers.image.version': plan.version,
-        'com.nocobase.multi-tenant-platform.edition': image.edition,
+        'com.nocobase.multi-tenant.edition': image.edition,
       },
     });
     const digest = hash(body);
@@ -192,7 +192,7 @@ if (
     );
     output('image_plan', JSON.stringify(plan));
     for (const image of plan.images) {
-      const prefix = { 'multi-tenant-platform': '' }[image.edition];
+      const prefix = { 'multi-tenant': '' }[image.edition];
       appendFileSync(
         process.env.GITHUB_OUTPUT,
         `${prefix}tags<<EOF\n${image.tags.join('\n')}\nEOF\n`,
@@ -219,7 +219,7 @@ if (
     for (const { edition, digest } of result)
       output(
         {
-          'multi-tenant-platform': 'digest',
+          'multi-tenant': 'digest',
         }[edition],
         digest,
       );
