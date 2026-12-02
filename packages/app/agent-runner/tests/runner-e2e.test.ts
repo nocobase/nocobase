@@ -945,7 +945,8 @@ describe('runner end to end', () => {
     });
   });
 
-  it('keeps every event while the server answers 5xx and delivers them in order', async () => {
+  it('keeps every event while the server answers 5xx and delivers gzip reports in order', async () => {
+    server.gzipRequests = true;
     const lines = Array.from(
       { length: 450 },
       (_, index) => `say line ${index + 1}`,
@@ -979,6 +980,12 @@ describe('runner end to end', () => {
       events.map((_, index) => index + 1),
     );
     expect(events.at(-1)?.content).toBe('end');
+    expect(new Set(server.gzipReports)).toEqual(
+      new Set([
+        routePath(RUNNER_ROUTES.events, { runId: id }),
+        routePath(RUNNER_ROUTES.complete, { runId: id }),
+      ]),
+    );
   });
 
   it('redacts the secrets a run carries from its events, summary and failure detail', async () => {

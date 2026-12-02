@@ -84,6 +84,8 @@ An application without a tarball of a product may name the npm package and exact
 
 HeartbeatResponse.capacity is an optional complete per-application configuration (slots and toolSlots). Absence identifies a legacy server; an empty toolSlots map clears all additional tool limits. HeartbeatRequest.load.capacitySource optionally confirms online or legacyLocal capacity; slots, free and tools describe the actual application allowance, shared by its tasks and jobs. These optional fields do not change the minimum protocol version.
 
+`HeartbeatResponse.gzipRequests: true` advertises support for gzip-compressed JSON on the run and job `events`, `complete`, and `fail` routes. A runner can send these reports with `Content-Type: application/gzip` and retry with `application/json` if it receives `415`. The application accepts up to 32 MiB of decompressed JSON per compressed report. Older applications omit the capability, so runners send their reports as JSON.
+
 ## Conversation output previews
 
 The server sets `RunPayload.outputBlocks: true` only for conversation runs claimed by a runner advertising `outputBlocks`. There is no application configuration switch. Task runs never receive the flag. Protocol 14 announces this capability. Upgrade the application before its runners: a protocol-13 application cannot accept protocol-14 work, while an upgraded application still serves protocol-3 through protocol-13 runners on their original paths. Registration and heartbeats use the existing upgrade-required handling for unsupported versions. Without the flag, all adapters, truncation, reasoning, public redaction, event storage and summaries retain their original paths.

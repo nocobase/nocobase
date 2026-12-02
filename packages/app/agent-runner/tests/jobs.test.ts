@@ -180,11 +180,19 @@ describe('jobs', () => {
   });
 
   it('builds a commit in a worktree of its own and uploads the output with the given headers', async () => {
+    server.gzipRequests = true;
     const job = server.enqueueJob({ kind: 'build', spec: build() });
     daemon();
     await ended(job);
     expect(job.fail).toBeUndefined();
     expect(job.status).toBe('completed');
+    const jobId = job.payload.job.id;
+    expect(new Set(server.gzipReports)).toEqual(
+      new Set([
+        routePath(RUNNER_ROUTES.jobEvents, { jobId }),
+        routePath(RUNNER_ROUTES.jobComplete, { jobId }),
+      ]),
+    );
 
     // The upload arrived with exactly the headers given, and its checksum matches what the runner reports.
     expect(server.uploads).toHaveLength(1);

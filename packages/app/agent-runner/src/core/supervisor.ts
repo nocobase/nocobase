@@ -110,7 +110,7 @@ export interface Timings {
 }
 
 /** What a worker reads from its stdin: a run, or a job (`kind: 'job'`). */
-export type WorkerJob =
+export type WorkerJob = { gzipRequests?: boolean } & (
   | {
       kind?: 'run';
       appKey: string;
@@ -118,7 +118,8 @@ export type WorkerJob =
       timings: Timings;
       toolVersion?: string;
     }
-  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings };
+  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings }
+);
 
 /** The name of a job's record, spool and log on the runner: apart from run records. */
 export function jobRecordKey(jobId: string): string {
@@ -484,7 +485,10 @@ export class Supervisor {
       });
     });
     child.stdin?.on('error', () => undefined);
-    child.stdin?.end(JSON.stringify(job));
+    const gzipRequests = this.options.clientFor(appKey)?.gzipRequests === true;
+    child.stdin?.end(
+      JSON.stringify({ ...job, gzipRequests } satisfies WorkerJob),
+    );
     const supervised: SupervisedRun = {
       readOnly: job.kind !== 'job' && job.payload.workspace.readOnly === true,
       runId,
