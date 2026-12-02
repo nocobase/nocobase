@@ -118,7 +118,7 @@ const zhCN: AgentsResource = {
     unavailableNow: '当前不可用',
     title: 'Agent',
     description:
-      '从运行环境上报的模型中添加 Agent。Lead Agent按「擅长什么」把任务的每一步派给它们。',
+      'Chat Agent 通过模型服务商的 API Key 接入；Coding Agent 接入运行环境上的编码工具。',
     fromRunners: '来自运行环境的 Agent',
     display: {
       search: '搜索模型或服务商',
@@ -180,12 +180,11 @@ const zhCN: AgentsResource = {
       reportedBy_one: '由 {{count}} 个在线运行环境上报：{{names}}。',
       reportedBy_other: '由 {{count}} 个在线运行环境上报：{{names}}。',
       noRunnerNow: '现在没有在线的运行环境有它。',
-      goodAtHint:
-        'Lead Agent靠这段话决定派什么活给它。写清楚适合做什么、不适合做什么。',
+      goodAtHint: '写清适合做什么、不适合做什么，选择 Agent 时会参考这段话。',
       goodAtRequired: '先写好擅长什么，再启用。',
-      effortHint: 'Lead Agent派活时不能调。',
+      effortHint: 'Agent 执行任务时使用的推理强度。',
       personalOnly:
-        '只有个人运行环境能跑：只有这些运行环境的主人自己发起的任务，Lead Agent才会派给它。',
+        '只有个人运行环境能跑：只接这些运行环境的主人自己发起的任务。',
     },
     edit: {
       button: '编辑',

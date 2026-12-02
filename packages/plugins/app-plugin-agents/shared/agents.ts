@@ -219,6 +219,8 @@ export interface AgentView extends Agent {
   readonly canEdit: boolean;
   /** Whether the caller may remove it: only a Chat Agent is removed; a Coding Agent is disabled instead. */
   readonly canDelete?: boolean;
+  /** A Chat Agent's model service title, null when the service is gone; absent for other agents. */
+  readonly serviceTitle?: string | null;
 }
 
 /** An agent's name (`GET /api/agents/agentNames`): every agent there has been, for the runs that name it. */

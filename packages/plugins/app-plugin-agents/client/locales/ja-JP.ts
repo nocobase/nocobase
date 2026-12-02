@@ -115,7 +115,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     unavailableNow: '現在利用不可',
     title: 'エージェント',
     description:
-      '実行環境が報告したモデルから Agent を追加します。Lead Agent はタスクの各ステップを、説明が最も合う Agent に任せます。',
+      'Chat Agent はモデルプロバイダーの API キーで、Coding Agent は実行環境上のコーディングツールで動きます。',
     fromRunners: '実行環境からのエージェント',
     display: {
       search: 'モデルまたはプロバイダーの検索',
@@ -183,12 +183,11 @@ const jaJP: LocaleResource<typeof enUS> = {
         'オンラインの {{count}} 実行環境によって報告されました: {{names}}。',
       noRunnerNow: '現在オンラインにこれ​​を持っている実行環境はいません。',
       goodAtHint:
-        'Lead Agentはこの言葉によってこのAgentに何を渡すかを決定します。何が合うのか、何が合わないのかを言います。',
+        '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
       goodAtRequired: '有効にする前に、何が得意かを書いてください。',
-      effortHint:
-        'Lead Agentは、作業を引き継ぐときに変更することはできません。',
+      effortHint: 'Agent が作業するときの推論の強さです。',
       personalOnly:
-        '個人用の実行環境にしかありません：Lead Agent は、その所有者が開始したタスクだけを任せます。',
+        '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
     },
     edit: {
       button: '編集',
@@ -281,6 +280,106 @@ const jaJP: LocaleResource<typeof enUS> = {
         'すべてのエージェントの各実行に適用されるチーム既定のスキルです。スキルページで変更できます。',
       skillsNone: 'チーム既定のスキルはまだありません。',
       skillsUnavailable: 'スキルを表示するには閲覧権限が必要です。',
+    },
+    kinds: {
+      all: 'すべて',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: '種類で絞り込む',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'モデルプロバイダーの API キーで接続します。数秒で回答し、会話・データ照会・承認処理に向いています。実行環境は不要で、コードは変更しません。',
+      codingHint:
+        '実行環境上のコーディングツール（Codex、Claude Code など）に接続し、作業ディレクトリでコードの読み書きやコマンド実行ができます。',
+    },
+    search: 'Agent を検索',
+    pageDescription:
+      'Chat Agent はモデルプロバイダーの API キーで接続し、会話・データ照会・承認処理に向いています。Coding Agent は実行環境上のコーディングツールに接続し、コードの読み書きやコマンド実行ができます。',
+    goodAtHint:
+      '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
+    source: {
+      label: '提供元',
+      gone: 'モデルサービスは削除されました',
+      serviceUnavailable: '{{service}} · 利用不可',
+      modelUnavailable: '{{service}} · モデル利用不可',
+      coding: '{{tool}} · {{where}}',
+      service: 'プロバイダー',
+      tool: 'コーディングツール',
+      keySet: 'API キー設定済み',
+      keyMissing: 'API キー未設定',
+      test: '接続テスト',
+      testOk: '接続できました',
+      testFailed: '接続に失敗しました：{{message}}',
+      readOnly:
+        '提供元は変更できません。別のモデルを使うには新しい Agent を追加してください。',
+      runners: '実行環境',
+      chatSubtitle: '{{service}} API で接続、実行環境は不要',
+      codingSubtitle: '実行環境上の {{tool}} が提供',
+    },
+    effortModelDefault: 'モデルの既定',
+    add: {
+      title: 'Agent を追加',
+      chatTitle: 'Chat Agent を追加',
+      steps: {
+        type: '種類を選択',
+        models: 'モデルを選択',
+        goodAt: '得意なこと',
+      },
+      typeQuestion: 'どの種類の Agent を追加しますか？',
+      service: 'モデルプロバイダー',
+      serviceHint:
+        'プロバイダーと API キーは「モデルサービス」で管理します。ここで直接追加することもできます。',
+      newService: 'プロバイダーを追加',
+      noServices: 'モデルプロバイダーがまだありません。先に追加してください。',
+      models: 'チャットモデル',
+      noModels: 'このプロバイダーには有効なチャットモデルがありません。',
+      added: '追加済み',
+      selected_one: '{{count}} 件選択中',
+      selected_other: '{{count}} 件選択中',
+      next: '次へ',
+      back: '戻る',
+      submit: '追加',
+      enableNow: '追加後すぐに有効にする',
+      done_one: '{{count}} 件の Agent を追加しました。',
+      done_other: '{{count}} 件の Agent を追加しました。',
+      serviceState: {
+        ok: '接続済み',
+        disabled: '無効',
+        keyMissing: 'API キー未設定',
+      },
+    },
+    settings: {
+      name: '名前',
+      capabilities: '機能',
+      webSearch: 'Web 検索',
+      webSearchHint: '回答時に Web を検索できます',
+      webSearchUnsupported: 'このモデルは Web 検索に対応していません',
+      sandbox: 'サンドボックス',
+      sandboxHint:
+        '常にオン：隔離された環境でスクリプトを実行し、ファイルを扱い、既定のスキルを使えます。',
+      permission: '権限',
+      permissions: {
+        plan: '読み取りと計画',
+        acceptEdits: 'コード変更可',
+        bypass: '制限なし',
+      },
+      permissionHints: {
+        plan: '「読み取りと計画」：コードを読んで計画するだけで、ファイルは変更しません。',
+        acceptEdits:
+          '「コード変更可」：作業ディレクトリのファイルを変更でき、コマンドは実行環境のローカルポリシーに従います。',
+        bypass:
+          '「制限なし」：実行環境のローカルポリシーの範囲内で、確認なしにコマンドを実行します。',
+      },
+      actionsNote: '業務操作は会話する人の',
+      rolesLink: '「ロールと権限」',
+      skillsNote: 'の権限に従います。スキルはグローバルの',
+      skillsLink: '「既定のスキル」',
+      delete: '削除',
+      deleteTitle: '{{name}} を削除しますか？',
+      deleteDescription:
+        '削除すると選べなくなります。会話は閲覧できますが続けられません。後で再度追加できます。',
+      deleted: '{{name}} を削除しました',
     },
     teamDefault: {
       label: 'チームの既定のエージェント',
