@@ -12,7 +12,6 @@
 '@nocobase/app-plugin-authentication': patch
 '@nocobase/app-plugin-authorization': patch
 '@nocobase/app-plugin-notification': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-users': patch
 ---
 

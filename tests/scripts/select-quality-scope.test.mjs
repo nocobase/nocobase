@@ -257,10 +257,7 @@ test('global paths run everything', () => {
     '.github/actions/verify-create-app/action.yml',
     'dev/db/tests/examples/command.test.ts',
   ]) {
-    const result = plan(
-      'packages/plugins/app-plugin-knowledge/README.md',
-      file,
-    );
+    const result = plan('packages/plugins/app-plugin-agents/README.md', file);
     assert.equal(result.full, true, file);
     assert.equal(result.buildFull, true, file);
     assert.equal(result.runDbChecks, true, file);
@@ -311,7 +308,6 @@ test('a library many packages depend on selects its dependents and the generated
 test('a template change selects the template, its path consumers and the smoke tests it needs', () => {
   const examples = plan('packages/templates/app-template-examples/README.MD');
   assert.deepEqual(examples.packages, [
-    '@nocobase/app-plugin-projects',
     '@nocobase/app-template-examples',
     '@nocobase/ui-library',
   ]);
@@ -441,9 +437,7 @@ test('the workspace is read without installing dependencies', () => {
   assert.ok(directories.includes('packages/libs/i18n'));
   assert.ok(directories.includes('ui-library'));
   assert.ok(directories.includes('docs'));
-  assert.ok(
-    workspace.get('@nocobase/app-plugin-knowledge').dependencies.size > 0,
-  );
+  assert.ok(workspace.get('@nocobase/app-plugin-agents').dependencies.size > 0);
 });
 
 test('every path dependency names a path and consumers that still exist', () => {

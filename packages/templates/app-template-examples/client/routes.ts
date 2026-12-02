@@ -1,6 +1,5 @@
 import databaseExplorerRoutes from './pages/settings/database-explorer/routes.js';
 import personalSettingsRoutes from './pages/me/routes.js';
-import { knowledgeDefinition } from '@nocobase/app-plugin-knowledge/client/routes';
 import {
   ShoppingCart,
   Sparkles,
@@ -13,8 +12,6 @@ import {
   PanelsTopLeft,
   Plug,
   Workflow,
-  BookOpen,
-  DatabaseZap,
   UserCheck,
   UsersRound,
 } from 'lucide-react';
@@ -161,13 +158,6 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
         componentLoader: () => import('./pages/skill-projects/edit.js'),
       },
     ],
-  },
-  {
-    ...knowledgeDefinition(),
-    componentLoader: () => import('./pages/knowledge/index.js'),
-    // Reading and asking the knowledge base is everyday work, so it stays in the business navigation.
-    navigation: { title: 'knowledge.title', icon: BookOpen },
-    breadcrumb: { title: 'knowledge.title' },
   },
   {
     // Every signed-in user reaches the landing page. `authz: 'skip'` takes it out of page authorization entirely, so
@@ -426,23 +416,6 @@ const settingsRoutes: AppClientRouteContribution = defineSystemSettingsRoutes([
     category: true,
     navigation: { title: 'settings.categories.crm', order: 50 },
     children: [],
-  },
-  {
-    name: 'knowledgeIndexing',
-    parent: SYSTEM_SETTINGS_CATEGORIES.ai,
-    path: '/knowledge/indexing',
-    auth: 'required',
-    authz: {
-      resource: { type: 'settings', id: 'kb.indexing' },
-      action: 'read',
-    },
-    navigation: {
-      title: 'knowledge.indexing',
-      description: 'knowledge.indexingDescription',
-      icon: DatabaseZap,
-    },
-    breadcrumb: { title: 'knowledge.indexing' },
-    componentLoader: () => import('./pages/knowledge/indexing.js'),
   },
   {
     name: 'workflows',

@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': minor
-'@nocobase/app-plugin-projects': minor
 '@nocobase/agent-runner': patch
 ---
 

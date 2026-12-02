@@ -832,7 +832,7 @@ function usageDiskText(
   return usage.disk;
 }
 
-/** `@nocobase/app-plugin-projects` reads as `projects`. */
+/** `@nocobase/app-plugin-notification` reads as `notification`. */
 function pluginName(plugin: string): string {
   return plugin.replace(/^@nocobase\/app-plugin-/, '');
 }

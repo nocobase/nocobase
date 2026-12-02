@@ -13,9 +13,6 @@
 '@nocobase/app-plugin-authz-restriction-rules': patch
 '@nocobase/app-plugin-authz-sharing-rules': patch
 '@nocobase/app-plugin-database-explorer': patch
-'@nocobase/app-plugin-knowledge': patch
-'@nocobase/app-plugin-projects': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-users': patch
 '@nocobase/app-template-default': patch
 '@nocobase/app-template-examples': patch

@@ -3,7 +3,6 @@
 '@nocobase/app-plugin-notification-in-app': minor
 '@nocobase/app-plugin-notification-providers': minor
 '@nocobase/app-plugin-notification-web-push': minor
-'@nocobase/app-plugin-projects': minor
 '@nocobase/app-plugin-notification-example': minor
 '@nocobase/app-skills': minor
 '@nocobase/app-template-default': minor

@@ -210,7 +210,7 @@
       "name": "kanban",
       "type": "registry:component",
       "title": "Kanban",
-      "description": "A generic board: columns of cards dragged within and between columns, reporting each move through a callback. Use it for any board view, such as issues by status from @nocobase/app-plugin-projects.",
+      "description": "A generic board: columns of cards dragged within and between columns, reporting each move through a callback. Use it for any board view, such as records grouped by status.",
       "categories": ["data-display"],
       "meta": {
         "group": "Data display",
@@ -365,7 +365,7 @@
       "name": "comment-thread",
       "type": "registry:component",
       "title": "Comment Thread",
-      "description": "A record's activity line: comment threads with reactions, reply, edit, delete and resolve, the consumer's own entries between them, and a composer with modes and files. Use it for a record's discussion, such as an issue's comments from @nocobase/app-plugin-projects.",
+      "description": "A record's activity line: comment threads with reactions, reply, edit, delete and resolve, the consumer's own entries between them, and a composer with modes and files. Use it for a record's discussion, such as comments on an issue.",
       "categories": ["data-display"],
       "meta": {
         "group": "Data display",

@@ -1,5 +1,4 @@
 ---
-"@nocobase/app-plugin-agent-sessions": patch
 "@nocobase/app-plugin-agents": patch
 "@nocobase/app-plugin-api-keys": patch
 "@nocobase/app-plugin-authorization-example": patch
@@ -10,14 +9,11 @@
 "@nocobase/app-plugin-file": patch
 "@nocobase/app-plugin-file-example": patch
 "@nocobase/app-plugin-foundation": patch
-"@nocobase/app-plugin-knowledge": patch
 "@nocobase/app-plugin-lifecycle-example": patch
 "@nocobase/app-plugin-mail-example": patch
 "@nocobase/app-plugin-notification": patch
 "@nocobase/app-plugin-notification-web-push": patch
 "@nocobase/app-plugin-office-flows-example": patch
-"@nocobase/app-plugin-projects": patch
-"@nocobase/app-plugin-releases": patch
 "@nocobase/app-plugin-repository-example": patch
 "@nocobase/app-skills": patch
 "@nocobase/app-template-default": patch

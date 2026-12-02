@@ -37,7 +37,7 @@ const result = await models.gateway.embed({
 });
 ```
 
-This returns embeddings and records model use; it does not store or search them. Model services remain configured through the Models page/API. Knowledge indexing is configured independently under `knowledge.indexing` and through its indexing settings; see [Knowledge indexing](../../app-plugin-knowledge/docs/indexing.md) in the source repository or `@nocobase/app-plugin-knowledge/docs/indexing.md` in the installed package. Never rename `agents.vectors` to `knowledge.indexing`: its backend contracts, configuration, metadata and index formats differ.
+This returns embeddings and records model use; it does not store or search them. Model services remain configured through the Models page/API. For applications that configured knowledge indexing, consult the host application’s upgrade instructions. Agents embeddings do not manage those indexes.
 
 ## Data retention
 

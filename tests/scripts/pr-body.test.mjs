@@ -217,7 +217,7 @@ test('titles without a known scope list the entry under General with a warning',
 
 test('package directory and package names resolve to the short scope', () => {
   assert.equal(resolveScope('app-plugin-demo-mode'), 'demo-mode');
-  assert.equal(resolveScope('@nocobase/app-plugin-knowledge'), 'knowledge');
+  assert.equal(resolveScope('@nocobase/app-plugin-agents'), 'agents');
   assert.equal(resolveScope('@nocobase/db-postgres'), 'db-postgres');
   assert.equal(resolveScope('unknown'), null);
 });

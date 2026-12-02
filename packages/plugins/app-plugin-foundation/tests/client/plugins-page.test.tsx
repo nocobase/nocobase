@@ -50,8 +50,8 @@ const PLUGINS: FoundationPluginView[] = [
     enabled: false,
     state: 'unregistered',
   }),
-  view('knowledge', {
-    title: { 'en-US': 'Knowledge', 'zh-CN': '知识库' },
+  view('demo-mode', {
+    title: { 'en-US': 'Demo mode', 'zh-CN': '演示模式' },
     enabled: false,
     state: 'unregistered',
     requires: ['@nocobase/app-plugin-agents'],
@@ -128,7 +128,7 @@ describe('plugins page', () => {
     const disabled = within(group(/^Not enabled 3$/)).getAllByRole('listitem');
     expect(disabled.map((item) => item.dataset.package)).toEqual([
       '@nocobase/app-plugin-agents',
-      '@nocobase/app-plugin-knowledge',
+      '@nocobase/app-plugin-demo-mode',
       '@nocobase/app-plugin-template-print',
     ]);
     // Without a title, the short name.
@@ -161,31 +161,31 @@ describe('plugins page', () => {
       screen.getAllByRole('listitem').map((item) => item.dataset.package),
     ).toEqual(['@nocobase/app-plugin-mail']);
     fireEvent.change(screen.getByRole('searchbox'), {
-      target: { value: 'knowl' },
+      target: { value: 'demo-m' },
     });
     expect(
       screen.getAllByRole('listitem').map((item) => item.dataset.package),
-    ).toEqual(['@nocobase/app-plugin-knowledge']);
+    ).toEqual(['@nocobase/app-plugin-demo-mode']);
   });
 
   it('gives the enable command with the plugins it needs first', async () => {
     await renderPage();
 
     fireEvent.click(
-      within(rowOf('Knowledge')).getByRole('button', {
-        name: 'How to enable Knowledge',
+      within(rowOf('Demo mode')).getByRole('button', {
+        name: 'How to enable Demo mode',
       }),
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(dialog).toHaveTextContent('Enable Knowledge');
+    expect(dialog).toHaveTextContent('Enable Demo mode');
     expect(
       within(dialog).getByText(
-        'pnpm nocobase plugin register agents knowledge',
+        'pnpm nocobase plugin register agents demo-mode',
       ),
     ).toBeInTheDocument();
     expect(dialog).toHaveTextContent(
-      'Knowledge depends on Agents, which is not enabled yet either',
+      'Demo mode depends on Agents, which is not enabled yet either',
     );
     expect(
       within(dialog).getByRole('button', { name: 'Copy command' }),
@@ -219,8 +219,8 @@ describe('plugins page', () => {
     await renderPage({
       plugins: [
         view('agents', { title: 'Agents' }),
-        view('knowledge', {
-          title: 'Knowledge',
+        view('demo-mode', {
+          title: 'Demo mode',
           requires: ['@nocobase/app-plugin-agents'],
           optionalRequires: ['@nocobase/app-plugin-agents'],
         }),
@@ -242,17 +242,17 @@ describe('plugins page', () => {
       'Enabled plugins that depend on it: Sessions. Disable them together with it.',
     );
     expect(dialog).toHaveTextContent(
-      'Enabled plugins that use it optionally: Knowledge. They keep working without it but lose the features that need it.',
+      'Enabled plugins that use it optionally: Demo mode. They keep working without it but lose the features that need it.',
     );
-    expect(dialog).not.toHaveTextContent(/depend on it: [^.]*Knowledge/);
+    expect(dialog).not.toHaveTextContent(/depend on it: [^.]*Demo mode/);
   });
 
   it('does not ask to disable a plugin that only uses one optionally', async () => {
     await renderPage({
       plugins: [
         view('agents', { title: 'Agents' }),
-        view('knowledge', {
-          title: 'Knowledge',
+        view('demo-mode', {
+          title: 'Demo mode',
           requires: ['@nocobase/app-plugin-agents'],
           optionalRequires: ['@nocobase/app-plugin-agents'],
         }),
@@ -270,7 +270,7 @@ describe('plugins page', () => {
       'No enabled plugin depends on it, so it can be disabled on its own.',
     );
     expect(dialog).toHaveTextContent(
-      'Enabled plugins that use it optionally: Knowledge.',
+      'Enabled plugins that use it optionally: Demo mode.',
     );
   });
 
@@ -433,8 +433,8 @@ describe('plugins page', () => {
           dependencyField: 'devDependencies',
           issues: ['REGISTERED_DEV_DEPENDENCY'],
         }),
-        view('knowledge', {
-          title: 'Knowledge',
+        view('demo-mode', {
+          title: 'Demo mode',
           requires: ['@nocobase/app-plugin-agents'],
           missingRequires: ['@nocobase/app-plugin-agents'],
         }),
@@ -449,8 +449,8 @@ describe('plugins page', () => {
     expect(rowOf('Web push')).toHaveTextContent(
       'Enabled, but not included when the application is deployed',
     );
-    expect(rowOf('Knowledge')).toHaveTextContent(
-      '“Knowledge” needs Agents, which is not enabled.',
+    expect(rowOf('Demo mode')).toHaveTextContent(
+      '“Demo mode” needs Agents, which is not enabled.',
     );
     for (const item of screen.getAllByRole('listitem'))
       expect(item.textContent).not.toMatch(/server|client/i);
@@ -472,7 +472,7 @@ describe('plugins page', () => {
 
     expect(within(rowOf('template-print')).getByText('未启用')).toBeVisible();
     expect(rowOf('邮件')).toHaveTextContent('团队邮件');
-    expect(rowOf('知识库')).toHaveTextContent('需要先启用：Agents');
+    expect(rowOf('演示模式')).toHaveTextContent('需要先启用：Agents');
     // A plugin without Chinese text falls back to English.
     expect(rowOf('Database')).toHaveTextContent('已启用 · 需要注意');
   });

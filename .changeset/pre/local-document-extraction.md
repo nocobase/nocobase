@@ -1,6 +1,5 @@
 ---
 "@nocobase/document-extractor": minor
-"@nocobase/app-plugin-knowledge": patch
 ---
 
 Share Knowledge's local PDF, Office, spreadsheet and text parsers in a Worker-isolated extraction library with bounded input, output, concurrency and cancellation. Preserve Knowledge's public parsing entry points, custom extractor injection, default Markdown output and version text persistence.

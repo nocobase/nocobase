@@ -200,7 +200,6 @@
     "@nocobase/app-plugin-file-example": "workspace:*",
     "@nocobase/app-plugin-foundation": "workspace:*",
     "@nocobase/app-plugin-i18n": "workspace:*",
-    "@nocobase/app-plugin-knowledge": "workspace:*",
     "@nocobase/app-plugin-jobs-example": "workspace:*",
     "@nocobase/app-plugin-lifecycle-example": "workspace:*",
     "@nocobase/app-plugin-notification": "workspace:*",

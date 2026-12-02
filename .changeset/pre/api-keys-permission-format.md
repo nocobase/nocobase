@@ -1,8 +1,6 @@
 ---
 '@nocobase/authorization': minor
 '@nocobase/app-plugin-api-keys': minor
-'@nocobase/app-plugin-releases': minor
-'@nocobase/app-plugin-projects': minor
 '@nocobase/app-plugin-agents': minor
 ---
 

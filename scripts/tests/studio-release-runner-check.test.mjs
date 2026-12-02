@@ -102,12 +102,15 @@ function framework() {
     name: '@nocobase/dev-config',
     version: '1.0.0',
   });
-  write('packages/plugins/app-plugin-projects/package.json', {
-    name: '@nocobase/app-plugin-projects',
+  write('packages/plugins/app-plugin-verification/package.json', {
+    name: '@nocobase/app-plugin-verification',
     version: '3.0.0',
     dependencies: { '@nocobase/agent-protocol': 'workspace:*' },
   });
-  write('packages/plugins/app-plugin-projects/src/index.ts', 'export {};\n');
+  write(
+    'packages/plugins/app-plugin-verification/src/index.ts',
+    'export {};\n',
+  );
   write('.changeset/README.md', '# Changesets\n');
   const released = commit('chore: release 0.1.0-beta.34');
   return { dir, git, write, edit, commit, released };
@@ -274,7 +277,7 @@ test('dependency, bin, catalog and shared package changes are caught, with pendi
     change(repo);
     repo.write(
       '.changeset/runner-fix.md',
-      '---\n"@nocobase/agent-runner": patch\n"@nocobase/app-plugin-projects": patch\n---\n\nFix.\n',
+      '---\n"@nocobase/agent-runner": patch\n"@nocobase/app-plugin-verification": patch\n---\n\nFix.\n',
     );
     const result = check(repo, repo.commit(`change ${name}`));
     assert.equal(result.ok, false, name);
@@ -301,7 +304,7 @@ test('unrelated packages, runner tests, documentation and dev dependencies do no
   const repo = framework();
   t.after(() => rmSync(repo.dir, { recursive: true, force: true }));
   repo.write(
-    'packages/plugins/app-plugin-projects/src/index.ts',
+    'packages/plugins/app-plugin-verification/src/index.ts',
     'export const changed = true;\n',
   );
   repo.write('packages/app/agent-runner/src/index.test.ts', 'test(2);\n');
@@ -320,10 +323,10 @@ test('unrelated packages, runner tests, documentation and dev dependencies do no
     ),
   );
   repo.write(
-    '.changeset/projects.md',
-    '---\n"@nocobase/app-plugin-projects": patch\n---\n\nProjects.\n',
+    '.changeset/verification.md',
+    '---\n"@nocobase/app-plugin-verification": patch\n---\n\nVerification.\n',
   );
-  const result = check(repo, repo.commit('feat(projects): unrelated'));
+  const result = check(repo, repo.commit('feat(verification): unrelated'));
   assert.equal(result.ok, true, formatReport(result));
   assert.deepEqual(result.changesets, []);
 });
@@ -339,10 +342,10 @@ test('a new runner version passes against its own release commit', (t) => {
   );
   const release = repo.commit('chore: release 0.1.0-beta.35');
   repo.write(
-    'packages/plugins/app-plugin-projects/src/index.ts',
+    'packages/plugins/app-plugin-verification/src/index.ts',
     'export const later = true;\n',
   );
-  const target = repo.commit('feat(projects): later');
+  const target = repo.commit('feat(verification): later');
   const result = check(repo, target, {
     tag: 'v1.0.0-beta.92',
     commit: previous,
