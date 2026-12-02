@@ -251,8 +251,8 @@ export interface AppClientRoutePageDefinition {
   readonly path: string;
   readonly auth?: AppClientRouteAuth;
   /**
-   * On a signed-in App Route, `none` omits the application shell and `fullWidth` spans the shell's whole content column
-   * (`AppClientRouteLayout`). Children share a page's layout.
+   * On a signed-in App Route, `none` omits the application shell; there or on a system settings page, `fullWidth` spans
+   * the shell's whole content column (`AppClientRouteLayout`). Children share a page's layout.
    */
   readonly layout?: AppClientRouteLayout;
   /** Omitted: inherited from the nearest ancestor page, else an auth-based default. Declare it on the first page. */
@@ -270,7 +270,7 @@ export interface AppClientRouteGroupDefinition {
   readonly name: string;
   readonly path?: string;
   readonly auth?: AppClientRouteAuth;
-  /** The layout of this signed-in App Route group's descendants (`AppClientRouteLayout`). */
+  /** The layout of this signed-in App Route or system settings group's descendants (`AppClientRouteLayout`). */
   readonly layout?: AppClientRouteLayout;
   readonly breadcrumb?: AppClientRouteBreadcrumb;
   readonly navigation: AppClientRouteNavigation;
@@ -1704,13 +1704,22 @@ function normalizeRouteLayout(
   label: string,
 ): AppClientRouteLayout | undefined {
   if (layout === undefined) return undefined;
-  if (surface !== 'app')
-    throw new Error(`${label} can only declare layout in defineAppRoutes().`);
   if (layout !== 'none' && layout !== 'fullWidth')
     throw new Error(
       `${label} must use layout "none" or "fullWidth", or leave it out.`,
     );
-  return layout;
+  // System settings pages render in the application shell, so they may span its content column; only an App Route
+  // can leave the shell, and personal settings open in a dialog of their own.
+  if (
+    surface === 'app' ||
+    (surface === 'systemSettings' && layout === 'fullWidth')
+  )
+    return layout;
+  throw new Error(
+    surface === 'systemSettings'
+      ? `${label} can only declare layout "fullWidth" in defineSystemSettingsRoutes().`
+      : `${label} can only declare layout in defineAppRoutes() or "fullWidth" in defineSystemSettingsRoutes().`,
+  );
 }
 
 function normalizeRouteAuthz(

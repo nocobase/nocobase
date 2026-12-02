@@ -126,5 +126,10 @@ it('keeps pages within the theme content width', async () => {
   const content = screen
     .getByRole('heading', { name: 'Detail page' })
     .closest('[data-slot="app-content"]');
-  expect(content).toHaveClass('max-w-(--app-content-max-width)', 'h-full');
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)', 'h-full');
+  expect(
+    (content as HTMLElement).style.getPropertyValue(
+      '--app-layout-content-width',
+    ),
+  ).toBe('var(--app-content-max-width)');
 });

@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   defineAppRoutes,
+  definePersonalSettingsRoutes,
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
 } from '../src/plugins.js';
@@ -107,7 +108,41 @@ it('rejects standalone declarations on guest and settings routes', () => {
         routes: defineSystemSettingsRoutes([{ ...page, layout: 'none' }]),
       },
     ]),
+  ).toThrow(
+    /can only declare layout "fullWidth" in defineSystemSettingsRoutes/,
+  );
+  expect(() =>
+    resolveAppClientContributions([
+      {
+        packageName: 'reports',
+        routes: definePersonalSettingsRoutes([
+          { ...page, layout: 'fullWidth' },
+        ]),
+      },
+    ]),
   ).toThrow(/can only declare layout in defineAppRoutes/);
+});
+
+it('registers a full-width system settings page and shares it with its children', () => {
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: 'reports',
+      routes: defineSystemSettingsRoutes([
+        {
+          ...page,
+          auth: 'required',
+          layout: 'fullWidth',
+          children: [{ ...page, name: 'detail', path: 'detail' }],
+        },
+      ]),
+    },
+  ]);
+
+  expect(routes[0]).toMatchObject({
+    surface: 'systemSettings',
+    layout: 'fullWidth',
+    children: [{ layout: 'fullWidth' }],
+  });
 });
 
 it('rejects a layout change within a parent page and its outlets', () => {

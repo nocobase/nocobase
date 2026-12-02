@@ -164,10 +164,12 @@ it('keeps pages within the theme content width unless their route spans the colu
   const content = screen
     .getByRole('heading', { name: 'Detail page' })
     .closest('[data-slot="app-content"]');
-  expect(content).toHaveClass('max-w-(--app-content-max-width)', 'h-full');
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)', 'h-full');
   expect(
-    (content as HTMLElement).style.getPropertyValue('--app-content-max-width'),
-  ).toBe('');
+    (content as HTMLElement).style.getPropertyValue(
+      '--app-layout-content-width',
+    ),
+  ).toBe('var(--app-content-max-width)');
 });
 
 it('lets a full-width route and its children span the content column', async () => {
@@ -181,7 +183,7 @@ it('lets a full-width route and its children span the content column', async () 
   const content = screen
     .getByRole('heading', { name: 'Board' })
     .closest('[data-slot="app-content"]') as HTMLElement;
-  expect(content.style.getPropertyValue('--app-content-max-width')).toBe(
+  expect(content.style.getPropertyValue('--app-layout-content-width')).toBe(
     'none',
   );
 });
