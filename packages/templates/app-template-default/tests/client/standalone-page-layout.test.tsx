@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { RouteChildPage } from '../../client/components/route-child-page.js';
 import { StandalonePageLayout } from '../../client/routing/standalone-page-layout.js';
 import { AppThemeProvider } from '../../client/theme/index.js';
 
@@ -43,3 +44,30 @@ it.each(['/login', '/device'])(
     ).not.toBeInTheDocument();
   },
 );
+
+it('leaves a covering child page in a standalone page without the shell content width', () => {
+  render(
+    <AppThemeProvider>
+      <MemoryRouter initialEntries={['/board/42']}>
+        <Routes>
+          <Route element={<StandalonePageLayout />}>
+            <Route
+              path='/board/42'
+              element={
+                <RouteChildPage>
+                  <h1>Card</h1>
+                </RouteChildPage>
+              }
+            />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </AppThemeProvider>,
+  );
+  const content = screen.getByRole('heading', { name: 'Card' })
+    .parentElement as HTMLElement;
+  // The layer takes the width the application shell publishes; a standalone page publishes none, so it spans the page.
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)');
+  for (let node: HTMLElement | null = content; node; node = node.parentElement)
+    expect(node.style.getPropertyValue('--app-layout-content-width')).toBe('');
+});

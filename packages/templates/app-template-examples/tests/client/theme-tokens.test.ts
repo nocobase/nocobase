@@ -56,6 +56,7 @@ const colors = [
 ];
 const sharedTokens = [
   'radius',
+  'app-content-max-width',
   'spacing',
   'font-sans',
   'font-serif',

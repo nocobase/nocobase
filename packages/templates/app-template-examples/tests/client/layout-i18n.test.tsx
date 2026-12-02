@@ -459,9 +459,10 @@ it('renders plugin personal settings pages in the full main content area', async
   expect(screen.getByRole('main')).toContainElement(
     screen.getByText('Plugin page'),
   );
+  // Only the layout's shared content width applies; the page itself is not narrowed.
   expect(
     screen.getByText('Plugin page').closest('[class*="max-w-"]'),
-  ).toBeNull();
+  ).toHaveAttribute('data-slot', 'app-content');
 });
 
 /** A page declaring its whole trail, as the agents plugin's skill pages do. */
