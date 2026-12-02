@@ -108,4 +108,4 @@ if (this.app.container.has(serverFileRepositoryManagerToken))
 
 ## Local disk usage
 
-`manager.localDiskUsage()` reports, read-only, whether the Drive's default disk uses the `fs` driver and which file Collections, on every configured database connection, hold at least one record on an `fs` disk, as `{ connection, collection }` pairs; connections it cannot read are listed in `uncheckedConnections`. It reads disk names and drivers only, never locations or credentials, and runs one schema scan per connection and one existence query per file Collection, only when called.
+`manager.localDiskUsage()` reports whether the Drive's default disk uses the `fs` driver and which registered file Collections hold at least one record on an `fs` disk. It returns `{ connection, collection }` pairs and lists unreadable connections in `uncheckedConnections`. It checks stored disk names once per registered Collection and connection, including when new uploads use a different disk. Register custom file Collections at startup with `registerUsage()` or `defineFileRepositoryApiRoutes()` so the report includes their existing files.

@@ -1,6 +1,6 @@
 // @vitest-environment node
 // db-test-portability: portable — creates its own Collections and reads them back
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { createDriveManager } from '@nocobase/drive';
 import { ServerFileRepositoryManager } from '../server/repository.js';
@@ -95,6 +95,15 @@ async function fixture(
     }),
     configOf(driveConfig, connections),
   );
+  for (const collection of ['taskFiles', 'reportFiles', 'emptyFiles']) {
+    manager.registerUsage({
+      id: collection,
+      title: collection,
+      collection,
+      disk: { default: true },
+      download: 'authenticated',
+    });
+  }
   return { manager, db };
 }
 
@@ -118,6 +127,43 @@ it('reports a non-local default disk', async () => {
     collections: [{ connection: 'main', collection: 'taskFiles' }],
     uncheckedConnections: [],
   });
+});
+
+it('queries each registered Collection once regardless of unrelated tables', async () => {
+  const { manager, db } = await fixture('s3');
+  manager.registerUsage({
+    id: 'other-task-files',
+    title: 'Other task files',
+    collection: 'taskFiles',
+    connection: 'main',
+    disk: { name: 's3' },
+    download: 'public',
+  });
+  for (let index = 0; index < 20; index += 1) {
+    await db.builder().createCollection(`extra${index}`, (collection) => {
+      collection.uuid('id').primary().notNull();
+      collection.string('disk');
+    });
+  }
+
+  // Resolve the registered definitions before counting the steady-state reads.
+  for (const name of ['taskFiles', 'reportFiles', 'emptyFiles']) {
+    await db.collections().get(name);
+  }
+  const client = await db.connection().client<{
+    on(event: 'query', listener: () => void): void;
+    off(event: 'query', listener: () => void): void;
+  }>();
+  const count = vi.fn();
+  client.on('query', count);
+  try {
+    expect((await manager.localDiskUsage()).collections).toEqual([
+      { connection: 'main', collection: 'taskFiles' },
+    ]);
+    expect(count).toHaveBeenCalledTimes(3);
+  } finally {
+    client.off('query', count);
+  }
 });
 
 it('finds local files on a connection other than the default', async () => {
@@ -146,6 +192,14 @@ it('finds local files on a connection other than the default', async () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     },
+  });
+  manager.registerUsage({
+    id: 'archive-task-files',
+    title: 'Archive task files',
+    collection: 'taskFiles',
+    connection: 'archive',
+    disk: { default: true },
+    download: 'authenticated',
   });
   expect(await manager.localDiskUsage()).toEqual({
     defaultDiskIsLocal: false,
