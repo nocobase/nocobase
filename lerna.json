@@ -1,5 +1,5 @@
 {
-  "version": "2.2.53",
+  "version": "2.2.54",
   "npmClient": "yarn",
   "useWorkspaces": true,
   "npmClientArgs": ["--ignore-engines"],
