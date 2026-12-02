@@ -118,7 +118,7 @@ const frFR: LocaleResource<typeof enUS> = {
     unavailableNow: 'Indisponible actuellement',
     title: 'Agents',
     description:
-      'Ajoutez des Agents à partir des modèles signalés par les environnements d’exécution. Le Lead Agent confie chaque étape d’une tâche à l’Agent dont la description correspond.',
+      'Les Chat Agents utilisent la clé API d’un fournisseur de modèles ; les Coding Agents utilisent des outils de développement sur des environnements d’exécution.',
     fromRunners: 'Agents des environnements d’exécution',
     display: {
       search: 'Rechercher des modèles ou des fournisseurs',
@@ -189,12 +189,11 @@ const frFR: LocaleResource<typeof enUS> = {
       noRunnerNow:
         "Aucun environnement d’exécution qui l'a n'est en ligne actuellement.",
       goodAtHint:
-        "Le Lead Agent décide ce qu'il doit donner à cet Agent par ces mots. Dites ce qui convient et ce qui ne convient pas.",
+        'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
       goodAtRequired: "Écrivez ce pour quoi il est bon avant de l'activer.",
-      effortHint:
-        "Le Lead Agent ne peut pas le modifier lorsqu'il lui confie le travail.",
+      effortHint: 'Le niveau auquel l’agent exécute le travail.',
       personalOnly:
-        'Seuls des environnements personnels l’ont : le Lead Agent ne lui confie que les tâches lancées par leurs propriétaires.',
+        'Seuls des environnements personnels l’ont : il ne prend que le travail lancé par leurs propriétaires.',
       reportedBy_many:
         'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
     },
@@ -296,6 +295,108 @@ const frFR: LocaleResource<typeof enUS> = {
       skillsNone: 'L’équipe n’a pas encore de compétences par défaut.',
       skillsUnavailable:
         'Vous devez avoir le droit de consulter les compétences pour les voir.',
+    },
+    kinds: {
+      all: 'Tous',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Filtrer par type',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Utilise la clé API d’un fournisseur de modèles. Répond en quelques secondes : discussion, consultation de données, traitement des approbations. Aucun environnement d’exécution requis ; ne modifie pas le code.',
+      codingHint:
+        'Utilise un outil de développement sur un environnement d’exécution, comme Codex ou Claude Code. Lit et écrit du code et exécute des commandes dans un répertoire de travail.',
+    },
+    search: 'Rechercher des agents',
+    pageDescription:
+      'Un Chat Agent utilise la clé API d’un fournisseur de modèles, pour discuter, consulter des données et traiter des approbations ; un Coding Agent utilise un outil de développement sur un environnement d’exécution, lit et écrit du code et exécute des commandes.',
+    goodAtHint:
+      'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
+    source: {
+      label: 'Source',
+      gone: 'Service de modèles supprimé',
+      serviceUnavailable: '{{service}} · indisponible',
+      modelUnavailable: '{{service}} · modèle indisponible',
+      coding: '{{tool}} · {{where}}',
+      service: 'Fournisseur',
+      tool: 'Outil de développement',
+      keySet: 'Clé API définie',
+      keyMissing: 'Aucune clé API',
+      test: 'Tester la connexion',
+      testOk: 'La connexion fonctionne',
+      testFailed: 'Échec de la connexion : {{message}}',
+      readOnly:
+        'La source ne peut pas changer : pour utiliser un autre modèle, ajoutez un nouvel agent.',
+      runners: 'Environnements d’exécution',
+      chatSubtitle:
+        'Utilise l’API {{service}} ; aucun environnement d’exécution requis',
+      codingSubtitle: 'Fourni par {{tool}} sur des environnements d’exécution',
+    },
+    effortModelDefault: 'Valeur par défaut du modèle',
+    add: {
+      title: 'Ajouter un agent',
+      chatTitle: 'Ajouter un Chat Agent',
+      steps: {
+        type: 'Choisir le type',
+        models: 'Choisir les modèles',
+        goodAt: 'Points forts',
+      },
+      typeQuestion: 'Quel type d’agent ?',
+      service: 'Fournisseur de modèles',
+      serviceHint:
+        'Les fournisseurs et les clés API se gèrent dans Services de modèles ; vous pouvez aussi en ajouter un ici.',
+      newService: 'Nouveau fournisseur',
+      noServices: 'Aucun fournisseur de modèles : ajoutez-en un d’abord.',
+      models: 'Modèles de chat',
+      noModels: 'Ce fournisseur n’a aucun modèle de chat activé.',
+      added: 'Ajouté',
+      selected_one: '{{count}} sélectionné(s)',
+      selected_other: '{{count}} sélectionné(s)',
+      next: 'Suivant',
+      back: 'Retour',
+      submit: 'Ajouter',
+      enableNow: 'Activer après l’ajout',
+      done_one: '{{count}} agent(s) ajouté(s).',
+      done_other: '{{count}} agent(s) ajouté(s).',
+      serviceState: {
+        ok: 'Connecté',
+        disabled: 'Désactivé',
+        keyMissing: 'Aucune clé API',
+      },
+    },
+    settings: {
+      name: 'Nom',
+      capabilities: 'Capacités',
+      webSearch: 'Recherche web',
+      webSearchHint: 'Peut chercher sur le web pour répondre',
+      webSearchUnsupported: 'Ce modèle ne peut pas chercher sur le web',
+      sandbox: 'Bac à sable',
+      sandboxHint:
+        'Toujours activé : exécute des scripts et traite des fichiers dans un environnement isolé, avec les compétences par défaut.',
+      permission: 'Autorisations',
+      permissions: {
+        plan: 'Lire et planifier',
+        acceptEdits: 'Modifier le code',
+        bypass: 'Sans restriction',
+      },
+      permissionHints: {
+        plan: '« Lire et planifier » : lit le code et planifie ; ne modifie aucun fichier.',
+        acceptEdits:
+          '« Modifier le code » : modifie les fichiers du répertoire de travail ; les commandes suivent la politique locale de l’environnement.',
+        bypass:
+          '« Sans restriction » : exécute toute commande sans demander, dans la limite de la politique locale de l’environnement.',
+      },
+      actionsNote:
+        'Les actions métier suivent les autorisations de la personne qui discute dans',
+      rolesLink: 'Rôles et autorisations',
+      skillsNote: ' ; les compétences sont les',
+      skillsLink: 'compétences par défaut globales',
+      delete: 'Supprimer',
+      deleteTitle: 'Supprimer {{name}} ?',
+      deleteDescription:
+        'Il ne pourra plus être choisi. Ses conversations restent lisibles mais ne peuvent pas continuer. Vous pourrez l’ajouter de nouveau plus tard.',
+      deleted: '{{name}} supprimé',
     },
     teamDefault: {
       label: 'Agent par défaut de l’équipe',

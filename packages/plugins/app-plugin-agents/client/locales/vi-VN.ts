@@ -116,7 +116,7 @@ const viVN: LocaleResource<typeof enUS> = {
     unavailableNow: 'Hiện không khả dụng',
     title: 'Tác nhân',
     description:
-      'Thêm Agent từ các mô hình mà môi trường chạy báo cáo. Lead Agent giao từng bước của nhiệm vụ cho Agent có mô tả phù hợp.',
+      'Chat Agent dùng khóa API của nhà cung cấp mô hình; Coding Agent dùng công cụ lập trình trên môi trường chạy.',
     fromRunners: 'Đại lý từ môi trường chạy',
     display: {
       search: 'Tìm kiếm người mẫu hoặc nhà cung cấp',
@@ -183,11 +183,11 @@ const viVN: LocaleResource<typeof enUS> = {
         'Báo cáo của các vận động viên {{count}} trực tuyến: {{names}}.',
       noRunnerNow: 'Hiện tại không có môi trường chạy nào có nó trực tuyến.',
       goodAtHint:
-        'Lead Agent quyết định những gì sẽ giao cho Agent này bằng những lời này. Nói những gì nó phù hợp và những gì nó không.',
+        'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
       goodAtRequired: 'Viết ra nó giỏi về cái gì trước khi kích hoạt nó.',
-      effortHint: 'Lead Agent không thể thay đổi nó khi bàn giao công việc.',
+      effortHint: 'Mức suy luận Agent dùng khi làm việc.',
       personalOnly:
-        'Chỉ môi trường chạy cá nhân có nó: Lead Agent chỉ giao cho nó các nhiệm vụ do chủ sở hữu của chúng khởi động.',
+        'Chỉ môi trường chạy cá nhân có nó: chỉ nhận việc do chủ sở hữu của chúng khởi động.',
     },
     edit: {
       button: 'Chỉnh sửa',
@@ -280,6 +280,106 @@ const viVN: LocaleResource<typeof enUS> = {
         'Kỹ năng mặc định của nhóm được dùng trong mọi lần chạy của mọi tác tử. Bạn có thể thay đổi trên trang Kỹ năng.',
       skillsNone: 'Nhóm chưa có kỹ năng mặc định.',
       skillsUnavailable: 'Bạn cần quyền xem kỹ năng để xem danh sách này.',
+    },
+    kinds: {
+      all: 'Tất cả',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Lọc theo loại',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Dùng khóa API của nhà cung cấp mô hình. Trả lời trong vài giây: trò chuyện, tra cứu dữ liệu, xử lý phê duyệt. Không cần môi trường chạy và không sửa mã.',
+      codingHint:
+        'Dùng công cụ lập trình trên môi trường chạy, như Codex hoặc Claude Code. Đọc, ghi mã và chạy lệnh trong thư mục làm việc.',
+    },
+    search: 'Tìm Agent',
+    pageDescription:
+      'Chat Agent dùng khóa API của nhà cung cấp mô hình, để trò chuyện, tra cứu dữ liệu và xử lý phê duyệt; Coding Agent dùng công cụ lập trình trên môi trường chạy, đọc, ghi mã và chạy lệnh.',
+    goodAtHint:
+      'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
+    source: {
+      label: 'Nguồn',
+      gone: 'Dịch vụ mô hình đã bị xóa',
+      serviceUnavailable: '{{service}} · không khả dụng',
+      modelUnavailable: '{{service}} · mô hình không khả dụng',
+      coding: '{{tool}} · {{where}}',
+      service: 'Nhà cung cấp',
+      tool: 'Công cụ lập trình',
+      keySet: 'Đã đặt khóa API',
+      keyMissing: 'Chưa có khóa API',
+      test: 'Kiểm tra kết nối',
+      testOk: 'Kết nối hoạt động',
+      testFailed: 'Kết nối thất bại: {{message}}',
+      readOnly:
+        'Không thể đổi nguồn: để dùng mô hình khác, hãy thêm Agent mới.',
+      runners: 'Môi trường chạy',
+      chatSubtitle: 'Dùng API {{service}}; không cần môi trường chạy',
+      codingSubtitle: 'Do {{tool}} trên môi trường chạy cung cấp',
+    },
+    effortModelDefault: 'Mặc định của mô hình',
+    add: {
+      title: 'Thêm Agent',
+      chatTitle: 'Thêm Chat Agent',
+      steps: {
+        type: 'Chọn loại',
+        models: 'Chọn mô hình',
+        goodAt: 'Giỏi việc gì',
+      },
+      typeQuestion: 'Thêm loại Agent nào?',
+      service: 'Nhà cung cấp mô hình',
+      serviceHint:
+        'Nhà cung cấp và khóa API được quản lý trong Dịch vụ mô hình; bạn cũng có thể thêm ngay tại đây.',
+      newService: 'Nhà cung cấp mới',
+      noServices: 'Chưa có nhà cung cấp mô hình: hãy thêm trước.',
+      models: 'Mô hình trò chuyện',
+      noModels: 'Nhà cung cấp này không có mô hình trò chuyện nào được bật.',
+      added: 'Đã thêm',
+      selected_one: 'Đã chọn {{count}}',
+      selected_other: 'Đã chọn {{count}}',
+      next: 'Tiếp',
+      back: 'Quay lại',
+      submit: 'Thêm',
+      enableNow: 'Bật ngay sau khi thêm',
+      done_one: 'Đã thêm {{count}} Agent.',
+      done_other: 'Đã thêm {{count}} Agent.',
+      serviceState: {
+        ok: 'Đã kết nối',
+        disabled: 'Đã tắt',
+        keyMissing: 'Chưa có khóa API',
+      },
+    },
+    settings: {
+      name: 'Tên',
+      capabilities: 'Khả năng',
+      webSearch: 'Tìm kiếm web',
+      webSearchHint: 'Có thể tìm kiếm web khi trả lời',
+      webSearchUnsupported: 'Mô hình này không hỗ trợ tìm kiếm web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Luôn bật: chạy script, xử lý tệp trong môi trường cách ly, dùng được kỹ năng mặc định.',
+      permission: 'Quyền',
+      permissions: {
+        plan: 'Đọc và lập kế hoạch',
+        acceptEdits: 'Sửa mã',
+        bypass: 'Không giới hạn',
+      },
+      permissionHints: {
+        plan: '“Đọc và lập kế hoạch”: chỉ đọc mã và lập kế hoạch; không sửa tệp.',
+        acceptEdits:
+          '“Sửa mã”: sửa tệp trong thư mục làm việc; lệnh tuân theo chính sách cục bộ của môi trường.',
+        bypass:
+          '“Không giới hạn”: chạy mọi lệnh không cần hỏi, trong phạm vi chính sách cục bộ của môi trường.',
+      },
+      actionsNote: 'Thao tác nghiệp vụ theo quyền của người trò chuyện trong',
+      rolesLink: 'Vai trò và quyền',
+      skillsNote: '; kỹ năng dùng',
+      skillsLink: 'kỹ năng mặc định toàn cục',
+      delete: 'Xóa',
+      deleteTitle: 'Xóa {{name}}?',
+      deleteDescription:
+        'Sau khi xóa sẽ không chọn được nữa. Các cuộc trò chuyện vẫn xem được nhưng không thể tiếp tục. Bạn có thể thêm lại sau.',
+      deleted: 'Đã xóa {{name}}',
     },
     teamDefault: {
       label: 'Tác tử mặc định của nhóm',

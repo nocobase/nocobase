@@ -122,7 +122,7 @@ const pages = {
     unavailableNow: 'Unavailable now',
     title: 'Agents',
     description:
-      'Add agents from the models runtimes report. The Lead Agent hands each step of an issue to the agent whose description fits it.',
+      "Chat Agents use a model provider's API key; Coding Agents use coding tools on runtimes.",
     fromRunners: 'Agents from runtimes',
     display: {
       search: 'Search models or providers',
@@ -185,11 +185,11 @@ const pages = {
       reportedBy_other: 'Reported by {{count}} runtimes online: {{names}}.',
       noRunnerNow: 'No runtime that has it is online now.',
       goodAtHint:
-        'The Lead Agent decides what to hand this agent by these words. Say what it suits and what it does not.',
+        'Say what this agent suits and what it does not: it is read when an agent is chosen.',
       goodAtRequired: 'Write what it is good at before enabling it.',
-      effortHint: 'The Lead Agent cannot change it when it hands work over.',
+      effortHint: 'The level the agent runs work at.',
       personalOnly:
-        'Only personal runtimes have it: the Lead Agent hands it work only on issues their owners start.',
+        'Only personal runtimes have it: it takes only work their owners start.',
     },
     edit: {
       button: 'Edit',

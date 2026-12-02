@@ -804,6 +804,10 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
       description:
         'Whether the caller may remove it: a Chat Agent only; a Coding Agent is disabled instead.',
     }),
+    serviceTitle: z.string().nullable().optional().meta({
+      description:
+        "A Chat Agent's model service title, null when the service is gone; absent for other agents.",
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
 

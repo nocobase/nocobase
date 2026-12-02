@@ -111,6 +111,10 @@ export async function agentViews(
         suggestion: null,
         canEdit: options.canEdit,
         canDelete: options.canEdit,
+        serviceTitle:
+          options.modelServices?.find(
+            (service) => service.name === agent.chat?.modelService,
+          )?.title ?? null,
       };
     return {
       ...agent,

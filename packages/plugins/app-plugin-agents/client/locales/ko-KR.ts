@@ -114,7 +114,7 @@ const koKR: LocaleResource<typeof enUS> = {
     unavailableNow: '지금 사용할 수 없음',
     title: 'Agent',
     description:
-      '실행 환경이 보고한 모델로 Agent를 추가합니다. Lead Agent는 작업의 각 단계를 설명이 맞는 Agent에게 맡깁니다.',
+      'Chat Agent는 모델 제공업체의 API 키로, Coding Agent는 실행 환경의 코딩 도구로 동작합니다.',
     fromRunners: '실행 환경의 Agent',
     display: {
       search: '모델 또는 제공자 검색',
@@ -180,11 +180,11 @@ const koKR: LocaleResource<typeof enUS> = {
       reportedBy_other: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       noRunnerNow: '이 모델이 있는 실행 환경이 지금 온라인이 아닙니다.',
       goodAtHint:
-        'Lead Agent는 이 문구로 이 Agent에게 무엇을 맡길지 결정합니다. 적합한 일과 적합하지 않은 일을 적으세요.',
+        '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
       goodAtRequired: '사용하기 전에 잘하는 일을 적으세요.',
-      effortHint: 'Lead Agent는 작업을 넘길 때 이를 바꿀 수 없습니다.',
+      effortHint: 'Agent가 작업할 때 쓰는 추론 강도입니다.',
       personalOnly:
-        '개인 실행 환경에만 있습니다. Lead Agent는 그 소유자가 시작한 작업만 맡깁니다.',
+        '개인 실행 환경에만 있습니다. 그 소유자가 시작한 작업만 맡습니다.',
     },
     edit: {
       button: '편집',
@@ -276,6 +276,102 @@ const koKR: LocaleResource<typeof enUS> = {
         '모든 에이전트가 실행할 때마다 사용하는 팀 기본 스킬입니다. 스킬 페이지에서 변경할 수 있습니다.',
       skillsNone: '팀 기본 스킬이 아직 없습니다.',
       skillsUnavailable: '스킬을 보려면 조회 권한이 필요합니다.',
+    },
+    kinds: {
+      all: '전체',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: '유형으로 필터',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        '모델 제공업체의 API 키로 연결합니다. 몇 초 만에 답하며 대화, 데이터 조회, 결재 처리에 적합합니다. 실행 환경이 필요 없고 코드를 변경하지 않습니다.',
+      codingHint:
+        '실행 환경의 코딩 도구(Codex, Claude Code 등)에 연결하여 작업 디렉터리에서 코드를 읽고 쓰며 명령을 실행합니다.',
+    },
+    search: 'Agent 검색',
+    pageDescription:
+      'Chat Agent는 모델 제공업체의 API 키로 연결되어 대화, 데이터 조회, 결재 처리에 적합합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 코드를 읽고 쓰며 명령을 실행합니다.',
+    goodAtHint:
+      '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
+    source: {
+      label: '출처',
+      gone: '모델 서비스가 삭제됨',
+      serviceUnavailable: '{{service}} · 사용 불가',
+      modelUnavailable: '{{service}} · 모델 사용 불가',
+      coding: '{{tool}} · {{where}}',
+      service: '제공업체',
+      tool: '코딩 도구',
+      keySet: 'API 키 설정됨',
+      keyMissing: 'API 키 없음',
+      test: '연결 테스트',
+      testOk: '연결 정상',
+      testFailed: '연결 실패: {{message}}',
+      readOnly:
+        '출처는 변경할 수 없습니다. 다른 모델을 쓰려면 새 Agent를 추가하세요.',
+      runners: '실행 환경',
+      chatSubtitle: '{{service}} API로 연결, 실행 환경 불필요',
+      codingSubtitle: '실행 환경의 {{tool}}이(가) 제공',
+    },
+    effortModelDefault: '모델 기본값',
+    add: {
+      title: 'Agent 추가',
+      chatTitle: 'Chat Agent 추가',
+      steps: { type: '유형 선택', models: '모델 선택', goodAt: '잘하는 일' },
+      typeQuestion: '어떤 Agent를 추가할까요?',
+      service: '모델 제공업체',
+      serviceHint:
+        '제공업체와 API 키는 「모델 서비스」에서 관리하며 여기서 바로 추가할 수도 있습니다.',
+      newService: '제공업체 추가',
+      noServices: '아직 모델 제공업체가 없습니다. 먼저 추가하세요.',
+      models: '채팅 모델',
+      noModels: '이 제공업체에는 활성화된 채팅 모델이 없습니다.',
+      added: '추가됨',
+      selected_one: '{{count}}개 선택됨',
+      selected_other: '{{count}}개 선택됨',
+      next: '다음',
+      back: '이전',
+      submit: '추가',
+      enableNow: '추가 후 바로 활성화',
+      done_one: 'Agent {{count}}개를 추가했습니다.',
+      done_other: 'Agent {{count}}개를 추가했습니다.',
+      serviceState: {
+        ok: '연결됨',
+        disabled: '비활성화됨',
+        keyMissing: 'API 키 없음',
+      },
+    },
+    settings: {
+      name: '이름',
+      capabilities: '기능',
+      webSearch: '웹 검색',
+      webSearchHint: '답할 때 웹을 검색할 수 있음',
+      webSearchUnsupported: '이 모델은 웹 검색을 지원하지 않습니다',
+      sandbox: '샌드박스',
+      sandboxHint:
+        '항상 켜짐: 격리된 환경에서 스크립트를 실행하고 파일을 처리하며 기본 스킬을 사용할 수 있습니다.',
+      permission: '권한',
+      permissions: {
+        plan: '읽기 및 계획',
+        acceptEdits: '코드 수정 가능',
+        bypass: '제한 없음',
+      },
+      permissionHints: {
+        plan: '「읽기 및 계획」: 코드를 읽고 계획만 하며 파일은 바꾸지 않습니다.',
+        acceptEdits:
+          '「코드 수정 가능」: 작업 디렉터리의 파일을 바꿀 수 있고 명령은 실행 환경의 로컬 정책을 따릅니다.',
+        bypass:
+          '「제한 없음」: 실행 환경의 로컬 정책 안에서 묻지 않고 명령을 실행합니다.',
+      },
+      actionsNote: '업무 작업은 대화하는 사람의',
+      rolesLink: '「역할 및 권한」',
+      skillsNote: '권한을 따릅니다. 스킬은 전역',
+      skillsLink: '「기본 스킬」',
+      delete: '삭제',
+      deleteTitle: '{{name}}을(를) 삭제할까요?',
+      deleteDescription:
+        '삭제하면 더 이상 선택할 수 없습니다. 대화는 볼 수 있지만 이어갈 수 없습니다. 나중에 다시 추가할 수 있습니다.',
+      deleted: '{{name}} 삭제됨',
     },
     teamDefault: {
       label: '팀 기본 에이전트',

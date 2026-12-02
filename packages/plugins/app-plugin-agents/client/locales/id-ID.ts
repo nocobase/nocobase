@@ -117,7 +117,7 @@ const idID: LocaleResource<typeof enUS> = {
     unavailableNow: 'Tidak tersedia saat ini',
     title: 'Agen',
     description:
-      'Tambahkan Agent dari model yang dilaporkan lingkungan runtime. Lead Agent menyerahkan setiap langkah tugas kepada Agent yang deskripsinya sesuai.',
+      'Chat Agent memakai kunci API penyedia model; Coding Agent memakai alat coding di runtime.',
     fromRunners: 'Agen dari runner',
     display: {
       search: 'Model atau penyedia pencarian',
@@ -183,12 +183,11 @@ const idID: LocaleResource<typeof enUS> = {
       reportedBy_other: 'Dilaporkan oleh runner online {{count}}: {{names}}.',
       noRunnerNow: 'Tidak ada runner yang memilikinya yang online sekarang.',
       goodAtHint:
-        'Lead Agent memutuskan apa yang akan diserahkan kepada Agent ini dengan kata-kata ini. Katakan apa yang cocok dan apa yang tidak.',
+        'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
       goodAtRequired: 'Tulis kelebihannya sebelum mengaktifkannya.',
-      effortHint:
-        'Lead Agent tidak dapat mengubahnya ketika penyerahan pekerjaan.',
+      effortHint: 'Tingkat yang dipakai agen saat bekerja.',
       personalOnly:
-        'Hanya lingkungan runtime pribadi yang memilikinya: Lead Agent hanya menyerahkan tugas yang dimulai pemiliknya.',
+        'Hanya runtime pribadi yang memilikinya: agen ini hanya menerima pekerjaan yang dimulai pemiliknya.',
     },
     edit: {
       button: 'Edit',
@@ -281,6 +280,102 @@ const idID: LocaleResource<typeof enUS> = {
         'Keterampilan bawaan tim yang digunakan pada setiap eksekusi semua agen. Ubah di halaman Keterampilan.',
       skillsNone: 'Belum ada keterampilan bawaan tim.',
       skillsUnavailable: 'Anda perlu izin untuk melihat keterampilan.',
+    },
+    kinds: {
+      all: 'Semua',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Filter menurut jenis',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Memakai kunci API penyedia model. Menjawab dalam hitungan detik: mengobrol, mencari data, menangani persetujuan. Tidak perlu runtime dan tidak mengubah kode.',
+      codingHint:
+        'Memakai alat coding di runtime, seperti Codex atau Claude Code. Membaca dan menulis kode serta menjalankan perintah di direktori kerja.',
+    },
+    search: 'Cari agen',
+    pageDescription:
+      'Chat Agent memakai kunci API penyedia model, untuk mengobrol, mencari data, dan menangani persetujuan; Coding Agent memakai alat coding di runtime, membaca dan menulis kode, serta menjalankan perintah.',
+    goodAtHint:
+      'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
+    source: {
+      label: 'Sumber',
+      gone: 'Layanan model dihapus',
+      serviceUnavailable: '{{service}} · tidak tersedia',
+      modelUnavailable: '{{service}} · model tidak tersedia',
+      coding: '{{tool}} · {{where}}',
+      service: 'Penyedia',
+      tool: 'Alat coding',
+      keySet: 'Kunci API sudah diatur',
+      keyMissing: 'Tidak ada kunci API',
+      test: 'Uji koneksi',
+      testOk: 'Koneksi berfungsi',
+      testFailed: 'Koneksi gagal: {{message}}',
+      readOnly:
+        'Sumber tidak dapat diubah: untuk model lain, tambahkan agen baru.',
+      runners: 'Runtime',
+      chatSubtitle: 'Memakai API {{service}}; tidak perlu runtime',
+      codingSubtitle: 'Disediakan oleh {{tool}} di runtime',
+    },
+    effortModelDefault: 'Bawaan model',
+    add: {
+      title: 'Tambah agen',
+      chatTitle: 'Tambah Chat Agent',
+      steps: { type: 'Pilih jenis', models: 'Pilih model', goodAt: 'Keahlian' },
+      typeQuestion: 'Jenis agen apa?',
+      service: 'Penyedia model',
+      serviceHint:
+        'Penyedia dan kunci API dikelola di Layanan model; Anda juga bisa menambahkannya di sini.',
+      newService: 'Penyedia baru',
+      noServices: 'Belum ada penyedia model: tambahkan dulu.',
+      models: 'Model chat',
+      noModels: 'Penyedia ini tidak punya model chat yang aktif.',
+      added: 'Ditambahkan',
+      selected_one: '{{count}} dipilih',
+      selected_other: '{{count}} dipilih',
+      next: 'Berikutnya',
+      back: 'Kembali',
+      submit: 'Tambah',
+      enableNow: 'Aktifkan setelah ditambahkan',
+      done_one: '{{count}} agen ditambahkan.',
+      done_other: '{{count}} agen ditambahkan.',
+      serviceState: {
+        ok: 'Terhubung',
+        disabled: 'Dinonaktifkan',
+        keyMissing: 'Tidak ada kunci API',
+      },
+    },
+    settings: {
+      name: 'Nama',
+      capabilities: 'Kemampuan',
+      webSearch: 'Pencarian web',
+      webSearchHint: 'Boleh mencari di web saat menjawab',
+      webSearchUnsupported: 'Model ini tidak dapat mencari di web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Selalu aktif: menjalankan skrip dan menangani file di lingkungan terisolasi, dengan keterampilan bawaan.',
+      permission: 'Izin',
+      permissions: {
+        plan: 'Baca dan rencanakan',
+        acceptEdits: 'Ubah kode',
+        bypass: 'Tanpa batas',
+      },
+      permissionHints: {
+        plan: '“Baca dan rencanakan”: membaca kode dan merencanakan; tidak mengubah file.',
+        acceptEdits:
+          '“Ubah kode”: mengubah file di direktori kerja; perintah mengikuti kebijakan lokal runtime.',
+        bypass:
+          '“Tanpa batas”: menjalankan perintah apa pun tanpa bertanya, dalam kebijakan lokal runtime.',
+      },
+      actionsNote: 'Tindakan bisnis mengikuti izin orang yang mengobrol di',
+      rolesLink: 'Peran & izin',
+      skillsNote: '; keterampilan memakai',
+      skillsLink: 'keterampilan bawaan global',
+      delete: 'Hapus',
+      deleteTitle: 'Hapus {{name}}?',
+      deleteDescription:
+        'Agen ini tidak bisa dipilih lagi. Percakapannya tetap bisa dibaca tetapi tidak bisa dilanjutkan. Anda bisa menambahkannya lagi nanti.',
+      deleted: '{{name}} dihapus',
     },
     teamDefault: {
       label: 'Agen bawaan tim',

@@ -118,7 +118,7 @@ const esES: LocaleResource<typeof enUS> = {
     unavailableNow: 'No disponible ahora',
     title: 'Agentes',
     description:
-      'Añade Agents a partir de los modelos que informan los entornos de ejecución. El Lead Agent encarga cada paso de una tarea al Agent cuya descripción encaja.',
+      'Los Chat Agents usan la clave API de un proveedor de modelos; los Coding Agents usan herramientas de programación en entornos de ejecución.',
     fromRunners: 'Agentes de entornos de ejecución',
     display: {
       search: 'Búsqueda de modelos o proveedores',
@@ -189,11 +189,11 @@ const esES: LocaleResource<typeof enUS> = {
       noRunnerNow:
         'Ningún entorno de ejecución que lo tenga está en línea ahora.',
       goodAtHint:
-        'El Lead Agent decide qué entregarle a este Agent con estas palabras. Di lo que conviene y lo que no.',
+        'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
       goodAtRequired: 'Escriba en qué es bueno antes de habilitarlo.',
-      effortHint: 'El Lead Agent no puede cambiarlo cuando entrega el trabajo.',
+      effortHint: 'El nivel con el que el agente realiza el trabajo.',
       personalOnly:
-        'Solo lo tienen entornos personales: el Lead Agent le encarga trabajo solo en tareas que inician sus propietarios.',
+        'Solo lo tienen entornos personales: solo acepta trabajo que inician sus propietarios.',
       reportedBy_many:
         'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
     },
@@ -295,6 +295,108 @@ const esES: LocaleResource<typeof enUS> = {
       skillsNone: 'El equipo aún no tiene habilidades predeterminadas.',
       skillsUnavailable:
         'Necesitas permiso de lectura para ver las habilidades.',
+    },
+    kinds: {
+      all: 'Todos',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Filtrar por tipo',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Usa la clave API de un proveedor de modelos. Responde en segundos: conversa, consulta datos y gestiona aprobaciones. No necesita entorno de ejecución ni modifica código.',
+      codingHint:
+        'Usa una herramienta de programación en un entorno de ejecución, como Codex o Claude Code. Lee y escribe código y ejecuta comandos en un directorio de trabajo.',
+    },
+    search: 'Buscar agentes',
+    pageDescription:
+      'Un Chat Agent usa la clave API de un proveedor de modelos, para conversar, consultar datos y gestionar aprobaciones; un Coding Agent usa una herramienta de programación en un entorno de ejecución, y lee y escribe código y ejecuta comandos.',
+    goodAtHint:
+      'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
+    source: {
+      label: 'Origen',
+      gone: 'Servicio de modelos eliminado',
+      serviceUnavailable: '{{service}} · no disponible',
+      modelUnavailable: '{{service}} · modelo no disponible',
+      coding: '{{tool}} · {{where}}',
+      service: 'Proveedor',
+      tool: 'Herramienta de programación',
+      keySet: 'Clave API configurada',
+      keyMissing: 'Sin clave API',
+      test: 'Probar conexión',
+      testOk: 'La conexión funciona',
+      testFailed: 'Error de conexión: {{message}}',
+      readOnly:
+        'El origen no se puede cambiar: para usar otro modelo, añade un agente nuevo.',
+      runners: 'Entornos de ejecución',
+      chatSubtitle:
+        'Usa la API de {{service}}; no necesita entorno de ejecución',
+      codingSubtitle: 'Proporcionado por {{tool}} en entornos de ejecución',
+    },
+    effortModelDefault: 'Predeterminado del modelo',
+    add: {
+      title: 'Añadir agente',
+      chatTitle: 'Añadir Chat Agent',
+      steps: {
+        type: 'Elegir tipo',
+        models: 'Elegir modelos',
+        goodAt: 'Puntos fuertes',
+      },
+      typeQuestion: '¿Qué tipo de agente?',
+      service: 'Proveedor de modelos',
+      serviceHint:
+        'Los proveedores y las claves API se gestionan en Servicios de modelos; también puedes añadir uno aquí.',
+      newService: 'Nuevo proveedor',
+      noServices: 'Aún no hay proveedores de modelos: añade uno primero.',
+      models: 'Modelos de chat',
+      noModels: 'Este proveedor no tiene ningún modelo de chat habilitado.',
+      added: 'Añadido',
+      selected_one: '{{count}} seleccionados',
+      selected_other: '{{count}} seleccionados',
+      next: 'Siguiente',
+      back: 'Atrás',
+      submit: 'Añadir',
+      enableNow: 'Habilitar al añadir',
+      done_one: 'Se añadieron {{count}} agentes.',
+      done_other: 'Se añadieron {{count}} agentes.',
+      serviceState: {
+        ok: 'Conectado',
+        disabled: 'Deshabilitado',
+        keyMissing: 'Sin clave API',
+      },
+    },
+    settings: {
+      name: 'Nombre',
+      capabilities: 'Capacidades',
+      webSearch: 'Búsqueda web',
+      webSearchHint: 'Puede buscar en la web al responder',
+      webSearchUnsupported: 'Este modelo no puede buscar en la web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Siempre activado: ejecuta scripts y procesa archivos en un entorno aislado, con las habilidades predeterminadas.',
+      permission: 'Permisos',
+      permissions: {
+        plan: 'Leer y planificar',
+        acceptEdits: 'Editar código',
+        bypass: 'Sin restricciones',
+      },
+      permissionHints: {
+        plan: '«Leer y planificar»: lee el código y planifica; no modifica archivos.',
+        acceptEdits:
+          '«Editar código»: modifica archivos del directorio de trabajo; los comandos siguen la política local del entorno.',
+        bypass:
+          '«Sin restricciones»: ejecuta cualquier comando sin preguntar, dentro de la política local del entorno.',
+      },
+      actionsNote:
+        'Las acciones de negocio siguen los permisos de quien conversa en',
+      rolesLink: 'Roles y permisos',
+      skillsNote: '; las habilidades son las globales',
+      skillsLink: 'habilidades predeterminadas',
+      delete: 'Eliminar',
+      deleteTitle: '¿Eliminar {{name}}?',
+      deleteDescription:
+        'Ya no se podrá elegir. Sus conversaciones siguen visibles, pero no se pueden continuar. Puedes volver a añadirlo más tarde.',
+      deleted: '{{name}} eliminado',
     },
     teamDefault: {
       label: 'Agente predeterminado del equipo',
