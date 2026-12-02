@@ -117,14 +117,22 @@ export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
   return query;
 }
 
-/** Public native chat models; revalidated while open, without turning a failed read into an empty catalog. */
-export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
+/**
+ * Public native chat models; revalidated while open, without turning a failed read into an empty catalog. With
+ * `chatAgents`, only the Chat Agents' models the caller may chat with, named as the agents (the chat panel's list).
+ */
+export function useChatModels(
+  enabled = true,
+  options: { readonly chatAgents?: boolean } = {},
+): UseQueryResult<ModelService[]> {
   const api = useChatApi();
   const client = agentsQueryClient();
+  const chatAgents = options.chatAgents === true;
+  const key = chatAgents ? chatKeys.chatAgentModels : chatKeys.models;
   const query = useQuery(
     {
-      queryKey: chatKeys.models,
-      queryFn: ({ signal }) => api.models(signal),
+      queryKey: key,
+      queryFn: ({ signal }) => api.models(signal, { chatAgents }),
       enabled,
       staleTime: 15_000,
       retry: false,
@@ -137,7 +145,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     if (!enabled) {
       // Closing the last consumer abandons stale revalidation; active consumers keep their request.
       void client.cancelQueries({
-        queryKey: chatKeys.models,
+        queryKey: key,
         exact: true,
         type: 'inactive',
       });
@@ -148,7 +156,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     const refresh = () => void refetch({ cancelRefetch: false });
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [client, enabled, refetch]);
+  }, [client, enabled, key, refetch]);
   return query;
 }
 
