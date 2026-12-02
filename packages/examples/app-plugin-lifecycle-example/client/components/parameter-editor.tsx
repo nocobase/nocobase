@@ -63,7 +63,7 @@ function ReviewerRuleEditor({
             item.group === group ? (
               <div
                 /* Rows have no local state; repeated selections need distinct positional keys. */
-                // eslint-disable-next-line @eslint-react/no-array-index-key
+                // eslint-disable-next-line react/no-array-index-key
                 key={index}
                 className='grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2'
               >

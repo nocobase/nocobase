@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** The version diff: lines aligned by their longest common subsequence, unchanged runs folded around each change. */
 import { describe, expect, it } from 'vitest';
 

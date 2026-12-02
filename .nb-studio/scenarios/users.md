@@ -1,0 +1,116 @@
+---
+function: 用户管理
+---
+
+```json
+[
+  {
+    "key": "users.list",
+    "title": "An administrator finds a user",
+    "expected": "The Users page shows the matching account and opens that account's details.",
+    "permission": true
+  },
+  {
+    "key": "users.phone-list",
+    "title": "An administrator finds and manages a user on a phone",
+    "expected": "At phone width the Users list shows one card per user with name, status, email, assigned roles and an actions menu, and search, Filters and Sort share one row without horizontal scrolling."
+  },
+  {
+    "key": "users.create",
+    "title": "管理员新建用户",
+    "expected": "指定名称的新账号出现在用户列表中。手机宽度（390px）下，用户页标题旁的新建入口只显示加号，读屏名称为「新建用户」；桌面宽度显示加号和文字。",
+    "permission": true
+  },
+  {
+    "key": "users.edit",
+    "title": "An administrator edits a user",
+    "expected": "The user's details show the updated name after refresh.",
+    "permission": true
+  },
+  {
+    "key": "users.disable",
+    "title": "An administrator disables a user",
+    "expected": "The account is shown as disabled and the user cannot start a new session.",
+    "permission": true
+  },
+  {
+    "key": "users.enable",
+    "title": "An administrator re-enables a disabled user",
+    "expected": "The account can sign in again.",
+    "permission": true
+  },
+  {
+    "key": "users.reset-password",
+    "title": "An administrator resets a user's password",
+    "expected": "The selected user can sign in using the newly set password.",
+    "permission": true
+  },
+  {
+    "key": "users.revoke-sessions",
+    "title": "An administrator revokes a user's sessions",
+    "expected": "A previously signed-in browser for that user is required to sign in again.",
+    "permission": true
+  },
+  {
+    "key": "users.set-role",
+    "title": "An administrator changes a user's role assignments",
+    "expected": "The selected user has the new role in their access details and gains its configured actions.",
+    "permission": true
+  },
+  {
+    "key": "users.delete",
+    "title": "An administrator removes a disposable user",
+    "expected": "The removed account is absent from the Users list and can no longer sign in.",
+    "permission": true
+  },
+  {
+    "key": "users.invite",
+    "title": "An administrator creates a user invitation",
+    "expected": "The pending invitations list contains a new invitation with the intended identity and role.",
+    "permission": true
+  },
+  {
+    "key": "users.accept-invite",
+    "title": "An invited user accepts an invitation",
+    "expected": "The new account can sign in with the role stated in the invitation.",
+    "permission": true
+  },
+  {
+    "key": "users.resend-invite",
+    "title": "An administrator resends a pending invitation",
+    "expected": "The intended test recipient receives a fresh invitation email.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "users.revoke-invite",
+    "title": "An administrator revokes a pending invitation",
+    "expected": "The invitation can no longer be redeemed by its intended recipient.",
+    "permission": true
+  },
+  {
+    "key": "users.actions-follow-grants",
+    "title": "What an administrator may do to members follows their user grants",
+    "expected": "An identity holding only Users · View sees the member list and member details but is offered no invite, create, edit, disable, delete, reset-password, revoke-sessions or assign-role controls, and each of those requests sent directly is refused with 403 and changes nothing. An identity that also holds Users · Invite can invite a member, still without the other controls. A member without any user grant does not see Users.",
+    "permission": true
+  },
+  {
+    "key": "users.self-and-last-admin",
+    "title": "An administrator cannot delete themselves or disable the last superuser",
+    "expected": "Deleting one's own account is refused with a message that self-deletion is not allowed, and disabling or deleting the last remaining superuser is refused as the last assignment; both accounts stay enabled and can still sign in.",
+    "permission": true
+  },
+  {
+    "key": "users.disabled-locked-out",
+    "title": "A disabled member can no longer use the application",
+    "expected": "After an administrator disables a member, that member cannot sign in, an existing session of theirs is refused on its next request, and a sharing rule naming them no longer gives them anything. After the account is enabled again, the member signs in and sees the same pages as before.",
+    "permission": true
+  },
+  {
+    "key": "users.invitation-link",
+    "title": "An invitation link works only for the person invited and stays with its inviter",
+    "expected": "Opening a valid invitation link without signing in shows the invitation and lets the invited person accept it; once accepted, revoked or expired, the same link shows that the invitation can no longer be used. Only the administrator who created the invitation can copy its link again; another administrator with the invite grant may resend it by email but is refused the link. A made-up token shows that the invitation does not exist.",
+    "permission": true
+  }
+]
+```

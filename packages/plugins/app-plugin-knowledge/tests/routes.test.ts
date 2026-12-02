@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** `/api/knowledge` over the services: answers as `{ data }`, refusals in the standard error body, access by the resolver. */
 import { Auth, authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';

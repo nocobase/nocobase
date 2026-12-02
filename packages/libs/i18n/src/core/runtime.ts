@@ -237,6 +237,8 @@ export class I18nRuntime {
       // Resources are added by `ensureLocaleLoaded` rather than by a backend plugin, so there is nothing to defer and
       // `t()` is usable the moment `init` resolves.
       initAsync: false,
+      // An explicitly empty translation suppresses the fallback text.
+      returnEmptyString: true,
       interpolation: { escapeValue: false },
       react: {
         // Without this react-i18next keeps only the first namespace of the list it is given, which would drop the
@@ -272,13 +274,10 @@ export class I18nRuntime {
     // The chain is passed as an ordered namespace list rather than through `fallbackNS`, which i18next only reads from
     // instance options — a single instance serves every namespace here, and each one needs its own chain.
     const chain = this.getNamespaceChain(namespace);
-    // i18next types `t` against namespaces known at compile time, while every namespace here is a package name
-    // resolved at runtime. This is the one place that gap is bridged, and it is narrowed to the real contract —
-    // a key plus options in, a string out — rather than widened away.
-    const translate = this.i18n.getFixedT(locale ?? null, chain) as (
-      key: string,
-      options?: Record<string, unknown>,
-    ) => string;
+    const translate =
+      locale === undefined
+        ? this.i18n.getFixedT(null, chain)
+        : this.i18n.getFixedT(locale, chain);
 
     return (key, options) => {
       // An explicit `ns` overrides the binding, and still falls back through the chain behind it.

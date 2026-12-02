@@ -129,11 +129,11 @@ describe('chat attachments', () => {
     const agentId = await h.createAgent();
     const file = await uploaded(ALICE, 'screen.png', PNG, 'image/png');
     h.services.conversations.sources.register({
-      key: 'intake',
-      title: { key: 'intake', ns: 'test' },
+      key: 'workspace',
+      title: { key: 'workspace', ns: 'test' },
     });
     const started = await h.services.conversations.start(ALICE, {
-      source: 'intake',
+      source: 'workspace',
       agentId,
       text: 'Read the image',
       attachmentIds: [file.id],
@@ -327,8 +327,8 @@ describe('chat attachments', () => {
     await h.services.conversations.send(ALICE, id, { content: 'And now?' });
     const runner = await h.registerRunner();
     const [payload] = await claim(h, runner);
-    expect(payload.prompt.system).toContain('Earlier in this conversation');
-    expect(payload.prompt.system).toContain(
+    expect(payload.prompt.turn).toContain('Earlier in this conversation');
+    expect(payload.prompt.turn).toContain(
       `- build.log (text/plain, 5 bytes) [${log.id}]`,
     );
   });

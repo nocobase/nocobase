@@ -19,7 +19,7 @@ export function createApplicationUserRoleScope(
     permissionSets.protection(key)?.unrestricted === true;
   return {
     key: 'app',
-    label: 'Permission sets',
+    label: 'Roles',
     labelI18nKey: 'page.roles',
     labelI18nNs: USERS_I18N_NAMESPACE,
     selection: 'multiple',
@@ -30,8 +30,8 @@ export function createApplicationUserRoleScope(
           assignment.subject.type === 'authenticated' &&
           assignment.subject.id === '*',
       ),
-    async options() {
-      const state = await directRoleState(permissionSets);
+    async options(connection) {
+      const state = await directRoleState(permissionSets, connection);
       return state.permissionSets.map((permissionSet) => {
         const titleDescriptor =
           typeof permissionSet.title === 'object'

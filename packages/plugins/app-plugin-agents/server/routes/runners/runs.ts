@@ -31,7 +31,6 @@ import {
   describeRoute,
 } from '@nocobase/app-server/router';
 import type { Hono } from 'hono';
-import type { z } from 'zod';
 
 import type { Agents } from '../../composition.js';
 import { notFound } from '../../kernel/errors.js';
@@ -43,26 +42,10 @@ import {
   tags,
 } from '../openapi.js';
 import { RunMountParams, RunParams, RunSkillParams } from '../schemas.js';
-
-/** A run's report, authenticated by the runner's key (`router.use` in `runner.ts`). */
-function report(
-  operationId: string,
-  summary: string,
-  response: z.ZodType,
-  description?: string,
-) {
-  return describeRoute({
-    tags,
-    summary,
-    operationId,
-    // Runner protocol: only a runner calls it.
-    ...cliRoute(false),
-    ...(description ? { description } : {}),
-    security: runnerKeySecurity,
-    parameters: [protocolHeader],
-    responses: { 200: dataResponse(response), ...heldWorkErrors },
-  });
-}
+import {
+  decodeGzipReport,
+  describeRunnerReport as report,
+} from './report-body.js';
 
 export function mountRunnerRunRoutes(
   router: Hono<RunnerEnv>,
@@ -119,9 +102,14 @@ export function mountRunnerRunRoutes(
       'agentsRunnerReportRunEvents',
       "Report a run's events",
       EventsResponseSchema,
-      'Appends canonical transcript events; negotiated conversation previews are delivered in memory without storage.',
+      {
+        gzip: true,
+        description:
+          'Appends canonical transcript events; negotiated conversation previews are delivered in memory without storage.',
+      },
     ),
     runParam,
+    decodeGzipReport,
     apiValidator('json', EventsRequestSchema),
     async (context) =>
       context.json({
@@ -138,7 +126,10 @@ export function mountRunnerRunRoutes(
       'agentsRunnerGetRunStatus',
       "Get a run's status",
       StatusResponseSchema,
-      'Whether the run goes on, a cancellation was asked for, and the inputs added since it started.',
+      {
+        description:
+          'Whether the run goes on, a cancellation was asked for, and the inputs added since it started.',
+      },
     ),
     runParam,
     async (context) =>
@@ -151,8 +142,11 @@ export function mountRunnerRunRoutes(
   );
   router.post(
     '/:runId/complete',
-    report('agentsRunnerCompleteRun', 'Complete a run', FinishResponseSchema),
+    report('agentsRunnerCompleteRun', 'Complete a run', FinishResponseSchema, {
+      gzip: true,
+    }),
     runParam,
+    decodeGzipReport,
     apiValidator('json', CompleteRequestSchema),
     async (context) =>
       context.json({
@@ -165,8 +159,11 @@ export function mountRunnerRunRoutes(
   );
   router.post(
     '/:runId/fail',
-    report('agentsRunnerFailRun', 'Fail a run', FinishResponseSchema),
+    report('agentsRunnerFailRun', 'Fail a run', FinishResponseSchema, {
+      gzip: true,
+    }),
     runParam,
+    decodeGzipReport,
     apiValidator('json', FailRequestSchema),
     async (context) => {
       const runner = context.get('runner');
@@ -187,7 +184,10 @@ export function mountRunnerRunRoutes(
       'agentsRunnerGetRunSkill',
       "Download one of a run's skills",
       SkillBundleSchema,
-      'The files of a skill the run gets, while the runner holds the run; any other skill is not found.',
+      {
+        description:
+          'The files of a skill the run gets, while the runner holds the run; any other skill is not found.',
+      },
     ),
     apiValidator('param', RunSkillParams),
     async (context) => {
@@ -208,7 +208,10 @@ export function mountRunnerRunRoutes(
       'agentsRunnerGetRunMount',
       "Download one of a run's mounts",
       MountBundleSchema,
-      'The files its provider offered the run at the claim, while the runner holds the run.',
+      {
+        description:
+          'The files its provider offered the run at the claim, while the runner holds the run.',
+      },
     ),
     apiValidator('param', RunMountParams),
     async (context) => {

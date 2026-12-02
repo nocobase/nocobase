@@ -1,5 +1,39 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- 10906e8: Allow managed applications to be deployed at a nested base path.
+  Allow standalone proxies to prepare upstream HTTP and WebSocket headers after resolving the target.
+- Updated dependencies [10906e8]
+  - @nocobase/app-server@5.0.0-beta.14
+
+## 0.1.0-beta.28
+
+### Minor Changes
+
+- c6b8a62: Add a managed Host request that purges an application's business data while keeping its backup records and archives.
+
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- 63100e7: Back up and restore Apps on a managed Host with their own backup commands, deduplicated by operation ID: in-process Apps through a child process of the Host and Docker Apps through one-off containers on their image and volumes, with both backends reporting the backup capability. A restore refuses an incomplete backup, another release or an archive that does not verify before it stops the App, and is not repeated once its data is back; a restore that fails or is cancelled after that keeps the record that its data was restored.
+
+### Patch Changes
+
+- Updated dependencies [fcc0c18]
+  - @nocobase/app-server@5.0.0-beta.11
+
+## 0.1.0-beta.26
+
+### Patch Changes
+
+- 0e247f9: Allow configuring checksum and extraction worker deadlines through host.artifactWorker.timeoutMs, with a 120000 ms default and startup validation of the supported timer range.
+- Updated dependencies [761fb01]
+  - @nocobase/logging@0.1.0-beta.8
+
 ## 0.1.0-beta.25
 
 ### Patch Changes

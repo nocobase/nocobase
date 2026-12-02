@@ -2,7 +2,17 @@
   "name": "@nocobase/app-plugin-template-print-example",
   "displayName": "Template Print Example App Plugin",
   "description": "A runnable DOCX and PDF template printing example with authorized invoice data.",
-  "version": "1.0.0-beta.12",
+  "nocobase": {
+    "title": {
+      "en-US": "Invoice printing example",
+      "zh-CN": "发票打印示例"
+    },
+    "description": {
+      "en-US": "Generate DOCX and PDF invoices from records the user can access.",
+      "zh-CN": "使用用户有权访问的记录生成 DOCX 和 PDF 发票。"
+    }
+  },
+  "version": "1.0.0-beta.14",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -21,8 +31,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "publishConfig": {
     "access": "public",
@@ -43,8 +52,8 @@
     "build": "pnpm clean && tsc -p tsconfig.json && node ./scripts/copy-assets.mjs && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -93,7 +102,8 @@
     "@types/carbone": "3.2.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "react-dom": "catalog:",
     "typescript": "catalog:",

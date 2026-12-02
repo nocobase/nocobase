@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import {
   cleanup,
   fireEvent,
@@ -209,6 +208,64 @@ describe('runtimes page', () => {
       expect(within(sheet).queryByRole('status')).not.toBeInTheDocument(),
     );
   };
+
+  it('shows a model discovery failure behind a warning beside the tool state and supports old runner reports', async () => {
+    runners[0] = runner('r1', {
+      tools: [
+        {
+          kind: 'opencode',
+          authenticated: true,
+          modelsDetectionStatus: 'failed',
+          modelsDetectionError: 'Model detection timed out',
+          modelsDetectionDetail:
+            'HTTP 503: Location plugins did not finish activating',
+        },
+        {
+          kind: 'pi',
+          authenticated: true,
+          modelsDetectionStatus: 'failed',
+          modelsDetectionError: 'Model listing command failed',
+        },
+        { kind: 'claude', authenticated: true },
+      ],
+    });
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    const opencode = within(sheet).getByTestId('runner-tool-opencode');
+    expect(
+      within(sheet).queryByText(
+        'HTTP 503: Location plugins did not finish activating',
+      ),
+    ).not.toBeInTheDocument();
+    expect(
+      within(within(sheet).getByTestId('runner-tool-claude')).queryByRole(
+        'button',
+        { name: /runtimes\.modelDetection\./ },
+      ),
+    ).not.toBeInTheDocument();
+
+    fireEvent.click(
+      within(opencode).getByRole('button', {
+        name: 'runtimes.modelDetection.timedOut',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'runtimes.modelDetection.timedOut',
+    });
+    expect(dialog).toHaveAccessibleDescription(
+      'HTTP 503: Location plugins did not finish activating',
+    );
+
+    fireEvent.click(
+      within(within(sheet).getByTestId('runner-tool-pi')).getByRole('button', {
+        name: 'runtimes.modelDetection.commandFailed',
+      }),
+    );
+    const popup = await screen.findByRole('dialog', {
+      name: 'runtimes.modelDetection.commandFailed',
+    });
+    expect(popup).not.toHaveAttribute('aria-describedby');
+  });
 
   it('shows loading and a retryable failure while fetching a runner instead of an empty diagnostic', async () => {
     let rejectDetail!: (error: Error) => void;
@@ -1015,6 +1072,55 @@ describe('runtimes page', () => {
       '/samples/1',
     );
     within(runs).getByText('runs.status.completed');
+  });
+
+  it('shows a failed run’s reason and what its tool said as one line, and an OpenCode agent by its name without the tool', async () => {
+    const said = 'Reconnect OpenCode Console to continue.';
+    api.routes['agents/runners/r1/runs'] = () => ({
+      data: [
+        {
+          id: 'failed',
+          title: 'OpenCode · Qwen3.8 Flash (opencode)',
+          model: 'opencode/qwen3.8-flash',
+          shortName: 'Qwen3.8 Flash (opencode)',
+          modelTitle: 'OpenCode · opencode/qwen3.8-flash',
+          subjectLabel: 'Fix login',
+          path: '/samples/1',
+          status: 'failed',
+          failureReason: 'toolAuth',
+          failureDetail: `${said}\u001b[0m\n${'x'.repeat(3000)}`,
+          startedAt: null,
+          finishedAt: null,
+          createdAt: '2026-10-01T08:00:00Z',
+        },
+        {
+          id: 'done',
+          title: 'Coder',
+          subjectLabel: 'Other',
+          path: '/samples/2',
+          status: 'completed',
+          startedAt: null,
+          finishedAt: null,
+          createdAt: '2026-10-01T08:00:00Z',
+        },
+      ],
+      meta: { nextCursor: null, total: 2 },
+    });
+    renderPage(<RuntimesPage />);
+    const sheet = await openSheet();
+    await userEvent.click(
+      within(sheet).getByRole('tab', { name: 'runtimes.quota.runs' }),
+    );
+    const table = await within(sheet).findByTestId('runner-runs');
+    const details = within(table).getAllByTestId('runner-run-failure-detail');
+    expect(details).toHaveLength(1);
+    // One line: the reason, then what the tool said; the rest stays in the runner's log.
+    expect(details[0]!.textContent).toBe(`failures.toolAuth · ${said}`);
+    const agentCell = within(table).getByTitle(
+      'OpenCode · opencode/qwen3.8-flash',
+    );
+    expect(agentCell.textContent).toBe('Qwen3.8 Flash (opencode)');
+    expect(within(table).getByTitle('Coder').textContent).toBe('Coder');
   });
 
   it.each([false, true])(

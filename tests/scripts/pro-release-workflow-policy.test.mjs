@@ -16,29 +16,25 @@ import test from 'node:test';
 import { treeAnnotationTitle } from '../../scripts/wait-for-pro-checks.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
-const proWorkflows = [
-  'v3-pro-release-beta.yml',
-  'v3-pro-release-stable.yml',
-  'v3-pro-promote-to-stable.yml',
-];
+const proWorkflows = ['v3-pro-release.yml'];
 
 async function workflow(name) {
   return readFile(path.join(root, '.github/workflows', name), 'utf8');
 }
 
-// The jobs of the open-source beta release that check out and publish Pro.
+// The jobs of the open-source release that check out and publish Pro.
 const jointProJobs = ['pro-wait', 'pro-check', 'pro-candidate', 'pro-release'];
 
 function workflowJob(source, job) {
   const start = source.indexOf(`\n  ${job}:\n`);
   assert.notEqual(start, -1, job);
   const rest = source.slice(start + 1);
-  const end = rest.slice(1).search(/\n  [a-z][\w-]*:\n/u);
+  const end = rest.slice(1).search(/\n[ ]{2}[a-z][\w-]*:\n/u);
   return end === -1 ? rest : rest.slice(0, end + 1);
 }
 
 async function jointProJob(job) {
-  return workflowJob(await workflow('v3-release-beta.yml'), job);
+  return workflowJob(await workflow('v3-release.yml'), job);
 }
 
 async function proSources() {
@@ -47,10 +43,26 @@ async function proSources() {
     sources.push([name, await workflow(name)]);
   }
   for (const job of jointProJobs) {
-    sources.push([`v3-release-beta.yml#${job}`, await jointProJob(job)]);
+    sources.push([`v3-release.yml#${job}`, await jointProJob(job)]);
   }
   return sources;
 }
+
+test('joint Pro release jobs keep the pnpm version declared by the release tooling', async () => {
+  for (const job of ['pro-check', 'pro-candidate', 'pro-release']) {
+    const source = await jointProJob(job);
+    const setup = source.match(
+      /uses: pnpm\/action-setup@v4\n\s+with:\n\s+package_json_file: \.workflow-tools\/package\.json\n\s+run_install: false/u,
+    );
+    assert.ok(setup, job);
+    assert.ok(source.indexOf('path: .workflow-tools') < setup.index, job);
+    assert.ok(
+      setup.index < source.indexOf('repository: nocobase/nocobase3-pro'),
+      job,
+    );
+    assert.match(source, /^[ ]{6}pnpm_config_pm_on_fail: ignore$/mu, job);
+  }
+});
 
 test('Pro workflows do not export commercial artifacts or caches', async () => {
   for (const [name, source] of await proSources()) {
@@ -69,10 +81,10 @@ test('Pro workflows do not export commercial artifacts or caches', async () => {
 });
 
 test('the open-source beta publishes only after Pro passed with its release candidate', async () => {
-  const source = await workflow('v3-release-beta.yml');
+  const source = await workflow('v3-release.yml');
   const release = source
     .split('\n  release:\n')[1]
-    .split(/\n  [a-z][\w-]*:\n/u)[0];
+    .split(/\n[ ]{2}[a-z][\w-]*:\n/u)[0];
   assert.match(release, /needs: \[[^\]]*\bpro-candidate\b[^\]]*\]/u);
   assert.match(
     release,
@@ -119,10 +131,10 @@ test('the Pro checks wait for a running standalone Pro release before they check
     );
   }
   // A wait cancelled by another queued Pro release publishes nothing and is reported.
-  const source = await workflow('v3-release-beta.yml');
+  const source = await workflow('v3-release.yml');
   const notify = source
     .split('\n  notify-failure:\n')[1]
-    .split(/\n  [a-z][\w-]*:\n/u)[0];
+    .split(/\n[ ]{2}[a-z][\w-]*:\n/u)[0];
   assert.match(notify, /needs:\s+\[[^\]]*\bpro-wait\b[^\]]*\]/u);
   assert.match(notify, /needs\.pro-wait\.result == 'cancelled'/u);
 });
@@ -181,7 +193,7 @@ test('Pro publishes the pushed candidate commit without regenerating it', async 
 
 test('pro-candidate writes the Pro changelog into the tested tree as the standalone Pro beta does', async () => {
   const candidate = await jointProJob('pro-candidate');
-  const standalone = await workflow('v3-pro-release-beta.yml');
+  const standalone = await workflow('v3-pro-release.yml');
   assert.equal(
     runBlock(candidate, 'Write the changelog'),
     runBlock(standalone, 'Write the changelog'),
@@ -205,7 +217,7 @@ test('pro-candidate writes the Pro changelog into the tested tree as the standal
   );
   const step = (name) =>
     candidate
-      .split(/\n(?=      - name: )/u)
+      .split(/\n(?=[ ]{6}- name: )/u)
       .find((block) => block.startsWith(`      - name: ${name}\n`));
   assert.match(
     step('Write the changelog'),
@@ -221,9 +233,72 @@ test('pro-candidate writes the Pro changelog into the tested tree as the standal
   );
 });
 
+// pro-candidate requires versioning the tested commit again to reproduce the tested tree, so every job that versions Pro runs the same command, and only the release that leaves prerelease mode runs version-first-stable.mjs.
+test('every job that versions a release versions it the same way, with version-first-stable.mjs only when leaving prerelease mode', async () => {
+  const gate = (script) =>
+    [
+      'if [ "$EXITING" = true ]; then',
+      `  node ${script} --root .`,
+      'else',
+      '  pnpm changeset version',
+      'fi',
+    ].join('\n');
+  const step = (job, name) =>
+    job
+      .split(/\n(?=[ ]{6}- name: )/u)
+      .find((block) => block.startsWith(`      - name: ${name}\n`));
+
+  const release = await workflow('v3-release.yml');
+  const standalone = await workflow('v3-pro-release.yml');
+  const prepare = workflowJob(release, 'prepare');
+  assert.ok(
+    runBlock(prepare, 'Version').includes(
+      gate('../scripts/version-first-stable.mjs'),
+    ),
+  );
+  assert.match(
+    step(prepare, 'Version'),
+    /EXITING: \$\{\{ steps\.channel\.outputs\.exiting \}\}/u,
+  );
+
+  const proJobs = [
+    [await jointProJob('pro-check'), 'steps.pro_channel.outputs.exiting'],
+    [await jointProJob('pro-candidate'), 'steps.pro_channel.outputs.exiting'],
+    [workflowJob(standalone, 'check'), 'needs.prepare.outputs.exiting'],
+    [workflowJob(standalone, 'release'), 'needs.prepare.outputs.exiting'],
+  ];
+  for (const [job, exiting] of proJobs) {
+    assert.ok(
+      runBlock(job, 'Version Pro packages').includes(
+        gate('./vendor/nocobase3/scripts/version-first-stable.mjs'),
+      ),
+    );
+    assert.ok(
+      step(job, 'Version Pro packages').includes(`EXITING: \${{ ${exiting} }}`),
+    );
+  }
+  assert.match(
+    workflowJob(standalone, 'prepare'),
+    /exiting: \$\{\{ steps\.channel\.outputs\.exiting \}\}/u,
+  );
+  for (const source of [release, standalone]) {
+    const versioning = source.match(/changeset version$/gmu) ?? [];
+    const gated = source.match(/^\s+pnpm changeset version$/gmu) ?? [];
+    assert.equal(versioning.length, gated.length);
+  }
+  assert.equal(
+    (release.match(/version-first-stable\.mjs --root \./gu) ?? []).length,
+    3,
+  );
+  assert.equal(
+    (standalone.match(/version-first-stable\.mjs --root \./gu) ?? []).length,
+    2,
+  );
+});
+
 // The standalone Pro beta builds Pro in the job that publishes it while two other jobs test and smoke-test the same versioned tree, and writes nothing until both passed on that tree.
 test('the standalone Pro beta builds while Pro is checked, and writes only after both checks passed on its tree', async () => {
-  const source = await workflow('v3-pro-release-beta.yml');
+  const source = await workflow('v3-pro-release.yml');
   assert.doesNotMatch(source, /pnpm build\b|pnpm test\b/u);
   const prepare = workflowJob(source, 'prepare');
   assert.match(
@@ -246,10 +321,10 @@ test('the standalone Pro beta builds while Pro is checked, and writes only after
     ['release', release],
   ]) {
     // Both start right after prepare, so the build overlaps the checks.
-    assert.match(job, /^    needs: prepare$/mu, name);
+    assert.match(job, /^[ ]{4}needs: prepare$/mu, name);
     assert.match(
       job,
-      /^    if: needs\.prepare\.outputs\.release == 'true'$/mu,
+      /^[ ]{4}if: needs\.prepare\.outputs\.release == 'true'$/mu,
       name,
     );
     assert.match(
@@ -269,7 +344,7 @@ test('the standalone Pro beta builds while Pro is checked, and writes only after
     );
   }
 
-  assert.match(check, /^    name: Check Pro \(\$\{\{ matrix\.part \}\}\)$/mu);
+  assert.match(check, /^[ ]{4}name: Check Pro \(\$\{\{ matrix\.part \}\}\)$/mu);
   assert.match(
     check,
     /fail-fast: false\n\s+matrix:\n\s+part: \[test, smoke\]/u,
@@ -287,9 +362,9 @@ test('the standalone Pro beta builds while Pro is checked, and writes only after
     /release:build|permission-contents: write|git push/u,
   );
   // The tree is announced only once the check passed, in the last step.
-  const steps = check.split(/\n(?=      - name: )/u);
+  const steps = check.split(/\n(?=[ ]{6}- name: )/u);
   const announce = steps.at(-1);
-  assert.match(announce, /^      - name: Announce the checked tree\n/u);
+  assert.match(announce, /^[ ]{6}- name: Announce the checked tree\n/u);
   assert.doesNotMatch(announce, /^\s+if:/mu);
   assert.ok(
     announce.includes(
@@ -334,9 +409,9 @@ test('the standalone Pro beta builds while Pro is checked, and writes only after
 
 // "Re-run failed jobs" reuses pro-candidate's outputs and never pushes its candidate again, so the candidate of a failed or cancelled run must survive until a rerun has merged it back.
 test('only the merge back and the candidate prunes delete a release candidate', async () => {
-  const source = await workflow('v3-release-beta.yml');
+  const source = await workflow('v3-release.yml');
   const deletion = /--method DELETE|git push[^\n]*(?:--delete|\s":)/u;
-  const steps = source.split(/\n(?=      - name: )/u);
+  const steps = source.split(/\n(?=[ ]{6}- name: )/u);
   const deleting = steps
     .filter(
       (step) =>
@@ -364,7 +439,7 @@ test('only the merge back and the candidate prunes delete a release candidate', 
   );
   // Earlier candidates are superseded only once this release is published, and never this run's own.
   assert.ok(
-    publish.indexOf('- name: Point beta and latest at this release') <
+    publish.indexOf('- name: Point the release dist-tags at this release') <
       publish.indexOf('- name: Delete the candidates this release superseded'),
   );
   assert.match(
@@ -378,12 +453,12 @@ test('only the merge back and the candidate prunes delete a release candidate', 
   );
 
   // Nothing that runs because of a failure or a cancellation touches a candidate.
-  const jobs = source.split(/\n(?=  [a-z][\w-]*:\n)/u);
+  const jobs = source.split(/\n(?=[ ]{2}[a-z][\w-]*:\n)/u);
   for (const block of [...jobs, ...steps]) {
     const condition =
       block.match(/^\s*if: (?:>-\n(?:\s+[^\n]+\n)+|[^\n]+)/mu)?.[0] ?? '';
     if (!/failure\(\)|cancelled\(\)|always\(\)/u.test(condition)) continue;
-    for (const stepBlock of block.split(/\n(?=      - name: )/u)) {
+    for (const stepBlock of block.split(/\n(?=[ ]{6}- name: )/u)) {
       const stepCondition =
         stepBlock === block
           ? condition
@@ -404,7 +479,7 @@ test('every step that can write outside the runner is disabled for dry runs', as
     /git push|gh pr (?:create|merge)|gh release (?:create|edit)|publish-commercial-packages|npm dist-tag add|permission-contents: write|feishu-notify\.sh/u;
 
   for (const [name, source] of await proSources()) {
-    const steps = source.split(/\n(?=      - name: )/u);
+    const steps = source.split(/\n(?=[ ]{6}- name: )/u);
     for (const step of steps.filter((candidate) =>
       remoteMutation.test(candidate),
     )) {
@@ -415,7 +490,7 @@ test('every step that can write outside the runner is disabled for dry runs', as
 
 test('the Pro registry serves only the @nocobase scope and the install can authenticate to it', async () => {
   for (const [name, source] of await proSources()) {
-    const steps = source.split(/\n(?=      - name: )/u);
+    const steps = source.split(/\n(?=[ ]{6}- name: )/u);
     const registrySteps = steps.filter((step) =>
       /^\s+registry-url: \$\{\{ secrets\.PRO_NPM_REGISTRY \}\}\s*$/mu.test(
         step,
@@ -447,7 +522,7 @@ test('the joint Pro jobs never use the public npm token or registry', async () =
     const source = await jointProJob(job);
     assert.doesNotMatch(source, /secrets\.NPM_TOKEN\b/u, job);
     // The only mention of public npm is the check that rejects it as the Pro registry.
-    for (const step of source.split(/\n(?=      - name: )/u)) {
+    for (const step of source.split(/\n(?=[ ]{6}- name: )/u)) {
       if (!step.includes('registry.npmjs.org')) continue;
       assert.match(step, /- name: Validate the Pro npm registry\n/u, job);
       assert.equal(
@@ -466,7 +541,7 @@ test('the joint Pro jobs never use the public npm token or registry', async () =
 // No step of pro-release leaves the write token in .git/config for a later step, where pnpm publish's lifecycle scripts or an install could read it: each one that puts it in the remote resets the remote when it exits.
 test('pro-release keeps the write token out of the remote between steps', async () => {
   const publish = await jointProJob('pro-release');
-  for (const step of publish.split(/\n(?=      - name: )/u)) {
+  for (const step of publish.split(/\n(?=[ ]{6}- name: )/u)) {
     if (!step.includes('x-access-token:')) continue;
     assert.match(
       step,
@@ -547,7 +622,8 @@ function runStep(job, stepName, cwd, env, extra) {
   writeFileSync(output, '');
   const result = spawnSync('bash', ['-e', '-c', script], {
     cwd,
-    env: { ...env, GITHUB_OUTPUT: output, ...extra },
+    // PRO_BRANCH comes from the workflow's env.
+    env: { PRO_BRANCH: 'develop', ...env, GITHUB_OUTPUT: output, ...extra },
     encoding: 'utf8',
   });
   const outputs = Object.fromEntries(
@@ -595,7 +671,7 @@ test('pro-check splits the Pro checks between two legs, and a re-run leg checks 
   );
   const step = (name) =>
     check
-      .split(/\n(?=      - name: )/u)
+      .split(/\n(?=[ ]{6}- name: )/u)
       .find((block) => block.startsWith(`      - name: ${name}\n`));
   assert.match(
     step('Build and test Pro'),
@@ -720,6 +796,7 @@ test('pro-candidate publishes only the commit and tree the Pro checks tested', a
 function pushCandidate(candidateJob, checkout, env, extra) {
   const named = runStep(candidateJob, 'Name the Pro release', checkout, env, {
     RUN_URL: 'https://github.com/nocobase/nocobase/actions/runs/1',
+    BRANCH_PREFIX: 'release-beta',
     ...extra,
   });
   if (named.status !== 0) return named;
@@ -1080,6 +1157,17 @@ test('a new Pro batch number skips the numbers of candidates still pushed, and c
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.outputs.name, `release-beta/${day}.4`);
+
+  // A stable release counts the stable release tags of the day too, and takes the release/ prefix.
+  git(seed, 'push', '-q', remote, `${proSha}:refs/tags/release/${day}.7`);
+  const stable = runStep(candidateJob, 'Name the Pro release', checkout, env, {
+    RUN_URL: 'https://github.com/nocobase/nocobase/actions/runs/2',
+    OSS_BATCH: '2026-11-12.2',
+    RELEASE_TAG: 'nocobase-v3/2026-11-12.2',
+    BRANCH_PREFIX: 'release',
+  });
+  assert.equal(stable.status, 0, stable.stderr);
+  assert.equal(stable.outputs.name, `release/${day}.8`);
   assert.equal(git(remote, 'rev-parse', `${result.outputs.sha}^{tree}`), tree);
 });
 
@@ -1139,7 +1227,7 @@ test('pro-release refuses to publish once another Pro beta was released from a n
     };
     const guard = runStep(
       publish,
-      'Refuse to publish over a newer Pro beta',
+      'Refuse to publish over a newer Pro release',
       checkout,
       env,
       inputs,
@@ -1178,7 +1266,23 @@ test('pro-release refuses to publish once another Pro beta was released from a n
   assert.notEqual(refused.status, 0);
   assert.match(
     refused.stdout,
-    /::error::Another Pro beta was released after Pro develop was tested at [0-9a-f]{40}: release-beta\/2026-11-12\.1\. .*V3 Release Pro Beta with oss_sha set to f{40}/u,
+    /::error::Another Pro release was made after Pro develop was tested at [0-9a-f]{40}: release-beta\/2026-11-12\.1\. .*V3 Release Pro with oss_sha set to f{40}/u,
+  );
+
+  // A stable Pro release made meanwhile counts the same way.
+  git(seed, 'push', '-q', remote, ':refs/tags/release-beta/2026-11-12.1');
+  git(
+    seed,
+    'push',
+    '-q',
+    remote,
+    `${commit('stable')}:refs/tags/release/2026-11-12.2`,
+  );
+  const refusedStable = tag();
+  assert.notEqual(refusedStable.status, 0);
+  assert.match(
+    refusedStable.stdout,
+    /::error::Another Pro release was made after Pro develop was tested at [0-9a-f]{40}: release\/2026-11-12\.2\./u,
   );
 });
 
@@ -1267,7 +1371,7 @@ test('pro-release checks the versions with the candidate before reserving their 
 
   // The release tag is pushed only once the check passed, so a candidate that may not be published is never tagged release-beta.
   const order = [
-    '- name: Refuse to publish over a newer Pro beta',
+    '- name: Refuse to publish over a newer Pro release',
     '- name: Verify the Pro versions and reserve their tags',
     '- name: Tag and push the release branch',
     '- name: Publish Pro packages',

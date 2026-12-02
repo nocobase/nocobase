@@ -23,7 +23,7 @@
 import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 /** Groups whose packages ship code to a consumer. Templates are applications; they are the end of the line. */
 const CHECKED_GROUPS = ['plugins', 'examples', 'libs', 'app', 'tools'];
@@ -72,6 +72,18 @@ const SOURCE_MATERIAL_DIRECTORIES = new Map([
       'skills/nocobase-app-development/assets/date-picker-example',
     ],
   ],
+]);
+
+// The dev-config build bundles the legacy preset and its adapters into
+// dist/eslint/index.js. Only ESLint, TypeScript and @eslint/js stay external.
+const BUNDLED_ESLINT_ADAPTERS = new Set([
+  '@eslint-react/eslint-plugin',
+  '@vitest/eslint-plugin',
+  'eslint-config-prettier',
+  'eslint-plugin-react-hooks',
+  'eslint-plugin-react-refresh',
+  'globals',
+  'typescript-eslint',
 ]);
 
 /**
@@ -335,12 +347,22 @@ export async function findViolations(
 
   const offenders = new Map();
   for (const file of files) {
+    const relative = path.relative(packageDirectory, file);
+    const legacyPreset =
+      manifest.name === '@nocobase/dev-config' &&
+      relative === path.join('eslint', 'index.ts');
     const source = await readFile(file, 'utf8');
     for (const specifier of collectRuntimeSpecifiers(source, file)) {
       const name = packageNameOf(specifier, builtinModules);
       if (!name || name === manifest.name || declared.has(name)) continue;
+      if (
+        legacyPreset &&
+        devDependencies.has(name) &&
+        BUNDLED_ESLINT_ADAPTERS.has(name)
+      )
+        continue;
       if (!offenders.has(name)) {
-        offenders.set(name, path.relative(packageDirectory, file));
+        offenders.set(name, relative);
       }
     }
   }

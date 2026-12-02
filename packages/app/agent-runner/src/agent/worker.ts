@@ -1,4 +1,6 @@
 import { OutputWriter } from './output-writer.ts';
+import { isGitSshUrl, openGitSsh } from '../core/git-ssh.ts';
+import { GitSshError, gitSshFailureOf } from '../core/git.ts';
 import { PreviewTransport } from './preview-transport.ts';
 import { existsSync } from 'node:fs';
 import { protectUpgradeWorkspace } from '../core/workspace-use.ts';
@@ -84,7 +86,12 @@ import {
 import { deleteRunCredentials } from './credentials.ts';
 import { prepareCodexHome } from './codex-home.ts';
 import { SKILLS_PLUGIN_NAME } from './skills.ts';
-import { buildAgentEnv, environmentSecrets, providedVariables } from './env.ts';
+import {
+  buildAgentEnv,
+  environmentSecrets,
+  providedVariables,
+  worktreeOriginConfig,
+} from './env.ts';
 import {
   allocateRunTemp,
   removeRunTemp,
@@ -132,7 +139,7 @@ export interface WorkerDeps {
   /** Overrides the client built from `connection`, for tests. */
   client?: ApiClient;
   /** Stops this isolated worker's descendants before ending this run. */
-  stopWriters?: () => Promise<void>;
+  stopWriters?: (keepPid?: number) => Promise<void>;
 }
 
 export type WorkerOutcome =
@@ -145,19 +152,12 @@ type Ending =
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
-/** The system prompt, with what only the runner knows put where the application asked for it. */
-export function systemPrompt(
-  system: string,
-  notes: string,
-  init: string = '',
-): string {
-  const fill = (text: string, placeholder: string, value: string): string =>
-    text.includes(placeholder) ? text.split(placeholder).join(value) : text;
-  return fill(
-    fill(system, WORKSPACE_NOTES_PLACEHOLDER, notes),
-    WORKSPACE_INIT_PLACEHOLDER,
-    init,
-  ).replace(/\n{3,}/gu, '\n\n');
+function systemPrompt(system: string): string {
+  return system
+    .replaceAll(WORKSPACE_NOTES_PLACEHOLDER, '')
+    .replaceAll(WORKSPACE_INIT_PLACEHOLDER, '')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trimEnd();
 }
 
 /** What the runner tells the agent about its working directories. */
@@ -186,6 +186,8 @@ export function workspaceNotes(options: {
   lines.push(
     `TMPDIR, TMP and TEMP point to ${tmpDir}, which you and your child processes may write.`,
     'All runs of this task share a fixed workspace on this machine, including other agents and read-only runs. Coordinate concurrent changes yourself. Each agent resumes its own session here; old attempt directories and sessions are not migrated.',
+    'This machine can run the Runner and development servers from several tasks at once. Never terminate processes by matching names, patterns, or paths, including with `pkill -f`, `pgrep | kill`, or `killall` targeting `nocobase`, `pnpm dev`, `vite`, or `node`.',
+    "To stop a background service, signal only the exact PID you recorded when you started it, or find the listening PID on your task's dedicated port and verify that its working directory (cwd) belongs to this task before stopping it. The Runner automatically cleans up this run's leftover child processes when it ends.",
   );
   if (dirs.length > 0) {
     lines.push(
@@ -278,6 +280,8 @@ export function runSecrets(
   passEnv: readonly string[] = [],
 ): string[] {
   const secrets = payload.workspace.env.map((variable) => variable.value);
+  for (const credential of payload.workspace.git?.ssh ?? [])
+    secrets.push(credential.privateKey);
   const provided = providedVariables(
     source,
     passEnv,
@@ -645,9 +649,12 @@ export class RunWorker {
           Date.now() > deadline
         )
           throw error;
-        this.deps.log(
-          `run ${this.runId}: report failed (${error.reason}); retrying`,
-        );
+        const terminal = route.endsWith('/complete') || route.endsWith('/fail');
+        const detail =
+          terminal && error.apiStatus === undefined
+            ? error.message
+            : error.reason;
+        this.deps.log(`run ${this.runId}: report failed (${detail}); retrying`);
         await delay(backoff(attempt, 500, 10_000));
       }
     }
@@ -686,6 +693,11 @@ export class RunWorker {
           `Directory retained: ${this.prepared?.workspace?.workDir ?? this.record.workDir}: ${String(error)}`,
         ),
       );
+      await this.prepared?.gitSsh
+        ?.close()
+        .catch((error: unknown) =>
+          log(`Git SSH cleanup failed: ${String(error)}`),
+        );
       if (this.runTemp !== undefined) {
         try {
           if (this.writerStopFailure === undefined)
@@ -778,14 +790,42 @@ export class RunWorker {
           : { credentialsFile: context.credentialsFile }),
       });
       try {
+        if (step.name === 'dirs') {
+          const credentials = payload.workspace.git?.ssh;
+          if (
+            payload.run.requires.includes('gitSsh') &&
+            payload.workspace.dirs.some(
+              (dir) =>
+                dir.kind === 'repo' &&
+                isGitSshUrl(dir.url) &&
+                !credentials?.some(({ url }) => url === dir.url),
+            )
+          ) {
+            throw new GitSshError('authFailed');
+          }
+          if (credentials?.length) {
+            this.runTemp = await allocateRunTemp(
+              deps.paths,
+              context.privateDir!,
+            );
+            context.gitSsh = await openGitSsh(
+              credentials,
+              this.runTemp.dir,
+              this.abort.signal,
+              payload.workspace.readOnly === true,
+            );
+          }
+        }
         await step.run(context);
       } catch (error) {
         const detail = error instanceof Error ? error.message : String(error);
+        const gitSshFailure = gitSshFailureOf(error);
         this.writeEvent({
           type: 'error',
           content: detail,
           meta: {
             ...(error instanceof PrepareError ? error.meta : {}),
+            ...(gitSshFailure === undefined ? {} : { gitSshFailure }),
             phase: step.name,
           },
         });
@@ -845,8 +885,13 @@ export class RunWorker {
       return this.finishEnding();
     }
 
+    let worktreeOrigins: Awaited<ReturnType<typeof worktreeOriginConfig>>;
     try {
-      this.runTemp = await allocateRunTemp(deps.paths, context.privateDir!);
+      this.runTemp ??= await allocateRunTemp(deps.paths, context.privateDir!);
+      worktreeOrigins = await worktreeOriginConfig(
+        context.dirs,
+        this.runTemp.dir,
+      );
     } catch (error) {
       return this.finishFailed('setupFailed', String(error));
     }
@@ -889,6 +934,9 @@ export class RunWorker {
       ...(payload.workspace.git?.tools === undefined
         ? {}
         : { tools: payload.workspace.git.tools }),
+      ...(context.gitSsh === undefined
+        ? {}
+        : { sshPushCommand: context.gitSsh.pushCommand }),
       log: deps.log,
     });
     if (hostTools.credentialed.length > 0)
@@ -903,6 +951,7 @@ export class RunWorker {
       pnpmStoreDir,
       pinPnpm: runnerTools.includes('pnpm'),
       hooksDir: deps.paths.hooksDir,
+      worktreeOrigins,
       ...(credentialHelper === undefined ? {} : { credentialHelper }),
       npm: {
         dir: this.npmDir,
@@ -920,6 +969,9 @@ export class RunWorker {
         : { processTag: process.env[PROCESS_TAG_ENV] }),
       localVariables: registration.variables,
       workspace: payload.workspace,
+      ...(context.gitSsh === undefined
+        ? {}
+        : { gitSshCommand: context.gitSsh.command }),
     });
     // The runner is not a security boundary: every call a tool asks about is allowed.
     const permission: PermissionCheck = () => {
@@ -936,7 +988,10 @@ export class RunWorker {
     );
 
     // Turns
-    const init = workspaceInit(context.dirs);
+    const template = payload.prompt.system;
+    const init = template.includes(WORKSPACE_INIT_PLACEHOLDER)
+      ? workspaceInit(context.dirs)
+      : '';
     if (init !== '')
       this.writeEvent({
         type: 'status',
@@ -949,28 +1004,27 @@ export class RunWorker {
             .map((dir) => dir.dir),
         },
       });
-    const system = systemPrompt(
-      payload.prompt.system,
-      workspaceNotes({
-        workDir,
-        tmpDir,
-        cwd,
-        dirs: context.dirs,
-        cli: payload.cli.name,
-        tool: payload.tool.kind,
-        ...(context.skills === undefined
-          ? {}
-          : { skillsDir: context.skills.dir }),
-        ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
-        pnpmStoreDir,
-        ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
-      }),
-      init,
-    );
+    const system = systemPrompt(template);
+    const notes = template.includes(WORKSPACE_NOTES_PLACEHOLDER)
+      ? workspaceNotes({
+          workDir,
+          tmpDir,
+          cwd,
+          dirs: context.dirs,
+          cli: payload.cli.name,
+          tool: payload.tool.kind,
+          ...(context.skills === undefined
+            ? {}
+            : { skillsDir: context.skills.dir }),
+          ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
+          pnpmStoreDir,
+          ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
+        })
+      : '';
     const claimed = this.undelivered();
-    const turn = payload.prompt.turn;
-    let prompt =
-      claimed.length === 0 ? turn : `${turn}\n\n${formatInputs(claimed)}`;
+    let prompt = [notes, init, payload.prompt.turn, formatInputs(claimed)]
+      .filter((part) => part !== '')
+      .join('\n\n');
     this.deliverInPrompt(claimed, 'prompt');
     for (;;) {
       this.lastActivity = Date.now();
@@ -1042,6 +1096,10 @@ export class RunWorker {
       if (this.ending !== undefined) return this.finishEnding();
       if (result.exit === 'error') {
         const { reason, detail } = failureReason(result);
+        if (result.error?.log)
+          this.deps.log(
+            `run ${this.runId}: ${reason}: ${this.redactor.text(result.error.log)}`,
+          );
         if (
           reason === 'toolQuota' &&
           (payload.tool.kind === 'opencode' || payload.tool.kind === 'pi') &&
@@ -1175,6 +1233,9 @@ export class RunWorker {
           ? {}
           : { onAbort: this.deps.stopWriters }),
         ...(this.broker === undefined ? {} : { auth: this.broker }),
+        ...(this.prepared?.gitSsh === undefined
+          ? {}
+          : { ssh: this.prepared.gitSsh }),
         log: this.deps.log,
       })
     ).map((report) =>
@@ -1183,7 +1244,7 @@ export class RunWorker {
         : {
             ...report,
             failure: {
-              reason: report.failure.reason,
+              ...report.failure,
               message: this.redactor.text(report.failure.message),
             },
           },
@@ -1203,7 +1264,7 @@ export class RunWorker {
     await this.stopTool();
     if (this.writerStopFailure === undefined) {
       try {
-        await this.deps.stopWriters?.();
+        await this.deps.stopWriters?.(this.prepared?.gitSsh?.pid);
       } catch (error) {
         this.writerStopFailure = `Process stop failed: ${String(error)}`;
       }
@@ -1230,11 +1291,13 @@ export class RunWorker {
   private async finishCompleted(): Promise<WorkerOutcome | 'inputPending'> {
     await this.updateRecord({ phase: 'reporting' });
     await this.stopTool();
-    await this.deps.stopWriters?.().catch((error: unknown) => {
-      // A read-only run keeps its checkout for GC; a writer pushes nothing past a writer it could not stop.
-      if (this.payload.workspace.readOnly !== true) throw error;
-      this.writerStopFailure = `Process stop failed: ${String(error)}`;
-    });
+    await this.deps
+      .stopWriters?.(this.prepared?.gitSsh?.pid)
+      .catch((error: unknown) => {
+        // A read-only run keeps its checkout for GC; a writer pushes nothing past a writer it could not stop.
+        if (this.payload.workspace.readOnly !== true) throw error;
+        this.writerStopFailure = `Process stop failed: ${String(error)}`;
+      });
     const repos = await this.repoReports(false);
     const workDir = this.prepared?.workspace?.workDir;
     const saved = await this.saveLocal();

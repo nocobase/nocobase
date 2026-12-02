@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { act, cleanup, render } from '@testing-library/react';
 import { useEffect, useSyncExternalStore } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';

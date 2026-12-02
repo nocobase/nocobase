@@ -21,6 +21,13 @@ import {
   testDatabaseDialect,
 } from './environment.js';
 
+import {
+  removeStaleSqliteTemplates,
+  sharedSqliteTemplate,
+  sqliteTemplateKey,
+  templateOwnerPid,
+} from './template-cache.js';
+
 export const DEFAULT_TEST_CONNECTION: string = 'main';
 
 export interface ProvisionTestDatabasesOptions {
@@ -44,10 +51,10 @@ export interface OpenTestDatabaseOptions {
 export interface CreateTestDatabaseOptions
   extends ProvisionTestDatabasesOptions, OpenTestDatabaseOptions {
   /**
-   * Migrates and seeds once per process into a template, and gives each call a copy of it, where the dialect can copy
-   * a database (`TestDatabaseProvisioner.clone`, SQLite). Elsewhere, and with a `metadataStore` of the caller's own,
-   * each call migrates its own databases as without it. The template is shared by every call with the same dialect,
-   * connections, migrations and seeds.
+   * Gives each call a copy of a migrated and seeded template where the provisioner supports cloning.
+   * Built-in SQLite templates are shared across isolated Vitest files and workers with the same
+   * connections and migration and seed sources. Without cloning or with a custom metadata store,
+   * each call migrates its own databases.
    */
   readonly template?: boolean;
 }
@@ -117,8 +124,9 @@ async function provisionEach(
   names: readonly string[],
   env: TestDatabaseEnvironment,
   create: (name: string, index: number) => Promise<ProvisionedTestDatabase>,
+  ownerPid: number = process.pid,
 ): Promise<Array<[string, ProvisionedTestDatabase, string]>> {
-  const prefix = isolatedDatabasePrefix(env);
+  const prefix = isolatedDatabasePrefix(env, ownerPid);
   const provisioned: Array<[string, ProvisionedTestDatabase, string]> = [];
   try {
     for (const [index, name] of names.entries()) {
@@ -207,41 +215,39 @@ async function cloneTemplate(
   if (!clone) return undefined;
   const names = options.connections ?? [DEFAULT_TEST_CONNECTION];
   assertConnectionNames(names);
-  const key = JSON.stringify([
-    dialect,
-    names,
-    options.migrations ?? [],
-    options.seeds ?? [],
-  ]);
-  let byKey = templates.get(provisioner);
-  if (!byKey)
-    templates.set(
-      provisioner,
-      (byKey = new Map<string, Promise<readonly string[]>>()),
+  let sources: readonly string[] | undefined;
+  if (dialect === 'sqlite' && !options.provisioner) {
+    const key = await sqliteTemplateKey(
+      names,
+      options.migrations ?? [],
+      options.seeds ?? [],
     );
-  let template = byKey.get(key);
-  if (!template) {
-    template = (async () => {
-      await removeStaleDatabases(provisioner, env);
-      const created = await provisionEach(names, env, (name) =>
-        provisioner.provision({ name, env }),
-      );
-      const provisioned = provisionedDatabases(dialect, names, created);
-      const database = await provisioned.open(options).catch(async (error) => {
-        await provisioned.drop();
-        throw error;
-      });
-      // Closed, so that every copy is complete. A run's templates live as long as its process; the next run drops
-      // them with the other databases dead processes left behind.
-      await database.destroy();
-      return created.map(([, , isolated]) => isolated);
-    })();
-    byKey.set(key, template);
-    template.catch(() => byKey.delete(key));
+    if (!key) return undefined;
+    const owner = templateOwnerPid();
+    await removeStaleDatabases(provisioner, env);
+    sources = await sharedSqliteTemplate(
+      env,
+      `${hostPrefix()}${owner}`,
+      key,
+      async (publish) => {
+        await removeStaleSqliteTemplates(env, hostPrefix(), isRunning).catch(
+          (error: unknown) => {
+            console.warn(
+              '[db-testing] Could not remove stale SQLite templates:',
+              error,
+            );
+          },
+        );
+        return buildTemplate(provisioner, names, env, options, owner, publish);
+      },
+    );
+  } else {
+    sources = await localTemplate(provisioner, names, env, options);
   }
-  const sources = await template;
+  if (!sources) return undefined;
+  const templateNames = sources;
   const copies = await provisionEach(names, env, (name, index) =>
-    clone({ source: sources[index] ?? '', name, env }),
+    clone({ source: templateNames[index] ?? '', name, env }),
   );
   const copied = provisionedDatabases(dialect, names, copies);
   return {
@@ -259,6 +265,61 @@ async function cloneTemplate(
         },
       ),
   };
+}
+
+function localTemplate(
+  provisioner: TestDatabaseProvisioner,
+  names: readonly string[],
+  env: TestDatabaseEnvironment,
+  options: OpenTestDatabaseOptions,
+): Promise<readonly string[]> {
+  const key = JSON.stringify([
+    provisioner.dialect,
+    names,
+    options.migrations ?? [],
+    options.seeds ?? [],
+  ]);
+  let byKey = templates.get(provisioner);
+  if (!byKey) {
+    byKey = new Map<string, Promise<readonly string[]>>();
+    templates.set(provisioner, byKey);
+  }
+  let template = byKey.get(key);
+  if (!template) {
+    template = buildTemplate(provisioner, names, env, options, process.pid);
+    byKey.set(key, template);
+    template.catch(() => byKey.delete(key));
+  }
+  return template;
+}
+
+async function buildTemplate(
+  provisioner: TestDatabaseProvisioner,
+  names: readonly string[],
+  env: TestDatabaseEnvironment,
+  options: OpenTestDatabaseOptions,
+  ownerPid: number,
+  publish?: (names: readonly string[]) => Promise<void>,
+): Promise<readonly string[]> {
+  await removeStaleDatabases(provisioner, env);
+  const created = await provisionEach(
+    names,
+    env,
+    (name) => provisioner.provision({ name, env }),
+    ownerPid,
+  );
+  const provisioned = provisionedDatabases(provisioner.dialect, names, created);
+  try {
+    const database = await provisioned.open(options);
+    // Every connection must close before a worker can copy its database.
+    await database.destroy();
+    const sources = created.map(([, , isolated]) => isolated);
+    await publish?.(sources);
+    return sources;
+  } catch (error) {
+    await provisioned.drop();
+    throw error;
+  }
 }
 
 async function openTestDatabase(
@@ -371,11 +432,14 @@ async function dropAll(
  * from judging another machine's processes when several share a server, and
  * the process id tells whether the run that created it is still alive.
  */
-function isolatedDatabasePrefix(env: TestDatabaseEnvironment): string {
+function isolatedDatabasePrefix(
+  env: TestDatabaseEnvironment,
+  ownerPid: number,
+): string {
   provisionCount += 1;
   const worker = sanitize(env.VITEST_POOL_ID ?? env.VITEST_WORKER_ID ?? '0');
   const random = Math.random().toString(36).slice(2, 8);
-  return `${hostPrefix()}${process.pid}_${worker}_${provisionCount}_${random}`;
+  return `${hostPrefix()}${ownerPid}_${worker}_${provisionCount}_${random}`;
 }
 
 function hostPrefix(): string {
@@ -416,7 +480,8 @@ function removeStaleDatabases(
         const names = await listProvisioned({ prefix, env });
         for (const name of names) {
           const pid = Number(name.slice(prefix.length).split('_')[0]);
-          if (!Number.isInteger(pid) || isRunning(pid)) continue;
+          if (!Number.isSafeInteger(pid) || pid <= 0 || isRunning(pid))
+            continue;
           await dropProvisioned({ name, env });
         }
       } catch (error) {

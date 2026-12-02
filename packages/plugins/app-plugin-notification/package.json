@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-notification",
   "displayName": "Notification App Plugin",
   "description": "Provides the application notification runtime, storage, delivery, and logs.",
-  "version": "2.0.0-beta.9",
+  "version": "2.0.0-beta.13",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Notifications",
+      "zh-CN": "通知"
+    },
+    "description": {
+      "en-US": "Notification types and personal delivery settings",
+      "zh-CN": "通知类型和个人接收设置"
+    }
   },
   "sideEffects": false,
   "main": "./dist/server/index.js",
@@ -67,7 +78,6 @@
   },
   "files": [
     "dist",
-    "CHANGELOG.md",
     "README.md",
     "skills"
   ],
@@ -77,8 +87,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "test": "vitest run",
     "prepack": "pnpm build",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -104,7 +114,8 @@
     "react-dom": "^19.0.0",
     "@base-ui/react": "catalog:",
     "class-variance-authority": "catalog:",
-    "cn": "catalog:"
+    "cn": "catalog:",
+    "react-router": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
@@ -114,13 +125,15 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
-    "tw-animate-css": "catalog:"
+    "tw-animate-css": "catalog:",
+    "react-router": "catalog:"
   },
   "imports": {
     "#components/*": {

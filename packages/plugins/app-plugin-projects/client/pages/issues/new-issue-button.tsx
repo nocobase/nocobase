@@ -6,6 +6,10 @@ import { Link, useLocation } from 'react-router';
 import { Button } from '../../components/ui/button.js';
 import { Kbd } from '../../components/ui/kbd.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 /**
  * "New issue": opens the `new` dialog, which starts on its AI draft tab. The `new` dialog is a child route of
  * `/issues`: on that page the button keeps the list's query string, so a filtered project is preselected; elsewhere
@@ -27,6 +31,7 @@ export function NewIssueButton({
   if (!canCreate) return null;
   return (
     <Button
+      className={PHONE_PLUS}
       variant={variant}
       nativeButton={false}
       render={

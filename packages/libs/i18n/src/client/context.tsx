@@ -18,7 +18,7 @@ import type {
   UseTranslationResponse,
 } from 'react-i18next';
 
-import type { I18nRuntime, Namespace } from '../core/index.js';
+import type { I18nRuntime, Namespace, Translator } from '../core/index.js';
 
 const RuntimeContext = createContext<I18nRuntime | undefined>(undefined);
 const NamespaceContext = createContext<Namespace | undefined>(undefined);
@@ -174,6 +174,16 @@ function resolveTranslationOptions(
   };
 }
 
+// The application registers its namespaces at runtime. Keep the framework's dynamic
+// string translator available alongside i18next's typed overloads.
+type ScopedTranslationResponse<KPrefix> = UseTranslationResponse<
+  never,
+  KPrefix
+> & {
+  readonly 0: UseTranslationResponse<never, KPrefix>['t'] & Translator;
+  readonly t: UseTranslationResponse<never, KPrefix>['t'] & Translator;
+};
+
 /**
  * Translates within the namespace in scope, or the one named.
  *
@@ -184,7 +194,7 @@ function resolveTranslationOptions(
 export function useTranslation<KPrefix = undefined>(
   ns?: Namespace | readonly Namespace[],
   options?: UseTranslationOptions<KPrefix>,
-): UseTranslationResponse<never, KPrefix> {
+): ScopedTranslationResponse<KPrefix> {
   const runtime = useOptionalI18nRuntime();
   const resolvedNamespaces = useMemo(
     () => (runtime && ns ? resolveNamespaces(runtime, ns) : ns),
@@ -215,7 +225,7 @@ export function useTranslation<KPrefix = undefined>(
         key,
         resolveTranslationOptions(runtime, optionsOrDefaultValue),
       );
-    }) as unknown as typeof response.t,
+    }) as unknown as ScopedTranslationResponse<KPrefix>['t'],
     [runtime, underlyingT],
   );
 
@@ -225,7 +235,7 @@ export function useTranslation<KPrefix = undefined>(
         t,
         i18n: response.i18n,
         ready: response.ready,
-      }) as UseTranslationResponse<never, KPrefix>,
+      }) as ScopedTranslationResponse<KPrefix>,
     [response.i18n, response.ready, t],
   );
 }

@@ -7,8 +7,7 @@
 - a relative `base` for builds, so one build can be mounted at any path;
 - the development `base` from `APP_BASE_PATH`, which `pnpm dev` passes to Vite;
 - development HMR client port from `APP_VITE_DEV_PORT`;
-- development HMR host from `APP_VITE_DEV_HOST` when it is set to a specific
-  hostname. When it is unset or `0.0.0.0`, Vite uses the page hostname.
+- development HMR host from `APP_VITE_DEV_HOST` for a specific network bind. Vite uses the page hostname for the default loopback bind and for wildcard binds. A local `server.hmr.host` setting can override this choice.
 
 Pass a Vite config object or config function. It is merged after the shared
 configuration, so local values can extend or override the baseline:
@@ -29,6 +28,12 @@ export default createAppViteConfig(() => ({
 The effective Vite `root` defaults to `process.cwd()`. Set `root` in the local
 config when Vite runs from another directory.
 
+## Development network access
+
+`pnpm dev` binds the application entry and Vite to `127.0.0.1` by default to keep development endpoints and source files off the network. To share the full-stack development app on a trusted LAN, run `APP_VITE_DEV_HOST=0.0.0.0 APP_SERVER_HOST=0.0.0.0 pnpm dev`. The CLI warns about both exposed listeners. Open the printed `Local:` URL with its hostname replaced by the development machine's LAN IP. The browser also needs access to the Vite port for HMR.
+
+When using `PROXY_TARGET_URL`, Vite is the application entry. Set only `APP_VITE_DEV_HOST=0.0.0.0` for LAN access. `APP_SERVER_PORT` selects Vite's entry port in this mode.
+
 ## Mount path
 
 A build does not know where it will be mounted. With a relative `base`, Vite resolves every chunk, preload dependency and asset against the module that references it, and CSS `url()` against its own file. The only relative references left are in `index.html` — its `./assets/` chunks and every `public/` file it names, such as `./favicon.svg` — which the application server rewrites to the mount path when it serves the page, together with the client configuration it renders there. The mount path is chosen at run time, through `APP_BASE_PATH` for a standalone server or by the host that runs the application.
@@ -42,6 +47,17 @@ Call `await loadAppVitePlugins({ appRoot, environment })` from `@nocobase/dev-co
 A registered package may export `./vite` with a default factory accepting `{ appRoot, environment, registration }`. The loader resolves that export with Node ESM import conditions from the application, so it works with pnpm's isolated dependencies and import-only exports. A package need not export its own `package.json`.
 
 A contribution must not require the package's client code to import an id that only its Vite plugin can resolve. An installing application pre-bundles that client code from `node_modules` with esbuild, which runs no Vite plugin, and an application that does not call the loader must still build. When the page needs a virtual module, inject it from the plugin, for example with a development-only `transformIndexHtml` script, as the Workflow contribution does.
+
+## Runtime modules
+
+`createAppViteConfig` includes `runtimeModules()` from `@nocobase/dev-config/vite/runtime-modules`. It lets code a plugin holds as data, such as an approval's node pages, be compiled on the server after the application is built and still use the application's own React, `cn` and `#components/ui/*` instances. The build writes `dist/client/runtime-modules/`:
+
+- `manifest.json` — every shared module id, the stable shim file it is served from and the names it exports;
+- `shared/<name>-<hash>.js` — one shim per shared module, which takes the instance from the registry the page installs as `globalThis.__NB_SHARED__`; the file names do not change between builds, so code compiled against one build keeps working after a rebuild that still exports the names it imports;
+- `theme.css` — the application's styles entry with its imports inlined, which the compiler references so generated utilities use the application's tokens;
+- `types/index.d.ts` — `declare module` blocks for editors and type checks of runtime code.
+
+The shared ids are `react`, `react/jsx-runtime`, `cn`, `class-variance-authority`, `react-day-picker` and the installed `@base-ui/react/*` subpaths, every `client/components/ui/*.tsx` as `#components/ui/<name>`, and what an application plugin contributes through its Vite plugin's `api.nocobaseSharedModules` (`{ [id]: path | { import, types? } }`); a contribution may not replace an id the application shares. The development server serves the same files under `<base>/runtime-modules/` and rebuilds them when a component or the styles change. `@nocobase/app-server/runtime-modules` compiles against them.
 
 ## What stays out
 

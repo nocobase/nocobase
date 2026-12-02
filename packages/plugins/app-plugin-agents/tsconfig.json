@@ -6,6 +6,7 @@
     "rootDir": ".",
     "outDir": "dist"
   },
+  "files": ["package.json"],
   "include": [
     "package.ts",
     "shared/**/*.ts",

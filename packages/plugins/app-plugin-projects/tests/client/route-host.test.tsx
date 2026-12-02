@@ -40,6 +40,8 @@ import enUS from '../../../../templates/app-template-examples/client/locales/en-
 import packageMetadata from '../../../../templates/app-template-examples/package.json' with { type: 'json' };
 
 const LOAD = { timeout: 10_000 };
+// The new issue title's label, with the mark that it is required.
+const TITLE = 'Title*';
 
 beforeAll(async () => {
   // Prepare the real lazy modules before timing interactions. Each route still
@@ -213,9 +215,7 @@ async function renderEditor(
         app.container.resolve(authorizationClientToken).invalidate(),
       );
       await waitFor(() =>
-        expect(
-          screen.getByLabelText('Title', { exact: true }),
-        ).not.toBeVisible(),
+        expect(screen.getByLabelText(TITLE, { exact: true })).not.toBeVisible(),
       );
       return async (allowed = true) => {
         await act(async () =>
@@ -259,7 +259,7 @@ describe('Projects pages in the application route host', () => {
       'en-US',
       'Create and start',
       'Creating…',
-      'Title',
+      'Title*',
       'Cancel',
       'Discard unsaved changes?',
       'Keep editing',
@@ -268,7 +268,7 @@ describe('Projects pages in the application route host', () => {
       'zh-CN',
       '创建并开始',
       '正在创建…',
-      '标题',
+      '标题*',
       '取消',
       '放弃未提交的内容？',
       '继续编辑',
@@ -283,7 +283,7 @@ describe('Projects pages in the application route host', () => {
       try {
         await screen.findByRole('button', { name: create, exact: true }, LOAD);
         await user.type(
-          screen.getByLabelText(title, { exact: true }),
+          await screen.findByLabelText(title, { exact: true }, LOAD),
           'Hosted issue',
         );
         await user.click(
@@ -333,15 +333,15 @@ describe('Projects pages in the application route host', () => {
 describe('Projects draft protection during real permission rechecks', () => {
   it('retains the public wrapped module through repeated shared parent and child permission rechecks', async () => {
     const fixture = await renderEditor(newIssueRoute, 'en-US', true, true);
-    const title = await screen.findByLabelText('Title', { exact: true }, LOAD);
+    const title = await screen.findByLabelText(TITLE, { exact: true }, LOAD);
     await fixture.user.type(title, 'Shared permission draft');
     for (let recheck = 0; recheck < 2; recheck += 1) {
       const restore = await fixture.recheck();
       await restore();
       expect(
-        await screen.findByLabelText('Title', { exact: true }, LOAD),
+        await screen.findByLabelText(TITLE, { exact: true }, LOAD),
       ).toHaveValue('Shared permission draft');
-      expect(screen.getByLabelText('Title', { exact: true })).toBe(title);
+      expect(screen.getByLabelText(TITLE, { exact: true })).toBe(title);
       expect(fixture.loads()).toBe(1);
     }
     await fixture.user.type(title, ' after rechecks');
@@ -372,7 +372,7 @@ describe('Projects draft protection during real permission rechecks', () => {
     const fixture = await renderEditor(newIssueRoute, 'en-US', true);
     const { user } = fixture;
     await user.type(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
       'Protected draft',
     );
     const restore = await fixture.recheck();
@@ -398,7 +398,7 @@ describe('Projects draft protection during real permission rechecks', () => {
       await restore();
     }
     expect(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
     ).toHaveValue('Protected draft');
     await user.keyboard('{Escape}');
     const question = await screen.findByRole('alertdialog', {
@@ -407,7 +407,7 @@ describe('Projects draft protection during real permission rechecks', () => {
     await user.click(
       within(question).getByRole('button', { name: 'Keep editing' }),
     );
-    expect(screen.getByLabelText('Title', { exact: true })).toHaveValue(
+    expect(screen.getByLabelText(TITLE, { exact: true })).toHaveValue(
       'Protected draft',
     );
     await user.keyboard('{Escape}');
@@ -420,7 +420,7 @@ describe('Projects draft protection during real permission rechecks', () => {
   it('invalidates a close already asking when Activity disconnects the dirty child form', async () => {
     const fixture = await renderEditor(newIssueRoute, 'en-US', true);
     await fixture.user.type(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
       'Still editing',
     );
     await fixture.user.keyboard('{Escape}');
@@ -430,7 +430,7 @@ describe('Projects draft protection during real permission rechecks', () => {
     const restore = await fixture.recheck();
     await restore();
     expect(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
     ).toHaveValue('Still editing');
     expect(screen.queryByRole('alertdialog')).toBeNull();
     expect(screen.getByTestId('location')).toHaveTextContent('/items/new');
@@ -445,7 +445,7 @@ describe('Projects draft protection during real permission rechecks', () => {
   it('keeps protection above a parent Activity that disconnects the nested Projects host', async () => {
     const fixture = await renderEditor(newIssueRoute, 'en-US', false, true);
     await fixture.user.type(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
       'Parent recheck draft',
     );
     const restore = await fixture.recheck();
@@ -460,7 +460,7 @@ describe('Projects draft protection during real permission rechecks', () => {
       await restore();
     }
     expect(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
     ).toHaveValue('Parent recheck draft');
     await fixture.user.keyboard('{Escape}');
     expect(
@@ -473,7 +473,7 @@ describe('Projects draft protection during real permission rechecks', () => {
   it('unmounts a denied editor and releases both the wait lock and the old confirmation', async () => {
     const fixture = await renderEditor(newIssueRoute, 'en-US', true);
     await fixture.user.type(
-      await screen.findByLabelText('Title', { exact: true }, LOAD),
+      await screen.findByLabelText(TITLE, { exact: true }, LOAD),
       'Revoked draft',
     );
     await fixture.user.keyboard('{Escape}');
@@ -481,7 +481,7 @@ describe('Projects draft protection during real permission rechecks', () => {
     const restore = await fixture.recheck();
     await restore(false);
     expect(await screen.findByText('Access denied', {}, LOAD)).toBeVisible();
-    expect(screen.queryByLabelText('Title', { exact: true })).toBeNull();
+    expect(screen.queryByLabelText(TITLE, { exact: true })).toBeNull();
     expect(
       document.querySelector('[data-slot="route-overlay-footer"]'),
     ).toBeNull();

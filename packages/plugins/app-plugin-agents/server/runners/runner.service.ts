@@ -104,10 +104,10 @@ export interface RunnerService {
   /** Whether `token` is a registration token that can still be used; using it is left to `register`. */
   isRegistrationTokenUsable(token: string): Promise<boolean>;
   /**
-   * The runner a key belongs to, marked as seen: `online`, or `upgrade_required` when the protocol it speaks
+   * The runner a key belongs to: `online`, or `upgrade_required` when the protocol it speaks
    * (`protocolVersion`, from the request; the one it registered with otherwise) is not served. `RUNNER_KEY_INVALID`,
-   * `RUNNER_REVOKED` or `RUNNER_OWNER_DISABLED` otherwise. With `touch: false` (a read, such as a `GET`), nothing is
-   * written: the runner is answered as it was last seen.
+   * `RUNNER_REVOKED` or `RUNNER_OWNER_DISABLED` otherwise. Status and protocol changes are written immediately, and
+   * timestamp-only writes are throttled. With `touch: false`, authentication returns the runner as it was last seen.
    */
   authenticate(
     key: string,
@@ -144,8 +144,8 @@ export interface RunnerService {
   remove(id: string): Promise<void>;
   /** Marks online (and `upgrade_required`) runners not seen since `before` offline; returns their ids. */
   markOffline(before: Date): Promise<string[]>;
-  /** The runners that are online now, read on `conn`. */
-  online(conn: DatabaseConnection): Promise<Runner[]>;
+  /** Online runners and, when requested, the bound runner at any status. */
+  online(conn: DatabaseConnection, boundId?: string): Promise<Runner[]>;
   /** Every runner, whatever its status, read on `conn` (without owners' names). */
   all(conn: DatabaseConnection, ids?: readonly string[]): Promise<Runner[]>;
   /** Of `ids`, the runners that are not online (offline, revoked, or gone), read on `conn`. */
@@ -231,6 +231,9 @@ function liveStatus(protocolVersion: number): 'online' | 'upgrade_required' {
   return isProtocolSupported(protocolVersion) ? 'online' : 'upgrade_required';
 }
 
+/** Authentication refreshes timestamps well within TIMINGS.offlineAfterMs. */
+const AUTH_TOUCH_INTERVAL_MS = 30_000;
+
 /** Free space has to move this much before a heartbeat's disk sample is announced. */
 const DISK_NOTICE_BYTES = 1024 ** 3;
 
@@ -261,6 +264,42 @@ export function diskMoved(
 
 export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
   const { tx, ids, clock } = deps;
+  const lastTouch = new Map<string, number>();
+  const pendingTouch = new Set<string>();
+  let nextTouchCleanup = 0;
+
+  function recordTouch(key: string, at: number): void {
+    // Retain only recent writes, including for runners that were revoked or removed.
+    if (at >= nextTouchCleanup) {
+      for (const [id, previous] of lastTouch) {
+        if (previous <= at - AUTH_TOUCH_INTERVAL_MS) lastTouch.delete(id);
+      }
+      nextTouchCleanup = at + AUTH_TOUCH_INTERVAL_MS;
+    }
+    lastTouch.set(key, Math.max(at, lastTouch.get(key) ?? at));
+  }
+
+  async function touchTimestamp(
+    key: string,
+    at: number,
+    update: () => Promise<unknown>,
+  ): Promise<boolean> {
+    const previous = lastTouch.get(key);
+    if (
+      pendingTouch.has(key) ||
+      (previous !== undefined && at - previous < AUTH_TOUCH_INTERVAL_MS)
+    )
+      return false;
+    // Reserve the write before awaiting it so concurrent requests skip it too. Failed writes can be retried.
+    pendingTouch.add(key);
+    try {
+      await update();
+      recordTouch(key, at);
+      return true;
+    } finally {
+      pendingTouch.delete(key);
+    }
+  }
 
   /** Tells the runner's owner it needs an upgrade; once per runner and protocol. */
   const noticeUpgrade = async (
@@ -342,20 +381,42 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
     const changed =
       record.status !== status ||
       Number(record.protocolVersion) !== protocolVersion;
-    if (changed && !unit)
-      return tx.run((transaction) => authenticate(key, options, transaction));
-    const now = clock.now().toISOString();
-    await runnersRepo(conn).updateMany({
-      filter: { id: record.id },
-      values: {
-        lastSeenAt: now,
-        ...(changed ? { status, protocolVersion } : {}),
-      },
-    });
-    await credentialsRepo(conn).updateMany({
-      filter: { id: credential.id },
-      values: { lastUsedAt: now },
-    });
+    const runnerTouchKey = `runner:${record.id}`;
+    const credentialTouchKey = `credential:${credential.id}`;
+    if (changed && !unit) {
+      const runner = await tx.run((transaction) =>
+        authenticate(key, options, transaction),
+      );
+      if (runner.lastSeenAt !== null) {
+        const at = Date.parse(runner.lastSeenAt);
+        recordTouch(runnerTouchKey, at);
+        recordTouch(credentialTouchKey, at);
+      }
+      return runner;
+    }
+    const time = clock.now();
+    const at = time.getTime();
+    const now = time.toISOString();
+    const updateRunner = () =>
+      runnersRepo(conn).updateMany({
+        filter: { id: record.id },
+        values: {
+          lastSeenAt: now,
+          ...(changed ? { status, protocolVersion } : {}),
+        },
+      });
+    const updateCredential = () =>
+      credentialsRepo(conn).updateMany({
+        filter: { id: credential.id },
+        values: { lastUsedAt: now },
+      });
+    if (!unit) {
+      const touched = await touchTimestamp(runnerTouchKey, at, updateRunner);
+      await touchTimestamp(credentialTouchKey, at, updateCredential);
+      return toRunner(touched ? { ...record, lastSeenAt: now } : record);
+    }
+    await updateRunner();
+    await updateCredential();
     const runner = toRunner({
       ...record,
       lastSeenAt: now,
@@ -596,8 +657,8 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
 
     authenticate,
 
-    heartbeat: (runner, request) =>
-      tx.run(async (unit) => {
+    heartbeat: async (runner, request) => {
+      const reported = await tx.run(async (unit) => {
         const { conn, emit } = unit;
         const now = clock.now().toISOString();
         const policy = storedPolicy(request.policy);
@@ -714,7 +775,11 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         const reported = await require(conn, runner.id);
         await deps.onReport?.(unit, reported);
         return reported;
-      }),
+      });
+      if (reported.lastSeenAt !== null)
+        recordTouch(`runner:${runner.id}`, Date.parse(reported.lastSeenAt));
+      return reported;
+    },
 
     refreshTools: (id) =>
       tx.run(async ({ conn, emit }) => {
@@ -902,10 +967,18 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
         return offline;
       }),
 
-    online: async (conn) =>
-      (await runnersRepo(conn).findMany({ filter: { status: 'online' } })).map(
-        (record) => toRunner(record),
-      ),
+    online: async (conn, boundId) =>
+      (
+        await runnersRepo(conn).findMany({
+          filter: (f) =>
+            boundId
+              ? f.or([
+                  f.string('status').eq('online'),
+                  f.string('id').eq(boundId),
+                ])
+              : f.string('status').eq('online'),
+        })
+      ).map((record) => toRunner(record)),
 
     all: async (conn, ids) =>
       (
@@ -925,7 +998,19 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
       const now = clock.now().toISOString();
       const marks = [...(runner.unavailableModels ?? [])];
       const oldMarks = JSON.stringify(marks);
-      const usage = [...(runner.quotaUsage ?? [])];
+      const previousUsage = runner.quotaUsage ?? [];
+      const reportedWindows = new Set(quota.windows.map((w) => w.window));
+      const usage =
+        tool === 'codex' && quota.replacesUsage
+          ? previousUsage.filter(
+              (u) =>
+                u.tool !== tool ||
+                u.scope !== 'tool' ||
+                u.target !== '' ||
+                reportedWindows.has(u.window),
+            )
+          : [...previousUsage];
+      const removedUsage = usage.length !== previousUsage.length;
       const fresh: UnavailableModel[] = [];
       const cleared: UnavailableModel[] = [];
       for (const window of quota.windows) {
@@ -1042,6 +1127,7 @@ export function createRunnerService(deps: RunnerServiceDeps): RunnerService {
           'Quota changed; report again.',
         );
       if (
+        removedUsage ||
         JSON.stringify(marks) !== oldMarks ||
         runner.quotaLimits?.[tool] !== undefined
       )

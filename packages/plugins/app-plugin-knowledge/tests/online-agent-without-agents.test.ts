@@ -1,4 +1,3 @@
-// @vitest-environment node
 import path from 'node:path';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';

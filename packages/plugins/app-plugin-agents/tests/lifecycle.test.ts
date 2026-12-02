@@ -1,5 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { REDACTED, type RunEvent } from '@nocobase/agent-protocol';
+import type { Knex } from 'knex';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { createRunnerReports } from '../server/core/runs/lifecycle.js';
+import { eventsRepo } from '../server/core/runs/run.store.js';
 import {
   claim,
   claimRepeatedly,
@@ -13,6 +17,19 @@ const start = {
   adapter: { kind: 'claude' },
   acceptsInput: true,
 };
+
+function textEvents(count: number, at: string): RunEvent[] {
+  return Array.from({ length: count }, (_, index) => ({
+    seq: index + 1,
+    at,
+    type: 'text',
+    content: `Event ${index + 1}`,
+  }));
+}
+
+function isEventInsert({ sql }: { sql: string }): boolean {
+  return /^insert\s+into\s+[^\s(]*ag_run_events/i.test(sql);
+}
 
 describe('run lifecycle', () => {
   let h: Harness;
@@ -48,6 +65,121 @@ describe('run lifecycle', () => {
       runnerKey: runner.key,
       body,
     });
+
+  it.each([
+    ['checkoutFailed', 'authFailed'],
+    ['checkoutFailed', 'hostKeyMismatch'],
+    ['prepareNetwork', 'unreachable'],
+    ['checkoutFailed', 'arbitrary metadata'],
+  ])(
+    'keeps the validated SSH cause of %s (%s) in the run result',
+    async (reason, gitSshFailure) => {
+      h = await createHarness();
+      const agentId = await h.createAgent({ maxAttempts: 1 });
+      const runId = await h.enqueue(agentId);
+      const runner = await h.registerRunner();
+      const [payload] = await claim(h, runner);
+      expect(
+        (
+          await post(runner, runId, 'events', {
+            events: [
+              {
+                seq: payload.run.firstSeq,
+                at: '2026-10-01T00:00:01.000Z',
+                type: 'error',
+                meta: { phase: 'dirs', gitSshFailure },
+              },
+            ],
+          })
+        ).status,
+      ).toBe(200);
+      expect((await post(runner, runId, 'fail', { reason })).body.data).toEqual(
+        {
+          status: 'failed',
+        },
+      );
+      expect(await h.services.runs.get(runId)).toMatchObject({
+        status: 'failed',
+        failureReason: reason,
+        failureParams:
+          gitSshFailure === 'arbitrary metadata' ? null : { gitSshFailure },
+      });
+    },
+  );
+
+  it('clears an SSH preparation error when it retries the run', async () => {
+    h = await createHarness();
+    const runId = await h.enqueue(await h.createAgent({ maxAttempts: 2 }));
+    const runner = await h.registerRunner();
+    const [first] = await claim(h, runner);
+    expect(
+      (
+        await post(runner, runId, 'events', {
+          events: [
+            {
+              seq: first.run.firstSeq,
+              at: '2026-10-01T00:00:01.000Z',
+              type: 'error',
+              meta: { phase: 'dirs', gitSshFailure: 'unreachable' },
+            },
+          ],
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await post(runner, runId, 'fail', { reason: 'prepareNetwork' })).body
+        .data,
+    ).toMatchObject({
+      status: 'queued',
+    });
+    h.clock.advance(60_000);
+    const [second] = await claim(h, runner);
+    expect(second.run.attempt).toBe(2);
+    expect(
+      (await post(runner, runId, 'fail', { reason: 'checkoutFailed' })).body
+        .data,
+    ).toEqual({
+      status: 'failed',
+    });
+    expect(await h.services.runs.get(runId)).toMatchObject({
+      failureReason: 'checkoutFailed',
+      failureParams: null,
+    });
+  });
+
+  it.each([
+    ['sshPushRejected', { gitSshFailure: 'pushRejected' }],
+    ['rejected', null],
+  ])(
+    'records push failure %s without changing the run status',
+    async (reason, failureParams) => {
+      h = await createHarness();
+      const { runner, runId, inputIds } = await claimed();
+      expect((await post(runner, runId, 'start', start)).status).toBe(200);
+      expect(
+        (
+          await post(runner, runId, 'complete', {
+            summary: 'done',
+            handledInputIds: inputIds,
+            repos: [
+              {
+                url: 'git@example.test:org/repo.git',
+                branch: 'agent/SMP-1',
+                pushed: false,
+                failure: { reason, message: 'Push rejected.' },
+              },
+            ],
+          })
+        ).body.data,
+      ).toEqual({ status: 'completed' });
+      expect(await h.services.runs.detail(runId)).toMatchObject({
+        status: 'completed',
+        failureReason: null,
+        failureParams,
+        repos: [{ pushed: false, failure: { reason } }],
+      });
+    },
+  );
 
   it.each(['complete', 'fail', 'cancelAck'])(
     'remembers a replacement session after %s and resumes it on the next claim',
@@ -223,37 +355,180 @@ describe('run lifecycle', () => {
     expect(late.body.error.reason).toBe('RUN_NOT_ACTIVE');
   });
 
-  it('stores reports carrying NUL characters without them', async () => {
+  it('stores 24 new events in a single bulk SQL insert and skips replayed sequences', async () => {
     h = await createHarness();
-    const { runner, runId, inputIds } = await claimed();
+    const { runner, runId } = await claimed();
+    expect((await post(runner, runId, 'start', start)).status).toBe(200);
+    const at = h.clock.now().toISOString();
+    const events = textEvents(25, at);
+    const [stored, ...fresh] = events;
+    expect(
+      (await post(runner, runId, 'events', { events: [stored] })).status,
+    ).toBe(200);
+
+    const conn = h.database.connection();
+    const client = await conn.client<Knex>();
+    const queries: { sql: string; bindings: unknown[] }[] = [];
+    const listen = (query: (typeof queries)[number]) => queries.push(query);
+    const emitted = vi.fn();
+    const stop = h.services.events.on('run.events', emitted);
+    client.on('query', listen);
+    try {
+      const response = await post(runner, runId, 'events', {
+        events: [stored, ...fresh, { ...fresh[0], content: 'Duplicate' }],
+      });
+      expect(response.status).toBe(200);
+      expect(response.body.data).toEqual({
+        accepted: 24,
+        duplicates: 2,
+        cancelRequested: false,
+      });
+    } finally {
+      client.off('query', listen);
+      stop();
+    }
+
+    const inserts = queries.filter(isEventInsert);
+    // The Oracle Repository intentionally falls back to single-row writes for timestamp columns.
+    expect(inserts).toHaveLength(conn.dialect === 'oracle' ? 24 : 1);
+    const lookups = queries.filter(({ sql }) =>
+      /^select\s.*ag_run_events/is.test(sql),
+    );
+    expect(lookups).toHaveLength(1);
+    expect(lookups[0].sql).toMatch(/\bin\s*\(/i);
+    expect(lookups[0].bindings).toHaveLength(26);
+    expect(emitted).toHaveBeenCalledExactlyOnceWith({
+      type: 'run.events',
+      runId,
+      lastSeq: 25,
+    });
+    const rows = await eventsRepo(conn).findMany({
+      filter: { runId },
+      sort: (sort) => sort.field('seq').asc(),
+    });
+    expect(rows).toEqual(
+      events.map((event) => ({
+        ...event,
+        id: expect.any(String),
+        runId,
+        tool: null,
+        input: null,
+        output: null,
+        meta: null,
+        truncated: false,
+        createdAt: at,
+      })),
+    );
+  });
+
+  it('rolls back earlier batches if a later SQL insert fails and accepts a retry', async () => {
+    h = await createHarness();
+    const { runner, runId } = await claimed();
+    expect((await post(runner, runId, 'start', start)).status).toBe(200);
+    const before = await h.services.runs.get(runId);
+    h.clock.advance(1000);
+    const at = h.clock.now().toISOString();
+    const request = { events: textEvents(257, at) };
+    const conn = h.database.connection();
+    const rows = eventsRepo(conn);
+    const client = await conn.client<Knex>();
+    const inserts: { sql: string; bindings: unknown[]; __knexTxId?: string }[] =
+      [];
+    const listen = (query: (typeof inserts)[number]) => {
+      if (isEventInsert(query)) inserts.push(query);
+    };
+    let id = 0;
+    const reports = createRunnerReports({
+      tx: h.services.tx,
+      // Make the second batch attempt to reuse the first row's primary key.
+      ids: { next: () => `batch-${++id === 81 ? 1 : id}` },
+      clock: h.clock,
+      subjects: h.services.subjects,
+      cliName: 'acme',
+      appName: 'Acme',
+    });
+    const holder = { id: runner.runnerId };
+    const emitted = vi.fn();
+    const stop = h.services.events.on('run.events', emitted);
+    client.on('query', listen);
+    try {
+      await expect(reports.events(holder, runId, request)).rejects.toThrow();
+      expect(inserts).toHaveLength(conn.dialect === 'oracle' ? 81 : 2);
+      expect(await rows.count({ filter: { runId } })).toBe(0);
+      expect((await h.services.runs.get(runId)).lastActivityAt).toBe(
+        before.lastActivityAt,
+      );
+      expect(emitted).not.toHaveBeenCalled();
+
+      inserts.length = 0;
+      await expect(reports.events(holder, runId, request)).resolves.toEqual({
+        accepted: 257,
+        duplicates: 0,
+        cancelRequested: false,
+      });
+      if (conn.dialect === 'oracle') expect(inserts).toHaveLength(257);
+      else
+        expect(inserts.map(({ bindings }) => bindings.length)).toEqual([
+          960, 960, 960, 204,
+        ]);
+      expect(inserts[0].__knexTxId).toBeTruthy();
+      expect(new Set(inserts.map((query) => query.__knexTxId)).size).toBe(1);
+      expect(await rows.count({ filter: { runId } })).toBe(257);
+      expect((await h.services.runs.get(runId)).lastActivityAt).toBe(at);
+      expect(emitted).toHaveBeenCalledExactlyOnceWith({
+        type: 'run.events',
+        runId,
+        lastSeq: 257,
+      });
+    } finally {
+      client.off('query', listen);
+      stop();
+    }
+  });
+
+  it('strips NUL characters and redacts secrets before cutting event text to the byte limit', async () => {
+    h = await createHarness();
+    const { runner, runId, inputIds, token } = await claimed();
     await post(runner, runId, 'start', start);
+    const padding = '界'.repeat(22_000);
     const reported = await post(runner, runId, 'events', {
       events: [
         {
           seq: 1,
           at: '2026-10-01T00:00:01.000Z',
           type: 'text',
-          content: 'a\0b',
+          content: `a\0b ${token} ${padding}`,
         },
         {
           seq: 2,
           at: '2026-10-01T00:00:02.000Z',
           type: 'toolResult',
           tool: 'Ba\0sh',
-          input: { 'com\0mand': ['c\0at', { nested: 'x\0y' }] },
-          output: 'bin\0ary',
-          meta: { note: 'm\0eta' },
+          input: { 'com\0mand': ['c\0at', { nested: `x\0y ${token}` }] },
+          output: `bin\0ary ${token} ${padding}`,
+          meta: { note: `m\0eta ${token}` },
         },
       ],
     });
     expect(reported.body.data).toMatchObject({ accepted: 2 });
     const page = await h.services.runs.events(runId, 0, 100);
-    expect(page.events[0]).toMatchObject({ content: 'ab' });
+    const cutAfter = (text: string) => {
+      const prefix = `${text} ${REDACTED} `;
+      return (
+        prefix +
+        '界'.repeat(Math.floor((65_535 - Buffer.byteLength(prefix)) / 3))
+      );
+    };
+    expect(page.events[0]).toMatchObject({
+      content: cutAfter('ab'),
+      truncated: true,
+    });
     expect(page.events[1]).toMatchObject({
       tool: 'Bash',
-      input: { command: ['cat', { nested: 'xy' }] },
-      output: 'binary',
-      meta: { note: 'meta' },
+      input: { command: ['cat', { nested: `xy ${REDACTED}` }] },
+      output: cutAfter('binary'),
+      meta: { note: `meta ${REDACTED}` },
+      truncated: true,
     });
     expect(JSON.stringify(page.events)).not.toContain('\\u0000');
 

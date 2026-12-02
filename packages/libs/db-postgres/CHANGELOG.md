@@ -1,5 +1,12 @@
 # @nocobase/db-postgres
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- 99a369c: Allow indexed enum equality lookups while preserving case-sensitive filtering under the supported default collations. Add indexes for agent session lookups by subject and scheduler occurrence reconciliation by status.
+- @nocobase/db@1.0.0-beta.32
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

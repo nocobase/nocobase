@@ -11,9 +11,10 @@ import type { StatusCategory } from '../../../shared/issues.js';
 import type { ProjectResourceBinding } from '../../../shared/projects.js';
 import { transactionRead } from '../../kernel/transaction-read.js';
 import type { KindRegistry } from '../../kernel/kinds.js';
+import { issueAttachments } from '../attachments/attachment.store.js';
 import { findProject, projectResources } from '../projects/index.js';
 import { findIssue, findIssueRow, liveChildren } from './issue.store.js';
-import type { IssueExtras, StatusService } from './ports.js';
+import type { StatusService } from './ports.js';
 
 /** The newest comments an issue context carries. */
 export const CONTEXT_COMMENT_LIMIT = 20;
@@ -85,7 +86,10 @@ export interface IssueContext {
   readonly parent: IssueContextIssueRef | null;
   readonly children: readonly IssueContextIssueRef[];
   /** The issue's own files, oldest first. */
-  readonly attachments: readonly IssueContextFile[];
+  readonly attachments: readonly (IssueContextFile & {
+    /** When the upload was attached to the issue. */
+    readonly attachedAt?: string;
+  })[];
   /** The newest comments, oldest first; deleted ones left out. */
   readonly comments: readonly {
     readonly id: string;
@@ -124,7 +128,6 @@ export interface IssueContextProvider {
 export interface IssueContextDeps {
   readonly kinds: KindRegistry;
   readonly statuses: Pick<StatusService, 'catalog'>;
-  readonly extras: () => Pick<IssueExtras, 'attachments'>;
   readonly comments: (
     conn: DatabaseConnection,
     issueId: string,
@@ -230,9 +233,15 @@ export function createIssueContextProvider(
               : null,
             parent: parent && !parent.deletedAt ? ref(parent) : null,
             children: children.map(ref),
-            attachments: (
-              await deps.extras().attachments(conn, null, issue)
-            ).map(fileOf),
+            attachments: (await issueAttachments(conn, issue.id)).map(
+              ({ id, filename, mimeType, size, updatedAt }) => ({
+                id,
+                filename,
+                mimeType,
+                size: Number(size),
+                attachedAt: new Date(updatedAt).toISOString(),
+              }),
+            ),
             comments: comments.map((comment) => ({
               id: comment.id,
               parentId: comment.parentId,

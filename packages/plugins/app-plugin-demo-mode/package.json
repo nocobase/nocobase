@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-demo-mode",
   "displayName": "Demo Mode",
   "description": "Enables isolated demo deployments with application-owned repeatable datasets, visitor accounts, request-scoped write protection, scheduled resets and optional simulated models for agents.",
-  "version": "0.2.0-beta.12",
+  "version": "0.2.0-beta.17",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "do-not-preinstall",
+    "title": {
+      "en-US": "Demo mode",
+      "zh-CN": "演示模式"
+    },
+    "description": {
+      "en-US": "Sample data and a guided demo of the application",
+      "zh-CN": "示例数据和应用演示"
+    }
   },
   "sideEffects": false,
   "exports": {
@@ -81,7 +92,6 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -148,8 +158,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p skills/nocobase-app-plugin-demo-mode/assets/minimal-demo/tsconfig.json",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -190,7 +200,8 @@
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "ai": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "react-dom": "catalog:",

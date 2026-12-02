@@ -27,6 +27,7 @@ vi.mock('@xyflow/react', async (original) => ({
   }: {
     defaultViewport: { x: number; y: number; zoom: number };
   }) => {
+    // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
     const [viewport] = useState(defaultViewport);
     return <output data-testid='viewport'>{JSON.stringify(viewport)}</output>;
   },

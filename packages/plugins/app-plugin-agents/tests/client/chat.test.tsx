@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The chat's headless parts against a fake API and realtime: the models of the timeline and the context, the
  * conversation hooks (fetching, sending, the actions), and the panel state `ChatProvider` keeps. The UI built on them is
@@ -13,6 +12,7 @@ import type { RunEvent } from '@nocobase/agent-protocol';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
+  cleanup,
   fireEvent,
   render,
   renderHook,
@@ -50,8 +50,13 @@ const {
   useChatPanel,
   useChatSources,
 } = await import('../../client/chat/provider.js');
-const { useConversationActions, useConversationMessages, useSendMessage } =
-  await import('../../client/chat/use-chat.js');
+const {
+  CHAT_POLL_MS,
+  useConversation,
+  useConversationActions,
+  useConversationMessages,
+  useSendMessage,
+} = await import('../../client/chat/use-chat.js');
 const { agentsQueryClient } = await import('../../client/query.js');
 
 /** The chat's hooks read this plugin's shared cache whatever is above them, so each test starts it empty. */
@@ -417,6 +422,62 @@ const wrapper = ({ children }: { readonly children: ReactNode }) => (
 const CONTEXT = { route: '/issues', items: [] };
 
 describe('conversation hooks', () => {
+  it.each([
+    { run: { id: 'r1', status: 'running', acceptsInput: true } },
+    { execution: { status: 'running' } },
+  ] satisfies Partial<ConversationDetail>[])(
+    'pauses active detail polling in a hidden tab and resumes when visible (%o)',
+    async (activity) => {
+      conversation = detail(activity);
+      const visibility = vi
+        .spyOn(document, 'visibilityState', 'get')
+        .mockReturnValue('visible');
+      vi.useFakeTimers();
+      const client = chatClient();
+      const defaults = client.getDefaultOptions();
+      // An application-wide background default must not enable this hook's interval.
+      client.setDefaultOptions({
+        queries: {
+          ...defaults.queries,
+          refetchOnWindowFocus: false,
+          refetchIntervalInBackground: true,
+        },
+      });
+      const view = renderHook(() => useConversation('c1'), {
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>
+            <MemoryRouter>
+              <ChatProvider>{children}</ChatProvider>
+            </MemoryRouter>
+          </QueryClientProvider>
+        ),
+      });
+      const requests = () => callsTo('GET', `agents/${C}`).length;
+      try {
+        await act(() => vi.advanceTimersByTimeAsync(1));
+        expect(requests()).toBe(1);
+        await act(() => vi.advanceTimersByTimeAsync(CHAT_POLL_MS));
+        expect(requests()).toBe(2);
+
+        visibility.mockReturnValue('hidden');
+        window.dispatchEvent(new Event('visibilitychange'));
+        await act(() => vi.advanceTimersByTimeAsync(3 * CHAT_POLL_MS));
+        expect(requests()).toBe(2);
+
+        visibility.mockReturnValue('visible');
+        window.dispatchEvent(new Event('visibilitychange'));
+        await act(() => vi.advanceTimersByTimeAsync(CHAT_POLL_MS));
+        expect(requests()).toBe(3);
+      } finally {
+        view.unmount();
+        client.clear();
+        client.setDefaultOptions(defaults);
+        visibility.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
+
   it('fetches the messages after the last one when the topic announces more', async () => {
     const { result } = renderHook(() => useChat('c1'), { wrapper });
     await waitFor(() => expect(result.current.messages.items).toHaveLength(2));
@@ -733,5 +794,38 @@ describe('profile and presets', () => {
     expect(system).toHaveTextContent('chatProfile.systemDefaultNamed');
     await userEvent.click(system!);
     await waitFor(() => expect(preferences.defaultAgentId).toBeNull());
+  });
+
+  it('saves the person’s own reasoning effort and shows it again after a reload', async () => {
+    let preferences = {
+      defaultAgentId: null as string | null,
+      runnerPreference: 'auto',
+      effort: null as string | null,
+    };
+    resetApi(
+      routes({
+        'agents/chatPreferences': () => preferences,
+        'PATCH agents/chatPreferences': (request) => {
+          preferences = { ...preferences, ...(request.json as object) };
+          return preferences;
+        },
+      }),
+    );
+    const { EffortPreference } =
+      await import('../../client/profile/effort-preference.js');
+    renderChat('/profile', <EffortPreference />);
+    const select = await screen.findByTestId('profile-effort-select');
+    expect(select).toHaveTextContent('me.effort.default');
+    await userEvent.click(select);
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'agents.effort.high' }),
+    );
+    await waitFor(() => expect(preferences.effort).toBe('high'));
+    // A new page with a fresh cache, as after a reload.
+    cleanup();
+    renderChat('/profile', <EffortPreference />);
+    expect(
+      await screen.findByTestId('profile-effort-select'),
+    ).toHaveTextContent('agents.effort.high');
   });
 });

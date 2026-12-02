@@ -24,6 +24,11 @@ export interface NodeServerProxyOptions {
    * upstream afterwards and must not be read.
    */
   readonly target: (request: Request) => URL | null | Promise<URL | null>;
+  /** Customize the upstream headers after target resolution for both HTTP and WebSocket requests. */
+  readonly prepareHeaders?: (
+    headers: Headers,
+    request: Request,
+  ) => void | Promise<void>;
 }
 
 /** A standalone listener's proxy; application routes never pass through this layer. */
@@ -48,6 +53,8 @@ export class NodeServerProxy {
       const target = await this.resolveTarget(request);
       if (!target || this.closed) return unavailableResponse();
       const headers = forwardedHeaders(request);
+      await this.options.prepareHeaders?.(headers, request);
+      if (this.closed) return unavailableResponse();
       return await new Promise<Response>((resolve, reject) => {
         const outgoing = this.request(target, {
           method: request.method,
@@ -141,6 +148,12 @@ export class NodeServerProxy {
         return;
       }
       const headers = forwardedHeaders(request);
+      await this.options.prepareHeaders?.(headers, request);
+      if (socket.destroyed) return;
+      if (this.closed || this.upgradesClosed) {
+        rejectWebSocketUpgrade(socket, 503, retryHeaders());
+        return;
+      }
       headers.set('connection', 'Upgrade');
       headers.set('upgrade', 'websocket');
       await new Promise<void>((resolve) => {

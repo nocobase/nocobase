@@ -139,6 +139,7 @@ function NewSessionContent({
     else void navigate(`/agent-sessions/${session.id}`);
   });
   // The id the next session is created with (its `submissionId`), replaced once a message was sent with it.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [freshSessionId] = useState(() => createUuid());
   const [sessionId, setSessionId] = useSessionMemory(
     SESSION_ID,

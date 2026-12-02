@@ -80,8 +80,6 @@ function RealtimeRefresh(): null {
         };
         if (changes.some((change) => change.domain === 'labels'))
           invalidate(pmKeys.labels);
-        if (changes.some((change) => change.domain === 'plans'))
-          invalidate(['pm', 'plans']);
         const issues = changes.filter((change) => change.domain === 'issues');
         if (issues.length) {
           invalidate(pmKeys.issues);
@@ -158,6 +156,7 @@ export function PmQueryProvider({
   children,
   realtime = true,
 }: PropsWithChildren<{ realtime?: boolean }>): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [client] = useState(
     () =>
       new PmQueryClient({

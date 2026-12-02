@@ -11,7 +11,7 @@ const sources: readonly MigrationSource[] = [
   },
 ];
 
-describeMigration('202611170001_ag_add_runner_tool_refresh', {
+describeMigration('202612020001_ag_add_runner_tool_refresh', {
   sources,
   up: async ({ expectCollection }) => {
     await expectCollection('agRuns').toHaveField('failureParams', {
@@ -42,6 +42,10 @@ describeMigration('202611170001_ag_add_runner_tool_refresh', {
     await expectCollection('agRuns').toHaveField('revision', {
       type: 'integer',
       nullable: false,
+    });
+    await expectCollection('agRuns').toHaveField('contextSeq', {
+      type: 'integer',
+      nullable: true,
     });
     await expectCollection('agRuns').not.toHaveIndex([
       'directoryKey',
@@ -80,6 +84,10 @@ describeMigration('202611170001_ag_add_runner_tool_refresh', {
     await expectCollection('agRuns').toHaveField('revision', {
       type: 'integer',
       nullable: false,
+    });
+    await expectCollection('agRuns').toHaveField('contextSeq', {
+      type: 'integer',
+      nullable: true,
     });
     await expectCollection('agRuns').not.toHaveIndex([
       'directoryKey',

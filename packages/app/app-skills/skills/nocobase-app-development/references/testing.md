@@ -1,5 +1,7 @@
 # Testing and verification
 
+For manual browser evidence, use [development screenshots](screenshots.md). The command starts an isolated, disposable app and supports signed-in scripts for data setup and interactions. Keep automated Playwright assertions in the existing e2e suite.
+
 ## Testing with `@nocobase/app-testing`
 
 Application tests use `@nocobase/app-testing` in `devDependencies`. It exposes `/server`, `/client` and `/cli`; choose the entry that matches the test environment. Use the real repository, application composition or command class whose behavior the test needs to prove. The examples below are references of the `nocobase-app-development` Skill delivered by `@nocobase/app-skills`.
@@ -132,6 +134,26 @@ test('lists orders for an administrator only', async ({ testApp, request }) => {
 
 The application starts as `pnpm start` starts it and installs its migrations and seeds on start; one application serves the test file. A user other than the administrator is one a seed of the application created, signed in the same way.
 
+### Minimal template composition
+
+The template's `tests/server/app-server.test.ts` includes a composition test that deliberately replaces routes and plugins. Some of its minimal hosts still load the application's provider list. Keep the scaffold test intact when you add a feature. Resolve feature services lazily, check `container.has(authorizationToken)` before registering catalog entries in a provider that may run without Authorization, and defer lifecycle worker startup until the configured collections are installed. The [lifecycle provider example](lifecycle.md#3-the-provider) shows that check using logical collection metadata. Full application tests should also exercise the new provider on the installed schema with its owning plugins.
+
+When writing your own small composition test, explicitly choose the routes, providers and plugins the fixture exercises. For example, inside the template's embedded test, keep the test route and provider while replacing the production provider list:
+
+```ts
+const resolved = await resolveAppRuntime(
+  {
+    ...appRuntime,
+    plugins: defineServerPlugins<AppConfig>([]),
+    routes: [fixtureRoutes],
+    serviceProviders: [FixtureProvider],
+  },
+  scope,
+);
+```
+
+Use this shape for assembly behavior. Use the standalone fixture above for permission declarations, lifecycle execution or requests that depend on real migrations and plugins.
+
 ### The API document
 
 The same started application proves that every route declares itself for the [API document](http-api.md#api-documentation):
@@ -241,7 +263,9 @@ Do not delete or rebuild a running development server's cache. For an already co
 
 `@nocobase/app-cli` implements the application's scripts and commands: `pnpm dev`, `pnpm build` and `pnpm start` run `nocobase dev`, `nocobase build` and `nocobase start`, and every standard command is `pnpm nocobase <topic> <command>`. In the source repository, run shared implementation tests in `packages/app/app-cli` and application composition tests in each affected template. Keep tests for the application's own commands in the application. A generated application consumes the compiled package; do not edit installed package files to customize behavior.
 
-Application server source supports extensionless relative imports. Keep `module: "ESNext"`, `moduleResolution: "Bundler"`, and `tsc-alias.resolveFullPaths: true` in `tsconfig.server.json`. Development uses `tsx`; production builds run `tsc-alias` after `tsc` to complete ESM paths, before build hooks run. When changing this configuration, verify the compiled output with plain Node and no source files or TypeScript loader.
+The templates install TypeScript 7 directly. `pnpm build` and `pnpm typecheck` use the application's `tsc`. Existing applications on TypeScript 6 can keep using the `@nocobase/typescript7` compatibility package with the App CLI. Set `NOCOBASE_TSC=tsc` to select the application's own compiler in legacy CLI scripts. Template typechecks use one checker per project to limit peak memory when the workspace checks several packages concurrently. Each template project has an incremental checking cache under `node_modules/.tmp`. The server build uses a fresh cache so it emits a complete deployment after clearing `dist/`.
+
+Application server source supports extensionless relative imports. Keep `module: "ESNext"`, `moduleResolution: "Bundler"`, and `tsc-alias.resolveFullPaths: true` in `tsconfig.server.json`. Development uses `tsx`; production builds run `tsc-alias` after the compiler to complete ESM paths, before build hooks run. When changing this configuration, verify the compiled output with plain Node and no source files or TypeScript loader.
 
 Vite configuration imports the proxy helpers from `@nocobase/app-cli/dev/proxy`. Watcher, proxy, supervisor and build-step unit tests live in `app-cli`; templates verify their composition and Vite integration.
 

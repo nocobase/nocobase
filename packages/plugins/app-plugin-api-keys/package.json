@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-api-keys",
   "displayName": "API Keys App Plugin",
   "description": "API key authentication for NocoBase applications, built on Better Auth.",
-  "version": "1.0.0-beta.25",
+  "version": "1.0.0-beta.31",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "API keys",
+      "zh-CN": "API 密钥"
+    },
+    "description": {
+      "en-US": "System keys and personal keys",
+      "zh-CN": "系统密钥和个人密钥"
+    }
   },
   "sideEffects": false,
   "exports": {
@@ -28,10 +39,15 @@
     },
     "./package.json": "./package.json"
   },
+  "imports": {
+    "#components/*": {
+      "development": "./client/components/*.js",
+      "default": "./client/components/*.js"
+    }
+  },
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -54,6 +70,9 @@
         "import": "./dist/shared/scopes.js"
       },
       "./package.json": "./package.json"
+    },
+    "imports": {
+      "#components/*": "./dist/client/components/*.js"
     }
   },
   "scripts": {
@@ -61,8 +80,8 @@
     "build": "pnpm clean && tsc -p tsconfig.json && tsc -p tsconfig.migrations.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.migrations.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -78,20 +97,43 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "@base-ui/react": "catalog:",
     "@nocobase/app-client": "workspace:^",
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
+    "@nocobase/app-plugin-notification": "workspace:^",
+    "@nocobase/app-plugin-scheduler": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
-    "@nocobase/service-provider": "workspace:^"
+    "@nocobase/i18n": "workspace:^",
+    "@nocobase/service-provider": "workspace:^",
+    "class-variance-authority": "catalog:",
+    "cn": "catalog:",
+    "lucide-react": "catalog:",
+    "react": "^19.0.0",
+    "react-dom": "catalog:",
+    "react-router": "catalog:"
   },
   "devDependencies": {
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
+    "jsdom": "catalog:",
     "prettier": "catalog:",
+    "react-dom": "catalog:",
+    "shadcn": "catalog:",
+    "tailwindcss": "catalog:",
+    "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

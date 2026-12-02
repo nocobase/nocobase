@@ -3,7 +3,7 @@ import path from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 const directory = path.dirname(fileURLToPath(import.meta.url));
 const signatures = path.join(directory, 'signatures');

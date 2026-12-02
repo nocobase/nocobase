@@ -12,6 +12,7 @@
     "outDir": "dist"
   },
   "include": [
+    "catalog.ts",
     "database/**/*.ts",
     "shared/**/*.ts",
     "server/**/*.ts",

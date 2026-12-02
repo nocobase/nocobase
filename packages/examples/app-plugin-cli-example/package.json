@@ -2,7 +2,17 @@
   "name": "@nocobase/app-plugin-cli-example",
   "displayName": "CLI Example App Plugin",
   "description": "Example app plugin that contributes commands to the app's nocobase CLI.",
-  "version": "0.1.0-beta.7",
+  "nocobase": {
+    "title": {
+      "en-US": "CLI commands example",
+      "zh-CN": "命令行示例"
+    },
+    "description": {
+      "en-US": "Add custom commands to the application CLI.",
+      "zh-CN": "为应用的命令行工具添加自定义命令。"
+    }
+  },
+  "version": "0.1.0-beta.9",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -19,7 +29,6 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -36,8 +45,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -51,7 +60,8 @@
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

@@ -1,10 +1,6 @@
-// @vitest-environment node
-import {
-  createTestDatabase,
-  type TestDatabase,
-} from '@nocobase/app-testing/server';
+import type { TestDatabase } from '@nocobase/app-testing/server';
+import { createKnowledgeDatabase } from './fixtures/database.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import path from 'node:path';
 
 import { NO_ACCESS } from '../server/services/access.js';
 import { createKnowledgeContext } from '../server/services/context.js';
@@ -13,13 +9,7 @@ describe('knowledge transaction completion', () => {
   let testDatabase: TestDatabase;
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
-    await testDatabase.database
-      .createMigrator({
-        directory: path.resolve(import.meta.dirname, '../database/migrations'),
-        packageName: '@nocobase/app-plugin-knowledge',
-      })
-      .latest();
+    testDatabase = await createKnowledgeDatabase();
   });
 
   afterEach(async () => {

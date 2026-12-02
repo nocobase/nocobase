@@ -55,6 +55,8 @@ export interface ClaimContext {
    * subject was reset, or the kept session is unusable): the subject gives its history again.
    */
   readonly freshSession?: boolean;
+  /** The kept tool session considered for this claim, before the fingerprint and session policy are checked. */
+  readonly resumeSessionId?: string;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface SubjectScope {
 export interface SubjectAssembly {
   /** Render fixed instructions before task and runner details; server-only, with no session-policy effect. */
   readonly briefLayout?: 'stable-prefix';
+  /** Put contributed brief sections into the user turn. The default is the system prompt's context layer. */
+  readonly briefSections?: 'turn';
   /** Subject-specific effort for this run only; null uses the tool default, absent uses the Agent entry. */
   readonly effort?: string | null;
   /**
@@ -108,6 +112,8 @@ export interface SubjectAssembly {
   readonly task: string;
   /** The brief's context layer: the subject as it is now. */
   readonly context: string;
+  /** Full subject context for a runner that cannot restore the kept tool session. */
+  readonly recoveryContext?: string;
   /** Effective inputs selected by the subject for this turn; absent, deliver all claim inputs. */
   readonly inputs?: readonly RunInput[];
   readonly turn: {
@@ -140,7 +146,30 @@ export interface SubjectAssembly {
   readonly readOnly?: boolean;
 }
 
+export type SubjectCompatibility = Pick<
+  SubjectAssembly,
+  'subject' | 'dirs' | 'scopes' | 'workspaceKey'
+>;
+
 export interface ContextProvider {
+  /** The assembly for a run can be shared when checking selection across runners. */
+  readonly runnerIndependent?: boolean;
+  /** The assembly is the same with or without `ClaimContext.freshSession`. */
+  readonly recoveryIndependent?: boolean;
+  /**
+   * Collection definitions this claim is expected to use. PostgreSQL resolves them on its transaction connection
+   * before locking the agent. This hint performs no I/O and leaves admission and selection to the locked claim.
+   */
+  claimCollections?(
+    run: Run,
+    checkingPreferredModel: boolean,
+  ): readonly string[];
+  /** Shared compatibility facts for prospective roster work on this subject. */
+  rosterCompatibility?(
+    conn: DatabaseConnection,
+    run: Run,
+  ): Promise<SubjectCompatibility>;
+
   /** Read external permissions before the claim transaction; assembly receives this result as its third argument. */
   prepare?(run: Run): Promise<unknown>;
   /**

@@ -4,7 +4,7 @@
 // Signals: SIGUSR2 polls the run's status now (the daemon learned of a cancel); SIGTERM stops the run because the
 // runner is stopping.
 import { loadAdapters } from '../agent/adapters/registry.ts';
-import { readConnection, readSettings } from '../lib/config.ts';
+import { readConnection, readSettings, runnerClient } from '../lib/config.ts';
 import { runnerPaths, readJson } from '../lib/home.ts';
 import { JobPayloadSchema, RunPayloadSchema } from '../protocol/index.ts';
 import { JobWorker } from './job-worker.ts';
@@ -27,6 +27,11 @@ import {
 import { RunWorker } from '../agent/worker.ts';
 
 import { workerJournal } from '../lib/journal.ts';
+
+// Keep the supervisor's existing run marker visible in ps for orphan recovery across upgrades.
+const marker = process.argv[2];
+process.title = marker === undefined ? 'nb-r-worker' : `nb-r-worker ${marker}`;
+
 const journal = workerJournal(
   runnerPaths(),
   process.env.NOCOBASE_RUNNER_LOG_ID ?? 'unknown',
@@ -68,7 +73,12 @@ async function runJob(
   const worker = new JobWorker(
     payload,
     job.timings,
-    { paths, connection, log },
+    {
+      paths,
+      connection,
+      log,
+      client: runnerClient(connection, job.gzipRequests),
+    },
     record,
   );
   process.on('SIGUSR2', () => void worker.pollStatus());
@@ -120,11 +130,12 @@ async function main(): Promise<number> {
     {
       paths,
       connection,
+      client: runnerClient(connection, job.gzipRequests),
       settings,
       ...(job.toolVersion === undefined
         ? {}
         : { toolVersion: job.toolVersion }),
-      stopWriters: async () => {
+      stopWriters: async (keepPid) => {
         quiescing = true;
         try {
           await observation;
@@ -134,6 +145,7 @@ async function main(): Promise<number> {
             groups: seenGroups,
             graceMs: 2_000,
             strict,
+            ...(keepPid === undefined ? {} : { keepPid }),
           });
           const tag = process.env[PROCESS_TAG_ENV];
           const tagged = tag === undefined ? 0 : await killTagged([tag]);
@@ -147,7 +159,7 @@ async function main(): Promise<number> {
             );
           if (
             descendantsOf(process.pid, await listProcesses(strict)).some(
-              (entry) => isAlive(entry.pid),
+              (entry) => entry.pid !== keepPid && isAlive(entry.pid),
             ) ||
             (tag !== undefined &&
               (await taggedProcesses([tag], strict)).length > 0)

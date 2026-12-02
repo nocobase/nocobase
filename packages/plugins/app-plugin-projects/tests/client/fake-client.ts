@@ -71,7 +71,7 @@ function interpolate(key: string, options?: Record<string, unknown>): string {
  * The module replacements every client test installs with `vi.mock`. They stand in for hooks, so they keep the hooks'
  * names.
  */
-/* eslint-disable @eslint-react/no-unnecessary-use-prefix */
+
 export const clientMocks = {
   /** The client runtime's fakes, with its real unsaved-changes guard (dialogs ask before discarding input). */
   appClient: async () => {
@@ -113,7 +113,6 @@ export const clientMocks = {
     useCan: vi.fn(() => ({ can: true })),
   }),
 };
-/* eslint-enable @eslint-react/no-unnecessary-use-prefix */
 
 export function me(role: Role = 'admin', userId = 'u1'): Me {
   return {

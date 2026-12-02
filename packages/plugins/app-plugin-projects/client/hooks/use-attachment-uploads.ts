@@ -63,12 +63,21 @@ function named(file: File, index: number): File {
  * `ATTACHMENTS_PER_REQUEST_MAX`, each within the size limit. Taking one back deletes the upload; leaving the page
  * leaves it to the server's purge.
  */
-export function useAttachmentUploads(): AttachmentUploads {
+export function useAttachmentUploads(
+  /** Files uploaded earlier and not sent yet, such as those of a form's draft kept across a reload. */
+  initial: readonly {
+    name: string;
+    size: number;
+    attachment: Attachment;
+  }[] = [],
+): AttachmentUploads {
   const { t } = useTranslation(ACCESS_NAMESPACE);
   const limit = useFileUploadLimit();
   const api = usePmApi();
   const notify = useNotify();
-  const [uploads, setUploads] = useState<readonly PendingUpload[]>([]);
+  const [uploads, setUploads] = useState<readonly PendingUpload[]>(() =>
+    initial.map((file, index) => ({ ...file, key: `restored-${index}` })),
+  );
   const counterRef = useRef(0);
   const activeRef = useRef(new Set<string>());
   const controllersRef = useRef(new Map<string, AbortController>());

@@ -2,12 +2,23 @@
   "name": "@nocobase/app-plugin-i18n",
   "displayName": "Internationalization",
   "description": "Adds language switching to a NocoBase app, on top of @nocobase/i18n.",
-  "version": "1.0.0-beta.23",
+  "version": "1.0.0-beta.26",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "sideEffects": false,
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Languages",
+      "zh-CN": "多语言"
+    },
+    "description": {
+      "en-US": "Switch the interface language",
+      "zh-CN": "切换界面语言"
+    }
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -60,8 +71,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -81,7 +92,8 @@
     "@testing-library/react": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",

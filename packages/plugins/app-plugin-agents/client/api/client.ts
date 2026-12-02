@@ -15,6 +15,7 @@ import type {
   AgentChange,
   AgentName,
   AgentPatch,
+  ChatRole,
   AgentView,
   AvailableModelGroupsPage,
   AvailableModelsPage,
@@ -33,6 +34,7 @@ import type {
   ModelConnectionRequest,
   ModelKind,
   ModelRef,
+  ModelProviderOption,
   ModelServiceView,
   ProviderModels,
   UpdateModelServiceRequest,
@@ -140,6 +142,11 @@ export class AgentsApi {
     return this.list('services');
   }
 
+  /** The providers a service can use: the built-in ones, then those other plugins registered. */
+  public modelProviders(): Promise<ModelProviderOption[]> {
+    return this.list('modelProviders');
+  }
+
   public createService(
     input: CreateModelServiceRequest,
   ): Promise<ModelServiceView> {
@@ -239,6 +246,11 @@ export class AgentsApi {
    * What the agent is good at, its default effort, whether it is enabled; against `patch.expectedRevision`, 409
    * `REVISION_CONFLICT` when it changed since.
    */
+  /** The roles an agent's chat may be limited to. */
+  public chatRoles(): Promise<ChatRole[]> {
+    return this.list('chatRoles');
+  }
+
   public updateAgent(agentId: string, patch: AgentPatch): Promise<Agent> {
     return this.send(id(agentId), 'PATCH', patch);
   }
@@ -325,6 +337,13 @@ export class AgentsApi {
   /** What runs used and cost (`USAGE_ROUTE`); needs the usage page's grant. */
   public usage(query: UsageQuery): Promise<UsageReport> {
     return this.get('usage', { ...query });
+  }
+
+  public usageGroups(query: {
+    readonly from?: string;
+    readonly to?: string;
+  }): Promise<AgentName[]> {
+    return this.get('usage/groups', { ...query });
   }
 
   /** What model calls outside runs used (`MODEL_USAGE_ROUTE`); needs the usage page's grant. */

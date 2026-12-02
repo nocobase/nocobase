@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-knowledge",
   "displayName": "Knowledge base",
   "description": "Spaces of versioned Markdown documents with search, proposals and review, and snapshot export.",
-  "version": "0.1.0-beta.21",
+  "version": "0.1.0-beta.27",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-only",
+    "title": {
+      "en-US": "Knowledge base",
+      "zh-CN": "知识库"
+    },
+    "description": {
+      "en-US": "Document spaces, search and review",
+      "zh-CN": "文档空间、搜索和审阅"
+    }
   },
   "sideEffects": false,
   "exports": {
@@ -68,8 +79,7 @@
     "dist",
     "docs",
     "database/README.md",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "publishConfig": {
     "access": "public",
@@ -133,8 +143,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -190,7 +200,8 @@
     "@types/pg": "^8.15.5",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "react-dom": "catalog:",

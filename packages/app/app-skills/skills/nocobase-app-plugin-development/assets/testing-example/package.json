@@ -10,7 +10,7 @@
     "./config": "./server/config.ts"
   },
   "scripts": {
-    "lint": "eslint . --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },
@@ -20,6 +20,7 @@
     "@nocobase/app-plugin-authentication": "workspace:*",
     "@nocobase/app-plugin-authorization": "workspace:*",
     "@nocobase/app-server": "workspace:*",
+    "@nocobase/audit": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/authorization": "workspace:*",
     "@nocobase/db": "workspace:*",
@@ -34,7 +35,8 @@
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "hono": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",

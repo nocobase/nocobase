@@ -12,16 +12,24 @@ it('deduplicates raw snapshots and emits one explicit end even on repeated compl
   stream.end();
   expect(
     events
-      .filter((e) => (e.meta?.output as { phase: string }).phase === 'delta')
+      .filter(
+        (e) =>
+          (e.meta?.output as { phase: string } | undefined)?.phase === 'delta',
+      )
       .map((e) => e.content)
       .join(''),
   ).toBe('**Hello** world');
   expect(
-    events.filter((e) => (e.meta?.output as { phase: string }).phase === 'end'),
+    events.filter(
+      (e) => (e.meta?.output as { phase: string } | undefined)?.phase === 'end',
+    ),
   ).toHaveLength(1);
   expect(
-    new Set(events.map((e) => (e.meta?.output as { blockId: string }).blockId))
-      .size,
+    new Set(
+      events.map(
+        (e) => (e.meta?.output as { blockId: string } | undefined)?.blockId,
+      ),
+    ).size,
   ).toBe(1);
 });
 
@@ -40,8 +48,11 @@ it('preserves whitespace and independent ids, including repeated provider keys i
     ),
   ).toEqual([' ', undefined, 'next', undefined]);
   expect(
-    new Set(events.map((e) => (e.meta?.output as { blockId: string }).blockId))
-      .size,
+    new Set(
+      events.map(
+        (e) => (e.meta?.output as { blockId: string } | undefined)?.blockId,
+      ),
+    ).size,
   ).toBe(2);
 });
 

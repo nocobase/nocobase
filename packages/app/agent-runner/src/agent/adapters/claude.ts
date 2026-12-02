@@ -37,6 +37,7 @@ import type {
 } from '@anthropic-ai/claude-agent-sdk';
 
 import { classifyClaudeFailure } from './classify.ts';
+import { ClaudeRunUsage } from './claude-usage.ts';
 import { claudeQuota } from './quota.ts';
 import { detectExec } from './detect-exec.ts';
 import { withDetectionEnvironment } from './detection.ts';
@@ -57,7 +58,6 @@ import type {
   AgentAdapter,
   RunnerFeature,
   ToolDetection,
-  Usage,
 } from './types.ts';
 
 /**
@@ -67,6 +67,7 @@ import type {
 export const DEFAULT_MIN_CLAUDE_VERSION = '2.1.200';
 
 const EFFORTS = new Set(TOOL_EFFORTS.claude);
+const RESUMED_COST_STATE_VERSION = '2.1.277';
 const STOP_GRACE_MS = 5000;
 const STDERR_KEEP_LINES = 40;
 
@@ -342,6 +343,8 @@ export class ClaudeAdapter implements AgentAdapter {
             modelsDetectionError: signal.aborted
               ? 'Model detection timed out'
               : 'Model detection failed',
+            modelsDetectionDetail:
+              'Claude Code did not complete supportedModels()',
           };
         } finally {
           signal.removeEventListener('abort', onAbort);
@@ -426,13 +429,7 @@ class ClaudeRun {
   private lastResult?: SDKResultMessage;
   private lastAssistantError?: string;
   private lastContext?: { model: string; used: number };
-  private turnUsage: Usage = {
-    tool: 'claude',
-    inputTokens: 0,
-    outputTokens: 0,
-    cacheReadTokens: 0,
-    cacheWriteTokens: 0,
-  };
+  private readonly usage = new ClaudeRunUsage();
   private stopping = false;
   private finished = false;
   private closeQuery?: () => void;
@@ -532,12 +529,7 @@ class ClaudeRun {
 
   // -- the run --------------------------------------------------------------
 
-  private async buildOptions(): Promise<Options> {
-    const executable = await this.resolveExecutable();
-    if (!executable)
-      throw new Error(
-        `Claude Code ${DEFAULT_MIN_CLAUDE_VERSION} or later is not installed on this runner (no \`claude\` on its PATH).`,
-      );
+  private buildOptions(executable: ResolvedExecutable): Options {
     const { session } = this;
     return {
       cwd: session.workDir,
@@ -576,7 +568,7 @@ class ClaudeRun {
   }
 
   /** Mirrors the project key encoding in the installed Claude SDK (including long paths). */
-  private async sessionExists(id: string): Promise<boolean> {
+  private async sessionTranscript(id: string): Promise<string | undefined> {
     if (!/^[a-zA-Z0-9_-]+$/.test(id))
       throw new Error('Invalid Claude session id');
     const cwd = await realpath(this.session.workDir).catch(() =>
@@ -599,14 +591,14 @@ class ClaudeRun {
       `${id}.jsonl`,
     );
     try {
-      return (await stat(file)).isFile();
+      return (await stat(file)).isFile() ? file : undefined;
     } catch (error) {
       if (
         error instanceof Error &&
         'code' in error &&
         (error.code === 'ENOENT' || error.code === 'ENOTDIR')
       )
-        return false;
+        return undefined;
       throw error;
     }
   }
@@ -615,16 +607,28 @@ class ClaudeRun {
     let thrown: unknown;
     try {
       if (this.stopping) throw new Error('aborted before start');
-      const options = await this.buildOptions();
-      if (options.resume && !(await this.sessionExists(options.resume))) {
-        requireRecoverableSession(this.session);
-        this.recovered = true;
-        delete options.resume;
-        this.initialMessage.message.content = recoveryPrompt(
-          this.session.prompt,
-          this.session.recoveryContext,
+      const executable = await this.resolveExecutable();
+      if (!executable)
+        throw new Error(
+          `Claude Code ${DEFAULT_MIN_CLAUDE_VERSION} or later is not installed on this runner (no \`claude\` on its PATH).`,
         );
-        this.emit(recoveryEvent('claude'));
+      const options = this.buildOptions(executable);
+      if (options.resume) {
+        const transcript = await this.sessionTranscript(options.resume);
+        if (!transcript) {
+          requireRecoverableSession(this.session);
+          this.recovered = true;
+          delete options.resume;
+          this.initialMessage.message.content = recoveryPrompt(
+            this.session.prompt,
+            this.session.recoveryContext,
+          );
+          this.emit(recoveryEvent('claude'));
+        } else if (
+          compareVersions(executable.version, RESUMED_COST_STATE_VERSION) >= 0
+        ) {
+          await this.usage.resume(options.resume, transcript);
+        }
       }
       if (this.stopping) throw new Error('aborted before start');
       const q = query({ prompt: this.input, options });
@@ -655,7 +659,7 @@ class ClaudeRun {
   }
 
   private outcome(thrown: unknown): AdapterResult {
-    const usage = this.usage();
+    const usage = this.usage.totals;
     const base = {
       usage,
       ...(this.sessionId ? { sessionId: this.sessionId } : {}),
@@ -700,32 +704,6 @@ class ClaudeRun {
         ? { reason: 'toolQuota', message: 'Claude account quota exhausted.' }
         : classifyClaudeFailure(signal),
     };
-  }
-
-  /**
-   * Run usage. modelUsage is cumulative per query() call and covers
-   * subagents, so it is exact for a fresh session; a resumed session's
-   * modelUsage also carries the earlier runs, so there the main-loop usage
-   * of each turn is summed instead.
-   */
-  private usage(): Usage[] {
-    if (this.session.resumeSessionId && !this.recovered) {
-      return this.turnUsage.inputTokens || this.turnUsage.outputTokens
-        ? [{ ...this.turnUsage, ...(this.model ? { model: this.model } : {}) }]
-        : [];
-    }
-    const modelUsage = this.lastResult?.modelUsage ?? {};
-    return Object.entries(modelUsage).map(([model, u]) => ({
-      tool: 'claude',
-      model,
-      inputTokens: u.inputTokens,
-      outputTokens: u.outputTokens,
-      cacheReadTokens: u.cacheReadInputTokens,
-      cacheWriteTokens: u.cacheCreationInputTokens,
-      ...(u.thinkingTokens !== undefined
-        ? { reasoningTokens: u.thinkingTokens }
-        : {}),
-    }));
   }
 
   private acknowledge(uuids: readonly string[] | undefined): void {
@@ -1094,18 +1072,10 @@ class ClaudeRun {
       message.user_message_uuids ??
         (message.user_message_uuid ? [message.user_message_uuid] : []),
     );
-    const u = message.usage;
-    this.turnUsage = {
-      ...this.turnUsage,
-      inputTokens: this.turnUsage.inputTokens + (u.input_tokens ?? 0),
-      outputTokens: this.turnUsage.outputTokens + (u.output_tokens ?? 0),
-      cacheReadTokens:
-        (this.turnUsage.cacheReadTokens ?? 0) +
-        (u.cache_read_input_tokens ?? 0),
-      cacheWriteTokens:
-        (this.turnUsage.cacheWriteTokens ?? 0) +
-        (u.cache_creation_input_tokens ?? 0),
-    };
+    const costUsd = this.usage.record(
+      message,
+      this.lastContext?.model ?? this.model ?? this.session.model,
+    );
     this.emit({
       type: 'status',
       content: 'turnCompleted',
@@ -1114,13 +1084,13 @@ class ClaudeRun {
         isError: message.is_error,
         numTurns: message.num_turns,
         durationMs: message.duration_ms,
-        costUsd: message.total_cost_usd,
+        ...(costUsd !== undefined ? { costUsd } : {}),
         ...(message.terminal_reason
           ? { terminalReason: message.terminal_reason }
           : {}),
       },
     });
-    this.emit({ type: 'usage', meta: { usage: this.usage() } });
+    this.emit({ type: 'usage', meta: { usage: this.usage.totals } });
     const size = this.contextWindow(message);
     if (this.lastContext && size)
       this.emit({

@@ -1,4 +1,6 @@
+import { Combobox as ComboboxPrimitive } from '@base-ui/react';
 import { useTranslation } from '@nocobase/i18n/client';
+import { XIcon } from 'lucide-react';
 import { type ReactElement, type ReactNode, useState } from 'react';
 
 import {
@@ -13,6 +15,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from './ui/combobox.js';
+import { Button } from './ui/button.js';
 
 export interface PmMultiSelectOption {
   readonly value: string;
@@ -52,6 +55,9 @@ export function PmMultiSelect({
   readonly 'aria-label'?: string;
 }): ReactElement {
   const { t } = useTranslation();
+  // The remove label comes from this plugin's own copy: an application page that places the select (its members' roles)
+  // translates the rest in its own namespace, which need not carry this key.
+  const { t: pmT } = useTranslation('@nocobase/app-plugin-projects');
   const anchor = useComboboxAnchor();
   const [input, setInput] = useState('');
   const [creating, setCreating] = useState(false);
@@ -105,9 +111,23 @@ export function PmMultiSelect({
       <ComboboxChips ref={anchor} className='min-h-8'>
         <ComboboxValue>
           {value.map((item) => (
-            // A disabled option cannot be removed either (a role the viewer may not revoke, ).
-            <ComboboxChip key={item} showRemove={!byValue.get(item)?.disabled}>
+            // The chip draws its own remove button so a screen reader names what it removes ("Remove Member"), which
+            // the primitive's unlabelled button does not. A disabled option cannot be removed either (a role the
+            // viewer may not revoke).
+            <ComboboxChip key={item} showRemove={false}>
               {byValue.get(item)?.render ?? labelOf(item)}
+              {byValue.get(item)?.disabled ? null : (
+                <ComboboxPrimitive.ChipRemove
+                  render={<Button variant='ghost' size='icon-xs' />}
+                  className='-ml-1 opacity-50 hover:opacity-100'
+                  data-slot='combobox-chip-remove'
+                  aria-label={pmT('common.removeOption', {
+                    name: labelOf(item),
+                  })}
+                >
+                  <XIcon className='pointer-events-none' />
+                </ComboboxPrimitive.ChipRemove>
+              )}
             </ComboboxChip>
           ))}
         </ComboboxValue>

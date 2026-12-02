@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /** The Usage page: one toolbar with the grouping as a select, and the daily chart above the table. */
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -7,8 +6,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { UsageReport, UsageRow } from '../../shared/reports.js';
 import { callsTo, clientMocks, resetApi } from './fake-client.js';
 import { renderRoute } from './render.js';
+import { AgentsMountContext, settingsMount } from '../../client/mount.js';
 
-vi.mock('@nocobase/app-client', () => clientMocks.appClient());
+const routeExists = vi.hoisted(() =>
+  vi.fn<(routeId: string | undefined) => boolean>(),
+);
+vi.mock('@nocobase/app-client', async () => ({
+  ...(await clientMocks.appClient()),
+  useHasRoute: routeExists,
+}));
 vi.mock('@nocobase/i18n/client', () => clientMocks.i18n());
 vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
@@ -64,17 +70,16 @@ function report(groupBy: UsageReport['groupBy']): UsageReport {
   };
 }
 
-const usageCalls = () =>
-  callsTo('GET', 'agents/usage').filter(
-    (call) => call.query.groupBy !== 'group',
-  );
+const usageCalls = () => callsTo('GET', 'agents/usage');
 
 describe('Agent management › Usage', () => {
   beforeEach(() => {
+    routeExists.mockReset().mockReturnValue(false);
     resetApi({
       'agents/usage': (request) =>
         report(request.query.groupBy as UsageReport['groupBy']),
       'agents/models': () => [],
+      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
       'agents/usage/models': () => ({ from: DAY, to: DAY, rows: [] }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
       agents: () => [],
@@ -82,10 +87,37 @@ describe('Agent management › Usage', () => {
     });
   });
 
+  it.each([false, true])(
+    'only links settings usage to a registered Agents page (%s)',
+    async (registered) => {
+      routeExists.mockImplementation(
+        (id) => registered && id === '@nocobase/app-plugin-agents:agents',
+      );
+      renderRoute(
+        <AgentsMountContext.Provider value={settingsMount('/settings/agents')}>
+          <UsagePage />
+        </AgentsMountContext.Provider>,
+        '/settings/usage',
+        '/settings/usage',
+      );
+      expect(
+        await screen.findByRole('cell', { name: 'A1' }),
+      ).toBeInTheDocument();
+      expect(routeExists).toHaveBeenCalledWith(
+        '@nocobase/app-plugin-agents:agents',
+      );
+      const link = screen.queryByRole('link', { name: 'A1' });
+      if (registered) expect(link).toHaveAttribute('href', '/settings/agents');
+      else expect(link).toBeNull();
+    },
+  );
+
   it('sums by agent by default, with the day by agent for the chart', async () => {
     renderRoute(<UsagePage />, '/usage', '/usage');
     expect(await screen.findByText('usage.chart.title')).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'A1' })).toBeVisible();
+    expect(usageCalls()).toHaveLength(1);
+    expect(callsTo('GET', 'agents/usage/groups')).toHaveLength(1);
     expect(usageCalls()[0]?.query).toMatchObject({
       groupBy: 'agent',
       series: true,
@@ -125,7 +157,14 @@ describe('Agent management › Usage', () => {
       screen.getByRole('button', { name: 'usage.presets.last7' }),
     );
     const week = presetRange('last7');
-    await waitFor(() => expect(usageCalls().at(-1)?.query).toMatchObject(week));
+    await waitFor(() => {
+      expect(usageCalls().at(-1)?.query).toMatchObject(week);
+      expect(callsTo('GET', 'agents/usage/groups').at(-1)?.query).toMatchObject(
+        week,
+      );
+    });
+    expect(usageCalls()).toHaveLength(2);
+    expect(callsTo('GET', 'agents/usage/groups')).toHaveLength(2);
     expect(screen.queryByRole('grid')).toBeNull();
   });
 
@@ -159,6 +198,7 @@ describe('Agent management › Usage', () => {
         totals: row('total', { durationMs: 0 }),
       }),
       'agents/models': () => [],
+      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
       'agents/usage/models': () => ({ from: DAY, to: DAY, rows: [] }),
       'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
       agents: () => [],
@@ -168,6 +208,56 @@ describe('Agent management › Usage', () => {
     const total = await screen.findByText('usage.total');
     const cells = total.closest('tr')!.querySelectorAll('td');
     expect(cells[2]).toHaveTextContent('—');
+  });
+
+  it('shows online agent sources and their costs even without runs', async () => {
+    resetApi({
+      'agents/usage': () => ({
+        ...report('agent'),
+        rows: [],
+        daily: [],
+      }),
+      'agents/models': () => [{ name: 'local' }],
+      'agents/usage/groups': () => [{ id: 'p1', name: 'Project one' }],
+      'agents/usage/models': () => ({
+        from: DAY,
+        to: DAY,
+        rows: [
+          {
+            purpose: 'text',
+            source: 'agents.online:ticket-helper',
+            modelService: 'local',
+            model: 'chat',
+            calls: 1,
+            units: 1,
+            inputTokens: 120,
+            outputTokens: 48,
+            cost: { USD: 180 },
+          },
+          {
+            purpose: 'text',
+            source: 'agents.online:docs-helper',
+            modelService: 'local',
+            model: 'chat',
+            calls: 1,
+            units: 1,
+            inputTokens: 20,
+            outputTokens: 8,
+            cost: { USD: 30 },
+          },
+        ],
+      }),
+      'agents/vocabulary': () => ({ subjects: [], sources: [], scopes: [] }),
+      agents: () => [],
+      'agents/users': () => [],
+    });
+    renderRoute(<UsagePage />, '/usage', '/usage');
+    expect(
+      await screen.findByRole('row', { name: /agents\.online:ticket-helper/u }),
+    ).toHaveTextContent('$180');
+    expect(
+      screen.getByRole('row', { name: /agents\.online:docs-helper/u }),
+    ).toHaveTextContent('$30');
   });
 
   it('changes the grouping from the select, keeping it in the URL', async () => {

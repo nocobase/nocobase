@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-agent-sessions",
   "displayName": "Agent Sessions App Plugin",
   "description": "Conversations in the browser with coding agents that run on people's own computers over the Agent Client Protocol, with their transcripts and the work they create kept in the application.",
-  "version": "1.0.0-beta.21",
+  "version": "1.0.0-beta.26",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "do-not-preinstall",
+    "title": {
+      "en-US": "Agent sessions",
+      "zh-CN": "Agent 会话"
+    },
+    "description": {
+      "en-US": "Conversations with agents and their history",
+      "zh-CN": "和 Agent 的对话及其记录"
+    }
   },
   "sideEffects": false,
   "exports": {
@@ -61,7 +72,6 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -108,8 +118,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -148,7 +158,8 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "shadcn": "catalog:",

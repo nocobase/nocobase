@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The Models page: the model services in a table, a service per row, several of one provider. Adding one and clicking
  * one open the same dialog: one form (provider type when adding, name, base URL, write-only key, connection test, checked models, on

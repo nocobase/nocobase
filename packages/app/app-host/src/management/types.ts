@@ -112,6 +112,27 @@ export interface HostDeploymentSet {
   deployments: HostDeploymentSpec[];
   /** The environment the set is for: it replaces only that scope's Apps. */
   scope?: HostScope;
+  /** Opt in to per-deployment preflight failures on restore. Apply ignores this option. */
+  partial?: boolean;
+}
+
+export type HostRejectedDeploymentCode =
+  | 'DEPLOYMENT_SPEC_INVALID'
+  | 'DEPLOYMENT_DUPLICATE'
+  | 'ARTIFACT_APP_MISMATCH'
+  | 'DEPLOYMENT_BACKEND_MISMATCH'
+  | 'DEPLOYMENT_IDENTITY_CONFLICT'
+  | 'APP_OWNED_BY_OTHER_SCOPE';
+
+export interface HostRejectedDeployment {
+  /** Position within the requested set's deployments. */
+  index: number;
+  appId: string | null;
+  deploymentId: string | null;
+  errorCode: HostRejectedDeploymentCode;
+  field?: string;
+  /** Diagnostic text. Use errorCode for programmatic decisions. */
+  error: string;
 }
 
 export type DeploymentObservedState =
@@ -194,23 +215,98 @@ export interface ApplyDeploymentSetResult {
   status: HostStatus;
   /** For a set with a scope: the scope's revision after the call, which a newer set has to exceed. */
   revision?: number;
+  /** Present on partial restores, including an empty array when no deployment was rejected. */
+  rejected?: HostRejectedDeployment[];
 }
 
 /** How a recorded deployment stands. `interrupted`: the Host that ran it stopped before it finished. */
 export type HostOperationState =
   'queued' | 'running' | 'succeeded' | 'failed' | 'interrupted' | 'cancelled';
 
-/** A deployment's outcome as the operation log keeps it, also after the Host or its control plane restarted. */
+/** What a recorded operation did; absent for a deployment recorded before backups existed. */
+export type HostOperationKind = 'deployment' | 'backup' | 'restore';
+
+/** An operation's outcome as the operation log keeps it, also after the Host or its control plane restarted. */
 export interface HostOperation {
   operationId: string;
   scopeId: string;
   appId: string;
+  /** `deployment` when absent. */
+  kind?: HostOperationKind;
+  /** A digest of a backup's or restore's parameters: the same ID asked with others is refused (`OPERATION_CONFLICT`). */
+  request?: string;
   state: HostOperationState;
   /** The App once the deployment finished. */
   status: HostDeploymentStatus | null;
+  /**
+   * What a succeeded backup or restore answered (`HostBackup`, `HostRestoreResult`); otherwise, what its last
+   * `checkpoint` recorded, such as a restore's report once its data is back.
+   */
+  result?: unknown;
+  /**
+   * The last step a backup or restore finished: `restored` once a restore's data is back. A run interrupted by the
+   * Host stopping continues after it, so a retry only deploys the App again; a failed or cancelled run keeps it, so
+   * the control plane knows the data was already restored when the App did not come up.
+   */
+  checkpoint?: string;
   error: string | null;
+  /** The stable code of a failed backup or restore, such as `BACKUP_COMMAND_UNAVAILABLE`. */
+  errorCode?: string;
+  /** What the App's command-line tool reported with that failure, such as each database's rollback state. */
+  errorDetails?: unknown;
   startedAt: string;
   finishedAt: string | null;
+}
+
+/** A backup of an App's databases and files, taken by the App's own `backup create` command. */
+export interface HostBackup {
+  /** The operation ID that created it. */
+  backupId: string;
+  appId: string;
+  createdAt: string;
+  /** Archive bytes. */
+  size: number;
+  sha256: string;
+  /**
+   * Whether the archive restores everything on its own: every database exported, every disk's files included, no
+   * limitations. A backup that needs an external recovery point or a remote disk's versioning is not complete.
+   */
+  complete: boolean;
+  /** `backup inspect` of the archive: the App, version, each database and disk, and limitations. */
+  manifest: Record<string, unknown>;
+  /** The release the App ran when the backup was taken. */
+  version: string | null;
+  /** That release's archive checksum, or the image digest an external service ran. */
+  artifact: string | null;
+}
+
+export interface HostBackupOptions {
+  /** The control plane's operation: a backup runs at most once per operation ID, which also names the backup. */
+  operationId: string;
+  scope?: HostScope;
+  /** Require the App to be stopped (`backup create --offline`); by default the backup is taken while it runs. */
+  offline?: boolean;
+}
+
+export interface HostRestoreOptions {
+  /** The control plane's operation: a restore runs at most once per operation ID. */
+  operationId: string;
+  scope?: HostScope;
+  backupId: string;
+  /** The archive checksum to require; the one recorded with the backup by default. */
+  sha256?: string;
+  /**
+   * What the App runs once its data is restored: normally the deployment it ran when the backup was taken, since the
+   * backup's release has to restore it. The App is stopped first, restored with this deployment's release,
+   * configuration and environment, and then deployed with it (left stopped for `desiredState: 'stopped'`).
+   */
+  deployment: HostDeploymentSpec;
+}
+
+export interface HostRestoreResult {
+  /** `backup restore`'s report: each database's and disk's outcome, and referenced files that were missing. */
+  restore: Record<string, unknown>;
+  status: HostStatus;
 }
 
 /** What a backend can do, so a control plane offers only that. */
@@ -221,8 +317,10 @@ export interface HostBackendCapabilities {
   rollout: 'stop-first' | 'start-first';
   /** Runs release images (`HostDeploymentSpec.images`) rather than only the archive. */
   images: boolean;
-  /** Backs an App's data up before a deployment, when configured. */
+  /** Backs an App's databases and files up and restores them on request (`createBackup`, `restoreBackup`). */
   backup: boolean;
+  /** Keeps backup archives when the App's business data is purged. */
+  keepBackupsOnPurge?: boolean;
   logs: boolean;
   urlModes: ('path' | 'subdomain')[];
 }
@@ -243,6 +341,7 @@ export interface HostDescription {
   /** Identifies this Host process; changes when it restarts. */
   hostId: string;
   backends: HostBackendDescription[];
+  capabilities?: { partialRestore?: boolean };
 }
 
 export interface HostScopeCheck {

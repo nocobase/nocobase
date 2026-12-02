@@ -6,13 +6,17 @@ import { AlertCircleIcon } from 'lucide-react';
 import {
   type FormEvent,
   type ReactElement,
+  type RefObject,
   useState,
   useEffect,
+  useLayoutEffect,
+  useMemo,
   useRef,
 } from 'react';
-import { useNavigate } from 'react-router';
+import { useHref, useLocation, useNavigate } from 'react-router';
 
 import { PRIORITIES, type Priority } from '../../../shared/common.js';
+import type { Attachment } from '../../../shared/attachments.js';
 import { ISSUE_TITLE_MAX, type Executor } from '../../../shared/issues.js';
 import {
   BACKLOG_STATUS,
@@ -44,7 +48,11 @@ import { useRouteOverlay } from '../../components/use-route-overlay.js';
 import { useUnsavedChanges } from '@nocobase/app-client';
 import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { usePmApi } from '../../hooks/use-pm-api.js';
-import { useViewer } from '../../hooks/use-viewer.js';
+import {
+  useFetchViewer,
+  useViewer,
+  useViewerQuery,
+} from '../../hooks/use-viewer.js';
 import { useExecutorOptions } from '../../lib/kinds.js';
 import { canUseSetting, canUploadAttachments } from '../../lib/permissions.js';
 import {
@@ -56,35 +64,157 @@ import { useMentionCandidates } from './use-mention-candidates.js';
 import { usePresetProjectId } from './use-preset-project.js';
 
 const FORM_ID = 'pm-issue-new-form';
+const DRAFT_PREFIX = 'pm.newIssueDraft:';
+
+/** What a reload keeps of the form, including the files already uploaded for it. */
+interface NewIssueDraft {
+  readonly title: string;
+  readonly description: string;
+  readonly priority: Priority;
+  readonly projectId: string | null;
+  readonly ownerUserId: string | null;
+  readonly executor?: Executor | null;
+  readonly labelIds: string[];
+  readonly startDate: string | null;
+  readonly dueDate: string | null;
+  readonly startNow: boolean;
+  readonly uploads: readonly {
+    name: string;
+    size: number;
+    attachment: Attachment;
+  }[];
+}
+
+function readDraft(key: string): Partial<NewIssueDraft> {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? 'null');
+    return value && typeof value === 'object' ? value : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeDraft(key: string, draft: NewIssueDraft | null): void {
+  try {
+    if (draft) sessionStorage.setItem(key, JSON.stringify(draft));
+    else sessionStorage.removeItem(key);
+  } catch {
+    // Storage can be unavailable or full; the form then simply does not survive a reload.
+  }
+}
 
 /**
  * The new-issue form: title, description, when to start, priority, project (preselected by `usePresetProjectId`), owner
  * (the signed-in user by default), executor (another registered kind, such as an agent, or a member; the default
  * executor a kind names is preselected, `ExecutorCandidate.isDefault`), labels and dates. "Start now" creates the issue
  * in `in_progress`, where its work starts; "Later" in `backlog`, where nothing starts until it is started from its page.
- * Created, the issue opens. Anything entered counts as unsaved for the enclosing `UnsavedChangesBoundary`.
+ * Created, the issue opens. Anything entered counts as unsaved for the enclosing `UnsavedChangesBoundary`, and is kept
+ * in this tab's session storage, per signed-in user and application address, so a reload restores it to the same
+ * person; leaving the form (cancelled, discarded or created) drops it.
+ *
+ * The fields appear once the signed-in person is known, filled from that person's draft, so nothing typed before can be
+ * mixed with it. Another person signing in meanwhile rebuilds them from their own draft and leaves the first one's.
  */
-export function NewIssueForm({
-  onSubmittingChange,
-  onUploadingChange,
-  onStartChange,
-  onCreated,
-}: {
+export function NewIssueForm(props: NewIssueFormProps): ReactElement {
+  const { t } = useTranslation();
+  const viewerQuery = useViewerQuery();
+  const viewer = viewerQuery.data;
+  // The full address includes the application's base path, so two applications on one origin keep apart.
+  const address = useHref(useLocation().pathname);
+  // The profile reloads after a permission change; the last known person keeps the form until it arrives again.
+  const [userId, setUserId] = useState<string>();
+  if (viewer && viewer.userId !== userId) setUserId(viewer.userId);
+  // Read by the fields when they go away, after this has seen the next person: only leaving the form ends a draft.
+  const userRef = useRef(userId);
+  useLayoutEffect(() => {
+    userRef.current = userId;
+  }, [userId]);
+  // Left (cancelled, discarded, navigated away) before the person was known, the form still ends that person's draft:
+  // the profile request goes on, and its answer names whose draft to drop. Another account's draft stays. A form that
+  // comes back at once (a development double mount) is not left.
+  const fetchViewer = useFetchViewer();
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (userRef.current) return;
+      void Promise.resolve()
+        .then(async () => {
+          if (mountedRef.current) return;
+          const person = await fetchViewer();
+          if (!mountedRef.current)
+            writeDraft(`${DRAFT_PREFIX}${person.userId}:${address}`, null);
+        })
+        // Unknown, the person keeps their draft.
+        .catch(() => undefined);
+    };
+  }, [address, fetchViewer]);
+  if (!userId)
+    return viewerQuery.isError && !viewerQuery.isFetching ? (
+      <Alert variant='destructive'>
+        <AlertCircleIcon />
+        <AlertDescription className='flex flex-wrap items-center gap-2'>
+          {t('common.requestFailed')}
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => void viewerQuery.refetch()}
+          >
+            {t('common.retry')}
+          </Button>
+        </AlertDescription>
+      </Alert>
+    ) : (
+      <div className='flex justify-center py-8'>
+        <Spinner />
+      </div>
+    );
+  return (
+    <IssueFields
+      key={userId}
+      {...props}
+      draftKey={`${DRAFT_PREFIX}${userId}:${address}`}
+      currentUser={userRef}
+      userId={userId}
+    />
+  );
+}
+
+interface NewIssueFormProps {
   readonly onSubmittingChange: (submitting: boolean) => void;
   readonly onUploadingChange?: (uploading: boolean) => void;
   /** Whether the issue starts right away, for the footer's button. */
   readonly onStartChange?: (startNow: boolean) => void;
   /** Where to go once created; by default the issue's page. */
   readonly onCreated?: (issue: { readonly id: string }) => void;
+}
+
+function IssueFields({
+  onSubmittingChange,
+  onUploadingChange,
+  onStartChange,
+  onCreated,
+  draftKey,
+  currentUser,
+  userId,
+}: NewIssueFormProps & {
+  readonly draftKey: string;
+  readonly currentUser: RefObject<string | undefined>;
+  readonly userId: string;
 }): ReactElement {
   const { t } = useTranslation();
   const api = usePmApi();
   const notify = useNotify();
   const navigate = useNavigate();
+  // Read once (the fields are rebuilt for another person): what was entered lives in state from then on.
+  const draft = useMemo(() => readDraft(draftKey), [draftKey]);
+  const titleRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const viewer = useViewer();
   const candidates = useMentionCandidates();
-  const uploads = useAttachmentUploads();
+  const uploads = useAttachmentUploads(draft.uploads);
   const editorRef = useRef<PmRichTextHandle>(null);
   const [creating, setCreating] = useState(false);
   useEffect(() => {
@@ -106,16 +236,20 @@ export function NewIssueForm({
     queryFn: () => api.labels(),
   });
 
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [priority, setPriority] = useState<Priority>('none');
+  const [title, setTitle] = useState(draft.title ?? '');
+  const [description, setDescription] = useState(draft.description ?? '');
+  const [priority, setPriority] = useState<Priority>(draft.priority ?? 'none');
   const presetProjectId = usePresetProjectId();
-  const [projectId, setProjectId] = useState<string | null>(presetProjectId);
-  const [ownerUserId, setOwnerUserId] = useState<string | null>(null);
+  const [projectId, setProjectId] = useState<string | null>(
+    draft.projectId === undefined ? presetProjectId : draft.projectId,
+  );
+  const [ownerUserId, setOwnerUserId] = useState<string | null>(
+    draft.ownerUserId ?? null,
+  );
   // Untouched, the executor shown is the default one and the server applies it.
   const [chosenExecutor, setChosenExecutor] = useState<
     Executor | null | undefined
-  >(undefined);
+  >(draft.executor);
   const defaultExecutor = otherExecutors.find((option) => option.isDefault);
   const executor =
     chosenExecutor === undefined
@@ -123,30 +257,98 @@ export function NewIssueForm({
         ? { type: defaultExecutor.type, id: defaultExecutor.id }
         : null
       : chosenExecutor;
-  const [labelIds, setLabelIds] = useState<string[]>([]);
-  const [startDate, setStartDate] = useState<string | null>(null);
-  const [dueDate, setDueDate] = useState<string | null>(null);
-  const [startNow, setStartNow] = useState(true);
+  const [labelIds, setLabelIds] = useState<string[]>(draft.labelIds ?? []);
+  const [startDate, setStartDate] = useState<string | null>(
+    draft.startDate ?? null,
+  );
+  const [dueDate, setDueDate] = useState<string | null>(draft.dueDate ?? null);
+  const [startNow, setStartNow] = useState(draft.startNow ?? true);
   const [titleError, setTitleError] = useState<string>();
   const [formError, setFormError] = useState<string>();
   const owner = ownerUserId ?? viewer?.userId ?? null;
-  const markSaved = useUnsavedChanges(
-    Boolean(title.trim() || description.trim() || uploads.uploads.length) ||
-      priority !== 'none' ||
-      projectId !== presetProjectId ||
-      ownerUserId !== null ||
-      chosenExecutor !== undefined ||
-      !startNow ||
-      labelIds.length > 0 ||
-      startDate !== null ||
-      dueDate !== null,
+  const entered =
+    Boolean(title.trim() || description.trim()) ||
+    priority !== 'none' ||
+    projectId !== presetProjectId ||
+    ownerUserId !== null ||
+    chosenExecutor !== undefined ||
+    !startNow ||
+    labelIds.length > 0 ||
+    startDate !== null ||
+    dueDate !== null;
+  const pendingUploads = uploads.uploads;
+  const savedUploads = useMemo(
+    () =>
+      pendingUploads.flatMap((upload) =>
+        upload.attachment
+          ? [
+              {
+                name: upload.name,
+                size: upload.size,
+                attachment: upload.attachment,
+              },
+            ]
+          : [],
+      ),
+    [pendingUploads],
   );
+  const markSaved = useUnsavedChanges(entered || uploads.uploads.length > 0);
+  const createdRef = useRef(false);
+  useEffect(() => {
+    if (createdRef.current) return;
+    writeDraft(
+      draftKey,
+      entered || savedUploads.length
+        ? {
+            title,
+            description,
+            priority,
+            projectId,
+            ownerUserId,
+            ...(chosenExecutor === undefined
+              ? {}
+              : { executor: chosenExecutor }),
+            labelIds,
+            startDate,
+            dueDate,
+            startNow,
+            uploads: savedUploads,
+          }
+        : null,
+    );
+  }, [
+    draftKey,
+    savedUploads,
+    entered,
+    title,
+    description,
+    priority,
+    projectId,
+    ownerUserId,
+    chosenExecutor,
+    labelIds,
+    startDate,
+    dueDate,
+    startNow,
+  ]);
+  // A reload never unmounts the form; anything that does (cancel, discard, creation, navigation) ends the draft,
+  // except another person signing in, whose own fields replace these.
+  useEffect(
+    () => () => {
+      if (currentUser.current === userId) writeDraft(draftKey, null);
+    },
+    [draftKey, currentUser, userId],
+  );
+  useEffect(() => {
+    onStartChange?.(startNow);
+  }, [startNow, onStartChange]);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
     const trimmed = title.trim();
     if (!trimmed) {
       setTitleError(t('issueForm.titleRequired'));
+      titleRef.current?.focus();
       return;
     }
     setTitleError(undefined);
@@ -188,6 +390,9 @@ export function NewIssueForm({
       void queryClient.invalidateQueries({ queryKey: pmKeys.projects });
       uploads.clear();
       markSaved();
+      // Created, nothing is kept any more, even while the form is still on screen.
+      createdRef.current = true;
+      writeDraft(draftKey, null);
       if (onCreated) onCreated(issue);
       else void navigate(`/issues/${encodeURIComponent(issue.id)}`);
     } catch (error) {
@@ -210,10 +415,15 @@ export function NewIssueForm({
         <Field data-invalid={titleError ? true : undefined}>
           <FieldLabel htmlFor='pm-issue-title'>
             {t('issueForm.titleLabel')}
+            <span aria-hidden className='text-destructive'>
+              *
+            </span>
           </FieldLabel>
           <Input
             id='pm-issue-title'
+            ref={titleRef}
             value={title}
+            required
             autoFocus
             maxLength={ISSUE_TITLE_MAX}
             aria-invalid={titleError ? true : undefined}
@@ -283,9 +493,7 @@ export function NewIssueForm({
           <RadioGroup
             value={startNow ? IN_PROGRESS_STATUS : BACKLOG_STATUS}
             onValueChange={(value) => {
-              const next = value === IN_PROGRESS_STATUS;
-              setStartNow(next);
-              onStartChange?.(next);
+              setStartNow(value === IN_PROGRESS_STATUS);
             }}
           >
             <FieldLabel htmlFor='pm-issue-start-now'>

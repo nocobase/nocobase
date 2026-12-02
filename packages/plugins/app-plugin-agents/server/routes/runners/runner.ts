@@ -73,13 +73,16 @@ import { domainRouter } from '../../kernel/http.js';
 import { upgradeRequiredOf, type RunnerEnv } from '../../runners/index.js';
 import { ClaimQuery, JobParams } from '../schemas.js';
 import {
-  heldWorkErrors,
   jsonRequestBody,
   protocolHeader,
   runnerKeyErrors,
   runnerKeySecurity,
   tags,
 } from '../openapi.js';
+import {
+  decodeGzipReport,
+  describeRunnerReport as job,
+} from './report-body.js';
 import { mountRunnerRunRoutes } from './runs.js';
 
 export interface RunnerRoutesOptions {
@@ -167,6 +170,9 @@ const LenientHeartbeatSchema: z.ZodType<HeartbeatRequest> = z.preprocess(
   HeartbeatRequestSchema,
 );
 
+// The runner's HTTP timeout adds 10 seconds to its poll. Use only half of that margin in the server.
+const CLAIM_MARGIN_MS = 5_000;
+
 export function createRunnerRoutes(
   services: Agents,
   options: RunnerRoutesOptions = {},
@@ -234,7 +240,7 @@ export function createRunnerRoutes(
       // Runner protocol: only a runner calls it.
       ...cliRoute(false),
       description:
-        "Reports what the runner holds and its load, every `heartbeatIntervalMs`, and answers which runs and jobs to cancel or release, and whether an upgrade is available: a tarball in `upgrade`, or, only to a runner with the `npm` feature when the application has no tarball of its product, a package to install from npm in `npmUpgrade`. A runner of a protocol this application does not serve is answered with `compatibility` and told to release everything it holds. The body is validated in the handler, against what the runner's protocol allows.",
+        "Reports what the runner holds and its load, every `heartbeatIntervalMs`, and answers which runs and jobs to cancel or release, and whether an upgrade is available: a tarball in `upgrade`, or, only to a runner with the `npm` feature when the application has no tarball of its product, a package to install from npm in `npmUpgrade`. The `gzipRequests` capability announces support for compressed run and job reports. A runner of a protocol this application does not serve is answered with `compatibility` and told to release everything it holds. The body is validated in the handler, against what the runner's protocol allows.",
       security: runnerKeySecurity,
       parameters: [protocolHeader],
       requestBody: jsonRequestBody(HeartbeatRequestSchema),
@@ -292,6 +298,7 @@ export function createRunnerRoutes(
       const upgrade = await upgradeFor(services.dist, runner);
       const response: HeartbeatResponse = {
         ok: true,
+        gzipRequests: true,
         serverTime: services.clock.now().toISOString(),
         protocolVersion: PROTOCOL_VERSION,
         enabledTools: runner.enabledTools ?? [],
@@ -414,6 +421,7 @@ export function createRunnerRoutes(
     scan: ClaimScan,
     signal: AbortSignal,
   ) => {
+    if (signal.aborted) return { runs: [], jobs: [] };
     const { free } = request;
     const jobs = await services.jobs.runner.claim(runner, free);
     const runs =
@@ -424,6 +432,17 @@ export function createRunnerRoutes(
   };
   router.post(
     '/claim',
+    async (context, next) => {
+      const budget = pollTimeoutMs + CLAIM_MARGIN_MS;
+      context.set('claimBudget', {
+        deadline: performance.now() + budget,
+        signal: AbortSignal.any([
+          context.req.raw.signal,
+          AbortSignal.timeout(budget),
+        ]),
+      });
+      await next();
+    },
     authenticated,
     describeRoute({
       tags,
@@ -450,29 +469,37 @@ export function createRunnerRoutes(
     }),
     apiValidator('query', ClaimQuery),
     async (context) => {
+      const { deadline, signal } = context.get('claimBudget')!;
       const runner = context.get('runner');
       const wait = context.req.valid('query').wait === true;
       if (runner.status === 'upgrade_required') {
         // No work until it is upgraded; hold the poll as for an empty queue, so it does not ask again at once.
-        if (wait) await pause(pollTimeoutMs, context.req.raw.signal);
+        if (wait) await pause(pollTimeoutMs, signal);
         return context.json({ data: { runs: [] } satisfies ClaimResponse });
       }
       const request = parseApiInput(ClaimRequestSchema, await jsonOf(context));
       const { free } = request;
       const scan = createClaimScan();
-      const { signal } = context.req.raw;
       let work = await claimWork(runner, request, scan, signal);
       if (
         work.runs.length === 0 &&
         work.jobs.length === 0 &&
         free > 0 &&
-        wait
+        wait &&
+        !signal.aborted
       ) {
-        const outcome = await services.signal.wait(pollTimeoutMs, signal);
-        if (outcome !== 'aborted')
-          // The runner may have been revoked while it waited.
+        const remaining = Math.max(
+          0,
+          Math.floor(deadline - performance.now() - CLAIM_MARGIN_MS),
+        );
+        const outcome =
+          remaining > 0
+            ? await services.signal.wait(remaining, signal)
+            : 'timeout';
+        if (outcome !== 'aborted' && !signal.aborted)
+          // Recheck the runner's authorization before claiming work after the wait.
           work = await claimWork(
-            await authenticate(context, true),
+            await authenticate(context, false),
             request,
             scan,
             signal,
@@ -493,23 +520,6 @@ export function createRunnerRoutes(
 
   // Jobs (protocol 4): the same reports as a run's, on the job.
   router.use('/jobs/*', authenticated, served);
-  const job = (
-    operationId: string,
-    summary: string,
-    response: z.ZodType,
-    description?: string,
-  ) =>
-    describeRoute({
-      tags,
-      summary,
-      operationId,
-      // Runner protocol: only a runner calls it.
-      ...cliRoute(false),
-      ...(description ? { description } : {}),
-      security: runnerKeySecurity,
-      parameters: [protocolHeader],
-      responses: { 200: dataResponse(response), ...heldWorkErrors },
-    });
   router.post(
     '/jobs/:jobId/lease',
     job(
@@ -551,8 +561,10 @@ export function createRunnerRoutes(
       'agentsRunnerReportJobEvents',
       "Report a job's events",
       EventsResponseSchema,
+      { gzip: true },
     ),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobEventsRequestSchema),
     async (context) =>
       context.json({
@@ -569,7 +581,10 @@ export function createRunnerRoutes(
       'agentsRunnerGetJobStatus',
       "Get a job's status",
       JobStatusResponseSchema,
-      'Whether the job should go on or stop (a cancellation was asked for). Reading it does not count as the runner being seen.',
+      {
+        description:
+          'Whether the job should go on or stop (a cancellation was asked for). Reading it does not count as the runner being seen.',
+      },
     ),
     apiValidator('param', JobParams),
     async (context) =>
@@ -582,8 +597,11 @@ export function createRunnerRoutes(
   );
   router.post(
     '/jobs/:jobId/complete',
-    job('agentsRunnerCompleteJob', 'Complete a job', JobFinishResponseSchema),
+    job('agentsRunnerCompleteJob', 'Complete a job', JobFinishResponseSchema, {
+      gzip: true,
+    }),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobCompleteRequestSchema),
     async (context) =>
       context.json({
@@ -596,8 +614,11 @@ export function createRunnerRoutes(
   );
   router.post(
     '/jobs/:jobId/fail',
-    job('agentsRunnerFailJob', 'Fail a job', JobFinishResponseSchema),
+    job('agentsRunnerFailJob', 'Fail a job', JobFinishResponseSchema, {
+      gzip: true,
+    }),
     apiValidator('param', JobParams),
+    decodeGzipReport,
     apiValidator('json', JobFailRequestSchema),
     async (context) =>
       context.json({

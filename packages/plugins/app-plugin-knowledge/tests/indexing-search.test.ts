@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, expect, it, vi } from 'vitest';
 import { indexingFixture, type IndexingFixture } from './indexing-fixture.js';
 import { READER } from './harness.js';

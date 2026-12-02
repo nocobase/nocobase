@@ -37,6 +37,55 @@ describe('historical Runner conversation domain', () => {
         body,
       }),
   });
+  it('gives an agent its whole model, its name without the tool and the hover text, by its saved name', async () => {
+    h = await createHarness();
+    const opencode = await h.createAgent({
+      source: 'runner',
+      name: 'OpenCode · Qwen3.8 Flash (example-provider)',
+      modelEntries: [
+        { tool: 'opencode', model: 'example-provider/qwen3.8-flash' },
+      ],
+    });
+    const claude = await h.createAgent({
+      source: 'runner',
+      name: 'Claude · Opus 5.5',
+      modelEntries: [{ tool: 'claude', model: 'claude-opus-5-5' }],
+    });
+    const named = (await domain().get(ALICE, await newConversation(opencode)))
+      .agent;
+    expect(named).toMatchObject({
+      model: 'example-provider/qwen3.8-flash',
+      shortName: 'Qwen3.8 Flash (example-provider)',
+      modelTitle: 'OpenCode · example-provider/qwen3.8-flash',
+    });
+    expect(
+      (await domain().get(ALICE, await newConversation(claude))).agent,
+    ).toMatchObject({
+      name: 'Claude · Opus 5.5',
+      model: 'claude-opus-5-5',
+      shortName: 'Opus 5.5',
+      modelTitle: 'Claude · claude-opus-5-5',
+    });
+    // Two providers' agents that already read the same keep the saved name everywhere; an administrator renames one.
+    const console = await h.createAgent({
+      source: 'runner',
+      name: 'OpenCode · Qwen3.8 Flash',
+      modelEntries: [{ tool: 'opencode', model: 'opencode/qwen3.8-flash' }],
+    });
+    await h.createAgent({
+      source: 'runner',
+      name: 'OpenCode · Qwen3.8 Flash',
+      modelEntries: [{ tool: 'opencode', model: 'other-lan/qwen3.8-flash' }],
+    });
+    expect(
+      (await domain().get(ALICE, await newConversation(console))).agent,
+    ).toMatchObject({
+      name: 'OpenCode · Qwen3.8 Flash',
+      model: 'opencode/qwen3.8-flash',
+      shortName: 'Qwen3.8 Flash',
+    });
+  });
+
   it('resolves historical consultation subjects without rewriting the original message and keeps ownership checks', async () => {
     h = await createHarness();
     const agentId = await h.createAgent({ name: 'Project manager' });
@@ -54,7 +103,6 @@ describe('historical Runner conversation domain', () => {
           state: 'completed',
           error: null,
           usage: null,
-          plans: 0,
         },
         input: {
           type: 'signal',
@@ -101,7 +149,6 @@ describe('historical Runner conversation domain', () => {
           state: 'completed',
           error: null,
           usage: null,
-          plans: 0,
         },
         input: {
           type: 'signal',
@@ -127,7 +174,6 @@ describe('historical Runner conversation domain', () => {
           state: 'refused',
           error: 'Missing subject',
           usage: null,
-          plans: 0,
         },
         input: {
           type: 'signal',
@@ -329,7 +375,7 @@ describe('historical Runner conversation domain', () => {
     const id = await newConversation(agentId);
     const first = await send(id, 'Remember the number 42.');
     const one = await h.registerRunner({ name: 'one', slots: 1 });
-    await claim(h, one);
+    const [initial] = await claim(h, one);
     await runner(one).post(first.run.id, 'start', start);
     await runner(one).post(first.run.id, 'events', {
       events: [
@@ -357,7 +403,8 @@ describe('historical Runner conversation domain', () => {
       session: 'resume',
       resumeSessionId: 'session-1',
     });
-    expect(resumed.prompt.system).not.toContain('Earlier in this conversation');
+    expect(resumed.prompt.system).toBe(initial.prompt.system);
+    expect(resumed.prompt.turn).not.toContain('Earlier in this conversation');
     // Back to the queue, as if the runner went away; another runner takes it.
     await runner(one).post(second.run.id, 'fail', { reason: 'runnerOffline' });
     await h.database
@@ -382,9 +429,9 @@ describe('historical Runner conversation domain', () => {
       status: 'online',
     });
     expect(fresh.prompt.session).toBe('fresh');
-    expect(fresh.prompt.system).toContain('Earlier in this conversation');
-    expect(fresh.prompt.system).toContain('Noted: 42.');
-    expect(fresh.prompt.system).not.toContain('What was the number?');
+    expect(fresh.prompt.turn).toContain('Earlier in this conversation');
+    expect(fresh.prompt.turn).toContain('Noted: 42.');
+    expect(fresh.prompt.turn).not.toContain('What was the number?');
     expect(fresh.prompt.turn).toContain('Remembered 42.');
   });
 
@@ -445,9 +492,9 @@ describe('historical Runner conversation domain', () => {
     expect(fresh.run.id).toBe(third.run.id);
     expect(fresh.prompt.session).toBe('fresh');
     expect(fresh.prompt.recoveryContext).toBeUndefined();
-    expect(fresh.prompt.system).toContain('Earlier in this conversation');
-    expect(fresh.prompt.system).toContain('Create a test task for me.');
-    expect(fresh.prompt.system).toContain('Studio Platform');
+    expect(fresh.prompt.turn).toContain('Earlier in this conversation');
+    expect(fresh.prompt.turn).toContain('Create a test task for me.');
+    expect(fresh.prompt.turn).toContain('Studio Platform');
   });
 
   it('saves messages while the agent cannot answer and reports why', async () => {

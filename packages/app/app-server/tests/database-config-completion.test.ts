@@ -1,7 +1,7 @@
 // db-test-portability: dialect-specific — completes each dialect's configuration
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { expect, it } from 'vitest';
 
 it('completes registered dialects and fields, including multiple connections', () => {

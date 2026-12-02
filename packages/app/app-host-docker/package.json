@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-host-docker",
-  "version": "0.1.0-beta.5",
+  "version": "0.1.0-beta.7",
   "description": "Docker activation backend for the NocoBase App Host: each App runs in its own container, which the Host starts on demand and proxies to.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -25,8 +25,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "dependencies": {
     "@nocobase/app-host": "workspace:^",
@@ -39,8 +38,8 @@
   "scripts": {
     "build": "node ./scripts/clean-dist.mjs && tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -48,6 +47,7 @@
     "prepack": "pnpm build",
     "test": "vitest run",
     "test:docker": "APP_HOST_DOCKER_IT=1 vitest run tests/integration.test.ts",
+    "test:docker:backup": "vitest run tests/backup.integration.test.ts",
     "pack:check": "pnpm pack --out \"$PACK_DIR/nocobase-app-host-docker.tgz\" && pnpm exec publint . && pnpm exec attw \"$PACK_DIR/nocobase-app-host-docker.tgz\" --profile esm-only"
   },
   "devDependencies": {
@@ -55,7 +55,8 @@
     "@nocobase/dev-config": "workspace:*",
     "@types/dockerode": "^4.0.1",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "tar": "catalog:",
     "tsx": "catalog:",

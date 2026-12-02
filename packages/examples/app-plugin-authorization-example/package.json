@@ -2,7 +2,17 @@
   "name": "@nocobase/app-plugin-authorization-example",
   "displayName": "Authorization Example App Plugin",
   "description": "Sales permissions example with business resources, role data scopes, default access, sharing and restrictions.",
-  "version": "1.0.0-beta.26",
+  "nocobase": {
+    "title": {
+      "en-US": "Sales permissions example",
+      "zh-CN": "销售权限示例"
+    },
+    "description": {
+      "en-US": "Explore how roles, sharing rules and restrictions control access to sales records.",
+      "zh-CN": "了解角色、共享规则和限制规则如何控制销售记录的访问范围。"
+    }
+  },
+  "version": "1.0.0-beta.30",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -30,8 +40,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "publishConfig": {
     "access": "public",
@@ -59,8 +68,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -115,7 +124,8 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "better-sqlite3": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "react-dom": "catalog:",

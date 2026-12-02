@@ -2,11 +2,22 @@
   "name": "@nocobase/app-plugin-users",
   "displayName": "User Management",
   "description": "Reusable user administration APIs and pages for NocoBase applications.",
-  "version": "2.0.0-beta.20",
+  "version": "2.0.0-beta.25",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
+  },
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Users",
+      "zh-CN": "用户"
+    },
+    "description": {
+      "en-US": "Members, profiles and invitations",
+      "zh-CN": "成员、资料和邀请"
+    }
   },
   "sideEffects": false,
   "exports": {
@@ -48,7 +59,6 @@
     "dist",
     "README.md",
     "MEMBER-ROLES.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -93,8 +103,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -112,32 +122,37 @@
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-plugin-notification": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/audit": "workspace:^",
     "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/service-provider": "workspace:^",
+    "@tanstack/react-table": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
     "lucide-react": "catalog:",
     "react": "^19.0.0",
+    "react-dom": "^19.0.0",
     "react-router": "catalog:"
   },
   "devDependencies": {
+    "@nocobase/app-plugin-notification-providers": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@testing-library/react": "catalog:",
+    "@testing-library/user-event": "catalog:",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "eslint": "catalog:",
+    "@types/react-dom": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
-    "react-dom": "catalog:",
     "shadcn": "catalog:",
     "tailwindcss": "catalog:",
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",
-    "vitest": "catalog:",
-    "@nocobase/app-plugin-notification-providers": "workspace:*"
+    "vitest": "catalog:"
   },
   "peerDependenciesMeta": {
     "@nocobase/app-plugin-notification": {

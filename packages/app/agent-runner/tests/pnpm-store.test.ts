@@ -140,7 +140,7 @@ describe('the shared pnpm store', () => {
         dirs: [],
         cli: 'a',
       }),
-    ).not.toContain('pnpm');
+    ).not.toContain('pnpm install');
   });
 
   it.skipIf(!hasPnpm)(

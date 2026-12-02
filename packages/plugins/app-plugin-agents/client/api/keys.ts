@@ -17,6 +17,8 @@ export const agentsKeys: {
   readonly users: readonly ['agents', 'users'];
   readonly models: readonly ['agents', 'models'];
   readonly services: readonly ['agents', 'services'];
+  readonly modelProviders: readonly ['agents', 'model-providers'];
+  readonly chatRoles: readonly ['agents', 'chat-roles'];
   readonly prices: readonly ['agents', 'prices'];
   readonly providerModels: (
     service: string,
@@ -25,6 +27,10 @@ export const agentsKeys: {
   readonly usage: (
     query: UsageQuery,
   ) => readonly ['agents', 'usage', UsageQuery];
+  readonly usageGroups: (
+    from: string,
+    to: string,
+  ) => readonly ['agents', 'usage', 'groups', string, string];
   readonly modelUsage: (
     from: string,
     to: string,
@@ -86,10 +92,13 @@ export const agentsKeys: {
   users: ['agents', 'users'],
   models: ['agents', 'models'],
   services: ['agents', 'services'],
+  modelProviders: ['agents', 'model-providers'],
+  chatRoles: ['agents', 'chat-roles'],
   prices: ['agents', 'prices'],
   providerModels: (service) => ['agents', 'provider-models', service],
   vocabulary: ['agents', 'vocabulary'],
   usage: (query) => ['agents', 'usage', query],
+  usageGroups: (from, to) => ['agents', 'usage', 'groups', from, to],
   modelUsage: (from, to) => ['agents', 'usage', 'models', from, to],
   runners: ['agents', 'runners'],
   runnerRuns: (runnerId) => ['agents', 'runners', 'runs', runnerId],

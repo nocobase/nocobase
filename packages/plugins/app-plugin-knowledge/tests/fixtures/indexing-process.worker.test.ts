@@ -1,4 +1,3 @@
-// @vitest-environment node
 import path from 'node:path';
 import { databaseManagerToken } from '@nocobase/db';
 import { test, expect, vi } from 'vitest';

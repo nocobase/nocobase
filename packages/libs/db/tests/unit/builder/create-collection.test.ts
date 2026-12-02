@@ -145,7 +145,7 @@ describe('CollectionBuilder createCollection', () => {
       },
     });
     expect(
-      (result.schemaOperations?.[0] as { table: { indexes: unknown[] } }).table
+      (result.schemaOperations![0] as { table: { indexes: unknown[] } }).table
         .indexes,
     ).toHaveLength(1);
   });
@@ -174,7 +174,7 @@ describe('CollectionBuilder createCollection', () => {
     // composite serves a lookup on the relation depends on the column staying leftmost and the collection is free to
     // reorder it. The cost is a redundant index; the alternative is silently losing the index on a foreign key.
     const indexes = (
-      result.schemaOperations?.[0] as {
+      result.schemaOperations![0] as {
         table: { indexes: readonly { columns: string[] }[] };
       }
     ).table.indexes;
