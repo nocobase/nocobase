@@ -1,5 +1,16 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.40
+
+### Patch Changes
+
+- ff60aca: Include the gateway's server header and a redacted response excerpt when a Runner request fails without a standard API error.
+- 754ead8: Compress runner event and completion reports to reduce bandwidth and help large reports pass through request-size limits. Use JSON when the application lacks gzip support or replies with HTTP 415.
+- 45bda42: Give Runner processes distinct titles and guide agents to stop only development servers owned by their task.
+- Updated dependencies [754ead8]
+  - @nocobase/agent-protocol@0.1.0-beta.26
+  - @nocobase/app-cli-client@0.1.0-beta.30
+
 ## 0.1.0-beta.39
 
 ### Patch Changes

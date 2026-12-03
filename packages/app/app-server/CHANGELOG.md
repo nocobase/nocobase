@@ -1,5 +1,26 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.15
+
+### Minor Changes
+
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- dbf19f9: Let a runtime module source keep its generated styles inside the element the host renders it in (`styleScope`): every rule is prefixed with `:where(<scope>)`, so a utility the source merely mentions, such as `hidden` in a comment, no longer hides elements of the application, such as its sidebar.
+- @nocobase/caching@1.0.0-beta.5
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-mssql@0.1.0-beta.8
+  - @nocobase/db-mysql@0.1.0-beta.7
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-postgres@0.1.0-beta.6
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 5.0.0-beta.14
 
 ### Patch Changes

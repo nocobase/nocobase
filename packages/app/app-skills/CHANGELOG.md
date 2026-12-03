@@ -1,5 +1,13 @@
 # @nocobase/app-skills
 
+## 0.1.0-beta.79
+
+### Patch Changes
+
+- 35b5b3d: Keep every page in the application layout, plugin pages and covering child pages included, within a theme-configurable maximum content width (`--app-content-max-width`, 1440px by default) centered beside the sidebar. A signed-in route or system settings page that needs the whole content column, such as a board or a diagram, declares `layout: 'fullWidth'`; a covering child page in a page without the application layout keeps that page's width.
+- 45bda42: Give Runner processes distinct titles and guide agents to stop only development servers owned by their task.
+- e29cabb: Remove Studio-specific project and issue items from the Core UI Library and update the application Skills for the capabilities available in Core.
+
 ## 0.1.0-beta.78
 
 ### Patch Changes
