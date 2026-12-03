@@ -27,6 +27,7 @@ import {
   toolingFiles,
   typescriptFiles,
 } from '../lint/policy.js';
+import policyRules from '../oxlint/policy-rules.js';
 
 const allFiles: string[] = ['**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}'];
 
@@ -61,6 +62,8 @@ const reactHooksPlugin: ESLint.Plugin = {
 const reactRefreshPlugin: ESLint.Plugin = {
   rules: reactRefresh.rules,
 };
+// The Oxlint policy rules use the ESLint rule API.
+const policyPlugin = policyRules as unknown as ESLint.Plugin;
 const vitestRecommended: ConfigWithLanguageOptions =
   vitestPlugin.configs.recommended;
 const vitestEnvironment: ConfigWithLanguageOptions = vitestPlugin.configs.env;
@@ -191,6 +194,7 @@ export const vitest: Linter.Config[] = [
     ...vitestRecommended,
     name: '@nocobase/dev-config/vitest',
     files: testFiles,
+    plugins: { ...vitestRecommended.plugins, nocobase: policyPlugin },
     languageOptions: {
       ...vitestEnvironment.languageOptions,
       ...vitestRecommended.languageOptions,
@@ -212,6 +216,7 @@ export const vitest: Linter.Config[] = [
         'error',
         { additionalTestBlockFunctions },
       ],
+      'nocobase/no-partial-clock-fake': 'error',
     },
   },
 ];

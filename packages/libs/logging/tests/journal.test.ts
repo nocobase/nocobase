@@ -410,9 +410,8 @@ it('reports expired checkpoints and can restart history reading', async () => {
     msg: 'Still retained',
   });
   const first = await readJournal(root, { fromStart: true });
-  const clock = vi
-    .spyOn(Date, 'now')
-    .mockReturnValue(Date.now() + 6 * 60 * 1000);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 6 * 60 * 1000);
   try {
     const reset = await readJournal(root, {
       cursor: first.cursor,
@@ -421,7 +420,7 @@ it('reports expired checkpoints and can restart history reading', async () => {
     expect(reset.reset).toBe(true);
     expect(reset.entries.map((entry) => entry.msg)).toEqual(['Still retained']);
   } finally {
-    clock.mockRestore();
+    vi.useRealTimers();
   }
 });
 

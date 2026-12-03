@@ -74,7 +74,8 @@ const createTestOverrides = (nodeTests: string[]): OxlintOverride[] => [
     files: testFiles,
     excludeFiles: nodeTests,
     env: { vitest: true },
-    rules: vitestRules,
+    jsPlugins: [policyPlugin],
+    rules: { ...vitestRules, 'nocobase/no-partial-clock-fake': 'error' },
   },
 ];
 

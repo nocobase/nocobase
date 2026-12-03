@@ -97,7 +97,10 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     fireEvent.input(editor);
   };
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     user = userEvent.setup();
     window.localStorage.clear();
@@ -195,7 +198,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('does not reload composer metadata on repeated focus or unchanged account responses', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
     // HTTP responses produce new arrays and objects even when data is unchanged.
     const accounts = await mail.listAccounts();
     const providers = await mail.listProviders();
@@ -221,7 +225,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
       fireEvent.focus(window);
     });
     expect(mail.listAccounts).toHaveBeenCalledTimes(initialLoads);
-    now.mockReturnValue(30_000);
+    vi.setSystemTime(30_000);
     await act(async () => {
       fireEvent.focus(window);
     });
@@ -2096,7 +2100,8 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
   });
 
   it('clears previously loaded mail when the last account is suspended while away', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(0);
     const active = (await mail.listAccounts())[0];
     mail.listMessages.mockResolvedValue({
       items: [
@@ -2109,7 +2114,7 @@ describe('[UI][SRV] mail workspace, composer, drafts, and management', () => {
     await renderPage(<MailWorkspacePage accountsHref='/mail/accounts' />);
     expect(await screen.findByText('Previously visible mail')).toBeVisible();
     mail.listAccounts.mockResolvedValue([{ ...active, status: 'suspended' }]);
-    now.mockReturnValue(30_000);
+    vi.setSystemTime(30_000);
     // Trigger the browser focus lifecycle event directly; it has no user-facing control.
     fireEvent.focus(window);
     await screen.findByText('Connect your first mailbox');

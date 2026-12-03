@@ -6,15 +6,18 @@ import {
   observeImapCommands,
 } from '../../../../server/adapters/imap-smtp/command-metrics.js';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('IMAP protocol command metrics', () => {
   it('counts command categories, failures and controlled durations without retaining arguments', async () => {
-    let now = 1000;
-    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(1000);
     const client = {
       exec: vi.fn(async (command: string) => {
-        now += 25;
+        vi.setSystemTime(Date.now() + 25);
         if (command === 'UID SEARCH') throw new Error('Search failed');
         return { next() {} };
       }),
