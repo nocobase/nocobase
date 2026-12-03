@@ -233,6 +233,8 @@ export interface Agents {
   readonly chatAgents: ChatAgentRegistry;
   /** The model services and agents the configuration defines, and what is wrong in it. */
   readonly definitions: AgentDefinitions;
+  /** Writes the configuration's Coding Agents to their table (`AgentService.syncConfigured`): at boot. */
+  applyConfiguration(): Promise<void>;
   /**
    * Per agent, whether it could start work now (an online runner with its tool and model, installed and signed in,
    * among the runners it may use and whose owner's policy lets it), and how many of its runs have not finished.
@@ -462,6 +464,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     ids,
     clock,
     people,
+    createFromReports: !definitions.agentsConfigured,
     owned: {
       withdrawQueued: async (unit, agentId, byUserId) => {
         await runs.withdrawQueued(
@@ -761,6 +764,12 @@ export function createAgents(deps: AgentsDeps): Agents {
     agents,
     chatAgents,
     definitions,
+    applyConfiguration: () =>
+      agents.syncConfigured(
+        definitions.agents.flatMap((agent) =>
+          agent.kind === 'coding' ? [agent] : [],
+        ),
+      ),
     availability,
     roster: async (conn, userId) =>
       availableAgents(conn, await agents.listActive(conn), {

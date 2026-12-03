@@ -13,6 +13,7 @@
  * Disabling an agent withdraws its queued runs and announces `agent.removed`, so the application lets go of the work
  * it gave the agent.
  */
+import type { ConfiguredCodingAgent } from './definitions.js';
 import { createHash } from 'node:crypto';
 
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -257,6 +258,11 @@ export interface AgentService {
   ): Promise<void>;
   /** Whether work may be given to the agent: it is enabled, with a tool and model. Anyone may wake such an agent. */
   mayInvoke(agent: Agent, userId: string): boolean;
+  /**
+   * Writes the configuration's Coding Agents (`definedBy: 'config'`): adds the missing, brings the others to what the
+   * configuration says, and disables one it defined before but no longer names. Each change is in the history.
+   */
+  syncConfigured(agents: readonly ConfiguredCodingAgent[]): Promise<void>;
 }
 
 export interface AgentServiceDeps {
@@ -265,6 +271,11 @@ export interface AgentServiceDeps {
   readonly clock: Clock;
   /** Names of the people in the history. */
   readonly people: People;
+  /**
+   * Whether a runtime's report creates the agents of the application's recommended models; false once the
+   * configuration defines agents (`docs/agents-config.md`).
+   */
+  readonly createFromReports?: boolean;
   /** The agent's runs: disabling it withdraws its queued runs. */
   readonly owned?: {
     readonly withdrawQueued: (
@@ -706,6 +717,8 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           // Everything else a runner signs in to only joins the available models list (`AgentService.createFromAvailable`
           // builds its rows); creating one per reported model is how one ACP tool once produced hundreds of pending agents.
           if (!recommended.has(`${combo.tool}\u0000${combo.model}`)) continue;
+          // Agents the configuration defines are the only ones: a report creates none.
+          if (deps.createFromReports === false) continue;
           if (
             await createRunnerAgent(
               unit,
@@ -874,5 +887,123 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
       });
     },
     mayInvoke: (agent) => isWorkable(agent),
+
+    async syncConfigured(defined) {
+      const now = clock.now().toISOString();
+      await tx.run(async (unit) => {
+        const { conn } = unit;
+        const named = new Set(defined.map((agent) => agent.id));
+        for (const agent of defined) {
+          const values = {
+            name: agent.name ?? agentNameOf(agent.tool, agent.model),
+            nameText: agent.nameText ? { ...agent.nameText } : null,
+            description: agent.description,
+            descriptionText: agent.descriptionText
+              ? { ...agent.descriptionText }
+              : null,
+            status: agent.enabled ? 'enabled' : 'disabled',
+            tool: agent.tool,
+            model: agent.model,
+            modelEntries: [
+              {
+                tool: agent.tool,
+                model: agent.model,
+                effort: agent.effort ?? initialEffort(agent.tool),
+              },
+            ],
+            toolPolicy: { permissionMode: agent.permissionMode },
+            chatRoles: agent.chatRoles ? [...agent.chatRoles] : null,
+            definedBy: 'config',
+          };
+          const before = await findAgent(conn, agent.id);
+          if (!before) {
+            const { instructions, actions } = currentDefaults();
+            try {
+              await unit.conn.transaction((inner) =>
+                insertAgent(inner, {
+                  id: agent.id,
+                  ...values,
+                  avatar: null,
+                  type: 'runner',
+                  source: 'runner',
+                  instructions,
+                  runnerIds: [],
+                  actions: [...actions],
+                  access: 'everyone',
+                  ownerUserId: 'system',
+                  maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
+                  maxAttempts: AGENT_ATTEMPTS,
+                  lastReportedAt: null,
+                  createdAt: now,
+                  updatedAt: now,
+                }),
+              );
+            } catch (error) {
+              // Another instance starting at once wrote it.
+              if (await findAgent(conn, agent.id)) continue;
+              throw error;
+            }
+            await recordChange(conn, {
+              id: ids.next(),
+              agentId: agent.id,
+              revision: 1,
+              action: 'created',
+              actorUserId: null,
+              changes: [],
+              createdAt: now,
+            });
+            continue;
+          }
+          await updateAgent(conn, agent.id, {
+            ...values,
+            deletedAt: null,
+            updatedAt: now,
+          });
+          const after = await require(conn, agent.id);
+          const changes = diffAgents(before, after);
+          if (changes.length === 0) {
+            // Nothing the history shows changed (only `definedBy`): keep the revision.
+            continue;
+          }
+          await updateAgent(conn, agent.id, { revision: before.revision + 1 });
+          await recordChange(conn, {
+            id: ids.next(),
+            agentId: agent.id,
+            revision: before.revision + 1,
+            action:
+              before.status !== after.status
+                ? after.status === 'enabled'
+                  ? 'enabled'
+                  : 'disabled'
+                : 'updated',
+            actorUserId: null,
+            changes,
+            createdAt: now,
+          });
+          if (before.status === 'enabled' && after.status !== 'enabled') {
+            await deps.owned?.withdrawQueued(unit, agent.id, null);
+            removed(unit, after, null);
+          }
+          unit.emit({ type: 'agent.changed', agentId: agent.id });
+        }
+        // One the configuration defined before but no longer names: disabled, and no longer the configuration's.
+        for (const record of await agentsRepo(conn).findMany({
+          filter: { definedBy: 'config' },
+        })) {
+          if (named.has(record.id)) continue;
+          await updateAgent(conn, record.id, {
+            status: 'disabled',
+            definedBy: null,
+            revision: Number(record.revision) + 1,
+            updatedAt: now,
+          });
+          if (record.status === 'enabled') {
+            await deps.owned?.withdrawQueued(unit, record.id, null);
+            removed(unit, await require(conn, record.id), null);
+          }
+          unit.emit({ type: 'agent.changed', agentId: record.id });
+        }
+      });
+    },
   };
 }

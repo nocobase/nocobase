@@ -44,6 +44,8 @@ export interface AgentRecord {
   readonly maxAttempts: number;
   readonly toolPolicy: Readonly<Record<string, unknown>> | null;
   readonly chatRoles: unknown;
+  /** `config` when the configuration defines it; null (or absent before the column) when stored before. */
+  readonly definedBy?: string | null;
   readonly lastClaimAt: string | null;
   readonly lastReportedAt: string | null;
   readonly archivedAt: string | null;
@@ -137,9 +139,17 @@ export function runnerModelEntries(
 /** A stored `{ key, ns }` i18n reference, or null. */
 function i18nTextOf(value: unknown): I18nText | null {
   const object = jsonObject(value);
-  return typeof object.key === 'string' && typeof object.ns === 'string'
-    ? { key: object.key, ns: object.ns }
-    : null;
+  if (typeof object.key !== 'string' || typeof object.ns !== 'string')
+    return null;
+  const values = jsonObject(object.values);
+  const texts = Object.fromEntries(
+    Object.entries(values).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+  return Object.keys(texts).length
+    ? { key: object.key, ns: object.ns, values: texts }
+    : { key: object.key, ns: object.ns };
 }
 
 /** The stored roles who may chat, or null for everyone (a missing column reads as everyone too). */
@@ -193,6 +203,9 @@ export function toAgent(record: AgentRecord): Agent {
     toolPolicy,
     chatRoles: chatRolesOf(record.chatRoles),
     lastReportedAt: record.lastReportedAt,
+    ...(source === 'runner'
+      ? { definedBy: record.definedBy === 'config' ? 'config' : 'database' }
+      : {}),
     revision: Number(record.revision),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -278,8 +291,16 @@ export async function insertAgent(
   conn: DatabaseConnection,
   values: Omit<
     AgentRecord,
-    'lastClaimAt' | 'archivedAt' | 'deletedAt' | 'revision' | 'chatRoles'
-  >,
+    | 'lastClaimAt'
+    | 'archivedAt'
+    | 'deletedAt'
+    | 'revision'
+    | 'chatRoles'
+    | 'definedBy'
+  > & {
+    readonly chatRoles?: readonly string[] | null;
+    readonly definedBy?: string | null;
+  },
 ): Promise<void> {
   await agentsRepo(conn).createOne({
     values: {

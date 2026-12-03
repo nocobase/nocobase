@@ -390,6 +390,7 @@ export async function createHarness(
     onError: () => undefined,
   });
 
+  if (options.config) await services.applyConfiguration();
   const runners = services;
   const finished: Run[] = [];
   const harness = {

@@ -326,8 +326,11 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     // Command hosts also start Providers, but do not replace the serving process. Detected by
     // `consoleLogStream`, which `app-cli` sets to `stderr` for a command and leaves unset for
     // `start`/`dev`; a host that changes this logging configuration would need another signal.
-    if (this.app.consoleLogStream !== 'stderr')
+    if (this.app.consoleLogStream !== 'stderr') {
       await services.onlineAgent.recoverAtStartup();
+      // The configuration's Coding Agents get their rows; commands leave them to the serving process.
+      await services.applyConfiguration();
+    }
     this.announce(services);
     // The run token, runner key and registration token as security schemes of the API document.
     if (container.has(apiDocsToken))
