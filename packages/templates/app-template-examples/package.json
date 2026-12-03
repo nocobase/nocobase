@@ -216,6 +216,7 @@
     "@nocobase/app-plugin-scheduler": "workspace:*",
     "@nocobase/app-plugin-service-provider-example": "workspace:*",
     "@nocobase/app-plugin-skills-example": "workspace:*",
+    "@nocobase/app-plugin-table-views": "workspace:*",
     "@nocobase/app-plugin-users": "workspace:*",
     "@nocobase/app-server": "workspace:*",
     "@nocobase/audit": "workspace:*",

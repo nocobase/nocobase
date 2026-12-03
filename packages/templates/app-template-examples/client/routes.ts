@@ -54,7 +54,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: { resource: { type: 'page', id: 'procurement' }, action: 'access' },
     navigation: { title: 'procurement.title', icon: ShoppingCart },
-    componentLoader: () => import('./pages/procurement/index.js'),
+    componentLoader: () => import('./pages/procurement/list.js'),
     children: [
       {
         name: 'procurement-new',

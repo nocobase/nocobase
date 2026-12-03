@@ -9,7 +9,7 @@
     "node": ">=24.0.0"
   },
   "nocobase": {
-    "pluginPolicy": "do-not-preinstall",
+    "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Table settings",
       "zh-CN": "表格设置"

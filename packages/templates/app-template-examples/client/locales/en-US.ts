@@ -9,6 +9,11 @@ import systemEnUS from './system/en-US.js';
 
 const enUS = {
   procurement,
+  procurementTable: {
+    status: 'Status',
+    created: 'Created',
+    fileName: 'procurement-requests.csv',
+  },
   onboarding,
   customerContacts,
   skillProjects: skillProjectsenUS,
