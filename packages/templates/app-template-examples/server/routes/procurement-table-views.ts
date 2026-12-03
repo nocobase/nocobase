@@ -22,6 +22,7 @@ import {
   tableViewsRegistered,
 } from '../../shared/procurement-table.js';
 import { ProcurementService } from '../providers/procurement.js';
+import { loadTableViews } from '../providers/table-views-loader.js';
 
 /**
  * The procurement list as the table with table settings reads it: the same rows, scope and capability checks as
@@ -34,11 +35,8 @@ export const procurementTableViewsRoutes = defineApiRoutes(
     if (!tableViewsRegistered(app) || !app.container.has(databaseManagerToken))
       return root;
     // Loaded on the first request, which only a registered application receives.
-    let loaded: Promise<
-      typeof import('@nocobase/app-plugin-table-views/server')
-    > | null = null;
-    const viewQuery = () =>
-      (loaded ??= import('@nocobase/app-plugin-table-views/server'));
+    let loaded: ReturnType<typeof loadTableViews> | null = null;
+    const viewQuery = () => (loaded ??= loadTableViews());
     const service = new ProcurementService(
       app.container.resolve(databaseManagerToken).connection(),
       app.container.resolve(lifecycleExampleServiceToken).runtime,

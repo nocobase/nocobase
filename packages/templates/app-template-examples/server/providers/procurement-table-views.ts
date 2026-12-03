@@ -6,6 +6,7 @@ import {
   procurementTableSource,
   tableViewsRegistered,
 } from '../../shared/procurement-table.js';
+import { loadTableViews } from './table-views-loader.js';
 
 /**
  * Table settings for the procurement list, once the application registers `@nocobase/app-plugin-table-views` with
@@ -24,7 +25,7 @@ export default class ProcurementTableViewsProvider extends ServiceProvider<Appli
       operationTableViewAccess,
       registerTableViewPermissions,
       tableViewSourcesToken,
-    } = await import('@nocobase/app-plugin-table-views/server');
+    } = await loadTableViews();
     const authz = this.app.container.resolve(authorizationToken);
     // "Use table settings" and "Set everyone's table default" join Roles and permissions under Business.
     registerTableViewPermissions(authz);
