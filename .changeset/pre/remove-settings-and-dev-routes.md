@@ -24,6 +24,7 @@
 '@nocobase/app-plugin-database-explorer': minor
 '@nocobase/app-plugin-file': minor
 '@nocobase/app-plugin-i18n': minor
+'@nocobase/app-plugin-knowledge': minor
 '@nocobase/app-plugin-mail': minor
 '@nocobase/app-plugin-notification-in-app': minor
 '@nocobase/app-plugin-notification': minor

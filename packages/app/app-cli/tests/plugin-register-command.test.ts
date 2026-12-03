@@ -438,13 +438,13 @@ describe('app plugin register command', () => {
       appRoot,
       'node_modules',
       '@nocobase',
-      'app-plugin-verification',
+      'app-plugin-knowledge',
     );
     await mkdir(second, { recursive: true });
     await writeFile(
       path.join(second, 'package.json'),
       JSON.stringify({
-        name: '@nocobase/app-plugin-verification',
+        name: '@nocobase/app-plugin-knowledge',
         version: '1.0.0',
         exports: { './server': './server/index.js' },
       }),
@@ -452,7 +452,7 @@ describe('app plugin register command', () => {
 
     const result = await runCommand(config, 'plugin:register', [
       'audit-log',
-      'verification',
+      'knowledge',
       '--dir',
       appRoot,
       '--no-install',
@@ -471,7 +471,7 @@ describe('app plugin register command', () => {
       ]),
     ).toEqual([
       ['@nocobase/app-plugin-audit-log', 'register'],
-      ['@nocobase/app-plugin-verification', 'register'],
+      ['@nocobase/app-plugin-knowledge', 'register'],
     ]);
     const manifest = JSON.parse(
       await readFile(path.join(appRoot, 'package.json'), 'utf8'),
@@ -479,7 +479,7 @@ describe('app plugin register command', () => {
     expect(Object.keys(manifest.dependencies)).toEqual(
       expect.arrayContaining([
         '@nocobase/app-plugin-audit-log',
-        '@nocobase/app-plugin-verification',
+        '@nocobase/app-plugin-knowledge',
       ]),
     );
     const server = await readFile(
@@ -487,7 +487,7 @@ describe('app plugin register command', () => {
       'utf8',
     );
     expect(server.indexOf('app-plugin-audit-log')).toBeLessThan(
-      server.indexOf('app-plugin-verification'),
+      server.indexOf('app-plugin-knowledge'),
     );
   });
 
@@ -513,7 +513,7 @@ describe('app plugin register command', () => {
       ({ stdout } = await runCommand(config, 'plugin:register', [
         'audit-log',
         'not-installed',
-        'verification',
+        'knowledge',
         '--dir',
         appRoot,
         '--no-install',
@@ -544,7 +544,7 @@ describe('app plugin register command', () => {
     expect(response.error.details).toMatchObject({
       registered: [{ packageName: '@nocobase/app-plugin-audit-log' }],
       failed: '@nocobase/app-plugin-not-installed',
-      skipped: ['@nocobase/app-plugin-verification'],
+      skipped: ['@nocobase/app-plugin-knowledge'],
     });
     expect(
       JSON.parse(await readFile(path.join(appRoot, 'package.json'), 'utf8'))

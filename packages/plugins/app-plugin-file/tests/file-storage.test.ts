@@ -372,8 +372,8 @@ describe('file storage routes', () => {
     });
     manager.registerUsage({
       id: 'knowledge.files',
-      title: { key: 'fileUsage', ns: '@nocobase/app-plugin-agents' },
-      plugin: '@nocobase/app-plugin-agents',
+      title: { key: 'fileUsage', ns: '@nocobase/app-plugin-knowledge' },
+      plugin: '@nocobase/app-plugin-knowledge',
       collection: 'kbFiles',
       disk: { config: 'knowledge.disk' },
       download: 'authenticated',

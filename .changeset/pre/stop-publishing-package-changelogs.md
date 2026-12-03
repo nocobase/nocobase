@@ -14,6 +14,7 @@
 '@nocobase/app-plugin-file': patch
 '@nocobase/app-plugin-file-example': patch
 '@nocobase/app-plugin-foundation': patch
+'@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-lifecycle-example': patch
 '@nocobase/app-plugin-mail': patch
 '@nocobase/app-plugin-mail-example': patch

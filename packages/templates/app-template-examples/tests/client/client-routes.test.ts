@@ -142,6 +142,10 @@ describe('app client routes', () => {
       ['/settings', undefined],
     ]);
     expect(settings[0].route.navigation?.title).toBe('settings.title');
+    // Reading the knowledge base is everyday work, so it stays in the business navigation.
+    expect(navigation.some(({ route }) => route.name === 'knowledge')).toBe(
+      true,
+    );
     const catalog = buildSettingsCatalog(routes, new Set());
     expect(
       catalog.map((category) => [
@@ -162,6 +166,10 @@ describe('app client routes', () => {
         [['notificationSettings', '/settings/notifications']],
       ],
       [
+        'systemSettings.ai',
+        [['knowledgeIndexing', '/settings/knowledge/indexing']],
+      ],
+      [
         'systemSettings.system',
         [
           ['exampleSettings', '/settings/routes-example'],
@@ -169,12 +177,24 @@ describe('app client routes', () => {
         ],
       ],
     ]);
+    expect(catalog[3].modules[0].route).toMatchObject({
+      path: '/settings/knowledge/indexing',
+      navigation: {
+        title: 'knowledge.indexing',
+        description: 'knowledge.indexingDescription',
+      },
+      authz: {
+        resource: { type: 'settings', id: 'kb.indexing' },
+        action: 'read',
+      },
+    });
     for (const path of [
       '/settings',
       '/settings/users',
       '/settings/roles',
       '/settings/default-access',
       '/settings/workflows/definitions',
+      '/settings/knowledge/indexing',
     ])
       expect(selectedNavigationId(routes, path)).toBe(
         routeKey(settings[0].route),
@@ -215,6 +235,7 @@ describe('app client routes', () => {
       '/settings/users/7/edit',
     );
     expect(settingsRedirectTarget('/usersettings')).toBeUndefined();
+    expect(settingsRedirectTarget('/knowledge')).toBeUndefined();
   });
 
   it('pins the page authorization of every signed-in page', () => {
@@ -245,6 +266,7 @@ describe('app client routes', () => {
       { name: 'skill-projects-detail', authorizedAs: 'skill-projects' },
       { name: 'skill-projects-detail-edit', authorizedAs: 'skill-projects' },
       { name: 'skill-projects-edit', authorizedAs: 'skill-projects' },
+      { name: 'knowledge', authorizedAs: 'knowledge' },
       // The landing page opted out of page authorization, so it is reachable by every signed-in user.
       { name: 'home', authorizedAs: null },
       { name: 'routeOverlays', authorizedAs: 'routeOverlays' },
@@ -324,6 +346,7 @@ describe('app client routes', () => {
         authorizedAs: 'settings:workflow-management',
       },
       { name: 'notificationSettings', authorizedAs: 'settings:notification' },
+      { name: 'knowledgeIndexing', authorizedAs: 'settings:kb.indexing' },
       // A plugin's settings page without its own `authz` admits unrestricted administrators only.
       { name: 'exampleSettings', authorizedAs: 'unrestricted' },
       { name: 'databaseExplorer', authorizedAs: 'database-explorer' },

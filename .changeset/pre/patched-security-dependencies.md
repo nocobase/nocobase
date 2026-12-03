@@ -16,6 +16,7 @@
 "@nocobase/app-plugin-foundation": patch
 "@nocobase/app-plugin-i18n": patch
 "@nocobase/app-plugin-jobs-example": patch
+"@nocobase/app-plugin-knowledge": patch
 "@nocobase/app-plugin-lifecycle-example": patch
 "@nocobase/app-plugin-mail": patch
 "@nocobase/app-plugin-notification": patch

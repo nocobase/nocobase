@@ -35,6 +35,7 @@ import fileExample from '@nocobase/app-plugin-file-example/client';
 import apiKeys from '@nocobase/app-plugin-api-keys/client';
 import agents from '@nocobase/app-plugin-agents/client';
 import foundation from '@nocobase/app-plugin-foundation/client';
+import knowledge from '@nocobase/app-plugin-knowledge/client';
 import { FormProposalRenderer } from '#components/online-agent/form-proposal-card';
 import { EXAMPLES_FORM_TOOL } from '../shared/ai-form-fill.js';
 
@@ -87,6 +88,7 @@ const clientPlugins: AppClientPlugins = defineClientPlugins([
   // The Agent panel and ✦ in the header, the conversation page, System settings › AI and Personal settings › Agent.
   agents(),
   foundation(),
+  knowledge({ routes: false }),
 ]);
 
 export default clientPlugins;

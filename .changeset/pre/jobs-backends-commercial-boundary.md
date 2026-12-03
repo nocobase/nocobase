@@ -4,6 +4,7 @@
 '@nocobase/app-skills': patch
 '@nocobase/lifecycle': patch
 '@nocobase/app-plugin-scheduler': patch
+'@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-mail': patch
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-demo-mode': patch

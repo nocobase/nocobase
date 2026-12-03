@@ -72,4 +72,39 @@ describe('config.example.yml', () => {
       await rm(directory, { recursive: true, force: true });
     }
   });
+  it('keeps Knowledge opt-in and ships a parseable SQLite and PostgreSQL instance example', async () => {
+    const active = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await active.loadAll();
+    expect(active.get('knowledge')).toBeUndefined();
+    const example = (await read()).match(
+      /^# knowledge:\n(?:#(?: {2,}.*)?\n)*/m,
+    )?.[0];
+    expect(example).toBeDefined();
+    const directory = await mkdtemp(
+      path.join(os.tmpdir(), 'knowledge-config-example-'),
+    );
+    try {
+      const file = path.join(directory, 'config.yml');
+      await writeFile(file, example!.replace(/^# ?/gm, ''));
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      expect(config.get('knowledge.indexing.local')).toEqual({
+        name: 'Local semantic index',
+        type: 'sqlite-vec',
+        file: 'knowledge/vectors.sqlite',
+      });
+      expect(config.get('knowledge.indexing.shared')).toEqual({
+        name: 'Shared PostgreSQL index',
+        type: 'pgvector',
+        url: 'postgresql://kb_user:replace-with-the-password@127.0.0.1:5432/knowledge',
+        schema: 'knowledge_index',
+        table: 'knowledge',
+      });
+      expect(config.get('knowledge.jobs')).toBeUndefined();
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
 });

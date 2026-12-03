@@ -24,6 +24,7 @@ pnpm --filter @nocobase/app-server test
 pnpm --filter @nocobase/app-client test
 pnpm --filter @nocobase/app-plugin-realtime-example check
 pnpm --filter @nocobase/app-plugin-mail test
+pnpm --filter @nocobase/app-plugin-knowledge test
 pnpm --filter @nocobase/app-plugin-office-flows-example test
 ```
 

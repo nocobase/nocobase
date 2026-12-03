@@ -9,7 +9,7 @@ afterEach(async () => {
 });
 
 const AGENTS = '@nocobase/app-plugin-agents';
-const DEMO = '@nocobase/app-plugin-demo-mode';
+const KNOWLEDGE = '@nocobase/app-plugin-knowledge';
 const MAIL = '@nocobase/app-plugin-mail';
 const PUSH = '@nocobase/app-plugin-notification-web-push';
 const PRINT = '@nocobase/app-plugin-template-print';
@@ -32,7 +32,7 @@ describe('FoundationPluginCatalog', () => {
   it('classifies each plugin as plugin inspect does', async () => {
     const plugins = await catalog(
       {
-        dependencies: [MAIL, AGENTS, DEMO, PRINT],
+        dependencies: [MAIL, AGENTS, KNOWLEDGE, PRINT],
         devDependencies: [PUSH],
         installed: [
           {
@@ -44,7 +44,7 @@ describe('FoundationPluginCatalog', () => {
             },
           },
           { name: AGENTS },
-          { name: DEMO, peers: [AGENTS, '@nocobase/app-server'] },
+          { name: KNOWLEDGE, peers: [AGENTS, '@nocobase/app-server'] },
           { name: PUSH },
           { name: PRINT, entries: [] },
         ],
@@ -69,7 +69,7 @@ describe('FoundationPluginCatalog', () => {
       state: 'unregistered',
       enabled: false,
     });
-    expect(byName['demo-mode']).toMatchObject({
+    expect(byName.knowledge).toMatchObject({
       state: 'unregistered',
       requires: [AGENTS],
       missingRequires: [AGENTS],
@@ -90,19 +90,19 @@ describe('FoundationPluginCatalog', () => {
   it('reports the three situations that need attention', async () => {
     const plugins = await catalog(
       {
-        dependencies: [EXPLORER, DEMO, AGENTS],
+        dependencies: [EXPLORER, KNOWLEDGE, AGENTS],
         devDependencies: [PUSH],
         installed: [
           { name: EXPLORER },
           { name: PUSH },
-          { name: DEMO, peers: [AGENTS] },
+          { name: KNOWLEDGE, peers: [AGENTS] },
           { name: AGENTS },
         ],
       },
-      [EXPLORER, PUSH, DEMO],
+      [EXPLORER, PUSH, KNOWLEDGE],
     );
 
-    const { data } = await plugins.list([PUSH, DEMO]);
+    const { data } = await plugins.list([PUSH, KNOWLEDGE]);
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
 
     // Registered on the server only.
@@ -115,7 +115,7 @@ describe('FoundationPluginCatalog', () => {
       state: 'inconsistent',
       issues: ['REGISTERED_DEV_DEPENDENCY'],
     });
-    expect(byName['demo-mode']).toMatchObject({
+    expect(byName.knowledge).toMatchObject({
       state: 'registered',
       enabled: true,
       missingRequires: [AGENTS],
@@ -127,9 +127,9 @@ describe('FoundationPluginCatalog', () => {
     const NOTIFICATION = '@nocobase/app-plugin-notification';
     const plugins = await catalog(
       {
-        dependencies: [DEMO, AGENTS, USERS, NOTIFICATION],
+        dependencies: [KNOWLEDGE, AGENTS, USERS, NOTIFICATION],
         installed: [
-          { name: DEMO, optionalPeers: [AGENTS] },
+          { name: KNOWLEDGE, optionalPeers: [AGENTS] },
           { name: AGENTS },
           { name: USERS, optionalPeers: [NOTIFICATION] },
           { name: NOTIFICATION },
@@ -141,7 +141,7 @@ describe('FoundationPluginCatalog', () => {
     const { data } = await plugins.list([USERS]);
     const byName = Object.fromEntries(data.map((item) => [item.name, item]));
 
-    expect(byName['demo-mode']).toMatchObject({
+    expect(byName.knowledge).toMatchObject({
       enabled: false,
       requires: [AGENTS],
       missingRequires: [AGENTS],

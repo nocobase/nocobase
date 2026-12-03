@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { policyErrors } from '../../scripts/check-plugin-policies.mjs';
 
-const name = '@nocobase/app-plugin-verification';
+const name = '@nocobase/app-plugin-knowledge';
 function check(policy, sections, registered = []) {
   const template = Object.fromEntries(
     sections.map((key) => [key, { [name]: 'workspace:*' }]),
@@ -19,8 +19,8 @@ function check(policy, sections, registered = []) {
       exports: { './server': {}, './client': {} },
       nocobase: {
         pluginPolicy: policy,
-        title: { 'en-US': 'Verification', 'zh-CN': '身份验证' },
-        description: { 'en-US': 'Verify identities', 'zh-CN': '核验身份' },
+        title: { 'en-US': 'Knowledge', 'zh-CN': '知识库' },
+        description: { 'en-US': 'Search documents', 'zh-CN': '搜索文档' },
       },
     },
     template,
@@ -75,7 +75,7 @@ test('requires nonblank English and Chinese titles and descriptions', () => {
       nocobase: {
         pluginPolicy: 'do-not-preinstall',
         title: { 'en-US': '   ', 'zh-CN': 42 },
-        description: 'Verify identities',
+        description: 'Search documents',
       },
     },
     {},

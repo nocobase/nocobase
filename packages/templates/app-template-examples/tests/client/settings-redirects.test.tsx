@@ -21,6 +21,7 @@ it.each([
     '/workflows/definitions/lifecycle.expenses#node',
     '/settings/workflows/definitions/lifecycle.expenses#node',
   ],
+  ['/knowledge/indexing', '/settings/knowledge/indexing'],
 ])('redirects the former settings URL %s to %s', async (from, to) => {
   const { pathname, search, hash } = new URL(from, 'https://example.test');
   render(

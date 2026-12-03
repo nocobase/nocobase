@@ -7,11 +7,13 @@ import { externalCrmRoutes } from '../../server/routes/external-crm.ts';
 import { numericExamplesRoutes } from '../../server/routes/numeric-examples.ts';
 import { structuredExtractionRoutes } from '../../server/routes/structured-extraction.ts';
 import { aiTranslationRoutes } from '../../server/routes/ai-translation.ts';
+import { knowledgeDirectoryRoutes } from '../../server/routes/knowledge-directory.js';
 import { skillProjectsRoutes } from '../../server/routes/skill-projects.js';
 import { customerContactsRoutes } from '../../server/routes/customer-contacts.js';
 import { procurementRoutes } from '../../server/routes/procurement.js';
 import { onboardingRoutes } from '../../server/routes/onboarding.js';
 import AIFormFillProvider from '../../server/providers/ai-form-fill.js';
+import KnowledgeChatProvider from '../../server/providers/knowledge-chat.js';
 import CustomerContactsAuthorizationProvider from '../../server/providers/customer-contacts-authorization.js';
 import ProcurementRegistration from '../../server/providers/procurement-registration.js';
 import OnboardingRegistration from '../../server/providers/onboarding-registration.js';
@@ -353,6 +355,7 @@ describe('app server', () => {
             route !== externalCrmRoutes &&
             route !== numericExamplesRoutes &&
             route !== structuredExtractionRoutes &&
+            route !== knowledgeDirectoryRoutes &&
             route !== skillProjectsRoutes &&
             route !== customerContactsRoutes &&
             route !== procurementRoutes &&
@@ -365,7 +368,8 @@ describe('app server', () => {
               provider !== AIFormFillProvider &&
               provider !== CustomerContactsAuthorizationProvider &&
               provider !== ProcurementRegistration &&
-              provider !== OnboardingRegistration,
+              provider !== OnboardingRegistration &&
+              provider !== KnowledgeChatProvider,
           ),
           TestRuntimeApplicationProvider,
         ],

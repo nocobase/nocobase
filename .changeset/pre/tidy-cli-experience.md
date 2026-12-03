@@ -3,6 +3,7 @@
 '@nocobase/app-server': patch
 '@nocobase/app-plugin-agents': patch
 '@nocobase/app-plugin-api-keys': patch
+'@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-users': patch
 ---

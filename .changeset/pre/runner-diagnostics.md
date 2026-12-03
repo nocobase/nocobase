@@ -5,6 +5,7 @@
 '@nocobase/app-cli-client': minor
 '@nocobase/app-client': patch
 '@nocobase/app-plugin-agents': minor
+'@nocobase/app-plugin-knowledge': patch
 ---
 
 Collect bounded, sanitized runner diagnostics through heartbeat requests, retain UTC-dated runner journals with configurable cleanup, merge downloaded archives into local timelines, and propagate request IDs to application error toasts.

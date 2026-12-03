@@ -9,6 +9,7 @@ export const SETTINGS_REDIRECTS: readonly (readonly [string, string])[] = [
   ['/roles', '/settings/roles'],
   ['/default-access', '/settings/default-access'],
   ['/workflows', '/settings/workflows'],
+  ['/knowledge/indexing', '/settings/knowledge/indexing'],
 ];
 
 /** Where a former settings URL lives now, or `undefined` when it is not one. */

@@ -257,7 +257,10 @@ test('global paths run everything', () => {
     '.github/actions/verify-create-app/action.yml',
     'dev/db/tests/examples/command.test.ts',
   ]) {
-    const result = plan('packages/plugins/app-plugin-agents/README.md', file);
+    const result = plan(
+      'packages/plugins/app-plugin-knowledge/README.md',
+      file,
+    );
     assert.equal(result.full, true, file);
     assert.equal(result.buildFull, true, file);
     assert.equal(result.runDbChecks, true, file);
@@ -437,7 +440,9 @@ test('the workspace is read without installing dependencies', () => {
   assert.ok(directories.includes('packages/libs/i18n'));
   assert.ok(directories.includes('ui-library'));
   assert.ok(directories.includes('docs'));
-  assert.ok(workspace.get('@nocobase/app-plugin-agents').dependencies.size > 0);
+  assert.ok(
+    workspace.get('@nocobase/app-plugin-knowledge').dependencies.size > 0,
+  );
 });
 
 test('every path dependency names a path and consumers that still exist', () => {

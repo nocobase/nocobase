@@ -33,6 +33,7 @@
 '@nocobase/app-plugin-file': patch
 '@nocobase/app-plugin-foundation': patch
 '@nocobase/app-plugin-i18n': patch
+'@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-mail': patch
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-notification-in-app': patch

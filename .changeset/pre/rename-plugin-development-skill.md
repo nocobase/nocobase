@@ -8,6 +8,7 @@
 "@nocobase/app-plugin-cli-example": patch
 "@nocobase/app-plugin-database-explorer": patch
 "@nocobase/app-plugin-i18n": patch
+"@nocobase/app-plugin-knowledge": patch
 "@nocobase/app-plugin-lifecycle-example": patch
 "@nocobase/app-plugin-mail-example": patch
 "@nocobase/app-plugin-office-flows-example": patch
