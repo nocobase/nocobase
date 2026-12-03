@@ -1,5 +1,17 @@
 # @nocobase/app-host
 
+## 0.1.0-beta.30
+
+### Minor Changes
+
+- eb58138: Let control planes opt in to App Host restores that report rejected deployments individually and continue restoring valid deployments.
+
+### Patch Changes
+
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/app-server@5.0.0-beta.15
+
 ## 0.1.0-beta.29
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @nocobase/agent-protocol
 
+## 0.1.0-beta.26
+
+### Patch Changes
+
+- 754ead8: Compress runner event and completion reports to reduce bandwidth and help large reports pass through request-size limits. Use JSON when the application lacks gzip support or replies with HTTP 415.
+
 ## 0.1.0-beta.25
 
 ### Patch Changes

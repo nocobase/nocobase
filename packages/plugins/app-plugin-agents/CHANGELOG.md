@@ -1,5 +1,33 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.25
+
+### Patch Changes
+
+- 047b455: Agents get business actions without application wiring. A plugin marks an action that every agent may take for a person who holds it with `agentDefault: true`, next to `humanOnly` for one no agent takes. Without a catalog or a gate of the application's own, the agents plugin offers the actions of the businesses placed under Business, gives every agent the `agentDefault` ones, and lets a run hold those the person who woke it holds. The role editor lists the businesses plugins place under Business without the application selecting them, and marks human-only actions. The Agent page's Business actions tab lists the actions only a person takes, links to Roles & permissions, and previews what a chosen person could do through the agent (`GET /api/agents/{agentId}/reach`).
+- 754ead8: Compress runner event and completion reports to reduce bandwidth and help large reports pass through request-size limits. Use JSON when the application lacks gzip support or replies with HTTP 415.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [12a2031]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [754ead8]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [e29cabb]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/agent-protocol@0.1.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-cli-client@0.1.0-beta.30
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 2.0.0-beta.24
 
 ### Patch Changes

@@ -1,5 +1,63 @@
 # @nocobase/app-template-default
 
+## 2.0.0-beta.10
+
+### Minor Changes
+
+- 35b5b3d: Keep every page in the application layout, plugin pages and covering child pages included, within a theme-configurable maximum content width (`--app-content-max-width`, 1440px by default) centered beside the sidebar. A signed-in route or system settings page that needs the whole content column, such as a board or a diagram, declares `layout: 'fullWidth'`; a covering child page in a page without the application layout keeps that page's width.
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- bd2e80a: Offer command-line commands that name the `user/read` business action, such as the Users plugin's `user scope` commands, to people who may view users: the application now tells the agents plugin which business actions a signed-in caller or API key holds, from their own permissions.
+- Updated dependencies [047b455]
+- Updated dependencies [12a2031]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [bba3c5b]
+- Updated dependencies [446e66c]
+- Updated dependencies [754ead8]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [e29cabb]
+- Updated dependencies [bd93080]
+- Updated dependencies [bd2e80a]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-plugin-agents@2.0.0-beta.25
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.32
+  - @nocobase/app-plugin-users@2.0.0-beta.26
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
 ## 2.0.0-beta.9
 
 ### Patch Changes

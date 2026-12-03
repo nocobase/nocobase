@@ -1,7 +1,7 @@
 {
   "name": "@nocobase/app-template-examples",
   "displayName": "NocoBase Examples",
-  "version": "2.0.0-beta.9",
+  "version": "2.0.0-beta.10",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -10,7 +10,7 @@
   "packageManager": "pnpm@11.28.5",
   "nocobase": {
     "templateKind": "app",
-    "defaultTemplateVersion": "2.0.0-beta.9",
+    "defaultTemplateVersion": "2.0.0-beta.10",
     "cli": {
       "bin": "nocobase-examples",
       "displayName": "NocoBase Examples",

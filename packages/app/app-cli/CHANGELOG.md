@@ -1,5 +1,18 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.45
+
+### Patch Changes
+
+- dbf19f9: Keep esbuild's statically linked `@esbuild/linux-x64` when building for `linux-x64-musl` instead of dropping it, and pick the target's member of a scoped platform set by the `os`, `cpu` and `libc` it declares, as an install on the target would. Other plain `linux-<arch>` packages are still treated as glibc builds.
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [65e2003]
+  - @nocobase/dev-config@0.1.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/db@1.0.0-beta.32
+
 ## 1.0.0-beta.44
 
 ### Patch Changes

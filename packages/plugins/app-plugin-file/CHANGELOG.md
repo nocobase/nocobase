@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-file
 
+## 1.0.0-beta.37
+
+### Patch Changes
+
+- 12a2031: Speed up cluster readiness checks by discovering file Collections from migration metadata across database drivers.
+- e29cabb: Remove Studio-specific project and issue items from the Core UI Library and update the application Skills for the capabilities available in Core.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 1.0.0-beta.36
 
 ### Patch Changes
