@@ -124,12 +124,14 @@ describe('Chat Agents', () => {
       ['PATCH', `/agents/${chatAgentId('acme', 'fast')}`],
       ['POST', '/agents/runnerAgents'],
       ['PATCH', '/agents/services/acme'],
+      ['PATCH', '/agents/chatSettings'],
     ] as const) {
       const refused = await h.request(method, path, {
         user: 'admin',
         can: [...MANAGE, 'agents.services/manage'],
-        body:
-          method === 'PATCH' && path.includes('services')
+        body: path.endsWith('chatSettings')
+          ? { defaultAgentId: chatAgentId('acme', 'fast') }
+          : method === 'PATCH' && path.includes('services')
             ? { title: 'X' }
             : path.includes('runnerAgents')
               ? { tool: 'codex', model: 'x', description: 'x' }

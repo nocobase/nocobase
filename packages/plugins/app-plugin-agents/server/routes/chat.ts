@@ -1740,7 +1740,7 @@ export function createChatRoutes(
         },
       }),
       description:
-        "Sets the team's default chat agent, an enabled agent everyone may chat with (400 `AGENT_CHAT_LIMITED` for one limited to roles). Needs `agents.agents` manage.",
+        "Sets the team's default chat agent, an enabled agent everyone may chat with (400 `AGENT_CHAT_LIMITED` for one limited to roles); 400 `READ_ONLY` while the configuration names it (`agents.defaultAgent`). Needs `agents.agents` manage.",
       responses: {
         200: dataResponse(ChatSettingsSchema),
         ...apiErrorResponses,

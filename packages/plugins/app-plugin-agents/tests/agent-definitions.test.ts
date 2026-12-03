@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   resolveAgentDefinitions,
+  unregisteredProviders,
   type DefinitionsInput,
 } from '../server/core/agents/definitions.js';
 import { chatAgentId, runnerAgentId } from '../server/core/agents/index.js';
@@ -136,7 +137,7 @@ describe('agent definitions from configuration', () => {
       modelServices: {
         services: {
           deepseek: { provider: 'deepseek', apiKeyEnv: 'MISSING_KEY' },
-          nowhere: { provider: 'unknown-provider' },
+          nowhere: { baseUrl: 'http://nowhere.invalid' },
         },
       },
       agents: {
@@ -187,5 +188,34 @@ describe('agent definitions from configuration', () => {
     expect(resolve({ modelServices: true }).servicesEnabled).toBe(true);
     expect(resolve({}).agentsConfigured).toBe(false);
     expect(resolve({ legacyDatabase: false }).legacyDatabase).toBe(false);
+  });
+
+  it('takes a provider registered later as written, and says while it stays unregistered', () => {
+    const result = resolve({
+      modelServices: {
+        services: {
+          later: {
+            provider: 'later-provider',
+            models: [{ value: 'vec', kind: 'embedding', dimensions: 8 }],
+          },
+        },
+      },
+      agents: { daily: { chat: { service: 'later', model: 'chat-1' } } },
+    });
+    expect(result.problems).toEqual([]);
+    expect(result.agents.map((agent) => agent.key)).toEqual(['daily']);
+    expect(unregisteredProviders(result, () => null)).toEqual([
+      {
+        path: 'agents.modelServices.services.later.provider',
+        message: 'No model provider "later-provider" is registered.',
+        level: 'error',
+      },
+    ]);
+    expect(
+      unregisteredProviders(result, () => ({
+        keyRequired: false,
+        kinds: ['chat'],
+      })),
+    ).toEqual([]);
   });
 });

@@ -141,9 +141,7 @@ export interface AgentDefinitions {
 
 export interface DefinitionsEnvironment {
   /** Whether a provider type is registered, and whether it needs a key. */
-  readonly provider: (
-    type: string,
-  ) => {
+  readonly provider: (type: string) => {
     readonly keyRequired: boolean;
     readonly kinds: readonly ModelKind[];
   } | null;
@@ -193,6 +191,32 @@ function translationKey(value: unknown): I18nText | null {
 }
 
 /** Reads `agents.modelServices` and `agents.agents`; see the file's comment. */
+/** What is assumed of a provider not registered yet: any kind, and no key required. */
+const ANY_PROVIDER: {
+  readonly keyRequired: boolean;
+  readonly kinds: readonly ModelKind[];
+} = {
+  keyRequired: false,
+  kinds: MODEL_KINDS,
+};
+
+/**
+ * The configured services whose provider is still not registered, as problems: read when asked, after every plugin
+ * had the chance to register its provider. Such a service fails when called.
+ */
+export function unregisteredProviders(
+  definitions: Pick<AgentDefinitions, 'services'>,
+  provider: DefinitionsEnvironment['provider'],
+): DefinitionProblem[] {
+  return definitions.services
+    .filter((service) => !provider(service.provider))
+    .map((service) => ({
+      path: `agents.modelServices.services.${service.name}.provider`,
+      message: `No model provider "${service.provider}" is registered.`,
+      level: 'error' as const,
+    }));
+}
+
 export function resolveAgentDefinitions(
   input: DefinitionsInput | undefined,
   environment: DefinitionsEnvironment,
@@ -230,16 +254,16 @@ export function resolveAgentDefinitions(
       continue;
     }
     const provider = text(raw.provider);
-    const providerInfo = provider ? environment.provider(provider) : null;
-    if (!provider || !providerInfo) {
+    if (!provider) {
       error(
         `${path}.provider`,
-        provider
-          ? `No model provider "${provider}" is registered.`
-          : 'Name the provider type, such as deepseek or openai.',
+        'Name the provider type, such as deepseek or openai.',
       );
       continue;
     }
+    // Another plugin may register its provider after this is read: one not registered yet is taken as it is written,
+    // and `unregisteredProviders` says so while it stays unregistered.
+    const providerInfo = environment.provider(provider) ?? ANY_PROVIDER;
     const envName = text(raw.apiKeyEnv);
     const apiKey = envName ? text(environment.env(envName)) : text(raw.apiKey);
     if (envName && !apiKey)

@@ -16,7 +16,7 @@ import {
   toRunnerPreference,
 } from '../../../shared/conversations.js';
 import type { Clock } from '../../kernel/clock.js';
-import { forbidden, invalid } from '../../kernel/errors.js';
+import { forbidden, invalid, readOnly } from '../../kernel/errors.js';
 import type { TxRunner } from '../../kernel/tx.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { AgentService } from '../agents/index.js';
@@ -126,6 +126,9 @@ export function createChatSettingsService(deps: {
         : readSettings(conn ?? tx.read()),
 
     updateSettings: async (byUserId, patch) => {
+      // The configuration names the team default (`agents.defaultAgent`): it is changed there.
+      if (deps.configuredDefault && patch.defaultAgentId !== undefined)
+        throw readOnly('Team defaults');
       // Nothing to change: answer without writing. Writing the whole row back would restore a default another manager
       // replaced meanwhile, possibly one since limited to roles, because this path takes no agent lock.
       if (patch.defaultAgentId === undefined) return readSettings(tx.read());

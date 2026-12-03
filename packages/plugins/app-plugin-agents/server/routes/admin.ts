@@ -33,6 +33,8 @@ import {
  *   Other reports are the application's: it reads them from `agents.reporting`.
  */
 import { configExport } from '../core/agents/config-export.js';
+import { unregisteredProviders } from '../core/agents/definitions.js';
+import { modelProviderOf } from '../online/provider-registry.js';
 import {
   apiErrorResponse,
   apiErrorResponses,
@@ -618,7 +620,10 @@ export function createAdminRoutes(
     (context) =>
       context.json({
         data: {
-          problems: [...services.definitions.problems],
+          problems: [
+            ...services.definitions.problems,
+            ...unregisteredProviders(services.definitions, modelProviderOf),
+          ],
           agentsConfigured: services.definitions.agentsConfigured,
           servicesConfigured: services.definitions.servicesConfigured,
           legacyDatabase: services.definitions.legacyDatabase,
