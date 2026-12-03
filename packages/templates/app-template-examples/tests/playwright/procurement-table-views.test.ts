@@ -232,6 +232,20 @@ test('people arrange, filter and export the procurement list as their table sett
     ).toHaveCount(0);
     await expect(header(customizer, 'Total (USD)')).toHaveCount(0);
     await snapshot(customizer, 'table-settings-list-desktop.png');
+    // What the server stored is the last change, as one record.
+    const stored = await (
+      await people.customizer!.context.request.get(
+        app + '/api/tableViewSettings?table=procurement.requests',
+      )
+    ).json();
+    expect(stored.data.personal.config).toMatchObject({
+      filters: [{ field: 'title', op: 'contains', value: 'Alpha' }],
+    });
+    expect(
+      stored.data.personal.config.columns.find(
+        (column: { id: string }) => column.id === 'totalMinor',
+      ),
+    ).toMatchObject({ visible: false });
 
     // Export downloads the rows the table shows, with its visible columns.
     const [download] = await Promise.all([
