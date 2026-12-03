@@ -55,6 +55,10 @@ import {
 } from './jobs/index.js';
 import { systemClock, type Clock } from './kernel/clock.js';
 import {
+  resolveAgentDefinitions,
+  type AgentDefinitions,
+} from './core/agents/definitions.js';
+import {
   createSealer,
   MODEL_SERVICE_KEY_SECRET_PURPOSE,
   VARIABLES_SECRET_PURPOSE,
@@ -168,6 +172,11 @@ import { createSandboxProvider } from './online/sandbox/provider.js';
 import type { OnlineAgentSandboxOptions } from './online/sandbox/types.js';
 export interface AgentsDeps {
   readonly modelServices?: boolean;
+  /**
+   * The model services and agents the configuration defines (`resolveAgentDefinitions`); none when absent, and the
+   * services and agents stored before are read.
+   */
+  readonly definitions?: AgentDefinitions;
   readonly uiRecovery?: OnlineAgentRecoveryConfig;
   readonly fileInputs?: FileInputsConfig;
   readonly measureOnlineAgent?: (phase: string, durationMs: number) => void;
@@ -387,7 +396,14 @@ export function createAgents(deps: AgentsDeps): Agents {
     slotsUsed: (conn, runnerId) => slots.used(conn, runnerId),
     onError,
   });
-  const modelServicesEnabled = deps.modelServices !== false;
+  const definitions =
+    deps.definitions ??
+    resolveAgentDefinitions(undefined, {
+      provider: () => null,
+      env: () => undefined,
+    });
+  const modelServicesEnabled =
+    deps.modelServices !== false && definitions.servicesEnabled;
   const modelServices = createModelServices({
     enabled: modelServicesEnabled,
     tx,
@@ -716,26 +732,25 @@ export function createAgents(deps: AgentsDeps): Agents {
         userId,
         now: clock.now(),
       }),
-    views: async (conn, userId, options) =>
-      {
-        const shown = (await listAgents(conn)).filter(
-          (agent) =>
-            agent.source === 'runner' ||
-            (modelServicesEnabled && agent.source === 'service'),
-        );
-        return agentViews(conn, shown, {
-          availability,
-          userId,
-          canEdit: options.canEdit,
-          now: clock.now(),
-          suggestion: agents.suggestion,
-          actionsOf: agentActions,
-          // Only Chat Agents need the services, which cost a read.
-          modelServices: shown.some((agent) => agent.source === 'service')
-            ? await modelServices.list()
-            : [],
-        });
-      },
+    views: async (conn, userId, options) => {
+      const shown = (await listAgents(conn)).filter(
+        (agent) =>
+          agent.source === 'runner' ||
+          (modelServicesEnabled && agent.source === 'service'),
+      );
+      return agentViews(conn, shown, {
+        availability,
+        userId,
+        canEdit: options.canEdit,
+        now: clock.now(),
+        suggestion: agents.suggestion,
+        actionsOf: agentActions,
+        // Only Chat Agents need the services, which cost a read.
+        modelServices: shown.some((agent) => agent.source === 'service')
+          ? await modelServices.list()
+          : [],
+      });
+    },
     eligibility,
     app,
     cli,

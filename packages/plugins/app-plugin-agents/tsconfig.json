@@ -9,6 +9,7 @@
   "files": ["package.json"],
   "include": [
     "package.ts",
+    "config.ts",
     "shared/**/*.ts",
     "database/**/*.ts",
     "server/**/*.ts",
