@@ -68,10 +68,9 @@ export class PluginActionImportServer extends Plugin {
         ctx.body = {
           errors: [
             {
-              message: ctx.i18n.t(err.message, {
-                ...err.params,
-                ns: 'action-import',
-              }),
+              message: [err, ...err.details]
+                .map(({ message, params }) => ctx.i18n.t(message, { ...params, ns: 'action-import' }))
+                .join('\n'),
             },
           ],
         };
