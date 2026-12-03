@@ -30,9 +30,9 @@ describe('Excel import header diagnostics', () => {
     await app.destroy();
   });
 
-  function upload(rows: string[][], locale = 'en-US', importColumns = columns) {
+  function upload(rows: string[][], locale = 'en-US', importColumns = columns, origin = 'C3') {
     const sheet = XLSX.utils.aoa_to_sheet([]);
-    XLSX.utils.sheet_add_aoa(sheet, rows, { origin: 'C3' });
+    XLSX.utils.sheet_add_aoa(sheet, rows, { origin });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Addresses');
     return app
@@ -47,7 +47,19 @@ describe('Excel import header diagnostics', () => {
     const res = await upload([['Instructions'], [], ['Email', 'Name ', '  City\u00a0', 'Unknown']]);
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      'Unmatched column names: Name, City, Postcode. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
+      'Unmatched column names: Name (D5), City (E5), Postcode. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
+    );
+  });
+
+  it.each([
+    { headers: ['城市', '邮箱 ', '姓名'], missing: '邮箱 (B1)' },
+    { headers: ['城市', '姓名'], missing: '邮箱' },
+  ])('identifies the missing title in a reordered Chinese template: $headers', async ({ headers, missing }) => {
+    const importColumns = ['姓名', '邮箱', '城市'].map((defaultTitle, i) => ({ ...columns[i], defaultTitle }));
+    const res = await upload([headers], 'zh-CN', importColumns, 'A1');
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].message).toBe(
+      `未匹配的模板列名：${missing}。请重新下载 Excel 模板文件。\n预期列名：姓名, 邮箱, 城市`,
     );
   });
 
@@ -55,14 +67,14 @@ describe('Excel import header diagnostics', () => {
     const res = await upload([['Email', ' Name', 'Name ', 'City', 'Zip']], 'zh-CN');
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      '列名与模板不匹配：Name, Postcode。请重新下载 Excel 模板文件。\n预期列名：Name, Email, City, Postcode',
+      '未匹配的模板列名：Name, Postcode。请重新下载 Excel 模板文件。\n预期列名：Name, Email, City, Postcode',
     );
   });
 
   it('recommends downloading a new template for a single unmatched column in Chinese', async () => {
     const res = await upload([['Name ']], 'zh-CN', columns.slice(0, 1));
     expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe('列名与模板不匹配：Name。请重新下载 Excel 模板文件。\n预期列名：Name');
+    expect(res.body.errors[0].message).toBe('未匹配的模板列名：Name (C3)。请重新下载 Excel 模板文件。\n预期列名：Name');
   });
 
   it.each([
@@ -71,14 +83,15 @@ describe('Excel import header diagnostics', () => {
         ['Email', 'City'],
         ['Name', 'Postcode'],
       ],
+      expected: 'The column headers do not match the template',
     },
-    { rows: [['Email'], ['Unrelated text']] },
-    { rows: [] },
-  ])('keeps the expected list when the header row is ambiguous or unrecognizable: $rows', async ({ rows }) => {
+    { rows: [['Email'], ['Unrelated text']], expected: 'Unmatched column names: Name, City, Postcode' },
+    { rows: [], expected: 'Unmatched column names: Name, Email, City, Postcode' },
+  ])('only identifies provably absent titles when the header row is uncertain: $rows', async ({ rows, expected }) => {
     const res = await upload(rows);
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      'The column headers do not match the template. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
+      expected + '. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
     );
   });
 

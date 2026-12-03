@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import * as XLSX from 'xlsx';
 import { ImportValidationError } from '../errors';
 
 export function headerMismatchError(expectedHeaders: string[], missing: string[] = []) {
@@ -23,40 +24,74 @@ export function headerMismatchError(expectedHeaders: string[], missing: string[]
   );
 }
 
+type HeaderRow = Record<string, unknown> & { __rowNum__: number };
+type HeaderCells = HeaderRow | readonly unknown[];
+
 export class HeaderMismatchDiagnostics {
   private readonly expected: Set<string>;
+  private readonly exactMatches = new Set<string>();
   private bestScore = 0;
-  private candidate?: readonly unknown[];
+  private candidate?: { cells: HeaderCells; row: number };
 
   constructor(private readonly expectedHeaders: string[]) {
     this.expected = new Set(expectedHeaders);
   }
 
-  inspectRow(values: readonly unknown[]) {
+  inspectRow(cells: HeaderCells, row: number) {
     const matches = new Set<string>();
-    for (const value of values) {
+    for (const value of Array.isArray(cells) ? cells : Object.values(cells)) {
       if (typeof value !== 'string') continue;
-      const title = this.expected.has(value) ? value : value.trim();
-      if (this.expected.has(title)) matches.add(title);
+      if (this.expected.has(value)) {
+        this.exactMatches.add(value);
+        matches.add(value);
+      } else if (this.expected.has(value.trim())) {
+        matches.add(value.trim());
+      }
     }
     if (matches.size > this.bestScore) {
       this.bestScore = matches.size;
-      this.candidate = values;
+      this.candidate = { cells, row };
     } else if (matches.size === this.bestScore) {
       this.candidate = undefined;
     }
   }
 
-  toError(rows: readonly (readonly unknown[])[] = []) {
-    for (const row of rows) this.inspectRow(row);
-    // Report individual titles only for a unique row matching at least half the expected headers.
-    if (!this.candidate || this.bestScore < this.expected.size / 2) {
-      return headerMismatchError(this.expectedHeaders);
+  worksheetError(sheet: XLSX.WorkSheet) {
+    for (const row of XLSX.utils.sheet_to_json<HeaderRow>(sheet, { header: 'A' })) {
+      this.inspectRow(row, row.__rowNum__ + 1);
     }
-    const actual = new Set(this.candidate);
+    return this.toError();
+  }
+
+  toError() {
+    if (!this.candidate || this.bestScore < this.expected.size / 2) {
+      // Without a reliable header row, only name titles absent from every inspected row.
+      return headerMismatchError(
+        this.expectedHeaders,
+        [...this.expected].filter((title) => !this.exactMatches.has(title)),
+      );
+    }
+    const { cells, row } = this.candidate;
+    const exact = new Set(Object.values(cells));
+    const missing = [...this.expected].filter((title) => !exact.has(title));
+    const addresses = new Map<string, string | null>();
+    for (const [column, value] of Object.entries(cells)) {
+      if (typeof value !== 'string' || this.expected.has(value)) continue;
+      const title = value.trim();
+      if (!this.expected.has(title)) continue;
+      const address = (Array.isArray(cells) ? XLSX.utils.encode_col(Number(column)) : column) + row;
+      addresses.set(title, addresses.has(title) ? null : address);
+    }
+    // An address is only meaningful if both the template title and the uploaded cell are unambiguous.
+    for (const title of this.expected) {
+      if (typeof title === 'string' && title !== title.trim()) addresses.delete(title.trim());
+    }
     return headerMismatchError(
       this.expectedHeaders,
-      [...this.expected].filter((title) => !actual.has(title)),
+      missing.map((title) => {
+        const address = addresses.get(title);
+        return address ? `${title} (${address})` : title;
+      }),
     );
   }
 }

@@ -650,7 +650,7 @@ export class XlsxImporter extends EventEmitter {
     const expectedHeaders = this.getExpectedHeaders(ctx);
     const { headerRowIndex, headers } = this.findAndValidateHeaders({ data, expectedHeaders });
     if (headerRowIndex === -1) {
-      throw this.createHeaderDiagnostics(expectedHeaders).toError(data);
+      throw this.createHeaderDiagnostics(expectedHeaders).worksheetError(worksheet);
     }
     data = this.alignWithHeaders({ data, expectedHeaders, headerRowIndex });
     // Extract data rows
