@@ -10,7 +10,6 @@ describe('@nocobase/app-plugin-table-views', () => {
       routes: expect.any(Array),
       database: {
         migrations: './database/migrations',
-        seeds: './database/seeds',
       },
     });
   });

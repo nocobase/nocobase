@@ -11,11 +11,11 @@
   "nocobase": {
     "title": {
       "en-US": "Table settings",
-      "zh-CN": "\u8868\u683c\u8bbe\u7f6e"
+      "zh-CN": "表格设置"
     },
     "description": {
       "en-US": "Personal columns, sort, default conditions and export for list tables",
-      "zh-CN": "\u5217\u8868\u7684\u4e2a\u4eba\u5217\u3001\u6392\u5e8f\u3001\u9ed8\u8ba4\u6761\u4ef6\u4e0e\u5bfc\u51fa"
+      "zh-CN": "列表的个人列、排序、默认条件与导出"
     }
   },
   "sideEffects": false,
