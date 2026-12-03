@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-plugin-projects": patch
 "@nocobase/agent-runner": patch
 ---
 

@@ -28,8 +28,6 @@
 '@nocobase/app-plugin-mail': minor
 '@nocobase/app-plugin-notification-in-app': minor
 '@nocobase/app-plugin-notification': minor
-'@nocobase/app-plugin-projects': minor
-'@nocobase/app-plugin-releases': minor
 '@nocobase/app-plugin-scheduler': minor
 '@nocobase/app-plugin-users': minor
 '@nocobase/app-testing': patch

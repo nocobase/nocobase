@@ -3,7 +3,6 @@
 '@nocobase/i18n': major
 '@nocobase/app-plugin-repository-example': major
 '@nocobase/app-cli': patch
-'@nocobase/app-plugin-agent-sessions': patch
 '@nocobase/app-plugin-agents': patch
 '@nocobase/app-plugin-api-keys': patch
 '@nocobase/app-plugin-authentication': patch
@@ -26,8 +25,6 @@
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-notification-providers': patch
 '@nocobase/app-plugin-office-flows-example': patch
-'@nocobase/app-plugin-projects': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-routes-example': patch
 '@nocobase/app-plugin-scheduler': patch
 '@nocobase/app-plugin-template-print-example': patch

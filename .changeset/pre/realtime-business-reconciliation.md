@@ -2,9 +2,7 @@
 "@nocobase/app-client": minor
 "@nocobase/app-plugin-mail": patch
 "@nocobase/app-plugin-knowledge": minor
-"@nocobase/app-plugin-projects": patch
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-plugin-agent-sessions": patch
 "@nocobase/app-plugin-office-flows-example": minor
 "@nocobase/app-testing": patch
 ---

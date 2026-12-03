@@ -32,10 +32,8 @@
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-notification-providers': patch
 '@nocobase/app-plugin-office-flows-example': patch
-'@nocobase/app-plugin-projects': patch
 '@nocobase/app-plugin-queue-example': patch
 '@nocobase/app-plugin-realtime-example': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-repository-example': patch
 '@nocobase/app-plugin-routes-example': patch
 '@nocobase/app-plugin-scheduler': patch

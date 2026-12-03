@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-users': patch
-'@nocobase/app-plugin-projects': patch
 '@nocobase/app-cli-client': patch
 '@nocobase/app-plugin-notification': patch
 '@nocobase/app-plugin-authentication': patch

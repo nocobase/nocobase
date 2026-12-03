@@ -320,7 +320,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         expiresAt: '2020-01-01T00:00:00.000Z',
         roleScopes: {},
         data: {
-          '@nocobase/app-plugin-projects': { projectIds: ['private-project'] },
+          '@nocobase/app-plugin-authorization': { scopeIds: ['private-scope'] },
         },
       });
       vi.mocked(service.resendInvitation).mockResolvedValue({

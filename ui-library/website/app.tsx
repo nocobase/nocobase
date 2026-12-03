@@ -34,7 +34,6 @@ import {
   SlidersHorizontal,
   Smartphone,
   Sun,
-  SquareCheck,
   Table2,
   Tablet,
   ToggleRight,
@@ -43,12 +42,10 @@ import {
   BellDot,
   PenLine,
   FileText,
-  FolderKanban,
   MessageSquareText,
   UserRoundSearch,
   MessagesSquare,
   Paperclip,
-  PanelsTopLeft,
   type LucideIcon,
 } from 'lucide-react';
 import {
@@ -89,8 +86,6 @@ import { AgentChatDemo } from './demo/agents/agent-chat';
 import { AgentComposerDemo } from './demo/agents/agent-composer';
 import { AgentPickerDemo } from './demo/agents/agent-picker';
 import { AgentQueueDemo } from './demo/agents/agent-queue';
-import { IssueCardDemo } from './demo/projects/issue-card';
-import { IssueTableDemo } from './demo/projects/issue-table';
 import { DataTableDemo } from './demo/components/data-table';
 import { FlowDiagramDemo } from './demo/components/flow-diagram';
 import { WorkflowManagementDemo } from './demo/lifecycle/workflow-management';
@@ -109,7 +104,6 @@ import { DefaultAccessEditorDemo } from './demo/authorization/default-access-edi
 import { RoleListDemo } from './demo/authorization/role-list.js';
 import { PermissionEditorDemo } from './demo/authorization/permission-editor';
 import { RouteOverlaysDemo } from './demo/components/route-overlays';
-import { IssueDetailDemo } from './demo/projects/issue-detail';
 import { AttachmentListDemo } from './demo/components/attachment-list';
 import { CommentThreadDemo } from './demo/components/comment-thread';
 import { MarkdownViewDemo } from './demo/components/markdown-view';
@@ -118,7 +112,6 @@ import { RichTextEditorDemo } from './demo/components/rich-text-editor';
 import { AgentRunHistoryDemo } from './demo/agents/agent-run-history';
 import { PropertyFieldsDemo } from './demo/components/property-fields';
 import { SettingsDialogDemo } from './demo/components/settings-dialog';
-import { ProjectDetailDemo } from './demo/projects/project-detail';
 import { InboxButtonPreview, InboxDemo } from './demo/inbox';
 
 interface RegistryItem {
@@ -225,8 +218,6 @@ const itemPreviews: Record<string, ItemPreview> = {
     icon: Layers,
   },
   kanban: { path: '/demo/components/kanban', icon: Columns3 },
-  'issue-table': { path: '/demo/projects/issue-table', icon: Table2 },
-  'issue-card': { path: '/demo/projects/issue-card', icon: SquareCheck },
   'agent-run-history': {
     path: '/demo/agents/agent-run-history',
     icon: History,
@@ -252,11 +243,6 @@ const itemPreviews: Record<string, ItemPreview> = {
   'settings-dialog': {
     path: '/demo/components/settings-dialog',
     icon: Settings,
-  },
-  'issue-detail': { path: '/demo/projects/issue-detail', icon: PanelsTopLeft },
-  'project-detail': {
-    path: '/demo/projects/project-detail',
-    icon: FolderKanban,
   },
   'agent-queue': { path: '/demo/agents/agent-queue', icon: Bot },
   'agent-composer': {
@@ -373,12 +359,6 @@ function AppContent(): ReactElement {
   if (pathname.startsWith('/demo/components/kanban')) {
     return <KanbanDemo />;
   }
-  if (pathname.startsWith('/demo/projects/issue-card')) {
-    return <IssueCardDemo />;
-  }
-  if (pathname.startsWith('/demo/projects/issue-table')) {
-    return <IssueTableDemo />;
-  }
   if (pathname.startsWith('/demo/agents/agent-run-history')) {
     return <AgentRunHistoryDemo />;
   }
@@ -402,12 +382,6 @@ function AppContent(): ReactElement {
   }
   if (pathname.startsWith('/demo/components/settings-dialog')) {
     return <SettingsDialogDemo />;
-  }
-  if (pathname.startsWith('/demo/projects/issue-detail')) {
-    return <IssueDetailDemo />;
-  }
-  if (pathname.startsWith('/demo/projects/project-detail')) {
-    return <ProjectDetailDemo />;
   }
   if (pathname.startsWith('/demo/agents/agent-queue')) {
     return <AgentQueueDemo />;
