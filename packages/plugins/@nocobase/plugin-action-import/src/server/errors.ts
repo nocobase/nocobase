@@ -25,6 +25,10 @@ export class ImportValidationError extends Error {
     this.params = params;
     this.name = 'ImportValidationError';
   }
+
+  formatMessage(translate: (message: string, params?: ImportMessage['params']) => string) {
+    return [this, ...this.details].map(({ message, params }) => translate(message, params)).join('\n');
+  }
 }
 
 export interface ImportErrorOptions {
