@@ -1,6 +1,3 @@
-// @vitest-environment node
-import { fileURLToPath } from 'node:url';
-
 import {
   authenticationToken,
   type Auth,
@@ -11,7 +8,11 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator, type DatabaseManager } from '@nocobase/db';
+import {
+  authenticationMigrations,
+  usersMigrations,
+} from './fixtures/migrations.js';
+import type { DatabaseManager } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { Knex } from 'knex';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -90,21 +91,11 @@ describe('user preferences', () => {
   let service: UserPreferencesService;
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
+    testDatabase = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, usersMigrations],
+    });
     database = testDatabase.database;
-    // The invitations migration relates to authentication's `user`.
-    for (const [packageName, directory] of [
-      [
-        '@nocobase/app-plugin-authentication',
-        '../../app-plugin-authentication/database/migrations',
-      ],
-      ['@nocobase/app-plugin-users', '../database/migrations'],
-    ] as const)
-      await createMigrator({
-        database,
-        packageName,
-        directory: fileURLToPath(new URL(directory, import.meta.url)),
-      }).latest();
     service = createUserPreferencesService({ database });
   });
 
@@ -130,6 +121,35 @@ describe('user preferences', () => {
         'zh-CN',
       );
     });
+  });
+
+  it('reads one key for many people at once, leaving out who has none', async () => {
+    await service.set('ann', 'i18n.locale', 'en-US');
+    await service.set('bob', 'i18n.locale', 'zh-CN');
+    await service.set('bob', 'theme', 'dark');
+    const found = await service.getForUsers(
+      ['ann', 'bob', 'cid', 'ann'],
+      'i18n.locale',
+    );
+    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US', bob: 'zh-CN' });
+  });
+
+  it('tells notify() the language each person chose', async () => {
+    const { ServiceContainer } = await import('@nocobase/service-provider');
+    const { notificationUserLocalesToken } =
+      await import('@nocobase/app-plugin-notification/server');
+    const { registerNotificationUserLocales } =
+      await import('../server/preferences/notification-locales.js');
+    await service.set('ann', 'i18n.locale', 'en-US');
+    await service.set('bob', 'i18n.locale', 42);
+    const container = new ServiceContainer();
+    await expect(
+      registerNotificationUserLocales({ container } as never, () => service),
+    ).resolves.toBe(true);
+    const found = await container
+      .resolve(notificationUserLocalesToken)
+      .resolve(['ann', 'bob', 'cid']);
+    expect(Object.fromEntries(found)).toEqual({ ann: 'en-US' });
   });
 
   it('resolves durable recipient languages through a fresh service, validating types and supported tags', async () => {

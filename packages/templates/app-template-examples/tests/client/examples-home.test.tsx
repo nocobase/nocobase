@@ -72,6 +72,7 @@ it.each(['en-US', 'zh-CN'])(
       '/demo/numeric-examples',
       '/demo/i18n-examples',
       '/demo/external-crm',
+      '/demo/user-scopes',
       '/demo/repository-example/find-many',
       '/demo/repository-example/crm',
       '/demo/repository-example/orders',

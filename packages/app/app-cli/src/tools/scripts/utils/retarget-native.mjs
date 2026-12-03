@@ -168,21 +168,50 @@ function retargetFetched(native) {
   return false;
 }
 
+/** Platform package sets whose plain `linux-<arch>` member is statically linked and runs on musl as well. */
+const STATIC_LINUX_SETS = new Set(['@esbuild/']);
+
 /**
  * The names the target's member of a platform set may be published under, most likely first. Most sets follow the
  * napi-rs suffixes (`linux-x64-gnu`, `win32-x64-msvc`); some name only the platform and architecture, as sqlite-vec
  * does (`sqlite-vec-linux-x64`, `sqlite-vec-windows-x64`), which then means glibc on Linux.
  */
 function platformPackageCandidates(base, target) {
-  const names = [`${base}-${target.napiSuffix}`];
-  if (target.platform === 'linux' && target.libc !== 'musl')
-    names.push(`${base}-linux-${target.arch}`);
+  // A set named by scope, such as `@esbuild/linux-x64`, has no separator after its base.
+  const named = (suffix) =>
+    base.endsWith('/') ? `${base}${suffix}` : `${base}-${suffix}`;
+  const names = [named(target.napiSuffix)];
+  // The plain Linux name is a glibc build, except in a set known to link statically, such as esbuild's: a
+  // manifest without `libc` does not say which, so `sqlite-vec-linux-x64` must not reach a musl target.
+  if (
+    target.platform === 'linux' &&
+    (target.libc !== 'musl' || STATIC_LINUX_SETS.has(base))
+  )
+    names.push(named(`linux-${target.arch}`));
   if (target.platform === 'win32')
-    names.push(
-      `${base}-win32-${target.arch}`,
-      `${base}-windows-${target.arch}`,
-    );
+    names.push(named(`win32-${target.arch}`), named(`windows-${target.arch}`));
   return [...new Set(names)];
+}
+
+/** Whether a `os`/`cpu`/`libc` manifest field admits a value, with npm's semantics: absent admits all, `!x` excludes. */
+function admits(field, value) {
+  if (field === undefined) return true;
+  const values = Array.isArray(field) ? field : [field];
+  if (values.includes(`!${value}`)) return false;
+  const allowed = values.filter((entry) => !entry.startsWith('!'));
+  return allowed.length === 0 || allowed.includes(value);
+}
+
+/**
+ * Whether npm would install a platform package on the target. A Linux package that declares no `libc`, such as
+ * esbuild's statically linked `@esbuild/linux-x64`, is what an install on Alpine chooses too.
+ */
+function installsOn(manifest, target) {
+  return (
+    admits(manifest.os, target.platform) &&
+    admits(manifest.cpu, target.arch) &&
+    (target.platform !== 'linux' || admits(manifest.libc, target.libc))
+  );
 }
 
 /**
@@ -190,22 +219,22 @@ function platformPackageCandidates(base, target) {
  *
  * These packages are the binary: `@napi-rs/canvas-darwin-arm64` and `@napi-rs/canvas-linux-x64-gnu` are separate
  * npm packages, and the parent picks one through `optionalDependencies`. Fetching the right one is an ordinary
- * download, so `npm pack` is enough and no build step is involved.
+ * download. Keep the installed version so the binding matches its JavaScript loader.
  *
  * When the set publishes no member for the target at all (npm answers 404 for every name), the stale package is
  * removed and the build goes on, as an install on that platform would leave the optional dependency out: the parent
  * then runs without it, which is its own decision to report. Any other failure to fetch still fails the build.
  */
 function retargetPlatformPackage(native) {
-  const currentName = native.manifest.name;
+  const { name: currentName, version } = native.manifest;
   // The set shares a prefix; the trailing platform segment is what differs.
   const base = currentName.replace(
-    /-(darwin|linux|win32|windows|android)(-[a-z0-9]+)*(-(gnu|musl|msvc|gnueabihf))?$/u,
+    /(?:-|(?<=\/))(darwin|linux|win32|windows|android)(-[a-z0-9]+)*(-(gnu|musl|msvc|gnueabihf))?$/u,
     '',
   );
   const candidates = platformPackageCandidates(base, target);
 
-  if (candidates.includes(currentName)) {
+  if (candidates.includes(currentName) && installsOn(native.manifest, target)) {
     console.log(`  ${currentName}: already the ${target.label} build`);
     return true;
   }
@@ -221,10 +250,28 @@ function retargetPlatformPackage(native) {
   for (const name of candidates) {
     fs.rmSync(staging, { recursive: true, force: true });
     fs.mkdirSync(staging, { recursive: true });
-    const packed = run('npm', ['pack', name, '--loglevel', 'error'], {
-      cwd: staging,
-    });
+    const packed = run(
+      'npm',
+      ['pack', `${name}@${version}`, '--loglevel', 'error'],
+      {
+        cwd: staging,
+      },
+    );
     if (packed.status === 0) {
+      const tgz = fs
+        .readdirSync(staging)
+        .find((entry) => entry.endsWith('.tgz'));
+      const manifest = tgz
+        ? run('tar', ['-xzOf', tgz, 'package/package.json'], { cwd: staging })
+        : undefined;
+      if (
+        manifest?.status === 0 &&
+        !installsOn(JSON.parse(manifest.stdout), target)
+      ) {
+        // Published, but for another C library: the glibc member of a set that also publishes `-musl`.
+        unpublished += 1;
+        continue;
+      }
       wanted = name;
       break;
     }
@@ -242,7 +289,7 @@ function retargetPlatformPackage(native) {
       return true;
     }
     console.error(
-      `  ${currentName}: could not fetch ${candidates.join(' or ')} for ${target.label}.`,
+      `  ${currentName}: could not fetch version ${version} of ${candidates.join(' or ')} for ${target.label}.`,
     );
     return false;
   }

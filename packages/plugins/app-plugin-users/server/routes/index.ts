@@ -1,6 +1,9 @@
+import { auditOperationName } from '../audit-operation-name.js';
+import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
   UserAdministrationError,
+  userAdministrationServiceToken,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication';
 import {
@@ -38,8 +41,10 @@ import { UserPreferenceError } from '../preferences/service.js';
 import {
   UserManagementError,
   UserRoleScopeError,
+  UserScopeError,
   userManagementServiceToken,
   userPreferencesServiceToken,
+  userScopeServiceToken,
 } from '../tokens.js';
 import {
   CreateUserInput,
@@ -68,6 +73,13 @@ import {
   UserInvitationSchema,
   UserPreferenceSchema,
   UserPreferencesSchema,
+  ListUserScopeCandidatesQuery,
+  ResolveUserScopeInput,
+  ResolvedUserScopeSchema,
+  UserScopeTypeSchema,
+  UserScopeTypesMeta,
+  UserScopeUserSchema,
+  type UserScopeUserView,
 } from './schemas.js';
 
 const tags = ['Users'];
@@ -85,6 +97,38 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     const authentication = container.resolve(authenticationToken);
     const authorization = container.resolve(authorizationToken);
     const users = container.resolve(userManagementServiceToken);
+    const userAudit = (operation: Parameters<typeof auditOperationName>[0]) =>
+      describeAudit({
+        operationName: auditOperationName(operation),
+        resource: 'user',
+        target: (context) => ({
+          collection: 'user',
+          key: context.req.param('userId'),
+        }),
+        resolveTargets: ({ response }, context) => ({
+          collection: 'user',
+          key:
+            context.req.param('userId') ??
+            auditRecordKey(response, 'data', 'id'),
+        }),
+      });
+    const invitationAudit = (
+      operation: Parameters<typeof auditOperationName>[0],
+    ) =>
+      describeAudit({
+        operationName: auditOperationName(operation),
+        redact: { fields: ['inviteUrl'] },
+        target: (context) => ({
+          collection: 'userInvitations',
+          key: context.req.param('invitationId'),
+        }),
+        resolveTargets: ({ response }, context) => ({
+          collection: 'userInvitations',
+          key:
+            context.req.param('invitationId') ??
+            auditRecordKey(response, 'data', 'id'),
+        }),
+      });
     const submit = async <T>(
       context: import('hono').Context<AuthorizationEnv>,
       input: unknown,
@@ -220,6 +264,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/invitations',
+      invitationAudit('inviteUsers'),
       allowed('invite', '*'),
       describeRoute({
         tags,
@@ -273,6 +318,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/invitations/:invitationId/resend',
+      invitationAudit('resendInvitation'),
       allowed('invite', '*'),
       describeRoute({
         tags,
@@ -399,6 +445,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/',
+      userAudit('createUser'),
       allowed('create', '*'),
       allowed('assign-role', '*'),
       describeRoute({
@@ -476,6 +523,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.patch(
       '/:userId',
+      userAudit('updateUser'),
       createMiddleware<AuthorizationEnv>(async (context, next) => {
         try {
           await requireUserAction(
@@ -561,6 +609,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.delete(
       '/:userId',
+      userAudit('deleteUser'),
       allowed('delete'),
       describeRoute({
         tags,
@@ -604,6 +653,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/:userId/disable',
+      userAudit('disableUser'),
       allowed('disable'),
       describeRoute({
         tags,
@@ -642,6 +692,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/:userId/enable',
+      userAudit('enableUser'),
       allowed('enable'),
       describeRoute({
         tags,
@@ -681,6 +732,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     // API rules keep PUT for; there are no fields to merge, so PATCH would mean the same thing less precisely.
     routes.put(
       '/:userId/roleScopes/:scope',
+      userAudit('replaceUserRoles'),
       allowed('assign-role'),
       describeRoute({
         tags,
@@ -727,6 +779,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/:userId/resetPassword',
+      userAudit('resetUserPassword'),
       allowed('reset-password'),
       describeRoute({
         tags,
@@ -774,6 +827,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     routes.post(
       '/:userId/revokeSessions',
+      userAudit('revokeUserSessions'),
       allowed('revoke-sessions'),
       describeRoute({
         tags,
@@ -832,6 +886,7 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     );
     invitations.post(
       '/lookup',
+      describeAudit(false),
       describeRoute({
         tags,
         summary: 'Look up an invitation by its token',
@@ -1062,9 +1117,190 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
 
     router.route('/users/me/preferences', preferences);
     router.route('/users/invitations', invitations);
+    router.route('/users/scopes', userScopeRoutes(container));
     router.route('/users', routes);
     return router;
   });
+
+/**
+ * Configuring and previewing user scopes: who may list the application's people (`read` on `user`) may also see whom a
+ * scope names. Server-side callers, such as an approval starting, use `userScopeServiceToken` and are not checked here.
+ */
+/** The business action of the user scope routes, the same `read` on `user` their middleware requires. */
+const USER_READ_ACTION = 'user/read';
+
+function userScopeRoutes(
+  container: AppPluginApplication['container'],
+): Hono<AuthorizationEnv> {
+  const routes = new Hono<AuthorizationEnv>();
+  const authentication = container.resolve(authenticationToken);
+  const authorization = container.resolve(authorizationToken);
+  const scopes = () => container.resolve(userScopeServiceToken);
+  const accounts = () => container.resolve(userAdministrationServiceToken);
+  const view = (user: {
+    id: string;
+    name: string;
+    username?: string;
+    email: string;
+  }): UserScopeUserView => ({
+    id: user.id,
+    name: user.name,
+    ...(user.username ? { username: user.username } : {}),
+    email: user.email,
+  });
+
+  routes.onError((error, context) =>
+    apiErrorHandler(toUserScopeApiError(error) ?? error, context),
+  );
+  routes.use('*', authentication.required(), authorization.middleware());
+
+  routes.get(
+    '/types',
+    allowed('read', '*'),
+    describeRoute({
+      tags,
+      summary: 'List the condition types a user scope can use',
+      operationId: 'usersListScopeTypes',
+      ...cliRoute({
+        command: 'user scope types',
+        columns: ['key', 'title'],
+        action: USER_READ_ACTION,
+      }),
+      description:
+        'The built-in `users` and `role` types and every type another plugin registered on the server. A bounded list, not paged.',
+      responses: {
+        200: listResponse(UserScopeTypeSchema, UserScopeTypesMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    (context) => {
+      const data = scopes().list();
+      return context.json({ data, meta: { total: data.length } });
+    },
+  );
+  routes.get(
+    '/candidates',
+    allowed('read', '*'),
+    describeRoute({
+      tags,
+      summary: 'Search the people a user scope can name',
+      operationId: 'usersListScopeCandidates',
+      ...cliRoute({
+        command: 'user scope candidates',
+        columns: ['id', 'name', 'email'],
+        action: USER_READ_ACTION,
+      }),
+      description:
+        'Enabled people, by name, for choosing specific users. `ids` looks up the named people instead, in the order given, for labelling a saved selection; absent and disabled accounts are left out.',
+      responses: {
+        200: listResponse(UserScopeUserSchema, UsersPageMeta),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', ListUserScopeCandidatesQuery),
+    async (context) => {
+      const { page, pageSize, q, ids } = context.req.valid('query');
+      const userIds = ids
+        ?.split(',')
+        .map((id) => id.trim())
+        .filter(Boolean);
+      const result = await accounts().list({
+        ...(userIds
+          ? { userIds: [...new Set(userIds)].slice(0, 100), pageSize: 100 }
+          : { page, pageSize, search: q, sort: 'name' as const }),
+        status: 'enabled',
+        kind: 'person',
+      });
+      const items = userIds
+        ? userIds.flatMap((id) => {
+            const user = result.items.find((item) => item.id === id);
+            return user ? [user] : [];
+          })
+        : result.items;
+      return context.json({
+        data: items.map(view),
+        meta: {
+          page: result.page,
+          pageSize: result.pageSize,
+          total: result.total,
+        },
+      });
+    },
+  );
+  routes.post(
+    '/resolve',
+    allowed('read', '*'),
+    describeRoute({
+      tags,
+      summary: 'Resolve a user scope into the people it names',
+      operationId: 'usersResolveScope',
+      ...cliRoute({
+        command: 'user scope resolve',
+        bodyFile: 'file',
+        action: USER_READ_ACTION,
+      }),
+      description:
+        'Resolves each condition in order and merges the results without duplicates, each person where they first appear; disabled accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) a reference that no longer exists, such as a deleted role (`USER_SCOPE_REFERENCE_NOT_FOUND`), or a condition relative to a person resolved without one (`USER_SCOPE_SUBJECT_REQUIRED`) answers `400` with a field violation naming the condition. Conditions relative to a person, such as a department leader, resolve for `subjectId`, or for the signed-in user without it. Naming anyone other than the signed-in user also requires `update` on that user (`403` otherwise).',
+      responses: {
+        200: dataResponse(ResolvedUserScopeSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', ResolveUserScopeInput),
+    async (context) => {
+      const {
+        conditions,
+        previewSize = 20,
+        subjectId,
+      } = context.req.valid('json');
+      const principal = context.get('authz').identity.principal;
+      const self = principal.type === 'user' ? principal.id : undefined;
+      // Resolving for someone else can reveal what a type knows about them, such as whom they report to, so it takes
+      // the same grant as changing that person's account; anyone who may read users may resolve for themselves.
+      if (subjectId !== undefined && subjectId !== self)
+        await requireUserAction(context, subjectId, 'update');
+      const subject = subjectId ?? self;
+      const userIds = await scopes().resolve(
+        conditions,
+        subject ? { subjectId: subject } : {},
+      );
+      const head = userIds.slice(0, previewSize);
+      const found = head.length
+        ? (
+            await accounts().list({
+              userIds: head,
+              pageSize: Math.max(head.length, 1),
+              kind: 'person',
+            })
+          ).items
+        : [];
+      const users = head.flatMap((id) => {
+        const user = found.find((item) => item.id === id);
+        return user ? [view(user)] : [];
+      });
+      return context.json({
+        data: { userIds, total: userIds.length, users },
+      });
+    },
+  );
+  return routes;
+}
+
+function toUserScopeApiError(error: unknown): ApiError | undefined {
+  if (!(error instanceof UserScopeError)) return undefined;
+  const field =
+    error.index === undefined
+      ? 'conditions'
+      : `conditions.${error.index}${error.field ? `.${error.field}` : ''}`;
+  return new ApiError({
+    status: 'INVALID_ARGUMENT',
+    reason: error.code,
+    domain: 'users',
+    message: error.message,
+    fieldViolations: [{ field, description: error.message }],
+    cause: error,
+  });
+}
 
 /**
  * The standard error for a domain error the user-management API raises, or `undefined` for anything else, which the

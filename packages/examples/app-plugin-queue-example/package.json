@@ -2,7 +2,17 @@
   "name": "@nocobase/app-plugin-queue-example",
   "displayName": "Queue Example App Plugin",
   "description": "Example app plugin that publishes to and consumes an application queue.",
-  "version": "1.0.0-beta.15",
+  "nocobase": {
+    "title": {
+      "en-US": "Message queue example",
+      "zh-CN": "消息队列示例"
+    },
+    "description": {
+      "en-US": "Publish messages to an application queue and process them with a consumer.",
+      "zh-CN": "向应用队列投递消息，再由消费者处理。"
+    }
+  },
+  "version": "1.0.0-beta.17",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -32,8 +42,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -46,7 +56,8 @@
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

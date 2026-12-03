@@ -2,7 +2,6 @@
 '@nocobase/agent-protocol': minor
 '@nocobase/agent-runner': minor
 '@nocobase/app-plugin-agents': minor
-'@nocobase/app-plugin-projects': patch
 ---
 
 Limit a runner's concurrent runs per coding tool, beside its total slots, so a machine with Claude Code and Codex can run, say, at most two Claude runs and one Codex run at once.

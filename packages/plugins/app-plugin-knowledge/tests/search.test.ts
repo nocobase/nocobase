@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Search providers: each ranks sections within the spaces the reader reads, and the rankings are fused with Reciprocal
  * Rank Fusion (k = 60). Whatever a provider answers, a section outside those spaces, archived or out of date is dropped.

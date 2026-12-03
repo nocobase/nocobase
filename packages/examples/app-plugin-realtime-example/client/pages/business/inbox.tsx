@@ -24,6 +24,7 @@ import {
 export default function InboxPage(): ReactElement {
   // Inbox hook keys are shared. Keep this view's cache inside the session-keyed route so a new account cannot see
   // cached messages from the previous account, even before its first HTTP request finishes.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [cache] = useState(
     () => new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   );

@@ -2,11 +2,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, it } from 'vitest';
 
+import Status from '../src/commands/status.ts';
+import { localCommand } from './command-fixture.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
 import {
   cli,
   cliEnv,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -28,8 +29,8 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
   let daemon: Daemon | undefined;
   try {
     const fake = writeFakeCli(home);
-    await registerRunner(first.url, env, ['--cli', 'appcli=' + fake]);
-    await registerRunner(second.url, env, ['--cli', 'appcli=' + fake]);
+    await first.seedRunner(home, { appcli: fake });
+    await second.seedRunner(home, { appcli: fake });
     const settingsPath = path.join(home, 'settings.json');
     writeFileSync(
       settingsPath,
@@ -61,9 +62,8 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
       'independent occupied application slots',
     );
     expect(a.filter((run) => run.status === 'queued')).toHaveLength(2);
-    const before = JSON.parse(
-      (await cli(['status', '--json'], env)).stdout,
-    ).result;
+    const status = await localCommand(Status, home);
+    const before = await status.run();
     const changedAt = Date.now();
     first.capacity = { slots: 8, toolSlots: { claude: 20 } };
     await waitFor(
@@ -72,9 +72,7 @@ it('expands occupied slots without restarting, applies tool changes, shrinks wit
       'eight running tasks without completing the first six',
     );
     expect(Date.now() - changedAt).toBeLessThan(60_000);
-    const after = JSON.parse(
-      (await cli(['status', '--json'], env)).stdout,
-    ).result;
+    const after = await status.run();
     expect(after.pid).toBe(before.pid);
     expect(
       after.apps.find((app: { key: string }) => app.key === 'test-app')
@@ -126,11 +124,8 @@ it('retains legacy settings across restarts until the last old server upgrades',
   const env = cliEnv(home);
   let daemon: Daemon | undefined;
   try {
-    await registerRunner(server.url, env, [
-      '--cli',
-      'appcli=' + writeFakeCli(home),
-    ]);
-    await registerRunner(modern.url, env);
+    await server.seedRunner(home, { appcli: writeFakeCli(home) });
+    await modern.seedRunner(home);
     const file = path.join(home, 'settings.json');
     writeFileSync(
       file,

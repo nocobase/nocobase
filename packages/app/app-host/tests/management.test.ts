@@ -53,6 +53,151 @@ afterEach(async () => {
 });
 
 describe('managed host reconciliation', () => {
+  it('fails a stalled read after one retry, cleans partial files and automatically advances the queue', async () => {
+    const fixture = await createFixture();
+    const streams: PassThrough[] = [];
+    const entered = Promise.withResolvers<void>();
+    const getStream = vi.fn().mockImplementation(async () => {
+      if (streams.length < 2) {
+        const stream = new PassThrough();
+        streams.push(stream);
+        stream.write('partial');
+        entered.resolve();
+        return stream;
+      }
+      return Readable.from(
+        await readFile(path.join(fixture.artifactDir, fixture.artifact.key)),
+      );
+    });
+    const catalog = new DeploymentCatalog({
+      deploymentsDir: fixture.deploymentsDir,
+      volumesDir: fixture.volumesDir,
+    });
+    const host = createAppHost({
+      mode: 'managed',
+      appRevisionsDir: fixture.deploymentsDir,
+      appVolumesDir: fixture.volumesDir,
+      artifactResolver: new DriveArtifactResolver(
+        { getStream } as unknown as NocoBaseDriveDisk,
+        catalog,
+        {
+          appRevisionsDir: fixture.deploymentsDir,
+          artifactRead: { idleTimeoutMs: 50, timeoutMs: 500 },
+        },
+      ),
+      evictionIntervalMs: 0,
+    });
+    hosts.push(host);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const logs: Record<string, unknown>[] = [];
+    const spec = deploymentSet(1, fixture.artifact).deployments[0]!;
+    const first = host.management
+      .applyDeployment({ ...spec, operationId: 'timeout-read' }, (entry) =>
+        logs.push(entry),
+      )
+      .catch((error: unknown) => error);
+    await entered.promise;
+    const second = host.management.applyDeployment({
+      ...spec,
+      operationId: 'after-timeout-read',
+    });
+    await vi.advanceTimersByTimeAsync(50);
+    await vi.waitFor(() => expect(getStream).toHaveBeenCalledTimes(2));
+    await vi.advanceTimersByTimeAsync(50);
+    await first;
+    vi.useRealTimers();
+    expect(await host.management.getOperation('timeout-read')).toMatchObject({
+      state: 'failed',
+    });
+    expect(
+      JSON.stringify(await host.management.getOperation('timeout-read')),
+    ).toContain('ARTIFACT_READ_TIMEOUT');
+    expect(
+      logs.filter((entry) => entry.msg === 'Release artifact read failed'),
+    ).toEqual([
+      expect.objectContaining({
+        attempt: 1,
+        reason: 'idle',
+        bytes: 7,
+        readDurationMs: expect.any(Number),
+      }),
+      expect.objectContaining({
+        attempt: 2,
+        reason: 'idle',
+        bytes: 7,
+        readDurationMs: expect.any(Number),
+      }),
+    ]);
+    await second;
+    expect(
+      await host.management.getOperation('after-timeout-read'),
+    ).toMatchObject({ state: 'succeeded' });
+    expect(streams.every((stream) => stream.destroyed)).toBe(true);
+    expect(
+      (await readdir(path.join(fixture.deploymentsDir, 'customer'))).filter(
+        (name) => name.endsWith('.tar.gz') || name.endsWith('.staging'),
+      ),
+    ).toEqual([]);
+  });
+
+  it('cancels a pending getStream within a second, advances the queue and destroys the late stream', async () => {
+    const fixture = await createFixture();
+    const entered = Promise.withResolvers<void>();
+    const pending = Promise.withResolvers<PassThrough>();
+    const getStream = vi
+      .fn()
+      .mockImplementationOnce(() => {
+        entered.resolve();
+        return pending.promise;
+      })
+      .mockImplementation(async () =>
+        Readable.from(
+          await readFile(path.join(fixture.artifactDir, fixture.artifact.key)),
+        ),
+      );
+    const catalog = new DeploymentCatalog({
+      deploymentsDir: fixture.deploymentsDir,
+      volumesDir: fixture.volumesDir,
+    });
+    const host = createAppHost({
+      mode: 'managed',
+      appRevisionsDir: fixture.deploymentsDir,
+      appVolumesDir: fixture.volumesDir,
+      artifactResolver: new DriveArtifactResolver(
+        { getStream } as unknown as NocoBaseDriveDisk,
+        catalog,
+        { appRevisionsDir: fixture.deploymentsDir },
+      ),
+      evictionIntervalMs: 0,
+    });
+    hosts.push(host);
+    const spec = deploymentSet(1, fixture.artifact).deployments[0]!;
+    const first = host.management
+      .applyDeployment({ ...spec, operationId: 'pending-read' })
+      .catch((error: unknown) => error);
+    await entered.promise;
+    const second = host.management.applyDeployment({
+      ...spec,
+      operationId: 'after-pending-read',
+    });
+    const started = Date.now();
+    expect(
+      await host.management.cancelDeployment('pending-read', 'customer'),
+    ).toBe('cancelling');
+    expect(await first).toMatchObject({ code: 'DEPLOYMENT_CANCELLED' });
+    expect(await host.management.getOperation('pending-read')).toMatchObject({
+      state: 'cancelled',
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
+    const late = new PassThrough();
+    pending.resolve(late);
+    await second;
+    expect(late.destroyed).toBe(true);
+    expect(
+      await host.management.getOperation('after-pending-read'),
+    ).toMatchObject({ state: 'succeeded' });
+  });
+
   it('cancels a stalled artifact stream, cleans its files and lets the next deployment continue', async () => {
     const fixture = await createFixture();
     const entered = Promise.withResolvers<void>();
@@ -92,10 +237,15 @@ describe('managed host reconciliation', () => {
       .catch((error: unknown) => error);
     await entered.promise;
     stream.write('partial');
+    const started = Date.now();
     expect(await host.management.cancelDeployment('stream', 'customer')).toBe(
       'cancelling',
     );
     expect(await first).toMatchObject({ code: 'DEPLOYMENT_CANCELLED' });
+    expect(await host.management.getOperation('stream')).toMatchObject({
+      state: 'cancelled',
+    });
+    expect(Date.now() - started).toBeLessThan(1000);
     expect(stream.destroyed).toBe(true);
     expect(
       await readdir(path.join(fixture.deploymentsDir, 'customer')),
@@ -262,6 +412,98 @@ describe('managed host reconciliation', () => {
         scope: spec.scope,
       }),
     ).toMatchObject({ state: 'succeeded' });
+  });
+
+  it('keeps the expanded revision after a capacity refusal and reuses it after the Host restarts', async () => {
+    const fixture = await createFixture();
+    const options = {
+      mode: 'managed' as const,
+      appRevisionsDir: fixture.deploymentsDir,
+      appVolumesDir: fixture.volumesDir,
+      artifact: fsArtifact(fixture.artifactDir),
+      evictionIntervalMs: 0,
+    };
+    const host = createAppHost(options);
+    hosts.push(host);
+    vi.spyOn(host.registry, 'memoryUsage').mockReturnValue({
+      heapUsed: 1000,
+      heapLimit: 1000,
+      rss: 1000,
+      available: 0,
+    });
+    const spec = {
+      ...deploymentSet(1, fixture.artifact).deployments[0]!,
+      operationId: 'capacity-reuse',
+      scope: { id: 'preview', backend: 'in-process' },
+      activation: 'eager' as const,
+    };
+    const refused = (await host.management.applyDeployment(spec))
+      .deployments[0];
+    expect(refused).toMatchObject({
+      observedState: 'failed',
+      errorCode: 'APP_CAPACITY_EXCEEDED',
+    });
+    // No configured limit: the internal sentinel never reaches the message people read.
+    expect(refused?.error).not.toContain('maxActiveApps');
+    expect(refused?.error).not.toContain(String(Number.MAX_SAFE_INTEGER));
+    expect(await revisionNames(fixture.deploymentsDir, 'customer')).toEqual([
+      fixture.artifact.checksum,
+    ]);
+
+    // A retry on the same Host, still short of memory, reuses the revision instead of extracting it again.
+    const again = await host.management.applyDeployment({
+      ...spec,
+      retryCapacity: true,
+    });
+    expect(again.deployments[0]).toMatchObject({
+      errorCode: 'APP_CAPACITY_EXCEEDED',
+    });
+    expect(await revisionNames(fixture.deploymentsDir, 'customer')).toEqual([
+      fixture.artifact.checksum,
+    ]);
+
+    // The Host restarts to recycle memory; the archive is gone, so only the kept revision can satisfy the retry.
+    await host.close('rotation');
+    await rm(path.join(fixture.artifactDir, fixture.artifact.key));
+    const restarted = createAppHost(options);
+    hosts.push(restarted);
+    const retried = await restarted.management.applyDeployment({
+      ...spec,
+      retryCapacity: true,
+    });
+    expect(retried.deployments[0]).toMatchObject({
+      observedState: 'running',
+      cacheHit: true,
+    });
+    expect(restarted.registry.definition('customer')?.rootDir).toBe(
+      revisionDirectory(fixture.deploymentsDir, fixture.artifact),
+    );
+  });
+
+  it('removes the expanded revision when the application itself fails to start', async () => {
+    const fixture = await createFixture();
+    await writeFile(
+      path.join(fixture.appRoot, 'dist', 'server', 'embedded.js'),
+      'throw new Error("broken release");',
+    );
+    const broken = await createArtifact(fixture, '1.2.9');
+    const host = createAppHost({
+      mode: 'managed',
+      appRevisionsDir: fixture.deploymentsDir,
+      appVolumesDir: fixture.volumesDir,
+      artifact: fsArtifact(fixture.artifactDir),
+      evictionIntervalMs: 0,
+    });
+    hosts.push(host);
+    const result = await host.management.applyDeployment({
+      ...deploymentSet(1, broken).deployments[0]!,
+      operationId: 'broken-start',
+      scope: { id: 'preview', backend: 'in-process' },
+      activation: 'eager' as const,
+    });
+    expect(result.deployments[0]?.observedState).toBe('failed');
+    expect(result.deployments[0]?.errorCode).not.toBe('APP_CAPACITY_EXCEEDED');
+    expect(await revisionNames(fixture.deploymentsDir, 'customer')).toEqual([]);
   });
 
   it.each(['cancel', 'timeout', 'exit'] as const)(
@@ -816,6 +1058,49 @@ describe('managed host reconciliation', () => {
     await expect(readdir(revision)).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
+  it('purges an in-process App and its revisions while preserving its backups on every attempt', async () => {
+    const fixture = await createFixture();
+    const host = createAppHost({
+      mode: 'managed',
+      appRevisionsDir: fixture.deploymentsDir,
+      appVolumesDir: fixture.volumesDir,
+      artifact: fsArtifact(fixture.artifactDir),
+      evictionIntervalMs: 0,
+    });
+    hosts.push(host);
+    const appId = fixture.artifact.appId;
+    const deployment = deploymentSet(1, fixture.artifact, {
+      activation: 'eager',
+    }).deployments[0]!;
+    expect(
+      (await host.management.applyDeployment(deployment)).deployments,
+    ).toMatchObject([{ appId, observedState: 'running' }]);
+
+    const volume = path.join(fixture.volumesDir, appId);
+    const backups = path.join(volume, 'backups');
+    await mkdir(backups);
+    await writeFile(path.join(backups, 'backup.tar.gz'), 'archive');
+    await writeFile(path.join(backups, 'backup.json'), '{"complete":true}');
+    expect(await readdir(volume)).toContain('storage');
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const status =
+        await host.management.removeDeploymentKeepingBackups!(appId);
+      expect(status.deployments).toEqual([]);
+      expect(host.registry.definition(appId)).toBeUndefined();
+      await expect(
+        readdir(path.join(fixture.deploymentsDir, appId)),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(await readdir(volume)).toEqual(['backups']);
+      expect(await readFile(path.join(backups, 'backup.tar.gz'), 'utf8')).toBe(
+        'archive',
+      );
+      expect(await readFile(path.join(backups, 'backup.json'), 'utf8')).toBe(
+        '{"complete":true}',
+      );
+    }
+  });
+
   it('restores local revisions without reading artifacts and fails when the revision is missing', async () => {
     const fixture = await createFixture();
     const options = {
@@ -1223,37 +1508,40 @@ describe('managed host reconciliation', () => {
     });
   });
 
-  it('routes a managed deployment by its configured base path', async () => {
-    const { deploymentsDir, volumesDir, artifact, artifactDir } =
-      await createFixture();
-    const host = createAppHost({
-      mode: 'managed',
-      host: '127.0.0.1',
-      port: 0,
-      appRevisionsDir: deploymentsDir,
-      appVolumesDir: volumesDir,
-      artifact: fsArtifact(artifactDir),
-      evictionIntervalMs: 0,
-    });
-    hosts.push(host);
-    await host.start();
-    await host.management.applyDeploymentSet(
-      deploymentSet(1, artifact, {
-        activation: 'eager',
-        basePath: '/workspace',
-      }),
-    );
+  it.each(['/workspace', '/workspace/customer'])(
+    'routes a managed deployment at %s',
+    async (basePath) => {
+      const { deploymentsDir, volumesDir, artifact, artifactDir } =
+        await createFixture();
+      const host = createAppHost({
+        mode: 'managed',
+        host: '127.0.0.1',
+        port: 0,
+        appRevisionsDir: deploymentsDir,
+        appVolumesDir: volumesDir,
+        artifact: fsArtifact(artifactDir),
+        evictionIntervalMs: 0,
+      });
+      hosts.push(host);
+      await host.start();
+      await host.management.applyDeploymentSet(
+        deploymentSet(1, artifact, {
+          activation: 'eager',
+          basePath,
+        }),
+      );
 
-    const address = host.server.address();
-    if (!address || typeof address !== 'object') {
-      throw new Error('App host did not expose a TCP address');
-    }
-    const response = await fetch(
-      `http://127.0.0.1:${address.port}/workspace/api/health`,
-    );
-    expect(response.status).toBe(200);
-    await expect(response.text()).resolves.toBe('ok');
-  });
+      const address = host.server.address();
+      if (!address || typeof address !== 'object') {
+        throw new Error('App host did not expose a TCP address');
+      }
+      const response = await fetch(
+        `http://127.0.0.1:${address.port}${basePath}/api/health`,
+      );
+      expect(response.status).toBe(200);
+      await expect(response.text()).resolves.toBe('ok');
+    },
+  );
 
   it('rejects changed payloads that reuse a revision', async () => {
     const { deploymentsDir, volumesDir, artifact, artifactDir } =

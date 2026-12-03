@@ -96,6 +96,7 @@ import type { CancelRequest, SubjectRegistry } from './ports.js';
 import {
   readQueueWait,
   readWorkload,
+  type QueueWaitSnapshot,
   type WorkloadRunners,
 } from './workload.js';
 import { finishRun, type TransitionDeps } from './transitions.js';
@@ -340,6 +341,7 @@ export interface RunService {
   queueWait(
     runId: string,
     conversationRunnerId?: string | null,
+    snapshot?: QueueWaitSnapshot,
   ): Promise<RunWait | null>;
   events(
     runId: string,
@@ -1873,10 +1875,11 @@ export function createRunService(deps: RunServiceDeps): RunService {
             });
           }
         }
-        for (const input of await pendingInputs(unit.conn, run.id))
+        for (const input of await pendingInputs(unit.conn, run.id)) {
+          const { type, actor } = toInput(input);
           await insertInput(unit, newId, {
-            type: input.type as RunInputType,
-            actor: toInput(input).actor,
+            type,
+            actor,
             text: input.text,
             ...(input.payload === null
               ? {}
@@ -1887,6 +1890,7 @@ export function createRunService(deps: RunServiceDeps): RunService {
                   },
                 }),
           });
+        }
         await insertInput(unit, newId, {
           type: 'retry',
           actor: {
@@ -2165,7 +2169,7 @@ export function createRunService(deps: RunServiceDeps): RunService {
       return readWorkload(tx.read(), clock, deps.runners, query);
     },
 
-    queueWait(runId, conversationRunnerId) {
+    queueWait(runId, conversationRunnerId, snapshot) {
       return readQueueWait(
         tx.read(),
         clock,
@@ -2173,6 +2177,7 @@ export function createRunService(deps: RunServiceDeps): RunService {
         runId,
         conversationRunnerId === undefined ? deps.diagnose : undefined,
         conversationRunnerId,
+        snapshot,
       );
     },
 

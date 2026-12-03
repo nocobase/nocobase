@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AGENT_LAYER_PREFIX } from '../server/core/brief/index.js';
+import { inputsRepo } from '../server/core/runs/run.store.js';
 import type { AgentsNotice } from '../server/tokens.js';
 import { claim, createHarness, skillMd, type Harness } from './harness.js';
 
-const ADMIN = ['agents.agents/manage', 'agents.runners/manage'];
+const ADMIN = [
+  'agents.agents/manage',
+  'agents.skills/manage',
+  'agents.runners/manage',
+];
 
 describe('admin API', () => {
   let h: Harness;
@@ -153,6 +158,58 @@ describe('admin API', () => {
         })
       ).status,
     ).toBe(403);
+  });
+
+  it('shows every agent the default business actions, and what one would do for a chosen person', async () => {
+    h = await createHarness();
+    const id = await h.createAgent({ source: 'runner', status: 'enabled' });
+    h.services.actions.fallback(() => [
+      { key: 'crm.deals/view', group: 'crm.deals', defaultOn: true },
+      { key: 'crm.deals/export', group: 'crm.deals' },
+    ]);
+    h.services.gate.fallback({
+      allowed: (identity) =>
+        Promise.resolve(
+          new Set(
+            identity.kind === 'run' && identity.userId === 'bob'
+              ? ['crm.deals/view']
+              : [],
+          ),
+        ),
+    });
+    const agent = await h.request('GET', `/agents/${id}`, { user: 'alice' });
+    expect(agent.body.data.actions).toEqual(['crm.deals/view']);
+    const reach = await h.request('GET', `/agents/${id}/reach?userId=bob`, {
+      user: 'alice',
+      can: ['agents.agents/read'],
+    });
+    expect(reach.status).toBe(200);
+    expect(reach.body.data).toEqual({
+      userId: 'bob',
+      actions: ['crm.deals/view'],
+    });
+    expect(
+      (
+        await h.request('GET', `/agents/${id}/reach?userId=bob`, {
+          user: 'carol',
+        })
+      ).status,
+    ).toBe(403);
+    // With a catalog of the application's own, each agent keeps its own actions.
+    const remove = h.services.actions.provide(() => [
+      { key: 'app.orders/view', group: 'app.orders', defaultOn: true },
+    ]);
+    expect(
+      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
+        .actions,
+    ).toEqual([]);
+    remove();
+    // So it does with a gate of the application's own.
+    h.services.gate.set({ allowed: () => Promise.resolve(new Set<string>()) });
+    expect(
+      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
+        .actions,
+    ).toEqual([]);
   });
 
   it('enables an agent once it says what it is good at, and changes its effort', async () => {
@@ -686,6 +743,24 @@ describe('admin API', () => {
     const stranger = await h.request('GET', path, { user: 'stranger' });
     expect(stranger.status).toBe(200);
     expect(stranger.body.data).toEqual([]);
+  });
+
+  it('shows historical inputs with retired types as generic inputs', async () => {
+    h = await createHarness();
+    const agentId = await h.createAgent();
+    const runId = await h.enqueue(agentId, '1', { actorUserId: 'bob' });
+    await inputsRepo(h.database.connection()).updateMany({
+      filter: { runId },
+      values: { type: 'retired-trigger', text: 'Historical context' },
+    });
+
+    const detail = await h.request('GET', `/agents/runs/${runId}`, {
+      user: 'bob',
+    });
+    expect(detail.status).toBe(200);
+    expect(detail.body.data.inputs).toMatchObject([
+      { type: 'custom', text: 'Historical context' },
+    ]);
   });
 
   it('shows people their own runs, and every run to readers', async () => {
@@ -1303,7 +1378,7 @@ describe('admin API', () => {
       ).toBe(400);
     const versions = await h.request('GET', `/agents/skills/${id}/versions`, {
       user: 'bob',
-      can: ['agents.agents/read'],
+      can: ['agents.skills/read'],
     });
     expect(
       versions.body.data.map((version: { version: number }) => version.version),
@@ -1324,7 +1399,7 @@ describe('admin API', () => {
     const agentId = await h.createAgent({ skillIds: [id] });
     const detail = await h.request('GET', `/agents/skills/${id}`, {
       user: 'bob',
-      can: ['agents.agents/read'],
+      can: ['agents.skills/read'],
     });
     expect(detail.body.data.attachments).toEqual([]);
     expect(detail.body.data).not.toHaveProperty('agentCount');

@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/document-extractor",
-  "version": "0.1.0-beta.1",
+  "version": "0.1.0-beta.2",
   "description": "Worker-isolated local document text extraction without application or model dependencies.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -39,8 +39,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "fix": "pnpm lint:fix && pnpm format"
@@ -50,12 +50,13 @@
     "officeparser": "^6.0.4",
     "pdf-parse": "^1.1.1",
     "word-extractor": "^1.0.4",
-    "xlsx": "^0.18.5"
+    "@e965/xlsx": "0.20.3"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

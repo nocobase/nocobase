@@ -1,5 +1,44 @@
 # @nocobase/app-plugin-realtime-example
 
+## 0.1.0-beta.19
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 0.1.0-beta.18
+
+### Patch Changes
+
+- 8be5180: Show English and Simplified Chinese names and descriptions for example plugins in the plugin list.
+- Updated dependencies [8be5180]
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.20
+
+## 0.1.0-beta.17
+
+### Patch Changes
+
+- 1952789: Update authentication, editor, and validation dependencies to patched releases.
+- Updated dependencies [44bf26a]
+- Updated dependencies [1952789]
+  - @nocobase/app-server@5.0.0-beta.5
+  - @nocobase/app-plugin-authentication@2.0.0-beta.21
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.18
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.5
+
 ## 0.1.0-beta.16
 
 ### Patch Changes

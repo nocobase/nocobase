@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-users
-description: Integrate the Users plugin into a NocoBase App, build a user management page on its API and configure its permissions, or add an application-owned role scope through the public Server contracts.
+description: Integrate the Users plugin into a NocoBase App, use or replace its User management pages under System settings, configure their permissions, add an application-owned role scope through the public Server contracts, or let people choose a set of users (approvers, recipients) with the user scope picker and resolution service, including registering a new way to choose people such as by department.
 metadata:
   short-description: Integrate reusable user administration
 ---
@@ -15,13 +15,24 @@ user, account, or Session storage.
 ## Public surfaces
 
 - Client registration factory and `UsersClientOptions`:
-  `@nocobase/app-plugin-users/client`. It contributes only the public
-  invitation page at `/invite/:token`; there is no user management page.
+  `@nocobase/app-plugin-users/client`. It contributes the User management
+  pages under System settings and the public invitation page at
+  `/invite/:token`.
+- Route ids of the User management pages, from
+  `@nocobase/app-plugin-users/client`: `USERS_ROUTE_ID` (the list at
+  `/settings/users`), `USER_CREATE_ROUTE_ID` (the New user dialog at
+  `/settings/users/create`) and `USER_EDIT_ROUTE_ID` (the Edit user drawer at
+  `/settings/users/:userId/edit`).
+- `UserForm`, the page component behind both the New user dialog and the Edit
+  user drawer, and `RoleSelection`, its searchable role picker, from
+  `@nocobase/app-plugin-users/client`, for a replacement page that keeps the
+  plugin's validation and role selection.
 - Typed API client: `UsersClient` and its types from
   `@nocobase/app-plugin-users/client/user-client`.
 - Server contracts: `userManagementServiceToken`,
   `userRoleScopeRegistryToken`, `UserRoleScope`, and related types from
   `@nocobase/app-plugin-users/server/tokens`.
+- Accounts from server code, such as demo accounts in sample data: `container.resolve(userManagementServiceToken).create({ name, email, password, username?, roleScopes? })` returns the managed user with its `id`. `roleScopes: { app: ['<permission set id>'] }` assigns the direct roles in the same call, and the permission sets must already exist. Register the work on `sampleDataToken` from `@nocobase/app-server/sample-data`: a seed's restricted database context cannot reach the service.
 - HTTP API: `GET /api/users` (`page`, `pageSize`, `q`, `status`, `roleScope`, `role`, `sort=name`, `order=asc|desc`; answers `{ data, meta: { page, pageSize, total } }`), `GET /api/users/options`, `GET /api/users/:userId` (latest managed profile and role scopes, requires `user/read`, 404 for absent accounts), `POST /api/users`, `PATCH /api/users/:userId`, `DELETE /api/users/:userId?confirm=true`, `POST /api/users/:userId/disable|enable|resetPassword|revokeSessions`, and `PUT /api/users/:userId/roleScopes/:scope`. The running application documents each one, with request and response schemas, at `/api/swagger/docs` (JSON at `/api/swagger`) under the `Users` tag. Failures use the standard error body; branch on `error.reason`, such as `USER_NOT_FOUND`, `SELF_DELETE_NOT_ALLOWED`, `LAST_ASSIGNMENT` or `USER_EMAIL_CONFLICT`.
 
 `UsersClient.update(userId, { name?, username?, email?, roleScopes? })` supports one atomic editor Save. Profile fields require `update`; submitted `roleScopes` additionally require `assign-role`. A roles-only payload requires `assign-role` without `update`. The service validates scope values, runs each applicable target-account guard, and commits profile changes and all submitted scope replacements in the caller-owned transaction, notifying permission clients only after commit. Omitted scopes are preserved. Keep the existing per-scope PUT for callers needing only one scope. Do not implement a combined Save as sequential profile and role requests: a later failure would leave a partially saved account.
@@ -34,11 +45,131 @@ Every HTTP route requires Authentication and Authorization. Routes check the `us
    and Server plugin arrays. The Client factory takes no placement options:
    `users()`.
 2. Grant only the `user` actions those roles need, on `{ type: 'user', id: '*' }` because `user` is a record type. The plugin creates no roles and grants no access by itself.
-3. For a user management page, build it in the App on `UsersClient` and declare it among the App's own routes with the page access it needs; the plugin ships none.
+3. User management is ready once the plugin is registered: `users()` adds it to the Accounts and permissions category of System settings at `/settings/users`, with its page access (`read` on `user`, and `create` for the New user dialog). Do not declare another `/settings/users` route in the App; a duplicate path is a conflict.
+
+## Replace a User management page
+
+Replace a page, not the route: pass `routeComponentOverrides` to `defineAppRuntime()` in the App's `client/runtime.ts`, keyed by the exported route ids, as section 10 of the `nocobase-app-development` Skill's pages and routes reference (`references/frontend/references/page.md`) describes. The path, page access, navigation, dialog or drawer presentation and breadcrumb stay the plugin's, and the pages that are not replaced stay the plugin's own; replacing only the list keeps the plugin's New user dialog and Edit user drawer.
+
+```ts
+// client/route-overrides.ts
+import { USERS_ROUTE_ID } from '@nocobase/app-plugin-users/client';
+import {
+  defineClientRouteComponentOverrides,
+  type AppClientRouteComponentOverrideDefinition,
+} from '@nocobase/app-client/plugins';
+
+const routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[] =
+  defineClientRouteComponentOverrides([
+    {
+      routeId: USERS_ROUTE_ID,
+      componentEntry: './client/pages/members/index',
+      componentLoader: () => import('./pages/members/index.js'),
+    },
+  ]);
+
+export default routeComponentOverrides;
+```
+
+Import it in `client/runtime.ts` and add `routeComponentOverrides` to the existing `defineAppRuntime({ … })`, keeping every other option. Add `USER_CREATE_ROUTE_ID` or `USER_EDIT_ROUTE_ID` entries to replace those pages as well.
+
+Build a replacement on `UsersClient`; a replacement form can render `UserForm` or `RoleSelection` rather than repeating the validation and role picker. A replaced list keeps linking to `create` and `:userId/edit` under its own path and renders `<Outlet />` where the plugin's dialog and drawer should mount; without it they never open. To refresh the list after a save, pass `<Outlet context={{ reload }} />` (the `UserFormOutletContext` type), where `reload(updated?)` re-fetches the list or shows `updated` in place; without `reload` the form still saves and closes, and the list refreshes on its next load. To change wording only, override the plugin's translations instead of replacing a page.
 
 The invitation page reports results through `useToaster()` from `@nocobase/app-client`, so the App needs the `@nocobase/app-client` that exports it and registers a toaster service, as the templates do: `client/lib/toaster.ts` from the template, and `this.app.container.instance(toasterToken, createToaster())` in the `register()` of `client/service-provider.ts`, with the `Toaster` component mounted in `client/react-providers.ts`. Without the registration nothing throws, but its toasts are only logged to the browser console.
 
 The default `app` permission-set scope is supplied by Users whenever the Authorization plugin's `authorizationToken` is available. Do not copy a user-roles Provider into an application. Set `users.permissionSets: false` to replace the default with an application-owned scope.
+
+## Choose people with a user scope
+
+Use a user scope whenever a feature lets someone configure who is involved, such as the approvers of a step, the recipients of a notice or the members a task is shared with. Do not build another user picker or resolve roles yourself: store the scope and resolve it through Users, so every way of choosing people, including ones other plugins add, works everywhere.
+
+A scope is an ordered JSON array, `[{ type, params }]`. Store it as it is, in a JSON field of the caller's own record. Built-in types: `users` with `{ userIds: string[] }`, and `role` with `{ scope: string, roles: string[], multiple?: boolean }`, where `scope` is a role scope key such as `app`. A role condition names one role unless `multiple` is `true`; with it, several roles resolve in the order they are listed. Settings saved before `multiple` existed may hold several roles without the flag: they keep naming all of them, and the picker opens them with Multiple roles on. Only an explicit `multiple: false` with several roles is refused (`INVALID_USER_SCOPE_PARAMS` on `params.roles`), and the picker shows such saved settings as invalid, so its preview and run-time resolution never disagree. A saved `{ scope, roles: ['x'] }` is a single-role condition.
+
+### In a configuration page
+
+```tsx
+import {
+  UserScopePicker,
+  type UserScopeCondition,
+} from '@nocobase/app-plugin-users/client';
+
+const [approvers, setApprovers] = useState<UserScopeCondition[]>(saved ?? []);
+<UserScopePicker value={approvers} onChange={setApprovers} />;
+```
+
+The picker adds, reorders and removes conditions, offers every registered type in its Add condition menu, searches specific users by name page by page, and its Preview asks the server whom the scope names. A preview belongs to the configuration it was made for, so it disappears when the caller passes another `value`. A condition the server refuses, such as one naming a deleted role, is marked in place; a saved user who is disabled or removed shows as unavailable. It works at phone width without changes. Pass `preview={false}` to hide Preview, `disabled` while saving, `previewSubjectId` to preview conditions relative to a person for someone other than the signed-in user, and `previewUnavailable` with a reason to keep Preview off while that person is not known yet, rather than leaving `previewSubjectId` out and previewing for the signed-in user. Once there are two conditions the picker says that anyone matching any of them is included, each person once. The person configuring needs `read` on `{ type: 'user', id: '*' }`, which the picker's requests check; previewing for someone else also needs `update` on that user.
+
+### At run time, on the server
+
+```ts
+import {
+  userScopeServiceToken,
+  UserScopeError,
+} from '@nocobase/app-plugin-users/server';
+
+const userIds = await container
+  .resolve(userScopeServiceToken)
+  .resolve(record.approvers, { connection: transaction });
+```
+
+The result is the enabled people the scope names, without duplicates, in the order each first appears: the first condition's people in its order, then the people only the second one adds, and so on. Disabled accounts and service accounts are left out. An unregistered type (`USER_SCOPE_TYPE_NOT_FOUND`), invalid parameters (`INVALID_USER_SCOPE_PARAMS`) or a reference that no longer exists (`USER_SCOPE_REFERENCE_NOT_FOUND`) throws `UserScopeError` with `code`, the condition's `index` and `field`; report it to whoever maintains the configuration instead of treating it as nobody. Pass `subjectId`, the person the work is for (such as whoever starts the approval), whenever there is one: types relative to a person, such as "leaders up N levels from my department", read it and throw `USER_SCOPE_SUBJECT_REQUIRED` without it. The service checks no permission: the caller decides who may start the work that resolves it. `POST /api/users/scopes/resolve` (`{ conditions, previewSize?, subjectId? }`, the signed-in user being the default subject) answers the same for a client, and `GET /api/users/scopes/candidates` and `GET /api/users/scopes/types` serve the picker; all three require `read` on `user` and declare the CLI business action `user/read`. Naming a `subjectId` other than the signed-in user also requires `update` on that user (`403` otherwise), because a type relative to a person can reveal what it knows about them, such as whom they report to. The command line offers the three commands to a caller holding `user/read`, which the application's agents gate grants (`agentsToken.gate.set`); the templates' `server/providers/cli-action-gate.ts` maps it to Users · View.
+
+### Register a new way to choose people
+
+The plugin that owns the data registers the type on both sides with the same `key`; Users never learns about departments or reporting lines. On the server, in a provider's `boot()`, keeping the returned function to call in `shutdown()`:
+
+```ts
+this.release = this.app.container.resolve(userScopeServiceToken).register({
+  key: 'department',
+  title: 'Department members',
+  titleI18nKey: 'userScope.department',
+  titleI18nNs: '@acme/app-plugin-departments',
+  // One department, or several with `multiple: true`, like the built-in role condition.
+  params: z
+    .strictObject({
+      departmentIds: z.array(z.string()).min(1),
+      multiple: z.boolean().optional(),
+    })
+    .refine((p) => p.multiple === true || p.departmentIds.length === 1, {
+      path: ['departmentIds'],
+      message: 'Choose one department, or set `multiple` to choose several.',
+    }),
+  async resolve({ departmentIds }, { connection }) {
+    const missing = await findMissingDepartments(departmentIds, connection);
+    if (missing.length)
+      throw new UserScopeError(
+        'USER_SCOPE_REFERENCE_NOT_FOUND',
+        `Department ${missing[0]} no longer exists.`,
+        { field: 'params.departmentIds' },
+      );
+    return memberIds(departmentIds, connection);
+  },
+});
+```
+
+Read through the `connection` given; a type relative to a person reads `subjectId` from the same context and throws `UserScopeError('USER_SCOPE_SUBJECT_REQUIRED', …)` when it is absent. The Examples application's Choosing people page shows a department type and a "leaders up N levels" type over a sample hierarchy, registered in `server/providers/user-scope-examples.ts` and `client/lib/user-scope-types.ts`. Answer ids in an order that means something for the type; disabled accounts may be included, since the service removes them. A key is stored in configurations, so never rename it. On the client, in a client service provider's `boot()`:
+
+```ts
+this.app.container.resolve(userScopeTypesToken).add({
+  key: 'department',
+  title: 'Department members',
+  titleI18nKey: 'userScope.department',
+  titleI18nNs: '@acme/app-plugin-departments',
+  defaultParams: () => ({ departmentIds: [] }),
+  // The same rule as the server's schema, so the picker never previews what the server would refuse.
+  validate: (params): params is DepartmentParams => {
+    const value = params as Partial<DepartmentParams> | undefined;
+    return (
+      isStringArray(value?.departmentIds) &&
+      (value.multiple === true || value.departmentIds.length <= 1)
+    );
+  },
+  isComplete: (params) => params.departmentIds.length > 0,
+  Editor: DepartmentEditor,
+});
+```
+
+`Editor` receives `UserScopeParamsEditorProps`: `value`, `onChange(params)`, `disabled`, `label` (the condition's accessible name, to use in the editor's own `aria-label`), and `error` with `errorId` while the condition cannot resolve: the picker shows the message below the editor, so mark the fields with `aria-invalid` and `aria-describedby={errorId}` rather than repeating it. It must fit a 390 px wide condition card. Always provide `validate`: saved configurations outlive code changes, and parameters it rejects are shown as invalid with Reset and Remove instead of reaching `isComplete` or the editor (an editor that still throws is caught the same way). Preview marks a condition `isComplete` rejects and asks the server nothing, as the server refuses the whole scope when it is used, and a preview is shown only beside the exact configuration it was made for. For a type that chooses records, such as departments, offer one or several the way the role condition does: render `UserScopeChoiceField` in the editor with the translated `options`, `value={params.departmentIds}`, `multiple={params.multiple === true}`, your own `searchLabel`, `placeholder`, `emptyText`, `multipleLabel` and `missingLabel`, and `onChange={(departmentIds, multiple) => onChange({ departmentIds, ...(multiple ? { multiple: true } : {}) })}`. It shows a searchable single choice, or chips once its switch is on, keeps only the first value when the switch is turned off, and marks a saved value missing from `options`. `SpecificUsersEditor` and `RoleEditor` are exported for a page that wants the built-in editors elsewhere. A condition whose type is registered on neither side stays in the scope, shown as unavailable in the picker and refused by the server.
 
 ## Add an application role scope
 
@@ -72,7 +203,7 @@ uses it for list pages and falls back to `get()` for existing scopes.
 
 ## Invite users
 
-Emails use `users.invitations.mailer` when set, otherwise `mailers.default`. An explicit `users.invitations.emailChannel` selects the legacy notification channel instead of the default mailer; without either selection or a default mailer, invitations fall back to `system-email`. Without a configured sender or an enabled fallback channel, the result has `emailSent: false`, an `emailError`, and the authorized inviter's link to forward by hand. Show both `emailError` and `inviteUrl` in the application-owned invitation form.
+Invitation email selection gives priority to `users.invitations.mailer`, then an explicit legacy `users.invitations.emailChannel`, then `mailers.default`, then the legacy `system-email` channel. Without a configured sender or an enabled fallback channel, the result has `emailSent: false`, an `emailError`, and the authorized inviter's link to forward by hand. Show `emailError` and `inviteUrl` when returned by the server in the application-owned invitation form.
 
 Holders of `invite` on `user` can create invitations through `POST /api/users/invitations` or `UsersClient`; choosing roles also requires `assign-role`. Results include a shareable link even when email succeeds. A queued invitation closed or rotated by another request returns `emailSent=false` without a link, while the other recipients still complete. Original inviters can renew with `sendEmail=false`, which invalidates the old link. Plugin-specific invitations must use their domain endpoint, which rechecks its own grants. Other managers may resend email but receive no link. Tokens last seven days; only hashes are stored. Each invitation has one email language: `locale` when given (it must be an application language, otherwise `INVALID_INVITATION`), else the caller's interface language when offered, else the application default. It is stored on the invitation, reused by resends and returned by the lookup; the accept page opens in it, and accepting stores the page's language as the new account's `i18n.locale`. Plugin domains that invite through `UserManagementService.invite` pass `locale` and the caller's request locale as `inviterLocale`.
 
@@ -83,10 +214,13 @@ New accounts register directly from the invitation link with a name and password
 - Authentication owns user identity, credentials, account state, password
   hashing, and Sessions.
 - Authorization owns Permission Sets, grants, and assignments.
-- Users owns the management API, the invitation page, orchestration transaction,
-  `user` authorization handler, and role-scope registry.
+- Users owns the management API, the User management pages, the invitation
+  page, orchestration transaction, `user` authorization handler,
+  role-scope registry, and the user scope service, picker and type registries.
+- A plugin that owns organizational data, such as departments or a reporting
+  line, owns the user scope types built on it, on both server and client.
 - The App or business plugin owns role definitions, role grants, assignments,
-  the user management page, and role-specific invariants.
+  any replacement of a User management page, and role-specific invariants.
 - The plugin's `skills/` source is authoritative. `.agents/skills/` is a
   synchronized copy and must not be edited.
 

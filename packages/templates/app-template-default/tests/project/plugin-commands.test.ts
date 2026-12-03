@@ -30,13 +30,19 @@ const scripts = appPackage.scripts ?? {};
 const LIFECYCLE_SCRIPTS: Readonly<Record<string, string>> = {
   postinstall: 'nocobase skills sync',
   dev: 'nocobase dev',
-  build: 'nocobase build',
+  build: 'node scripts/build.mjs',
   start: 'nocobase start',
 };
 
 describe('application scripts', () => {
   it.each(Object.entries(LIFECYCLE_SCRIPTS))('exposes %s', (name, command) => {
     expect(scripts[name]).toBe(command);
+  });
+
+  it('keeps typecheck as a standalone quality script', () => {
+    expect(scripts['typecheck']).toBe(
+      'tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1',
+    );
   });
 
   it('keeps no alias for a CLI command', () => {

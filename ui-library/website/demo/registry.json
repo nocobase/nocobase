@@ -233,9 +233,14 @@
       "name": "permission-editor-demo",
       "type": "registry:example",
       "title": "Permission Editor Demo",
-      "description": "Usage example of @nocobase/permission-editor. Original category navigation with compact action cards, visible descriptions, independently named scopes and explicit draft Save.",
+      "description": "Usage example of @nocobase/permission-editor: a CRM Sales Manager whose Menus tab flags a checked page it cannot view and whose Business objects tab sets customers, deals and multi-scope contract approval once for every menu, an IT Administrator and an unrestricted Administrator, with a role switch, unsaved-change prompt and explicit Save.",
       "categories": ["authorization"],
-      "registryDependencies": ["button", "@nocobase/permission-editor"],
+      "dependencies": ["lucide-react@^0.487.0"],
+      "registryDependencies": [
+        "button",
+        "select",
+        "@nocobase/permission-editor"
+      ],
       "files": [
         {
           "path": "authorization/permission-editor.tsx",
@@ -485,100 +490,10 @@
       ]
     },
     {
-      "name": "issue-table-demo",
-      "type": "registry:example",
-      "title": "Issue Table Demo",
-      "description": "Usage example of @nocobase/issue-table. Sample issues in the table, sorted and selected through its callbacks.",
-      "categories": ["projects"],
-      "registryDependencies": ["@nocobase/issue-table"],
-      "files": [
-        {
-          "path": "projects/issue-table.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-issue-table-demo/issue-table.tsx"
-        }
-      ]
-    },
-    {
-      "name": "issue-card-demo",
-      "type": "registry:example",
-      "title": "Issue Card Demo",
-      "description": "Usage example of @nocobase/issue-card. Sample issues as framed rows that link, plain rows in a list with marks and a remove action, cards that select, and loading skeletons.",
-      "categories": ["projects"],
-      "dependencies": ["lucide-react@^0.487.0"],
-      "registryDependencies": ["badge", "button", "@nocobase/issue-card"],
-      "files": [
-        {
-          "path": "projects/issue-card.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-issue-card-demo/issue-card.tsx"
-        }
-      ]
-    },
-    {
-      "name": "plan-card-demo",
-      "type": "registry:example",
-      "title": "Plan Card Demo",
-      "description": "Usage example of @nocobase/plan-card. Three plans read through the projects plugin's hooks: one waiting for the viewer, whose risky rows ask again before executing and whose rows open in the editor, one executed that can still be undone after a preview, and one whose execution failed.",
-      "categories": ["projects"],
-      "dependencies": ["react-router@^7.0.2"],
-      "registryDependencies": ["@nocobase/plan-card"],
-      "files": [
-        {
-          "path": "projects/plan-card.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-plan-card-demo/plan-card.tsx"
-        }
-      ]
-    },
-    {
-      "name": "issue-detail-demo",
-      "type": "registry:example",
-      "title": "Issue Detail Demo",
-      "description": "Usage example of @nocobase/issue-detail. A sample issue's page composed from the parts: the body, the add bar, the secondary parts as sections (one of the page's own among them) and files dropped on the body, with property-fields, markdown-view and attachment-list, every change applied to local state.",
-      "categories": ["projects"],
-      "dependencies": ["cn@^0.4.0", "lucide-react@^0.487.0"],
-      "registryDependencies": [
-        "@nocobase/issue-detail",
-        "@nocobase/attachment-list",
-        "@nocobase/markdown-view",
-        "@nocobase/property-fields"
-      ],
-      "files": [
-        {
-          "path": "projects/issue-detail.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-issue-detail-demo/issue-detail.tsx"
-        }
-      ]
-    },
-    {
-      "name": "project-detail-demo",
-      "type": "registry:example",
-      "title": "Project Detail Demo",
-      "description": "Usage example of @nocobase/project-detail. A sample project's page composed from the parts in tabs, with property-fields and markdown-view, every change applied to local state; each working directory links to its settings page in a memory router.",
-      "categories": ["projects"],
-      "dependencies": ["react-router@^7.0.2"],
-      "registryDependencies": [
-        "button",
-        "tabs",
-        "@nocobase/project-detail",
-        "@nocobase/markdown-view",
-        "@nocobase/property-fields"
-      ],
-      "files": [
-        {
-          "path": "projects/project-detail.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-project-detail-demo/project-detail.tsx"
-        }
-      ]
-    },
-    {
       "name": "inbox-demo",
       "type": "registry:example",
       "title": "Inbox Demo",
-      "description": "Usage example of @nocobase/inbox. The /inbox page with an InboxSource over sample data that marks deployment requests as decisions, and a renderer that words them and approves or rejects them with DecisionActionsBar, and sample plans as a kind of their own whose detail uses the same InboxDetailHeader; the items themselves come from the in-app notification plugin.",
+      "description": "Usage example of @nocobase/inbox. The /inbox page with an InboxSource over sample data that marks deployment requests as decisions, and a renderer that approves or rejects them with DecisionActionsBar. The items come from the in-app notification plugin.",
       "categories": ["inbox"],
       "dependencies": [
         "@nocobase/app-plugin-notification-in-app@^1.0.0-beta.22",
@@ -597,11 +512,6 @@
           "path": "inbox/inbox-data.ts",
           "type": "registry:example",
           "target": "client/extensions/nocobase-inbox-demo/inbox-data.ts"
-        },
-        {
-          "path": "inbox/inbox-plans.tsx",
-          "type": "registry:example",
-          "target": "client/extensions/nocobase-inbox-demo/inbox-plans.tsx"
         }
       ]
     },

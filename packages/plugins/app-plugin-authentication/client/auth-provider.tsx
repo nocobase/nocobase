@@ -1,4 +1,4 @@
-/* eslint-disable react-refresh/only-export-components, react-hooks/exhaustive-deps, @eslint-react/exhaustive-deps, react-hooks/set-state-in-effect, @eslint-react/use-state */
+/* eslint-disable react-refresh/only-export-components, react-hooks/exhaustive-deps, react-hooks/set-state-in-effect */
 import {
   createContext,
   useCallback,
@@ -38,16 +38,16 @@ export function AuthenticationProvider({
   const client = useService(authenticationClientToken) as AuthClient;
   const [session, setSession] =
     useState<AuthenticationContextValue['session']>(null);
-  const [isPending, setPendingState] = useState(true);
+  const [isPending, setIsPending] = useState(true);
   const refreshAttemptRef = useRef(0);
   const refresh = async (): Promise<void> => {
     const attempt = ++refreshAttemptRef.current;
-    setPendingState(true);
+    setIsPending(true);
     try {
       const result = await client.getSession();
       if (attempt === refreshAttemptRef.current) setSession(result.data);
     } finally {
-      if (attempt === refreshAttemptRef.current) setPendingState(false);
+      if (attempt === refreshAttemptRef.current) setIsPending(false);
     }
   };
   useEffect(() => {
@@ -97,7 +97,7 @@ export function AuthenticationProvider({
       status: AuthenticationContextValue['preparation'],
     ): void => {
       // Preparation is an external connection lifecycle, independent of rendering.
-      // eslint-disable-next-line @eslint-react/set-state-in-effect
+
       setPrepared({ sessionKey, retry, status });
     };
     if (!realtime?.active) {
@@ -180,17 +180,21 @@ export function AuthenticationGuard({
   children,
 }: PropsWithChildren<{ mode: 'required' | 'guest' }>): ReactElement | null {
   const { session, isPending } = useAuthentication();
-  const { search } = useLocation();
+  const { pathname, search, hash } = useLocation();
   const [hasResolved, setHasResolved] = useState(false);
   useEffect(() => {
     // Guest forms keep their result and pending state while refreshing an already known session.
-    // eslint-disable-next-line @eslint-react/set-state-in-effect
+
     if (!isPending) setHasResolved(true);
   }, [isPending]);
 
   if (isPending && (mode !== 'guest' || !hasResolved)) return null;
   if (mode === 'required' && !session) {
-    return <Navigate to='/login' replace />;
+    const redirect =
+      pathname === '/'
+        ? ''
+        : `?redirect=${encodeURIComponent(pathname + search + hash)}`;
+    return <Navigate to={`/login${redirect}`} replace />;
   }
   if (mode === 'guest' && session) {
     return <Navigate to={signedInDestination(search)} replace />;

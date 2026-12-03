@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** Knowledge proposals: who proposes and decides, the rules a proposal must pass, stale proposals and their two diffs. */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 

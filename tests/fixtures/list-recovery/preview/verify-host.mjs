@@ -1,7 +1,6 @@
 import { createAppHost } from '../../../../packages/app/app-host/src/index.ts';
 import { DriveArtifactResolver } from '../../../../packages/app/app-host/src/artifact-resolver.ts';
 import { DeploymentCatalog } from '../../../../packages/app/app-host/src/deployment/catalog.ts';
-import { inspectArtifact } from '../../../../packages/plugins/app-plugin-releases/server/services/artifact.ts';
 import { createRequire } from 'node:module';
 import { randomBytes, createHash } from 'node:crypto';
 import { mkdir, readFile, writeFile, stat } from 'node:fs/promises';
@@ -18,13 +17,16 @@ const require = createRequire(
   path.join(source, 'packages/templates/app-template-default/package.json'),
 );
 const { chromium, expect } = require('@playwright/test');
-const [archive, work] = process.argv
-  .slice(2)
-  .map((value) => path.resolve(value));
+const [archivePath, workPath, version] = process.argv.slice(2);
+if (!archivePath || !workPath || !version)
+  throw new Error(
+    'Usage: verify-host.mjs <archive> <work-directory> <version>',
+  );
+const archive = path.resolve(archivePath);
+const work = path.resolve(workPath);
 const origin = 'http://127.0.0.1:13930',
   prefix = '/nocobase-v3-pr-11186';
 await mkdir(work, { recursive: true });
-const metadata = await inspectArtifact(archive);
 const checksum = createHash('sha256')
   .update(await readFile(archive))
   .digest('hex');
@@ -38,7 +40,7 @@ const resolver = new DriveArtifactResolver({}, catalog, {
 const resolved = await resolver.resolve({
   key: path.basename(archive),
   appId: 'acceptance',
-  version: metadata.version,
+  version,
   checksum,
 });
 const rootDir = path.join(work, 'revisions', 'acceptance', checksum);

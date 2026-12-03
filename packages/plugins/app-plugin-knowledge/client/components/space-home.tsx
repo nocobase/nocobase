@@ -123,6 +123,7 @@ export function SpaceHome({
   readonly onProposals: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation(ACCESS_NAMESPACE);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [now] = useState(() => Date.now());
   // Only an application with semantic search serves the list of documents not yet indexed.
   const semanticSearch =

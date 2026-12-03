@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/drive",
-  "version": "0.1.0-beta.8",
+  "version": "0.1.0-beta.9",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -40,8 +40,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -52,13 +52,16 @@
     "@aws-sdk/s3-request-presigner": "^3.577.0",
     "@poppinss/utils": "^7.0.1",
     "ali-oss": "^6.23.0",
+    "better-sqlite3": "catalog:",
     "flydrive": "^2.1.0"
   },
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/ali-oss": "^6.23.3",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

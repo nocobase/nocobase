@@ -1,3 +1,7 @@
+import {
+  DiagnosticsRequestSchema,
+  type DiagnosticsRequest,
+} from './diagnostics.js';
 /**
  * The runner's side of the protocol (`RUNNER_ROUTES`): registering, staying connected, claiming runs and reporting on
  * them.
@@ -159,6 +163,8 @@ export interface ToolCapabilities {
   readonly modelsDetectedAt?: string;
   readonly modelsDetectionStatus?: ModelsDetectionStatus;
   readonly modelsDetectionError?: ModelsDetectionError;
+  /** A redacted diagnostic for the latest failed model listing. */
+  readonly modelsDetectionDetail?: string;
 }
 
 /**
@@ -275,6 +281,7 @@ export const ToolInfoSchema: z.ZodType<ToolInfo> = z
     modelsDetectedAt: z.iso.datetime().optional(),
     modelsDetectionStatus: ModelsDetectionStatusSchema.optional(),
     modelsDetectionError: ModelsDetectionErrorSchema.optional(),
+    modelsDetectionDetail: ToolStatusDetailSchema.optional(),
   })
   .superRefine((tool, context) => {
     if (isNativeTool(tool.kind))
@@ -316,6 +323,7 @@ export const ReportedToolInfoSchema: z.ZodType<ToolInfo> = z
       ModelsDetectionStatusSchema.optional().catch(undefined),
     modelsDetectionError:
       ModelsDetectionErrorSchema.optional().catch(undefined),
+    modelsDetectionDetail: ToolStatusDetailSchema.optional().catch(undefined),
     statusReason: ToolStatusReasonSchema.optional().catch(undefined),
     statusDetail: ToolStatusDetailSchema.optional().catch(undefined),
   })
@@ -577,6 +585,9 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
 });
 
 export interface HeartbeatResponse {
+  readonly diagnostics?: DiagnosticsRequest;
+  /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
+  readonly gzipRequests?: boolean;
   readonly enabledTools?: readonly AgentTool[];
   readonly detectTools?: boolean;
   readonly capacity?: RunnerCapacity;
@@ -606,6 +617,8 @@ export interface HeartbeatResponse {
 }
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
+  diagnostics: DiagnosticsRequestSchema.optional(),
+  gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),
   detectTools: z.boolean().optional(),
   capacity: RunnerCapacitySchema.optional(),
@@ -768,6 +781,7 @@ export const StatusResponseSchema: z.ZodType<StatusResponse> = z.object({
  * - `credentialDenied`: the application will not issue one (no access to the repository, an installation gone);
  * - `leaseLost`: the run was no longer this runner's, so nothing was pushed;
  * - `rejected`: the remote or the push guard refused the push itself (not a fast-forward, a protected branch);
+ * - `sshAuthFailed`, `sshHostKeyMismatch`, `sshPushRejected` and `sshUnreachable`: SSH transport or push failures;
  * - `error`: anything else, such as the network.
  */
 export const REPO_PUSH_FAILURES = [
@@ -776,6 +790,10 @@ export const REPO_PUSH_FAILURES = [
   'credentialDenied',
   'leaseLost',
   'rejected',
+  'sshAuthFailed',
+  'sshHostKeyMismatch',
+  'sshPushRejected',
+  'sshUnreachable',
   'error',
 ] as const;
 

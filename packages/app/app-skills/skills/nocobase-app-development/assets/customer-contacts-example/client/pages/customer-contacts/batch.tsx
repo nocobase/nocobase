@@ -14,7 +14,9 @@ import type { CustomerListContext } from './index.js';
 
 export default function CustomerBatchPage() {
   const context = useOutletContext<CustomerListContext>();
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [ids] = useState(() => [...context.selected]);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [names] = useState(
     () => new Map(context.selectedCustomers.map((row) => [row.id, row.name])),
   );

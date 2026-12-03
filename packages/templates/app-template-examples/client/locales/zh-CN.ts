@@ -4,7 +4,6 @@ import { zhCN as customerContacts } from '../pages/customer-contacts/locales.js'
 import { zhCN as skillProjectszhCN } from '../pages/skill-projects/locales.js';
 import { workflowNamesZhCN } from '../../shared/workflow-names.js';
 import type { AppResource } from './en-US.js';
-import agentChatZhCN from '#extensions/nocobase-agent-chat/locales/zh-CN';
 import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
@@ -14,7 +13,6 @@ const zhCN: AppResource = {
   skillProjects: skillProjectszhCN,
   // The template's own copy; see `./en-US.ts`.
   ...systemZhCN,
-  ...agentChatZhCN,
   knowledge: {
     indexing: '知识库索引',
     indexingDescription: '所有知识空间的文档切分与向量化方式。',
@@ -163,20 +161,12 @@ const zhCN: AppResource = {
       unitPrice: '单价',
     },
   },
-  onlineAgent: {
-    group: 'Agents',
-    agents: 'Agent 管理',
-    runtimes: '执行机',
-    skills: '技能库',
-    newSkill: '新建技能',
-    skillDetail: '技能详情',
-    connectRuntime: '连接执行机',
-    models: '模型',
-    openModels: '打开模型配置',
+  aiExamples: {
+    group: 'AI 示例',
+    openModels: '打开模型服务',
     checkingModels: '正在检查聊天模型…',
     catalogFailed: '无法读取聊天模型。',
     noModels: {
-      title: '尚未配置聊天模型',
       description: '添加模型服务并启用聊天模型，即可开始对话。',
       readOnly: '请联系管理员配置聊天模型。',
     },
@@ -272,9 +262,13 @@ const zhCN: AppResource = {
     nodeParametersDescription:
       '仅展示当前节点或连线关联的参数，其他流程参数保持不变。',
     workflowParameters: '流程级参数',
-    parameterRevision: '流程参数版本 {{revision}}',
+    parameterRevision: '配置修订号 {{revision}}',
     parametersTitle: '{{name}} · 参数配置',
-    parametersDescription: '配置仅对当前流程生效，已保存的实例快照保持不变。',
+    copyVersionParameters: '将 v{{version}} 配置复制为未保存输入',
+    configuringVersion:
+      '正在配置 v{{version}}。修改仅影响此后新建的记录，已有草稿不受影响。引用保留所选对象，当前成员关系仍在执行时解析。',
+    parametersDescription:
+      '记录创建时即固定，包括业务草稿。修改只影响该版本此后新建的记录。',
     discardParameters: '放弃尚未保存的参数修改？',
     noParameters: '此流程没有可配置参数。',
     addParameterEntry: '添加一项',
@@ -376,6 +370,8 @@ const zhCN: AppResource = {
     executionCount: '执行次数',
     executionActivity: '执行',
     lastExecutedAt: '上次 {{date}}',
+    managementHint: '在项目仓库中向 Agent 描述需求，即可创建、修改或删除流程。',
+    documentation: '查看文档',
     neverExecuted: '尚未执行',
     workflow: '流程',
     source: '来源',
@@ -400,9 +396,16 @@ const zhCN: AppResource = {
     signIn: '请登录后查看工作流。',
     retry: '重试',
     executionCountLink: '已执行 {{count}} 次',
+    version: '版本',
+    versionLabel: '版本 {{version}}',
+    latestVersion: '版本 {{version}}（最新）',
+    versionShort: 'v{{version}}',
+    allVersions: '全部版本',
+    versionCount: '{{count}} 个版本',
+    latestHint: '最新版本指版本号最大的版本，新记录不一定从它开始。',
     viewExecutions: '查看执行记录',
     parameterHint:
-      '点击绑定了参数的节点或连线可调整运行参数，其他节点可查看定义详情。修改按各流程的快照或实时模式生效。',
+      '记录创建时即固定，包括业务草稿。修改只影响该版本此后新建的记录。',
     currentState: '当前展示节点',
     latest: '最新进度',
     historyHint:
@@ -424,8 +427,9 @@ const zhCN: AppResource = {
     noEffects: '暂无异步执行记录。',
     executionDescription: '查看实际经过的路径，按顺序回顾每次流转。',
     executionParameters: '本次执行使用的参数',
+    upgradeSource: '升级时按配置修订 {{revision}} 补入',
     snapshotHint:
-      '这些参数来自执行记录。快照参数保持固定，实时参数会在流程运行时重新读取。',
+      '记录创建时即固定，包括业务草稿。修改只影响该版本此后新建的记录。',
     sources: {
       lifecycle: '生命周期示例',
       office: '办公流程',
@@ -598,6 +602,43 @@ const zhCN: AppResource = {
       null: '空值',
     },
   },
+  userScopeExample: {
+    title: '选人',
+    description:
+      '用户插件提供的选人组件，按审批步骤的方式使用。指定用户和角色由用户插件提供；部门和某人的上级领导由本应用基于示例组织注册。',
+    scope: '包含哪些人',
+    scopeHint:
+      '条件按顺序合并，每人只出现一次。“某人的上级领导”取决于为谁解析：预览会为“预览身份”中选择的人解析。',
+    previewAs: '预览身份',
+    me: '我（当前登录用户）',
+    subjectLoading: '正在加载 {{name}} 的账号，加载后才能为其预览…',
+    subjectFailed:
+      '示例人员加载失败，无法为 {{name}} 预览。请选择“我”或刷新页面。',
+    subjectMissing:
+      '{{name}} 在本应用中没有账号，无法为其预览。请选择其他人或“我”。',
+    saved: '保存的配置',
+    organization: '示例组织',
+    leader: '负责人：{{name}}',
+    noPeople: '尚未创建示例人员。运行 pnpm nocobase db sample 添加。',
+    types: {
+      department: '部门成员（示例）',
+      leaders: '某人的上级领导（示例）',
+    },
+    departments: {
+      company: '公司',
+      sales: '销售部',
+      salesEast: '华东销售组',
+      support: '客服部',
+    },
+    searchDepartments: '搜索部门',
+    searchDepartmentsFor: '为 {{label}} 搜索部门',
+    noDepartments: '没有匹配的部门',
+    multipleDepartments: '多个部门',
+    missingDepartment: '已删除的部门：{{id}}',
+    levelsFor: '{{label}} 的层数',
+    levels_one: '向上最多 {{count}} 层',
+    levels_other: '向上最多 {{count}} 层',
+  },
   examples: {
     onboarding: {
       title: onboarding.title,
@@ -616,10 +657,10 @@ const zhCN: AppResource = {
       description:
         '检查应用自有工具的提案，明确确认后填写本地草稿，不保存业务记录。',
     },
-    onlineAgent: {
-      title: 'Online Agent',
-      description: '配置聊天模型，通过全局入口与 Online Agent 实时对话。',
-      open: '打开 Agent 对话',
+    agent: {
+      title: 'Agent',
+      description: '配置模型服务，即可在任意页面向 Agent 提问。',
+      open: '打开 Agent',
     },
     i18n: {
       title: '多语言示例',
@@ -644,6 +685,11 @@ const zhCN: AppResource = {
       title: '外部数据库',
       description:
         '通过 external 连接和元数据文件，读取另一个系统拥有的数据库中的订单和客户。',
+    },
+    userScopes: {
+      title: '选人',
+      description:
+        '组合指定用户、角色、部门和某人的上级领导，并预览配置选中的人。',
     },
     eyebrow: 'NocoBase 示例中心',
     title: '从可运行的示例开始',
@@ -749,6 +795,7 @@ const zhCN: AppResource = {
     ...systemZhCN.navigation,
     i18nExamples: '多语言示例',
     numbers: '数字类型',
+    userScopes: '选人',
     externalCrm: '外部 CRM',
     routeOverlays: '路由弹窗与抽屉',
     articles: '文章',

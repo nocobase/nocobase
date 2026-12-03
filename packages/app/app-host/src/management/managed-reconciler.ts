@@ -34,6 +34,8 @@ import { fullErrorMessage } from '../errors.ts';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import {
+  access,
+  lstat,
   mkdir,
   readFile,
   readdir,
@@ -42,11 +44,22 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import { readHostRuntime } from './runtime.ts';
+import { HostManagementError } from './scopes.ts';
+import {
+  deploymentSetPayload,
+  filterDeployments,
+  rejectedIdentities,
+  validateDeploymentSet,
+  validateSetEnvelope,
+  type DeploymentIssue,
+} from './deployment-set.ts';
 import type {
   ApplyDeploymentSetResult,
   HostDeploymentSet,
   HostDeploymentSpec,
   HostDeploymentStatus,
+  HostRejectedDeployment,
+  HostScope,
   HostStatus,
   HostCancelResult,
   HostDeploymentProgress,
@@ -255,9 +268,10 @@ export class ManagedReconciler {
 
   restoreDeploymentSet(
     deploymentSet: HostDeploymentSet,
+    check?: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
   ): Promise<ApplyDeploymentSetResult> {
     return this.enqueue(() =>
-      this.applyDeploymentSetUnlocked(deploymentSet, true),
+      this.applyDeploymentSetUnlocked(deploymentSet, true, check),
     );
   }
 
@@ -570,33 +584,65 @@ export class ManagedReconciler {
    */
   removeDeployment(
     appId: string,
-    options: { readonly purgeData?: boolean } = {},
+    options: {
+      readonly purgeData?: boolean;
+      readonly keepBackups?: boolean;
+      readonly scopeId?: string;
+      readonly backend?: ServiceBackend | null;
+    } = {},
   ): Promise<HostStatus> {
     return this.enqueue(async () => {
       if (!/^[a-zA-Z0-9_-]+$/.test(appId)) throw new Error('Invalid app ID');
       const purgeData = options.purgeData !== false;
+      const keepBackups = options.keepBackups === true;
       const revision = this.nextRevision();
       const status = [...this.statuses.values()].find(
         (candidate) => candidate.appId === appId,
       );
       const definition = this.definitionForDisposal(appId);
+      const backend = keepBackups
+        ? (options.backend ??
+          (definition && this.serviceBackend(definition.backend)))
+        : null;
+      const scopeId = options.scopeId ?? this.specs.get(appId)?.scope?.id;
+      if (backend && (!backend.disposeKeepingBackups || !scopeId))
+        throw new HostManagementError(
+          'This backend cannot keep backups when purging an App',
+          'BACKUP_RETENTION_UNSUPPORTED',
+        );
       await this.registry.unregister(appId, {
         reason: status
           ? `deployment ${status.id} removed`
           : `app ${appId} removed`,
       });
-      if (definition) await this.disposeService(definition, purgeData);
+      if (keepBackups) {
+        // A recoverable failure must keep the spec that identifies the backend's resources.
+        if (scopeId) await backend?.disposeKeepingBackups?.(appId, scopeId);
+      } else if (definition) await this.disposeService(definition, purgeData);
+      const remove = { recursive: true, force: true };
+      const volume = path.join(this.volumes.volumesDir, appId);
+      if (purgeData && keepBackups) {
+        const info = await lstat(volume).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return undefined;
+            throw error;
+          },
+        );
+        if (info && !info.isDirectory())
+          throw new Error('Invalid App volume directory');
+        const entries = await readdir(volume).catch(
+          (error: NodeJS.ErrnoException) => {
+            if (error.code === 'ENOENT') return [];
+            throw error;
+          },
+        );
+        for (const entry of entries) {
+          if (entry !== 'backups') await rm(path.join(volume, entry), remove);
+        }
+      } else if (purgeData) await rm(volume, remove);
+      await rm(path.join(this.deploymentsDir, appId), remove);
       if (status) this.statuses.delete(status.id);
       this.specs.delete(appId);
-      await rm(path.join(this.deploymentsDir, appId), {
-        recursive: true,
-        force: true,
-      });
-      if (purgeData)
-        await rm(path.join(this.volumes.volumesDir, appId), {
-          recursive: true,
-          force: true,
-        });
       this.reconciledRevision = revision;
       return this.getStatus();
     });
@@ -618,27 +664,181 @@ export class ManagedReconciler {
       });
       for (const spec of options.deployments)
         this.assertDeploymentIdentity(spec);
-      const revision = this.nextRevision();
-      for (const appId of options.remove) {
-        const status = [...this.statuses.values()].find(
-          (candidate) => candidate.appId === appId,
-        );
-        const definition = this.definitionForDisposal(appId);
-        await this.registry.unregister(appId, {
-          reason: `app ${appId} removed from its scope`,
-        });
-        if (definition) await this.disposeService(definition, false);
-        if (status) this.statuses.delete(status.id);
-        this.specs.delete(appId);
-      }
-      for (const spec of options.deployments) {
-        if (!this.statuses.has(spec.id) && spec.desiredState === 'running')
-          this.markPending(revision, spec);
-        await this.reconcileDeployment(revision, spec, options.restoring);
-      }
-      this.reconciledRevision = revision;
+      await this.reconcileScopeUnlocked(options);
       return this.getStatus();
     });
+  }
+
+  /** Keeps partial preflight, reconciliation and ownership updates in the same queue turn. */
+  restorePartialScope(
+    scope: HostScope,
+    restore: (
+      reconcile: (
+        specs: HostDeploymentSpec[],
+        remove: string[],
+        check: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
+      ) => Promise<{
+        deployments: HostDeploymentSpec[];
+        rejected: HostRejectedDeployment[];
+        removed: string[];
+      }>,
+    ) => Promise<ApplyDeploymentSetResult>,
+  ): Promise<ApplyDeploymentSetResult> {
+    return this.enqueue(() =>
+      restore(async (specs, remove, check) => {
+        const { deployments, rejected } = this.preflightRestore(specs, check);
+        const protectedIds = rejectedIdentities(rejected);
+        const wanted = new Set(deployments.map((spec) => spec.appId));
+        for (const { id, appId } of this.statuses.values()) {
+          if (protectedIds.deploymentIds.has(id))
+            protectedIds.appIds.add(appId);
+        }
+        const removed = remove.filter(
+          (appId) => !wanted.has(appId) && !protectedIds.appIds.has(appId),
+        );
+        await this.reconcileScopeUnlocked({
+          deployments: deployments.map((spec) => ({ ...spec, scope })),
+          remove: removed,
+          restoring: true,
+        });
+        return { deployments, rejected, removed };
+      }),
+    );
+  }
+
+  private async reconcileScopeUnlocked(options: {
+    readonly deployments: readonly HostDeploymentSpec[];
+    readonly remove: readonly string[];
+    readonly restoring: boolean;
+  }): Promise<void> {
+    const revision = this.nextRevision();
+    for (const appId of options.remove) {
+      const status = [...this.statuses.values()].find(
+        (candidate) => candidate.appId === appId,
+      );
+      const definition = this.definitionForDisposal(appId);
+      await this.registry.unregister(appId, {
+        reason: `app ${appId} removed from its scope`,
+      });
+      if (definition) await this.disposeService(definition, false);
+      if (status) this.statuses.delete(status.id);
+      this.specs.delete(appId);
+    }
+    for (const spec of options.deployments) {
+      if (!this.statuses.has(spec.id) && spec.desiredState === 'running')
+        this.markPending(revision, spec);
+      await this.reconcileDeployment(revision, spec, options.restoring);
+    }
+    this.reconciledRevision = revision;
+  }
+
+  /**
+   * The definition an App's command-line tool runs with for a spec, without registering or starting anything: an
+   * in-process App's release expanded here (reused when it is), its configuration file written and its data
+   * directory; an external service's definition as its backend runs it. Queued behind deployments, so a release is
+   * never pruned or replaced while it is prepared.
+   */
+  commandDefinition(
+    spec: HostDeploymentSpec,
+    options: {
+      /**
+       * Which configuration file the command runs with. By default the spec's, written where the App's deployment
+       * reads it. `current`: the one the App runs with now, as deployed or published since (`publishAppConfig`), which
+       * a backup has to read its databases from.
+       */
+      readonly config?: 'current';
+    } = {},
+  ): Promise<AppDefinition> {
+    return this.enqueue(async () => {
+      validateDeploymentSet({ revision: 1, deployments: [spec] });
+      const configPath =
+        options.config === 'current'
+          ? ((await this.currentConfig(spec)) ??
+            (await this.prepareConfig(spec)))
+          : await this.prepareConfig(spec);
+      return await this.definitionFor(spec, configPath);
+    });
+  }
+
+  /**
+   * The definition to check a restore with before the App stops: the spec's inline configuration is written to a
+   * file of its own rather than where the running App reads it, so a refused restore never changes that. `dispose`
+   * removes that file and nothing else; it is already removed when preparing the definition fails.
+   */
+  preflightDefinition(spec: HostDeploymentSpec): Promise<{
+    readonly definition: AppDefinition;
+    readonly dispose: () => Promise<void>;
+  }> {
+    return this.enqueue(async () => {
+      validateDeploymentSet({ revision: 1, deployments: [spec] });
+      const isolated =
+        spec.config?.content !== undefined
+          ? await this.volumes.writeIsolatedConfig(
+              spec.appId,
+              spec.config.content,
+            )
+          : undefined;
+      const dispose = async (): Promise<void> => {
+        if (isolated) await rm(isolated, { force: true });
+      };
+      try {
+        const definition = await this.definitionFor(
+          spec,
+          isolated ?? (await this.prepareConfig(spec)),
+        );
+        return { definition, dispose };
+      } catch (error) {
+        await dispose();
+        throw error;
+      }
+    });
+  }
+
+  private async definitionFor(
+    spec: HostDeploymentSpec,
+    configPath: string | undefined,
+  ): Promise<AppDefinition> {
+    if (spec.backend !== 'in-process')
+      return this.serviceDefinition(spec, configPath);
+    const artifact = await this.artifactResolver
+      .restore(spec.artifact)
+      .catch(() => this.artifactResolver.resolve(spec.artifact));
+    return {
+      ...artifact.definition,
+      id: spec.appId,
+      appName: spec.appId,
+      backend: spec.backend,
+      isolation: spec.backend,
+      dataDir: await this.volumes.prepareStorageDir(spec.appId),
+      configPath,
+      env: spec.env ? { ...spec.env } : undefined,
+    };
+  }
+
+  /** The configuration file an App runs with now, when the Host keeps one: published content survives here. */
+  private async currentConfig(
+    spec: HostDeploymentSpec,
+  ): Promise<string | undefined> {
+    const registered = this.registry.definition(spec.appId)?.configPath;
+    if (registered) return registered;
+    if (spec.config?.content === undefined) return undefined;
+    const written = this.volumes.managedConfigPath(
+      spec.appId,
+      spec.config.revision ?? spec.id,
+    );
+    return (await access(written).then(
+      () => true,
+      () => false,
+    ))
+      ? written
+      : undefined;
+  }
+
+  /** Stops an App before its data is restored; an App this Host does not run is left alone. */
+  stopForRestore(appId: string): Promise<void> {
+    if (![...this.statuses.values()].some((status) => status.appId === appId))
+      return Promise.resolve();
+    return this.stopDeployment(appId).then(() => undefined);
   }
 
   /** The spec an App was last deployed or restored with. */
@@ -736,45 +936,59 @@ export class ManagedReconciler {
 
   private async applyDeploymentSetUnlocked(
     deploymentSet: HostDeploymentSet,
-    restoring: boolean = false,
+    restoring = false,
+    check?: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
   ): Promise<ApplyDeploymentSetResult> {
-    validateDeploymentSet(deploymentSet);
-    for (const spec of deploymentSet.deployments) {
-      const previous = this.statuses.get(spec.id);
-      if (previous && previous.appId !== spec.appId) {
-        throw new Error(
-          `Deployment "${spec.id}" cannot change app ID from "${previous.appId}" to "${spec.appId}"`,
-        );
+    const partial = restoring && deploymentSet?.partial === true;
+    if (partial) {
+      validateSetEnvelope(deploymentSet, true);
+    } else {
+      validateDeploymentSet(deploymentSet);
+      for (const spec of deploymentSet.deployments) {
+        const issue = this.deploymentIdIssue(spec);
+        if (issue) throw new Error(issue.error);
       }
     }
-    const setPayload = JSON.stringify(deploymentSet);
+    const setPayload = deploymentSetPayload(deploymentSet, restoring);
     if (deploymentSet.revision < this.desiredRevision) {
-      return { accepted: false, status: this.getStatus() };
+      return {
+        accepted: false,
+        status: this.getStatus(),
+        ...(partial && { rejected: [] }),
+      };
     }
 
-    if (
-      deploymentSet.revision === this.desiredRevision &&
-      this.lastSetPayload !== setPayload
-    ) {
-      throw new Error(
-        `Deployment set revision ${deploymentSet.revision} cannot be changed`,
-      );
+    if (deploymentSet.revision === this.desiredRevision) {
+      if (this.lastSetPayload !== setPayload) {
+        const message = `Deployment set revision ${deploymentSet.revision} cannot be changed`;
+        throw partial
+          ? new HostManagementError(message, 'DEPLOYMENT_SET_REVISION_CONFLICT')
+          : new Error(message);
+      }
+      if (partial)
+        return { accepted: false, status: this.getStatus(), rejected: [] };
     }
 
+    const { deployments, rejected } = partial
+      ? this.preflightWholeHostRestore(deploymentSet.deployments, check)
+      : { deployments: deploymentSet.deployments, rejected: [] };
     const accepted = deploymentSet.revision > this.desiredRevision;
     if (accepted) {
       this.desiredRevision = deploymentSet.revision;
       this.lastSetPayload = setPayload;
-      for (const spec of deploymentSet.deployments) {
+      for (const spec of deployments) {
         if (!this.statuses.has(spec.id) && spec.desiredState === 'running') {
           this.markPending(deploymentSet.revision, spec);
         }
       }
-      const desiredIds = new Set(
-        deploymentSet.deployments.map((spec) => spec.id),
-      );
+      const desiredIds = new Set(deployments.map((spec) => spec.id));
+      const protectedIds = rejectedIdentities(rejected);
       for (const [id, status] of this.statuses) {
-        if (!desiredIds.has(id)) {
+        if (
+          !desiredIds.has(id) &&
+          !protectedIds.deploymentIds.has(id) &&
+          !protectedIds.appIds.has(status.appId)
+        ) {
           const definition = this.definitionForDisposal(status.appId);
           await this.registry.unregister(status.appId, {
             reason: `deployment ${id} removed from deployment set`,
@@ -786,11 +1000,11 @@ export class ManagedReconciler {
       }
     }
 
-    for (const spec of deploymentSet.deployments) {
+    for (const spec of deployments) {
       await this.reconcileDeployment(deploymentSet.revision, spec, restoring);
     }
     this.reconciledRevision = deploymentSet.revision;
-    return { accepted, status: this.getStatus() };
+    return { accepted, status: this.getStatus(), ...(partial && { rejected }) };
   }
 
   private async reconcileDeployment(
@@ -947,12 +1161,19 @@ export class ManagedReconciler {
         }
       } catch (error) {
         deploymentFailure(error);
+        // A capacity refusal says nothing about the release: keep its expanded revision so the retry after a
+        // recycle, or after the Host restarts, reuses it by checksum instead of extracting it again. Revision
+        // pruning on the next accepted deployment still bounds what is left behind.
+        const keepArtifact =
+          deploymentErrorCode(error) === 'APP_CAPACITY_EXCEEDED';
         deploymentLog(
           'cleaning',
-          'Removing rejected artifact and configuration',
+          keepArtifact
+            ? 'Keeping expanded artifact for a capacity retry; removing rejected configuration'
+            : 'Removing rejected artifact and configuration',
           { err: error },
         );
-        await artifact.rollback();
+        if (!keepArtifact) await artifact.rollback();
         if (
           spec.config?.content !== undefined &&
           candidateConfigPath &&
@@ -1237,20 +1458,92 @@ export class ManagedReconciler {
   }
 
   private assertDeploymentIdentity(deployment: HostDeploymentSpec): void {
+    const issue = this.identityIssue(deployment);
+    if (issue) throw new Error(issue.error);
+  }
+
+  private deploymentIdIssue(
+    deployment: HostDeploymentSpec,
+  ): DeploymentIssue | undefined {
     const statusById = this.statuses.get(deployment.id);
     if (statusById && statusById.appId !== deployment.appId) {
-      throw new Error(
-        `Deployment "${deployment.id}" cannot change app ID from "${statusById.appId}" to "${deployment.appId}"`,
-      );
+      return {
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+        error: `Deployment "${deployment.id}" cannot change app ID from "${statusById.appId}" to "${deployment.appId}"`,
+      };
     }
-    const statusByAppId = [...this.statuses.values()].find(
-      (status) => status.appId === deployment.appId,
-    );
+  }
+
+  private identityIssue(
+    deployment: HostDeploymentSpec,
+    byAppId?: ReadonlyMap<string, HostDeploymentStatus>,
+  ): DeploymentIssue | undefined {
+    const issue = this.deploymentIdIssue(deployment);
+    if (issue) return issue;
+    const statusByAppId = byAppId
+      ? byAppId.get(deployment.appId)
+      : [...this.statuses.values()].find(
+          (status) => status.appId === deployment.appId,
+        );
     if (statusByAppId && statusByAppId.id !== deployment.id) {
-      throw new Error(
-        `App "${deployment.appId}" is already managed by deployment "${statusByAppId.id}"`,
-      );
+      return {
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+        error: `App "${deployment.appId}" is already managed by deployment "${statusByAppId.id}"`,
+      };
     }
+  }
+
+  private preflightWholeHostRestore(
+    specs: HostDeploymentSpec[],
+    check?: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
+  ) {
+    // Whole-Host sets replace omitted deployments, so an App can change deployment IDs.
+    const result = filterDeployments(
+      specs,
+      (spec) => check?.(spec) ?? this.deploymentIdIssue(spec),
+    );
+    if (!result.rejected.length) return result;
+
+    // If a rejected entry names the old ID, its App must stay in place even when
+    // another entry requests that App under a new ID.
+    const reserved = new Map<string, string>();
+    for (const item of result.rejected) {
+      const status =
+        item.deploymentId === null
+          ? undefined
+          : this.statuses.get(item.deploymentId);
+      if (status) reserved.set(status.appId, status.id);
+    }
+    if (!reserved.size) return result;
+    const indexes = new Map(specs.map((spec, index) => [spec, index]));
+    result.deployments = result.deployments.filter((spec) => {
+      const oldId = reserved.get(spec.appId);
+      if (oldId === undefined || oldId === spec.id) return true;
+      result.rejected.push({
+        index: indexes.get(spec)!,
+        appId: spec.appId,
+        deploymentId: spec.id,
+        errorCode: 'DEPLOYMENT_IDENTITY_CONFLICT',
+        error: `App "${spec.appId}" is already managed by deployment "${oldId}"`,
+      });
+      return false;
+    });
+    result.rejected.sort((a, b) => a.index - b.index);
+    return result;
+  }
+
+  private preflightRestore(
+    specs: HostDeploymentSpec[],
+    check?: (spec: HostDeploymentSpec) => DeploymentIssue | undefined,
+  ) {
+    const byAppId = new Map<string, HostDeploymentStatus>();
+    for (const status of this.statuses.values()) {
+      if (!byAppId.has(status.appId)) byAppId.set(status.appId, status);
+    }
+    return filterDeployments(
+      specs,
+      (spec) => check?.(spec) ?? this.identityIssue(spec, byAppId),
+    );
   }
 }
 
@@ -1261,136 +1554,6 @@ function sameEnv(
   const left = Object.entries(a ?? {});
   if (left.length !== Object.keys(b ?? {}).length) return false;
   return left.every(([key, value]) => b?.[key] === value);
-}
-
-function validateDeploymentSet(deploymentSet: HostDeploymentSet): void {
-  if (!deploymentSet || typeof deploymentSet !== 'object') {
-    throw new Error('Deployment set must be an object');
-  }
-  if (
-    !Number.isSafeInteger(deploymentSet.revision) ||
-    deploymentSet.revision < 1
-  ) {
-    throw new Error('Deployment set revision must be a positive safe integer');
-  }
-  if (!Array.isArray(deploymentSet.deployments)) {
-    throw new Error('Deployment set deployments must be an array');
-  }
-  const deploymentIds = new Set<string>();
-  const appIds = new Set<string>();
-  const basePaths = new Set<string>();
-  for (const spec of deploymentSet.deployments) {
-    if (!spec || typeof spec !== 'object') {
-      throw new Error('Deployment must be an object');
-    }
-    if (!/^[a-zA-Z0-9._-]+$/.test(spec.id)) {
-      throw new Error(`Invalid deployment ID "${spec.id}"`);
-    }
-    if (!/^[a-zA-Z0-9_-]+$/.test(spec.appId)) {
-      throw new Error(`Invalid app ID "${spec.appId}"`);
-    }
-    if (spec.desiredState !== 'running' && spec.desiredState !== 'stopped') {
-      throw new Error(
-        `Invalid desired state "${String(spec.desiredState)}" for deployment "${spec.id}"`,
-      );
-    }
-    if (spec.backend !== 'in-process' && spec.backend !== 'external-service') {
-      throw new Error(
-        `App backend "${String(spec.backend)}" is not supported by this host version`,
-      );
-    }
-    if (
-      spec.hostname !== undefined &&
-      (typeof spec.hostname !== 'string' ||
-        !/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/i.test(spec.hostname))
-    ) {
-      throw new Error(
-        `Invalid host name "${String(spec.hostname)}" for deployment "${spec.id}"`,
-      );
-    }
-    if (
-      spec.activation !== undefined &&
-      spec.activation !== 'lazy' &&
-      spec.activation !== 'eager'
-    ) {
-      throw new Error(
-        `Invalid activation policy "${String(spec.activation)}" for deployment "${spec.id}"`,
-      );
-    }
-    for (const field of ['idleStopMs', 'dormantAfterMs'] as const) {
-      const value = spec[field];
-      if (value !== undefined && (!Number.isSafeInteger(value) || value < 0)) {
-        throw new Error(
-          `Invalid ${field} "${String(value)}" for deployment "${spec.id}"`,
-        );
-      }
-    }
-    const restartPolicy = (
-      spec as HostDeploymentSpec & { restartPolicy?: unknown }
-    ).restartPolicy;
-    if (restartPolicy !== undefined) {
-      throw new Error(
-        `Restart policy is not supported by the in-process backend for deployment "${spec.id}"`,
-      );
-    }
-    if (
-      !spec.artifact ||
-      typeof spec.artifact !== 'object' ||
-      typeof spec.artifact.key !== 'string' ||
-      typeof spec.artifact.appId !== 'string' ||
-      typeof spec.artifact.version !== 'string' ||
-      typeof spec.artifact.checksum !== 'string'
-    ) {
-      throw new Error(`Invalid artifact reference for deployment "${spec.id}"`);
-    }
-    if (spec.env !== undefined) {
-      if (
-        !spec.env ||
-        typeof spec.env !== 'object' ||
-        Array.isArray(spec.env) ||
-        Object.entries(spec.env).some(
-          ([key, value]) =>
-            !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || typeof value !== 'string',
-        )
-      ) {
-        // Names only: values may be secrets.
-        throw new Error(`Invalid environment for deployment "${spec.id}"`);
-      }
-    }
-    if (spec.config !== undefined) {
-      if (
-        !spec.config ||
-        typeof spec.config !== 'object' ||
-        spec.config.provider !== 'file' ||
-        (spec.config.path !== undefined &&
-          (typeof spec.config.path !== 'string' ||
-            !path.isAbsolute(spec.config.path)))
-      ) {
-        throw new Error(`Invalid file config for deployment "${spec.id}"`);
-      }
-    }
-    if (deploymentIds.has(spec.id)) {
-      throw new Error(`Duplicate deployment ID "${spec.id}"`);
-    }
-    if (appIds.has(spec.appId)) {
-      throw new Error(`Duplicate app ID "${spec.appId}"`);
-    }
-    deploymentIds.add(spec.id);
-    appIds.add(spec.appId);
-    if (spec.artifact.appId !== spec.appId) {
-      throw new Error(
-        `Deployment "${spec.id}" artifact app ID must match "${spec.appId}"`,
-      );
-    }
-    const basePath = spec.basePath ?? `/${spec.appId}`;
-    if (!/^\/[a-zA-Z0-9_-]+$/.test(basePath) || basePath.startsWith('/__')) {
-      throw new Error(`Invalid deployment base path "${basePath}"`);
-    }
-    if (basePaths.has(basePath)) {
-      throw new Error(`Duplicate deployment base path "${basePath}"`);
-    }
-    basePaths.add(basePath);
-  }
 }
 
 /**

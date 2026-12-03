@@ -1,5 +1,30 @@
 # @nocobase/dev-config
 
+## 0.1.0-beta.28
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 91beb98: Reuse database task build manifests when only source timestamps change and keep validating their source and JavaScript checksums.
+
+## 0.1.0-beta.26
+
+### Patch Changes
+
+- a6b9b74: Refresh plugin styles when registering a client plugin during development, keep parent links available on untitled detail pages, and preserve navigation state across settings redirects.
+
 ## 0.1.0-beta.25
 
 ### Patch Changes

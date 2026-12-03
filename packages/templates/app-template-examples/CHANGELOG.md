@@ -1,5 +1,765 @@
 # @nocobase/app-template-examples
 
+## 2.0.0-beta.9
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [f872a29]
+- Updated dependencies [919e61b]
+- Updated dependencies [93313a4]
+- Updated dependencies [18fc7f3]
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.24
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-cli@1.0.0-beta.44
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.15
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-file-example@1.0.0-beta.30
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.14
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-agents@2.0.0-beta.24
+
+## 2.0.0-beta.8
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+- Updated dependencies [99a369c]
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+- Updated dependencies [b2f673a]
+- Updated dependencies [3969b7e]
+- Updated dependencies [a54f2e0]
+- Updated dependencies [deb6faa]
+- Updated dependencies [d25946f]
+- Updated dependencies [14ea7dd]
+- Updated dependencies [cf17fe2]
+  - @nocobase/app-plugin-agents@2.0.0-beta.24
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-cli@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.14
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.30
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.9
+  - @nocobase/app-plugin-database-example@0.1.0-beta.12
+  - @nocobase/app-plugin-file-example@1.0.0-beta.30
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.15
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.23
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.16
+  - @nocobase/app-plugin-message-broker-example@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.16
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.17
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.19
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.11
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.28
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.13
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.13
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.14
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.31
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.27
+  - @nocobase/app-plugin-mail@1.0.0-beta.32
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+
+## 2.0.0-beta.7
+
+### Patch Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+- de299d9: Restore the System settings shortcut to the bottom of the application sidebar on desktop and in the mobile navigation drawer.
+- Updated dependencies [f4903ea]
+- Updated dependencies [6c48b5d]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [eb43366]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+- Updated dependencies [3bca07d]
+- Updated dependencies [eb43366]
+  - @nocobase/app-plugin-agents@2.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-file-example@1.0.0-beta.30
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.27
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.23
+  - @nocobase/app-plugin-mail@1.0.0-beta.32
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.13
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.19
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.29
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.31
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.30
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.9
+  - @nocobase/app-plugin-database-example@0.1.0-beta.12
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.15
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.16
+  - @nocobase/app-plugin-message-broker-example@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.16
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.17
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.11
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.28
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.13
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.13
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.14
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
+## 2.0.0-beta.6
+
+### Patch Changes
+
+- Updated dependencies [37ad166]
+  - @nocobase/message-broker@0.1.0-beta.1
+
+## 2.0.0-beta.5
+
+### Patch Changes
+
+- c1f20c6: Rotate audit JSON Lines files by UTC date and configurable size with `rotating-file-stream`, and retain archives for at least the configured duration after the last write. Existing file paths become prefixes for dated, numbered segments. The previous unsegmented files stay in place.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [c1f20c6]
+- Updated dependencies [24d0cad]
+- Updated dependencies [cf23bfe]
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-users@2.0.0-beta.24
+  - @nocobase/app-plugin-agents@2.0.0-beta.22
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.24
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.22
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.35
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.25
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.26
+  - @nocobase/app-plugin-mail@1.0.0-beta.31
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.12
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.10
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.12
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.28
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.29
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.9
+  - @nocobase/app-plugin-file-example@1.0.0-beta.29
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.22
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.16
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.16
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.11
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.13
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.14
+  - @nocobase/app-cli@1.0.0-beta.41
+
+## 2.0.0-beta.4
+
+### Minor Changes
+
+- c12d990: Allow signed-in App Routes to render without the application header and sidebar while keeping sign-in and page permissions.
+
+### Patch Changes
+
+- cc0bf33: Run outstanding sample data when enabled on existing databases. Write seed history only after a successful run and omit disabled sample seeds from dry-run plans. Apply the preview environment's sample data setting on every deployment and document the guidance for adding sample seeds to business changes.
+- 4561d5f: Add a message broker for publishing and consuming messages within and across applications: business events, asynchronous commands and integration with external systems. Plugins publish and consume through logical names that the `messageBroker` configuration maps to the middleware's resources, so switching middleware changes configuration only. Backends declare their capabilities, and the service refuses at startup or at the call a subscription or call that needs one the backend lacks; startup fails naming any middleware resource that does not exist. Messages published inside a database transaction are stored in an outbox and sent after the commit, never after a rollback, and survive a crash; subscriptions can use an inbox that records each message in the same transaction as the handler's database writes, so a repeated message does not repeat them. Backend packages run the shared backend contract tests from `@nocobase/message-broker/contract`. The default and examples templates register the in-memory backend and the outbox plugin, the examples template adds a runnable example plugin with business tables, and the application development Skill gains a guide to choosing between jobs, queues and the message broker and to using it.
+- 87e3dac: Add an `sms` notification channel type with built-in Alibaba Cloud and Tencent Cloud services, private credential mappings, readable SMS error codes, test send and notification-rule support, and list the new channel type in the notification settings.
+- 52d0b0d: Configure audit capture for application operations and send events to multiple named destinations, including JSON Lines files. Configuring a destination enables explicitly declared audit operations by default. Audit uses the application authentication settings for its trusted proxies and forwarded IP headers.
+
+  The official templates assemble auditing with `AuditProvider` and ship the file driver. Custom application composition roots can add the provider and the audit configuration factory when they use audit routes or transports. Applications using only `@nocobase/app-server` can start without the audit package.
+
+  Built-in audit operations store English default names and translation keys. The official templates load Repository labels in the viewer's language, and JSON Lines keeps the original event names. Separate labels identify assigning and removing permission sets and enabling and disabling users and keys.
+
+- 1b92cdb: Use ampersands in English settings navigation labels, including “Roles & permissions” and “Workflows & automation”.
+  Use “角色与权限” for the Simplified Chinese roles and permissions label.
+- 1b92cdb: Move the System settings shortcut from the sidebar footer to the header beside the account menu. Header actions can target a host application page with `app:<routeName>` and use `beforeAccount` placement to remain visible on mobile, and disabling system settings routes also removes the shortcut.
+- 78bdca8: Use “Authentication” in English and “身份认证” in Simplified Chinese in navigation, page headings and permission settings.
+- 9acf418: Reuse committed Collection definitions in PostgreSQL and SQLite transactions and invalidate them across replicas when the schema changes.
+- Updated dependencies [55277b8]
+- Updated dependencies [5e73680]
+- Updated dependencies [11f5151]
+- Updated dependencies [2b77e0d]
+- Updated dependencies [2b77e0d]
+- Updated dependencies [5e73680]
+- Updated dependencies [173ab75]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [cc0bf33]
+- Updated dependencies [169b1fb]
+- Updated dependencies [4561d5f]
+- Updated dependencies [87e3dac]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [52d0b0d]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [26ba243]
+- Updated dependencies [78bdca8]
+- Updated dependencies [91a8ff2]
+- Updated dependencies [87e3dac]
+- Updated dependencies [9acf418]
+  - @nocobase/app-plugin-agents@2.0.0-beta.21
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.23
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.9
+  - @nocobase/app-cli@1.0.0-beta.41
+  - @nocobase/app-server@5.0.0-beta.12
+  - @nocobase/app-plugin-foundation@0.1.0-beta.23
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.11
+  - @nocobase/db@1.0.0-beta.31
+  - @nocobase/app-plugin-mail@1.0.0-beta.30
+  - @nocobase/message-broker@0.1.0-beta.0
+  - @nocobase/app-plugin-message-broker-example@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.22
+  - @nocobase/app-plugin-notification@2.0.0-beta.11
+  - @nocobase/audit@0.1.0-beta.0
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/app-plugin-authentication@2.0.0-beta.26
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.29
+  - @nocobase/app-plugin-authorization@1.0.0-beta.41
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.21
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.22
+  - @nocobase/app-plugin-users@2.0.0-beta.23
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.25
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.28
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.10
+  - @nocobase/app-plugin-file@1.0.0-beta.34
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.13
+  - @nocobase/app-plugin-file-example@1.0.0-beta.28
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.20
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.27
+  - @nocobase/db-sqlite@0.1.0-beta.6
+
+## 2.0.0-beta.3
+
+### Minor Changes
+
+- 6cb232f: Change `LifecycleDiagram` to default to compact `process` presentation (previously `classic`) with inline pill actions, and add explicit `exitStates` support for multi-stage early-termination outcomes.
+
+  Behavior change for newly created applications and code regenerated from the updated Skill (existing applications retain their copied component source): callers that omit `presentation` now render in `process` mode, where backward and self-transitions move from canvas edges into node hover/focus notes, `revealEdges` and `auxiliaryEdges` props are ignored in favor of process routes, and `initialMinZoom` defaults to `0.1` instead of `0.7`. Pass `presentation="classic"` to keep the previous full-edge card layout. Folded `exitStates` appear in each source stage's hover/focus notes and mark execution termination directly on the stopping stage.
+
+### Patch Changes
+
+- f5b066d: Show the source template name and version together in the application sidebar.
+- Updated dependencies [89c4785]
+- Updated dependencies [6cb232f]
+- Updated dependencies [8be5180]
+  - @nocobase/app-cli@1.0.0-beta.40
+  - @nocobase/app-plugin-foundation@0.1.0-beta.22
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.21
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.28
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.8
+  - @nocobase/app-plugin-database-example@0.1.0-beta.12
+  - @nocobase/app-plugin-file-example@1.0.0-beta.28
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.15
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.15
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.20
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.15
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.17
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.18
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.10
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.28
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.13
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.12
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.13
+
+## 2.0.0-beta.2
+
+### Patch Changes
+
+- 63100e7: Include the PostgreSQL 17, MySQL 8.4 and MariaDB client tools in the production image, on amd64 and arm64, so that application backups can dump and restore those databases, and create `/app/backups` for a deployment host's backup volume.
+- Updated dependencies [019d5ec]
+- Updated dependencies [fcc0c18]
+- Updated dependencies [3635b25]
+- Updated dependencies [e444ed6]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.40
+  - @nocobase/app-server@5.0.0-beta.11
+  - @nocobase/app-plugin-mail@1.0.0-beta.29
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.28
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.12
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.10
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.27
+  - @nocobase/app-plugin-file-example@1.0.0-beta.27
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.19
+  - @nocobase/app-plugin-authentication@2.0.0-beta.25
+  - @nocobase/app-plugin-file@1.0.0-beta.34
+  - @nocobase/app-plugin-agents@2.0.0-beta.20
+
+## 2.0.0-beta.1
+
+### Patch Changes
+
+- 300f760: Allow applications to exclude contributed routes by ID and hide toolbar shortcuts linked to excluded or inaccessible pages.
+- 28a7606: Add built-in backup commands, disk-specific path exclusions, and application compatibility checks for restore.
+- 8ff2df3: Applications can disable system settings, personal settings, chat, inbox and mail workspace routes independently. All five are enabled by default, so existing applications keep their pages when upgrading. Plugins can turn off their own pages with `{ disabled: true }` on `defineAppRoutes()` and the settings route helpers; disabled routes behave like `excludedRouteIds`, so overrides and header actions that target them no longer fail.
+- 6a3bb3e: Remove the distributed readiness plugin from the open-source templates. Existing applications can remove it with the plugin CLI or migrate to the Pro cluster readiness plugin.
+- Updated dependencies [300f760]
+- Updated dependencies [29c62bd]
+- Updated dependencies [28a7606]
+- Updated dependencies [8e7f898]
+- Updated dependencies [f3ae984]
+- Updated dependencies [8ff2df3]
+- Updated dependencies [5fcb0c8]
+- Updated dependencies [e848c53]
+- Updated dependencies [28a7606]
+- Updated dependencies [6a3bb3e]
+  - @nocobase/app-plugin-agents@2.0.0-beta.20
+  - @nocobase/app-plugin-authentication@2.0.0-beta.25
+  - @nocobase/app-server@5.0.0-beta.10
+  - @nocobase/app-cli@1.0.0-beta.39
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.8
+  - @nocobase/app-plugin-mail@1.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.34
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.27
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.27
+  - @nocobase/app-plugin-file-example@1.0.0-beta.27
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.19
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.12
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.24
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.27
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.7
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.20
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.14
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.17
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.9
+  - @nocobase/app-plugin-authorization@1.0.0-beta.39
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.22
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.20
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.21
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.4
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.21
+  - @nocobase/app-plugin-foundation@0.1.0-beta.21
+  - @nocobase/app-plugin-notification@2.0.0-beta.10
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.10
+  - @nocobase/app-plugin-users@2.0.0-beta.22
+  - @nocobase/lifecycle@0.1.0-beta.7
+
+## 2.0.0-beta.0
+
+### Major Changes
+
+- a6b9b74: Move user and role management from template-owned pages into plugins. When upgrading a customized application, migrate imports of the removed template files and register role editor extensions through the authorization plugin.
+
+### Minor Changes
+
+- a6b9b74: The Agents plugin now brings its own UI: registering `agents()` adds the ✦ button in the header (header action `agent`, its badge the conversations waiting for the viewer), the Agent panel beside the content (loaded the first time it opens; full screen on phones), the conversation page `/chat/:conversationId` (route `agentChat`), System settings › AI (Agent, Model services, Runtimes, Skills, Usage) and Personal settings › Preferences › Agent. The UI Library's `agent-chat` block moved into the plugin and is generated from it. Customize with options (`agents({ headerAction, panel: { width, defaultOpen }, chatPath })`), extension points (`useAgentContext`, `AskAgentButton`, `agents.toolRenderers.add`, `agents.slots.composerActions|messageActions|emptyState.add`, `agents.preferenceSections.add`), `agents.components.replace(name, Component)`, `routeComponentOverrides` and `headerActionOverrides`; the `settingsRoutes` option is gone because the settings pages are always registered.
+
+  The settings pages and their API check settings items instead of page grants: Agent `agents.agents`, Model services `agents.services`, Runtimes `agents.runners`, the new Skills `agents.skills` and Usage `agents.prices`. The usage report is open to anyone signed in (every run for a reader of usage, otherwise their own runs); the Usage page shows the prices in a Prices tab (`?tab=prices`). Migration `202611210001_ag_settings_grants` gives existing roles the matching Skills and Usage grants, so they keep what they could do; rolling it back removes only the grants it added. Each agent can limit who may chat with it to roles (`chatRoles`, migration `202611210002_ag_agent_chat_roles`; existing agents stay open to everyone): others, managers of agents included, do not see it in the panel and the chat API answers 403 to creating, sending, queueing and switching; only root chats with every agent, and the team default Agent must stay open to everyone. The Agent page opens an agent's details with its settings, business actions, default skills and runs, read-only for who does not manage agents. A person sets their own reasoning effort in Personal settings › Preferences › Agent (`ChatPreferences.effort`, migration `202611210003_ag_chat_preference_effort`), which new conversations take where the agent offers it. Other plugins register model service providers with `agents.models.providers.register`, listed by `GET /api/agents/modelProviders`.
+
+  `@nocobase/app-client` adds layout extensions: a plugin's `layoutExtensions` contribute a provider around the signed-in layout and an aside the layout renders beside its content (`AppLayoutProviders`, `AppAsideOutlet`). Both templates render them and register the Agents plugin only, with no Agent page code; Examples drops its copied `nocobase-agent-chat` block, its Agent pages under business navigation and the hard-coded header chat button. Applications that copied the block before should delete it (and the code mounting it), or keep it with `agents({ headerAction: false, panel: false })`.
+
+- a6b9b74: Move the Roles and permissions pages out of the application templates into `@nocobase/app-plugin-authorization`. Its client plugin now registers them in the System settings' Accounts and permissions category, with the Roles and Data rules tabs, the role editor and Default access; an application passes its page catalog, business objects and page titles through the plugin's `pageCatalog`, `workspace` and `pageTitles` options, or leaves the pages out with `routes: false`. Other packages extend the page through `authorizationSettingsToken` from the new `@nocobase/app-plugin-authorization/client/settings` entry point: `pageTabs` adds a top tab, `ruleTabs` a kind of data rule and `roleTabs` a tab of a role's detail. Default access now registers its tab under Data rules this way. The tab bar shows only the tabs the viewer may open. Route names, paths and settings ids are unchanged, so links and existing grants keep working. The templates drop their copies of these pages, components and tests, and the upgrade guide describes the move.
+- a6b9b74: Add the read-only Cluster and distributed settings page and `GET /api/distributed/status`, which show the backend each shared service selected on the answering instance, whether it is shared between instances, and what must change before running several instances, with server and client extension points. Caching, concurrency, Jobs, Queue and Realtime gain a read-only `describe()` and let an adapter declare `sharing: 'local' | 'shared'` when it registers. The file plugin reports the file collections stored on a local disk. Both application templates register the plugin.
+- a6b9b74: Replace the App Foundation overview with a Plugins page under System settings › System (`/settings/plugins`): the plugins an application uses, their versions and states, grouped as enabled and not enabled, with the plugins needing attention first and the commands that enable, update or disable each one. It reads `GET /api/foundation/plugins`, and both the page and the API require the new «Plugins · View» settings item (`foundation.plugins` / `read`) instead of unrestricted access. A plugin that ships only a CLI entry counts as enabled when the application's `cli/plugins.ts` registers it, and the disable command lists separately the enabled plugins that need it and those that only use it optionally. The earlier `/settings/foundation` and `/settings/capabilities` addresses open the new page.
+
+  Removed: the capability overview, the Features and extensions guide and all of its detail pages, the source, API and database scans with their evidence, module matrix and record counts, the saved snapshots and background scan, the `foundation modules build` command and its `afterServerBuild` hook, the `foundation` configuration section with `FOUNDATION_SCAN_ON_START`, the `page:capability-guide` grant, and the `./capability-guide`, `./cli`, `./config` and `./client/pages` exports together with `CAPABILITY_GUIDE_ACCESS`, `groupFoundationNavigation` and the client factory's options. A new migration drops the `foundationSnapshots` table. Both templates register `foundation()` without options, no longer register the plugin's CLI or its configuration section, and the default template's home page no longer shows the built-in capability cards.
+
+- a6b9b74: Add the platform pieces for message features. Personal settings gain a built-in `messages` category (Messages), after Preferences and before Other, shown only when a page joins it. A route's `navigation` may declare a `badge` hook returning `{ count, tone? }`, and the menu shows the count beside the entry at any depth, nothing at zero; a layout's `badges` still replace it. Plugins and applications register buttons in the header's right-hand area with `headerActions` (`{ name, order, component, auth?, badge? }`), rendered by order with their badges and the account menu last, collapsing the buttons that render something into a More popover on phones; `useHeaderActions({ signedIn })` gives a signed-out visitor only `auth: 'optional'` actions, without badges. An application hides or replaces one by name with `headerActionOverrides`. The templates render header actions and declared badges, and Examples registers its Agent chat button as the `agent-chat` header action.
+- a6b9b74: Notify people instead of channels. Notification templates become notification kinds that declare a policy per channel type (`required`, `on` or `off`), and the notification service gains `notify(kind, { to: userIds, data, target, source, idempotencyKey })`, which applies each person's choices, reaches them through every channel type that can (in-app by user, email by account address, web-push by enabled device) and makes one ordinary `send()`; `send()` and `sendTransient()` are unchanged. Each person chooses channels per kind in the new `notificationPreferences` table through `GET`/`PUT /api/notifications/preferences`; required channels cannot be turned off. In-app items record their kind, category and source, and the inbox list filters by `category`. The plugins now own every notification page: the in-app client plugin registers the `/inbox` page and the header's inbox button with a pending-or-unread badge and exports inbox entry renderers and pending sources as extension points, replacing `NotificationInAppInbox` and `NotificationInAppProvider`; the notification client plugin registers System settings › Messages › Notifications (channels with a test send to yourself, kinds, and a filterable delivery log with retry) and Personal settings › Messages › Notifications, with channel type displays and personal sections as extension points, and web-push adds its devices section. The settings pages and their API check the new `notification` settings item (`read`, `manage`) instead of `page:notification.templates` and `page:notification.logs`, and `/api/notifications/templates` is replaced by `/api/notifications/kinds`. Projects and the notification example send with `notify()`; Projects drops its `inboxChannel` option. Both templates drop their copied inbox and notification template pages and only register the plugins, and Examples registers web-push with a sample channel.
+- 1048669: Role permissions are set in two tabs. Menus only decides which menus a role sees in the sidebar, stored as page access apart from every action, and warns when a checked menu's page would open empty because the role cannot view its object. Business objects sets each object's actions and data scope once for every menu that uses it, so an object used by several pages has one setting, and an action that also reads another object’s records, such as creating a contact for a customer, follows that object’s View scope and can only be narrower. Pages declare the objects they use in `permissionWorkspaceSelection.pages`, for reference only, and the Permission check lists the menus a user sees and their actions per object.
+- 1048669: Roles and permissions set a role in three tabs. Menus choose which business menus the role sees in the sidebar and are stored as page access on their own; Business objects set each object's actions and data scope once for every menu that uses it, with other actions following or narrowing View and scopes titled by their registered collections; System settings set each settings page's actions without data scopes, and a settings page shows in the sidebar once the action that opens it is on. Actions that can grant permissions carry a warning, the system administrator is shown as unrestricted, a role can be duplicated, and switching roles asks before discarding unsaved changes.
+- a6b9b74: Declare the templates' System settings with `defineSystemSettingsRoutes()` and switch the sidebar to a settings menu on `/settings` pages. The System settings entry now stands apart at the bottom of the business menu and opens the first settings page the viewer may open; on any settings page the sidebar shows Back, returning to the page the viewer left, followed by each category over the modules the viewer may open, in the mobile drawer as well. The settings home, Users, Roles and permissions (formerly Permission management), Database (Database Explorer) and Notifications are settings routes placed in the built-in categories — Accounts and permissions, Data and files, and Messages — with App Foundation in System, and settings pages contributed by plugins join the same menu. Add personal settings under `/me`, opened from the first item of the account menu: the built-in Account, Preferences and Other categories with a Language and appearance page, Back that keeps the page left while moving between system and personal settings, and the person's identity above the menu; every personal settings page, a plugin's included, is at most 860px wide, and the Personal settings breadcrumb leads back to `/me`. A settings page that declares its own breadcrumb, such as a skill page, still starts with System settings or Personal settings. Back from a settings page the tab opened on directly leads to the home page, and it returns only to paths inside the application. The built-in category titles now come from `@nocobase/app-client`, so the templates no longer translate them. Examples moves its settings pages under `/settings` (`/settings/users`, `/settings/roles`, `/settings/default-access`, `/settings/workflows`, `/settings/knowledge/indexing`) and redirects the former URLs, keeping the path, query and hash. Closing a default data scope form now returns to the list wherever it is mounted. The default template now registers Users and Permission management from the start, in the Accounts and permissions category; each module shows only to those its page grant admits. Examples declares its own CRM settings category ahead of the built-in ones, shown once it holds a page.
+
+### Patch Changes
+
+- a6b9b74: System keys act as no person: a record access can be declared `personal` (the built-in "records I own" and "records I created" are), and a key scope marked `personless` gets no records from default access or sharing rules that select by one, while restriction rules still apply; sharing rules refuse subjects a subject type keeps from being shared with (`filterShareable`), which the users plugin uses to refuse service accounts. Permission Sets can be protected by key prefix, so every process protects a system key's hidden set, including one another process created later.
+
+  A system key's data scope may be limited to chosen records the person giving it can see (`GET /api/apiKeys/scopeRecords`, the permission table's "Selected records"), checked again on the server; every record or records of another person are refused. Permission changes are serialized per key and written with their activity in one transaction. Owners must be active members, and owners are told a week before a system key expires. Idle disabling follows the rule each key took when it was created or rotated, and rotating clears the last reminder. Managed keys are only viewed, disabled or deleted by administrators; notices to their manager are stored and delivered again until taken. `adopt` takes the key to adopt, keeps its own scope and runs in one transaction. The system key and members' key lists filter and page in the database. Permission check shows a key's state, what it covers and the records it keeps, refuses everything for a disabled or expired key, and opens from a personal key's detail too.
+
+- a6b9b74: Add two settings pages to the authentication plugin. System settings › Accounts › Sign-in and authentication (`/settings/authentication`) shows the effective sign-in methods, registration, password, password recovery and session settings, where each value comes from (environment variable, `config.yml`, code or default), the problems to fix such as password recovery being off or `app.publicOrigin` missing, a "How to change" snippet per section, and a "How to enable" guide for single sign-on, social sign-in, two-factor authentication and passkeys that builds the callback URL where one is needed and an editable prompt for a development agent to turn the method on in the application's repository; it is read-only and saves nothing. Personal settings › Account › Account and security (`/me/security`) lets every signed-in person change their password, sign out of other devices, see and sign out command-line and browser sessions, and link or unlink single sign-on and social accounts through Better Auth's own endpoints. Applications replace either page with `authentication({ settingsComponentLoader, accountSecurityComponentLoader })` or `routeComponentOverrides`, and name the providers their sign-in page shows a button for with `authentication({ signInButtons })`.
+
+  The authentication plugin adds `GET /api/authentication/settings`, which needs the new `authentication.settings` settings item's `read` action and never returns a secret, signing key, client secret or mail credential, and `GET /api/authentication/providers`, the providers a signed-in person can link. Other plugins add rows to the page's sign-in methods with `signInMethodsToken`; the API keys plugin adds its API keys row. The authorization plugin declares the `authentication.settings` item and binds `authenticationSettingsAccessToken`. The templates' `config.example.yml` points to the new page.
+
+- a6b9b74: Rework a role's detail in Roles and permissions into the Page access, Operations, System settings and Members tabs, followed by the tabs other packages register through `roleTabs`. A composite now names the pages it is used on with `usedOn(...)` and an action the pages that turn it on with `defaultFor(...)`; neither grants anything, and the options routes return both. Checking a page turns on its declared operations at their default scope and says so, each page shows how many of its operations are on and whether it opens empty, each operation lists the pages it is used on and warns when none of them is open, and operations used on no page are grouped under Other operations. System settings pages offer None, View and Manage above their individual switches and mark high-risk actions. Saving a role first reviews every change and marks high-risk grants, and members are added and removed at once. The page explains how roles, default access, sharing and restriction rules combine. The customer and sales examples declare the pages their operations are used on.
+- 1048669: Document table-keyed authorization policies, role assignments, sample data, and workflow management. Support action-specific scope captions by slot key, and keep template route tests compatible with application settings registration.
+- a6b9b74: Register the Foundation overview and capability guide as system settings pages. The overview moves to `/settings/foundation` with a redirect from its previous address, and capability guide links keep their existing URLs. Without `settingsGroup` the pages join the built-in System category.
+- a6b9b74: Mail registers its own pages: **Mail** (`/mail`, with the unread count in the navigation), **Team mail** (`/mail/team`), **Personal settings › Messages › Mail accounts** (`/me/mail`) and **System settings › Messages › Mail** (`/settings/mail`), each replaceable by route name with `routeComponentOverrides`; `mail({ routes })` moves or hides the two navigation entries. `mail.oauthReturnUrl` now defaults to `/me/mail`. Team mail and Mail settings permissions are registered with the authorization plugin and can be granted on the role permission page, and every `/api/mail` route checks the same requirement its page declares. Applications extend the pages through `mailExtensionsToken`: `providerTypes`, `slots.messageAside`, `slots.composeToolbar`, `slots.workspaceActions`, `templateVariables` and `composer.onComplete`; the existing page props keep working. New `GET /api/mail/settings/overview`, member, account, result and time filters on `/settings/syncRuns` and `/settings/submissions`, which now page by `pageToken` instead of `page` so rows added or cleaned up between two pages neither repeat nor go missing, and retry and cancel of other members' runs and sends under `/settings`, offered only to a caller holding `manage`. Each `/api/mail` route declares the permission it checks as its `x-cli.action`, so the command line offers it only to callers holding that permission. `GET /api/mail/submissions?groupByBatch=true` now lists single and scheduled sends beside whole bulk sends, counting each as one entry. Finished sync runs and sends are deleted after `mail.logRetentionDays` (`MAIL_LOG_RETENTION_DAYS`, default 90, `0` keeps them), and a migration indexes both log tables by creation time. `/settings/submissions` no longer returns subjects, bodies or addresses, and failures on the settings logs no longer name the recipients of a partial delivery. Mail Example drops its five pages and extends Mail's pages instead, with a **Set up demo mailboxes** workspace action.
+
+  **Permission upgrade, without a compatibility layer:** `page:mail.workspace/access` is unchanged. `page:mail.management/access` is replaced by `mail:mail.management/view` (read-only Team mail), plus `mail:mail.management/process` for marking read, starring and archiving in bulk. `page:mail.admin/access` is replaced by `settings:mail.admin/read` (read-only Mail settings), plus `settings:mail.admin/manage` for retrying and cancelling other members' syncs and sends. Former grants are not converted and no longer open any route: check the application's role seeds and any code that writes these grants directly, and grant the replacements.
+
+- 1048669: The application templates' first-read instructions now state the permission rules generated applications broke: business-object IDs differ from table names, operations use short titles such as View and Create, a Create hides only its own scope slot and keeps its related-record scopes, and a duplicate business key answers 409 through a unique constraint.
+- a6b9b74: Support opening personal settings in a dialog over the current page with client.personalSettings.openMode. Personal settings pages and their plugin routes can also be opened directly under /me.
+- a6b9b74: Group personal settings into Account and Integrations, with a Preferences entry and palette icon under Account and personal API keys under Integrations.
+- a6b9b74: Refresh plugin styles when registering a client plugin during development, keep parent links available on untitled detail pages, and preserve navigation state across settings redirects.
+- 1048669: Saving a role keeps every scope it has on other objects' records while that object's View is off, so opening a seeded role and saving it, or only renaming it, no longer clears them; the editor shows the stored value read-only with "Needs X view" until an administrator turns that View on. The authorization guides explain how preset roles grant the View of the objects their operations read.
+- 1048669: Match a page to its primary business object by ID unless the app explicitly maps the page. Document how to configure the three role editor tabs, translate action descriptions and scope titles, and verify scoped access.
+- 1048669: Role permissions: applying new custom filter conditions to View sends actions with their own scope back to following View and says so, and a filter stored on an action that follows View is shown read-only.
+- 1048669: Applying a View's stored custom filter again no longer resets other actions' own filters, and locked filters show their stored conditions and scope name.
+- 1048669: The role editor shows each scope of an action with several data scopes on its own line and in full, wrapping long names instead of cutting them off. The business object list hides its group title when every object is in the same group, and public menus such as Home no longer show a "Visible to everyone" caption.
+- 1048669: Saving a role without touching a menu keeps each of its pages' access as stored, so a menu where only some pages open no longer opens the rest; checking or unchecking the menu still opens or closes all of them. Hidden data scopes of an action the role already has are kept exactly, missing or empty values included, and only an action turned on now gets their initial value. The role editor shows a stored data scope wider than View, or one View does not list, as it is until an administrator changes View, and its three tabs wrap their names and counts on phones.
+- 1048669: Keep template navigation tests compatible with application menu and account routes. Document how to assign existing users through User management, provision demo accounts, and configure lifecycle storage and test composition.
+- a6b9b74: Use the available width on settings pages, manage role names, copies, and deletion from the role list while configuring permissions in the adjacent panel, hide empty permission tabs, align user totals with pagination, and list Database under System.
+- a6b9b74: Ship the User management pages with `@nocobase/app-plugin-users`: registering `users()` now adds the user list at `/settings/users`, the New user dialog and the Edit user drawer to the Accounts and permissions category of System settings, with the same paths, route names, page access and behavior the templates had. The client entry exports `USERS_ROUTE_ID`, `USER_CREATE_ROUTE_ID` and `USER_EDIT_ROUTE_ID`, so an application can replace any one of these pages through `routeComponentOverrides` while the others stay the plugin's, and exports `UserForm` and `RoleSelection` for replacement pages. The templates no longer contain their own copy of these pages. An application created from an earlier template removes its `settingsUsers` route entry, or turns its customized copy into a route override, before updating; otherwise `/settings/users` is registered twice.
+- e6f2e33: Use the standard list empty state for workflow definitions and executions, and explain how to manage workflows with an Agent in the project repository.
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [44395d2]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [1048669]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [1048669]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [1048669]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [acc1f0d]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [0a61940]
+- Updated dependencies [b430b2d]
+- Updated dependencies [00f16da]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [aa05454]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [1048669]
+- Updated dependencies [1048669]
+- Updated dependencies [1048669]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a9b9146]
+- Updated dependencies [1048669]
+- Updated dependencies [a6b9b74]
+- Updated dependencies [a6b9b74]
+  - @nocobase/app-plugin-agents@2.0.0-beta.19
+  - @nocobase/authorization@1.0.0-beta.17
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.26
+  - @nocobase/app-plugin-authorization@1.0.0-beta.39
+  - @nocobase/app-plugin-users@2.0.0-beta.22
+  - @nocobase/app-plugin-authentication@2.0.0-beta.24
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.21
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.27
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.22
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.20
+  - @nocobase/app-plugin-distributed@0.1.0-beta.2
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/jobs@1.0.0-beta.7
+  - @nocobase/queue@1.0.0-beta.12
+  - @nocobase/app-server@5.0.0-beta.9
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.4
+  - @nocobase/app-plugin-file@1.0.0-beta.33
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.24
+  - @nocobase/app-plugin-foundation@0.1.0-beta.21
+  - @nocobase/app-plugin-notification@2.0.0-beta.10
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.7
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/app-plugin-mail@1.0.0-beta.27
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.14
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.21
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.10
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.19
+  - @nocobase/app-cli@1.0.0-beta.38
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.21
+  - @nocobase/app-plugin-i18n@1.0.0-beta.24
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.26
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.27
+  - @nocobase/db@1.0.0-beta.30
+  - @nocobase/app-plugin-file-example@1.0.0-beta.27
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.12
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.7
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.20
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.14
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.17
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.9
+  - @nocobase/app-plugin-database-example@0.1.0-beta.11
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.14
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.16
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.12
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.11
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+
+## 2.0.0-beta
+
+## 1.0.0-beta.84
+
+### Minor Changes
+
+- 2c66475: Let native online agent conversations choose a thinking level (the AI SDK's seven reasoning levels: provider default, none, minimal, low, medium, high or extra high) for any online chat model, passed to the provider through the AI SDK, with a notice in the conversation when the model reports it does not support the level, and a thinking level menu beside the model choice in the Examples chat and the UI Library agent-chat block.
+
+### Patch Changes
+
+- 2c66475: Move Online Agent thinking settings into the selected model's row with compact segmented levels, a separate provider-default choice, and immediate selection without a confirmation button. Show the full model name and current thinking level in the trigger, and size the picker to fit all levels. Keep Runner Agent choices unchanged.
+- Updated dependencies [51453de]
+- Updated dependencies [2c66475]
+- Updated dependencies [39f8245]
+- Updated dependencies [188e419]
+  - @nocobase/lifecycle@0.1.0-beta.6
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.20
+  - @nocobase/app-plugin-agents@2.0.0-beta.18
+
+## 1.0.0-beta.83
+
+### Patch Changes
+
+- 2f1338b: Pin direct NocoBase dependencies to the versions shipped with the application template. Existing applications can adopt these declarations during their normal template upgrade.
+- a727ebe: Preinstall plugins with their Skills, unregister them while retaining the development dependency, and use plugin remove for a complete uninstall. Create apps from Professional and Enterprise template packages by alias. Default preinstalls Web Push and its Skill for opt-in registration. Default preinstalls SQLite, PostgreSQL, MySQL, SQL Server and Oracle as development dependencies. Source configuration promotes the selected driver. Configuration checks, migrations and builds report missing production driver declarations and how to fix them. The application upgrade Skill covers Community to Professional or Enterprise and Professional to Enterprise while preserving existing plugin registrations and database choices.
+- Updated dependencies [848e4db]
+- Updated dependencies [e830c36]
+- Updated dependencies [a0e0c5b]
+- Updated dependencies [b737800]
+- Updated dependencies [858fcc4]
+- Updated dependencies [a727ebe]
+- Updated dependencies [18636df]
+- Updated dependencies [a1cfe45]
+- Updated dependencies [e90a91e]
+- Updated dependencies [b83a645]
+  - @nocobase/app-plugin-agents@2.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.8
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.23
+  - @nocobase/db@1.0.0-beta.29
+  - @nocobase/app-cli@1.0.0-beta.37
+  - @nocobase/app-plugin-file-example@1.0.0-beta.27
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.18
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.12
+  - @nocobase/app-plugin-authentication@2.0.0-beta.23
+  - @nocobase/app-plugin-file@1.0.0-beta.32
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.25
+  - @nocobase/db-sqlite@0.1.0-beta.6
+
+## 1.0.0-beta.82
+
+### Patch Changes
+
+- d3f0c92: Add the reusable workflow version selector and match its definition-header appearance to the category tag.
+- Updated dependencies [761fb01]
+- Updated dependencies [4967900]
+- Updated dependencies [761fb01]
+  - @nocobase/app-plugin-users@2.0.0-beta.21
+  - @nocobase/app-plugin-agents@2.0.0-beta.16
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.22
+
+## 1.0.0-beta.81
+
+### Minor Changes
+
+- 2bef6a7: Lifecycle definitions can now have several versions. A definition declares `key` (the process it is a version of), `version` (a positive integer, unique within the key) and `definitionField` (the record field naming the definition that created the record). A definition without `key` or `version` is registered as its name and 1 with a warning; the next minor release requires them. Registration refuses a version already taken, a key that is another definition's name, versions of one key that differ in collection or record fields, two versions without a `definitionField`.
+
+  `runtime.create()` writes the definition field in the same statement as the record, and no `set`, `accept` or creation value may write it. Every record operation, effect and continuation refuses a record bound to another definition, or to none, with the new `DEFINITION_MISMATCH` code (`FAILED_PRECONDITION`, with `metadata.bound`). Trigger sweeps only take their own definition's records through the new `IdleRecordQuery.match`. `boundLifecycle()` and `recordLifecycle()` find a record's definition from the process key or any version name, and `groups()`, `group()` and `groupStates()` list the versions and the union of their states. `RecordView` gains `lifecycle` and `definitionVersion`, descriptions gain `key`, `version` and `definitionField`, and `ParameterReadContext` gains `key`, while each concrete definition version owns its parameter contract and stored configuration. `LifecycleTestKit.create()` binds the record it inserts.
+
+  The lifecycle and office flow examples and the procurement and onboarding examples declare `key`, `version` and `definitionField: 'lifecycleDefinition'` on every definition, and their record routes and services act through the definition the record is bound to. The lifecycle example's description route takes an optional `definition` to describe one version. Office flow extractions and dispatch tasks also use runtime creation so their binding, applicable snapshot and creation history share the business transaction. This adds the migrations `202611130002_lifecycle_example_definition_binding`, `202611130003_office_flows_definition_binding`, `202611130004_procurement_definition_binding` and `202611130005_onboarding_definition_binding`, which add a nullable `lifecycleDefinition` column to each lifecycle table and bind existing records to the only definition that table has had. The Skill's procurement and onboarding business examples carry the same changes.
+
+- 2bef6a7: `useLifecycle()` and the hooks `createLifecycleHook()` returns draw a record with the definition it is bound to rather than the latest version: with a record id they read the record first and describe `view.lifecycle`. `LifecycleClient.describe()` takes an optional definition name, sent as the `definition` query parameter.
+
+  The lifecycle example adds a second expense version, `expenses-v2`, on the same table: reports above a new audit limit wait for an audit step. It reuses the first version's parameter groups and keeps its new `auditLimit` in a new `expenseAudit` group, so first-version reports resolve the same values as before. New reports start the second version; the sample data keeps reports of both. The expense list filters by the union of both versions' states (`GET /expenses?status=`), its metadata lists those states, and each report's page draws the version it runs.
+
+  Workflow management in the Examples template lists each process once, by key, described by its latest version, with execution counts over every version. `GET /workflows/definitions/{workflowId}` takes `version`, and an id naming a version by its own definition name, as older links do, describes that version. `GET /workflows/executions` takes `version` with `workflowId`, and every execution carries its `definition` and `version`; records of several versions on one table are counted and paged by their binding. An execution detail describes the record's own version. The pages add a version switch kept in the URL, a version column and filter for executions, and a link from an execution to its version. A key registered by two workflow sources is refused at startup.
+
+  The application development Skill explains when a change becomes a new version, how to copy a definition, the frozen parameter groups versions share, which entry points move and what to list at delivery, and how management pages show versions. The upgrade Skill adds the checklist for giving existing definitions a key, a version and a backfilled binding field, with a conflict list for records whose definition cannot be determined.
+
+### Patch Changes
+
+- 2bef6a7: Freeze complete, version-specific lifecycle parameters atomically with record creation, including business drafts. Keep instance parameters unchanged during edits, submissions, retries, continuations and worker restarts, and calculate state deadlines from state entry using the creation snapshot.
+
+  Remove the deferred snapshot boundary and independent startup-proof mechanism while retaining creation request idempotency. Reject missing or invalid instance snapshots without reading current configuration. Preflight complete historical payloads before configuration or schema writes, prefer reliable creation evidence, and supplement formerly live historical parameters once from their bound version's upgrade-time configuration. Preserve submitted thresholds and actual historical times; reject lost fixed snapshots or malformed evidence.
+
+  Update examples, parameter history, protected version editors and upgrade guidance. Custom LifecycleStore adapters must implement findRecords for bounded primary-key batch reads.
+
+  Recognize released per-source parameter revisions when recovering verified creation usage, preserve original group revisions and remove obsolete read modes from the recovered payload. Complete released partial submission snapshots only with their missing live fields, marking only upgrade-time additions as upgrade origin.
+
+  Expose default, configuration and upgrade parameter origins in schemas and instance details. Keep old definitions available and explicitly route new records to new behavior versions; old records can continue without waiting for completion.
+
+  Preserve the released default-based behavior of early expenses when supplementing missing parameters, keeping their approval limits and waiting duration independent of administrator configuration.
+
+- 2bef6a7: The workflow definition header in the Examples template names the selected version only in its version switch; the execution link beside the category shows the selected version's count without repeating the version. The lifecycle UI guidance in the application development Skill says the same.
+- Updated dependencies [71716c6]
+- Updated dependencies [8339722]
+- Updated dependencies [8339722]
+- Updated dependencies [38854ec]
+- Updated dependencies [85d7e34]
+- Updated dependencies [2d79f24]
+- Updated dependencies [2bef6a7]
+- Updated dependencies [2bef6a7]
+- Updated dependencies [2bef6a7]
+- Updated dependencies [7f138bc]
+- Updated dependencies [8339722]
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.24
+  - @nocobase/app-cli@1.0.0-beta.36
+  - @nocobase/app-server@5.0.0-beta.7
+  - @nocobase/app-plugin-file@1.0.0-beta.32
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.21
+  - @nocobase/lifecycle@0.1.0-beta.5
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.19
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.14
+  - @nocobase/app-plugin-mail@1.0.0-beta.26
+
+## 1.0.0-beta.80
+
+### Patch Changes
+
+- b33e134: Upgrade Better Auth and its API key integration to 1.7.21 with aligned runtime dependencies. Keep password reset eligibility checks inside the active authentication transaction.
+- 5fb0869: Run the generated application's test files in parallel, which makes `pnpm test` several times faster. Stop a form from announcing the end of its save after it has been removed from the page.
+- dd0a34f: Use pnpm 11.11.0 for source and generated application builds. Its remote tarball integrity handling allows production installations of the official patched SheetJS distribution; applications using that distribution should update their packageManager pin before building with pnpm 11.
+- Updated dependencies [b33e134]
+- Updated dependencies [8db22e3]
+- Updated dependencies [fb306c9]
+- Updated dependencies [a1af7f0]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [dd0a34f]
+- Updated dependencies [44cb25f]
+- Updated dependencies [e103671]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.22
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.23
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.6
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.26
+  - @nocobase/app-plugin-agents@2.0.0-beta.13
+  - @nocobase/app-plugin-mail@1.0.0-beta.25
+  - @nocobase/app-cli@1.0.0-beta.35
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.20
+
+## 1.0.0-beta.79
+
+### Minor Changes
+
+- a4191df: Put every table row's actions in one "⋮" menu. Both templates ship `RowActions` (`#components/row-actions`), which draws the same icon-only trigger on every row and page, keeps destructive actions last after a separator, renders nothing when the viewer has no action, and keeps menu clicks from reaching the row. The prepared Users and default access lists, the list and edit example and the customer contacts example use it; account actions such as Disable and Revoke sessions are no longer buttons on the row, and actions columns show no header text. The development Skill makes the menu the default for a single action, for every record state and for administration lists, shows an action outside it only when the user or a confirmed design asks for it, keeps the actions column unpinned, and the component checker reports actions columns that render buttons or links, show header text or pin the column. Existing applications receive `RowActions` and the updated pages through a template upgrade; synchronizing the Skill does not change pages that are already built.
+
+### Patch Changes
+
+- 1952789: Update authentication, editor, and validation dependencies to patched releases.
+- Updated dependencies [788df3e]
+- Updated dependencies [44bf26a]
+- Updated dependencies [c74760f]
+- Updated dependencies [74f1bf8]
+- Updated dependencies [1952789]
+- Updated dependencies [1724828]
+- Updated dependencies [7884308]
+- Updated dependencies [a6b6b7c]
+- Updated dependencies [fcd59ee]
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.20
+  - @nocobase/app-server@5.0.0-beta.5
+  - @nocobase/app-plugin-users@2.0.0-beta.20
+  - @nocobase/app-plugin-agents@2.0.0-beta.12
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.22
+  - @nocobase/app-plugin-authentication@2.0.0-beta.21
+  - @nocobase/app-plugin-authorization@1.0.0-beta.38
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.21
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.19
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.20
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.20
+  - @nocobase/app-plugin-foundation@0.1.0-beta.20
+  - @nocobase/app-plugin-i18n@1.0.0-beta.23
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.14
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.18
+  - @nocobase/app-plugin-mail@1.0.0-beta.24
+  - @nocobase/app-plugin-notification@2.0.0-beta.9
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.18
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.5
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.13
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.16
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.17
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.26
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.25
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.12
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.11
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.12
+  - @nocobase/app-cli@1.0.0-beta.34
+
 ## 1.0.0-beta.78
 
 ### Minor Changes

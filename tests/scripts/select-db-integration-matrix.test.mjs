@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync } from 'node:child_process';
 import {
   existsSync,
   mkdirSync,
@@ -98,6 +98,7 @@ test('shared database code and dependency or CI inputs select every database', (
     'packages/libs/db/tests/unit.test.ts',
     'packages/libs/db-testkit/tests/integration/query.test.ts',
     'packages/libs/db-testkit/src/integration-runner.ts',
+    'packages/libs/db-testing/src/database.ts',
     'packages/libs/service-provider/src/index.ts',
     'packages/libs/repository-input/src/index.ts',
     'packages/tools/dev-config/src/vitest/node.ts',
@@ -123,7 +124,7 @@ test('unrelated paths and empty changes skip the matrix', () => {
       'AGENTS.md',
       'packages/app/app-client/src/index.ts',
       'packages/libs/db-postgres-extra/src/index.ts',
-      '.github/workflows/v3-release-beta.yml',
+      '.github/workflows/v3-release.yml',
     ]),
     [],
   );
@@ -136,59 +137,21 @@ const claimConcurrency = {
     'tests/claim-concurrency.test.ts tests/active-input.test.ts tests/run-revision-migration.test.ts',
 };
 
+const chatRolesRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-agents',
+  tests: 'tests/chat-roles-race.test.ts',
+};
+
 const claimPagination = {
   dialect: 'postgres',
   filter: '@nocobase/app-plugin-agents',
   tests: 'tests/claim-pagination.test.ts',
 };
 
-const artifactKeyMigration = {
-  dialect: 'mssql',
-  filter: '@nocobase/app-plugin-releases',
-  tests: 'tests/artifact-key-migration.test.ts',
-};
-
-const withdrawalConcurrency = ['postgres', 'mysql'].map((dialect) => ({
-  dialect,
-  filter: '@nocobase/app-plugin-agent-sessions',
-  tests: 'tests/server/withdrawals.test.ts',
-}));
-
-test('execution arbitration selects real row-lock regressions without charging UI changes', () => {
-  for (const file of [
-    'packages/plugins/app-plugin-agent-sessions/server/service.ts',
-    'packages/plugins/app-plugin-agent-sessions/server/store.ts',
-    'packages/plugins/app-plugin-agent-sessions/tests/server/withdrawals.test.ts',
-    'packages/libs/acp-bridge/src/protocol.ts',
-  ])
-    assert.deepEqual(selectPackageSuites([file]), withdrawalConcurrency, file);
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-agent-sessions/client/transcript.ts',
-    ]),
-    [],
-  );
-});
-
-test('release migration changes select the SQL Server upgrade regression', () => {
-  for (const file of [
-    'packages/plugins/app-plugin-releases/database/migrations/202610020001_rel_create_tables.ts',
-    'packages/plugins/app-plugin-releases/database/migrations/202610260002_rel_bound_artifact_keys.ts',
-    'packages/plugins/app-plugin-releases/tests/artifact-key-migration.test.ts',
-  ])
-    assert.deepEqual(selectPackageSuites([file]), [artifactKeyMigration], file);
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-releases/server/plugin.ts',
-    ]),
-    [],
-  );
-});
-
 test('a guarded package path selects its dialect suite, and nothing else does', () => {
   for (const file of [
     'packages/plugins/app-plugin-agents/server/core/runs/comment-consent.ts',
-    'packages/plugins/app-plugin-agents/server/core/agents/agent.store.ts',
     'packages/plugins/app-plugin-agents/tests/claim-concurrency.test.ts',
     'packages/plugins/app-plugin-agents/database/migrations/202610260001_ag_run_revision.ts',
   ]) {
@@ -202,11 +165,27 @@ test('a guarded package path selects its dialect suite, and nothing else does', 
     [claimConcurrency, claimPagination],
   );
   for (const file of [
-    'packages/plugins/app-plugin-agents/server/core/agents/agent.service.ts',
     'packages/plugins/app-plugin-agents/client/index.ts',
     'packages/libs/db-postgres/src/index.ts',
   ])
     assert.deepEqual(selectPackageSuites([file]), [], file);
+});
+
+test('the team default and chat role saves select their PostgreSQL lock race', () => {
+  assert.deepEqual(
+    selectPackageSuites([
+      'packages/plugins/app-plugin-agents/server/core/agents/agent.store.ts',
+    ]),
+    [claimConcurrency, chatRolesRace],
+  );
+  for (const file of [
+    'packages/plugins/app-plugin-agents/server/core/conversations/chat-settings.ts',
+    'packages/plugins/app-plugin-agents/server/core/agents/agent.service.ts',
+    'packages/plugins/app-plugin-agents/tests/chat-roles-race.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [chatRolesRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
 });
 
 test('claim pagination changes select the PostgreSQL boundary and competition suite', () => {
@@ -357,6 +336,19 @@ test('PR selection excludes target-branch changes already present in the base', 
   ]);
 });
 
+const serverBackups = ['postgres', 'mysql'].map((dialect) => ({
+  dialect,
+  filter: '@nocobase/backup',
+  tests: 'tests/integration/server-roundtrip.test.ts',
+}));
+
+test('backup library changes select its two native client suites', () => {
+  assert.deepEqual(
+    selectPackageSuites(['packages/libs/backup/src/backup.ts']),
+    serverBackups,
+  );
+});
+
 test('missing or unavailable comparison commits conservatively select every database', (t) => {
   const repo = createRepository(t);
   const headSha = repo.commit();
@@ -364,12 +356,12 @@ test('missing or unavailable comparison commits conservatively select every data
     const plan = planDbIntegration({ ...repo, baseSha, headSha });
     assert.deepEqual(plan.databases, databases);
     assert.deepEqual(plan.suites, [
+      ...serverBackups,
       ...receiptConcurrency,
-      ...withdrawalConcurrency,
       claimConcurrency,
+      chatRolesRace,
       claimPagination,
       ...replacementRace,
-      artifactKeyMigration,
     ]);
   }
   assert.deepEqual(

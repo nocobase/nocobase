@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 
-import ts from 'typescript';
+import ts from 'typescript6';
 
 import {
   assertPortableImports,

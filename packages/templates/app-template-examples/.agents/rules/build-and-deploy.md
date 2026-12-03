@@ -38,6 +38,10 @@ The client is not tied to a mount path, so `APP_BASE_PATH` is a runtime variable
 
 A `.node` binary must match the target platform, architecture, and C library; addons using the Node ABI must also match its version. `better-sqlite3` 13 uses N-API and bundles its platform binaries, so cross-platform builds retain the target's binary, including the separate `linuxmusl` build for Alpine. `pg`, `mysql2`, and `tedious` are plain JavaScript, so an application using only those is portable as built.
 
+## Runtime modules
+
+The client build writes `dist/client/runtime-modules/` (shims of the shared modules, the theme and declarations), and `server/app.ts` registers `RuntimeModulesProvider`, which compiles front-end code plugins hold as data, such as approval node pages, against that build with esbuild and Tailwind. Keep both: without them such a plugin reports that the application was built without runtime modules. The compiler's native packages (`esbuild`, `@tailwindcss/oxide`) are retargeted like any other, and its cache lives in the system temporary directory, so a deployment needs no extra writable directory.
+
 ## Compiled migration and seed manifests
 
 The application build generates `.manifest.json` in each compiled migrations and seeds directory after server compilation, path rewriting, and `afterServerBuild` hooks. Keep the manifest generator in the build when customizing it. Plugins generate their own manifests when built; an application must not regenerate manifests for installed dependencies.

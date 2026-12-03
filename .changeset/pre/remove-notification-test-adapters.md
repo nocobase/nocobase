@@ -4,7 +4,6 @@
 "@nocobase/app-plugin-notification-in-app": major
 "@nocobase/app-plugin-notification-providers": major
 "@nocobase/app-plugin-notification-web-push": patch
-"@nocobase/app-plugin-projects": patch
 "@nocobase/app-plugin-realtime-example": patch
 "@nocobase/app-plugin-users": patch
 "@nocobase/app-template-default": patch

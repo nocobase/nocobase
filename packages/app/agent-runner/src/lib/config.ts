@@ -33,6 +33,7 @@ import {
 import { DEFAULT_MIN_FREE_DISK, type FreeSpace } from './size.ts';
 
 export interface RunnerSettings {
+  logRetentionDays?: number;
   /** Shown in every application; the host name by default. */
   name: string;
   /** Legacy fallback for servers that do not send capacity. New commands never configure this. */
@@ -203,6 +204,10 @@ export async function readSettings(
     Object.keys(toolSlots.data).length > 0
       ? { toolSlots: toolSlots.data }
       : {}),
+    ...(Number.isSafeInteger(stored?.logRetentionDays) &&
+    stored!.logRetentionDays! > 0
+      ? { logRetentionDays: stored!.logRetentionDays }
+      : {}),
     agentTools: stored?.agentTools === 'system' ? 'system' : 'runner',
     autoUpdate: stored?.autoUpdate !== false,
     ...(typeof stored?.serviceLabel === 'string' && stored.serviceLabel !== ''
@@ -358,9 +363,13 @@ export async function removeConnection(
   await rm(credentialPath(paths, key), { force: true });
 }
 
-export function runnerClient(connection: AppConnection): ApiClient {
+export function runnerClient(
+  connection: AppConnection,
+  gzipRequests: boolean = false,
+): ApiClient {
   return new ApiClient({
     server: connection.registration.server,
+    gzipRequests,
     // The protocol on every request, so the server can tell this runner needs an upgrade (and when it no longer does).
     headers: {
       [HEADERS.runnerKey]: connection.runnerKey,

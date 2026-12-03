@@ -12,6 +12,22 @@ describe('workspaceNotes', () => {
     skillsDir: '/work/PM-1/.nocobase-runner/plugin/skills',
   };
 
+  it('limits background-service cleanup to task-owned PIDs', () => {
+    const notes = workspaceNotes(base);
+    expect(notes).toContain(
+      'Never terminate processes by matching names, patterns, or paths',
+    );
+    expect(notes).toContain('`pkill -f`, `pgrep | kill`, or `killall`');
+    expect(notes).toContain('the exact PID you recorded when you started it');
+    expect(notes).toContain("your task's dedicated port");
+    expect(notes).toContain(
+      'verify that its working directory (cwd) belongs to this task',
+    );
+    expect(notes).toContain(
+      "The Runner automatically cleans up this run's leftover child processes when it ends.",
+    );
+  });
+
   it('tells Claude Code the plugin prefix its Skill tool needs', () => {
     expect(workspaceNotes({ ...base, tool: 'claude' })).toContain(
       '`nocobase-runner:<skill name>`',

@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The plugin's API document: every route declares itself, the schemas are sound, every operation is listed under the
  * `Agents` tag with a unique `agents…` operationId, and the routes that take another credential than a session or an
@@ -155,6 +154,29 @@ describe('agents API document', () => {
       ]),
     );
   });
+
+  it('documents cache writes and estimated cost for conversation usage', () => {
+    expect(document.components?.schemas?.AgentsConversationUsage).toMatchObject(
+      {
+        properties: {
+          cacheWriteTokens: { type: 'integer' },
+          costUsd: { description: expect.stringContaining('current USD') },
+        },
+        required: expect.not.arrayContaining(['cacheWriteTokens']),
+      },
+    );
+    expect(
+      deriveAllCliCommands(document).find(
+        (entry) => entry.id === 'conversation:usage',
+      ),
+    ).toMatchObject({
+      method: 'GET',
+      path: '/api/agents/conversations/{conversationId}/usage',
+      summary: expect.stringContaining('estimated cost'),
+      description: expect.stringContaining('including cache writes'),
+    });
+  });
+
   it('declares every route and hides none', () => {
     expect(findUndeclaredApiRoutes(api)).toEqual([]);
     const routes = inspectApiRoutes(api);
@@ -208,6 +230,40 @@ describe('agents API document', () => {
         },
       },
     });
+  });
+
+  it('documents the thinking level of a conversation configuration as the seven SDK levels', () => {
+    const levels = [
+      'provider-default',
+      'none',
+      'minimal',
+      'low',
+      'medium',
+      'high',
+      'xhigh',
+    ];
+    const thinkingOf = (found: OpenAPIV3_1.OperationObject): unknown => {
+      const body = found.requestBody as OpenAPIV3_1.RequestBodyObject;
+      const text = JSON.stringify(body.content['application/json'].schema);
+      const matches = [
+        ...text.matchAll(/"thinking":(\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})/g),
+      ].map((match) => JSON.parse(match[1]));
+      expect(matches).toHaveLength(1);
+      return matches[0];
+    };
+    for (const operationId of [
+      'agentsCreateConversation',
+      'agentsUpdateConversationConfig',
+    ]) {
+      const found = operations().find(
+        (item) => item.operationId === operationId,
+      );
+      expect(found).toBeDefined();
+      expect(thinkingOf(found!)).toMatchObject({
+        type: 'string',
+        enum: levels,
+      });
+    }
   });
 
   it('has sound schemas', () => {
@@ -470,5 +526,26 @@ describe('agents API document', () => {
         'application/gzip': { schema: { type: 'string', format: 'binary' } },
       },
     });
+  });
+
+  it('documents gzip JSON reports and their decompression limit', () => {
+    for (const route of ['runs/{runId}', 'jobs/{jobId}']) {
+      for (const action of ['events', 'complete', 'fail']) {
+        const report = operation(
+          'POST',
+          `/api/agents/runners/${route}/${action}`,
+        );
+        expect(report.requestBody).toMatchObject({
+          required: true,
+          content: {
+            'application/json': { schema: expect.any(Object) },
+            'application/gzip': {
+              schema: { type: 'string', format: 'binary' },
+            },
+          },
+        });
+        expect(report.responses?.['413']).toBeDefined();
+      }
+    }
   });
 });

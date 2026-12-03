@@ -2,12 +2,13 @@ name: V3 Changeset Check
 
 # Validate changeset syntax and require coverage for files that enter published packages.
 # The release:skip label records intentional exceptions. Prerelease state is expected on
-# v3-develop; v3-guard-main.yml rejects it only on pull requests targeting v3-main.
+# v3; v3-guard-main.yml rejects it only on pull requests targeting v3-main.
 
 on:
   pull_request:
     branches:
       - v3-main
+      - v3
       - v3-develop
       - '*/v3-*'
     paths-ignore:
@@ -31,7 +32,6 @@ jobs:
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 11.7.0
           run_install: false
 
       - name: Set up Node.js
@@ -42,6 +42,17 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Check the local Default workspace app
+        run: |
+          node --test tests/scripts/dev-local.test.mjs
+          pnpm local:refresh default
+          git diff --exit-code -- pnpm-lock.yaml packages/templates/app-template-default
+
+      - name: Validate product plugin policies
+        run: |
+          pnpm plugins:check
+          node --test tests/scripts/check-plugin-policies.test.mjs
 
       - name: Validate changeset files
         shell: bash

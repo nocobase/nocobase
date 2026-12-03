@@ -1,15 +1,17 @@
-import { fileURLToPath } from 'node:url';
-
 import {
   createAppAuthorization,
   type Authorization,
 } from '@nocobase/app-plugin-authorization';
 import type { PermissionSetsAuthorizationApi } from '@nocobase/authorization/permission-sets';
-import { createMigrator, type DatabaseManager } from '@nocobase/db';
+import type { DatabaseManager } from '@nocobase/db';
 import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+} from './fixtures/migrations.js';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { createApplicationUserRoleScope } from '../server/services/permission-set-scope.js';
@@ -20,18 +22,11 @@ describe('built-in user permission-set scope', () => {
   let authorization: Authorization & PermissionSetsAuthorizationApi;
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
+    testDatabase = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, authorizationMigrations],
+    });
     database = testDatabase.database;
-    await migratePackage(
-      database,
-      '@nocobase/app-plugin-authentication',
-      '../../app-plugin-authentication/database/migrations',
-    );
-    await migratePackage(
-      database,
-      '@nocobase/app-plugin-authorization',
-      '../../app-plugin-authorization/database/migrations',
-    );
     // The two code-owned sets the plugin names, which is what the role picker
     // has to leave alone.
     authorization = createAppAuthorization({
@@ -246,18 +241,6 @@ describe('built-in user permission-set scope', () => {
     ).toEqual(['content-editor']);
   });
 });
-
-async function migratePackage(
-  database: DatabaseManager,
-  packageName: string,
-  directory: string,
-) {
-  await createMigrator({
-    database,
-    packageName,
-    directory: fileURLToPath(new URL(directory, import.meta.url)),
-  }).latest();
-}
 
 async function createUser(database: DatabaseManager, id: string) {
   const now = new Date();

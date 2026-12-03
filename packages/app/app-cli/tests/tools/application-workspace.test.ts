@@ -18,7 +18,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { resolveWorkspaceWatchIncludes } from '../../src/tools/scripts/dev/workspace-watches.mjs';
 
 const require = createRequire(import.meta.url);
-const tsc = require.resolve('typescript/bin/tsc');
+const tsc = path.join(
+  path.dirname(require.resolve('typescript/package.json')),
+  'bin',
+  'tsc',
+);
 const tsx = require.resolve('tsx/cli');
 const roots: string[] = [];
 afterEach(() => {

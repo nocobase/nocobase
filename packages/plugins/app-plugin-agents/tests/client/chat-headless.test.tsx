@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { sdkResponse } from './sdk-chat.js';
 /**
  * The chat's headless exports, as an application's own chat UI uses them: the data hooks read this plugin's cache

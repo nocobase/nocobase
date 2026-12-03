@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Permissions on folders and articles over a real database: the routes that read and replace them, what each reader
  * then sees and may do, the access keys kept on entries and sections, and retrieval that never lets a restricted

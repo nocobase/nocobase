@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-releases': minor
 '@nocobase/app-host': patch
 ---
 

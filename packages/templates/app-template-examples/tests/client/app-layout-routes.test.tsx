@@ -6,10 +6,6 @@ import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-vi.mock('../../client/components/online-agent/provider.js', () => ({
-  OnlineAgentProvider: ({ children }: { readonly children: ReactNode }) =>
-    children,
-}));
 import { AppLayout } from '../../client/layouts/app-layout.js';
 import {
   createAppSidebarPreferenceStore,
@@ -123,4 +119,17 @@ it('shows the trail a page declares, with its record names, in place of the rout
     'page',
   );
   expect(within(trail).queryByText('Detail')).toBeNull();
+});
+
+it('keeps pages within the theme content width', async () => {
+  await renderLayout(<h1>Detail page</h1>);
+  const content = screen
+    .getByRole('heading', { name: 'Detail page' })
+    .closest('[data-slot="app-content"]');
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)', 'h-full');
+  expect(
+    (content as HTMLElement).style.getPropertyValue(
+      '--app-layout-content-width',
+    ),
+  ).toBe('var(--app-content-max-width)');
 });

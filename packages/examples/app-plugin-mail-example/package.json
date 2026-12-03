@@ -1,8 +1,18 @@
 {
   "name": "@nocobase/app-plugin-mail-example",
   "displayName": "Mail Provider Example App Plugin",
-  "description": "An offline Mail example with three mock Provider types, account management, templates, signatures, labels, all mail, sync logs, and simulated delivery.",
-  "version": "1.0.0-beta.13",
+  "description": "An offline Mail example with three mock Provider types, demo mailboxes, templates, signatures and labels, and simulated delivery, shown in Mail's own pages.",
+  "nocobase": {
+    "title": {
+      "en-US": "Mailbox example",
+      "zh-CN": "邮箱示例"
+    },
+    "description": {
+      "en-US": "Try mailboxes, signatures, templates and simulated delivery with offline mail providers.",
+      "zh-CN": "通过模拟邮件服务体验邮箱、签名、模板和邮件投递。"
+    }
+  },
+  "version": "1.0.0-beta.16",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -22,8 +32,7 @@
   },
   "files": [
     "dist",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "publishConfig": {
     "access": "public",
@@ -43,8 +52,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -63,7 +72,8 @@
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

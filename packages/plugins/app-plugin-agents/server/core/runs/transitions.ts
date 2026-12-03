@@ -76,6 +76,9 @@ export async function finishRun(
   const values: Record<string, unknown> = {
     status: outcome.status,
     finishedAt: now,
+    durationMs: run.startedAt
+      ? Math.max(0, Date.parse(now) - Date.parse(run.startedAt))
+      : null,
     leaseExpiresAt: null,
     availableAt: null,
     updatedAt: now,
@@ -217,12 +220,15 @@ export async function requeueRun(
   run: RunRecord,
   reason: FailureReason,
   detail?: string,
-  source: 'runner' | 'sweeper' = 'runner',
+  options: {
+    source?: 'runner' | 'sweeper';
+    failureParams?: FinishOutcome['failureParams'];
+  } = {},
 ): Promise<RequeueOutcome> {
   const now = deps.clock.now();
   const waits = workspaceWaits(run, reason === 'workspaceBusy');
   const preStartInterruption =
-    source === 'sweeper' &&
+    options.source === 'sweeper' &&
     run.status === 'dispatched' &&
     run.startedAt === null &&
     (reason === 'runnerOfflineBeforeStart' || reason === 'startTimeout');
@@ -253,6 +259,9 @@ export async function requeueRun(
       status: 'failed',
       reason,
       ...(detail === undefined ? {} : { detail }),
+      ...(options.failureParams === undefined
+        ? {}
+        : { failureParams: options.failureParams }),
     });
     return { status: ended?.status ?? run.status, run: ended };
   }
@@ -288,6 +297,7 @@ export async function requeueRun(
       leaseExpiresAt: null,
       dispatchedAt: null,
       startedAt: null,
+      durationMs: null,
       acceptsInput: false,
       claimFailures: 0,
       failureParams: null,

@@ -1,0 +1,28 @@
+---
+function: Verification codes
+---
+
+```json
+[
+  {
+    "key": "verification.send-code",
+    "title": "A user requests a verification code",
+    "expected": "The code arrives at the chosen test address and is associated with the pending request.",
+    "permission": true,
+    "requires": ["mail"]
+  },
+  {
+    "key": "verification.step-up",
+    "title": "A user verifies an identity challenge for a protected action",
+    "expected": "A valid code completes the challenge and the intended action becomes available.",
+    "permission": true
+  },
+  {
+    "key": "verification.phone",
+    "title": "A user verifies a replacement phone number",
+    "expected": "The verified number is shown on the user's account after the challenge is completed.",
+    "permission": true,
+    "requires": ["device"]
+  }
+]
+```

@@ -28,16 +28,15 @@ const shadcn = path.join(uiRoot, 'node_modules/shadcn/dist/index.js');
 const primitiveNames = [
   'button',
   'checkbox',
-  'empty',
   'input',
   'input-group',
-  'tabs',
   'textarea',
   'popover',
   'select',
-  'tooltip',
+  'switch',
+  'tabs',
 ];
-const registryComponentNames = ['permission-editor', 'long-text'];
+const registryComponentNames = ['permission-editor'];
 
 interface Manifest {
   name: string;
@@ -117,10 +116,27 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
   const lockfile = parse(
     await readFile(path.join(repository, 'pnpm-lock.yaml'), 'utf8'),
   ) as {
-    packages: Record<string, { resolution: { integrity: string } }>;
+    packages: Record<
+      string,
+      {
+        resolution: { integrity?: string };
+        os?: string[];
+        cpu?: string[];
+        libc?: string[];
+        peerDependencies?: Record<string, string>;
+      }
+    >;
+    snapshots: Record<
+      string,
+      {
+        optional?: boolean;
+        dependencies?: Record<string, string>;
+        optionalDependencies?: Record<string, string>;
+      }
+    >;
   };
   // Frozen installs restore package contents, not the registry metadata pnpm add needs.
-  // Seed a private pnpm 11 metadata cache from actual installed, locked versions,
+  // Seed a private pnpm 11.28 metadata cache from actual installed, locked versions,
   // including the generated plugin's catalog dependencies and their transitives.
   // The real CLI still resolves dependencies and updates its own manifest/lockfile offline.
   const metadataByName = new Map<
@@ -131,6 +147,29 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
       versions: Record<string, unknown>;
     }
   >();
+  function addManifest(manifest: {
+    name: string;
+    version: string;
+    [key: string]: unknown;
+  }): void {
+    const { name, version } = manifest;
+    const resolution = lockfile.packages[`${name}@${version}`]?.resolution;
+    // A reused local store can retain packages from other branches.
+    if (!resolution?.integrity) return;
+    const metadata = metadataByName.get(name) ?? {
+      name,
+      'dist-tags': { latest: version },
+      versions: {},
+    };
+    metadata.versions[version] = {
+      ...manifest,
+      dist: {
+        integrity: resolution.integrity,
+        tarball: `https://registry.npmjs.org/${name}/-/${path.basename(name)}-${version}.tgz`,
+      },
+    };
+    metadataByName.set(name, metadata);
+  }
   async function addInstalled(directory: string): Promise<void> {
     for (const entry of await readdir(directory, { withFileTypes: true })) {
       // Only real package directories belong to this store entry; dependency links
@@ -147,24 +186,7 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
         name: string;
         version: string;
       };
-      const { name, version } = manifest;
-      const resolution = lockfile.packages[`${name}@${version}`]?.resolution;
-      // A reused local store can retain packages from other branches. They must
-      // not participate in this lockfile's offline dependency resolution.
-      if (!resolution?.integrity) continue;
-      const metadata = metadataByName.get(name) ?? {
-        name,
-        'dist-tags': { latest: version },
-        versions: {},
-      };
-      metadata.versions[version] = {
-        ...manifest,
-        dist: {
-          integrity: resolution.integrity,
-          tarball: `https://registry.npmjs.org/${name}/-/${path.basename(name)}-${version}.tgz`,
-        },
-      };
-      metadataByName.set(name, metadata);
+      addManifest(manifest);
     }
   }
   const store = path.join(repository, 'node_modules/.pnpm');
@@ -177,14 +199,53 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
       continue;
     await addInstalled(path.join(store, entry.name, 'node_modules'));
   }
+  // pnpm resolves optional packages skipped on this host, including their
+  // platform-independent dependencies. Seed their metadata from the lockfile.
+  for (const [snapshotId, snapshot] of Object.entries(lockfile.snapshots)) {
+    if (!snapshot.optional) continue;
+    const id = snapshotId.split('(')[0]!;
+    const locked = lockfile.packages[id];
+    if (!locked?.resolution.integrity) continue;
+    const separator = id.lastIndexOf('@');
+    const name = id.slice(0, separator);
+    const version = id.slice(separator + 1);
+    if (metadataByName.get(name)?.versions[version]) continue;
+    // Snapshots include the selected peers alongside regular dependencies.
+    // Keep the published peer ranges on the manifest.
+    const peers = locked.peerDependencies ?? {};
+    const dependencies = (entries: Record<string, string> = {}) =>
+      Object.fromEntries(
+        Object.entries(entries)
+          .filter(([dependency]) => !Object.hasOwn(peers, dependency))
+          .map(([dependency, reference]) => {
+            const version = reference.split('(')[0]!;
+            return [
+              dependency,
+              /^\d/u.test(version) ? version : `npm:${version}`,
+            ];
+          }),
+      );
+    addManifest({
+      ...locked,
+      name,
+      version,
+      dependencies: dependencies(snapshot.dependencies),
+      optionalDependencies: dependencies(snapshot.optionalDependencies),
+    });
+  }
   for (const [name, metadata] of metadataByName) {
-    const file = path.join(
-      cache,
-      'v11/metadata/registry.npmjs.org',
-      `${name}.jsonl`,
-    );
-    await mkdir(path.dirname(file), { recursive: true });
-    await writeFile(file, `{}\n${JSON.stringify(metadata)}`);
+    // pnpm may request full metadata while resolving locked optional packages.
+    for (const kind of ['metadata', 'metadata-full']) {
+      const file = path.join(
+        cache,
+        'v12',
+        kind,
+        'https%3A+registry.npmjs.org',
+        `${name}.jsonl`,
+      );
+      await mkdir(path.dirname(file), { recursive: true });
+      await writeFile(file, `{}\n${JSON.stringify(metadata)}`);
+    }
   }
 }
 
@@ -236,7 +297,7 @@ it('installs a real registry item, builds and packs a generated plugin, and load
             '@base-ui/react',
             'cn',
             'lucide-react',
-            ...(['button', 'tabs', 'input-group'].includes(name)
+            ...(['button', 'input-group'].includes(name)
               ? ['class-variance-authority']
               : []),
           ],
@@ -290,6 +351,9 @@ it('installs a real registry item, builds and packs a generated plugin, and load
     ) as Record<string, unknown>;
     // This fixture has synthetic offline metadata without publish timestamps.
     workspaceConfig.minimumReleaseAge = 0;
+    // Keep shadcn's add scoped to the generated plugin and its own lockfile.
+    workspaceConfig.recursiveInstall = false;
+    workspaceConfig.sharedWorkspaceLockfile = false;
     await writeFile(workspaceConfigPath, stringify(workspaceConfig));
     for (const category of await readdir(path.join(repository, 'packages'))) {
       const source = path.join(repository, 'packages', category);
@@ -502,8 +566,14 @@ it('installs a real registry item, builds and packs a generated plugin, and load
       `import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { PermissionEditor } from './node_modules/${plugin.packageName}/dist/client/components/permission-editor.js';
-const html = renderToStaticMarkup(createElement(PermissionEditor, { sections: [{ id: 'access', title: 'Packed permissions', groups: [{ id: 'records', rows: [{ id: 'read', label: 'Read records', enabled: true, levels: [{ value: 'related', label: 'Related' }, { value: 'all', label: 'All' }], level: 'related' }] }] }], onEnabledChange() {}, onLevelChange() {} }));
+const props = { menus: [{ id: 'records-page', label: 'Records page', uses: { primary: ['records'] } }], objects: [{ id: 'records', label: 'Records', actions: [{ id: 'read', label: 'Read records', view: true, scopes: [{ id: 'records', options: [{ value: 'all', label: 'All' }, { value: 'related', label: 'Related' }] }] }] }], value: { menus: ['records-page'], grants: { read: { scopes: { records: 'related' } }, manage: {} } }, onChange() {} };
+const html = renderToStaticMarkup(createElement(PermissionEditor, { ...props, defaultTab: 'objects' }));
 if (!html.includes('Read records')) throw new Error('Packed component did not render');
+// With settings pages the third tab renders them; without, it is not offered.
+const settings = [{ id: 'records-settings', label: 'Records settings', group: 'System', objects: [{ id: 'settings', label: 'Settings', actions: [{ id: 'manage', label: 'Manage settings', view: true }] }] }];
+const settingsHtml = renderToStaticMarkup(createElement(PermissionEditor, { ...props, settings, defaultTab: 'settings' }));
+if (!settingsHtml.includes('Records settings') || !settingsHtml.includes('Manage settings') || !settingsHtml.includes('System settings')) throw new Error('Packed component did not render its settings pages');
+if (html.includes('System settings')) throw new Error('Packed component offered settings without settings pages');
 console.log('packed component rendered');
 `,
     );
@@ -513,14 +583,16 @@ console.log('packed component rendered');
     );
     await writeFile(
       path.join(host, 'index.html'),
-      '<div id="root"></div><script type="module" src="/browser-entry.js"></script>\n',
+      '<div id="root"></div><div id="settings"></div><script type="module" src="/browser-entry.js"></script>\n',
     );
     await writeFile(
       path.join(host, 'browser-entry.js'),
       `import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { PermissionEditor } from './node_modules/${plugin.packageName}/dist/client/components/permission-editor.js';
-createRoot(document.getElementById('root')).render(createElement(PermissionEditor, { sections: [{ id: 'access', title: 'Packed permissions', groups: [{ id: 'records', rows: [{ id: 'read', label: 'Read records', enabled: true }] }] }], onEnabledChange() {}, onLevelChange() {} }));
+createRoot(document.getElementById('root')).render(createElement(PermissionEditor, { menus: [{ id: 'records-page', label: 'Records page', uses: { primary: ['records'] } }], objects: [{ id: 'records', label: 'Records', actions: [{ id: 'read', label: 'Read records', view: true }] }], value: { menus: ['records-page'], grants: { read: {} } }, onChange() {} }));
+// The bundle also takes the optional settings pages, on the third tab.
+createRoot(document.getElementById('settings')).render(createElement(PermissionEditor, { defaultTab: 'settings', menus: [], objects: [], settings: [{ id: 'records-settings', label: 'Records settings', group: 'System', objects: [{ id: 'settings', label: 'Settings', actions: [{ id: 'manage', label: 'Manage settings', view: true }] }] }], value: { menus: [], grants: { manage: {} } }, onChange() {} }));
 `,
     );
     for (const condition of ['development', 'production']) {
@@ -558,11 +630,7 @@ createRoot(document.getElementById('root')).render(createElement(PermissionEdito
     await expect(
       run(
         process.execPath,
-        [
-          '--input-type=module',
-          '-e',
-          'await import("#components/ui/checkbox")',
-        ],
+        ['--input-type=module', '-e', 'await import("#components/ui/switch")'],
         host,
       ),
     ).rejects.toThrow('Host imports captured a plugin primitive');
@@ -592,23 +660,23 @@ createRoot(document.getElementById('root')).render(createElement(PermissionEdito
     );
     const declaration = path.join(
       packageDirectory,
-      'dist/client/components/ui/checkbox.d.ts',
+      'dist/client/components/ui/switch.d.ts',
     );
     const declarationContent = await readFile(declaration, 'utf8');
     await rm(declaration);
     await expect(validatePublished(packageDirectory)).rejects.toThrow(
-      'Published plugin is missing dist/client/components/ui/checkbox.d.ts',
+      'Published plugin is missing dist/client/components/ui/switch.d.ts',
     );
     await writeFile(declaration, declarationContent);
     await rm(
-      path.join(packageDirectory, 'dist/client/components/ui/checkbox.js'),
+      path.join(packageDirectory, 'dist/client/components/ui/switch.js'),
     );
     await expect(validatePublished(packageDirectory)).rejects.toThrow(
-      'Published plugin is missing dist/client/components/ui/checkbox.js',
+      'Published plugin is missing dist/client/components/ui/switch.js',
     );
     await expect(
       run(process.execPath, ['--conditions=development', 'entry.js'], host),
-    ).rejects.toThrow('checkbox.js');
+    ).rejects.toThrow('switch.js');
     console.info(
       'Generated plugin publish acceptance rejects development source targets, missing declarations and missing JavaScript with explicit diagnostics.',
     );

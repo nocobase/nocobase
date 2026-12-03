@@ -250,11 +250,11 @@ it('reports an unpublished HEAD among 500 remote branches with one containment q
   const remote = makeRemote(root);
   const result = await checkout(optionsOf(remote));
   const repo = result.repos[0]!;
-  for (let i = 0; i < 500; i++)
-    git(
-      ['update-ref', `refs/heads/history-${i}`, 'main'],
-      remote.slice('file://'.length),
-    );
+  const refs = Array.from(
+    { length: 500 },
+    (_, index) => `create refs/heads/history-${index} main\n`,
+  ).join('');
+  git(['update-ref', '--stdin'], remote.slice('file://'.length), refs);
   git(
     [
       '-c',

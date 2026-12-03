@@ -65,6 +65,16 @@ export function findShadowedSourceDirectories(manifest) {
   );
 }
 
+// The changelog stays in the repository, where pack:check reads it and the GitHub Release links it. Nothing reads it
+// from an installed package, and it grows with every release, so publishing it only makes every tarball larger.
+export function findPublishedChangelogs(manifest) {
+  const files = Array.isArray(manifest.files) ? manifest.files : [];
+  return files.filter(
+    (entry) =>
+      typeof entry === 'string' && /^(?:\.\/)?changelog\.md$/iu.test(entry),
+  );
+}
+
 export function validatePackageManifest(manifest, directory) {
   const errors = [];
 
@@ -91,6 +101,12 @@ export function validatePackageManifest(manifest, directory) {
   for (const directoryName of findShadowedSourceDirectories(manifest)) {
     errors.push(
       `files must not publish the "${directoryName}" source directory beside dist; compiled runtime resources belong in dist`,
+    );
+  }
+
+  for (const entry of findPublishedChangelogs(manifest)) {
+    errors.push(
+      `files must not list "${entry}"; every package keeps CHANGELOG.md in the repository without publishing it (see .agents/rules/dev-config.md)`,
     );
   }
 
@@ -256,6 +272,20 @@ export async function readPackedManifest(archivePath) {
   return JSON.parse(stdout);
 }
 
+async function checkPackedBuildCache(archivePath) {
+  const { stdout } = await execFileAsync('tar', ['-tzf', archivePath]);
+  const files = stdout
+    .split('\n')
+    .filter(
+      (file) => file.endsWith('.tsbuildinfo') || file.includes('/.tsbuild/'),
+    );
+  if (files.length > 0) {
+    throw new Error(
+      `TypeScript workspace cache in ${archivePath}: ${files.join(', ')}`,
+    );
+  }
+}
+
 export function validatePackedManifest(sourceManifest, packedManifest) {
   if (
     packedManifest.name !== sourceManifest.name ||
@@ -357,6 +387,7 @@ async function checkPackage({
 
   const packedManifest = await readPackedManifest(archivePath);
   validatePackedManifest(manifest, packedManifest);
+  await checkPackedBuildCache(archivePath);
   await run('pnpm', ['exec', 'publint', 'run', archivePath], {
     cwd: repoRoot,
     env,

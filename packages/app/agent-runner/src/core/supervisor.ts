@@ -4,6 +4,7 @@ import {
   waitForWorkspaceCleanup,
 } from './workspace-use.ts';
 import { taskWorkDir } from './checkout.ts';
+import { removeEmptyStderr } from '../lib/home.ts';
 import { cleanupRunTemp } from './run-temp.ts';
 import { finalizeRunWorktrees } from './run-worktrees.ts';
 // Runs each claimed run in its own worker process and keeps a record of it on disk.
@@ -19,14 +20,15 @@ import { finalizeRunWorktrees } from './run-worktrees.ts';
 // worker is gone, or whose worker outlived its daemon, is an orphan: on start the daemon kills the worker's group,
 // replays its event spool, reports the run as failed with `leaseExpired` to the application it came from, and deletes
 // its credentials file.
+import { constants, openSync, closeSync, mkdirSync } from 'node:fs';
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { closeSync, mkdirSync, openSync } from 'node:fs';
 import { readdir, rm } from 'node:fs/promises';
 import path from 'node:path';
 
 import {
   readJson,
   runLogPath,
+  runRawLogPath,
   safeName,
   writeJsonAtomic,
   type RunnerPaths,
@@ -80,6 +82,8 @@ export interface RunRecord {
 }
 
 export interface Timings {
+  /** Initial delay before a standalone launcher retries a failed daemon. */
+  launcherRetryBaseMs?: number;
   heartbeatIntervalMs?: number;
   pollTimeoutMs?: number;
   /** An empty claim answered sooner than this means the server does not long-poll: wait out the rest. */
@@ -106,7 +110,7 @@ export interface Timings {
 }
 
 /** What a worker reads from its stdin: a run, or a job (`kind: 'job'`). */
-export type WorkerJob =
+export type WorkerJob = { gzipRequests?: boolean } & (
   | {
       kind?: 'run';
       appKey: string;
@@ -114,7 +118,8 @@ export type WorkerJob =
       timings: Timings;
       toolVersion?: string;
     }
-  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings };
+  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings }
+);
 
 /** The name of a job's record, spool and log on the runner: apart from run records. */
 export function jobRecordKey(jobId: string): string {
@@ -340,6 +345,7 @@ export class Supervisor {
       );
       supervised.tool = payload.tool.kind;
       void supervised.exited
+        // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
         .finally(() => Promise.all(releases.map((release) => release())))
         .catch((error: unknown) => this.options.log(String(error)));
       return supervised;
@@ -383,28 +389,37 @@ export class Supervisor {
     const noun = record.kind === 'job' ? 'job' : 'run';
     const label = record.jobId ?? runId;
     const logFile = runLogPath(paths, runId);
-    mkdirSync(path.dirname(logFile), { recursive: true, mode: 0o700 });
-    const fd = openSync(logFile, 'a', 0o600);
     const processTag = newProcessTag();
     this.tags.add(processTag);
     if (this.tags.size > MAX_TAGS)
       this.tags.delete(this.tags.values().next().value!);
-    const child = spawn(
-      process.execPath,
-      [...workerEntry(), workerMarker(runId)],
-      {
+    const rawFile = runRawLogPath(paths, runId);
+    mkdirSync(path.dirname(rawFile), { recursive: true, mode: 0o700 });
+    const raw = openSync(
+      rawFile,
+      constants.O_CREAT |
+        constants.O_APPEND |
+        constants.O_WRONLY |
+        constants.O_NOFOLLOW,
+      0o600,
+    );
+    let child: ReturnType<typeof spawn>;
+    try {
+      child = spawn(process.execPath, [...workerEntry(), workerMarker(runId)], {
         detached: true,
-        stdio: ['pipe', fd, fd],
+        stdio: ['pipe', raw, raw],
         env: {
           ...process.env,
           NOCOBASE_RUNNER_HOME: paths.home,
+          NOCOBASE_RUNNER_LOG_ID: runId,
           NOCOBASE_RUNNER_WORK_ROOT: paths.workRoot,
           // The worker hands it to the tool's environment (env.ts).
           [PROCESS_TAG_ENV]: processTag,
         },
-      },
-    );
-    closeSync(fd);
+      });
+    } finally {
+      closeSync(raw);
+    }
     const pid = child.pid;
     if (pid === undefined)
       throw new Error(`Could not start a worker for ${noun} ${label}`);
@@ -453,7 +468,12 @@ export class Supervisor {
                 `${noun} ${label}: killed ${left} process(es) the run left behind`,
               );
           })
+          // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
           .finally(async () => {
+            if (code === 0 && signal === null)
+              await removeEmptyStderr(rawFile).catch((error: unknown) =>
+                log('Empty crash log cleanup failed: ' + String(error)),
+              );
             const cancelled = this.runs.get(runId)?.cancelSeenAt !== undefined;
             const upgrade = this.runs.get(runId)?.upgradeInterrupted === true;
             await this.afterExit(runId, cancelled, upgrade);
@@ -465,7 +485,10 @@ export class Supervisor {
       });
     });
     child.stdin?.on('error', () => undefined);
-    child.stdin?.end(JSON.stringify(job));
+    const gzipRequests = this.options.clientFor(appKey)?.gzipRequests === true;
+    child.stdin?.end(
+      JSON.stringify({ ...job, gzipRequests } satisfies WorkerJob),
+    );
     const supervised: SupervisedRun = {
       readOnly: job.kind !== 'job' && job.payload.workspace.readOnly === true,
       runId,

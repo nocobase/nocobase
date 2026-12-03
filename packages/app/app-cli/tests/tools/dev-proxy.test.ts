@@ -279,14 +279,14 @@ describe('remote development runner', () => {
 
     expect(run.createDevConnectionProxy).not.toHaveBeenCalled();
     expect(run.findAvailablePort).toHaveBeenCalledExactlyOnceWith({
-      host: '0.0.0.0',
+      host: '127.0.0.1',
       label: 'Vite dev',
       preferredPort: 13399,
     });
     expect(run.spawnDevProcess).toHaveBeenCalledWith(
       'client',
       'vite',
-      ['--host', '0.0.0.0', '--port', '13399', '--strictPort'],
+      ['--host', '127.0.0.1', '--port', '13399', '--strictPort'],
       expect.objectContaining({
         APP_VITE_DEV_PORT: '13399',
         APP_VITE_DEV_URL: 'http://127.0.0.1:13399',
@@ -333,11 +333,12 @@ describe('remote development runner', () => {
       ),
     ).toEqual([5173, 13399, 14000]);
     expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
-      host: '0.0.0.0',
+      host: '127.0.0.1',
       port: 13399,
       targetPort: 14000,
     });
     expect(run.spawnDevProcess.mock.calls[0]?.[3]).toMatchObject({
+      APP_VITE_DEV_HOST: '127.0.0.1',
       APP_VITE_DEV_PORT: '5173',
     });
     expect(run.spawnDevProcess.mock.calls[1]?.[3]).toMatchObject({
@@ -367,8 +368,44 @@ describe('remote development runner', () => {
     ).toEqual([5173, 13399]);
     expect(run.spawnDevProcess.mock.calls[1]?.[3]).toMatchObject({
       APP_SERVER_PORT: '13399',
-      APP_SERVER_HOST: '0.0.0.0',
+      APP_SERVER_HOST: '127.0.0.1',
     });
+  });
+
+  it('honors explicit wildcard binds and warns for both public listeners', async () => {
+    const run = await runDevMode(undefined, {
+      hosts: { APP_VITE_DEV_HOST: '0.0.0.0', APP_SERVER_HOST: '0.0.0.0' },
+    });
+
+    expect(
+      run.findAvailablePort.mock.calls.map(([options]) => options.host),
+    ).toEqual(['0.0.0.0', '0.0.0.0', '127.0.0.1']);
+    expect(run.spawnDevProcess.mock.calls[0]?.[2]).toEqual([
+      '--host',
+      '0.0.0.0',
+      '--port',
+      '5173',
+      '--strictPort',
+    ]);
+    expect(run.createDevConnectionProxy).toHaveBeenCalledExactlyOnceWith({
+      host: '0.0.0.0',
+      port: 13000,
+      targetPort: 14000,
+    });
+    expect(run.warn.mock.calls.map(([message]) => message)).toEqual([
+      '[dev] Warning: Vite will listen on external network interfaces (0.0.0.0:5173).',
+      '[dev] Warning: Application server will listen on external network interfaces (0.0.0.0:13000).',
+    ]);
+  });
+
+  it('warns for the Vite listener alone in proxy mode', async () => {
+    const run = await runDevMode('http://remote.example.com/remote', {
+      hosts: { APP_VITE_DEV_HOST: '0.0.0.0', APP_SERVER_HOST: '0.0.0.0' },
+    });
+
+    expect(run.warn).toHaveBeenCalledExactlyOnceWith(
+      '[dev] Warning: Vite will listen on external network interfaces (0.0.0.0:5173).',
+    );
   });
 
   it('leaves the configured public origin to the application instead of overriding it', async () => {
@@ -420,6 +457,10 @@ describe('remote development runner', () => {
     expect(
       run.findAvailablePort.mock.calls.map(([options]) => options.label),
     ).toEqual(['Vite dev', 'application server', 'development backend']);
+    expect(
+      run.findAvailablePort.mock.calls.map(([options]) => options.host),
+    ).toEqual(['127.0.0.1', '127.0.0.1', '127.0.0.1']);
+    expect(run.warn).not.toHaveBeenCalled();
     expect(
       run.spawnDevProcess.mock.calls.map(([label, command]) => [
         label,
@@ -635,6 +676,7 @@ async function runDevMode(
   proxyTarget: string | undefined,
   options: {
     appServerPort?: string;
+    hosts?: { APP_VITE_DEV_HOST?: string; APP_SERVER_HOST?: string };
     strictStartup?: boolean;
     vitePortOffset?: number;
     watchEnvironment?: Record<string, string>;
@@ -652,6 +694,7 @@ async function runDevMode(
       label,
       preferredPort,
     }: {
+      host: string;
       label: string;
       preferredPort: number;
     }) =>
@@ -688,10 +731,12 @@ async function runDevMode(
     label: 'Build plugin artifacts',
   };
   const log = vi.fn();
+  const warn = vi.fn();
   const execution = runInNewContext(
     `(async () => {${helpersSource}\n${runtimeSource}})()`,
     {
-      console: { error: vi.fn(), log },
+      console: { error: vi.fn(), log, warn },
+      isIPv4: net.isIPv4,
       path,
       progress: vi.fn(),
       performance,
@@ -710,6 +755,7 @@ async function runDevMode(
         ...options.watchEnvironment,
       }),
       loadEnv: () => ({
+        ...options.hosts,
         APP_BASE_PATH: '/main',
         NOCOBASE_STRICT_STARTUP: options.strictStartup ? 'true' : undefined,
         APP_SERVER_PORT: options.appServerPort,
@@ -746,6 +792,7 @@ async function runDevMode(
         }
       },
       shuttingDown: false,
+      isolated: false,
       spawn: { sync },
       spawnDevProcess,
       viteDevPreferredPort: 5173,
@@ -764,6 +811,7 @@ async function runDevMode(
     sync,
     waitForHttpReady,
     watch,
+    warn,
   };
 }
 
@@ -821,7 +869,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     const tags = (await (
-      plugin?.transformIndexHtml as () => Promise<
+      plugin!.transformIndexHtml as () => Promise<
         { attrs: Record<string, string>; children: string; injectTo: string }[]
       >
     )()) as {
@@ -866,7 +914,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('answered 502 Bad Gateway');
   });
 
@@ -882,7 +930,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('redirected to https://login.example.com/?return=%2Fcrm');
   });
 
@@ -897,7 +945,7 @@ describe('the proxy-mode client configuration', () => {
     );
 
     await expect(
-      (plugin?.transformIndexHtml as () => Promise<unknown>)(),
+      (plugin!.transformIndexHtml as () => Promise<unknown>)(),
     ).rejects.toThrow('served no client configuration');
   });
 });

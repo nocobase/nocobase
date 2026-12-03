@@ -8,7 +8,16 @@ import { workspaceHolders } from '../src/core/process-tree.ts';
 import * as fsPromises from 'node:fs/promises';
 import * as checkoutModule from '../src/core/checkout.ts';
 import { collectWorkspaces } from '../src/core/workspaces.ts';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { runnerPaths, type RunnerPaths } from '../src/lib/home.ts';
 import {
   readWorkspaceMeta,
@@ -26,7 +35,14 @@ import {
   updateContinuationState,
   readContinuationState,
 } from '../src/core/run-worktrees.ts';
-import { git, makeRemote, publishSeed, removeDir, tempDir } from './helpers.ts';
+import {
+  git,
+  makeRemote,
+  makeRemoteTemplate,
+  publishSeed,
+  removeDir,
+  tempDir,
+} from './helpers.ts';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
@@ -46,6 +62,13 @@ describe('per-attempt worktrees', () => {
   let root: string;
   let paths: RunnerPaths;
   let remote: string;
+  let template: string;
+
+  beforeAll(() => {
+    template = tempDir('run-worktrees-template-');
+    makeRemoteTemplate(template);
+  });
+  afterAll(() => removeDir(template));
   beforeEach(() => {
     root = tempDir('run-worktrees-');
     const config = path.join(root, 'gitconfig');
@@ -53,7 +76,7 @@ describe('per-attempt worktrees', () => {
     vi.stubEnv('GIT_CONFIG_GLOBAL', config);
     vi.stubEnv('GIT_CONFIG_NOSYSTEM', '1');
     paths = runnerPaths(path.join(root, 'home'), path.join(root, 'work'));
-    remote = makeRemote(root);
+    remote = makeRemote(root, 'origin-repo', template);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -205,7 +228,7 @@ describe('per-attempt worktrees', () => {
     expect((await finish(c)).pushed).toBe(true);
     expect(remoteHead()).toBe(head);
   });
-  it.each(['dev', 'v3-develop'])(
+  it.each(['dev', 'v3'])(
     'delivers first and subsequent real commits for %s repositories',
     async (defaultBranch) => {
       const bare = path.join(root, 'origin-repo.git');

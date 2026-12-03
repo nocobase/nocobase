@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-mail",
   "displayName": "Mail App Plugin",
   "description": "Provides mail sending and resumable mailbox synchronization architecture.",
-  "version": "1.0.0-beta.23",
+  "version": "1.0.0-beta.33",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -37,10 +37,18 @@
   "files": [
     "dist",
     "skills",
-    "README.md",
-    "CHANGELOG.md"
+    "README.md"
   ],
   "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Mail",
+      "zh-CN": "邮件"
+    },
+    "description": {
+      "en-US": "Team mail and personal mailboxes",
+      "zh-CN": "团队邮件和个人邮箱"
+    },
     "appConfig": {
       "namespace": "mail",
       "configFile": "server/config/mail.ts",
@@ -52,7 +60,8 @@
         "MAIL_SYNC_BATCH_SIZE",
         "MAIL_PUSH_WEBHOOK_URL",
         "MAIL_PUSH_WEBHOOK_SECRET",
-        "MAIL_JOBS"
+        "MAIL_JOBS",
+        "MAIL_LOG_RETENTION_DAYS"
       ]
     }
   },
@@ -86,8 +95,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tests/fixtures/composer-callback-types/tsconfig.json",
     "test": "vitest run --coverage",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -100,6 +109,7 @@
     "@nocobase/app-plugin-authentication": "workspace:^",
     "@nocobase/app-plugin-authorization": "workspace:^",
     "@nocobase/app-server": "workspace:^",
+    "@nocobase/authorization": "workspace:^",
     "@nocobase/db": "workspace:^",
     "@nocobase/i18n": "workspace:^",
     "@nocobase/jobs": "workspace:^",
@@ -115,9 +125,9 @@
   "dependencies": {
     "@sinclair/typebox": "catalog:",
     "hono": "catalog:",
-    "imapflow": "^2.0.0",
+    "imapflow": "^2.2.9",
     "mailparser": "^3.9.24",
-    "nodemailer": "^9.0.5",
+    "nodemailer": "^10.1.4",
     "zod": "catalog:"
   },
   "devDependencies": {
@@ -130,11 +140,11 @@
     "@testing-library/user-event": "catalog:",
     "@types/mailparser": "^3.4.6",
     "@types/node": "catalog:",
-    "@types/nodemailer": "^8.0.1",
     "@types/react": "catalog:",
     "@types/react-dom": "catalog:",
     "@vitest/coverage-v8": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",

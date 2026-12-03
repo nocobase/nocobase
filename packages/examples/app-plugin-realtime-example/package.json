@@ -2,7 +2,17 @@
   "name": "@nocobase/app-plugin-realtime-example",
   "displayName": "Realtime Example App Plugin",
   "description": "Business realtime examples for collaborative tasks, personal notifications, background CSV exports, and a subscription capability lab.",
-  "version": "0.1.0-beta.16",
+  "nocobase": {
+    "title": {
+      "en-US": "Realtime updates example",
+      "zh-CN": "实时更新示例"
+    },
+    "description": {
+      "en-US": "See live updates for shared tasks, personal notifications and background CSV exports.",
+      "zh-CN": "查看协作任务、个人通知和后台 CSV 导出的实时更新。"
+    }
+  },
+  "version": "0.1.0-beta.19",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -46,8 +56,8 @@
     "build": "pnpm clean && tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -60,7 +70,8 @@
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",

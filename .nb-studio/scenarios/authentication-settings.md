@@ -1,0 +1,88 @@
+---
+function: Authentication settings
+---
+
+```json
+[
+  {
+    "key": "authentication-settings.configure-password",
+    "title": "An administrator updates password sign-in settings",
+    "expected": "The saved password sign-in options are shown when authentication settings are reopened.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-sso",
+    "title": "An administrator configures a single sign-on provider",
+    "expected": "The configured provider appears among the application's sign-in options.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sso-login",
+    "title": "A user signs in with a configured identity provider",
+    "expected": "The user reaches the home page under the account associated with the external identity.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-two-factor",
+    "title": "An administrator updates the two-factor policy",
+    "expected": "Authentication settings show the saved second-factor policy.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.enroll-two-factor",
+    "title": "A user enables an authenticator as a second factor",
+    "expected": "The security page shows an active authenticator for that account.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.sign-in-with-factor",
+    "title": "A user signs in with a password and authenticator code",
+    "expected": "The home page opens only after the valid second factor is accepted.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.remove-two-factor",
+    "title": "A user removes their authenticator enrollment",
+    "expected": "The account's security page no longer lists the removed authenticator.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.configure-passkeys",
+    "title": "An administrator enables passkey sign-in",
+    "expected": "The saved policy enables the passkey option on the sign-in page.",
+    "permission": true
+  },
+  {
+    "key": "authentication-settings.enroll-passkey",
+    "title": "A user adds a passkey to their account",
+    "expected": "The new passkey is listed under that account's security settings.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "authentication-settings.passkey-sign-in",
+    "title": "A user signs in with a registered passkey",
+    "expected": "The home page opens under the account that registered the passkey.",
+    "permission": true,
+    "requires": ["device"]
+  },
+  {
+    "key": "authentication-settings.remove-passkey",
+    "title": "A user removes a passkey",
+    "expected": "The removed passkey disappears from the account's security page.",
+    "permission": true
+  },
+  {
+    "key": "auth.settings-access",
+    "title": "Only a role with authentication settings access configures sign-in methods",
+    "expected": "An identity holding Authentication settings · View sees Authentication in System settings with its sign-in methods, SSO, two-factor and passkey pages. A member without it does not see the entry, the pages' URLs show \"Access denied\", and the settings API answers 403.",
+    "permission": true
+  },
+  {
+    "key": "auth.own-sessions",
+    "title": "A member sees and ends only their own sessions",
+    "expected": "Account and security lists only the signed-in member's own sessions and devices. Ending one of them signs that session out on its next request, while sessions of other members stay signed in; no other member's sessions are listed or can be ended from this page.",
+    "permission": true
+  }
+]
+```

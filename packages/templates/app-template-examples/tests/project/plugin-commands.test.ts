@@ -39,6 +39,12 @@ describe('application scripts', () => {
     expect(scripts[name]).toBe(command);
   });
 
+  it('keeps typecheck as a standalone quality script', () => {
+    expect(scripts['typecheck']).toBe(
+      'tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1',
+    );
+  });
+
   it('keeps no alias for a CLI command', () => {
     const aliases = Object.entries(scripts).filter(
       ([name, command]) =>

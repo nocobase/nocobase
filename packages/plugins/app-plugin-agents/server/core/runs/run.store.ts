@@ -2,16 +2,17 @@
  * The run collections: `agRuns` and what hangs off a run (inputs, events, usage, repos, tokens, sessions). Only the
  * runs domain reads or writes them.
  */
-import type {
-  ActorKind,
-  AgentTool,
-  FailureReason,
-  RunInput,
-  RunInputType,
-  RunnerFeature,
-  RunStatus,
+import {
+  normalizeRunInputType,
+  type ActorKind,
+  type AgentTool,
+  type FailureReason,
+  type RunInput,
+  type RunnerFeature,
+  type RunStatus,
 } from '@nocobase/agent-protocol';
 import type { DatabaseConnection, Repository } from '@nocobase/db';
+import { redactFailureMessage } from './failure-message.js';
 
 import { transactionRead } from '../transaction-read.js';
 import type {
@@ -65,6 +66,7 @@ export interface RunRecord {
   readonly dispatchedAt: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
+  readonly durationMs?: number | string | null;
   readonly lastActivityAt: string | null;
   readonly cancelRequestedAt: string | null;
   readonly cancelledById: string | null;
@@ -86,6 +88,11 @@ export interface RunRecord {
   readonly teamOnlyVariables?: JsonColumn;
   /** While held: the repository URLs its runner may ask credentials for on demand (`RunGit.onDemand`); null otherwise. */
   readonly gitCredentialUrls?: JsonColumn;
+  /** A conversation run's latest `context` status: receipt time, then sequence, decide which is latest. */
+  readonly contextUsed?: number | null;
+  readonly contextSize?: number | null;
+  readonly contextUpdatedAt?: string | null;
+  readonly contextSeq?: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -119,6 +126,22 @@ export interface EventRecord {
   readonly createdAt: string;
 }
 
+/** A malformed latest snapshot still supersedes older snapshots, as no context. */
+export function runContextValues(
+  meta: JsonColumn,
+): Pick<RunRecord, 'contextUsed' | 'contextSize'> {
+  const context = jsonObject(jsonObject(meta).context);
+  try {
+    const used = Number(context.used);
+    const size = Number(context.size);
+    if (Number.isFinite(used) && Number.isFinite(size) && size > 0)
+      return { contextUsed: used, contextSize: size };
+  } catch {
+    // An arbitrary JSON object need not be coercible to a number.
+  }
+  return { contextUsed: null, contextSize: null };
+}
+
 export interface UsageRecord {
   readonly id: string;
   readonly runId: string;
@@ -131,6 +154,7 @@ export interface UsageRecord {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly reasoningTokens: number;
+  readonly day: string;
   readonly createdAt: string;
 }
 
@@ -304,7 +328,11 @@ export function toRun(record: RunRecord): Run {
     cancelRequestedAt: record.cancelRequestedAt,
     cancelledById: record.cancelledById,
     failureReason: record.failureReason as FailureReason | null,
-    failureDetail: record.failureDetail,
+    // Redacted again as it is read: a message stored before this rule existed is shown without what it covers.
+    failureDetail:
+      record.failureDetail == null
+        ? record.failureDetail
+        : redactFailureMessage(record.failureDetail),
     failureParams:
       record.failureParams == null ? null : jsonObject(record.failureParams),
     summary: record.summary,
@@ -316,7 +344,7 @@ export function toRun(record: RunRecord): Run {
 export function toInput(record: InputRecord): RunInput {
   return {
     id: record.id,
-    type: record.type as RunInputType,
+    type: normalizeRunInputType(record.type),
     at: record.createdAt,
     actor: {
       kind: record.actorKind as ActorKind,
@@ -333,7 +361,7 @@ export function toInput(record: InputRecord): RunInput {
 export function toInputView(record: InputRecord): RunInputView {
   return {
     id: record.id,
-    type: record.type as RunInputType,
+    type: normalizeRunInputType(record.type),
     actor: {
       kind: record.actorKind as ActorKind,
       id: record.actorId,
@@ -651,19 +679,15 @@ export async function openCounts(
   agentIds: readonly string[],
 ): Promise<Map<string, number>> {
   if (agentIds.length === 0) return new Map();
-  const records = await runsRepo(conn).findMany({
-    filter: (f) =>
-      f.and([
-        f.or(agentIds.map((id) => f.string('agentId').eq(id))),
-        f.or(
-          ['queued', ...ACTIVE].map((status) => f.string('status').eq(status)),
-        ),
-      ]),
-  });
-  const counts = new Map<string, number>();
-  for (const record of records)
-    counts.set(record.agentId, (counts.get(record.agentId) ?? 0) + 1);
-  return counts;
+  const counts = await conn.query
+    .selectFrom('agRuns')
+    .select(['agentId'])
+    .select((eb) => [eb.fn.countAll().as('total')])
+    .where('agentId', 'in', agentIds)
+    .where('status', 'in', ['queued', ...ACTIVE])
+    .groupBy('agentId')
+    .execute<{ agentId: string; total: string | number }>();
+  return new Map(counts.map(({ agentId, total }) => [agentId, Number(total)]));
 }
 
 /** A run's stored events after `afterSeq`, oldest first, at most `limit`. */

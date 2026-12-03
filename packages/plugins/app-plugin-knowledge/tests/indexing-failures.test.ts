@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { afterEach, describe, it, expect } from 'vitest';
 import { indexingFailure } from '../server/indexing/failures.js';
 import { withinSignal } from '../server/indexing/budget.js';

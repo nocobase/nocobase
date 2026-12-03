@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/app-server",
-  "version": "5.0.0-beta.4",
+  "version": "5.0.0-beta.14",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -13,6 +13,10 @@
     "./application": {
       "types": "./src/application/index.ts",
       "import": "./src/application/index.ts"
+    },
+    "./backup/runtime-guard": {
+      "types": "./src/backup/runtime-guard.ts",
+      "import": "./src/backup/runtime-guard.ts"
     },
     ".": {
       "types": "./src/index.ts",
@@ -45,6 +49,10 @@
     "./queue": {
       "types": "./src/queue/index.ts",
       "import": "./src/queue/index.ts"
+    },
+    "./message-broker": {
+      "types": "./src/message-broker/index.ts",
+      "import": "./src/message-broker/index.ts"
     },
     "./jobs": {
       "types": "./src/jobs/index.ts",
@@ -82,6 +90,10 @@
       "types": "./src/proxy/index.ts",
       "import": "./src/proxy/index.ts"
     },
+    "./runtime-modules": {
+      "types": "./src/runtime-modules/index.ts",
+      "import": "./src/runtime-modules/index.ts"
+    },
     "./spa": {
       "types": "./src/spa/index.ts",
       "import": "./src/spa/index.ts"
@@ -116,6 +128,10 @@
         "types": "./dist/application/index.d.ts",
         "import": "./dist/application/index.js"
       },
+      "./backup/runtime-guard": {
+        "types": "./dist/backup/runtime-guard.d.ts",
+        "import": "./dist/backup/runtime-guard.js"
+      },
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
@@ -147,6 +163,10 @@
       "./queue": {
         "types": "./dist/queue/index.d.ts",
         "import": "./dist/queue/index.js"
+      },
+      "./message-broker": {
+        "types": "./dist/message-broker/index.d.ts",
+        "import": "./dist/message-broker/index.js"
       },
       "./jobs": {
         "types": "./dist/jobs/index.d.ts",
@@ -184,6 +204,10 @@
         "types": "./dist/proxy/index.d.ts",
         "import": "./dist/proxy/index.js"
       },
+      "./runtime-modules": {
+        "types": "./dist/runtime-modules/index.d.ts",
+        "import": "./dist/runtime-modules/index.js"
+      },
       "./spa": {
         "types": "./dist/spa/index.d.ts",
         "import": "./dist/spa/index.js"
@@ -216,32 +240,41 @@
     "build": "pnpm clean && tsc -p tsconfig.json && node ./scripts/copy-swagger-ui.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.tests.json",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format"
   },
   "dependencies": {
+    "@babel/parser": "catalog:",
     "@hono/node-server": "catalog:",
     "@nocobase/app-websocket": "workspace:^",
+    "@nocobase/backup": "workspace:^",
     "@nocobase/config": "workspace:^",
     "@nocobase/drive": "workspace:^",
     "@nocobase/logging": "workspace:^",
+    "@nocobase/mailer": "workspace:^",
+    "@nocobase/message-broker": "workspace:^",
     "@nocobase/realtime": "workspace:^",
     "@nocobase/secrets": "workspace:^",
     "@nocobase/session": "workspace:^",
     "@nocobase/snowflake": "workspace:^",
     "@sinclair/typebox": "catalog:",
-    "hono": "catalog:",
     "@standard-schema/spec": "^1.0.0",
+    "@tailwindcss/node": "catalog:",
+    "@tailwindcss/oxide": "catalog:",
+    "esbuild": "catalog:",
+    "hono": "catalog:",
     "hono-openapi": "catalog:",
-    "zod": "catalog:",
+    "lightningcss": "catalog:",
     "openapi-types": "^12.1.3",
-    "@nocobase/mailer": "workspace:^"
+    "tailwindcss": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@babel/types": "catalog:",
     "@nocobase/db-mysql": "workspace:*",
     "@nocobase/db-mssql": "workspace:*",
     "@nocobase/db-oracle": "workspace:*",
@@ -251,11 +284,13 @@
     "@nocobase/api-client": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
-    "swagger-ui-dist": "^5.33.1"
+    "swagger-ui-dist": "^5.33.1",
+    "typescript6": "catalog:"
   },
   "peerDependencies": {
     "@nocobase/i18n": "workspace:^",

@@ -10,6 +10,28 @@ For an existing run without available startup output, identify its process and w
 
 With `PROXY_TARGET_URL`, the local Hono server is skipped and Vite becomes the local application entry. Use the printed `Local:` URL in this mode too; `APP_SERVER_PORT` selects its local port (default 5173). See [remote backend development](#remote-backend-development) below.
 
+## Local network access
+
+`pnpm dev` binds the application entry and Vite to `127.0.0.1` by default so the development endpoints and source files are accessible only from the development machine. To share the full-stack development app on a trusted LAN, opt in explicitly:
+
+```bash
+APP_VITE_DEV_HOST=0.0.0.0 APP_SERVER_HOST=0.0.0.0 pnpm dev
+```
+
+Startup warns that both listeners are exposed on external network interfaces. Replace `127.0.0.1` in the printed `Local:` URL with the development machine's LAN IP and keep its port and base path. The browser also needs access to the Vite port for HMR. For sign-in, set `APP_PUBLIC_ORIGIN` or `app.publicOrigin` to the protocol, LAN host and application port the browser uses, without the base path.
+
+When developing with `PROXY_TARGET_URL`, set only `APP_VITE_DEV_HOST=0.0.0.0` to expose the local Vite entry. `APP_SERVER_HOST` controls the local application listener in full-stack development.
+
+## Isolated UI verification
+
+Use [`pnpm nocobase screenshot`](screenshots.md) to start a disposable app for UI verification. It selects its own loopback ports and Vite cache. Keep it running with `--serve` for repeated captures and use Ctrl+C to stop it. Keep default development ports available to the processes that already own them.
+
+## Stopping a development server
+
+Use Ctrl+C in the terminal that started a foreground server. For a background server, signal the exact PID you recorded when you started it. If you have only the task's dedicated listening port, find its listener PID and check that the process's working directory belongs to this task before sending `SIGTERM` to that PID. If you cannot verify ownership, leave the process running.
+
+The machine may also host the Runner and other tasks' development servers. Never use `pkill -f`, `pgrep | kill`, `killall`, or any other name, pattern, or path match to terminate processes. The Runner automatically cleans up leftover child processes when its run ends.
+
 ## What restarts the development run
 
 Changes to `.env` and `.env.local` (including creation, atomic replacement, and deletion) restart the full development run after its previous processes exit. The new run reloads environment files, ports, proxy settings, and startup hooks; explicit shell variables still take precedence. Use the newly printed URL if the port or base path changes. This also applies in proxy mode. `config.yml` changes restart only the local server. `NOCOBASE_STRICT_STARTUP=true` disables both automatic restarts.

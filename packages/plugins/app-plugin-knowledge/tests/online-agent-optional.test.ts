@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { ServiceContainer } from '@nocobase/service-provider';
 import { createAppTest } from '@nocobase/app-testing/server';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';

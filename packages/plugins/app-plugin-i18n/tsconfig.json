@@ -6,5 +6,5 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["index.ts", "client", "server"]
+  "include": ["index.ts", "locale-result.ts", "client", "server"]
 }

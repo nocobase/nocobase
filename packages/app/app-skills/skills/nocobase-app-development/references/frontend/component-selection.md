@@ -17,7 +17,7 @@ At acceptance, compare that list with the implementation. Check the buttons, inp
 
 ## Run the targeted check
 
-Run the packaged [component checker](../../scripts/check-ui-components.mjs) on changed application/plugin client source before delivery, alongside lint and the existing tests. It uses the target project's installed TypeScript parser and does not install dependencies or change files. From an installed App root:
+Run the packaged [component checker](../../scripts/check-ui-components.mjs) on changed application/plugin client source before delivery, alongside lint and the existing tests. It uses the syntax parser installed with the Skills package and reads client files without changing them. From an installed App root:
 
 ```bash
 # Paths after --root are relative to that package, not the shell's current directory.

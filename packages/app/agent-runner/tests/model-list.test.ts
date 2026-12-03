@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { builtInModels, reportedModels } from '../src/core/model-list.ts';
 import { modelListOverrides } from '../src/lib/config.ts';
+import ConfigModels from '../src/commands/config/models.ts';
+import { localCommand } from './command-fixture.ts';
 import { cli, cliEnv, removeDir, tempDir } from './helpers.ts';
 
 describe('reported models', () => {
@@ -50,6 +52,27 @@ describe('reported models', () => {
     expect(ids).not.toContain('opus');
     expect(ids).toEqual(builtInModels('claude').map((model) => model.id));
   });
+
+  it.each([
+    ['codex', ''],
+    ['opencode', 'openai/'],
+  ] as const)(
+    'reports the updated built-in Codex models for %s',
+    (kind, prefix) => {
+      const reported = reportedModels(
+        { kind, authenticated: true, modelsDetectionStatus: 'unsupported' },
+        undefined,
+      );
+      expect(reported.modelsSource).toBe('builtin');
+      expect(
+        reported.models?.filter(({ id }) => id.startsWith(`${prefix}gpt-`)),
+      ).toEqual(
+        ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6-luna'].map((id) => ({
+          id: `${prefix}${id}`,
+        })),
+      );
+    },
+  );
 
   it('reports nothing for a tool that is not signed in, not detected yet, or whose detection failed', () => {
     const signedOut = {
@@ -111,6 +134,9 @@ describe('config models', () => {
   });
   afterEach(() => removeDir(home));
 
+  const change = async (...args: string[]) =>
+    (await localCommand(ConfigModels, home, args)).run();
+
   const stored = () =>
     (
       JSON.parse(readFileSync(path.join(home, 'settings.json'), 'utf8')) as {
@@ -119,28 +145,26 @@ describe('config models', () => {
     ).models;
 
   it('adds, removes and resets a tool’s models in the settings', async () => {
-    expect(
-      (await cli(['config', 'models', 'pi', 'add', 'moonshot/kimi-k2'], env))
-        .code,
-    ).toBe(0);
-    await cli(['config', 'models', 'pi', 'remove', 'openai/gpt-6-luna'], env);
+    await change('pi', 'add', 'moonshot/kimi-k2');
+    await change('pi', 'remove', 'openai/gpt-6-luna');
     expect(stored()).toEqual({
       pi: { add: ['moonshot/kimi-k2'], remove: ['openai/gpt-6-luna'] },
     });
-    await cli(['config', 'models', 'pi', 'remove', 'moonshot/kimi-k2'], env);
+    await change('pi', 'remove', 'moonshot/kimi-k2');
     expect(stored()).toEqual({
       pi: { add: [], remove: ['openai/gpt-6-luna', 'moonshot/kimi-k2'] },
     });
     const shown = await cli(['config', 'models', 'pi', 'show', '--json'], env);
     expect(JSON.parse(shown.stdout).result).toMatchObject({
       tool: 'pi',
-      builtin: expect.arrayContaining(['openai/gpt-6.1-sol']),
+      builtin: expect.arrayContaining([
+        'openai/gpt-6.2-sol',
+        'openai/gpt-6.2-astra',
+      ]),
     });
-    await cli(['config', 'models', 'pi', 'reset'], env);
+    await change('pi', 'reset');
     expect(stored()).toBeUndefined();
-    expect((await cli(['config', 'models', 'pi', 'add'], env)).code).not.toBe(
-      0,
-    );
+    await expect(change('pi', 'add')).rejects.toThrow('add needs a model id');
     expect(
       (await cli(['config', 'models', 'nope', 'add', 'x'], env)).code,
     ).not.toBe(0);

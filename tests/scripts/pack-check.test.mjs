@@ -7,6 +7,7 @@ import test from 'node:test';
 import {
   archiveNameForPackage,
   discoverPackages,
+  findPublishedChangelogs,
   findShadowedSourceDirectories,
   findUnresolvedProtocols,
   hasTypeEntrypoints,
@@ -127,6 +128,58 @@ test('rejects a compiled package that also publishes its runtime-resolved source
         '/repo/packages/plugins/app-plugin-shadowed',
       ),
     /must not publish the "database" source directory beside dist/u,
+  );
+});
+
+test('rejects a package that publishes its changelog', () => {
+  assert.deepEqual(
+    findPublishedChangelogs({
+      files: ['dist', 'CHANGELOG.md', './changelog.md', 'README.md'],
+    }),
+    ['CHANGELOG.md', './changelog.md'],
+  );
+  assert.deepEqual(
+    findPublishedChangelogs({
+      files: ['dist', 'docs/CHANGELOG.md', 'CHANGELOG.zh-CN.md'],
+    }),
+    [],
+  );
+  assert.deepEqual(findPublishedChangelogs({}), []);
+  assert.throws(
+    () =>
+      validatePackageManifest(
+        {
+          files: ['dist', 'README.md', 'CHANGELOG.md'],
+          name: '@nocobase/app-plugin-changelog',
+          publishConfig: { access: 'public' },
+          version: '0.0.1',
+        },
+        '/repo/packages/plugins/app-plugin-changelog',
+      ),
+    /must not list "CHANGELOG\.md"[\s\S]*\.agents\/rules\/dev-config\.md/u,
+  );
+  assert.doesNotThrow(() =>
+    validatePackageManifest(
+      {
+        files: ['dist', 'README.md'],
+        name: '@nocobase/app-plugin-changelog',
+        publishConfig: { access: 'public' },
+        version: '0.0.1',
+      },
+      '/repo/packages/plugins/app-plugin-changelog',
+    ),
+  );
+});
+
+test('rejects a discovered package that publishes its changelog', async (t) => {
+  const repoRoot = await createTestRepo(t);
+  await createPackage(repoRoot, 'libs/published', '@nocobase/published', {
+    files: ['dist', './Changelog.md'],
+  });
+
+  await assert.rejects(
+    discoverPackages(repoRoot),
+    /must not list "\.\/Changelog\.md"/u,
   );
 });
 
@@ -330,7 +383,7 @@ async function createPackage(
   repoRoot,
   relativeDirectory,
   packageName,
-  { changelog = true, changelogContents } = {},
+  { changelog = true, changelogContents, files = ['dist'] } = {},
 ) {
   const directory = path.join(repoRoot, 'packages', relativeDirectory);
   await mkdir(directory, { recursive: true });
@@ -338,7 +391,7 @@ async function createPackage(
     path.join(directory, 'package.json'),
     `${JSON.stringify(
       {
-        files: ['dist'],
+        files,
         name: packageName,
         publishConfig: { access: 'public' },
         version: '0.0.1',

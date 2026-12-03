@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { isToolUIPart } from 'ai';
 import { z } from 'zod';
 import {
@@ -130,20 +129,16 @@ async function fixture(
   model: MockLanguageModelV4,
   builtinSkills?: OnlineAgentSandboxSkillCatalog,
 ) {
-  h = await createHarness();
-  for (const plugin of [
-    'app-plugin-authentication',
-    'app-plugin-authorization',
-  ]) {
-    await h.database
-      .createMigrator({
+  h = await createHarness({
+    migrations: ['app-plugin-authentication', 'app-plugin-authorization'].map(
+      (plugin) => ({
         packageName: '@nocobase/' + plugin,
         directory: fileURLToPath(
           new URL('../../' + plugin + '/database/migrations', import.meta.url),
         ),
-      })
-      .latest();
-  }
+      }),
+    ),
+  });
   const auth = new Auth({
     connection: h.database.connection(),
     secret: 'slice01-isolated-authentication-secret',

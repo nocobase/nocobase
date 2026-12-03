@@ -1,8 +1,8 @@
 /**
  * What a run on a conversation is told. The brief keeps its four layers, with the system layer of a conversation:
  * the agent answers in its own text (each text it writes is a message the person reads), not in comments. The task
- * layer says who is talking; the context layer is the conversation, with its recent history when the run starts a
- * fresh session (another runner, a switch of agent, the first run). The runner appends the new messages to the turn.
+ * layer says who is talking. The conversation's title and recent history go in the turn when the run starts a fresh
+ * session (another runner, a switch of agent, the first run). The runner appends the new messages to the turn.
  *
  * Everything is rendered on the server, in English; what people wrote is quoted as written. The application may add
  * rules and sections (how the agent changes its data for the person) without changing this domain's storage.
@@ -98,11 +98,10 @@ export function conversationSystemLayer(input: ConversationLayerInput): string {
 
 export function conversationTask(input: {
   readonly key: string;
-  readonly title: string | null;
   readonly ownerName: string;
 }): string {
   return [
-    `Conversation ${input.key}${input.title ? `: ${input.title}` : ''}`,
+    `Conversation ${input.key}`,
     '',
     `${input.ownerName} wrote to you. Their new messages follow the turn's first line, oldest first. Answer all of them in one reply, then end your turn.`,
   ].join('\n');

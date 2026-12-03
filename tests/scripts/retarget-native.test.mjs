@@ -5,6 +5,7 @@ import {
   copyFile,
   mkdir,
   mkdtemp,
+  readFile,
   readdir,
   rm,
   writeFile,
@@ -77,11 +78,15 @@ for (const [target, binary] of [
   });
 }
 
-/**
- * A fixture with sqlite-vec's darwin-arm64 build installed, and a fake `npm` on PATH whose `pack` publishes only the
- * names given.
- */
-async function platformSetFixture(t, published) {
+async function platformSetFixture(t, published, options = {}) {
+  const {
+    name = 'sqlite-vec',
+    hostBinding = 'sqlite-vec-darwin-arm64',
+    version = '0.1.9',
+  } = options;
+  const optionalDependencies = Object.fromEntries(
+    [hostBinding, ...published].map((binding) => [binding, version]),
+  );
   const directory = await mkdtemp(
     path.join(os.tmpdir(), 'nocobase-native-set-'),
   );
@@ -90,8 +95,8 @@ async function platformSetFixture(t, published) {
   const modules = path.join(directory, 'dist/node_modules');
   const bin = path.join(directory, 'bin');
   await mkdir(scripts, { recursive: true });
-  await mkdir(path.join(modules, 'sqlite-vec'), { recursive: true });
-  await mkdir(path.join(modules, 'sqlite-vec-darwin-arm64'), {
+  await mkdir(path.join(modules, name), { recursive: true });
+  await mkdir(path.join(modules, hostBinding), {
     recursive: true,
   });
   await mkdir(bin, { recursive: true });
@@ -106,41 +111,44 @@ async function platformSetFixture(t, published) {
     );
   }
   await writeFile(
-    path.join(modules, 'sqlite-vec/package.json'),
+    path.join(modules, name, 'package.json'),
     JSON.stringify({
-      name: 'sqlite-vec',
-      version: '0.1.9',
-      optionalDependencies: {
-        'sqlite-vec-darwin-arm64': '0.1.9',
-        'sqlite-vec-linux-x64': '0.1.9',
-        'sqlite-vec-windows-x64': '0.1.9',
-      },
+      name,
+      version,
+      optionalDependencies,
     }),
   );
   await writeFile(
-    path.join(modules, 'sqlite-vec-darwin-arm64/package.json'),
+    path.join(modules, hostBinding, 'package.json'),
     JSON.stringify({
-      name: 'sqlite-vec-darwin-arm64',
-      version: '0.1.9',
+      name: hostBinding,
+      version,
       os: ['darwin'],
       cpu: ['arm64'],
     }),
   );
-  await writeFile(path.join(modules, 'sqlite-vec-darwin-arm64/vec0.dylib'), '');
+  await writeFile(path.join(modules, hostBinding, 'binary.node'), '');
   const npm = path.join(bin, 'npm');
   await writeFile(
     npm,
     `#!${process.execPath}
 const { execFileSync } = require('node:child_process');
 const fs = require('node:fs');
-const name = process.argv[3];
+const specifier = process.argv[3];
+const separator = specifier.lastIndexOf('@');
+const name = specifier.slice(0, separator);
+const version = specifier.slice(separator + 1);
 if (!${JSON.stringify(published)}.includes(name)) {
   process.stderr.write('npm error code E404\\n');
   process.exit(1);
 }
+if (version !== ${JSON.stringify(version)}) {
+  process.stderr.write('npm error code ETARGET\\n');
+  process.exit(1);
+}
 fs.mkdirSync('package');
-fs.writeFileSync('package/package.json', JSON.stringify({ name }));
-execFileSync('tar', ['-czf', name + '.tgz', 'package']);
+fs.writeFileSync('package/package.json', JSON.stringify({ name, version }));
+execFileSync('tar', ['-czf', 'binding.tgz', 'package']);
 fs.rmSync('package', { recursive: true });
 `,
   );
@@ -185,4 +193,25 @@ test('drops a platform package whose set publishes nothing for the target', asyn
   assert.equal(result.status, 0, result.stderr || result.stdout);
   assert.match(result.stderr, /publishes no build for linux-x64-musl/u);
   assert.deepEqual(await readdir(fixture.modules), ['sqlite-vec']);
+});
+
+test('keeps the loader version when retargeting a scoped parser binding to musl', async (t) => {
+  const binding = '@oxc-parser/binding-linux-arm64-musl';
+  const version = '0.160.0';
+  const fixture = await platformSetFixture(t, [binding], {
+    name: 'oxc-parser',
+    hostBinding: '@oxc-parser/binding-darwin-arm64',
+    version,
+  });
+  const result = fixture.run('linux-arm64-musl');
+
+  assert.equal(result.status, 0, result.stderr || result.stdout);
+  assert.deepEqual(await readdir(path.join(fixture.modules, '@oxc-parser')), [
+    'binding-linux-arm64-musl',
+  ]);
+  const manifest = await readFile(
+    path.join(fixture.modules, binding, 'package.json'),
+    'utf8',
+  );
+  assert.deepEqual(JSON.parse(manifest), { name: binding, version });
 });

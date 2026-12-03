@@ -8,12 +8,31 @@ import type {
   AuthorizationDecision,
   AuthorizationReason,
   AuthorizationRequest,
+  ResourceRef,
 } from './types.js';
 
-export interface ResourceItemAction {
-  readonly name: string;
+/** How much harm an action can do: an editor asks before it is turned on (`high`) or marks it (`sensitive`). */
+export type ResourceActionRisk = 'high' | 'sensitive';
+
+/** What every catalog action may say about itself beyond its name: display and credential metadata, never access. */
+export interface ResourceActionMetadata {
   readonly title?: AuthorizationTitle;
   readonly description?: AuthorizationTitle;
+  /**
+   * Why the action is a person's only: no credential such as an API key may hold it, whatever its holder may do, and
+   * a request made with one is denied it. Present means human only.
+   */
+  readonly humanOnly?: AuthorizationTitle;
+  readonly risk?: ResourceActionRisk;
+  /**
+   * Offered to agents by default: an agent acting for a person who holds the action may take it. Never together with
+   * `humanOnly`, which no agent takes; the agents plugin reads it to build the actions every agent has.
+   */
+  readonly agentDefault?: boolean;
+}
+
+export interface ResourceItemAction extends ResourceActionMetadata {
+  readonly name: string;
 }
 
 /** One thing of a resource type that can be granted. */
@@ -46,6 +65,13 @@ const itemEntries = new WeakMap<
 /** The items of one catalog resource type. */
 export class ResourceItems {
   private readonly entries = new Map<string, ResourceItemDefinition>();
+  /** Each item's resolved actions by name, built on first lookup; dropped when an item is added or the type binds. */
+  private index:
+    | {
+        readonly binding: ItemBinding | undefined;
+        readonly actions: Map<string, ReadonlyMap<string, ResourceItemAction>>;
+      }
+    | undefined;
 
   constructor() {
     itemEntries.set(this, this.entries);
@@ -58,6 +84,33 @@ export class ResourceItems {
     const binding = itemBindings.get(this);
     if (binding) validateItem(item, binding);
     this.entries.set(item.id, item);
+    this.index = undefined;
+  }
+
+  /** What an item's action declares, from a cached index: a lookup on every keyed check copies nothing. */
+  action(id: string, name: string): ResourceItemAction | undefined {
+    const binding = itemBindings.get(this);
+    const index =
+      this.index && this.index.binding === binding
+        ? this.index
+        : {
+            binding,
+            actions: new Map<string, ReadonlyMap<string, ResourceItemAction>>(),
+          };
+    this.index = index;
+    let actions = index.actions.get(id);
+    if (!actions) {
+      const item = this.entries.get(id);
+      if (!item) return undefined;
+      actions = new Map(
+        resolveItem(item, binding).actions.map((action) => [
+          action.name,
+          action,
+        ]),
+      );
+      index.actions.set(id, actions);
+    }
+    return actions.get(name);
   }
 
   has(id: string): boolean {
@@ -92,11 +145,24 @@ function normalizeItem(
       throw new TypeError(
         `Resource item ${definition.id} needs unique, nonempty actions`,
       );
+    assertAgentDefaults(`Resource item ${definition.id}`, actions);
   }
   return structuredClone({
     ...definition,
     ...(actions ? { actions } : {}),
   });
+}
+
+/** An action no agent may take cannot also be one every agent has. */
+function assertAgentDefaults(
+  owner: string,
+  actions: readonly ResourceActionMetadata[],
+): void {
+  for (const action of actions)
+    if (action.agentDefault === true && action.humanOnly !== undefined)
+      throw new TypeError(
+        `${owner} declares an action both humanOnly and agentDefault`,
+      );
 }
 
 function validateItem(
@@ -115,6 +181,11 @@ function validateItem(
         `Resource type ${binding.type} does not declare action ${name}`,
       );
   }
+  // The type and the item may each say half: check what the item's actions resolve to.
+  assertAgentDefaults(
+    `Resource item ${binding.type}:${item.id}`,
+    resolveItem(item, binding).actions,
+  );
 }
 
 function resolveItem(
@@ -125,10 +196,12 @@ function resolveItem(
   const actions = (item.actions ?? declared).map(
     (action): ResourceItemAction => {
       const value = typeof action === 'string' ? { name: action } : action;
-      const title =
-        value.title ??
-        declared.find((entry) => entry.name === value.name)?.title;
-      return { ...value, ...(title === undefined ? {} : { title }) };
+      // The type's declaration fills in what the item leaves out.
+      const inherited = declared.find((entry) => entry.name === value.name);
+      const merged: Record<string, unknown> = { ...inherited };
+      for (const [key, entry] of Object.entries(value))
+        if (entry !== undefined) merged[key] = entry;
+      return merged as unknown as ResourceItemAction;
     },
   );
   return structuredClone({ ...item, actions });
@@ -149,9 +222,10 @@ export type ResourceAuthorizeUnrestricted<TParams = undefined> = (
 ) => Promise<AuthorizationDecision>;
 
 /** An action every item of the type may declare, with its own judgement. */
-export interface ResourceTypeAction<TParams = undefined> {
+export interface ResourceTypeAction<
+  TParams = undefined,
+> extends ResourceActionMetadata {
   readonly name: string;
-  readonly title?: AuthorizationTitle;
   readonly authorize?: ResourceAuthorize<TParams>;
   readonly authorizeUnrestricted?: ResourceAuthorizeUnrestricted<TParams>;
 }
@@ -308,13 +382,28 @@ export class ResourceTypeRegistry {
       throw new TypeError(
         `Resource type ${type} needs unique, nonempty actions`,
       );
+    assertAgentDefaults(`Resource type ${type}`, actions ?? []);
     const items = definition.items;
     if (!items && !actions?.length)
       throw new TypeError(
         `Resource type ${type} needs items or declared actions`,
       );
-    const declared = actions?.map(({ name, title }): ResourceItemAction =>
-      title === undefined ? { name } : { name, title },
+    const declared = actions?.map(
+      ({
+        name,
+        title,
+        description,
+        humanOnly,
+        risk,
+        agentDefault,
+      }): ResourceItemAction => ({
+        name,
+        ...(title === undefined ? {} : { title }),
+        ...(description === undefined ? {} : { description }),
+        ...(humanOnly === undefined ? {} : { humanOnly }),
+        ...(risk === undefined ? {} : { risk }),
+        ...(agentDefault === undefined ? {} : { agentDefault }),
+      }),
     );
     if (items) {
       if (itemBindings.has(items))
@@ -406,6 +495,20 @@ export class ResourceTypeRegistry {
     if (!registered)
       throw new Error(`Resource type is not registered: ${type}`);
     return registered;
+  }
+
+  /**
+   * What `action` of `resource` declares about itself: the item's action on a catalog type, the type's declared action
+   * otherwise; undefined when neither knows it.
+   */
+  action(
+    resource: ResourceRef,
+    action: string,
+  ): ResourceItemAction | undefined {
+    const registered = this.registered.get(resource.type);
+    if (!registered) return undefined;
+    if (registered.items) return registered.items.action(resource.id, action);
+    return registered.actions.find((entry) => entry.name === action);
   }
 
   list(): readonly RegisteredResourceType[] {

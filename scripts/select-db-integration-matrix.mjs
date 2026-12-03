@@ -7,6 +7,7 @@ export const databases = ['sqlite', 'postgres', 'mysql', 'oracle', 'mssql'];
 const sharedDirectories = [
   'packages/libs/db/',
   'packages/libs/db-testkit/',
+  'packages/libs/db-testing/',
   'packages/libs/service-provider/',
   'packages/libs/repository-input/',
   'packages/tools/dev-config/',
@@ -29,6 +30,13 @@ const sharedFiles = new Set([
 // `pnpm test:db`, in the Database tests workflow, when a path they guard changes.
 export const packageSuites = [
   ...['postgres', 'mysql'].map((dialect) => ({
+    paths: ['packages/libs/backup/'],
+    dialect,
+    filter: '@nocobase/backup',
+    tests: ['tests/integration/server-roundtrip.test.ts'],
+  })),
+
+  ...['postgres', 'mysql'].map((dialect) => ({
     // A losing receipt claim must roll back before reading the committed winner on each server dialect.
     paths: [
       'packages/app/app-server/src/router/idempotency.ts',
@@ -41,19 +49,6 @@ export const packageSuites = [
     dialect,
     filter: '@nocobase/app-server',
     tests: ['tests/idempotency.test.ts'],
-  })),
-  ...['postgres', 'mysql'].map((dialect) => ({
-    // Execution and withdrawal must observe the winner after waiting on the same session row.
-    paths: [
-      'packages/plugins/app-plugin-agent-sessions/server/service.ts',
-      'packages/plugins/app-plugin-agent-sessions/server/store.ts',
-      'packages/plugins/app-plugin-agent-sessions/tests/server/withdrawals.test.ts',
-      'packages/plugins/app-plugin-agent-sessions/database/migrations/202610180001_agent_sessions_bridge_protocol.ts',
-      'packages/libs/acp-bridge/src/protocol.ts',
-    ],
-    dialect,
-    filter: '@nocobase/app-plugin-agent-sessions',
-    tests: ['tests/server/withdrawals.test.ts'],
   })),
   {
     // Claims, consent decisions and the sweeper must not lock or write per queued candidate; see the test's header.
@@ -72,6 +67,19 @@ export const packageSuites = [
       'tests/active-input.test.ts',
       'tests/run-revision-migration.test.ts',
     ],
+  },
+  {
+    // Making an agent the team default and limiting who may chat with it lock the same agent row, so concurrent saves
+    // never leave a limited team default.
+    paths: [
+      'packages/plugins/app-plugin-agents/server/core/conversations/chat-settings.ts',
+      'packages/plugins/app-plugin-agents/server/core/agents/agent.service.ts',
+      'packages/plugins/app-plugin-agents/server/core/agents/agent.store.ts',
+      'packages/plugins/app-plugin-agents/tests/chat-roles-race.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-agents',
+    tests: ['tests/chat-roles-race.test.ts'],
   },
   {
     // Candidate pagination must preserve cursor order and avoid duplicate claims on PostgreSQL.
@@ -94,16 +102,6 @@ export const packageSuites = [
     filter: '@nocobase/app-plugin-agents',
     tests: ['tests/quota-replacement-race.test.ts'],
   })),
-  {
-    // SQL Server requires rebuilding the unique index before shrinking the legacy artifact-key column.
-    paths: [
-      'packages/plugins/app-plugin-releases/database/migrations/',
-      'packages/plugins/app-plugin-releases/tests/artifact-key-migration.test.ts',
-    ],
-    dialect: 'mssql',
-    filter: '@nocobase/app-plugin-releases',
-    tests: ['tests/artifact-key-migration.test.ts'],
-  },
 ];
 
 const suiteOf = ({ dialect, filter, tests }) => ({
