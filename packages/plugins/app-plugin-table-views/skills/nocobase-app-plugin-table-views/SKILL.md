@@ -20,13 +20,14 @@ Do not offer it for picker dialogs, sub-tables inside a detail page, settings or
 
 ## Turn it on
 
-1. **App**, once: `pnpm nocobase plugin register table-views`. This adds the server and client plugin and runs its migrations on the next start.
+1. **App**, once: `pnpm nocobase plugin register table-views`. This moves the package to `dependencies`, adds the server and client plugin and runs its migrations on the next start.
 2. **Permissions**, once, in an App without its own operations for this: in a provider's `boot()`, call `registerTableViewPermissions(authz)` from `@nocobase/app-plugin-table-views/server`. "Use table settings" and "Set everyone's table default" then appear under Business › Table settings on the Roles and permissions page. An App that already has its own operations (a portal, say) passes those to its access instead and skips this step.
 3. **Table**, for each list the customer asked for:
    - In shared code, declare the allow list with `defineTableSource({ key: '<area>.<table>', fields })`. List only fields the list endpoint already filters or sorts by, each with the operators it supports (`string`: `eq`, `ne`, `contains`; `enum` with its `values`; `number`, `date`, `datetime`, `datetimeTz`: `gte`, `lte`; `user`: `eq`, `ne`). Do not widen what the list could do before.
    - In the server provider's `boot()`, register it: `const release = container.resolve(tableViewSourcesToken).register(source, operationTableViewAccess({ read: <the check the list route makes> }))`, and call `release()` in `shutdown()`.
    - In the list route, read the query with `parseViewQuery(source, c.req.valid('query'))` and pass `viewFilter(source, query)` and `viewSort(query.sort, { tiebreak: 'id', fallback })` to the Repository, inside the same permission policy the route already applies. Accept `filter`, `orderBy` and `search` query parameters.
    - In the page, call `useTableViews({ source, columns, defaultSort, defaultPageSize, export })` from `@nocobase/app-plugin-table-views/client`, send its `request` (`page`, `pageSize`, `filter`, `orderBy`, `search`) to the list endpoint, and spread `tableProps` into `DataTable` with `data` and `rowCount`.
+   - The NocoBase Examples template's procurement list is a complete integration: `shared/procurement-table.ts`, `server/providers/procurement-table-views.ts`, `server/routes/procurement-table-views.ts` and `client/pages/procurement/table-views.tsx`. It keeps its plain list until the plugin is registered, because Examples ships with it unregistered; an App integrating a table for a customer who asked needs no such switch.
 4. **Old Apps**: the `DataTable` props `views`, `conditions` and `searchBox` came with a later template. If the App's `client/components/data-table/` lacks them, merge the UI Library's current `data-table` source into the App's copy first, keeping the App's own changes, as the `nocobase-app-upgrade` Skill describes.
 
 ## Ownership
