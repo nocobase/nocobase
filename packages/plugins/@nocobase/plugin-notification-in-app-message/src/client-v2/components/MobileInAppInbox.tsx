@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { LeftOutlined } from '@ant-design/icons';
+import { LeftOutlined, RightOutlined } from '@ant-design/icons';
 import { css } from '@emotion/css';
 import {
   getV2EffectiveBasePath,
@@ -16,25 +16,56 @@ import {
   useCurrentUserContext,
   useKeepAlive,
 } from '@nocobase/client-v2';
+import { dayjs } from '@nocobase/utils/client';
+import relativeTime from 'dayjs/plugin/relativeTime';
 import { useDebounceFn, useRequest } from 'ahooks';
-import { Badge, Button, Empty, List, Space, Spin, Tabs, Typography } from 'antd';
+import { Badge, Button, Empty, Flex, List, Spin, Tabs, theme, Typography } from 'antd';
 import React, { type PropsWithChildren, useEffect, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { InAppMessagesDefinition, type Channel, type Message } from '../../types';
 import { useInAppMessageTranslation, useT } from '../locale';
 import type { ChannelStatus } from '../state';
 
+dayjs.extend(relativeTime);
+
 const rowClass = css`
   display: flex;
-  flex-direction: column;
-  gap: 4px;
+  align-items: center;
+  gap: 8px;
   width: 100%;
+  min-height: 62px;
+  padding: 10px 0;
   border: 0;
-  padding: 4px 0;
   background: transparent;
   text-align: start;
-  overflow-wrap: anywhere;
+  font: inherit;
   cursor: pointer;
+  .row-content {
+    min-width: 0;
+    flex: 1;
+    overflow-wrap: anywhere;
+  }
+  time {
+    flex: none;
+  }
+`;
+
+const tabsClass = css`
+  > .ant-tabs-nav {
+    margin: 0;
+  }
+  .ant-tabs-nav-list {
+    width: 100%;
+  }
+  .ant-tabs-tab {
+    flex: 1;
+    min-height: 46px;
+    justify-content: center;
+  }
+  .ant-tabs-tab-btn {
+    width: 100%;
+    text-align: center;
+  }
 `;
 
 const PAGE_SIZE = 30;
@@ -61,7 +92,7 @@ function UnreadBadge({ children }: PropsWithChildren) {
   });
   useInboxRefresh(refresh);
   return (
-    <Badge count={data} size="small">
+    <Badge count={data} size="small" offset={[0, 6]} className={css({ color: 'inherit', lineHeight: 1 })}>
       {children}
     </Badge>
   );
@@ -106,6 +137,7 @@ function InboxList({
   openChannel: (name: string, title: string) => void;
 }) {
   const app = useApp();
+  const { token } = theme.useToken();
   const { t } = useInAppMessageTranslation();
   const compileT = useT();
   const [limit, setLimit] = useState(PAGE_SIZE);
@@ -177,6 +209,7 @@ function InboxList({
   if (loading && !rows.length) return <Spin />;
   return (
     <List
+      style={{ background: token.colorBgContainer, paddingInline: 12 }}
       dataSource={rows.slice(0, limit)}
       locale={{ emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} /> }}
       loadMore={
@@ -186,27 +219,50 @@ function InboxList({
           </Button>
         )
       }
-      renderItem={(row) => (
-        <List.Item key={row.key}>
-          <button
-            type="button"
-            className={rowClass}
-            onClick={() => (row.message ? openMessage(row.message) : openChannel(row.key, row.title))}
-          >
-            <Space>
-              <Typography.Text strong>{row.title}</Typography.Text>
-              <Badge count={row.unread} dot={!!row.message && !!row.unread} />
-            </Space>
-            <Typography.Text>{row.description}</Typography.Text>
-            <Typography.Text type="secondary">{new Date(Number(row.timestamp)).toLocaleString()}</Typography.Text>
-          </button>
-        </List.Item>
-      )}
+      renderItem={(row) => {
+        const date = dayjs(Number(row.timestamp));
+        return (
+          <List.Item key={row.key} style={{ padding: 0 }}>
+            <button
+              type="button"
+              className={rowClass}
+              onClick={() => (row.message ? openMessage(row.message) : openChannel(row.key, row.title))}
+            >
+              {row.message && (
+                <span style={{ width: 16, textAlign: 'center' }}>
+                  {row.unread > 0 && <Badge dot aria-label={t('Unread')} />}
+                </span>
+              )}
+              <span className="row-content">
+                <Flex component="span" justify="space-between" align="baseline" gap={8}>
+                  <Typography.Text>{row.title}</Typography.Text>
+                  <time
+                    title={date.format('YYYY-MM-DD HH:mm:ss')}
+                    style={{ color: token.colorTextSecondary, fontSize: 12 }}
+                  >
+                    {date.fromNow(true)}
+                  </time>
+                </Flex>
+                <Flex component="span" justify="space-between" align="center" gap={8}>
+                  <Typography.Text type="secondary" ellipsis={!row.message} style={{ fontSize: 12 }}>
+                    {row.description}
+                  </Typography.Text>
+                  {!row.message && <Badge count={row.unread} size="small" />}
+                </Flex>
+              </span>
+              {(!row.message || row.message.options?.mobileUrl || row.message.options?.url) && (
+                <RightOutlined aria-hidden style={{ color: token.colorTextQuaternary }} />
+              )}
+            </button>
+          </List.Item>
+        );
+      }}
     />
   );
 }
 
 export function MobileInAppInbox() {
+  const { token } = theme.useToken();
   const { t } = useInAppMessageTranslation();
   const userId = useCurrentUserContext()?.data?.data?.id;
   const { active } = useKeepAlive();
@@ -225,34 +281,45 @@ export function MobileInAppInbox() {
   };
   if (!active || userId == null) return null;
   return (
-    <section style={{ height: '100%', overflowY: 'auto', padding: 12 }}>
-      {channel ? (
-        <Space>
-          <Button type="text" icon={<LeftOutlined />} aria-label={t('Back to messages')} onClick={() => select(null)} />
-          <Typography.Title level={4} style={{ margin: 0 }}>
-            {location.state?.channelTitle || channel}
+    <section style={{ height: '100%', display: 'flex', flexDirection: 'column', background: token.colorBgLayout }}>
+      <header style={{ background: token.colorBgContainer }}>
+        <Flex align="center" justify="center" style={{ height: 46, position: 'relative', paddingInline: 48 }}>
+          {channel && (
+            <Button
+              type="text"
+              icon={<LeftOutlined />}
+              aria-label={t('Back to messages')}
+              onClick={() => select(null)}
+              style={{ position: 'absolute', insetInlineStart: 4, width: 40, height: 40 }}
+            />
+          )}
+          <Typography.Title level={4} ellipsis style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>
+            {channel ? location.state?.channelTitle || channel : t('Message')}
           </Typography.Title>
-        </Space>
-      ) : (
-        <Typography.Title level={4}>{t('Message')}</Typography.Title>
-      )}
-      {!channel && (
-        <Tabs
-          activeKey={status}
-          onChange={(key: ChannelStatus) => select(null, key)}
-          items={[
-            { key: 'all', label: t('All') },
-            { key: 'unread', label: t('Unread') },
-            { key: 'read', label: t('Read') },
-          ]}
+        </Flex>
+        {!channel && (
+          <Tabs
+            className={tabsClass}
+            tabBarGutter={0}
+            indicator={{ size: 24 }}
+            activeKey={status}
+            onChange={(key: ChannelStatus) => select(null, key)}
+            items={[
+              { key: 'all', label: t('All') },
+              { key: 'unread', label: t('Unread') },
+              { key: 'read', label: t('Read') },
+            ]}
+          />
+        )}
+      </header>
+      <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: 8 }}>
+        <InboxList
+          key={JSON.stringify([userId, channel, status])}
+          channel={channel}
+          status={status}
+          openChannel={(name, title) => select(name, status, title)}
         />
-      )}
-      <InboxList
-        key={JSON.stringify([userId, channel, status])}
-        channel={channel}
-        status={status}
-        openChannel={(name, title) => select(name, status, title)}
-      />
+      </div>
     </section>
   );
 }
