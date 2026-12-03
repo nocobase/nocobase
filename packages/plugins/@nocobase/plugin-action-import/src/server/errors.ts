@@ -7,27 +7,14 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-export interface ImportMessage {
-  message: string;
-  params?: Record<string, unknown>;
-}
-
 export class ImportValidationError extends Error {
   code: string;
   params?: Record<string, any>;
 
-  constructor(
-    message: string,
-    params?: Record<string, any>,
-    readonly details: ImportMessage[] = [],
-  ) {
+  constructor(message: string, params?: Record<string, any>) {
     super(message);
     this.params = params;
     this.name = 'ImportValidationError';
-  }
-
-  formatMessage(translate: (message: string, params?: ImportMessage['params']) => string) {
-    return [this, ...this.details].map(({ message, params }) => translate(message, params)).join('\n');
   }
 }
 

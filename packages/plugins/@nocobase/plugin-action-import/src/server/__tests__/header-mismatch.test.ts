@@ -43,33 +43,26 @@ describe('Excel import header diagnostics', () => {
       .attach('file', XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' }), 'addresses.xlsx');
   }
 
-  it('reports only unmatched titles and the physical cell of each unambiguous whitespace mismatch', async () => {
+  it('lists unmatched titles and asks the user to download the Excel template again', async () => {
     const res = await upload([['Instructions'], [], ['Email', 'Name ', '  City\u00a0', 'Unknown']]);
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      [
-        'Unmatched headers in likely header row 5: Name, City, Postcode',
-        'Remove extra whitespace from D5 (Name). Leading: 0, trailing: 1.',
-        'Remove extra whitespace from E5 (City). Leading: 2, trailing: 1.',
-        'Expected headers: Name, Email, City, Postcode',
-      ].join('\n'),
+      'Unmatched column names: Name, City, Postcode. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
     );
   });
 
-  it('does not guess a cell when multiple cells resemble the missing title', async () => {
+  it('reports each unmatched expected title once', async () => {
     const res = await upload([['Email', ' Name', 'Name ', 'City', 'Zip']], 'zh-CN');
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      '疑似表头在第 3 行，未匹配的列名：Name, Postcode\n预期列名：Name, Email, City, Postcode',
+      '列名与模板不匹配：Name, Postcode。请重新下载 Excel 模板文件。\n预期列名：Name, Email, City, Postcode',
     );
   });
 
-  it('keeps a single-column template strict and explains its trailing space in Chinese', async () => {
+  it('recommends downloading a new template for a single unmatched column in Chinese', async () => {
     const res = await upload([['Name ']], 'zh-CN', columns.slice(0, 1));
     expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe(
-      '疑似表头在第 3 行，未匹配的列名：Name\n请删除 C3（Name）中多余的空白字符：开头 0 个，末尾 1 个。\n预期列名：Name',
-    );
+    expect(res.body.errors[0].message).toBe('列名与模板不匹配：Name。请重新下载 Excel 模板文件。\n预期列名：Name');
   });
 
   it.each([
@@ -84,7 +77,9 @@ describe('Excel import header diagnostics', () => {
   ])('keeps the expected list when the header row is ambiguous or unrecognizable: $rows', async ({ rows }) => {
     const res = await upload(rows);
     expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe('Headers not found. Expected headers: Name, Email, City, Postcode');
+    expect(res.body.errors[0].message).toBe(
+      'The column headers do not match the template. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
+    );
   });
 
   it('still imports reordered exact headers after a partial match', async () => {

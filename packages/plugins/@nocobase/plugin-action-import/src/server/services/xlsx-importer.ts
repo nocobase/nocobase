@@ -30,7 +30,7 @@ import {
 import { MultiAssociationAccessors, Transaction, ValidationError } from 'sequelize';
 import EventEmitter from 'events';
 import { ImportValidationError, ImportError } from '../errors';
-import { HeaderMismatchDiagnostics } from './header-mismatch-error';
+import { HeaderMismatchDiagnostics, headerMismatchError } from './header-mismatch-error';
 import { Context } from '@nocobase/actions';
 import _ from 'lodash';
 import { Logger } from '@nocobase/logger';
@@ -650,7 +650,7 @@ export class XlsxImporter extends EventEmitter {
     const expectedHeaders = this.getExpectedHeaders(ctx);
     const { headerRowIndex, headers } = this.findAndValidateHeaders({ data, expectedHeaders });
     if (headerRowIndex === -1) {
-      throw this.createHeaderDiagnostics(expectedHeaders).worksheetError(worksheet);
+      throw this.createHeaderDiagnostics(expectedHeaders).toError(data);
     }
     data = this.alignWithHeaders({ data, expectedHeaders, headerRowIndex });
     // Extract data rows
@@ -674,9 +674,10 @@ export class XlsxImporter extends EventEmitter {
     const keepCols = expectedHeaders.map((header) => headerRow.indexOf(header));
 
     if (keepCols.some((index) => index < 0)) {
-      throw new ImportValidationError('Headers not found. Expected headers: {{headers}}', {
-        headers: expectedHeaders.join(', '),
-      });
+      throw headerMismatchError(
+        expectedHeaders,
+        expectedHeaders.filter((_, i) => keepCols[i] < 0),
+      );
     }
 
     return data.map((row) => keepCols.map((i) => row[i]));
