@@ -92,10 +92,14 @@ unusable ("the provider has no API key"); a Coding Agent no runtime reports list
 ## Read-only pages and API
 
 Creating, changing and deleting a service or an agent over HTTP answers `READ_ONLY`. The Agent page shows each
-agent's settings read-only with "Copy configuration", which gives the YAML to paste; the Model services page keeps
-"Test connection". `GET /api/agents/configExport` (`agent config-export` in the CLI) gives the services and agents
-in use as YAML, with keys as `apiKeyEnv` placeholders, to move an older deployment to configuration.
-`GET /api/agents/configStatus` lists the problems.
+agent's settings read-only with "Copy configuration", which gives the YAML to paste, marks where each agent is
+defined, lists the configuration's problems above the table (`GET /api/agents/configStatus`, `agent config-status`),
+shows an example section when there is no agent at all, and lists the models runtimes report, each without an agent
+copied as a `coding` snippet. The Model services page is read-only too: who manages services still tests the
+connection and each model, fetches the provider's models and copies the service, with the models ticked, as a
+snippet. `GET /api/agents/configExport` (`agent config-export` in the CLI, "Export as configuration" on the Agent page
+for who manages agents) gives the services and agents in use as YAML, with keys as `apiKeyEnv` placeholders, to move
+an older deployment to configuration.
 
 ## Older deployments
 

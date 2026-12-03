@@ -7,31 +7,49 @@ function: Agent configuration and runs
   {
     "key": "agents.list",
     "title": "An administrator opens the Agents list",
-    "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, what it is good at, its source and state, and the type and state filters and the search narrow the list.",
+    "expected": "Chat Agents and Coding Agents appear in one read-only table, each with its kind badge, where it is defined (configuration, or database for an earlier version's), model, what it is good at, its source and state, and the type and state filters and the search narrow the list. No control adds, edits or deletes an agent.",
     "permission": true
   },
   {
     "key": "agents.create",
-    "title": "An administrator adds Coding Agents from the available models",
-    "expected": "After choosing Coding Agent under Add agent and adding a reported model, the new agent appears in Agents with its coding tool and model.",
+    "title": "An administrator adds a Coding Agent through config.yml",
+    "expected": "Under Reported models, Copy configuration on a model without an agent gives an agents.agents entry with its tool and model; after pasting it with a description into config.yml and restarting, the agent appears in Agents marked Configuration with its coding tool and model, enabled.",
     "permission": true
   },
   {
     "key": "agents.edit",
-    "title": "An administrator updates an agent's settings",
-    "expected": "The agent's single settings page shows the saved name, what it is good at, reasoning effort, who may chat with it and its kind's own setting (web search, or a Coding Agent's permission level) when reopened, and its source cannot be changed.",
+    "title": "An administrator changes an agent in config.yml",
+    "expected": "After changing an agent's name, description, reasoning effort, who may chat with it, web search or permission level in config.yml and restarting, its read-only settings page shows the new values, the change appears in its history, and Copy configuration gives the entry as configured.",
     "permission": true
   },
   {
     "key": "agents.add-chat-agent",
-    "title": "An administrator adds Chat Agents from a model provider's chat models",
-    "expected": "After choosing Chat Agent, a provider and two of its chat models and writing what each is good at, both appear in Agents as enabled Chat Agents, and models that already have an agent are marked Added.",
+    "title": "An administrator adds Chat Agents in config.yml",
+    "expected": "After adding a model service with apiKeyEnv and two agents.agents entries naming its chat models, setting the key's environment variable and restarting, both appear in Agents as enabled Chat Agents marked Configuration, and the chat panel offers them by name with the team default first.",
     "permission": true
   },
   {
     "key": "agents.delete-chat-agent",
-    "title": "An administrator deletes a Chat Agent",
-    "expected": "The agent disappears from Agents and from the chat panel's agent list, and its earlier conversations still open but cannot continue.",
+    "title": "An administrator removes a Chat Agent from config.yml",
+    "expected": "After removing its entry and restarting, the agent disappears from Agents and from the chat panel's agent list, and its earlier conversations still open but cannot continue.",
+    "permission": true
+  },
+  {
+    "key": "agents.config-problems",
+    "title": "An administrator sees what is wrong in the agents configuration",
+    "expected": "With an agent naming an unknown model service and a service whose key variable is not set in config.yml, the application still starts, the Agent page lists both problems with their configuration paths above the table, the broken agent is left out, and the service shows as having no key.",
+    "permission": true
+  },
+  {
+    "key": "agents.legacy-export",
+    "title": "An administrator moves an earlier version's agents into config.yml",
+    "expected": "After upgrading, model services and agents saved by the earlier version still work and show as Database (earlier version), read-only. Export as configuration gives an agents section with each service's apiKeyEnv and every agent; after pasting it into config.yml, setting the keys and restarting, the same agents show as Configuration and existing conversations continue with them.",
+    "permission": true
+  },
+  {
+    "key": "agents.no-config",
+    "title": "An administrator opens Agents with nothing configured",
+    "expected": "With no agents section and nothing stored before, the Agent page shows an empty state with an example agents section to copy, and the chat panel offers no Chat Agent.",
     "permission": true
   },
   {
@@ -70,7 +88,7 @@ function: Agent configuration and runs
   {
     "key": "agents.settings-read-vs-manage",
     "title": "AI settings pages open read-only for viewers and editable for managers",
-    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills or Usage sees that page under System settings with its content but without create, edit, delete or set-default controls, and such a change sent directly is refused with 403. The matching Manage action adds those controls. A member without any of these grants sees none of the AI settings entries but can still open Chat and Personal settings › Agent.",
+    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills or Usage sees that page under System settings with its content but without create, edit, delete or set-default controls, and such a change sent directly is refused with 403. The matching Manage action adds those controls on Runtimes, Skills and Usage, Export as configuration on Agent, and connection tests and Copy configuration on Model services; agents and model services stay read-only for everyone. A member without any of these grants sees none of the AI settings entries but can still open Chat and Personal settings › Agent.",
     "permission": true
   },
   {
@@ -87,8 +105,8 @@ function: Agent configuration and runs
   },
   {
     "key": "agents.owner-edits-own-agent",
-    "title": "An editor of their own agents changes only the agents and skills they own",
-    "expected": "An identity holding Agents · Edit for related records can change the settings, skills and variables of agents it owns and save skills it created, but another owner's agent and skills are read-only and a change sent directly is refused. It cannot hand its agent to another owner, change who may chat with it, or create and delete skills without Skills · Manage.",
+    "title": "An editor of their own agents changes only the skills and variables they own",
+    "expected": "An identity holding Agents · Edit for related records can change the skills and variables of agents it owns and save skills it created, but another owner's agent and skills are read-only and a change sent directly is refused. An agent's own settings are read-only for everyone because config.yml defines them, and it cannot create and delete skills without Skills · Manage.",
     "permission": true
   },
   {
@@ -106,7 +124,7 @@ function: Agent configuration and runs
   {
     "key": "agents.model-service-keys",
     "title": "Model service keys are never shown, and only managers set them",
-    "expected": "An identity holding Model services · View sees each service and whether a key is set, but never the key itself, and cannot add, edit, test or delete services. One holding Model services · Manage can set or replace a key, and still never sees the stored key afterwards. Choosing a service and model for an agent shows only names, for any person allowed to edit that agent.",
+    "expected": "Keys come from config.yml's apiKeyEnv variables and are never shown: an identity holding Model services · View sees each service and whether a key is set, but cannot test services; one holding Model services · Manage can test them and copy a service as configuration, which names the key's variable and never its value. Choosing a service and model for an agent shows only names.",
     "permission": true
   },
   {
