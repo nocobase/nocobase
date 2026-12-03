@@ -176,12 +176,12 @@ export function localized(value: unknown): {
     const entry = text(item);
     if (entry) values[locale] = entry;
   }
-  const locales = Object.keys(values);
-  if (locales.length === 0) return { text: null, i18n: null };
-  const fallback = values['en-US'] ?? values[locales[0]!]!;
+  const entries = Object.values(values);
+  const fallback = values['en-US'] ?? entries[0];
+  if (fallback === undefined) return { text: null, i18n: null };
   return {
     text: fallback,
-    i18n: locales.length > 1 ? { key: fallback, ns: '', values } : null,
+    i18n: entries.length > 1 ? { key: fallback, ns: '', values } : null,
   };
 }
 
