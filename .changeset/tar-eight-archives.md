@@ -5,7 +5,6 @@
 "@nocobase/app-host-docker": patch
 "@nocobase/backup": patch
 "@nocobase/app-installer": patch
-"@nocobase/app-plugin-releases": patch
 "@nocobase/app-template-default": patch
 "@nocobase/app-template-examples": patch
 ---

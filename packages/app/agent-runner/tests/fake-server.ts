@@ -174,6 +174,9 @@ export class FakeServer {
   onAcceptedEvents?: (run: FakeRun) => void;
   beforeComplete?: (run: FakeRun) => void;
   eventsFailures = 0;
+  /** Announced by heartbeat when enabled. */
+  gzipRequests = false;
+  readonly gzipReports: string[] = [];
   /** Skill bundles by slug, served at `RUNNER_ROUTES.skill`. */
   readonly skillBundles = new Map<string, SkillBundle>();
   /** How many times each skill was fetched. */
@@ -594,6 +597,7 @@ export class FakeServer {
   authFailure:
     | { route: string; reason: 'RUNNER_REVOKED' | 'RUNNER_KEY_INVALID' }
     | undefined;
+  gatewayErrorOnNextReport: string | undefined;
 
   private routes(): void {
     const { app } = this;
@@ -602,6 +606,15 @@ export class FakeServer {
       this.requests += 1;
       if (this.authFailure?.route === c.req.path)
         return error(c, 401, this.authFailure.reason);
+      if (
+        c.req.method === 'POST' &&
+        this.gatewayErrorOnNextReport === c.req.path
+      ) {
+        this.gatewayErrorOnNextReport = undefined;
+        return c.html('<html><title>502 Bad Gateway</title></html>', 502, {
+          server: 'nginx',
+        });
+      }
       return next();
     });
 
@@ -623,6 +636,15 @@ export class FakeServer {
       if (this.unsupported === 'refuse')
         return error(c, 400, 'PROTOCOL_UNSUPPORTED', 'upgrade the runner');
       c.set('runner' as never, runner as never);
+      if (
+        c.req.header('content-type') === 'application/gzip' &&
+        /^\/api\/agents\/runners\/(runs|jobs)\//u.test(c.req.path)
+      ) {
+        this.gzipReports.push(c.req.path);
+        c.req.bodyCache.text = Promise.resolve(
+          gunzipSync(await c.req.arrayBuffer()).toString('utf8'),
+        );
+      }
       return next();
     });
 
@@ -696,6 +718,7 @@ export class FakeServer {
           : {}),
         cancelRequested,
         release: [],
+        ...(this.gzipRequests ? { gzipRequests: true } : {}),
         ...(jobs ? { jobs } : {}),
         ...(this.workspaceReporting === undefined
           ? {}

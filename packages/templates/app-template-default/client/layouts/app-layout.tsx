@@ -1,5 +1,10 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { Fragment, useMemo, type ReactElement } from 'react';
+import {
+  Fragment,
+  useMemo,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
@@ -31,6 +36,7 @@ import { PersonalSettingsIdentity } from './components/personal-settings-identit
 import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
+  matchRouteTree,
   useRouteNavigation,
   selectedNavigationId,
 } from '../routing/route-navigation.js';
@@ -41,6 +47,13 @@ import {
   useRememberSettingsReturn,
   withSettingsShell,
 } from '../routing/settings-shell.js';
+
+// The width the shell gives its pages, published to them so a child page layer keeps the same width. Outside the
+// shell the variable is unset, so a layer in a standalone page (`layout: 'none'`) spans the width that page gives it.
+const CONTENT_WIDTH = {
+  '--app-layout-content-width': 'var(--app-content-max-width)',
+} as CSSProperties;
+const FULL_WIDTH = { '--app-layout-content-width': 'none' } as CSSProperties;
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
@@ -93,6 +106,14 @@ export function AppLayout({
     pathname,
     denied,
     inSettings ? settingsItems : undefined,
+  );
+  // A page within the theme's maximum content width unless its route spans the whole column (`layout: 'fullWidth'`).
+  const fullWidth = useMemo(
+    () =>
+      matchRouteTree(routes, pathname)?.some(
+        ({ route }) => route.layout === 'fullWidth',
+      ) ?? false,
+    [routes, pathname],
   );
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
@@ -153,9 +174,19 @@ export function AppLayout({
                   <div className='h-full overflow-y-auto'>
                     <Background>
                       <RememberSettingsReturn inSettings={inSettings} />
-                      <RouteLeaveBoundary hidden={loading}>
-                        <Outlet />
-                      </RouteLeaveBoundary>
+                      {/* Every page, a plugin's included, renders here: this is where it takes the theme's maximum
+                    content width (`--app-content-max-width`), or the whole column on a full-width route. The child
+                    page layers inside it re-apply the same width. It stays unpositioned, so those layers keep
+                    anchoring to main, and full height, so a page can fill it. */}
+                      <div
+                        className='mx-auto h-full w-full max-w-(--app-layout-content-width)'
+                        data-slot='app-content'
+                        style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
+                      >
+                        <RouteLeaveBoundary hidden={loading}>
+                          <Outlet />
+                        </RouteLeaveBoundary>
+                      </div>
                     </Background>
                   </div>
                 </main>

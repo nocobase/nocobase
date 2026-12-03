@@ -5,8 +5,6 @@
 '@nocobase/app-plugin-api-keys': patch
 '@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-notification-in-app': patch
-'@nocobase/app-plugin-projects': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-users': patch
 ---
 

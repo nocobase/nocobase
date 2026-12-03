@@ -586,6 +586,8 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
 
 export interface HeartbeatResponse {
   readonly diagnostics?: DiagnosticsRequest;
+  /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
+  readonly gzipRequests?: boolean;
   readonly enabledTools?: readonly AgentTool[];
   readonly detectTools?: boolean;
   readonly capacity?: RunnerCapacity;
@@ -616,6 +618,7 @@ export interface HeartbeatResponse {
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
   diagnostics: DiagnosticsRequestSchema.optional(),
+  gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),
   detectTools: z.boolean().optional(),
   capacity: RunnerCapacitySchema.optional(),

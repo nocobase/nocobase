@@ -1,7 +1,5 @@
 ---
 '@nocobase/app-plugin-knowledge': minor
-'@nocobase/app-plugin-releases': minor
-'@nocobase/app-plugin-projects': patch
 ---
 
 Allow applications to authorize run agents (actor kind `agent`) as their initiating user while retaining version attribution. Online agents retain the default permission intersection and propose ceiling; archived documents remain hidden to all actors. Native run HTTP requests now carry their actor even for hosts using the default policy, so they also receive that default ceiling.

@@ -160,6 +160,58 @@ describe('admin API', () => {
     ).toBe(403);
   });
 
+  it('shows every agent the default business actions, and what one would do for a chosen person', async () => {
+    h = await createHarness();
+    const id = await h.createAgent({ source: 'runner', status: 'enabled' });
+    h.services.actions.fallback(() => [
+      { key: 'crm.deals/view', group: 'crm.deals', defaultOn: true },
+      { key: 'crm.deals/export', group: 'crm.deals' },
+    ]);
+    h.services.gate.fallback({
+      allowed: (identity) =>
+        Promise.resolve(
+          new Set(
+            identity.kind === 'run' && identity.userId === 'bob'
+              ? ['crm.deals/view']
+              : [],
+          ),
+        ),
+    });
+    const agent = await h.request('GET', `/agents/${id}`, { user: 'alice' });
+    expect(agent.body.data.actions).toEqual(['crm.deals/view']);
+    const reach = await h.request('GET', `/agents/${id}/reach?userId=bob`, {
+      user: 'alice',
+      can: ['agents.agents/read'],
+    });
+    expect(reach.status).toBe(200);
+    expect(reach.body.data).toEqual({
+      userId: 'bob',
+      actions: ['crm.deals/view'],
+    });
+    expect(
+      (
+        await h.request('GET', `/agents/${id}/reach?userId=bob`, {
+          user: 'carol',
+        })
+      ).status,
+    ).toBe(403);
+    // With a catalog of the application's own, each agent keeps its own actions.
+    const remove = h.services.actions.provide(() => [
+      { key: 'app.orders/view', group: 'app.orders', defaultOn: true },
+    ]);
+    expect(
+      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
+        .actions,
+    ).toEqual([]);
+    remove();
+    // So it does with a gate of the application's own.
+    h.services.gate.set({ allowed: () => Promise.resolve(new Set<string>()) });
+    expect(
+      (await h.request('GET', `/agents/${id}`, { user: 'alice' })).body.data
+        .actions,
+    ).toEqual([]);
+  });
+
   it('enables an agent once it says what it is good at, and changes its effort', async () => {
     h = await createHarness();
     const id = await h.createAgent({

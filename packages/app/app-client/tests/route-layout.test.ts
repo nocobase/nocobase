@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import {
   defineAppRoutes,
+  definePersonalSettingsRoutes,
   defineSystemSettingsRoutes,
   resolveAppClientContributions,
 } from '../src/plugins.js';
@@ -59,6 +60,26 @@ it('supports a standalone page next to an ordinary page in a navigation group', 
   expect(routes[0]?.children?.[1]).not.toHaveProperty('layout');
 });
 
+it('registers a full-width page and shares it with the children it renders', () => {
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: 'reports',
+      routes: defineAppRoutes([
+        {
+          ...page,
+          layout: 'fullWidth',
+          children: [{ ...page, name: 'detail', path: 'detail' }],
+        },
+      ]),
+    },
+  ]);
+
+  expect(routes[0]).toMatchObject({
+    layout: 'fullWidth',
+    children: [{ layout: 'fullWidth', path: '/report/detail' }],
+  });
+});
+
 it('rejects invalid layout values in options and on routes', () => {
   const layout = 'unknown' as 'none';
   for (const routes of [
@@ -67,7 +88,7 @@ it('rejects invalid layout values in options and on routes', () => {
   ]) {
     expect(() =>
       resolveAppClientContributions([{ packageName: 'reports', routes }]),
-    ).toThrow(/must use layout "none"/);
+    ).toThrow(/must use layout "none" or "fullWidth"/);
   }
 });
 
@@ -87,7 +108,41 @@ it('rejects standalone declarations on guest and settings routes', () => {
         routes: defineSystemSettingsRoutes([{ ...page, layout: 'none' }]),
       },
     ]),
+  ).toThrow(
+    /can only declare layout "fullWidth" in defineSystemSettingsRoutes/,
+  );
+  expect(() =>
+    resolveAppClientContributions([
+      {
+        packageName: 'reports',
+        routes: definePersonalSettingsRoutes([
+          { ...page, layout: 'fullWidth' },
+        ]),
+      },
+    ]),
   ).toThrow(/can only declare layout in defineAppRoutes/);
+});
+
+it('registers a full-width system settings page and shares it with its children', () => {
+  const { routes } = resolveAppClientContributions([
+    {
+      packageName: 'reports',
+      routes: defineSystemSettingsRoutes([
+        {
+          ...page,
+          auth: 'required',
+          layout: 'fullWidth',
+          children: [{ ...page, name: 'detail', path: 'detail' }],
+        },
+      ]),
+    },
+  ]);
+
+  expect(routes[0]).toMatchObject({
+    surface: 'systemSettings',
+    layout: 'fullWidth',
+    children: [{ layout: 'fullWidth' }],
+  });
 });
 
 it('rejects a layout change within a parent page and its outlets', () => {

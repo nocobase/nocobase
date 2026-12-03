@@ -418,6 +418,15 @@ export interface AgentActionOption {
   readonly reason?: I18nText;
 }
 
+/**
+ * What an agent would hold were a person to wake it (`GET /api/agents/{agentId}/reach`): of the actions the application
+ * offers, those the agent has and the person holds. A run also holds the plugin's own universal actions, not listed.
+ */
+export interface AgentReach {
+  readonly userId: string;
+  readonly actions: readonly string[];
+}
+
 /** A person, as pickers and audit lines show them (`GET /api/agents/users`). */
 export interface UserRef {
   readonly id: string;

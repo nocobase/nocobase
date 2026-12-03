@@ -50,6 +50,18 @@ function: Agent runtime administration
     "expected": "The runtime's quota display clears the selected waiting state.",
     "permission": true,
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.diagnose-gateway-error",
+    "title": "An operator identifies a gateway that rejected a Runner report",
+    "expected": "The Runner log shows the HTTP status, the reported server, and a short, redacted error summary when available.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.report-large-output",
+    "title": "An operator reviews a remote Runner's large run output through a size-limited proxy",
+    "expected": "The run history shows the complete output and the finished status even when the uncompressed report exceeds the proxy's upload limit.",
+    "requires": ["runner"]
   }
 ]
 ```

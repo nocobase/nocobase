@@ -811,7 +811,7 @@ db.connection().onRepositoryMutation(
 
 ```ts
 export class ProjectsRealtimeProvider extends ServiceProvider<AppPluginApplication> {
-  public readonly name: string = '@nocobase/app-plugin-projects:realtime';
+  public readonly name: string = 'example:projects:realtime';
   private off?: () => void;
 
   public override async boot(): Promise<void> {

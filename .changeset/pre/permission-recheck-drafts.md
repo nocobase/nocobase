@@ -1,9 +1,7 @@
 ---
 "@nocobase/app-template-default": patch
 "@nocobase/app-template-examples": patch
-"@nocobase/app-plugin-projects": patch
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-plugin-releases": patch
 "@nocobase/app-skills": patch
 ---
 

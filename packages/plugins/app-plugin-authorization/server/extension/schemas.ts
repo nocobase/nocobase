@@ -315,6 +315,10 @@ const OptionsActionSchema = z.object({
   title: OptionTextSchema,
   description: OptionTextSchema.optional(),
   risk: z.enum(['sensitive', 'high']).optional(),
+  humanOnly: OptionTextSchema.optional().meta({
+    description:
+      'Why only a person may take this action: no credential such as an API key or an agent run holds it.',
+  }),
   defaultFor: z.array(z.string()).optional().meta({
     description:
       'Composites only: page ids whose access a role editor turns this action on with. Display only.',

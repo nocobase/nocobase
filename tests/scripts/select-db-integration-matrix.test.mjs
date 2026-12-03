@@ -149,62 +149,6 @@ const claimPagination = {
   tests: 'tests/claim-pagination.test.ts',
 };
 
-const appPagination = ['postgres', 'mysql'].map((dialect) => ({
-  dialect,
-  filter: '@nocobase/app-plugin-releases',
-  tests: 'tests/list-apps-paging.test.ts tests/migrations.test.ts',
-}));
-
-const artifactKeyMigration = {
-  dialect: 'mssql',
-  filter: '@nocobase/app-plugin-releases',
-  tests: 'tests/artifact-key-migration.test.ts',
-};
-
-const withdrawalConcurrency = ['postgres', 'mysql'].map((dialect) => ({
-  dialect,
-  filter: '@nocobase/app-plugin-agent-sessions',
-  tests: 'tests/server/withdrawals.test.ts',
-}));
-
-test('execution arbitration selects real row-lock regressions without charging UI changes', () => {
-  for (const file of [
-    'packages/plugins/app-plugin-agent-sessions/server/service.ts',
-    'packages/plugins/app-plugin-agent-sessions/server/store.ts',
-    'packages/plugins/app-plugin-agent-sessions/tests/server/withdrawals.test.ts',
-    'packages/libs/acp-bridge/src/protocol.ts',
-  ])
-    assert.deepEqual(selectPackageSuites([file]), withdrawalConcurrency, file);
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-agent-sessions/client/transcript.ts',
-    ]),
-    [],
-  );
-});
-
-test('release migration changes select the SQL Server upgrade regression', () => {
-  for (const file of [
-    'packages/plugins/app-plugin-releases/database/migrations/202610020001_rel_create_tables.ts',
-    'packages/plugins/app-plugin-releases/database/migrations/202610260002_rel_bound_artifact_keys.ts',
-    'packages/plugins/app-plugin-releases/tests/artifact-key-migration.test.ts',
-  ])
-    assert.deepEqual(
-      selectPackageSuites([file]),
-      [
-        ...(file.includes('/database/migrations/') ? appPagination : []),
-        artifactKeyMigration,
-      ],
-      file,
-    );
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-releases/server/plugin.ts',
-    ]),
-    [],
-  );
-});
-
 test('a guarded package path selects its dialect suite, and nothing else does', () => {
   for (const file of [
     'packages/plugins/app-plugin-agents/server/core/runs/comment-consent.ts',
@@ -413,14 +357,11 @@ test('missing or unavailable comparison commits conservatively select every data
     assert.deepEqual(plan.databases, databases);
     assert.deepEqual(plan.suites, [
       ...serverBackups,
-      ...appPagination,
       ...receiptConcurrency,
-      ...withdrawalConcurrency,
       claimConcurrency,
       chatRolesRace,
       claimPagination,
       ...replacementRace,
-      artifactKeyMigration,
     ]);
   }
   assert.deepEqual(
@@ -451,19 +392,4 @@ test('the CLI publishes matrix outputs for selected and skipped runs', (t) => {
     });
     assert.equal(readFileSync(output, 'utf8'), expected);
   }
-});
-
-test('app pagination selects both server dialects for service, migration and test changes', () => {
-  for (const file of [
-    'packages/plugins/app-plugin-releases/server/services/releases.ts',
-    'packages/plugins/app-plugin-releases/tests/list-apps-paging.test.ts',
-    'packages/plugins/app-plugin-releases/tests/migrations.test.ts',
-  ])
-    assert.deepEqual(selectPackageSuites([file]), appPagination, file);
-  assert.deepEqual(
-    selectPackageSuites([
-      'packages/plugins/app-plugin-releases/client/pages/environment-page.tsx',
-    ]),
-    [],
-  );
 });

@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': minor
-'@nocobase/app-plugin-projects': minor
 ---
 
 Require the issue owner to start or continue Studio project manager work, and ignore agent wakeups from comments on unstarted issues. Run the manager and its delegated steps as the current owner while preserving trigger audit information. Withdraw all queued agent work and request cancellation of held runs on owner transfers, without automatically restarting them. Correct legacy queued identities before claim and expose waiting reasons.

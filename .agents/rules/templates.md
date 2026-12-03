@@ -24,7 +24,7 @@ Every package directly under `packages/plugins/` declares `nocobase.pluginPolicy
 
 ## Business Permissions of a Plugin
 
-A plugin registers its own businesses with the authorization plugin from its `shared/access.ts`: a resource type of its own named by the business ids' prefix (`pm` for `pm.issues`), titles and one-line descriptions in its namespace, each level of an action its own action (`edit.related`, `edit.all`; an action without related records as itself), placed in the permission workspace. An application reads what is registered at runtime rather than keeping a union of the plugins' constants. `packages/tools/create-plugin/template/AGENTS.md` carries the rule for generated plugins; change both together.
+A plugin registers its own businesses with the authorization plugin from its `shared/access.ts`: a resource type of its own named by the business ids' prefix (`pm` for `pm.issues`), titles and one-line descriptions in its namespace, each level of an action its own action (`edit.related`, `edit.all`; an action without related records as itself), placed in the permission workspace. An action no credential or agent may take declares `humanOnly` with the reason; one every agent may take for a person who holds it declares `agentDefault: true` (never both). A business placed under Business is listed in the role editor without the application selecting it. An application reads what is registered at runtime rather than keeping a union of the plugins' constants. `packages/tools/create-plugin/template/AGENTS.md` carries the rule for generated plugins; change both together.
 
 ## Application Themes and UI Styling
 

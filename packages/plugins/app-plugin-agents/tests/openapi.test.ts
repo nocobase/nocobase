@@ -527,4 +527,25 @@ describe('agents API document', () => {
       },
     });
   });
+
+  it('documents gzip JSON reports and their decompression limit', () => {
+    for (const route of ['runs/{runId}', 'jobs/{jobId}']) {
+      for (const action of ['events', 'complete', 'fail']) {
+        const report = operation(
+          'POST',
+          `/api/agents/runners/${route}/${action}`,
+        );
+        expect(report.requestBody).toMatchObject({
+          required: true,
+          content: {
+            'application/json': { schema: expect.any(Object) },
+            'application/gzip': {
+              schema: { type: 'string', format: 'binary' },
+            },
+          },
+        });
+        expect(report.responses?.['413']).toBeDefined();
+      }
+    }
+  });
 });

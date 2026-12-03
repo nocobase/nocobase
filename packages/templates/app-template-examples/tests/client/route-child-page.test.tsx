@@ -11,7 +11,9 @@ describe('RouteChildPage', () => {
       </RouteChildPage>,
     );
 
-    const scroller = screen.getByText('Child page content').parentElement!;
+    // The page keeps the width the application shell gives its pages, centered within the layer.
+    const content = screen.getByText('Child page content').parentElement!;
+    const scroller = content.parentElement!;
     const layer = scroller.parentElement!;
 
     // Positioned against the layout's main, so it covers the content area rather than the whole application.
@@ -20,6 +22,11 @@ describe('RouteChildPage', () => {
     // layer rendered inside it still covers it whole.
     expect(layer).not.toHaveClass('overflow-y-auto');
     expect(scroller).toHaveClass('overflow-y-auto');
+    expect(content).toHaveClass(
+      'mx-auto',
+      'h-full',
+      'max-w-(--app-layout-content-width)',
+    );
   });
 
   it('switches off the page it covers, and nothing outside it', () => {

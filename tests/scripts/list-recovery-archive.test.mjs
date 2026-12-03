@@ -17,13 +17,12 @@ import { createRequire } from 'node:module';
 import { deduplicateStaging } from '../fixtures/list-recovery/preview/deduplicate.mjs';
 import { DriveArtifactResolver } from '../../packages/app/app-host/src/artifact-resolver.ts';
 import { DeploymentCatalog } from '../../packages/app/app-host/src/deployment/catalog.ts';
-import { inspectArtifact } from '../../packages/plugins/app-plugin-releases/server/services/artifact.ts';
 const require = createRequire(
   new URL('../../packages/app/app-host/package.json', import.meta.url),
 );
 const tar = require('tar');
 
-test('internal hard links survive the actual release inspector and safe host extraction', async () => {
+test('internal hard links survive safe host extraction', async () => {
   const root = await mkdtemp(path.join(tmpdir(), 'preview-hardlinks-'));
   try {
     await mkdir(path.join(root, 'dist/server'), { recursive: true });
@@ -49,7 +48,6 @@ test('internal hard links survive the actual release inspector and safe host ext
     assert.equal(result.links, 1);
     const archive = path.join(root, 'probe.tgz');
     await tar.c({ cwd: root, file: archive, gzip: true }, ['dist']);
-    assert.equal((await inspectArtifact(archive)).version, '1.0.0');
     const catalog = new DeploymentCatalog({
       deploymentsDir: path.join(root, 'revisions'),
       volumesDir: path.join(root, 'volumes'),
