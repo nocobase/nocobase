@@ -37,6 +37,7 @@ import {
   TableRow,
 } from '../components/ui/table.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
+import { useText } from '../hooks/use-vocabulary.js';
 import {
   hostOf,
   kindCounts,
@@ -167,11 +168,13 @@ function ServiceRow({
   readonly onEdit: () => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const text = useText();
   const status = serviceStatus(service, providers);
   const host = hostOf(service, providers);
+  const title = text(service.titleText, service.title);
   return (
     <TableRow
-      aria-label={service.title}
+      aria-label={title}
       className='cursor-pointer'
       onClick={onEdit}
       data-testid={`service-${service.name}`}
@@ -181,13 +184,13 @@ function ServiceRow({
           <Button
             variant='link'
             className='h-auto max-w-full justify-start px-0 text-left whitespace-normal text-foreground'
-            aria-label={t('services.readOnly.view', { title: service.title })}
+            aria-label={t('services.readOnly.view', { title })}
             onClick={(event) => {
               event.stopPropagation();
               onEdit();
             }}
           >
-            {service.title}
+            {title}
           </Button>
           <div className='truncate font-mono text-xs text-muted-foreground'>
             {host ?? t('services.service.defaultHost')}

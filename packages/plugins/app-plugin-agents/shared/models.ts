@@ -208,6 +208,8 @@ export interface ModelChatAgent {
   readonly nameText?: I18nText | null;
   /** What it is good at; null when nobody wrote it. */
   readonly description: string | null;
+  /** What it is good at per locale, as the configuration writes it; `description` is the fallback. */
+  readonly descriptionText?: I18nText | null;
   /** Its thinking level; null for the provider's default. */
   readonly effort: string | null;
   readonly webSearch: boolean;

@@ -59,12 +59,14 @@ export function ConfigProblems(): ReactElement | null {
       <AlertTitle>
         {t('agents.config.problemsTitle', { count: problems.length })}
       </AlertTitle>
-      <AlertDescription>
+      <AlertDescription className='min-w-0 break-words'>
         <p>{t('agents.config.problemsHint')}</p>
         <ul className='mt-1 list-disc space-y-0.5 pl-5'>
           {problems.map((problem) => (
             <li key={`${problem.path}:${problem.message}`}>
-              <code className='font-mono text-xs'>agents.{problem.path}</code>
+              <code className='font-mono text-xs break-all'>
+                {problem.path}
+              </code>
               {': '}
               {problem.message}
             </li>

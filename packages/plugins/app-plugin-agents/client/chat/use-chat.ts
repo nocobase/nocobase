@@ -137,8 +137,21 @@ export function useChatModels(
       services.map((service) => ({
         ...service,
         models: service.models.map((model) =>
-          model.agent?.nameText
-            ? { ...model, label: text(model.agent.nameText, model.label) }
+          model.agent
+            ? {
+                ...model,
+                label: text(model.agent.nameText, model.label),
+                agent: {
+                  ...model.agent,
+                  description:
+                    model.agent.description === null
+                      ? null
+                      : text(
+                          model.agent.descriptionText,
+                          model.agent.description,
+                        ),
+                },
+              }
             : model,
         ),
       })),

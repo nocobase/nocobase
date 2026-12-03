@@ -37,6 +37,7 @@ import {
 } from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
+import { useAgentText } from '../../hooks/use-vocabulary.js';
 import { AgentDialog } from './agent-dialog.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
@@ -234,8 +235,11 @@ function AgentRow({
   readonly onEdit: (agent: AgentView) => void;
 }): ReactElement {
   const { t } = useTranslation();
+  const text = useAgentText();
   const effortLabel = useEffortLabel();
   const state = stateOf(agent);
+  const name = text.name(agent);
+  const description = text.description(agent);
   const kind = kindOf(agent);
   const quotaBlocked =
     agent.status === 'enabled' &&
@@ -252,7 +256,7 @@ function AgentRow({
       <TableCell>
         <div className='min-w-0 leading-tight'>
           <div className='flex min-w-0 items-center gap-2'>
-            <span className='truncate font-medium'>{agent.name}</span>
+            <span className='truncate font-medium'>{name}</span>
             <KindBadge kind={kind} />
             {agent.definedBy ? (
               <AgTag
@@ -277,8 +281,8 @@ function AgentRow({
         </div>
       </TableCell>
       <TableCell className='max-w-80 whitespace-normal'>
-        {agent.description ? (
-          <span className='line-clamp-2'>{agent.description}</span>
+        {description ? (
+          <span className='line-clamp-2'>{description}</span>
         ) : (
           <span className='text-muted-foreground'>
             {t('agents.goodAtMissing')}
@@ -332,7 +336,7 @@ function AgentRow({
           variant='ghost'
           size='sm'
           onClick={() => onEdit(agent)}
-          aria-label={t('agents.detail.viewFor', { name: agent.name })}
+          aria-label={t('agents.detail.viewFor', { name })}
           data-testid={`agent-view-${agent.id}`}
         >
           {t('agents.detail.view')}

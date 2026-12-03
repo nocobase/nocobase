@@ -1627,6 +1627,7 @@ const modelOption = z.object({
       id: z.string(),
       nameText: I18nTextSchema.nullable().optional(),
       description: z.string().nullable(),
+      descriptionText: I18nTextSchema.nullable().optional(),
       effort: z.string().nullable(),
       webSearch: z.boolean(),
     })

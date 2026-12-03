@@ -162,7 +162,6 @@ function AgentForm({
                 readOnly
                 data-testid='agent-good-at'
               />
-              <FieldDescription>{t('agents.goodAtHint')}</FieldDescription>
             </Field>
             <Field>
               <FieldLabel>{t('agents.source.label')}</FieldLabel>

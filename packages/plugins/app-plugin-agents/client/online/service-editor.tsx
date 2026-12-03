@@ -59,6 +59,7 @@ import {
 import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
+import { useText } from '../hooks/use-vocabulary.js';
 import { useNotify } from '../hooks/use-notify.js';
 import {
   baseUrlOf,
@@ -99,11 +100,14 @@ export function ServiceDialog({
   readonly canTest: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
+  const text = useText();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl'>
         <DialogHeader>
-          <DialogTitle>{service?.title ?? ''}</DialogTitle>
+          <DialogTitle>
+            {service ? text(service.titleText, service.title) : ''}
+          </DialogTitle>
         </DialogHeader>
         {service ? (
           <ServiceForm
@@ -125,6 +129,7 @@ function ServiceForm({
   readonly canTest: boolean;
 }): ReactElement {
   const { t } = useTranslation();
+  const text = useText();
   const api = useAgentsApi();
   const notify = useNotify();
   const providers = useModelProviders();
@@ -247,7 +252,11 @@ function ServiceForm({
           <FieldLabel htmlFor={id('title')}>
             {t('services.service.name')}
           </FieldLabel>
-          <Input id={id('title')} value={service.title} disabled />
+          <Input
+            id={id('title')}
+            value={text(service.titleText, service.title)}
+            disabled
+          />
         </Field>
 
         <Field>

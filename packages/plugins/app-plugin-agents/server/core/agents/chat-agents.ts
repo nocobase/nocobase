@@ -80,6 +80,7 @@ export function chatAgentModels(
               id: agent.id,
               nameText: agent.nameText,
               description: agent.description,
+              descriptionText: agent.descriptionText,
               effort: agent.chat.effort,
               webSearch: agent.chat.webSearch,
             },

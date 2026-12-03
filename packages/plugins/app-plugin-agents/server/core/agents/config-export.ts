@@ -52,7 +52,11 @@ export function configExport(input: {
       }));
     services[service.name] = {
       provider: service.provider,
-      ...(service.title !== service.name ? { title: service.title } : {}),
+      ...(service.titleText?.values
+        ? { title: { ...service.titleText.values } }
+        : service.title !== service.name
+          ? { title: service.title }
+          : {}),
       ...(service.baseUrl ? { baseUrl: service.baseUrl } : {}),
       apiKeyEnv: envNameOf(service.name),
       ...(service.enabled ? {} : { enabled: false }),

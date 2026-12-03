@@ -396,7 +396,7 @@ describe('the Agent page', () => {
   it('shows the configuration’s problems above the list', async () => {
     configProblems = [
       {
-        path: 'agents.daily.chat.service',
+        path: 'agents.agents.daily.chat.service',
         message: 'Unknown model service "nope"',
         level: 'warning',
       },
