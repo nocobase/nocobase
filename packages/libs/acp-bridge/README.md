@@ -1,6 +1,6 @@
 # @nocobase/acp-bridge
 
-The bridge that makes a person's computer a place where their agent sessions run, and the wire protocol between it and a NocoBase application's agent sessions (`@nocobase/app-plugin-agent-sessions`). An application's command line starts it as `<cli> acp start`, or keeps it running from every login with `<cli> acp service install` (`@nocobase/app-cli-client`); nothing else needs to. It runs on macOS, Linux and Windows.
+The bridge that makes a person's computer a place where their agent sessions run, and the wire protocol between it and Studio's agent sessions. An application's command line starts it as `<cli> acp start`, or keeps it running from every login with `<cli> acp service install` (`@nocobase/app-cli-client`); nothing else needs to. It runs on macOS, Linux and Windows.
 
 Signed in as the person the first time, the bridge registers the computer with the agents it found and receives the computer's own key, with which it registers and talks to the application from then on (`BRIDGE_HEADERS.computerKey`), so it keeps working however long the person's sign-in lasts. It long-polls the application for commands, runs each session's agent over the [Agent Client Protocol](https://agentclientprotocol.com) and reports what the agent does. It speaks plain HTTPS to the application, so it works from behind any network that lets the person open the application, and needs no port of its own.
 

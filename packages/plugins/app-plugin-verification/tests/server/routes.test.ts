@@ -64,10 +64,15 @@ function captureSms() {
 }
 
 function time() {
-  const clock = vi.spyOn(Date, 'now');
-  let now = new Date('2026-11-25T17:00:00.000Z').getTime();
-  clock.mockImplementation(() => now);
+  // Session expiry also uses the real clock, so start from the current time.
+  const startedAt = Date.now();
+  let now = startedAt;
+  vi.spyOn(Date, 'now').mockImplementation(() => now);
+  const hour = 3_600_000;
   return {
+    afterStart: (milliseconds: number) =>
+      new Date(startedAt + milliseconds).toISOString(),
+    nextHourOffset: hour - (startedAt % hour),
     advance: (milliseconds: number) => {
       now += milliseconds;
     },
@@ -155,7 +160,7 @@ test('rejects a resend across scenes and reports the next allowed time and hourl
   expect(await resend.json()).toMatchObject({
     error: {
       reason: 'VERIFICATION_SEND_TOO_FREQUENT',
-      metadata: { retryAt: '2026-11-25T17:00:10.000Z' },
+      metadata: { retryAt: clock.afterStart(10_000) },
     },
   });
 
@@ -169,7 +174,7 @@ test('rejects a resend across scenes and reports the next allowed time and hourl
   expect(await hourly.json()).toMatchObject({
     error: {
       reason: 'VERIFICATION_NUMBER_SEND_LIMIT',
-      metadata: { retryAt: '2026-11-25T18:00:00.000Z' },
+      metadata: { retryAt: clock.afterStart(3_600_000) },
     },
   });
   expect(transport.messages).toHaveLength(3);
@@ -199,11 +204,11 @@ test('uses one conservative IP bucket for requests without a trusted peer', asyn
   expect(await blocked.json()).toMatchObject({
     error: {
       reason: 'VERIFICATION_IP_SEND_LIMIT',
-      metadata: { retryAt: '2026-11-25T18:00:00.000Z' },
+      metadata: { retryAt: clock.afterStart(clock.nextHourOffset) },
     },
   });
   expect(transport.messages).toHaveLength(8);
-  clock.advance(3_600_000);
+  clock.advance(clock.nextHourOffset);
   expect((await request(sendPath, json({ scene, phone }))).status).toBe(200);
 });
 
@@ -211,7 +216,7 @@ test('uses trusted proxy chains for anonymous limits and keeps signed-in quotas 
   app,
   testApp,
 }) => {
-  time();
+  const clock = time();
   captureSms();
   app.container
     .resolve(verificationServiceToken)
@@ -294,11 +299,13 @@ test('uses trusted proxy chains for anonymous limits and keeps signed-in quotas 
     json({ scene: 'bindPhone', phone: newPhone }),
   );
   expect(blocked.status).toBe(429);
-  expect(blocked.headers.get('Retry-After')).toBe('3600');
+  expect(blocked.headers.get('Retry-After')).toBe(
+    String(Math.ceil(clock.nextHourOffset / 1_000)),
+  );
   expect(await blocked.json()).toMatchObject({
     error: {
       reason: 'VERIFICATION_USER_SEND_LIMIT',
-      metadata: { retryAt: '2026-11-25T18:00:00.000Z' },
+      metadata: { retryAt: clock.afterStart(clock.nextHourOffset) },
     },
   });
   const other = await person(testApp, 'other');
@@ -476,8 +483,8 @@ test('drives the application routes through the public client API and a real ses
   const input = { scene: 'bindPhone', phone };
   const timing = await sendVerificationCode(api, input);
   expect(timing).toEqual({
-    expiresAt: '2026-11-25T17:05:00.000Z',
-    resendAt: '2026-11-25T17:00:10.000Z',
+    expiresAt: clock.afterStart(300_000),
+    resendAt: clock.afterStart(10_000),
   });
   const limited = await sendVerificationCode(api, input).catch(
     (error: unknown) => error,

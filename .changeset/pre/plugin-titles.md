@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-agent-sessions': patch
 '@nocobase/app-plugin-agents': patch
 '@nocobase/app-plugin-api-keys': patch
 '@nocobase/app-plugin-authentication': patch
@@ -18,8 +17,6 @@
 '@nocobase/app-plugin-notification-in-app': patch
 '@nocobase/app-plugin-notification-providers': patch
 '@nocobase/app-plugin-notification-web-push': patch
-'@nocobase/app-plugin-projects': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-scheduler': patch
 '@nocobase/app-plugin-template-print': patch
 '@nocobase/app-plugin-users': patch

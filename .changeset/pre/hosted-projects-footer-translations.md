@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-projects': patch
 '@nocobase/app-skills': patch
 ---
 

@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-projects': minor
 '@nocobase/app-skills': patch
 '@nocobase/agent-protocol': minor
 '@nocobase/app-plugin-agents': minor

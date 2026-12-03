@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': patch
-'@nocobase/app-plugin-projects': patch
 ---
 
 Initialize the project manager's name and description once in the installation's default language and allow administrators to edit them, including clearing the description. Restarts and unrelated settings saves preserve the identity. Later changes to the installation language do not rename an initialized manager.

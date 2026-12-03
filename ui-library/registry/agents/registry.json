@@ -4,7 +4,7 @@
       "name": "agent-queue",
       "type": "registry:block",
       "title": "Agent Queue",
-      "description": "An agent work queue: one lane per agent with the run in progress, what comes next and why it waits, and what waits for a person. Use it for an agents overview page. Presentational: map runs from @nocobase/app-plugin-agents/client/runs and issues from @nocobase/app-plugin-projects/client/issues to AgentQueueData.",
+      "description": "An agent work queue: one lane per agent with the run in progress, what comes next and why it waits, and what waits for a person. Use it for an agents overview page. Presentational: map runs from @nocobase/app-plugin-agents/client/runs and issue records from the application to AgentQueueData.",
       "categories": ["agents"],
       "meta": {
         "group": "Agents",
@@ -19,7 +19,7 @@
         "toggle",
         "toggle-group"
       ],
-      "docs": "Purely presentational: pass AgentQueueData (lanes built from @nocobase/app-plugin-agents runs and @nocobase/app-plugin-projects issues), the viewer, issueHref and onNavigate, and labels from your locale resources (English by default).",
+      "docs": "Purely presentational: pass AgentQueueData (lanes built from @nocobase/app-plugin-agents runs and the application’s issue records), the viewer, issueHref and onNavigate, and labels from your locale resources (English by default).",
       "files": [
         {
           "path": "agent-queue/agent-queue.tsx",
