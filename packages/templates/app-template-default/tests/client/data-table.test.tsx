@@ -345,10 +345,10 @@ describe('DataTable extension points', () => {
 });
 
 /**
- * The markup the table rendered before `views`, `conditions` and `searchBox` existed, recorded in
- * `__snapshots__/data-table.test.tsx.snap` from that earlier source with the same props. A table that passes none of
- * them must keep rendering it exactly, after the same interactions; regenerate the files only for a change that is
- * meant to alter every table.
+ * The structure the table rendered before `views`, `conditions` and `searchBox` existed, recorded in
+ * `__snapshots__/data-table.test.tsx.snap` from that earlier source with the same props: elements, classes, roles,
+ * ARIA state, widths and text. A table that passes none of them must keep rendering it, after the same interactions;
+ * regenerate the snapshot only for a change that is meant to alter every table.
  */
 describe('DataTable without the extension props', () => {
   type Ticket = { id: string; title: string; status: string };
@@ -372,8 +372,42 @@ describe('DataTable without the extension props', () => {
     },
     { accessorKey: 'status', header: 'Status' },
   ];
-  const markup = (container: HTMLElement) =>
-    container.innerHTML.replace(/(_r_|«r|:r)[0-9a-z]+(»|_|:)/gu, '$1id$2');
+  // What a person sees and what assistive technology reads, independent of the DOM serializer and of the inner
+  // markup of third-party controls: each element with its tag, classes, role, ARIA state, slot, table geometry and
+  // own text, attributes sorted. Generated ids, `data-base-ui-*` internals and inline styles of hidden native
+  // controls vary with the Base UI and jsdom versions an application resolves, so they are left out.
+  const KEPT =
+    /^(class|role|aria-(?!controls|labelledby|describedby|owns|activedescendant).*|data-slot|data-state|colspan|rowspan|type|disabled|href|scope)$/u;
+  const markup = (container: HTMLElement): string => {
+    const lines: string[] = [];
+    const visit = (element: Element, depth: number) => {
+      const hiddenControl =
+        element instanceof HTMLInputElement &&
+        (element.type === 'hidden' ||
+          element.getAttribute('aria-hidden') === 'true');
+      const attributes = [...element.attributes]
+        .filter((attribute) => KEPT.test(attribute.name))
+        .map((attribute) => `${attribute.name}="${attribute.value}"`)
+        .sort();
+      if (
+        !hiddenControl &&
+        element instanceof HTMLElement &&
+        element.style.width
+      )
+        attributes.push(`width="${element.style.width}"`);
+      const text = [...element.childNodes]
+        .filter((node) => node.nodeType === Node.TEXT_NODE)
+        .map((node) => node.textContent?.trim())
+        .filter(Boolean)
+        .join(' ');
+      lines.push(
+        `${'  '.repeat(depth)}<${element.tagName.toLowerCase()}${attributes.length ? ' ' + attributes.join(' ') : ''}>${text ? ' ' + text : ''}`,
+      );
+      for (const child of element.children) visit(child, depth + 1);
+    };
+    for (const child of container.children) visit(child, 0);
+    return lines.join('\n');
+  };
   const phone = (matches: boolean) =>
     vi.stubGlobal('matchMedia', (query: string) => ({
       matches,

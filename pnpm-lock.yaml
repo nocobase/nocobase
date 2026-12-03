@@ -6653,9 +6653,6 @@ importers:
       '@nocobase/app-plugin-skills-example':
         specifier: workspace:*
         version: link:../../examples/app-plugin-skills-example
-      '@nocobase/app-plugin-table-views':
-        specifier: workspace:*
-        version: link:../../plugins/app-plugin-table-views
       '@nocobase/app-plugin-template-print-example':
         specifier: workspace:*
         version: link:../../examples/app-plugin-template-print-example
@@ -6750,6 +6747,9 @@ importers:
       '@nocobase/app-client':
         specifier: workspace:*
         version: link:../../app/app-client
+      '@nocobase/app-plugin-table-views':
+        specifier: workspace:*
+        version: link:../../plugins/app-plugin-table-views
       '@nocobase/app-plugin-template-print':
         specifier: workspace:*
         version: link:../../plugins/app-plugin-template-print

@@ -1,26 +1,30 @@
 import type { Application } from '@nocobase/app-server/application';
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
-import {
-  operationTableViewAccess,
-  registerTableViewPermissions,
-  tableViewSourcesToken,
-} from '@nocobase/app-plugin-table-views/server';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { PROCUREMENT_ACCESS } from '../../shared/procurement.js';
-import { procurementTableSource } from '../../shared/procurement-table.js';
+import {
+  procurementTableSource,
+  tableViewsRegistered,
+} from '../../shared/procurement-table.js';
 
 /**
  * Table settings for the procurement list, once the application registers `@nocobase/app-plugin-table-views` with
- * `pnpm nocobase plugin register table-views`. Without that registration this provider does nothing: no permission
- * item, no table and no route appear.
+ * `pnpm nocobase plugin register table-views`, which also moves the package to `dependencies`. Until then this provider
+ * neither loads the plugin nor registers anything: no permission item, no table and no route appear, and a deployment
+ * without the package starts as before.
  */
 export default class ProcurementTableViewsProvider extends ServiceProvider<Application> {
   readonly name = 'examples/procurement-table-views';
   private release?: () => void;
 
-  override boot(): Promise<void> {
-    if (!this.app.container.has(tableViewSourcesToken))
-      return Promise.resolve();
+  override async boot(): Promise<void> {
+    if (!tableViewsRegistered(this.app)) return;
+    const {
+      defineTableSource,
+      operationTableViewAccess,
+      registerTableViewPermissions,
+      tableViewSourcesToken,
+    } = await import('@nocobase/app-plugin-table-views/server');
     const authz = this.app.container.resolve(authorizationToken);
     // "Use table settings" and "Set everyone's table default" join Roles and permissions under Business.
     registerTableViewPermissions(authz);
@@ -30,7 +34,7 @@ export default class ProcurementTableViewsProvider extends ServiceProvider<Appli
     });
     this.release = this.app.container
       .resolve(tableViewSourcesToken)
-      .register(procurementTableSource, {
+      .register(defineTableSource(procurementTableSource), {
         ...access,
         canRead: async (reader) => {
           if (
@@ -43,7 +47,6 @@ export default class ProcurementTableViewsProvider extends ServiceProvider<Appli
           await access.canRead(reader);
         },
       });
-    return Promise.resolve();
   }
 
   override shutdown(): Promise<void> {

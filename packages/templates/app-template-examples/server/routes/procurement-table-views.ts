@@ -6,12 +6,6 @@ import {
 import { authorizationToken } from '@nocobase/app-plugin-authorization/server';
 import { lifecycleExampleServiceToken } from '@nocobase/app-plugin-lifecycle-example/server';
 import {
-  parseViewQuery,
-  tableViewSourcesToken,
-  viewFilter,
-  viewSort,
-} from '@nocobase/app-plugin-table-views/server';
-import {
   apiErrorResponses,
   apiValidator,
   defineApiRoutes,
@@ -25,22 +19,26 @@ import { ProcurementRecord } from '../../shared/procurement.js';
 import {
   PROCUREMENT_TABLE_PATH,
   procurementTableSource,
+  tableViewsRegistered,
 } from '../../shared/procurement-table.js';
 import { ProcurementService } from '../providers/procurement.js';
 
 /**
  * The procurement list as the table with table settings reads it: the same rows, scope and capability checks as
  * `GET /api/procurement`, with the table's conditions, search and sort. It exists only while the application registers
- * `@nocobase/app-plugin-table-views`; otherwise this contributes no route.
+ * `@nocobase/app-plugin-table-views`; otherwise this contributes no route and never loads the plugin.
  */
 export const procurementTableViewsRoutes = defineApiRoutes(
   (app: Application) => {
     const root = new Hono();
-    if (
-      !app.container.has(tableViewSourcesToken) ||
-      !app.container.has(databaseManagerToken)
-    )
+    if (!tableViewsRegistered(app) || !app.container.has(databaseManagerToken))
       return root;
+    // Loaded on the first request, which only a registered application receives.
+    let loaded: Promise<
+      typeof import('@nocobase/app-plugin-table-views/server')
+    > | null = null;
+    const viewQuery = () =>
+      (loaded ??= import('@nocobase/app-plugin-table-views/server'));
     const service = new ProcurementService(
       app.container.resolve(databaseManagerToken).connection(),
       app.container.resolve(lifecycleExampleServiceToken).runtime,
@@ -86,13 +84,14 @@ export const procurementTableViewsRoutes = defineApiRoutes(
         }),
       ),
       async (c) => {
-        const query = c.req.valid('query');
-        const view = parseViewQuery(procurementTableSource, query);
+        const { parseViewQuery, viewFilter, viewSort } = await viewQuery();
+        const input = c.req.valid('query');
+        const view = parseViewQuery(procurementTableSource, input);
         return c.json(
           await service.list(await service.actor(c.get('auth')!.user.id), {
             q: '',
-            page: query.page,
-            pageSize: query.pageSize,
+            page: input.page,
+            pageSize: input.pageSize,
             where: viewFilter(procurementTableSource, view),
             sort: viewSort(view.sort, {
               fallback: [{ id: 'createdAt', desc: true }],
