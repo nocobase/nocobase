@@ -1,5 +1,7 @@
 import { resolveModelCapabilities } from './search/capabilities.js';
 import type { ModelCapabilities } from '../../shared/models.js';
+import type { I18nText } from '../../shared/i18n.js';
+import type { ConfiguredService } from '../core/agents/definitions.js';
 /**
  * The model services online agents call (`agModelServices`): listing, adding, editing, switching off and deleting
  * them, fetching a provider's models and checking a model over a connection being edited, and what the gateway reads
@@ -71,6 +73,11 @@ const DEFAULTS_KEY = 'models';
 interface ServiceRecord {
   readonly name: string;
   readonly title: string;
+  /** `config` for a service the configuration defines, never stored; `database` (or absent) for a stored one. */
+  readonly source?: 'config' | 'database';
+  /** A configured service's key, as the configuration gives it; stored services keep theirs sealed. */
+  readonly apiKey?: string | null;
+  readonly titleText?: I18nText | null;
   readonly provider: string;
   readonly baseUrl: string | null;
   readonly apiKeyEncrypted: string | null;
@@ -366,9 +373,15 @@ function view(record: ServiceRecord): ModelServiceView {
   return {
     name: record.name,
     title: record.title,
+    // Only a configured service says so; a stored one leaves both out, as it always did.
+    ...(record.titleText ? { titleText: record.titleText } : {}),
+    ...(record.source === 'config' ? { source: 'config' as const } : {}),
     provider: providerName(record),
     baseUrl: record.baseUrl,
-    apiKeySet: record.apiKeyEncrypted !== null,
+    apiKeySet:
+      record.source === 'config'
+        ? Boolean(record.apiKey)
+        : record.apiKeyEncrypted !== null,
     enabled: Boolean(record.enabled),
     models: outputModels(record),
   };
@@ -435,8 +448,34 @@ function defaultsOf(
   return { chat: set, effectiveChat: effectiveChat(records, set) };
 }
 
+/** A configured service as the store reads it. */
+function configuredRecord(
+  service: ConfiguredService,
+  index: number,
+): ServiceRecord {
+  return {
+    name: service.name,
+    title: service.title,
+    titleText: service.titleText,
+    source: 'config',
+    provider: service.provider,
+    baseUrl: service.baseUrl,
+    apiKey: service.apiKey,
+    apiKeyEncrypted: null,
+    enabled: service.enabled,
+    models: service.models,
+    sort: index,
+    createdAt: '',
+    updatedAt: '',
+  };
+}
+
 export function createModelServices(deps: {
   readonly enabled?: boolean;
+  /** The services the configuration defines: listed first, and over a stored service of the same name. */
+  readonly configured?: readonly ConfiguredService[];
+  /** Whether stored services are read too; true by default. */
+  readonly legacyDatabase?: boolean;
   readonly tx: TxRunner;
   readonly clock: Clock;
   readonly box: Sealer;
@@ -462,21 +501,39 @@ export function createModelServices(deps: {
   const repo = (conn: DatabaseConnection) =>
     conn.repository<ServiceRecord>(SERVICES);
 
-  const all = (conn: DatabaseConnection) =>
-    repo(conn).findMany({
+  const configured = (deps.configured ?? []).map(configuredRecord);
+  const configuredNames = new Set(configured.map((record) => record.name));
+  /** Every service: the configured ones, then the stored ones the configuration does not name. */
+  const all = async (conn: DatabaseConnection): Promise<ServiceRecord[]> => {
+    if (deps.legacyDatabase === false) return [...configured];
+    const stored = await repo(conn).findMany({
       sort: (sort) => [sort.field('sort').asc(), sort.field('name').asc()],
     });
+    return [
+      ...configured,
+      ...stored.filter((record) => !configuredNames.has(record.name)),
+    ];
+  };
+  /** A configured service is changed in the configuration, never here. */
+  const assertStored = (name: string) => {
+    if (configuredNames.has(name))
+      throw invalid(
+        `The model service ${name} is defined in the configuration: change it there.`,
+        { reason: 'READ_ONLY' },
+      );
+  };
 
   async function stored(
     conn: DatabaseConnection,
     name: string,
   ): Promise<ServiceRecord> {
-    const record = (await repo(conn).findMany({ filter: { name } })).at(0);
+    const record = (await all(conn)).find((item) => item.name === name);
     if (!record) throw notFound('Model service');
     return record;
   }
 
   function keyOf(record: ServiceRecord): string | null {
+    if (record.source === 'config') return record.apiKey ?? null;
     if (record.apiKeyEncrypted === null) return null;
     return deps.box.open(record.apiKeyEncrypted, [record.name]);
   }
@@ -601,7 +658,7 @@ export function createModelServices(deps: {
 
     create(input) {
       return deps.tx.run(async ({ conn }) => {
-        const taken = await names(conn);
+        const taken = new Set([...(await names(conn)), ...configuredNames]);
         const base = nameFrom(input.title.trim(), input.provider);
         let name = base;
         for (let suffix = 2; taken.has(name); suffix += 1)
@@ -613,6 +670,7 @@ export function createModelServices(deps: {
     },
 
     update(name, input) {
+      assertStored(name);
       return deps.tx.run(async ({ conn }) => {
         const current = await stored(conn, name);
         const baseUrl =
@@ -645,6 +703,7 @@ export function createModelServices(deps: {
     },
 
     remove(name) {
+      assertStored(name);
       return deps.tx.run(async ({ conn }) => {
         await stored(conn, name);
         await repo(conn).deleteMany({ filter: { name } });
@@ -770,11 +829,9 @@ export function createModelServices(deps: {
     kind: ModelKind,
     options?: { readonly allowUnlistedModel?: boolean },
   ): Promise<ModelEndpoint> {
-    const record = (
-      await repo(deps.tx.read()).findMany({
-        filter: { name: ref.modelService },
-      })
-    ).at(0);
+    const record = (await all(deps.tx.read())).find(
+      (item) => item.name === ref.modelService,
+    );
     if (!record?.enabled)
       throw new ModelError(
         'config',

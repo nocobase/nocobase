@@ -641,11 +641,18 @@ export const CommandFlagsInput: z.ZodType<Record<string, unknown>> = z.record(
 const dateTime = z.string().meta({ format: 'date-time' });
 
 const I18nTextSchema: z.ZodType<I18nText> = z
-  .object({ key: z.string(), ns: z.string() })
+  .object({
+    key: z.string(),
+    ns: z.string(),
+    values: z.record(z.string(), z.string()).optional().meta({
+      description:
+        'Text per locale, as the configuration gives it: the reader’s locale, else en-US, else `key`.',
+    }),
+  })
   .meta({
     ref: 'AgentsI18nText',
     description:
-      'Text translated where it is shown: an i18n key in a namespace.',
+      'Text translated where it is shown: an i18n key in a namespace, or text per locale (`values`).',
   });
 
 /** Fields of the tool policy an agent overrides (`DEFAULT_TOOL_POLICY` for the rest). */
@@ -1700,6 +1707,11 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     }),
     enabled: z.boolean(),
     models: z.array(modelOption),
+    titleText: I18nTextSchema.nullable().optional(),
+    source: z.enum(['config', 'database']).optional().meta({
+      description:
+        '`config` when the configuration defines it; `database` when it was stored before. Both are read-only.',
+    }),
   })
   .meta({ ref: 'AgentsModelService' });
 

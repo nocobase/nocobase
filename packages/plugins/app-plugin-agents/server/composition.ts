@@ -406,6 +406,8 @@ export function createAgents(deps: AgentsDeps): Agents {
     deps.modelServices !== false && definitions.servicesEnabled;
   const modelServices = createModelServices({
     enabled: modelServicesEnabled,
+    configured: definitions.services,
+    legacyDatabase: definitions.legacyDatabase,
     tx,
     clock,
     box: createSealer(deps.secrets, MODEL_SERVICE_KEY_SECRET_PURPOSE),

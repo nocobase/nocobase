@@ -1,3 +1,4 @@
+import type { I18nText } from './i18n.js';
 /**
  * The models online agents talk to, as the browser and the API exchange them: the model services this plugin keeps
  * (`agModelServices`), the providers a service can use, and the catalog of what the enabled services offer. Every
@@ -310,6 +311,10 @@ export interface ModelServiceView {
   /** What agents and model prices store to name it; made from the title when it is added, and never changed. */
   readonly name: string;
   readonly title: string;
+  /** The title per locale, when the configuration gives one per locale. */
+  readonly titleText?: I18nText | null;
+  /** `config` when the configuration defines it; `database` when it was stored before (read-only too). */
+  readonly source?: 'config' | 'database';
   readonly provider: ModelProviderName;
   readonly baseUrl: string | null;
   /** Whether an API key is set; the key itself is never answered. */

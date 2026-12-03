@@ -326,14 +326,9 @@ describe('model services', () => {
           })
         ).status,
       ).toBe(400);
-    expect(
-      (
-        await h.request('PATCH', '/agents/services/local', {
-          ...ADMIN,
-          body: { models: [{ value: 'mock-model' }] },
-        })
-      ).status,
-    ).toBe(200);
+    await h.services.models.services.update('local', {
+      models: [{ value: 'mock-model' }],
+    });
     await h.database
       .connection()
       .repository('agModelServices')
@@ -373,12 +368,18 @@ describe('model services', () => {
       (await h.request('GET', '/agents/services', { user: 'eve' })).status,
     ).toBe(403);
 
-    const created = await h.request('POST', '/agents/services', {
-      ...ADMIN,
-      body: local(),
-    });
-    expect(created.status).toBe(201);
-    expect(JSON.stringify(created.body.data)).not.toContain('test-key');
+    // Services are defined in the configuration: changing one over HTTP is refused.
+    for (const [method, path, body] of [
+      ['POST', '/agents/services', local()],
+      ['PATCH', '/agents/services/local', { title: 'X' }],
+      ['DELETE', '/agents/services/local', undefined],
+    ] as const) {
+      const refused = await h.request(method, path, { ...ADMIN, body });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.metadata).toMatchObject({
+        reason: 'READ_ONLY',
+      });
+    }
     expect(
       (
         await h.request('POST', '/agents/services', {
@@ -387,14 +388,7 @@ describe('model services', () => {
         })
       ).status,
     ).toBe(400);
-    expect(
-      (
-        await h.request('PATCH', '/agents/services/nope', {
-          ...ADMIN,
-          body: { title: 'X' },
-        })
-      ).status,
-    ).toBe(404);
+    await h.services.models.services.create(local());
     mock.answer({ text: ['ok'] });
     expect(
       (
@@ -424,8 +418,5 @@ describe('model services', () => {
         ],
       },
     ]);
-    expect(
-      (await h.request('DELETE', '/agents/services/local', ADMIN)).status,
-    ).toBe(204);
   });
 });
