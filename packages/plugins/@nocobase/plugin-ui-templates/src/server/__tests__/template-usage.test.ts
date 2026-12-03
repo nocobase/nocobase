@@ -99,6 +99,74 @@ describe('ui templates and usages', () => {
     expect(await countUsage({ templateUid: 'tpl-2', modelUid: 'ref-1' })).toBe(1);
   });
 
+  it('duplicates nested template usages and rolls them back with the copied model tree', async () => {
+    await flowRepo.insertModel({
+      uid: 'source-root',
+      use: 'RootModel',
+      subModels: { block: { uid: 'source-block', ...buildOptions('copy-template') } },
+    });
+    const paths = app.db.getModel('flowModelTreePath');
+    let rootUid: string;
+    let blockUid: string;
+    await expect(
+      app.db.sequelize.transaction(async (transaction) => {
+        const copy = await flowRepo.duplicate('source-root', { transaction });
+        rootUid = copy.uid;
+        blockUid = copy.subModels.block.uid;
+        expect(
+          await usageRepo.count({ filter: { modelUid: blockUid, templateUid: 'copy-template' }, transaction }),
+        ).toBe(1);
+        expect(await paths.count({ where: { ancestor: rootUid }, transaction })).toBe(2);
+        throw new Error('roll back copy');
+      }),
+    ).rejects.toThrow('roll back copy');
+    expect(await flowRepo.model.findByPk(rootUid)).toBeNull();
+    expect(await paths.count({ where: { ancestor: rootUid } })).toBe(0);
+    expect(await countUsage({ modelUid: blockUid })).toBe(0);
+    expect(await countUsage({ modelUid: 'source-block', templateUid: 'copy-template' })).toBe(1);
+  });
+
+  it('only inserts distinct references when duplicating through the API, including async models', async () => {
+    const { stepParams } = buildOptions('shared-template');
+    await flowRepo.insertModel({
+      uid: 'duplicate-root',
+      use: 'RootModel',
+      subModels: {
+        items: [
+          { uid: 'plain', use: 'PlainModel' },
+          { uid: 'copy-mode', ...buildOptions('unused-template', { mode: 'copy' }) },
+          {
+            uid: 'async-ref',
+            async: true,
+            use: 'ReferenceBlockModel',
+            stepParams: {
+              ...stepParams,
+              popupSettings: {
+                openView: { popupTemplateUid: 'shared-template' },
+                anotherView: { popupTemplateUid: 'popup-template' },
+              },
+            },
+          },
+        ],
+      },
+    });
+    const query = vi.spyOn(app.db.sequelize, 'query');
+    const response = await app.agent().resource('flowModels').duplicate({ uid: 'duplicate-root' });
+    expect(response.status).toBe(200);
+    const tableName = app.db.getModel('flowModelTemplateUsages').tableName.toLowerCase();
+    const statements = query.mock.calls
+      .map(([sql]) => (typeof sql === 'string' ? sql : sql.query).toLowerCase())
+      .filter((sql) => sql.includes(tableName));
+    query.mockRestore();
+    expect(statements.map((sql) => sql.trimStart().split(/\s+/)[0])).toEqual(['insert', 'insert']);
+    const copy = await flowRepo.findModelById(response.body.data.uid, { includeAsyncNode: true });
+    const refs = await usageRepo.find({ filter: { modelUid: copy.subModels.items[2].uid } });
+    expect(refs.map((ref: { templateUid: string }) => ref.templateUid).sort()).toEqual([
+      'popup-template',
+      'shared-template',
+    ]);
+  });
+
   it('should remove usages when reference block is destroyed', async () => {
     const block = await createReferenceBlock('ref-3', 'tpl-destroy');
     expect(await countUsage({ modelUid: 'ref-3' })).toBe(1);
