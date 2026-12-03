@@ -319,7 +319,7 @@ catalogs:
       specifier: ^4.1.4
       version: 4.3.3
     tar:
-      specifier: 8.0.2
+      specifier: ^8.0.2
       version: 8.0.2
     tedious:
       specifier: ^20.4.1
