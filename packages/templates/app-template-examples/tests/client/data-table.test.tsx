@@ -1,13 +1,15 @@
 import { renderWithApp } from '@nocobase/app-testing/client';
 import type { ColumnDef, PaginationState } from '@tanstack/react-table';
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   DataTable,
   DataTableColumnHeader,
   DataTableViewOptions,
+  type DataTableCondition,
+  type DataTableViews,
 } from '../../client/components/data-table/index.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
@@ -128,5 +130,216 @@ describe('standard DataTable', () => {
     expect(
       screen.queryByRole('button', { name: zhCN.dataTable.nextPage }),
     ).not.toBeInTheDocument();
+  });
+});
+
+type Ticket = { id: string; title: string; status: string; owner: string };
+const tickets: Ticket[] = [
+  { id: 't-1', title: 'Printer jam', status: 'Open', owner: 'Ada' },
+  { id: 't-2', title: 'VPN down', status: 'Closed', owner: 'Lin' },
+];
+const ticketColumns: ColumnDef<Ticket>[] = (
+  [
+    ['title', 'Title'],
+    ['status', 'Status'],
+    ['owner', 'Owner'],
+  ] as const
+).map(([key, title]) => ({
+  accessorKey: key,
+  header: ({ column }) => (
+    <DataTableColumnHeader column={column} title={title} />
+  ),
+}));
+
+function ticketViews(overrides: Partial<DataTableViews> = {}): DataTableViews {
+  return {
+    draft: {
+      columns: [
+        { id: 'owner', visible: true, label: 'Assignee', width: 160 },
+        { id: 'title', visible: true },
+        { id: 'status', visible: false },
+      ],
+      freezeFirst: true,
+      density: 'compact',
+    },
+    columns: [
+      { id: 'title', label: 'Title' },
+      { id: 'status', label: 'Status' },
+      { id: 'owner', label: 'Owner' },
+    ],
+    labelOf: (id) => (id === 'owner' ? 'Assignee' : undefined),
+    setColumnVisibility: vi.fn(),
+    setColumnWidth: vi.fn(),
+    renderToolbar: () => ({
+      start: <span>Default range</span>,
+      end: <button type='button'>Table settings</button>,
+    }),
+    ...overrides,
+  };
+}
+
+describe('DataTable extension points', () => {
+  it('offers no table settings, filter or column resizing without the extension props', async () => {
+    await renderWithApp(
+      <DataTable
+        columns={ticketColumns}
+        data={tickets}
+        showSelectedCount={false}
+      />,
+      { namespace, namespaces },
+    );
+    expect(
+      screen.getAllByRole('columnheader').map((cell) => cell.textContent),
+    ).toEqual(['Title', 'Status', 'Owner']);
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Filter' }),
+    ).not.toBeInTheDocument();
+    for (const cell of screen.getAllByRole('columnheader'))
+      expect(cell).not.toHaveAttribute('style');
+  });
+
+  it('lays the columns out from the views draft and places its toolbar controls', async () => {
+    await renderWithApp(
+      <DataTable
+        columns={ticketColumns}
+        data={tickets}
+        showSelectedCount={false}
+        views={ticketViews()}
+      />,
+      { namespace, namespaces },
+    );
+    const headers = screen.getAllByRole('columnheader');
+    expect(headers.map((cell) => cell.textContent)).toEqual([
+      'Assignee',
+      'Title',
+    ]);
+    // The first visible column is frozen and keeps its stored width.
+    expect(headers[0]).toHaveStyle({ position: 'sticky', width: '160px' });
+    expect(headers[1]).not.toHaveStyle({ position: 'sticky' });
+    // Compact density tightens every body cell.
+    for (const cell of screen.getAllByRole('cell'))
+      expect(cell).toHaveClass('py-1');
+    expect(screen.getByText('Default range')).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Table settings' }),
+    ).toBeVisible();
+  });
+
+  it('reports a column hidden from its header and a resized column to the views', async () => {
+    const user = userEvent.setup();
+    const views = ticketViews();
+    await renderWithApp(
+      <DataTable
+        columns={ticketColumns}
+        data={tickets}
+        showSelectedCount={false}
+        views={views}
+      />,
+      { namespace, namespaces },
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Title', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Hide', exact: true }),
+    );
+    expect(views.setColumnVisibility).toHaveBeenCalledWith({
+      owner: true,
+      title: false,
+      status: false,
+    });
+
+    const [ownerHandle] = screen.getAllByRole('separator', {
+      name: 'Drag to resize; double-click to fit the content',
+    });
+    fireEvent.doubleClick(ownerHandle!);
+    expect(views.setColumnWidth).toHaveBeenCalledWith('owner', undefined);
+    fireEvent.pointerDown(ownerHandle!, { clientX: 100 });
+    fireEvent(window, new MouseEvent('pointermove', { clientX: 300 }));
+    fireEvent(window, new MouseEvent('pointerup'));
+    // jsdom lays nothing out, so the drag starts from a width of 0 and moves 200 pixels.
+    expect(views.setColumnWidth).toHaveBeenLastCalledWith('owner', 200);
+  });
+
+  it('offers no resize handles when the views cannot store widths', async () => {
+    await renderWithApp(
+      <DataTable
+        columns={ticketColumns}
+        data={tickets}
+        showSelectedCount={false}
+        views={ticketViews({ setColumnWidth: undefined })}
+      />,
+      { namespace, namespaces },
+    );
+    expect(screen.getAllByRole('columnheader')).toHaveLength(2);
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+  });
+
+  it('adds and removes temporary filter conditions the host keeps', async () => {
+    const user = userEvent.setup();
+    const changes: (readonly DataTableCondition[])[] = [];
+    function Host() {
+      const [value, setValue] = useState<readonly DataTableCondition[]>([]);
+      return (
+        <DataTable
+          columns={ticketColumns}
+          data={tickets}
+          showSelectedCount={false}
+          conditions={{
+            fields: [
+              {
+                id: 'status',
+                label: 'Status',
+                type: 'enum',
+                ops: ['eq', 'ne'],
+                options: [
+                  { value: 'open', label: 'Open' },
+                  { value: 'closed', label: 'Closed' },
+                ],
+              },
+              { id: 'title', label: 'Title', type: 'text', ops: ['contains'] },
+            ],
+            value,
+            onChange: (next) => {
+              changes.push(next);
+              setValue(next);
+            },
+          }}
+        />
+      );
+    }
+    await renderWithApp(<Host />, { namespace, namespaces });
+    await user.click(
+      await screen.findByRole('button', { name: 'Filter', expanded: false }),
+    );
+    await user.click(await screen.findByRole('button', { name: 'Add filter' }));
+    expect(changes.at(-1)).toEqual([
+      { field: 'status', op: 'eq', value: 'open' },
+    ]);
+    const remove = await screen.findByRole('button', {
+      name: 'Remove Status is Open',
+    });
+    await user.click(remove);
+    expect(changes.at(-1)).toEqual([]);
+    expect(
+      screen.queryByRole('button', { name: 'Remove Status is Open' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('renders the search box from searchBox', async () => {
+    const user = userEvent.setup();
+    const onSearch = vi.fn();
+    await renderWithApp(
+      <DataTable
+        columns={ticketColumns}
+        data={tickets}
+        showSelectedCount={false}
+        searchBox={{ value: '', onSearch, label: 'Search tickets' }}
+      />,
+      { namespace, namespaces },
+    );
+    await user.type(screen.getByLabelText('Search tickets'), 'vpn{Enter}');
+    expect(onSearch).toHaveBeenLastCalledWith('vpn');
   });
 });

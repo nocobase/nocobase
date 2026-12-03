@@ -106,35 +106,35 @@ The overlays' close button names itself with `useTranslation()` from `@nocobase/
 
 The shared DataTable and its column header and pagination controls use these keys, including when composed by `role-list`:
 
-| Key                        | English                                    | Chinese                              |
-| -------------------------- | ------------------------------------------ | ------------------------------------ |
-| `dataTable.sortAscending`  | Asc                                        | 升序                                 |
-| `dataTable.sortDescending` | Desc                                       | 降序                                 |
-| `dataTable.hideColumn`     | Hide                                       | 隐藏                                 |
-| `dataTable.noResults`      | No results                                 | 无结果                               |
-| `dataTable.selectedCount`  | {{selected}} of {{total}} row(s) selected. | 已选择 {{selected}} / {{total}} 行。 |
-| `dataTable.rowsPerPage`    | Rows per page                              | 每页行数                             |
-| `dataTable.pageOf`         | Page {{page}} of {{pageCount}}             | 第 {{page}} 页，共 {{pageCount}} 页  |
-| `dataTable.firstPage`      | Go to first page                           | 第一页                               |
-| `dataTable.previousPage`   | Go to previous page                        | 上一页                               |
-| `dataTable.nextPage`       | Go to next page                            | 下一页                               |
-| `dataTable.lastPage`       | Go to last page                            | 最后一页                             |
-| `dataTable.view`           | View                                       | 视图                                 |
-| `dataTable.toggleColumns`  | Toggle columns                             | 切换列                               |
-| `dataTable.filter` | Filter | 筛选 |
-| `dataTable.conditionField` | Field | 字段 |
-| `dataTable.conditionOp` | Condition | 条件 |
-| `dataTable.conditionValue` | Value | 值 |
-| `dataTable.addCondition` | Add filter | 添加筛选 |
-| `dataTable.removeCondition` | Remove {{condition}} | 移除 {{condition}} |
-| `dataTable.ops.eq` | is | 等于 |
-| `dataTable.ops.ne` | is not | 不等于 |
-| `dataTable.ops.contains` | contains | 包含 |
-| `dataTable.ops.gte` | is at least | 不小于 |
-| `dataTable.ops.lte` | is at most | 不大于 |
-| `dataTable.ops.empty` | is empty | 为空 |
-| `dataTable.ops.notEmpty` | is not empty | 不为空 |
-| `dataTable.resizeColumn` | Drag to resize; double-click to fit the content | 拖动调整列宽，双击适应内容 |
+| Key                         | English                                         | Chinese                              |
+| --------------------------- | ----------------------------------------------- | ------------------------------------ |
+| `dataTable.sortAscending`   | Asc                                             | 升序                                 |
+| `dataTable.sortDescending`  | Desc                                            | 降序                                 |
+| `dataTable.hideColumn`      | Hide                                            | 隐藏                                 |
+| `dataTable.noResults`       | No results                                      | 无结果                               |
+| `dataTable.selectedCount`   | {{selected}} of {{total}} row(s) selected.      | 已选择 {{selected}} / {{total}} 行。 |
+| `dataTable.rowsPerPage`     | Rows per page                                   | 每页行数                             |
+| `dataTable.pageOf`          | Page {{page}} of {{pageCount}}                  | 第 {{page}} 页，共 {{pageCount}} 页  |
+| `dataTable.firstPage`       | Go to first page                                | 第一页                               |
+| `dataTable.previousPage`    | Go to previous page                             | 上一页                               |
+| `dataTable.nextPage`        | Go to next page                                 | 下一页                               |
+| `dataTable.lastPage`        | Go to last page                                 | 最后一页                             |
+| `dataTable.view`            | View                                            | 视图                                 |
+| `dataTable.toggleColumns`   | Toggle columns                                  | 切换列                               |
+| `dataTable.filter`          | Filter                                          | 筛选                                 |
+| `dataTable.conditionField`  | Field                                           | 字段                                 |
+| `dataTable.conditionOp`     | Condition                                       | 条件                                 |
+| `dataTable.conditionValue`  | Value                                           | 值                                   |
+| `dataTable.addCondition`    | Add filter                                      | 添加筛选                             |
+| `dataTable.removeCondition` | Remove {{condition}}                            | 移除 {{condition}}                   |
+| `dataTable.ops.eq`          | is                                              | 等于                                 |
+| `dataTable.ops.ne`          | is not                                          | 不等于                               |
+| `dataTable.ops.contains`    | contains                                        | 包含                                 |
+| `dataTable.ops.gte`         | is at least                                     | 不小于                               |
+| `dataTable.ops.lte`         | is at most                                      | 不大于                               |
+| `dataTable.ops.empty`       | is empty                                        | 为空                                 |
+| `dataTable.ops.notEmpty`    | is not empty                                    | 不为空                               |
+| `dataTable.resizeColumn`    | Drag to resize; double-click to fit the content | 拖动调整列宽，双击适应内容           |
 
 `DataTable` also takes three optional extension points; a table that passes none of them renders and behaves exactly as before. `searchBox` renders `DataTableSearch` from its props in place of `search`. `conditions` (`DataTableConditions`) adds a Filter button and one removable tag per temporary condition, which the host keeps, for example in the URL, and sends to its list; the Filter keys and the `dataTable.ops.*` keys above are its wording. `views` (`DataTableViews`) is the table-settings contract a plugin such as `@nocobase/app-plugin-table-views` fills: the table lays its columns out from `views.draft` (order, visibility, display names, widths, frozen leading columns and row density), lets a header's right edge resize its column when `setColumnWidth` is given (the `dataTable.resizeColumn` key names that handle), places `renderToolbar`'s controls on the toolbar row, and on a phone shows each row as a card of the visible columns in the view's order under their display names, in place of `renderCard`. The table knows nothing of the settings' storage or permissions.
 
