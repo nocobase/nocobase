@@ -1,6 +1,6 @@
 // @vitest-environment node
 // db-test-portability: portable — creates its own Collections and reads them back
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { createDriveManager } from '@nocobase/drive';
 import { ServerFileRepositoryManager } from '../server/repository.js';
@@ -95,6 +95,15 @@ async function fixture(
     }),
     configOf(driveConfig, connections),
   );
+  for (const collection of ['reportFiles', 'emptyFiles']) {
+    manager.registerUsage({
+      id: collection,
+      title: collection,
+      collection,
+      disk: { default: true },
+      download: 'authenticated',
+    });
+  }
   return { manager, db };
 }
 
@@ -111,8 +120,11 @@ it('lists file Collections with records on a local disk', async () => {
   expect(json).not.toContain('hunter2');
 });
 
-it('reports a non-local default disk', async () => {
+it('finds existing local files in an unregistered Collection with an S3 default', async () => {
   const { manager } = await fixture('s3');
+  expect(
+    manager.describeUsages().map(({ collection }) => collection),
+  ).not.toContain('taskFiles');
   expect(await manager.localDiskUsage()).toEqual({
     defaultDiskIsLocal: false,
     collections: [{ connection: 'main', collection: 'taskFiles' }],
@@ -120,10 +132,55 @@ it('reports a non-local default disk', async () => {
   });
 });
 
+it('uses one metadata query plus one existence query per file Collection', async () => {
+  const { manager, db } = await fixture('s3');
+  for (let index = 0; index < 20; index += 1) {
+    await db.builder().createCollection(`extra${index}`, (collection) => {
+      collection.uuid('id').primary().notNull();
+      collection.string('disk');
+    });
+  }
+  const connection = db.connection();
+  await manager.localDiskUsage();
+  const client = await connection.client<{
+    on(event: 'query', listener: () => void): void;
+    off(event: 'query', listener: () => void): void;
+  }>();
+  const count = vi.fn();
+  client.on('query', count);
+  try {
+    expect((await manager.localDiskUsage()).collections).toEqual([
+      { connection: 'main', collection: 'taskFiles' },
+    ]);
+    expect(count.mock.calls.length).toBe(4);
+  } finally {
+    client.off('query', count);
+  }
+});
+
+it('continues checking the connection when a file table is dropped outside the Collection builder', async () => {
+  const { manager, db } = await fixture('s3');
+  const connection = db.connection();
+  const removed = await connection.collections.get('emptyFiles');
+  await connection.schema.execute([
+    { type: 'dropTable', tableName: 'empty_files', db: removed?.db },
+  ]);
+  expect(await connection.collectionMetadata.get('emptyFiles')).toBeDefined();
+  const expected = {
+    defaultDiskIsLocal: false,
+    collections: [{ connection: 'main', collection: 'taskFiles' }],
+    uncheckedConnections: [],
+  };
+  expect(await manager.localDiskUsage()).toEqual(expected);
+  connection.collections.invalidate();
+  expect(await manager.localDiskUsage()).toEqual(expected);
+});
+
 it('finds local files on a connection other than the default', async () => {
   const { manager, db: database } = await fixture('s3', ['main', 'archive']);
   // The fixture fills the default connection; give the archive connection its own same-named file Collection.
   await database.builder('archive').createCollection('taskFiles', (c) => {
+    c.naming({ underscored: false, tablePrefix: 'files_' });
     c.uuid('id').primary().notNull();
     c.string('disk', { length: 255 }).notNull();
     c.text('key').notNull();
@@ -146,6 +203,14 @@ it('finds local files on a connection other than the default', async () => {
       createdAt: new Date(),
       updatedAt: new Date(),
     },
+  });
+  manager.registerUsage({
+    id: 'archive-task-files',
+    title: 'Archive task files',
+    collection: 'taskFiles',
+    connection: 'archive',
+    disk: { default: true },
+    download: 'authenticated',
   });
   expect(await manager.localDiskUsage()).toEqual({
     defaultDiskIsLocal: false,
