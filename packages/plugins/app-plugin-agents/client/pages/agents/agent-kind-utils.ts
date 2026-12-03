@@ -1,7 +1,7 @@
 /** The kind of an agent the Agent page shows, and what its rows and settings say of it. */
 import { useTranslation } from '@nocobase/i18n/client';
 
-import type { AgentView } from '../../../shared/agents.js';
+import type { AgentView, AvailableModel } from '../../../shared/agents.js';
 import { agentModelOf, TOOL_LABELS } from '../../../shared/model-catalog.js';
 
 export type AgentKindName = 'chat' | 'coding';
@@ -91,4 +91,24 @@ export function agentSnippet(agent: AgentView): string {
     lines.push(`  chatRoles: [${agent.chatRoles.map(yamlValue).join(', ')}]`);
   lines.push(`  enabled: ${agent.status !== 'disabled'}`);
   return `${lines.join('\n')}\n`;
+}
+
+/** A reported model as `agents.agents` writes it. */
+export function reportedModelSnippet(
+  model: AvailableModel,
+  locale: string | undefined,
+): string {
+  const key = `${model.tool}-${model.model}`
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-+|-+$/gu, '');
+  const description =
+    (locale?.startsWith('zh') ? model.suggestion?.zh : model.suggestion?.en) ??
+    '';
+  return [
+    `${key}:`,
+    `  coding: { tool: ${JSON.stringify(model.tool)}, model: ${JSON.stringify(model.model)} }`,
+    `  description: ${JSON.stringify(description)}`,
+    '',
+  ].join('\n');
 }

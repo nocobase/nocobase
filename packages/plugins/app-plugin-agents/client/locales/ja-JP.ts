@@ -18,16 +18,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       '小さな変更、機械的な編集、テストを低コストで迅速に実行。CI 失敗の分析にも対応。',
     explanation: '要件の理解、解説、提案書の作成。',
   },
-  goodAtTemplates: {
-    fill: 'テンプレートから入力',
-    design: '設計とレビュー',
-    large: '大規模な実装',
-    review: 'コードレビューと CI',
-    routine: '通常の実装',
-    small: '小さな変更',
-    explanation: '解説と提案',
-    undo: '元に戻す',
-  },
   actions: {
     back: '戻る',
     cancel: 'キャンセル',
@@ -190,57 +180,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
     },
     edit: {
-      button: '編集',
-      buttonFor: '{{name}}を編集',
-      title: '{{name}}を編集',
       enabled: '有効',
-      done: '{{name}} が保存されました',
-      model: 'モデル',
-    },
-    available: {
-      open: 'Agentを追加',
-      title: '利用可能なモデル',
-      description:
-        '実行環境でチェックされたツールのみが検出され、ここに表示されます。アプリケーションの推奨組み合わせは、実行環境が報告すると自動的に作成・有効化されます。その他のものはここから選んで追加してください。',
-      recommended: '報告されると自動的に有効化されます',
-      added: '追加済み',
-      add: '追加',
-      status: {
-        available: '利用可能',
-        needsSetup: '設定が必要',
-        versionTooOld: 'バージョンが古い',
-        failed: '検出失敗',
-      },
-      details: 'ツールの詳細',
-      setupCommand: '実行環境で {{command}} を実行してください。',
-      setupUnknown: 'このツールには設定が必要ですが、コマンドが分かりません。',
-      upgradeAdvice:
-        '実行環境でツールと ACP アダプターを最新版に更新し、検出を更新してください。',
-      minimumVersionUnknown:
-        '対応するツールの最小リリースは不明です。互換性のドキュメントを確認してください。',
-      noDetail: 'ツールから追加の詳細はありませんでした。',
-      showMore: 'もっと見る',
-      showLess: '閉じる',
-      groupSearchPlaceholder: 'このツールのモデルを検索',
-      group_one: '{{tool}} · {{count}} モデル · {{runners}}',
-      group_other: '{{tool}} · {{count}} モデル · {{runners}}',
-      runners_one: '{{count}} 台の実行環境',
-      runners_other: '{{count}} 台の実行環境',
-      noModels: 'ここにはモデルがありません。',
-      selectedCount_one: '{{count}} 件選択中',
-      selectedCount_other: '{{count}} 件選択中',
-      addSelected: '{{count}} 件を追加',
-      confirmTitle_one: '{{count}} 件のAgentを追加',
-      confirmTitle_other: '{{count}} 件のAgentsを追加',
-      confirmAction_one: '{{count}} 件を追加',
-      confirmAction_other: '{{count}} 件を追加',
-      goodAtNeeded: '得意なことは？',
-      addedCount_one: '{{count}} 件のAgentを追加しました。',
-      addedCount_other: '{{count}} 件のAgentsを追加しました。',
-      addedPartial:
-        '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。理由は各項目の下に表示されています。',
-      addFailed:
-        '{{failed}} 件を追加できませんでした。理由は各項目の下に表示されています。もう一度お試しください。',
     },
     chatRoles: {
       label: 'チャットできるユーザー',
@@ -311,44 +251,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       test: '接続テスト',
       testOk: '接続できました',
       testFailed: '接続に失敗しました：{{message}}',
-      readOnly:
-        '提供元は変更できません。別のモデルを使うには新しい Agent を追加してください。',
       runners: '実行環境',
       chatSubtitle: '{{service}} API で接続、実行環境は不要',
       codingSubtitle: '実行環境上の {{tool}} が提供',
     },
     effortModelDefault: 'モデルの既定',
-    add: {
-      title: 'Agent を追加',
-      chatTitle: 'Chat Agent を追加',
-      steps: {
-        type: '種類を選択',
-        models: 'モデルを選択',
-        goodAt: '得意なこと',
-      },
-      typeQuestion: 'どの種類の Agent を追加しますか？',
-      service: 'モデルプロバイダー',
-      serviceHint:
-        'プロバイダーと API キーは「モデルサービス」で管理します。ここで直接追加することもできます。',
-      newService: 'プロバイダーを追加',
-      noServices: 'モデルプロバイダーがまだありません。先に追加してください。',
-      models: 'チャットモデル',
-      noModels: 'このプロバイダーには有効なチャットモデルがありません。',
-      added: '追加済み',
-      selected_one: '{{count}} 件選択中',
-      selected_other: '{{count}} 件選択中',
-      next: '次へ',
-      back: '戻る',
-      submit: '追加',
-      enableNow: '追加後すぐに有効にする',
-      done_one: '{{count}} 件の Agent を追加しました。',
-      done_other: '{{count}} 件の Agent を追加しました。',
-      serviceState: {
-        ok: '接続済み',
-        disabled: '無効',
-        keyMissing: 'API キー未設定',
-      },
-    },
     settings: {
       name: '名前',
       capabilities: '機能',
@@ -386,6 +293,43 @@ const jaJP: LocaleResource<typeof enUS> = {
       none: 'なし',
       hint: '個人の既定値を選択していない場合、新しい会話はこのエージェントで始まります。有効で、全メンバーが会話できるエージェントのみ設定できます。',
       saved: 'チームの既定のエージェントを保存しました',
+    },
+    config: {
+      source: '定義元',
+      fromConfig: '設定ファイル',
+      fromDatabase: 'データベース（旧）',
+      readOnlyHint:
+        'config.yml で定義されています。そこで変更し、アプリケーションを再起動してください。',
+      legacyHint:
+        '以前のバージョンが保存したもので読み取り専用です。変更するには config.yml にエクスポートしてください。',
+      whereToChange:
+        'config.yml の agents セクションを編集し、アプリケーションを再起動してください。',
+      copy: '設定をコピー',
+      copied:
+        'コピーしました。config.yml の agents セクションに貼り付けてください。',
+      copyFailed:
+        'コピーできませんでした。テキストを選択して手動でコピーしてください。',
+      problemsTitle_one: '設定に {{count}} 件の問題があります',
+      problemsTitle_other: '設定に {{count}} 件の問題があります',
+      problemsHint:
+        '以下の各項目は、config.yml で修正してアプリケーションを再起動するまでスキップされます。',
+      emptyTitle: 'エージェントがまだありません',
+      emptyHint:
+        'エージェントとモデルサービスは config.yml の agents セクションで定義します。この例から始め、API キーの環境変数を設定してアプリケーションを再起動してください。',
+      export: '設定としてエクスポート',
+      exportHint:
+        '使用中のモデルサービスとエージェントを config.yml の agents セクションとして出力します。API キーはエクスポートされません。各 apiKeyEnv の環境変数を設定し、貼り付け後にアプリケーションを再起動してください。',
+      exportFailed: '設定をエクスポートできませんでした',
+    },
+    reported: {
+      open: '報告されたモデル',
+      title: '実行環境が報告したモデル',
+      description:
+        '接続された実行環境のコーディングツールが報告したモデルです。Coding Agent として使うには、その設定を config.yml の agents セクションにコピーしてアプリケーションを再起動してください。',
+      declared: '設定済み',
+      none: 'まだモデルを報告した実行環境はありません。',
+      runners_one: '{{count}} 台の実行環境',
+      runners_other: '{{count}} 台の実行環境',
     },
   },
   agentTypes: {
@@ -1605,15 +1549,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: 'モデルサービスをロードできませんでした',
     empty: {
       title: 'モデルサービスはまだありません',
-      description:
-        'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
-      readOnly: '管理者にモデル サービスの追加を依頼します。',
     },
     add: {
-      open: 'サービスの追加',
-      title: 'モデルサービスの追加',
       provider: 'プロバイダーの種類',
-      created: '{{title}} を追加しました。',
     },
     status: {
       on: 'オン',
@@ -1622,31 +1560,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       noModels: 'モデルなし',
     },
     service: {
-      edit: '{{title}}を編集',
       defaultHost: 'プロバイダーのデフォルト',
-      actions: '{{title}} のその他のアクション',
-      turnOn: 'オンにする',
-      turnOff: 'オフにする',
-      turnedOn: '{{title}} がオンです。',
-      turnedOff: '{{title}} がオフです。',
       name: '名前',
       enabled: '有効',
       enabledHint:
         'オンラインAgentsは、そのモデルがオンになっている間のみ使用できます。',
-      saved: '{{title}} が保存されました。',
-      delete: '削除',
-      deleteTitle: '{{title}}を削除しますか？',
-      deleteDescription:
-        'そのモデルを使用するエージェントは、別のモデルが与えられるまで応答を停止し、そのモデルの価格は削除されます。',
-      deleted: '{{title}}を削除しました。',
     },
     connection: {
       apiKey: 'APIキー',
-      keyPlaceholder: 'APIキーを貼り付けます',
       baseUrl: 'ベース URL',
-      baseUrlHint: 'Empty はプロバイダーのデフォルトの {{url}} を使用します。',
-      baseUrlRequired: 'プロバイダーのアドレス API。',
-      baseUrlInvalid: 'ベースの URL は http:// または https://. で始まります',
       test: 'テスト接続',
       testing: 'テスト中…',
       testOk: '接続しました: {{model}} が応答しました。',
@@ -1695,6 +1617,18 @@ const jaJP: LocaleResource<typeof enUS> = {
         embedding: '{{count}}埋め込み',
         rerank: '{{count}} リランク',
       },
+    },
+    readOnly: {
+      page: 'モデルサービスは config.yml の agents.modelServices セクションで定義します。そこで変更し、アプリケーションを再起動してください。',
+      config:
+        'config.yml で定義されています。そこで変更し、アプリケーションを再起動してください。',
+      legacy:
+        '以前のバージョンが保存したもので読み取り専用です。変更するには、エージェントページから config.yml にエクスポートしてください。',
+      modelsHint:
+        '提供するモデルにチェックを入れ、設定をコピーして config.yml に貼り付けてください。',
+      empty:
+        'config.yml の agents.modelServices にサービスを追加し、アプリケーションを再起動してください。',
+      view: '{{title}} を表示',
     },
   },
   prices: {

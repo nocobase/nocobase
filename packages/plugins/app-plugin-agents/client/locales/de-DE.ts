@@ -20,16 +20,6 @@ const deDE: LocaleResource<typeof enUS> = {
     explanation:
       'Anforderungen verstehen, Erklärungen und Vorschläge verfassen.',
   },
-  goodAtTemplates: {
-    fill: 'Aus Vorlage ausfüllen',
-    design: 'Entwurf und Prüfung',
-    large: 'Größere Umsetzung',
-    review: 'Codeprüfung und CI',
-    routine: 'Routineumsetzung',
-    small: 'Kleine Änderungen',
-    explanation: 'Erklärung und Vorschläge',
-    undo: 'Rückgängig',
-  },
 
   actions: {
     back: 'Zurück',
@@ -193,58 +183,7 @@ const deDE: LocaleResource<typeof enUS> = {
         'Nur persönliche Laufzeitumgebungen haben ihn: Er übernimmt nur Arbeit, die ihre Besitzer starten.',
     },
     edit: {
-      button: 'Bearbeiten',
-      buttonFor: '{{name}} bearbeiten',
-      title: '{{name}} bearbeiten',
       enabled: 'Aktiviert',
-      done: '{{name}} gespeichert',
-      model: 'Modell',
-    },
-    available: {
-      open: 'Agent hinzufügen',
-      title: 'Verfügbare Modelle',
-      description:
-        'Nur die auf der Laufzeitumgebung ausgewählten Tools werden jemals erkannt und hier aufgeführt. Die von der Anwendung empfohlenen Kombinationen erstellen und aktivieren sich selbst, sobald ein Runner sie meldet; fügen Sie aus jeder anderen einen Agent hinzu.',
-      recommended: 'Wird beim Melden automatisch aktiviert',
-      added: 'Hinzugefügt',
-      add: 'Hinzufügen',
-      status: {
-        available: 'Verfügbar',
-        needsSetup: 'Einrichtung erforderlich',
-        versionTooOld: 'Version zu alt',
-        failed: 'Erkennung fehlgeschlagen',
-      },
-      details: 'Tool-Details',
-      setupCommand: 'Führen Sie {{command}} auf der Laufzeitumgebung aus.',
-      setupUnknown:
-        'Dieses Tool muss eingerichtet werden, aber wir kennen den Befehl dafür nicht.',
-      upgradeAdvice:
-        'Aktualisieren Sie das Tool und seinen ACP-Adapter auf der Laufzeitumgebung auf die neuesten Versionen und starten Sie die Erkennung erneut.',
-      minimumVersionUnknown:
-        'Die unterstützte Mindestversion des Tools ist unbekannt. Lesen Sie die Kompatibilitätsdokumentation.',
-      noDetail: 'Das Tool hat keine weiteren Details angegeben.',
-      showMore: 'Mehr anzeigen',
-      showLess: 'Weniger anzeigen',
-      groupSearchPlaceholder: 'Modelle dieses Tools durchsuchen',
-      group_one: '{{tool}} · {{count}} Modell · {{runners}}',
-      group_other: '{{tool}} · {{count}} Modelle · {{runners}}',
-      runners_one: '{{count}} Runtime',
-      runners_other: '{{count}} Runtimes',
-      noModels: 'Kein Modell hier.',
-      selectedCount_one: '{{count}} ausgewählt',
-      selectedCount_other: '{{count}} ausgewählt',
-      addSelected: '{{count}} hinzufügen',
-      confirmTitle_one: '{{count}} Agent hinzufügen',
-      confirmTitle_other: '{{count}} Agents hinzufügen',
-      confirmAction_one: '{{count}} hinzufügen',
-      confirmAction_other: '{{count}} hinzufügen',
-      goodAtNeeded: 'Worin ist er gut?',
-      addedCount_one: '{{count}} Agent hinzugefügt.',
-      addedCount_other: '{{count}} Agents hinzugefügt.',
-      addedPartial:
-        '{{succeeded}} hinzugefügt, {{failed}} konnten nicht hinzugefügt werden. Grund jeweils darunter.',
-      addFailed:
-        '{{failed}} konnten nicht hinzugefügt werden. Grund jeweils darunter; bitte erneut versuchen.',
     },
     chatRoles: {
       label: 'Wer darf chatten?',
@@ -316,44 +255,11 @@ const deDE: LocaleResource<typeof enUS> = {
       test: 'Verbindung testen',
       testOk: 'Verbindung funktioniert',
       testFailed: 'Verbindung fehlgeschlagen: {{message}}',
-      readOnly:
-        'Die Quelle kann nicht geändert werden: Für ein anderes Modell fügen Sie einen neuen Agent hinzu.',
       runners: 'Laufzeitumgebungen',
       chatSubtitle: 'Nutzt die {{service}}-API; braucht keine Laufzeitumgebung',
       codingSubtitle: 'Bereitgestellt von {{tool}} auf Laufzeitumgebungen',
     },
     effortModelDefault: 'Modellstandard',
-    add: {
-      title: 'Agent hinzufügen',
-      chatTitle: 'Chat Agent hinzufügen',
-      steps: {
-        type: 'Typ wählen',
-        models: 'Modelle wählen',
-        goodAt: 'Stärken',
-      },
-      typeQuestion: 'Welche Art von Agent?',
-      service: 'Modellanbieter',
-      serviceHint:
-        'Anbieter und API-Schlüssel werden unter Modelldienste verwaltet; Sie können hier auch einen hinzufügen.',
-      newService: 'Neuer Anbieter',
-      noServices: 'Noch kein Modellanbieter: Fügen Sie zuerst einen hinzu.',
-      models: 'Chat-Modelle',
-      noModels: 'Dieser Anbieter hat kein aktiviertes Chat-Modell.',
-      added: 'Hinzugefügt',
-      selected_one: '{{count}} ausgewählt',
-      selected_other: '{{count}} ausgewählt',
-      next: 'Weiter',
-      back: 'Zurück',
-      submit: 'Hinzufügen',
-      enableNow: 'Nach dem Hinzufügen aktivieren',
-      done_one: '{{count}} Agents hinzugefügt.',
-      done_other: '{{count}} Agents hinzugefügt.',
-      serviceState: {
-        ok: 'Verbunden',
-        disabled: 'Deaktiviert',
-        keyMissing: 'Kein API-Schlüssel',
-      },
-    },
     settings: {
       name: 'Name',
       capabilities: 'Fähigkeiten',
@@ -392,6 +298,42 @@ const deDE: LocaleResource<typeof enUS> = {
       none: 'Keine',
       hint: 'Neue Gespräche beginnen mit diesem Agenten, sofern kein persönlicher Standard festgelegt wurde. Als Teamstandard sind nur aktive Agenten zulässig, mit denen alle Mitglieder chatten dürfen.',
       saved: 'Standardagent des Teams gespeichert',
+    },
+    config: {
+      source: 'Definiert in',
+      fromConfig: 'Konfiguration',
+      fromDatabase: 'Datenbank (frühere Version)',
+      readOnlyHint:
+        'In config.yml definiert: dort ändern und die Anwendung neu starten.',
+      legacyHint:
+        'Von einer früheren Version gespeichert und schreibgeschützt: zum Ändern nach config.yml exportieren.',
+      whereToChange:
+        'Den Abschnitt agents in config.yml bearbeiten und die Anwendung neu starten.',
+      copy: 'Konfiguration kopieren',
+      copied: 'Kopiert. In den Abschnitt agents von config.yml einfügen.',
+      copyFailed:
+        'Kopieren fehlgeschlagen. Den Text markieren und selbst kopieren.',
+      problemsTitle_one: 'Die Konfiguration hat {{count}} Problem',
+      problemsTitle_other: 'Die Konfiguration hat {{count}} Probleme',
+      problemsHint:
+        'Jeder Eintrag unten wird übersprungen, bis er in config.yml behoben und die Anwendung neu gestartet ist.',
+      emptyTitle: 'Noch kein Agent',
+      emptyHint:
+        'Agenten und Modelldienste werden im Abschnitt agents von config.yml definiert. Mit diesem Beispiel beginnen, die API-Schlüssel-Variable setzen und die Anwendung neu starten.',
+      export: 'Als Konfiguration exportieren',
+      exportHint:
+        'Die verwendeten Modelldienste und Agenten als Abschnitt agents von config.yml. API-Schlüssel werden nicht exportiert: jede apiKeyEnv-Variable setzen. Nach dem Einfügen die Anwendung neu starten.',
+      exportFailed: 'Die Konfiguration konnte nicht exportiert werden',
+    },
+    reported: {
+      open: 'Gemeldete Modelle',
+      title: 'Von Laufzeitumgebungen gemeldete Modelle',
+      description:
+        'Die Modelle, die die Coding-Tools verbundener Laufzeitumgebungen melden. Um eines als Coding Agent zu nutzen, seine Konfiguration in den Abschnitt agents von config.yml kopieren und die Anwendung neu starten.',
+      declared: 'Konfiguriert',
+      none: 'Noch keine Laufzeitumgebung hat ein Modell gemeldet.',
+      runners_one: '{{count}} Runtime',
+      runners_other: '{{count}} Runtimes',
     },
   },
   agentTypes: {
@@ -1644,16 +1586,9 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Modelldienste konnten nicht geladen werden',
     empty: {
       title: 'Noch kein Modellservice',
-      description:
-        'Sobald Sie einen Modelldienst hinzufügen, können Online-Agents über diesen antworten.',
-      readOnly:
-        'Bitten Sie einen Administrator, einen Modelldienst hinzuzufügen.',
     },
     add: {
-      open: 'Dienst hinzufügen',
-      title: 'Fügen Sie einen Modelldienst hinzu',
       provider: 'Anbietertyp',
-      created: '{{title}} hinzugefügt.',
     },
     status: {
       on: 'An',
@@ -1662,32 +1597,15 @@ const deDE: LocaleResource<typeof enUS> = {
       noModels: 'Kein Modell vorhanden',
     },
     service: {
-      edit: '{{title}} bearbeiten',
       defaultHost: 'Provider-Standard',
-      actions: 'Weitere Aktionen für {{title}}',
-      turnOn: 'Einschalten',
-      turnOff: 'Ausschalten',
-      turnedOn: '{{title}} ist eingeschaltet.',
-      turnedOff: '{{title}} ist ausgeschaltet.',
       name: 'Name',
       enabled: 'Aktiviert',
       enabledHint:
         'Online-Agents dürfen ihre Modelle nur verwenden, solange sie aktiv sind.',
-      saved: '{{title}} gespeichert.',
-      delete: 'Löschen',
-      deleteTitle: '{{title}} löschen?',
-      deleteDescription:
-        'Agenten, die seine Modelle verwenden, antworten nicht mehr, bis ihnen ein anderes gegeben wird, und seine Modellpreise werden gelöscht.',
-      deleted: '{{title}} gelöscht.',
     },
     connection: {
       apiKey: 'API-Taste',
-      keyPlaceholder: 'Fügen Sie den API-Schlüssel ein',
       baseUrl: 'Basis-URL',
-      baseUrlHint:
-        'Empty verwendet die Standardeinstellung des Anbieters, {{url}}.',
-      baseUrlRequired: 'Die Adresse des Anbieters API.',
-      baseUrlInvalid: 'Die Basis URL beginnt mit http:// oder https://.',
       test: 'Testverbindung',
       testing: 'Testen…',
       testOk: 'Verbunden: {{model}} hat geantwortet.',
@@ -1737,6 +1655,18 @@ const deDE: LocaleResource<typeof enUS> = {
         embedding: '{{count}}-Einbettung',
         rerank: '{{count}} neu eingestuft',
       },
+    },
+    readOnly: {
+      page: 'Modelldienste werden im Abschnitt agents.modelServices von config.yml definiert. Dort ändern und die Anwendung neu starten.',
+      config:
+        'In config.yml definiert: dort ändern und die Anwendung neu starten.',
+      legacy:
+        'Von einer früheren Version gespeichert und schreibgeschützt: zum Ändern auf der Agentenseite nach config.yml exportieren.',
+      modelsHint:
+        'Die anzubietenden Modelle ankreuzen, dann die Konfiguration kopieren und in config.yml einfügen.',
+      empty:
+        'Einen Dienst unter agents.modelServices in config.yml hinzufügen und die Anwendung neu starten.',
+      view: '{{title}} ansehen',
     },
   },
   prices: {

@@ -19,16 +19,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       'Небольшие изменения, механические правки и тесты, дёшево и быстро; также анализ сбоев CI.',
     explanation: 'Понимание требований, объяснения и написание предложений.',
   },
-  goodAtTemplates: {
-    fill: 'Заполнить по шаблону',
-    design: 'Проектирование и ревью',
-    large: 'Крупная реализация',
-    review: 'Код-ревью и CI',
-    routine: 'Обычная реализация',
-    small: 'Небольшие изменения',
-    explanation: 'Объяснения и предложения',
-    undo: 'Отменить',
-  },
   actions: {
     back: 'Назад',
     cancel: 'Отмена',
@@ -194,71 +184,7 @@ const ruRU: LocaleResource<typeof enUS> = {
         'Он есть только в личных средах: берёт только работу, запущенную их владельцами.',
     },
     edit: {
-      button: 'Изменить',
-      buttonFor: 'Изменить {{name}}',
-      title: 'Изменить {{name}}',
       enabled: 'Включён',
-      done: '{{name}} сохранён',
-      model: 'Модель',
-    },
-    available: {
-      open: 'Добавить Agent',
-      title: 'Доступные модели',
-      description:
-        'Здесь обнаруживаются и показываются только инструменты, проверенные средой выполнения. Рекомендуемые приложением сочетания создаются и включаются сами, как только о них сообщит среда; Agent можно добавить из любого другого.',
-      recommended: 'Включается автоматически при обнаружении',
-      added: 'Добавлен',
-      add: 'Добавить',
-      status: {
-        available: 'Доступен',
-        needsSetup: 'Нужна настройка',
-        versionTooOld: 'Слишком старая версия',
-        failed: 'Ошибка обнаружения',
-      },
-      details: 'Сведения об инструменте',
-      setupCommand:
-        'Нужна настройка: выполните {{command}} в среде выполнения.',
-      setupUnknown:
-        'Этот инструмент нужно настроить, но команда для этого неизвестна.',
-      upgradeAdvice:
-        'Обновите инструмент и его адаптер ACP до последних версий в среде выполнения, затем обновите обнаружение.',
-      minimumVersionUnknown:
-        'Минимальная поддерживаемая версия инструмента неизвестна. См. документацию инструмента о совместимости.',
-      noDetail: 'Инструмент не дал подробностей.',
-      showMore: 'Показать больше',
-      showLess: 'Показать меньше',
-      groupSearchPlaceholder: 'Поиск моделей этого инструмента',
-      group_one: '{{tool}} · {{count}} модель · {{runners}}',
-      group_other: '{{tool}} · {{count}} модели · {{runners}}',
-      group_few: '{{tool}} · {{count}} модели · {{runners}}',
-      group_many: '{{tool}} · {{count}} моделей · {{runners}}',
-      runners_one: '{{count}} среда выполнения',
-      runners_other: '{{count}} среды выполнения',
-      runners_few: '{{count}} среды выполнения',
-      runners_many: '{{count}} сред выполнения',
-      noModels: 'Здесь нет моделей.',
-      selectedCount_one: 'Выбрано: {{count}}',
-      selectedCount_other: 'Выбрано: {{count}}',
-      selectedCount_few: 'Выбрано: {{count}}',
-      selectedCount_many: 'Выбрано: {{count}}',
-      addSelected: 'Добавить {{count}}',
-      confirmTitle_one: 'Добавить {{count}} Agent',
-      confirmTitle_other: 'Добавить {{count}} Agent',
-      confirmTitle_few: 'Добавить {{count}} Agent',
-      confirmTitle_many: 'Добавить {{count}} Agent',
-      confirmAction_one: 'Добавить {{count}}',
-      confirmAction_other: 'Добавить {{count}}',
-      confirmAction_few: 'Добавить {{count}}',
-      confirmAction_many: 'Добавить {{count}}',
-      goodAtNeeded: 'В чём он силён?',
-      addedCount_one: 'Добавлен {{count}} Agent.',
-      addedCount_other: 'Добавлено {{count}} Agent.',
-      addedCount_few: 'Добавлено {{count}} Agent.',
-      addedCount_many: 'Добавлено {{count}} Agent.',
-      addedPartial:
-        'Добавлено: {{succeeded}}, не удалось добавить: {{failed}}. Причина указана под каждым.',
-      addFailed:
-        'Не удалось добавить: {{failed}}. Причина указана под каждым; повторите попытку.',
     },
     chatRoles: {
       label: 'Кто может общаться',
@@ -329,48 +255,11 @@ const ruRU: LocaleResource<typeof enUS> = {
       test: 'Проверить подключение',
       testOk: 'Подключение работает',
       testFailed: 'Ошибка подключения: {{message}}',
-      readOnly:
-        'Источник изменить нельзя: чтобы использовать другую модель, добавьте новый агент.',
       runners: 'Среды выполнения',
       chatSubtitle: 'Через API {{service}}; среда выполнения не нужна',
       codingSubtitle: 'Предоставляется {{tool}} в средах выполнения',
     },
     effortModelDefault: 'По умолчанию модели',
-    add: {
-      title: 'Добавить агента',
-      chatTitle: 'Добавить Chat Agent',
-      steps: {
-        type: 'Выбор типа',
-        models: 'Выбор моделей',
-        goodAt: 'В чём силён',
-      },
-      typeQuestion: 'Какого агента добавить?',
-      service: 'Поставщик моделей',
-      serviceHint:
-        'Поставщики и API-ключи настраиваются в разделе «Сервисы моделей»; добавить можно и здесь.',
-      newService: 'Новый поставщик',
-      noServices: 'Поставщиков моделей пока нет: сначала добавьте один.',
-      models: 'Чат-модели',
-      noModels: 'У этого поставщика нет включённых чат-моделей.',
-      added: 'Добавлен',
-      selected_one: 'Выбрано: {{count}}',
-      selected_other: 'Выбрано: {{count}}',
-      selected_few: 'Выбрано: {{count}}',
-      selected_many: 'Выбрано: {{count}}',
-      next: 'Далее',
-      back: 'Назад',
-      submit: 'Добавить',
-      enableNow: 'Включить после добавления',
-      done_one: 'Добавлено агентов: {{count}}.',
-      done_other: 'Добавлено агентов: {{count}}.',
-      done_few: 'Добавлено агентов: {{count}}.',
-      done_many: 'Добавлено агентов: {{count}}.',
-      serviceState: {
-        ok: 'Подключён',
-        disabled: 'Отключён',
-        keyMissing: 'Нет API-ключа',
-      },
-    },
     settings: {
       name: 'Название',
       capabilities: 'Возможности',
@@ -408,6 +297,46 @@ const ruRU: LocaleResource<typeof enUS> = {
       none: 'Нет',
       hint: 'Новые беседы начинаются с этим агентом, если пользователь не выбрал своего агента по умолчанию. Агент команды должен быть включён и доступен для общения всем участникам.',
       saved: 'Агент команды по умолчанию сохранён',
+    },
+    config: {
+      source: 'Где определён',
+      fromConfig: 'Конфигурация',
+      fromDatabase: 'База данных (прежняя версия)',
+      readOnlyHint:
+        'Определён в config.yml: измените его там и перезапустите приложение.',
+      legacyHint:
+        'Сохранён прежней версией и доступен только для чтения: чтобы изменить, экспортируйте его в config.yml.',
+      whereToChange:
+        'Измените раздел agents в config.yml и перезапустите приложение.',
+      copy: 'Копировать конфигурацию',
+      copied: 'Скопировано. Вставьте в раздел agents файла config.yml.',
+      copyFailed:
+        'Не удалось скопировать. Выделите текст и скопируйте его вручную.',
+      problemsTitle_one: 'В конфигурации {{count}} проблема',
+      problemsTitle_few: 'В конфигурации {{count}} проблемы',
+      problemsTitle_many: 'В конфигурации {{count}} проблем',
+      problemsTitle_other: 'В конфигурации {{count}} проблемы',
+      problemsHint:
+        'Каждая запись ниже пропускается, пока её не исправят в config.yml и не перезапустят приложение.',
+      emptyTitle: 'Агентов пока нет',
+      emptyHint:
+        'Агенты и сервисы моделей определяются в разделе agents файла config.yml. Начните с этого примера, задайте переменную с ключом API и перезапустите приложение.',
+      export: 'Экспортировать как конфигурацию',
+      exportHint:
+        'Используемые сервисы моделей и агенты в виде раздела agents файла config.yml. Ключи API не экспортируются: задайте каждую переменную apiKeyEnv. После вставки перезапустите приложение.',
+      exportFailed: 'Не удалось экспортировать конфигурацию',
+    },
+    reported: {
+      open: 'Сообщённые модели',
+      title: 'Модели, о которых сообщили среды выполнения',
+      description:
+        'Модели, о которых сообщают инструменты программирования подключённых сред выполнения. Чтобы использовать модель как Coding Agent, скопируйте её конфигурацию в раздел agents файла config.yml и перезапустите приложение.',
+      declared: 'Настроено',
+      none: 'Ни одна среда выполнения ещё не сообщила о модели.',
+      runners_one: '{{count}} среда выполнения',
+      runners_few: '{{count}} среды выполнения',
+      runners_many: '{{count}} сред выполнения',
+      runners_other: '{{count}} среды выполнения',
     },
   },
   agentTypes: {
@@ -1650,15 +1579,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     loadFailed: 'Не удалось загрузить сервисы моделей',
     empty: {
       title: 'Сервисов моделей пока нет',
-      description:
-        'После добавления сервиса модели онлайн-Agent смогут отвечать через него.',
-      readOnly: 'Попросите администратора добавить сервис модели.',
     },
     add: {
-      open: 'Добавить сервис',
-      title: 'Добавить сервис модели',
       provider: 'Тип провайдера',
-      created: '{{title}} добавлен.',
     },
     status: {
       on: 'Вкл.',
@@ -1667,32 +1590,15 @@ const ruRU: LocaleResource<typeof enUS> = {
       noModels: 'Нет включённых моделей',
     },
     service: {
-      edit: 'Изменить {{title}}',
       defaultHost: 'По умолчанию провайдера',
-      actions: 'Другие действия для {{title}}',
-      turnOn: 'Включить',
-      turnOff: 'Выключить',
-      turnedOn: '{{title}} включён.',
-      turnedOff: '{{title}} выключен.',
       name: 'Название',
       enabled: 'Включён',
       enabledHint:
         'Онлайн-Agent могут использовать его модели, только пока он включён.',
-      saved: '{{title}} сохранён.',
-      delete: 'Удалить',
-      deleteTitle: 'Удалить {{title}}?',
-      deleteDescription:
-        'Agent, использующие его модели, перестанут отвечать, пока им не назначат другие, а цены его моделей будут удалены.',
-      deleted: '{{title}} удалён.',
     },
     connection: {
       apiKey: 'API-ключ',
-      keyPlaceholder: 'Вставьте API-ключ',
       baseUrl: 'Базовый URL',
-      baseUrlHint:
-        'Если пусто, используется адрес провайдера по умолчанию: {{url}}.',
-      baseUrlRequired: 'Адрес API провайдера.',
-      baseUrlInvalid: 'Базовый URL начинается с http:// или https://.',
       test: 'Проверить подключение',
       testing: 'Проверка…',
       testOk: 'Подключено: {{model}} ответила.',
@@ -1740,6 +1646,18 @@ const ruRU: LocaleResource<typeof enUS> = {
         embedding: 'Эмбеддинги: {{count}}',
         rerank: 'Переранжирование: {{count}}',
       },
+    },
+    readOnly: {
+      page: 'Сервисы моделей определяются в разделе agents.modelServices файла config.yml. Измените их там и перезапустите приложение.',
+      config:
+        'Определён в config.yml: измените его там и перезапустите приложение.',
+      legacy:
+        'Сохранён прежней версией и доступен только для чтения: чтобы изменить, экспортируйте его в config.yml на странице агентов.',
+      modelsHint:
+        'Отметьте модели, которые нужно предлагать, затем скопируйте конфигурацию и вставьте её в config.yml.',
+      empty:
+        'Добавьте сервис в agents.modelServices файла config.yml и перезапустите приложение.',
+      view: 'Открыть {{title}}',
     },
   },
   prices: {

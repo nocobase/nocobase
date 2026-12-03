@@ -19,16 +19,6 @@ const viVN: LocaleResource<typeof enUS> = {
       'Thay đổi nhỏ, chỉnh sửa cơ học và kiểm thử, rẻ và nhanh; cũng phân tích lỗi CI.',
     explanation: 'Hiểu yêu cầu, giải thích và viết đề xuất.',
   },
-  goodAtTemplates: {
-    fill: 'Điền từ mẫu',
-    design: 'Thiết kế và đánh giá',
-    large: 'Triển khai lớn',
-    review: 'Đánh giá mã và CI',
-    routine: 'Triển khai thông thường',
-    small: 'Thay đổi nhỏ',
-    explanation: 'Giải thích và đề xuất',
-    undo: 'Hoàn tác',
-  },
   actions: {
     back: 'Quay lại',
     cancel: 'Hủy',
@@ -188,58 +178,7 @@ const viVN: LocaleResource<typeof enUS> = {
         'Chỉ môi trường chạy cá nhân có nó: chỉ nhận việc do chủ sở hữu của chúng khởi động.',
     },
     edit: {
-      button: 'Chỉnh sửa',
-      buttonFor: 'Chỉnh sửa {{name}}',
-      title: 'Chỉnh sửa {{name}}',
       enabled: 'Đã bật',
-      done: '{{name}} đã lưu',
-      model: 'Mô hình',
-    },
-    available: {
-      open: 'Thêm agent',
-      title: 'Các mô hình khả dụng',
-      description:
-        'Chỉ những công cụ được chọn trên môi trường chạy mới được phát hiện và xuất hiện ở đây. Các tổ hợp được ứng dụng đề xuất sẽ tự tạo và tự bật ngay khi một runner báo cáo chúng; hãy thêm agent từ bất kỳ tổ hợp nào khác.',
-      recommended: 'Tự động bật khi được báo cáo',
-      added: 'Đã thêm',
-      add: 'Thêm',
-      status: {
-        available: 'Khả dụng',
-        needsSetup: 'Cần thiết lập',
-        versionTooOld: 'Phiên bản quá cũ',
-        failed: 'Phát hiện thất bại',
-      },
-      details: 'Chi tiết công cụ',
-      setupCommand: 'Chạy {{command}} trên môi trường chạy.',
-      setupUnknown:
-        'Công cụ này cần được thiết lập, nhưng chúng tôi không biết lệnh tương ứng.',
-      upgradeAdvice:
-        'Nâng cấp công cụ và bộ điều hợp ACP lên bản mới nhất trên môi trường, rồi làm mới việc phát hiện.',
-      minimumVersionUnknown:
-        'Chưa rõ phiên bản công cụ tối thiểu được hỗ trợ. Xem tài liệu tương thích của công cụ.',
-      noDetail: 'Công cụ không cung cấp thêm chi tiết.',
-      showMore: 'Xem thêm',
-      showLess: 'Thu gọn',
-      groupSearchPlaceholder: 'Tìm mô hình của công cụ này',
-      group_one: '{{tool}} · {{count}} mô hình · {{runners}}',
-      group_other: '{{tool}} · {{count}} mô hình · {{runners}}',
-      runners_one: '{{count}} runner',
-      runners_other: '{{count}} runner',
-      noModels: 'Không có mô hình nào ở đây.',
-      selectedCount_one: 'Đã chọn {{count}}',
-      selectedCount_other: 'Đã chọn {{count}}',
-      addSelected: 'Thêm {{count}}',
-      confirmTitle_one: 'Thêm {{count}} agent',
-      confirmTitle_other: 'Thêm {{count}} agent',
-      confirmAction_one: 'Thêm {{count}}',
-      confirmAction_other: 'Thêm {{count}}',
-      goodAtNeeded: 'Giỏi về gì?',
-      addedCount_one: 'Đã thêm {{count}} agent.',
-      addedCount_other: 'Đã thêm {{count}} agent.',
-      addedPartial:
-        'Đã thêm {{succeeded}}, {{failed}} không thể thêm. Lý do ở dưới mỗi mục.',
-      addFailed:
-        '{{failed}} không thể thêm. Lý do ở dưới mỗi mục; hãy thử lại.',
     },
     chatRoles: {
       label: 'Ai có thể trò chuyện',
@@ -309,44 +248,11 @@ const viVN: LocaleResource<typeof enUS> = {
       test: 'Kiểm tra kết nối',
       testOk: 'Kết nối hoạt động',
       testFailed: 'Kết nối thất bại: {{message}}',
-      readOnly:
-        'Không thể đổi nguồn: để dùng mô hình khác, hãy thêm Agent mới.',
       runners: 'Môi trường chạy',
       chatSubtitle: 'Dùng API {{service}}; không cần môi trường chạy',
       codingSubtitle: 'Do {{tool}} trên môi trường chạy cung cấp',
     },
     effortModelDefault: 'Mặc định của mô hình',
-    add: {
-      title: 'Thêm Agent',
-      chatTitle: 'Thêm Chat Agent',
-      steps: {
-        type: 'Chọn loại',
-        models: 'Chọn mô hình',
-        goodAt: 'Giỏi việc gì',
-      },
-      typeQuestion: 'Thêm loại Agent nào?',
-      service: 'Nhà cung cấp mô hình',
-      serviceHint:
-        'Nhà cung cấp và khóa API được quản lý trong Dịch vụ mô hình; bạn cũng có thể thêm ngay tại đây.',
-      newService: 'Nhà cung cấp mới',
-      noServices: 'Chưa có nhà cung cấp mô hình: hãy thêm trước.',
-      models: 'Mô hình trò chuyện',
-      noModels: 'Nhà cung cấp này không có mô hình trò chuyện nào được bật.',
-      added: 'Đã thêm',
-      selected_one: 'Đã chọn {{count}}',
-      selected_other: 'Đã chọn {{count}}',
-      next: 'Tiếp',
-      back: 'Quay lại',
-      submit: 'Thêm',
-      enableNow: 'Bật ngay sau khi thêm',
-      done_one: 'Đã thêm {{count}} Agent.',
-      done_other: 'Đã thêm {{count}} Agent.',
-      serviceState: {
-        ok: 'Đã kết nối',
-        disabled: 'Đã tắt',
-        keyMissing: 'Chưa có khóa API',
-      },
-    },
     settings: {
       name: 'Tên',
       capabilities: 'Khả năng',
@@ -384,6 +290,41 @@ const viVN: LocaleResource<typeof enUS> = {
       none: 'Không có',
       hint: 'Cuộc trò chuyện mới sẽ dùng tác tử này trừ khi người dùng đã chọn tác tử mặc định riêng. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
       saved: 'Đã lưu tác tử mặc định của nhóm',
+    },
+    config: {
+      source: 'Định nghĩa tại',
+      fromConfig: 'Cấu hình',
+      fromDatabase: 'Cơ sở dữ liệu (phiên bản cũ)',
+      readOnlyHint:
+        'Được định nghĩa trong config.yml: hãy thay đổi ở đó rồi khởi động lại ứng dụng.',
+      legacyHint:
+        'Do phiên bản cũ lưu và chỉ đọc: hãy xuất sang config.yml để thay đổi.',
+      whereToChange:
+        'Sửa phần agents trong config.yml rồi khởi động lại ứng dụng.',
+      copy: 'Sao chép cấu hình',
+      copied: 'Đã sao chép. Dán vào phần agents của config.yml.',
+      copyFailed: 'Không sao chép được. Hãy chọn văn bản và tự sao chép.',
+      problemsTitle_one: 'Cấu hình có {{count}} vấn đề',
+      problemsTitle_other: 'Cấu hình có {{count}} vấn đề',
+      problemsHint:
+        'Mỗi mục dưới đây bị bỏ qua cho đến khi được sửa trong config.yml và ứng dụng được khởi động lại.',
+      emptyTitle: 'Chưa có agent nào',
+      emptyHint:
+        'Agent và dịch vụ mô hình được định nghĩa trong phần agents của config.yml. Bắt đầu từ ví dụ này, đặt biến khóa API rồi khởi động lại ứng dụng.',
+      export: 'Xuất thành cấu hình',
+      exportHint:
+        'Các dịch vụ mô hình và agent đang dùng, dưới dạng phần agents của config.yml. Khóa API không được xuất: hãy đặt từng biến apiKeyEnv. Khởi động lại ứng dụng sau khi dán.',
+      exportFailed: 'Không xuất được cấu hình',
+    },
+    reported: {
+      open: 'Mô hình đã báo cáo',
+      title: 'Mô hình do môi trường chạy báo cáo',
+      description:
+        'Các mô hình mà công cụ lập trình trên các môi trường chạy đã kết nối báo cáo. Để dùng một mô hình làm Coding Agent, sao chép cấu hình của nó vào phần agents của config.yml rồi khởi động lại ứng dụng.',
+      declared: 'Đã cấu hình',
+      none: 'Chưa có môi trường chạy nào báo cáo mô hình.',
+      runners_one: '{{count}} runner',
+      runners_other: '{{count}} runner',
     },
   },
   agentTypes: {
@@ -1601,15 +1542,9 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải các dịch vụ mô hình',
     empty: {
       title: 'Chưa có dịch vụ mẫu',
-      description:
-        'Sau khi bạn thêm dịch vụ mẫu, các Agents trực tuyến có thể trả lời thông qua dịch vụ đó.',
-      readOnly: 'Yêu cầu quản trị viên thêm dịch vụ mẫu.',
     },
     add: {
-      open: 'Thêm dịch vụ',
-      title: 'Thêm dịch vụ mẫu',
       provider: 'Loại nhà cung cấp',
-      created: 'Đã thêm {{title}}.',
     },
     status: {
       on: 'Bật',
@@ -1618,31 +1553,15 @@ const viVN: LocaleResource<typeof enUS> = {
       noModels: 'Không có mô hình trên',
     },
     service: {
-      edit: 'Chỉnh sửa {{title}}',
       defaultHost: 'Nhà cung cấp mặc định',
-      actions: 'Thêm hành động cho {{title}}',
-      turnOn: 'Bật',
-      turnOff: 'Tắt',
-      turnedOn: '{{title}} đang bật.',
-      turnedOff: '{{title}} tắt.',
       name: 'Tên',
       enabled: 'Đã bật',
       enabledHint:
         'Các Agents trực tuyến chỉ có thể sử dụng các mô hình của nó khi nó đang bật.',
-      saved: '{{title}} đã được lưu.',
-      delete: 'Xóa',
-      deleteTitle: 'Xóa {{title}}?',
-      deleteDescription:
-        'Các đại lý sử dụng mô hình của nó sẽ ngừng trả lời cho đến khi họ được cung cấp một mô hình khác và giá mô hình của nó sẽ bị xóa.',
-      deleted: '{{title}} đã bị xóa.',
     },
     connection: {
       apiKey: 'Phím API',
-      keyPlaceholder: 'Dán phím API',
       baseUrl: 'URL cơ sở',
-      baseUrlHint: 'Empty sử dụng mặc định của nhà cung cấp, {{url}}.',
-      baseUrlRequired: 'Địa chỉ API của nhà cung cấp.',
-      baseUrlInvalid: 'URL cơ sở bắt đầu bằng http:// hoặc https://.',
       test: 'Kiểm tra kết nối',
       testing: 'Thử nghiệm…',
       testOk: 'Đã kết nối: {{model}} đã trả lời.',
@@ -1692,6 +1611,18 @@ const viVN: LocaleResource<typeof enUS> = {
         embedding: 'Nhúng {{count}}',
         rerank: '{{count}} xếp hạng lại',
       },
+    },
+    readOnly: {
+      page: 'Dịch vụ mô hình được định nghĩa trong phần agents.modelServices của config.yml. Hãy thay đổi ở đó rồi khởi động lại ứng dụng.',
+      config:
+        'Được định nghĩa trong config.yml: hãy thay đổi ở đó rồi khởi động lại ứng dụng.',
+      legacy:
+        'Do phiên bản cũ lưu và chỉ đọc: hãy xuất sang config.yml từ trang Agent để thay đổi.',
+      modelsHint:
+        'Chọn các mô hình cần cung cấp, sau đó sao chép cấu hình và dán vào config.yml.',
+      empty:
+        'Thêm dịch vụ trong agents.modelServices của config.yml rồi khởi động lại ứng dụng.',
+      view: 'Xem {{title}}',
     },
   },
   prices: {

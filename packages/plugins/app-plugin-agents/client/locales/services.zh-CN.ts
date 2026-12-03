@@ -23,14 +23,9 @@ const servicesZhCN: ServicesLocale = {
     loadFailed: '无法加载模型服务',
     empty: {
       title: '还没有模型服务',
-      description: '添加模型服务后，在线 Agent 就能通过它回答。',
-      readOnly: '请联系管理员添加模型服务。',
     },
     add: {
-      open: '添加服务',
-      title: '添加模型服务',
       provider: '服务商类型',
-      created: '已添加 {{title}}。',
     },
     status: {
       on: '已启用',
@@ -39,30 +34,14 @@ const servicesZhCN: ServicesLocale = {
       noModels: '未启用模型',
     },
     service: {
-      edit: '编辑 {{title}}',
       defaultHost: '服务商默认地址',
-      actions: '{{title}} 的更多操作',
-      turnOn: '启用',
-      turnOff: '停用',
-      turnedOn: '已启用 {{title}}。',
-      turnedOff: '已停用 {{title}}。',
       name: '名称',
       enabled: '启用',
       enabledHint: '只有启用时，在线 Agent 才能使用它的模型。',
-      saved: '已保存 {{title}}。',
-      delete: '删除',
-      deleteTitle: '删除 {{title}}？',
-      deleteDescription:
-        '使用它的模型的 Agent 将停止回答，直到改用其他模型；它的模型价格也会被删除。',
-      deleted: '已删除 {{title}}。',
     },
     connection: {
       apiKey: 'API 密钥',
-      keyPlaceholder: '粘贴 API 密钥',
       baseUrl: 'Base URL',
-      baseUrlHint: '留空使用服务商默认地址 {{url}}。',
-      baseUrlRequired: '服务商 API 的地址。',
-      baseUrlInvalid: 'Base URL 需以 http:// 或 https:// 开头。',
       test: '测试连接',
       testing: '正在测试…',
       testOk: '连接成功：{{model}} 有回应。',
@@ -110,6 +89,15 @@ const servicesZhCN: ServicesLocale = {
         embedding: '{{count}} 个向量',
         rerank: '{{count}} 个重排序',
       },
+    },
+    readOnly: {
+      page: '模型服务在 config.yml 的 agents.modelServices 部分定义。请在那里修改，然后重启应用。',
+      config: '由 config.yml 定义：请在那里修改，然后重启应用。',
+      legacy:
+        '由旧版本保存在数据库中，只读：在 Agent 页面导出到 config.yml 后才能修改。',
+      modelsHint: '勾选要提供的模型，然后复制配置并粘贴到 config.yml。',
+      empty: '在 config.yml 的 agents.modelServices 下添加服务，然后重启应用。',
+      view: '查看 {{title}}',
     },
   },
 };

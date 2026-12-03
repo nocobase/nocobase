@@ -22,15 +22,9 @@ const servicesEnUS = {
     loadFailed: 'Could not load the model services',
     empty: {
       title: 'No model service yet',
-      description:
-        'Once you add a model service, online agents can answer through it.',
-      readOnly: 'Ask an administrator to add a model service.',
     },
     add: {
-      open: 'Add service',
-      title: 'Add a model service',
       provider: 'Provider type',
-      created: '{{title}} added.',
     },
     status: {
       on: 'On',
@@ -39,30 +33,14 @@ const servicesEnUS = {
       noModels: 'No model on',
     },
     service: {
-      edit: 'Edit {{title}}',
       defaultHost: 'Provider default',
-      actions: 'More actions for {{title}}',
-      turnOn: 'Turn on',
-      turnOff: 'Turn off',
-      turnedOn: '{{title}} is on.',
-      turnedOff: '{{title}} is off.',
       name: 'Name',
       enabled: 'Enabled',
       enabledHint: 'Online agents may use its models only while it is on.',
-      saved: '{{title}} saved.',
-      delete: 'Delete',
-      deleteTitle: 'Delete {{title}}?',
-      deleteDescription:
-        'Agents that use its models stop answering until they are given another, and its model prices are deleted.',
-      deleted: '{{title}} deleted.',
     },
     connection: {
       apiKey: 'API key',
-      keyPlaceholder: 'Paste the API key',
       baseUrl: 'Base URL',
-      baseUrlHint: 'Empty uses the provider’s default, {{url}}.',
-      baseUrlRequired: 'The address of the provider’s API.',
-      baseUrlInvalid: 'The base URL starts with http:// or https://.',
       test: 'Test connection',
       testing: 'Testing…',
       testOk: 'Connected: {{model}} answered.',
@@ -111,6 +89,18 @@ const servicesEnUS = {
         embedding: '{{count}} embedding',
         rerank: '{{count}} rerank',
       },
+    },
+    readOnly: {
+      page: 'Model services are defined in the agents.modelServices section of config.yml. Change them there and restart the application.',
+      config:
+        'Defined in config.yml: change it there and restart the application.',
+      legacy:
+        'Stored by an earlier version and read-only: export it to config.yml from the Agent page to change it.',
+      modelsHint:
+        'Tick the models to offer, then copy the configuration and paste it into config.yml.',
+      empty:
+        'Add a service under agents.modelServices in config.yml, then restart the application.',
+      view: 'View {{title}}',
     },
   },
 };

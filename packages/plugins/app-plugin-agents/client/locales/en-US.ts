@@ -28,16 +28,6 @@ const pages = {
     explanation:
       'Understanding requirements, explanations and writing proposals.',
   },
-  goodAtTemplates: {
-    fill: 'Fill from template',
-    design: 'Design and review',
-    large: 'Larger implementation',
-    review: 'Code review and CI',
-    routine: 'Routine implementation',
-    small: 'Small changes',
-    explanation: 'Explanation and proposals',
-    undo: 'Undo',
-  },
 
   actions: {
     back: 'Back',
@@ -192,58 +182,42 @@ const pages = {
         'Only personal runtimes have it: it takes only work their owners start.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Edit {{name}}',
-      title: 'Edit {{name}}',
       enabled: 'Enabled',
-      done: '{{name}} saved',
-      model: 'Model',
     },
-    available: {
-      open: 'Add agent',
-      title: 'Available models',
+    config: {
+      source: 'Defined in',
+      fromConfig: 'Configuration',
+      fromDatabase: 'Database (earlier version)',
+      readOnlyHint:
+        'Defined in config.yml: change it there and restart the application.',
+      legacyHint:
+        'Stored by an earlier version and read-only: export it to config.yml to change it.',
+      whereToChange:
+        'Edit the agents section of config.yml, then restart the application.',
+      copy: 'Copy configuration',
+      copied: 'Copied. Paste it into the agents section of config.yml.',
+      copyFailed: 'Could not copy. Select the text and copy it yourself.',
+      problemsTitle_one: 'The configuration has {{count}} problem',
+      problemsTitle_other: 'The configuration has {{count}} problems',
+      problemsHint:
+        'Each entry below is skipped until it is fixed in config.yml and the application is restarted.',
+      emptyTitle: 'No agent yet',
+      emptyHint:
+        'Agents and model services are defined in the agents section of config.yml. Start from this example, set the API key variable, then restart the application.',
+      export: 'Export as configuration',
+      exportHint:
+        'The model services and agents in use, as the agents section of config.yml. API keys are not exported: set each apiKeyEnv variable. Restart the application after pasting it.',
+      exportFailed: 'Could not export the configuration',
+    },
+    reported: {
+      open: 'Reported models',
+      title: 'Models runtimes report',
       description:
-        'Only the tools a runtime has checked are ever detected and listed here. The application’s recommended combinations create and enable themselves as soon as a runtime reports them; add an agent from any other one.',
-      recommended: 'Enabled automatically when reported',
-      added: 'Added',
-      add: 'Add',
-      status: {
-        available: 'Available',
-        needsSetup: 'Needs setup',
-        versionTooOld: 'Version too low',
-        failed: 'Detection failed',
-      },
-      details: 'Tool details',
-      setupCommand: 'Needs setup: run {{command}} on the runtime.',
-      setupUnknown:
-        'This tool needs setting up, but we don’t know the command for it.',
-      upgradeAdvice:
-        'Upgrade the tool and its ACP adapter to the latest releases on the runtime, then refresh detection.',
-      minimumVersionUnknown:
-        'Minimum supported tool release: unknown. Consult the tool’s compatibility documentation.',
-      noDetail: 'The tool gave no further detail.',
-      showMore: 'Show more',
-      showLess: 'Show less',
-      groupSearchPlaceholder: 'Search this tool’s models',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} models · {{runners}}',
+        'The models the coding tools on connected runtimes report. To make one a Coding Agent, copy its configuration into the agents section of config.yml and restart the application.',
+      declared: 'Configured',
+      none: 'No runtime has reported a model yet.',
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
-      noModels: 'No model here.',
-      selectedCount_one: '{{count}} selected',
-      selectedCount_other: '{{count}} selected',
-      addSelected: 'Add {{count}}',
-      confirmTitle_one: 'Add {{count}} agent',
-      confirmTitle_other: 'Add {{count}} agents',
-      confirmAction_one: 'Add {{count}}',
-      confirmAction_other: 'Add {{count}}',
-      goodAtNeeded: 'What is it good at?',
-      addedCount_one: 'Added {{count}} agent.',
-      addedCount_other: 'Added {{count}} agents.',
-      addedPartial:
-        'Added {{succeeded}}, {{failed}} could not be added. See the reason under each.',
-      addFailed:
-        '{{failed}} could not be added. See the reason under each; try again.',
     },
   },
   agentTypes: {

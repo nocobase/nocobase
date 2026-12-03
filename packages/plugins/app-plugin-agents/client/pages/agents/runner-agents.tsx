@@ -1,15 +1,19 @@
 /**
- * The agents, Chat Agents and Coding Agents in one table: a search box, the type filter (all, Chat Agent, Coding
- * Agent), the state filter (enabled or disabled) and "Add agent" (`add-agent.tsx`). A row shows the agent's name with
- * its kind badge and model id, what it is good at, its source (the model service, or the coding tool and where it can
- * run now), its default reasoning effort and its state; "Edit" opens its settings (`agent-dialog.tsx`), only read by
- * who does not manage agents.
+ * The agents, Chat Agents and Coding Agents in one read-only table: config.yml's `agents` section defines them
+ * (`docs/agents-config.md`), and an earlier version's stored ones are listed too, marked so. Above it, the problems
+ * found in the configuration (`config-panel.tsx`); a search box, the type filter (all, Chat Agent, Coding Agent), the
+ * state filter (enabled or disabled), the models runtimes report (`reported-models.tsx`) and, for who manages
+ * agents, "Export as configuration". A row shows the agent's name with its kind badge and where it is defined, its
+ * model id, what it is good at, its source (the model service, or the coding tool and where it can run now), its
+ * default reasoning effort and its state; "View" opens it (`agent-dialog.tsx`). With no agent at all, an example
+ * configuration to start from.
  */
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQuery } from '@tanstack/react-query';
-import { SearchIcon } from 'lucide-react';
+import { ListIcon, SearchIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
@@ -42,6 +46,8 @@ import {
   type AgentKindName,
 } from './agent-kind-utils.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
+import { ConfigEmpty, ConfigExport, ConfigProblems } from './config-panel.js';
+import { ReportedModels } from './reported-models.js';
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
   enabled: 'green',
@@ -58,6 +64,11 @@ export function RunnerAgentsSection(): ReactElement {
   const [kind, setKind] = useState<KindFilter>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<AgentView | null>(null);
+  const [reported, setReported] = useState(false);
+  const canManage = useCan({
+    resource: { type: 'settings', id: 'agents.agents' },
+    action: 'manage',
+  }).can;
   const agents = useQuery({
     queryKey: agentsKeys.agents,
     queryFn: () => api.agents(),
@@ -81,6 +92,7 @@ export function RunnerAgentsSection(): ReactElement {
   );
   return (
     <section className='min-w-0 space-y-3' aria-label={t('agents.title')}>
+      <ConfigProblems />
       <div className='flex flex-wrap items-center gap-2'>
         <InputGroup className='h-9 w-full sm:w-64'>
           <InputGroupAddon>
@@ -133,6 +145,15 @@ export function RunnerAgentsSection(): ReactElement {
               </TabsTrigger>
             </TabsList>
           </Tabs>
+          <Button
+            variant='outline'
+            onClick={() => setReported(true)}
+            data-testid='agents-reported-open'
+          >
+            <ListIcon data-icon='inline-start' />
+            {t('agents.reported.open')}
+          </Button>
+          {canManage ? <ConfigExport /> : null}
         </div>
       </div>
       {agents.isError && !agents.data ? (
@@ -143,6 +164,8 @@ export function RunnerAgentsSection(): ReactElement {
         />
       ) : !agents.data ? (
         <AgListSkeleton />
+      ) : agents.data.length === 0 ? (
+        <ConfigEmpty />
       ) : visible.length === 0 ? (
         <p
           className='rounded-lg border px-4 py-8 text-center text-sm text-muted-foreground'
@@ -154,6 +177,7 @@ export function RunnerAgentsSection(): ReactElement {
         <AgentTable agents={ordered(visible)} onEdit={setEditing} />
       )}
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
+      <ReportedModels open={reported} onClose={() => setReported(false)} />
     </section>
   );
 }
@@ -177,7 +201,7 @@ function AgentTable({
             <TableHead>{t('agents.columns.effort')}</TableHead>
             <TableHead>{t('agents.columns.state')}</TableHead>
             <TableHead>
-              <span className='sr-only'>{t('agents.edit.button')}</span>
+              <span className='sr-only'>{t('agents.detail.view')}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -230,6 +254,16 @@ function AgentRow({
           <div className='flex min-w-0 items-center gap-2'>
             <span className='truncate font-medium'>{agent.name}</span>
             <KindBadge kind={kind} />
+            {agent.definedBy ? (
+              <AgTag
+                tone={agent.definedBy === 'config' ? 'blue' : 'slate'}
+                data-testid='agent-defined-by'
+              >
+                {agent.definedBy === 'config'
+                  ? t('agents.config.fromConfig')
+                  : t('agents.config.fromDatabase')}
+              </AgTag>
+            ) : null}
           </div>
           {modelId ? (
             <div
@@ -294,27 +328,15 @@ function AgentRow({
         </div>
       </TableCell>
       <TableCell className='text-right'>
-        {agent.canEdit ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => onEdit(agent)}
-            aria-label={t('agents.edit.buttonFor', { name: agent.name })}
-            data-testid={`agent-edit-${agent.id}`}
-          >
-            {t('agents.edit.button')}
-          </Button>
-        ) : (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => onEdit(agent)}
-            aria-label={t('agents.detail.viewFor', { name: agent.name })}
-            data-testid={`agent-view-${agent.id}`}
-          >
-            {t('agents.detail.view')}
-          </Button>
-        )}
+        <Button
+          variant='ghost'
+          size='sm'
+          onClick={() => onEdit(agent)}
+          aria-label={t('agents.detail.viewFor', { name: agent.name })}
+          data-testid={`agent-view-${agent.id}`}
+        >
+          {t('agents.detail.view')}
+        </Button>
       </TableCell>
     </TableRow>
   );

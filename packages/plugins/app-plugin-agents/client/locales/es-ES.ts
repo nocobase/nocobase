@@ -19,16 +19,6 @@ const esES: LocaleResource<typeof enUS> = {
       'Cambios pequeños, ediciones mecánicas y pruebas, económicos y rápidos; también análisis de fallos de CI.',
     explanation: 'Comprender requisitos, explicar y redactar propuestas.',
   },
-  goodAtTemplates: {
-    fill: 'Rellenar desde plantilla',
-    design: 'Diseño y revisión',
-    large: 'Implementación grande',
-    review: 'Revisión de código y CI',
-    routine: 'Implementación habitual',
-    small: 'Cambios pequeños',
-    explanation: 'Explicaciones y propuestas',
-    undo: 'Deshacer',
-  },
   actions: {
     back: 'Volver',
     cancel: 'Cancelar',
@@ -196,64 +186,7 @@ const esES: LocaleResource<typeof enUS> = {
         'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
     },
     edit: {
-      button: 'Editar',
-      buttonFor: 'Editar {{name}}',
-      title: 'Editar {{name}}',
       enabled: 'Habilitado',
-      done: '{{name}} guardado',
-      model: 'Modelo',
-    },
-    available: {
-      open: 'Añadir Agent',
-      title: 'Modelos disponibles',
-      description:
-        'Solo las herramientas marcadas en el entorno de ejecución se detectan y aparecen aquí. Las combinaciones recomendadas por la aplicación se crean y habilitan solas en cuanto un entorno de ejecución las reporta; añada un Agent a partir de cualquier otra.',
-      recommended: 'Se habilita automáticamente al reportarse',
-      added: 'Añadido',
-      add: 'Añadir',
-      status: {
-        available: 'Disponible',
-        needsSetup: 'Requiere configuración',
-        versionTooOld: 'Versión demasiado antigua',
-        failed: 'Detección fallida',
-      },
-      details: 'Detalles de la herramienta',
-      setupCommand: 'Ejecute {{command}} en el entorno de ejecución.',
-      setupUnknown:
-        'Esta herramienta necesita configuración, pero no conocemos el comando para ello.',
-      upgradeAdvice:
-        'Actualiza la herramienta y su adaptador ACP a las últimas versiones en el entorno y vuelve a detectar.',
-      minimumVersionUnknown:
-        'Se desconoce la versión mínima compatible de la herramienta. Consulte su documentación de compatibilidad.',
-      noDetail: 'La herramienta no dio más detalles.',
-      showMore: 'Mostrar más',
-      showLess: 'Mostrar menos',
-      groupSearchPlaceholder: 'Buscar los modelos de esta herramienta',
-      group_one: '{{tool}} · {{count}} modelo · {{runners}}',
-      group_other: '{{tool}} · {{count}} modelos · {{runners}}',
-      group_many: '{{tool}} · {{count}} modelos · {{runners}}',
-      runners_one: '{{count}} entorno de ejecución',
-      runners_other: '{{count}} entornos de ejecución',
-      runners_many: '{{count}} entornos de ejecución',
-      noModels: 'No hay ningún modelo aquí.',
-      selectedCount_one: '{{count}} seleccionado',
-      selectedCount_other: '{{count}} seleccionados',
-      selectedCount_many: '{{count}} seleccionados',
-      addSelected: 'Añadir {{count}}',
-      confirmTitle_one: 'Añadir {{count}} Agent',
-      confirmTitle_other: 'Añadir {{count}} Agents',
-      confirmTitle_many: 'Añadir {{count}} agentes',
-      confirmAction_one: 'Añadir {{count}}',
-      confirmAction_other: 'Añadir {{count}}',
-      confirmAction_many: 'Añadir {{count}}',
-      goodAtNeeded: '¿En qué es bueno?',
-      addedCount_one: 'Se añadió {{count}} Agent.',
-      addedCount_other: 'Se añadieron {{count}} Agents.',
-      addedCount_many: 'Se añadieron {{count}} agentes.',
-      addedPartial:
-        'Se añadieron {{succeeded}}; {{failed}} no se pudieron añadir. El motivo está debajo de cada uno.',
-      addFailed:
-        '{{failed}} no se pudieron añadir. El motivo está debajo de cada uno; inténtelo de nuevo.',
     },
     chatRoles: {
       label: 'Quién puede chatear',
@@ -324,45 +257,12 @@ const esES: LocaleResource<typeof enUS> = {
       test: 'Probar conexión',
       testOk: 'La conexión funciona',
       testFailed: 'Error de conexión: {{message}}',
-      readOnly:
-        'El origen no se puede cambiar: para usar otro modelo, añade un agente nuevo.',
       runners: 'Entornos de ejecución',
       chatSubtitle:
         'Usa la API de {{service}}; no necesita entorno de ejecución',
       codingSubtitle: 'Proporcionado por {{tool}} en entornos de ejecución',
     },
     effortModelDefault: 'Predeterminado del modelo',
-    add: {
-      title: 'Añadir agente',
-      chatTitle: 'Añadir Chat Agent',
-      steps: {
-        type: 'Elegir tipo',
-        models: 'Elegir modelos',
-        goodAt: 'Puntos fuertes',
-      },
-      typeQuestion: '¿Qué tipo de agente?',
-      service: 'Proveedor de modelos',
-      serviceHint:
-        'Los proveedores y las claves API se gestionan en Servicios de modelos; también puedes añadir uno aquí.',
-      newService: 'Nuevo proveedor',
-      noServices: 'Aún no hay proveedores de modelos: añade uno primero.',
-      models: 'Modelos de chat',
-      noModels: 'Este proveedor no tiene ningún modelo de chat habilitado.',
-      added: 'Añadido',
-      selected_one: '{{count}} seleccionados',
-      selected_other: '{{count}} seleccionados',
-      next: 'Siguiente',
-      back: 'Atrás',
-      submit: 'Añadir',
-      enableNow: 'Habilitar al añadir',
-      done_one: 'Se añadieron {{count}} agentes.',
-      done_other: 'Se añadieron {{count}} agentes.',
-      serviceState: {
-        ok: 'Conectado',
-        disabled: 'Deshabilitado',
-        keyMissing: 'Sin clave API',
-      },
-    },
     settings: {
       name: 'Nombre',
       capabilities: 'Capacidades',
@@ -401,6 +301,41 @@ const esES: LocaleResource<typeof enUS> = {
       none: 'Ninguna',
       hint: 'Recibe las conversaciones nuevas de quienes no han elegido un agente predeterminado. Debe estar habilitado y todos los miembros deben poder chatear con él.',
       saved: 'Se ha guardado el agente predeterminado del equipo',
+    },
+    config: {
+      source: 'Definido en',
+      fromConfig: 'Configuración',
+      fromDatabase: 'Base de datos (versión anterior)',
+      readOnlyHint:
+        'Definido en config.yml: cámbialo allí y reinicia la aplicación.',
+      legacyHint:
+        'Guardado por una versión anterior y de solo lectura: expórtalo a config.yml para cambiarlo.',
+      whereToChange:
+        'Edita la sección agents de config.yml y reinicia la aplicación.',
+      copy: 'Copiar configuración',
+      copied: 'Copiado. Pégalo en la sección agents de config.yml.',
+      copyFailed: 'No se pudo copiar. Selecciona el texto y cópialo tú.',
+      problemsTitle_one: 'La configuración tiene {{count}} problema',
+      problemsTitle_other: 'La configuración tiene {{count}} problemas',
+      problemsHint:
+        'Cada entrada de abajo se omite hasta que se corrija en config.yml y se reinicie la aplicación.',
+      emptyTitle: 'Aún no hay agentes',
+      emptyHint:
+        'Los agentes y los servicios de modelos se definen en la sección agents de config.yml. Parte de este ejemplo, define la variable de la clave de API y reinicia la aplicación.',
+      export: 'Exportar como configuración',
+      exportHint:
+        'Los servicios de modelos y agentes en uso, como la sección agents de config.yml. Las claves de API no se exportan: define cada variable apiKeyEnv. Reinicia la aplicación después de pegarlo.',
+      exportFailed: 'No se pudo exportar la configuración',
+    },
+    reported: {
+      open: 'Modelos informados',
+      title: 'Modelos que informan los entornos de ejecución',
+      description:
+        'Los modelos que informan las herramientas de código de los entornos de ejecución conectados. Para usar uno como Coding Agent, copia su configuración en la sección agents de config.yml y reinicia la aplicación.',
+      declared: 'Configurado',
+      none: 'Ningún entorno de ejecución ha informado de un modelo todavía.',
+      runners_one: '{{count}} entorno de ejecución',
+      runners_other: '{{count}} entornos de ejecución',
     },
   },
   agentTypes: {
@@ -1652,15 +1587,9 @@ const esES: LocaleResource<typeof enUS> = {
     loadFailed: 'No se pudieron cargar los servicios del modelo.',
     empty: {
       title: 'Aún no hay servicio de modelo',
-      description:
-        'Una vez que agrega un servicio modelo, los Agents en línea pueden responder a través de él.',
-      readOnly: 'Pídale a un administrador que añada un servicio modelo.',
     },
     add: {
-      open: 'Añadir servicio',
-      title: 'Añadir un servicio modelo',
       provider: 'Tipo de proveedor',
-      created: 'Se agregó {{title}}.',
     },
     status: {
       on: 'En',
@@ -1669,32 +1598,15 @@ const esES: LocaleResource<typeof enUS> = {
       noModels: 'Ningún modelo en',
     },
     service: {
-      edit: 'Editar {{title}}',
       defaultHost: 'Proveedor predeterminado',
-      actions: 'Más acciones para {{title}}',
-      turnOn: 'Activar',
-      turnOff: 'Apagar',
-      turnedOn: '{{title}} está activado.',
-      turnedOff: '{{title}} está apagado.',
       name: 'Nombre',
       enabled: 'Habilitado',
       enabledHint:
         'Los Agents en línea pueden usar sus modelos solo mientras está activado.',
-      saved: '{{title}} guardado.',
-      delete: 'Eliminar',
-      deleteTitle: '¿Eliminar {{title}}?',
-      deleteDescription:
-        'Los agentes que utilizan sus modelos dejan de responder hasta que se les proporciona otro y se eliminan los precios de sus modelos.',
-      deleted: '{{title}} eliminado.',
     },
     connection: {
       apiKey: 'Tecla API',
-      keyPlaceholder: 'Pegue la clave API',
       baseUrl: 'URL base',
-      baseUrlHint:
-        'Vacío utiliza el valor predeterminado del proveedor, {{url}}.',
-      baseUrlRequired: 'La dirección del API del proveedor.',
-      baseUrlInvalid: 'La base URL comienza con http:// o https://.',
       test: 'Conexión de prueba',
       testing: 'Probando…',
       testOk: 'Conectado: Respondió {{model}}.',
@@ -1743,6 +1655,17 @@ const esES: LocaleResource<typeof enUS> = {
         embedding: 'Incrustación {{count}}',
         rerank: 'Reordenamiento {{count}}',
       },
+    },
+    readOnly: {
+      page: 'Los servicios de modelos se definen en la sección agents.modelServices de config.yml. Cámbialos allí y reinicia la aplicación.',
+      config: 'Definido en config.yml: cámbialo allí y reinicia la aplicación.',
+      legacy:
+        'Guardado por una versión anterior y de solo lectura: expórtalo a config.yml desde la página de agentes para cambiarlo.',
+      modelsHint:
+        'Marca los modelos que se ofrecerán, copia la configuración y pégala en config.yml.',
+      empty:
+        'Añade un servicio en agents.modelServices de config.yml y reinicia la aplicación.',
+      view: 'Ver {{title}}',
     },
   },
   prices: {
