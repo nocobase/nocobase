@@ -4572,6 +4572,28 @@ describe('plugin-ui-layout mobile models', () => {
     });
   });
 
+  it('opens a saved inbox tab using the registered message plugin components', async () => {
+    const { route } = createMobileDesktopRouteCreationValues('inbox', { title: 'Messages', icon: 'BellOutlined' });
+    expect(createMobileHomeAddMenuItems((key) => key, true).map((item) => item.key)).toContain('inbox');
+    const components = {
+      MobileInAppInbox: () => React.createElement('section', null, 'Channel list'),
+      MobileInAppInboxBadge: () => React.createElement('span', null, '3 unread'),
+    };
+    renderMobileLayoutWithRouteRepository(
+      { listAccessible: () => [route] },
+      {
+        beforeRender: (model) => {
+          model.flowEngine.context.app.getComponent = (name: keyof typeof components) => components[name];
+        },
+        initialEntries: [`/v/mobile/${route.schemaUid}`],
+        outletElement: React.createElement('p', null, 'Business page'),
+      },
+    );
+    expect(await screen.findByText('Channel list')).toBeVisible();
+    expect(await screen.findByRole('button', { name: /3 unread.*Messages/ })).toBeVisible();
+    expect(screen.queryByText('Business page')).toBeNull();
+  });
+
   it('should provide mobile tab add menu items', () => {
     const t = (key: string) => `t:${key}`;
 
