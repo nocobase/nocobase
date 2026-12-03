@@ -15,3 +15,10 @@ Use `@nocobase/plugin-multi-portal` when a commercial portal layer is needed on
 top of UI Layout. Multi-portal owns portal entries and portal-specific
 permission boundaries; UI Layout remains the shared layout and route
 infrastructure.
+
+## Mobile messages
+
+With the in-app message plugin enabled, open a mobile layout in the UI editor.
+Select **+** in the bottom tab bar, choose **Message**, and save the tab.
+Users can see their unread count, browse channels, and tap a message to mark
+it as read and open its configured detail link.

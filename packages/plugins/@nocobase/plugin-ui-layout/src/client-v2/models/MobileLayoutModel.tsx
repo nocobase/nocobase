@@ -96,7 +96,7 @@ import {
   type MobileLayoutThemeToken,
 } from './mobileThemeToken';
 
-type MobileHomeAddMenuKey = 'page' | 'link';
+type MobileHomeAddMenuKey = 'page' | 'link' | 'inbox';
 
 type FakeMobileDesktopRoute = {
   key: string;
@@ -533,7 +533,7 @@ export function createMobileHomeTabItems(t: Translate): MobileHomeTabItem[] {
   return createMobileHomeTabItemsFromDesktopRoutes(createFakeMobileDesktopRoutes(t));
 }
 
-export function createMobileHomeAddMenuItems(t: Translate): MobileHomeAddMenuItem[] {
+export function createMobileHomeAddMenuItems(t: Translate, includeInbox = false): MobileHomeAddMenuItem[] {
   return [
     {
       key: 'page',
@@ -545,6 +545,7 @@ export function createMobileHomeAddMenuItems(t: Translate): MobileHomeAddMenuIte
       label: t('Link'),
       icon: <LinkOutlined />,
     },
+    ...(includeInbox ? [{ key: 'inbox' as const, label: t('Message'), icon: <BellOutlined /> }] : []),
   ];
 }
 
@@ -622,6 +623,7 @@ export function createMobileAddBlockMenuItems(t: Translate): MobileAddBlockMenuG
 }
 
 function getMobileTabConfigurationTitle(type: MobileHomeAddMenuKey, t: Translate) {
+  if (type === 'inbox') return t('Message');
   return type === 'page' ? t('Add page') : t('Add link');
 }
 
@@ -667,6 +669,7 @@ export function createMobileDesktopRouteCreationValues(
       title,
       icon,
       schemaUid: pageSchemaUid,
+      ...(type === 'inbox' ? { options: { mobileInbox: true } } : {}),
       menuSchemaUid,
       enableTabs: false,
       children: [
@@ -1298,7 +1301,7 @@ const MobileHomePlaceholder = observer(
     const [configuringTabType, setConfiguringTabType] = useState<MobileHomeAddMenuKey | null>(null);
     const [menuRouteVersion, setMenuRouteVersion] = useState(0);
     const menuRouteRefreshVersion = model.menuRouteRefreshVersion;
-    const activeRouteKeyFromLayout = model.getActiveMobileTabKey();
+    const activeRouteKeyFromLayout = model.getActiveMobileTabKey(routeParams.name);
     const showMobileTabBar = model.shouldShowMobileTabBar();
     const t = useCallback(
       (key: string) => model.flowEngine.context.t(key, { ns: [NAMESPACE, 'client'] }),
@@ -1308,7 +1311,11 @@ const MobileHomePlaceholder = observer(
       (key: string) => model.flowEngine.context.t(key, { ns: ['lm-desktop-routes', NAMESPACE, 'client'] }),
       [model.flowEngine.context],
     );
-    const addMenuItems = useMemo(() => createMobileHomeAddMenuItems(t), [t]);
+    const app = model.flowEngine.context.app;
+    const MobileInbox = app?.getComponent?.('MobileInAppInbox', false);
+    const InboxBadge = app?.getComponent?.('MobileInAppInboxBadge', false);
+    const canAddInbox = !!MobileInbox && !accessibleDesktopRoutes.some((route) => route.options?.mobileInbox);
+    const addMenuItems = useMemo(() => createMobileHomeAddMenuItems(t, canAddInbox), [t, canAddInbox]);
     const addBlockMenuGroups = useMemo(() => createMobileAddBlockMenuItems(t), [t]);
     const [activeRouteKey, setActiveRouteKey] = useState<string | undefined>();
     const resolvedActiveRouteKey = activeRouteKeyFromLayout || activeRouteKey;
@@ -1317,12 +1324,14 @@ const MobileHomePlaceholder = observer(
         return [];
       }
 
-      return model.toMobileTabNodes({
-        activeKey: resolvedActiveRouteKey,
-        basePathname: model.getMobileBasePathname(),
-        t: routeTitleT,
-      });
-    }, [menuRouteRefreshVersion, menuRouteVersion, model, resolvedActiveRouteKey, routeTitleT]);
+      return model
+        .toMobileTabNodes({
+          activeKey: resolvedActiveRouteKey,
+          basePathname: model.getMobileBasePathname(),
+          t: routeTitleT,
+        })
+        .filter((item) => MobileInbox || !item.route.options?.mobileInbox);
+    }, [menuRouteRefreshVersion, menuRouteVersion, model, resolvedActiveRouteKey, routeTitleT, MobileInbox]);
     const renderableTabItems = normalizeRenderableMobileTabItems(tabItems, designModeEnabled);
     const activeRoute =
       renderableTabItems.find((route) => route.key === resolvedActiveRouteKey) ||
@@ -1363,12 +1372,13 @@ const MobileHomePlaceholder = observer(
     );
     const handleAddTabMenuClick = useCallback<NonNullable<MenuProps['onClick']>>(
       ({ key }) => {
-        const type: MobileHomeAddMenuKey = key === 'link' ? 'link' : 'page';
+        if (key !== 'link' && key !== 'page' && key !== 'inbox') return;
         setAddTabDropdownOpen(false);
         addTabForm.resetFields();
-        setConfiguringTabType(type);
+        if (key === 'inbox') addTabForm.setFieldsValue({ title: t('Message'), icon: 'BellOutlined' });
+        setConfiguringTabType(key);
       },
-      [addTabForm],
+      [addTabForm, t],
     );
     const handleAddTabModalCancel = useCallback(() => {
       setConfiguringTabType(null);
@@ -1392,7 +1402,7 @@ const MobileHomePlaceholder = observer(
           refreshAfterMutation: false,
         });
         await refreshMobileLayoutAccessibleRoutes(model, routeRepository);
-        if (configuringTabType === 'page') {
+        if (configuringTabType !== 'link') {
           setActiveRouteKey(creationValues.activeRouteKey);
         }
         setConfiguringTabType(null);
@@ -1668,7 +1678,13 @@ const MobileHomePlaceholder = observer(
       </MobilePageSurface>
     );
     const pageSlotContent = activePageUid ? (
-      <KeepAlive uid={activePageUid}>{() => <Outlet />}</KeepAlive>
+      <KeepAlive uid={activePageUid}>
+        {(pageUid) => {
+          const route = accessibleDesktopRoutes.find((item) => item.schemaUid === pageUid);
+          if (route?.options?.mobileInbox) return MobileInbox ? <MobileInbox /> : <Empty />;
+          return <Outlet />;
+        }}
+      </KeepAlive>
     ) : shouldDelayRootFallback ? null : (
       rootPageContent
     );
@@ -2025,7 +2041,9 @@ const MobileHomePlaceholder = observer(
                   aria-current={item.active ? 'page' : undefined}
                   onClick={() => handleTabClick(item)}
                 >
-                  {badgeOptions ? (
+                  {item.route.options?.mobileInbox && InboxBadge ? (
+                    <InboxBadge>{icon}</InboxBadge>
+                  ) : badgeOptions ? (
                     <Badge
                       className="nb-ui-layout-mobile-home-tabbar-badge nb-ui-layout-mobile-home-tabbar-icon-badge"
                       color={badgeOptions.color}
