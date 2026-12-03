@@ -1,0 +1,113 @@
+import type { TableViewsResource } from './en-US.js';
+
+const viVN: TableViewsResource = {
+  tableViews: {
+    permissions: {
+      section: 'Cài đặt bảng',
+      title: 'Cài đặt bảng',
+      description:
+        'Cột, sắp xếp, bộ lọc mặc định và xuất dữ liệu riêng trên các danh sách có cài đặt bảng.',
+      customize: 'Dùng cài đặt bảng',
+      publish: 'Đặt mặc định bảng cho mọi người',
+    },
+    settings: 'Cài đặt bảng',
+    settingsCustomized: 'Cài đặt bảng (đang dùng cài đặt của bạn)',
+    search: 'Tìm kiếm',
+    export: 'Xuất',
+    exporting: 'Đang xuất…',
+    exportFailed: 'Không thể hoàn tất việc xuất. Hãy thử lại.',
+    loadFailed: 'Không thể tải cài đặt bảng.',
+    retry: 'Thử lại',
+    defaultRange: 'Phạm vi mặc định: {{conditions}}',
+    and: '; ',
+    me: 'Tôi',
+    ops: {
+      eq: 'là',
+      ne: 'không là',
+      contains: 'chứa',
+      gte: 'ít nhất là',
+      lte: 'nhiều nhất là',
+      empty: 'trống',
+      notEmpty: 'không trống',
+      within: 'trong',
+    },
+    ranges: {
+      today: 'hôm nay',
+      thisWeek: 'tuần này',
+      thisMonth: 'tháng này',
+      lastNDays: 'N ngày gần nhất',
+      lastDays_one: '{{count}} ngày gần nhất',
+      lastDays_other: '{{count}} ngày gần nhất',
+    },
+    errors: {
+      pending:
+        'Lần lưu trước có thể chưa hoàn tất. Hãy thử lại hoặc tải lại trang để kiểm tra.',
+      forbidden: 'Bạn không có quyền thực hiện thay đổi này.',
+      notFound: 'Bảng này không còn cung cấp cài đặt.',
+      fieldNotAllowed: 'Không thể lọc hoặc sắp xếp bảng này theo cách đó.',
+      failed: 'Không thể lưu cài đặt. Hãy thử lại.',
+    },
+    drawer: {
+      title: 'Cài đặt bảng',
+      description:
+        'Chỉ áp dụng cho bạn. Thay đổi có hiệu lực ngay và được lưu tự động.',
+      saving: 'Đang lưu…',
+      saved: 'Đã lưu',
+      tabs: {
+        columns: 'Cột',
+        sort: 'Sắp xếp',
+        filters: 'Bộ lọc mặc định',
+        display: 'Hiển thị',
+      },
+      show: 'Hiện {{name}}',
+      label: 'Tên hiển thị của {{name}}',
+      rename: 'Đổi tên {{name}}',
+      confirmLabel: 'Lưu tên',
+      originalName: 'Tên gốc: {{name}}',
+      drag: 'Kéo hoặc dùng phím mũi tên để sắp xếp lại {{name}}',
+      freeze: 'Cố định các cột đầu',
+      freezeNone: 'Không',
+      freezeCount_one: 'Cột đầu tiên',
+      freezeCount_other: '{{count}} cột đầu',
+      widthHint:
+        'Kéo mép cột ở tiêu đề bảng để đổi độ rộng; nhấp đúp để vừa với nội dung.',
+      addSort: 'Thêm trường sắp xếp',
+      noSort: 'Không có trường sắp xếp; áp dụng thứ tự mặc định của bảng.',
+      sortField: 'Trường sắp xếp',
+      direction: 'Hướng',
+      ascending: 'Tăng dần',
+      descending: 'Giảm dần',
+      remove: 'Xóa',
+      filtersHint:
+        'Các hàng bảng hiển thị khi mở; một hàng phải thỏa mọi điều kiện. Bộ lọc trên bảng lọc tiếp trong phạm vi này.',
+      addFilter: 'Thêm điều kiện',
+      noFilters: 'Không có điều kiện; hiển thị mọi hàng.',
+      filterField: 'Trường',
+      operator: 'Điều kiện',
+      value: 'Giá trị',
+      days: 'Số ngày',
+      density: 'Chiều cao hàng',
+      densities: {
+        compact: 'Gọn',
+        standard: 'Chuẩn',
+        comfortable: 'Rộng',
+      },
+      pageSize: 'Số hàng mỗi trang',
+      reset: 'Khôi phục mặc định',
+      done: 'Xong',
+      cancel: 'Hủy',
+      setEveryoneDefault: 'Đặt làm mặc định cho mọi người',
+      publishTitle: 'Đặt cài đặt này làm mặc định cho mọi người?',
+      publishDescription:
+        'Người chưa có cài đặt riêng sẽ thấy bảng với các cột, sắp xếp, bộ lọc mặc định và cách hiển thị này. Người đã có cài đặt riêng không bị ảnh hưởng.',
+      publishConfirm: 'Đặt làm mặc định',
+      restoreOwnDefault: 'Khôi phục mặc định của bảng',
+      restoreTitle: 'Khôi phục mặc định riêng của bảng cho mọi người?',
+      restoreDescription:
+        'Người chưa có cài đặt riêng sẽ lại thấy bảng như ứng dụng định nghĩa. Người có cài đặt riêng không bị ảnh hưởng.',
+      restoreConfirm: 'Khôi phục',
+    },
+  },
+};
+
+export default viVN;
