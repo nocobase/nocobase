@@ -78,6 +78,7 @@ export function chatAgentModels(
             label: agent.name,
             agent: {
               id: agent.id,
+              nameText: agent.nameText,
               description: agent.description,
               effort: agent.chat.effort,
               webSearch: agent.chat.webSearch,

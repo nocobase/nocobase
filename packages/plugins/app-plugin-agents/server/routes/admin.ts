@@ -32,6 +32,7 @@ import {
  *   they may see; and `GET /agents/usage/models`, the model use outside runs, rows only for the same readers.
  *   Other reports are the application's: it reads them from `agents.reporting`.
  */
+import { configExport } from '../core/agents/config-export.js';
 import {
   apiErrorResponse,
   apiErrorResponses,
@@ -114,6 +115,8 @@ import {
   AvailableModelsQuerySchema,
   BriefPreviewSchema,
   RunnerAgentCreateInputSchema,
+  AgentsConfigStatusSchema,
+  AgentsConfigExportSchema,
   ModelUsageReportSchema,
   PageMetaSchema,
   PageTokenMetaSchema,
@@ -592,6 +595,78 @@ export function createAdminRoutes(
     async (context) => {
       const data = await services.agents.directory(services.tx.read());
       return context.json({ data, meta: { total: data.length } });
+    },
+  );
+
+  // What the configuration defines (`docs/agents-config.md`) and what is wrong in it: the Agent page's notice.
+  router.get(
+    '/configStatus',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Read the agents configuration status',
+      operationId: 'agentsConfigStatus',
+      ...cliRoute({ command: 'agent config-status' }),
+      description:
+        'Whether the configuration defines model services and agents, whether those stored before are still read, and each problem found: an item with an `error` is left out. Needs `agents.agents` read.',
+      responses: {
+        200: dataResponse(AgentsConfigStatusSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    (context) =>
+      context.json({
+        data: {
+          problems: [...services.definitions.problems],
+          agentsConfigured: services.definitions.agentsConfigured,
+          servicesConfigured: services.definitions.servicesConfigured,
+          legacyDatabase: services.definitions.legacyDatabase,
+        },
+      }),
+  );
+
+  // The services and agents in use as config.yml's `agents` section: how an older deployment moves to configuration.
+  router.get(
+    '/configExport',
+    guard,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Export the agents configuration',
+      operationId: 'agentsConfigExport',
+      ...cliRoute({ command: 'agent config-export' }),
+      description:
+        'The model services and agents in use, written as the `agents` section of config.yml. Keys are never written: each service gets an `apiKeyEnv` to set. Needs `agents.agents` manage.',
+      responses: {
+        200: dataResponse(AgentsConfigExportSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    async (context) => {
+      const keys = new Map(
+        services.definitions.agents.map((agent) => [agent.id, agent.key]),
+      );
+      const agents = [
+        ...(services.models.enabled ? await services.chatAgents.list() : []),
+        ...(await services.agents.list()).filter(
+          (agent) => agent.source === 'runner',
+        ),
+      ].map((agent) => {
+        const key = keys.get(agent.id);
+        return key ? { ...agent, configKey: key } : agent;
+      });
+      return context.json({
+        data: {
+          yaml: configExport({
+            services: services.models.enabled
+              ? await services.models.services.list()
+              : [],
+            agents,
+            defaultAgentId: services.definitions.defaultAgentId,
+          }),
+        },
+      });
     },
   );
 

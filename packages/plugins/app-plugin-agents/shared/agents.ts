@@ -536,3 +536,20 @@ export interface ChatRole {
   /** Its title as written, or an i18n reference; null when it has none (show the key). */
   readonly title: string | I18nText | null;
 }
+
+/** `GET agents/configStatus`: what the configuration defines (`docs/agents-config.md`) and what is wrong in it. */
+export interface AgentsConfigStatus {
+  readonly problems: readonly {
+    readonly path: string;
+    readonly message: string;
+    readonly level: 'error' | 'warning';
+  }[];
+  readonly agentsConfigured: boolean;
+  readonly servicesConfigured: boolean;
+  readonly legacyDatabase: boolean;
+}
+
+/** `GET agents/configExport`: the services and agents in use as config.yml's `agents` section. */
+export interface AgentsConfigExport {
+  readonly yaml: string;
+}

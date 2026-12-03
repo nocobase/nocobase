@@ -66,6 +66,8 @@ import {
   type ModelAvailabilityStatus,
   type RunnerAgentCreateInput,
   type UserRef,
+  type AgentsConfigStatus,
+  type AgentsConfigExport,
 } from '../../shared/agents.js';
 import type { BriefPreview, RunBrief } from '../../shared/briefs.js';
 import {
@@ -1623,6 +1625,7 @@ const modelOption = z.object({
   agent: z
     .object({
       id: z.string(),
+      nameText: I18nTextSchema.nullable().optional(),
       description: z.string().nullable(),
       effort: z.string().nullable(),
       webSearch: z.boolean(),
@@ -2740,3 +2743,36 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
         'Opaque continuation for the next twenty runs; null at the end.',
       ),
   });
+
+/** `GET agents/configStatus`: what the configuration defines and what is wrong in it. */
+export const AgentsConfigStatusSchema: z.ZodType<AgentsConfigStatus> = z
+  .object({
+    problems: z.array(
+      z.object({
+        path: z.string().meta({
+          description: 'Where, such as `agents.agents.daily.chat`.',
+        }),
+        message: z.string(),
+        level: z.enum(['error', 'warning']).meta({
+          description:
+            '`error` leaves the item out; `warning` keeps it (a key not set, a role that does not exist).',
+        }),
+      }),
+    ),
+    agentsConfigured: z.boolean(),
+    servicesConfigured: z.boolean(),
+    legacyDatabase: z.boolean().meta({
+      description: 'Whether services and agents stored before are still read.',
+    }),
+  })
+  .meta({ ref: 'AgentsConfigStatus' });
+
+/** `GET agents/configExport`. */
+export const AgentsConfigExportSchema: z.ZodType<AgentsConfigExport> = z
+  .object({
+    yaml: z.string().meta({
+      description:
+        'The `agents` section of config.yml for the services and agents in use; keys as `apiKeyEnv` to set.',
+    }),
+  })
+  .meta({ ref: 'AgentsConfigExport' });

@@ -16,6 +16,7 @@ import {
   useToaster,
 } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
+import { useText } from '../hooks/use-vocabulary.js';
 import {
   CancelledError,
   keepPreviousData,
@@ -129,10 +130,25 @@ export function useChatModels(
   const client = agentsQueryClient();
   const chatAgents = options.chatAgents === true;
   const key = chatAgents ? chatKeys.chatAgentModels : chatKeys.models;
+  const text = useText();
+  // A Chat Agent named per locale shows the reader's.
+  const select = useCallback(
+    (services: ModelService[]) =>
+      services.map((service) => ({
+        ...service,
+        models: service.models.map((model) =>
+          model.agent?.nameText
+            ? { ...model, label: text(model.agent.nameText, model.label) }
+            : model,
+        ),
+      })),
+    [text],
+  );
   const query = useQuery(
     {
       queryKey: key,
       queryFn: ({ signal }) => api.models(signal, { chatAgents }),
+      ...(chatAgents ? { select } : {}),
       enabled,
       staleTime: 15_000,
       retry: false,

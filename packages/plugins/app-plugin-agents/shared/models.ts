@@ -204,6 +204,8 @@ export function isOpenCodeUrl(baseUrl: string | null | undefined): boolean {
 /** The Chat Agent a chat model stands for in the chat panel's list (`GET agents/models?chatAgents=true`). */
 export interface ModelChatAgent {
   readonly id: string;
+  /** Its name per locale, as the configuration writes it; `label` is the fallback. */
+  readonly nameText?: I18nText | null;
   /** What it is good at; null when nobody wrote it. */
   readonly description: string | null;
   /** Its thinking level; null for the provider's default. */
