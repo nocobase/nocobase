@@ -15,7 +15,7 @@ describe('Mail Client subscription', () => {
 
   it('refreshes after connection recovery, valid events, and focus', async () => {
     vi.useFakeTimers();
-    const now = vi.spyOn(Date, 'now').mockReturnValue(0);
+    vi.setSystemTime(0);
     let eventListener: RealtimeListener<unknown> | undefined;
     let openListener: (() => void) | undefined;
     let focusListener: EventListener | undefined;
@@ -61,13 +61,13 @@ describe('Mail Client subscription', () => {
     // Returning from DevTools immediately must not reload an already fresh page.
     focusListener?.(new Event('focus'));
     expect(refresh).toHaveBeenCalledTimes(2);
-    now.mockReturnValue(30_000);
+    vi.setSystemTime(30_000);
     focusListener?.(new Event('focus'));
 
     expect(refresh).toHaveBeenCalledTimes(3);
     focusListener?.(new Event('focus'));
     expect(refresh).toHaveBeenCalledTimes(3);
-    now.mockReturnValue(60_000);
+    vi.setSystemTime(60_000);
     focusListener?.(new Event('focus'));
     expect(refresh).toHaveBeenCalledTimes(4);
 

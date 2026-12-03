@@ -547,6 +547,7 @@ beforeEach(async () => {
   });
 });
 afterEach(async () => {
+  vi.useRealTimers();
   await destroyMailTestDatabase(database);
 });
 
@@ -1050,49 +1051,44 @@ describe('IMAP verification and orphans', () => {
       await service().startSync(owner, { accountId });
       await step();
       await step(); // Keep a complete pass for the cleanup comparison.
-      const clock = vi.spyOn(Date, 'now');
+      vi.useFakeTimers({ toFake: ['Date'] });
       const now = Date.now();
-      clock.mockReturnValue(now);
       server.onFetchAll = () => {
         server.onFetchAll = undefined;
         deliver('INBOX', { raw: raw('<new@example.com>') });
-        clock.mockReturnValue(now + 4_001);
+        vi.setSystemTime(now + 4_001);
       };
-      try {
-        server.batchFetches.length = 0;
-        await step();
-        expect(server.batchFetches).toHaveLength(1); // Stop before Archive.
-        expect(
-          (await messages()).map((message) => message.providerMessageId),
-        ).not.toContain('<new@example.com>');
-        await store.markPushSyncPending(accountId, 'idle-during-verification');
-        // Deterministically precede the next claim, even on fast machines.
+      server.batchFetches.length = 0;
+      await step();
+      expect(server.batchFetches).toHaveLength(1); // Stop before Archive.
+      expect(
+        (await messages()).map((message) => message.providerMessageId),
+      ).not.toContain('<new@example.com>');
+      await store.markPushSyncPending(accountId, 'idle-during-verification');
+      // Deterministically precede the next claim, even on fast machines.
+      await database
+        .query()
+        .updateTable('mailPushPending')
+        .set({ requestedAt: '2000-01-01T00:00:00.000Z' })
+        .where('accountId', '=', accountId)
+        .execute();
+      await step();
+      expect(
+        (
+          await service().listMessages(owner, { accountIds: [accountId] })
+        ).items.map((message) => message.providerMessageId),
+      ).toContain('<new@example.com>');
+      await step(); // The retained complete pass permits cleanup immediately.
+      expect(await store.findActiveSyncRun(accountId)).toBeUndefined();
+      expect(
         await database
           .query()
-          .updateTable('mailPushPending')
-          .set({ requestedAt: '2000-01-01T00:00:00.000Z' })
+          .selectFrom('mailPushPending')
+          .selectAll()
           .where('accountId', '=', accountId)
-          .execute();
-        await step();
-        expect(
-          (
-            await service().listMessages(owner, { accountIds: [accountId] })
-          ).items.map((message) => message.providerMessageId),
-        ).toContain('<new@example.com>');
-        await step(); // The retained complete pass permits cleanup immediately.
-        expect(await store.findActiveSyncRun(accountId)).toBeUndefined();
-        expect(
-          await database
-            .query()
-            .selectFrom('mailPushPending')
-            .selectAll()
-            .where('accountId', '=', accountId)
-            .execute(),
-        ).toEqual([]);
-        expect(server.statuses > 0).toBe(!listStatus);
-      } finally {
-        clock.mockRestore();
-      }
+          .execute(),
+      ).toEqual([]);
+      expect(server.statuses > 0).toBe(!listStatus);
     },
   );
 
@@ -1252,58 +1248,53 @@ describe('IMAP verification and orphans', () => {
       folder('Container');
       server.nonselectable.add('Container');
       await sync();
-      const clock = vi.spyOn(Date, 'now');
+      vi.useFakeTimers({ toFake: ['Date'] });
       let now = Date.now();
-      clock.mockImplementation(() => now);
       server.onFetchAll = () => {
         now += batchDuration;
+        vi.setSystemTime(now);
       };
-      try {
-        server.lists = 0;
-        const logger = { info: vi.fn() };
-        const run = await service().startSync(owner, { accountId });
-        while (await step(adapters, logger));
-        expect(await store.getSyncRun(run.id)).toMatchObject({
-          status: 'completed',
-        });
-        // Baseline: one folder-discovery LIST + three LISTs per verification pass.
-        // Six 3.5s batches add two timed checks per pass: 7 + 4 = 11.
-        console.info(
-          'Quiet IMAP run: baseline LIST=7; timed verification LIST=' +
-            server.lists,
-        );
-        expect(server.lists).toBe(batchDuration === 0 ? 7 : 11);
-        const counts = logger.info.mock.calls
-          .map(([data]: [Record<string, unknown>, string]) => data)
-          .filter((data) => data.event === 'mail.sync.imap_commands');
-        expect(counts).toHaveLength(3);
-        expect(
-          counts.every(
-            (data) =>
-              data.yielded === false && data.stepDurationMs !== undefined,
-          ),
-        ).toBe(true);
-        const metrics = counts.map(
-          (data) =>
-            data.imapCommands as {
-              instrumented: boolean;
-              total: number;
-              byCommand: Record<string, { count: number }>;
-            },
-        );
-        expect(metrics.every((metric) => metric.instrumented)).toBe(true);
-        expect(
-          metrics.reduce(
-            (total, metric) => total + (metric.byCommand.LIST?.count ?? 0),
-            0,
-          ),
-        ).toBe(server.lists);
-        expect(metrics.reduce((total, metric) => total + metric.total, 0)).toBe(
-          batchDuration === 0 ? 67 : 71,
-        );
-      } finally {
-        clock.mockRestore();
-      }
+      server.lists = 0;
+      const logger = { info: vi.fn() };
+      const run = await service().startSync(owner, { accountId });
+      while (await step(adapters, logger));
+      expect(await store.getSyncRun(run.id)).toMatchObject({
+        status: 'completed',
+      });
+      // Baseline: one folder-discovery LIST + three LISTs per verification pass.
+      // Six 3.5s batches add two timed checks per pass: 7 + 4 = 11.
+      console.info(
+        'Quiet IMAP run: baseline LIST=7; timed verification LIST=' +
+          server.lists,
+      );
+      expect(server.lists).toBe(batchDuration === 0 ? 7 : 11);
+      const counts = logger.info.mock.calls
+        .map(([data]: [Record<string, unknown>, string]) => data)
+        .filter((data) => data.event === 'mail.sync.imap_commands');
+      expect(counts).toHaveLength(3);
+      expect(
+        counts.every(
+          (data) => data.yielded === false && data.stepDurationMs !== undefined,
+        ),
+      ).toBe(true);
+      const metrics = counts.map(
+        (data) =>
+          data.imapCommands as {
+            instrumented: boolean;
+            total: number;
+            byCommand: Record<string, { count: number }>;
+          },
+      );
+      expect(metrics.every((metric) => metric.instrumented)).toBe(true);
+      expect(
+        metrics.reduce(
+          (total, metric) => total + (metric.byCommand.LIST?.count ?? 0),
+          0,
+        ),
+      ).toBe(server.lists);
+      expect(metrics.reduce((total, metric) => total + metric.total, 0)).toBe(
+        batchDuration === 0 ? 67 : 71,
+      );
     },
   );
 
@@ -4358,13 +4349,13 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
     });
     const run = await service().startSync(owner, { accountId });
     await step();
-    const clock = vi.spyOn(Date, 'now');
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    clock.mockImplementation(() => now);
     let bodies = 0;
     let arrival = 0;
     server.onBody = async () => {
       now += 2000;
+      vi.setSystemTime(now);
       bodies += 1;
       if (bodies !== 2) return;
       arrival = now;
@@ -4383,32 +4374,28 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
         .execute();
     };
     const logger = { info: vi.fn() };
-    try {
-      await step(adapters, logger);
-      expect(logger.info).toHaveBeenCalledWith(
-        expect.objectContaining({
-          event: 'mail.sync.imap_commands',
-          yielded: true,
-          yieldReasons: ['push'],
-          imapCommands: expect.objectContaining({ instrumented: true }),
-        }),
-        'IMAP synchronization step command counts.',
-      );
-      expect(server.bodyReads).toEqual(['INBOX:2001', 'INBOX:2002']);
-      expect(
-        (await messages()).map((message) => message.providerMessageId),
-      ).toEqual(['UNBOUND-1', 'UNBOUND-2']);
-      await step();
-      expect(now - arrival).toBe(2000); // One controlled body read, one subsequent step.
-      expect(
-        (
-          await service().listMessages(owner, { accountIds: [accountId] })
-        ).items.map((message) => message.providerMessageId),
-      ).toContain('URGENT');
-      server.onBody = undefined;
-    } finally {
-      clock.mockRestore();
-    }
+    await step(adapters, logger);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({
+        event: 'mail.sync.imap_commands',
+        yielded: true,
+        yieldReasons: ['push'],
+        imapCommands: expect.objectContaining({ instrumented: true }),
+      }),
+      'IMAP synchronization step command counts.',
+    );
+    expect(server.bodyReads).toEqual(['INBOX:2001', 'INBOX:2002']);
+    expect(
+      (await messages()).map((message) => message.providerMessageId),
+    ).toEqual(['UNBOUND-1', 'UNBOUND-2']);
+    await step();
+    expect(now - arrival).toBe(2000); // One controlled body read, one subsequent step.
+    expect(
+      (
+        await service().listMessages(owner, { accountIds: [accountId] })
+      ).items.map((message) => message.providerMessageId),
+    ).toContain('URGENT');
+    server.onBody = undefined;
     while (await step());
     expect(await store.getSyncRun(run.id)).toMatchObject({
       status: 'completed',
@@ -4426,12 +4413,12 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
       });
     const run = await service().startSync(owner, { accountId });
     await step();
-    const clock = vi.spyOn(Date, 'now');
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    clock.mockImplementation(() => now);
     let bodies = 0;
     server.onBody = async () => {
       now += 1000;
+      vi.setSystemTime(now);
       bodies += 1;
       if (bodies !== 2) return;
       deliver('INBOX', {
@@ -4451,24 +4438,20 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
         .where('accountId', '=', accountId)
         .execute();
     };
-    try {
-      await step();
-      expect(server.bodyReads).toEqual(['INBOX:100', 'INBOX:99']);
-      expect(await store.getSyncRun(run.id)).toMatchObject({
-        phase: 'catchUp',
-        historyComplete: false,
-      });
-      await step();
-      expect(
-        (await messages()).map((message) => message.providerMessageId),
-      ).toContain('URGENT');
-      expect(
-        parseSyncCursor((await store.getSyncRun(run.id))!.changeCursor).verify,
-      ).toBeUndefined();
-      server.onBody = undefined;
-    } finally {
-      clock.mockRestore();
-    }
+    await step();
+    expect(server.bodyReads).toEqual(['INBOX:100', 'INBOX:99']);
+    expect(await store.getSyncRun(run.id)).toMatchObject({
+      phase: 'catchUp',
+      historyComplete: false,
+    });
+    await step();
+    expect(
+      (await messages()).map((message) => message.providerMessageId),
+    ).toContain('URGENT');
+    expect(
+      parseSyncCursor((await store.getSyncRun(run.id))!.changeCursor).verify,
+    ).toBeUndefined();
+    server.onBody = undefined;
     while (await step());
     expect(await store.getSyncRun(run.id)).toMatchObject({
       status: 'completed',
@@ -4508,12 +4491,12 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
     expect(await store.getSyncRun(run.id)).toMatchObject({
       historyComplete: true,
     });
-    const clock = vi.spyOn(Date, 'now');
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    clock.mockImplementation(() => now);
     let arrivals = 0;
     server.onFetchAll = () => {
       now += 4001;
+      vi.setSystemTime(now);
       arrivals += 1;
       deliver('INBOX', {
         raw: raw(`<interrupt-${arrivals}@example.com>`),
@@ -4529,7 +4512,6 @@ describe('IMAP large mailbox checkpoints and cooperative imports', () => {
       expect(arrivals).toBe(5);
     } finally {
       server.onFetchAll = undefined;
-      clock.mockRestore();
     }
     const checkpoint = parseSyncCursor(await store.getSyncCursor(accountId));
     expect(checkpoint.verify).toEqual({ excluded: {} });
@@ -4674,13 +4656,13 @@ describe('IMAP deferred exclusion rechecks', () => {
     await step();
     server.identitySearches.length = 0;
     server.selectionModes.length = 0;
-    const clock = vi.spyOn(Date, 'now');
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    clock.mockImplementation(() => now);
     const importedAt = now;
     const logger = { info: vi.fn() };
     server.onIdentitySearch = async () => {
       now += 2000;
+      vi.setSystemTime(now);
       expect(
         (
           await service().listMessages(owner, { accountIds: [accountId] })
@@ -4788,7 +4770,6 @@ describe('IMAP deferred exclusion rechecks', () => {
       ]);
     } finally {
       server.onIdentitySearch = undefined;
-      clock.mockRestore();
     }
   });
 
@@ -4990,10 +4971,12 @@ describe('IMAP bounded top history pages and folder commits', () => {
     });
     await step();
     const logger = { info: vi.fn() };
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    let readMs = 1000;
     server.onBody = () => {
-      now += 1000;
+      now += readMs;
+      vi.setSystemTime(now);
     };
     try {
       const startedAt = now;
@@ -5025,6 +5008,8 @@ describe('IMAP bounded top history pages and folder commits', () => {
       );
       // A new operation/adapter resumes the saved page. The old push does not
       // force another yield; only the first page has the independent budget.
+      // 100 ms per read keeps a 100-message page past the 2-second budget but inside the 60-second sync lease, which reads the same clock.
+      readMs = 100;
       await step();
       const before = server.bodyReads.length;
       await step(adapters, logger);
@@ -5050,7 +5035,6 @@ describe('IMAP bounded top history pages and folder commits', () => {
       ).toHaveLength(1);
     } finally {
       server.onBody = undefined;
-      clock.mockRestore();
     }
   });
 
@@ -5137,10 +5121,11 @@ describe('IMAP per-folder top page budgets', () => {
     }
     const run = await service().startSync(owner, { accountId });
     await step();
+    vi.useFakeTimers({ toFake: ['Date'] });
     let now = Date.now();
-    const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
     server.onBody = () => {
       now += 1000;
+      vi.setSystemTime(now);
     };
     const logger = { info: vi.fn() };
     try {
@@ -5168,7 +5153,6 @@ describe('IMAP per-folder top page budgets', () => {
       expect(new Set(server.bodyReads).size).toBe(6);
     } finally {
       server.onBody = undefined;
-      clock.mockRestore();
     }
   });
 });
@@ -5196,10 +5180,11 @@ describe('IMAP shared top-page commit budget', () => {
       });
       await step();
       const logger = { info: vi.fn() };
+      vi.useFakeTimers({ toFake: ['Date'] });
       let now = Date.now();
-      const clock = vi.spyOn(Date, 'now').mockImplementation(() => now);
       server.onBody = () => {
         now += 1500;
+        vi.setSystemTime(now);
       };
       try {
         const startedAt = now;
@@ -5254,7 +5239,6 @@ describe('IMAP shared top-page commit budget', () => {
         expect(new Set(final.map((item) => item.id)).size).toBe(folderCount);
       } finally {
         server.onBody = undefined;
-        clock.mockRestore();
       }
     },
   );
