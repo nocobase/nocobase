@@ -486,6 +486,37 @@ describe('TypedVariableInput - injected metaTree', () => {
     });
     expect(tag.textContent).toContain('Query');
   });
+
+  it('shows both saved labels when sibling inputs preload different branches of the same lazy node', async () => {
+    const loadFields = vi.fn(async () =>
+      ['category', 'area'].map((name) => ({
+        name,
+        title: name,
+        type: 'object',
+        paths: ['item', name],
+        children: async () => [{ name: 'id', title: 'ID', type: 'number', paths: ['item', name, 'id'] }],
+      })),
+    );
+    const metaTree: MetaTreeNode[] = [
+      { name: 'item', title: 'Loop item', type: 'object', paths: ['item'], children: loadFields },
+    ];
+    const onChange = vi.fn();
+    renderWithCtx(
+      createBareContext(),
+      <>
+        <TypedVariableInput value="{{item.category.id}}" metaTree={metaTree} onChange={onChange} />
+        <TypedVariableInput value="{{item.area.id}}" metaTree={metaTree} onChange={onChange} />
+      </>,
+    );
+
+    const [category, area] = screen.getAllByRole('button', { name: 'variable-tag' });
+    await waitFor(() => {
+      expect(category).toHaveTextContent('Loop item / category / ID');
+      expect(area).toHaveTextContent('Loop item / area / ID');
+    });
+    expect(loadFields).toHaveBeenCalledTimes(1);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
 
 describe('TypedVariableInput - editor onChange propagation', () => {
