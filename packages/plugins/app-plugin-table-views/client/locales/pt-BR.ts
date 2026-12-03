@@ -38,6 +38,7 @@ const ptBR: TableViewsResource = {
       thisMonth: 'este mês',
       lastNDays: 'os últimos N dias',
       lastDays_one: 'o último {{count}} dia',
+      lastDays_many: 'os últimos {{count}} dias',
       lastDays_other: 'os últimos {{count}} dias',
     },
     errors: {
@@ -69,7 +70,8 @@ const ptBR: TableViewsResource = {
       drag: 'Arraste para reordenar {{name}} ou use as setas',
       freeze: 'Fixar colunas iniciais',
       freezeNone: 'Nenhuma',
-      freezeCount_one: 'Primeira coluna',
+      freezeCount_one: 'Primeira {{count}} coluna',
+      freezeCount_many: 'Primeiras {{count}} colunas',
       freezeCount_other: 'Primeiras {{count}} colunas',
       widthHint:
         'Arraste a borda de uma coluna no cabeçalho para mudar a largura; clique duas vezes para ajustar ao conteúdo.',

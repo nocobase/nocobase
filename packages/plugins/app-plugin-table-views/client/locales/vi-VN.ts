@@ -67,7 +67,7 @@ const viVN: TableViewsResource = {
       drag: 'Kéo hoặc dùng phím mũi tên để sắp xếp lại {{name}}',
       freeze: 'Cố định các cột đầu',
       freezeNone: 'Không',
-      freezeCount_one: 'Cột đầu tiên',
+      freezeCount_one: '{{count}} cột đầu',
       freezeCount_other: '{{count}} cột đầu',
       widthHint:
         'Kéo mép cột ở tiêu đề bảng để đổi độ rộng; nhấp đúp để vừa với nội dung.',

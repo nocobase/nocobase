@@ -37,6 +37,7 @@ const esES: TableViewsResource = {
       thisMonth: 'este mes',
       lastNDays: 'los últimos N días',
       lastDays_one: 'el último {{count}} día',
+      lastDays_many: 'los últimos {{count}} días',
       lastDays_other: 'los últimos {{count}} días',
     },
     errors: {
@@ -68,7 +69,8 @@ const esES: TableViewsResource = {
       drag: 'Arrastra para reordenar {{name}} o usa las flechas',
       freeze: 'Fijar columnas iniciales',
       freezeNone: 'Ninguna',
-      freezeCount_one: 'Primera columna',
+      freezeCount_one: 'Primera {{count}} columna',
+      freezeCount_many: 'Primeras {{count}} columnas',
       freezeCount_other: 'Primeras {{count}} columnas',
       widthHint:
         'Arrastra el borde de una columna en el encabezado para cambiar su ancho; haz doble clic para ajustarla al contenido.',

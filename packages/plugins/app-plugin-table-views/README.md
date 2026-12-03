@@ -12,13 +12,13 @@ One table, `tableViews`, created by the plugin's migrations when the application
 
 Every path requires a signed-in person and a registered table they may open; an unknown table answers `404 TABLE_NOT_FOUND`. Writes take an `Idempotency-Key`.
 
-| Method and path                         | Permission | Does                                                                     |
-| --------------------------------------- | ---------- | ------------------------------------------------------------------------ |
-| `GET /api/tableViewSettings?table=`     | read       | The person's settings, the everyone default and both permission answers |
-| `PUT /api/tableViewSettings`            | customize  | Creates or replaces the person's settings                               |
-| `DELETE /api/tableViewSettings?table=`  | customize  | Deletes the person's settings                                           |
-| `PUT /api/tableViewDefaults`            | publish    | Creates or replaces the everyone default                                |
-| `DELETE /api/tableViewDefaults?table=`  | publish    | Deletes the everyone default                                            |
+| Method and path                        | Permission | Does                                                                    |
+| -------------------------------------- | ---------- | ----------------------------------------------------------------------- |
+| `GET /api/tableViewSettings?table=`    | read       | The person's settings, the everyone default and both permission answers |
+| `PUT /api/tableViewSettings`           | customize  | Creates or replaces the person's settings                               |
+| `DELETE /api/tableViewSettings?table=` | customize  | Deletes the person's settings                                           |
+| `PUT /api/tableViewDefaults`           | publish    | Creates or replaces the everyone default                                |
+| `DELETE /api/tableViewDefaults?table=` | publish    | Deletes the everyone default                                            |
 
 A refused permission answers `403` with `TABLE_VIEW_CUSTOMIZE_DENIED` or `TABLE_VIEW_PUBLISH_DENIED`; conditions or sort outside the table's allow list answer `400 TABLE_VIEW_FIELD_NOT_ALLOWED`, `TABLE_VIEW_FILTER_VALUE_INVALID` or `TABLE_VIEW_QUERY_INVALID`.
 

@@ -36,7 +36,8 @@ const frFR: TableViewsResource = {
       thisWeek: 'cette semaine',
       thisMonth: 'ce mois-ci',
       lastNDays: 'les N derniers jours',
-      lastDays_one: 'le dernier jour',
+      lastDays_one: 'le dernier {{count}} jour',
+      lastDays_many: 'les {{count}} derniers jours',
       lastDays_other: 'les {{count}} derniers jours',
     },
     errors: {
@@ -69,7 +70,8 @@ const frFR: TableViewsResource = {
       drag: 'Faites glisser pour réordonner {{name}}, ou utilisez les flèches',
       freeze: 'Figer les premières colonnes',
       freezeNone: 'Aucune',
-      freezeCount_one: 'Première colonne',
+      freezeCount_one: '{{count}} première colonne',
+      freezeCount_many: '{{count}} premières colonnes',
       freezeCount_other: '{{count}} premières colonnes',
       widthHint:
         'Faites glisser le bord d’une colonne dans l’en-tête pour changer sa largeur ; double-cliquez pour l’ajuster au contenu.',

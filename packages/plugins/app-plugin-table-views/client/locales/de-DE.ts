@@ -37,7 +37,7 @@ const deDE: TableViewsResource = {
       thisWeek: 'diese Woche',
       thisMonth: 'diesen Monat',
       lastNDays: 'den letzten N Tagen',
-      lastDays_one: 'dem letzten Tag',
+      lastDays_one: 'dem letzten {{count}} Tag',
       lastDays_other: 'den letzten {{count}} Tagen',
     },
     errors: {
@@ -70,7 +70,7 @@ const deDE: TableViewsResource = {
       drag: 'Ziehen oder Pfeiltasten verwenden, um {{name}} zu verschieben',
       freeze: 'Erste Spalten fixieren',
       freezeNone: 'Keine',
-      freezeCount_one: 'Erste Spalte',
+      freezeCount_one: 'Erste {{count}} Spalte',
       freezeCount_other: 'Erste {{count}} Spalten',
       widthHint:
         'Ziehen Sie den Rand einer Spalte in der Kopfzeile, um die Breite zu ändern; doppelklicken Sie, um sie an den Inhalt anzupassen.',

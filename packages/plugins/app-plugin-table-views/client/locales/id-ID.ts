@@ -68,7 +68,7 @@ const idID: TableViewsResource = {
       drag: 'Seret atau gunakan tombol panah untuk mengurutkan ulang {{name}}',
       freeze: 'Bekukan kolom awal',
       freezeNone: 'Tidak ada',
-      freezeCount_one: 'Kolom pertama',
+      freezeCount_one: '{{count}} kolom pertama',
       freezeCount_other: '{{count}} kolom pertama',
       widthHint:
         'Seret tepi kolom di header tabel untuk mengubah lebarnya; klik dua kali untuk menyesuaikan dengan isi.',
