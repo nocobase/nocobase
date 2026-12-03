@@ -343,3 +343,124 @@ describe('DataTable extension points', () => {
     expect(onSearch).toHaveBeenLastCalledWith('vpn');
   });
 });
+
+/**
+ * The markup the table rendered before `views`, `conditions` and `searchBox` existed, recorded in
+ * `__snapshots__/data-table.test.tsx.snap` from that earlier source with the same props. A table that passes none of
+ * them must keep rendering it exactly, after the same interactions; regenerate the files only for a change that is
+ * meant to alter every table.
+ */
+describe('DataTable without the extension props', () => {
+  type Ticket = { id: string; title: string; status: string };
+  const tickets: Ticket[] = Array.from({ length: 23 }, (_, index) => ({
+    id: `T-${String(index + 1).padStart(2, '0')}`,
+    title: `Ticket ${index + 1}`,
+    status: index % 3 ? 'Open' : 'Closed',
+  }));
+  const ticketColumns: ColumnDef<Ticket>[] = [
+    {
+      accessorKey: 'id',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title='Code' />
+      ),
+    },
+    {
+      accessorKey: 'title',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title='Title' />
+      ),
+    },
+    { accessorKey: 'status', header: 'Status' },
+  ];
+  const markup = (container: HTMLElement) =>
+    container.innerHTML.replace(/(_r_|«r|:r)[0-9a-z]+(»|_|:)/gu, '$1id$2');
+  const phone = (matches: boolean) =>
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+
+  function Tickets(props: {
+    readonly data?: readonly Ticket[];
+    readonly loading?: boolean;
+    readonly cards?: boolean;
+  }) {
+    const [pagination, setPagination] = useState<PaginationState>({
+      pageIndex: 0,
+      pageSize: 10,
+    });
+    return (
+      <DataTable
+        columns={ticketColumns}
+        data={props.data ?? tickets}
+        loading={props.loading}
+        getRowId={(row) => row.id}
+        paginationState={pagination}
+        onPaginationChange={setPagination}
+        sortableColumns={['id', 'title']}
+        search={<input aria-label='Search tickets' />}
+        filters={<button type='button'>Status</button>}
+        filterCount={1}
+        filtered={props.data?.length === 0}
+        onClearFilters={() => {}}
+        summary={<span>23 tickets</span>}
+        getColumnLabel={(column) => column.id}
+        emptyMessage='No tickets'
+        {...(props.cards
+          ? {
+              renderCard: (row) => (
+                <div>
+                  {row.original.id} {row.original.title}
+                </div>
+              ),
+            }
+          : {})}
+      />
+    );
+  }
+
+  it.each([
+    ['desktop', {}],
+    ['empty', { data: [] }],
+    ['loading', { loading: true }],
+  ] as const)('renders the %s table as before', async (name, props) => {
+    phone(false);
+    const { container } = await renderWithApp(<Tickets {...props} />, {
+      namespace,
+      namespaces,
+    });
+    expect(markup(container)).toMatchSnapshot();
+    vi.unstubAllGlobals();
+  });
+
+  it('renders phone cards as before', async () => {
+    phone(true);
+    const { container } = await renderWithApp(<Tickets cards />, {
+      namespace,
+      namespaces,
+    });
+    expect(markup(container)).toMatchSnapshot();
+    vi.unstubAllGlobals();
+  });
+
+  it('pages, sorts and selects as before', async () => {
+    phone(false);
+    const user = userEvent.setup();
+    const { container } = await renderWithApp(<Tickets />, {
+      namespace,
+      namespaces,
+    });
+    await user.click(screen.getByRole('button', { name: 'Go to next page' }));
+    await user.click(
+      screen.getByRole('button', { name: 'Title', exact: true }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Desc', exact: true }),
+    );
+    await user.keyboard('{Escape}');
+    expect(markup(container)).toMatchSnapshot();
+    vi.unstubAllGlobals();
+  });
+});
