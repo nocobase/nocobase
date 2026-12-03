@@ -8,12 +8,16 @@
  */
 
 import type { Context, Next } from '@nocobase/actions';
+import type { Model, Transactionable } from '@nocobase/database';
 import { InstallOptions, Plugin } from '@nocobase/server';
 import _ from 'lodash';
 import flowModelTemplates from './resources/flowModelTemplates';
 import flowModelTemplateUsages from './resources/flowModelTemplateUsages';
 import { FlowModelRepository } from '@nocobase/plugin-flow-engine';
 import { uid } from '@nocobase/utils';
+
+type FlowModelSaveOptions = Transactionable & { context?: { duplicatedFrom?: string } };
+
 export class PluginBlockReferenceServer extends Plugin {
   async load() {
     this.app.resourceManager.define(flowModelTemplates);
@@ -123,19 +127,26 @@ export class PluginBlockReferenceServer extends Plugin {
       return Array.from(uids);
     };
 
-    const syncUsages = async (instanceUid: string, options: any, { transaction }: { transaction?: any } = {}) => {
+    const syncUsages = async (
+      modelUid: string,
+      options: unknown,
+      { transaction, context }: FlowModelSaveOptions = {},
+    ) => {
       const usageRepo = this.db.getRepository('flowModelTemplateUsages');
-      const currentUids = _.uniq(extractTemplateUids(options).map(String));
+      const templateUids = extractTemplateUids(options);
+      // duplicate() generated a fresh model UID. Create its references once, in the model's transaction.
+      if (context?.duplicatedFrom) {
+        for (const templateUid of templateUids) {
+          await usageRepo.create({ values: { uid: uid(), templateUid, modelUid }, transaction });
+        }
+        return;
+      }
 
-      await usageRepo.destroy({
-        filter: { modelUid: instanceUid },
-        transaction,
-      });
-
-      for (const templateUid of currentUids) {
+      await usageRepo.destroy({ filter: { modelUid }, transaction });
+      for (const templateUid of templateUids) {
         await usageRepo.updateOrCreate({
           filterKeys: ['templateUid', 'modelUid'],
-          values: { uid: uid(), templateUid, modelUid: instanceUid },
+          values: { uid: uid(), templateUid, modelUid },
           transaction,
           context: { disableAfterDestroy: true },
         });
@@ -175,12 +186,13 @@ export class PluginBlockReferenceServer extends Plugin {
     // 区块保存时维护 usage：
     // - referenceSettings.useTemplate.templateUid（且 mode!==copy）
     // - popupSettings.openView.popupTemplateUid + popupTemplateMode!==copy
-    const handleFlowModelSave = async (instance: any, { transaction }: any = {}) => {
-      const instanceUid = instance?.get?.('uid') || instance?.uid;
-      if (!instanceUid) return;
-
-      const options = parseOptions(instance?.get?.('options') || instance?.options);
-      await syncUsages(instanceUid, options, { transaction });
+    const handleFlowModelSave = async (
+      instance: Model | { uid: string; options?: unknown },
+      options: FlowModelSaveOptions,
+    ) => {
+      const model = 'get' in instance ? { uid: instance.get('uid'), options: instance.get('options') } : instance;
+      if (typeof model.uid !== 'string' || !model.uid) return;
+      await syncUsages(model.uid, parseOptions(model.options), options);
     };
 
     this.db.on('flowModels.afterSaveWithAssociations', handleFlowModelSave);
@@ -238,19 +250,6 @@ export class PluginBlockReferenceServer extends Plugin {
           const instanceUid = node?.uid;
           if (!instanceUid) continue;
           await removeUsagesByInstances([instanceUid], { transaction: ctx.transaction });
-        }
-        return;
-      }
-
-      if (actionName === 'duplicate') {
-        await next();
-        const raw = ctx.body?.data ?? ctx.body;
-        const nodes = collectFlowModelsFromTree(raw);
-        for (const node of nodes) {
-          const instanceUid = node?.uid;
-          if (!instanceUid) continue;
-          const currentOptions = parseOptions(node);
-          await syncUsages(instanceUid, currentOptions, { transaction: ctx.transaction });
         }
         return;
       }
