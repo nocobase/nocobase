@@ -1,6 +1,5 @@
 export {
   AgentPatchSchema,
-  ChatAgentCreateSchema,
   chatAgentId,
   createAgentService,
   isWorkable,

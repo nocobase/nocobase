@@ -110,7 +110,6 @@ export async function agentViews(
         busy: 0,
         suggestion: null,
         canEdit: options.canEdit,
-        canDelete: options.canEdit,
         serviceTitle:
           options.modelServices?.find(
             (service) => service.name === agent.chat?.modelService,
@@ -132,7 +131,6 @@ export async function agentViews(
           ? options.suggestion(agent.tool, agent.model)
           : null,
       canEdit: options.canEdit && agent.source === 'runner',
-      canDelete: false,
     };
   });
 }

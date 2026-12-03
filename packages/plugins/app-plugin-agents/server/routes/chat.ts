@@ -357,7 +357,7 @@ export function createChatRoutes(
   };
   /**
    * The Chat Agent a chat-panel conversation answers with: the usable Chat Agent of `ref`, the model it names; without
-   * one, the system default chat model's, else the first the caller may use. 400 `CHAT_AGENT_UNAVAILABLE` when the
+   * one, the team default Agent when it is a Chat Agent the caller may use, else the first the caller may use. 400 `CHAT_AGENT_UNAVAILABLE` when the
    * model has none the caller may use now (removed, disabled, limited to other roles, or its service is unavailable),
    * `NO_CHAT_AGENT` when there is none at all.
    */
@@ -366,7 +366,7 @@ export function createChatRoutes(
     ref: ModelRef | null | undefined,
   ): Promise<Agent> => {
     const usable = usableChatAgents(
-      await services.agents.list(),
+      await services.chatAgents.list(),
       services.models.enabled ? await services.models.services.list() : [],
       await context.get('caller').chatAudience(),
     );
@@ -382,9 +382,9 @@ export function createChatRoutes(
     const catalog = services.models.enabled
       ? await services.models.gateway.catalog('chat')
       : null;
-    const fallback = catalog?.defaultModel ?? null;
-    const agent =
-      (fallback ? usableChatAgent(usable, fallback) : null) ?? usable[0];
+    // The team default Agent when it is a Chat Agent the caller may use, else the first.
+    const teamDefault = services.definitions.defaultAgentId;
+    const agent = usable.find((item) => item.id === teamDefault) ?? usable[0];
     // With no chat model at all, the answer stays what it was before Chat Agents.
     if (!agent && !catalog?.services.some((service) => service.models.length))
       throw invalid('No enabled chat model is configured.');
@@ -398,9 +398,7 @@ export function createChatRoutes(
   const scopedModel = (record: { metadata?: unknown }): boolean => {
     const model = (
       record.metadata as
-        | { onlineAgent?: { config?: { model?: unknown } } }
-        | null
-        | undefined
+        { onlineAgent?: { config?: { model?: unknown } } } | null | undefined
     )?.onlineAgent?.config?.model;
     return Array.isArray(model) && model.length > 0;
   };

@@ -33,7 +33,6 @@ import {
 } from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
-import { AddAgent } from './add-agent.js';
 import { AgentDialog } from './agent-dialog.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
@@ -59,7 +58,6 @@ export function RunnerAgentsSection(): ReactElement {
   const [kind, setKind] = useState<KindFilter>('all');
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<AgentView | null>(null);
-  const [adding, setAdding] = useState(false);
   const agents = useQuery({
     queryKey: agentsKeys.agents,
     queryFn: () => api.agents(),
@@ -135,12 +133,6 @@ export function RunnerAgentsSection(): ReactElement {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button
-            onClick={() => setAdding(true)}
-            data-testid='agents-available-open'
-          >
-            {t('agents.available.open')}
-          </Button>
         </div>
       </div>
       {agents.isError && !agents.data ? (
@@ -162,11 +154,6 @@ export function RunnerAgentsSection(): ReactElement {
         <AgentTable agents={ordered(visible)} onEdit={setEditing} />
       )}
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
-      <AddAgent
-        open={adding}
-        onClose={() => setAdding(false)}
-        agents={agents.data ?? []}
-      />
     </section>
   );
 }

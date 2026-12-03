@@ -24,7 +24,7 @@ describe('who may chat with an agent', () => {
 
   const limit = async (id: string, chatRoles: string[] | null) => {
     const current = await h.services.agents.get(id);
-    return h.request('PATCH', `/agents/${id}`, {
+    return h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'admin',
       can: MANAGE,
       body: { chatRoles, expectedRevision: current.revision },
@@ -198,7 +198,7 @@ describe('who may chat with an agent', () => {
     expect(saved.status).toBe(200);
     expect(saved.body.data.chatRoles).toEqual(['sales']);
     // Only managers of agents change it.
-    const refused = await h.request('PATCH', `/agents/${sales}`, {
+    const refused = await h.request('PATCH', `/test-legacy/agents/${sales}`, {
       user: 'alice',
       can: ['agents.agents/read'],
       body: { chatRoles: null, expectedRevision: saved.body.data.revision },

@@ -1,14 +1,47 @@
 /**
- * Chat Agents: one per chat model of a model service, added on the Agent page (`POST agents/chatAgents`), edited and
- * removed there, offered by name in the chat panel (`GET agents/models?chatAgents=true`), and the only way a panel
- * chat reaches a model. They never take work: dispatch and the roster know only Runner agents.
+ * Chat Agents (`docs/agents-config.md`): never stored. The configuration defines them (`agents.agents.<key>.chat`),
+ * and while stored services are still read each chat model of a stored service is one too. The Agent page lists them
+ * read-only, the chat panel offers the usable ones by name with the team default first, and a panel chat answers only
+ * through one. They never take work.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { chatAgentId } from '../server/core/agents/index.js';
+import type { DefinitionsInput } from '../server/core/agents/definitions.js';
 import { createHarness, type Harness } from './harness.js';
 
 const MANAGE = ['agents.agents/manage'];
+
+const CONFIG: DefinitionsInput = {
+  modelServices: {
+    services: {
+      acme: {
+        provider: 'openai-compatible',
+        baseUrl: 'http://acme.invalid/v1',
+        apiKeyEnv: 'ACME_KEY',
+        title: { 'en-US': 'Acme AI', 'zh-CN': 'Acme 智能' },
+        models: [{ value: 'vectors', kind: 'embedding', dimensions: 256 }],
+      },
+      keyless: { provider: 'openai', apiKeyEnv: 'NOT_SET' },
+    },
+  },
+  agents: {
+    daily: {
+      chat: { service: 'acme', model: 'fast' },
+      name: { 'en-US': 'Daily assistant', 'zh-CN': '日常助手' },
+      description: 'Answers questions',
+      effort: 'low',
+    },
+    deep: {
+      chat: { service: 'acme', model: 'deep' },
+      webSearch: false,
+      chatRoles: ['sales'],
+    },
+    off: { chat: { service: 'acme', model: 'old' }, enabled: false },
+    nokey: { chat: { service: 'keyless', model: 'gpt-x' } },
+  },
+  defaultAgent: 'deep',
+};
 
 describe('Chat Agents', () => {
   let h: Harness;
@@ -17,198 +50,183 @@ describe('Chat Agents', () => {
     await h?.close();
   });
 
-  async function setUp() {
-    h = await createHarness({ chatAgents: false });
-    await h.services.models.services.create({
-      title: 'Acme AI',
-      provider: 'openai-compatible',
-      baseUrl: 'http://acme.invalid/v1',
-      apiKey: 'acme-key',
-      models: [
-        { value: 'fast', label: 'Fast' },
-        { value: 'deep', label: 'Deep' },
-        { value: 'vectors', kind: 'embedding' },
-      ],
-    });
-  }
-  const add = (body: unknown, can = MANAGE) =>
-    h.request('POST', '/agents/chatAgents', { user: 'admin', can, body });
-  const panelModels = async (user = 'alice') =>
+  const SALES = { 'x-test-roles': 'sales' };
+  const panelModels = async (
+    user = 'alice',
+    headers: Record<string, string> = {},
+  ) =>
     (
       await h.request('GET', '/agents/models?kind=chat&chatAgents=true', {
         user,
+        headers,
       })
     ).body.data;
+  const agentList = async () =>
+    (await h.request('GET', '/agents', { user: 'admin', can: MANAGE })).body
+      .data as {
+      id: string;
+      name: string;
+      definedBy?: string;
+      configKey?: string;
+      unusable: string | null;
+      status: string;
+      nameText: unknown;
+      chat: unknown;
+    }[];
 
-  it('adds one per chat model, named after the service and model, and refuses a second or a model the service lacks', async () => {
-    await setUp();
+  it('makes the configuration’s Chat Agents, read-only, with what is wrong said per agent', async () => {
+    h = await createHarness({ config: CONFIG, env: { ACME_KEY: 'k' } });
+    const listed = await agentList();
+    const byKey = (key: string) =>
+      listed.find((agent) => agent.configKey === key);
+    expect(byKey('daily')).toMatchObject({
+      id: chatAgentId('acme', 'fast'),
+      name: 'Daily assistant',
+      definedBy: 'config',
+      status: 'enabled',
+      unusable: null,
+      nameText: {
+        key: 'Daily assistant',
+        ns: '',
+        values: { 'en-US': 'Daily assistant', 'zh-CN': '日常助手' },
+      },
+      chat: {
+        modelService: 'acme',
+        model: 'fast',
+        effort: 'low',
+        webSearch: true,
+      },
+    });
+    // No name: the service's title and the model.
+    expect(byKey('deep')?.name).toBe('Acme AI · deep');
+    expect(byKey('off')).toMatchObject({ status: 'disabled' });
+    expect(byKey('nokey')).toMatchObject({ unusable: 'serviceUnavailable' });
+
+    // The service offers what the agents name and what it lists, the key never shown.
+    const services = (
+      await h.request('GET', '/agents/services', {
+        user: 'admin',
+        can: ['agents.services/read'],
+      })
+    ).body.data;
+    expect(services[0]).toMatchObject({
+      name: 'acme',
+      source: 'config',
+      apiKeySet: true,
+    });
     expect(
-      (await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] }, []))
-        .status,
-    ).toBe(403);
-    const created = await add({
-      modelService: 'acme-ai',
-      agents: [
-        { model: 'fast', description: 'Quick answers', effort: 'low' },
-        { model: 'deep' },
+      services[0].models.map((model: { value: string }) => model.value),
+    ).toEqual(['vectors', 'fast', 'deep', 'old']);
+    expect(JSON.stringify(services)).not.toContain('"k"');
+
+    // Nothing is changed over HTTP.
+    for (const [method, path] of [
+      ['PATCH', `/agents/${chatAgentId('acme', 'fast')}`],
+      ['POST', '/agents/runnerAgents'],
+      ['PATCH', '/agents/services/acme'],
+    ] as const) {
+      const refused = await h.request(method, path, {
+        user: 'admin',
+        can: [...MANAGE, 'agents.services/manage'],
+        body:
+          method === 'PATCH' && path.includes('services')
+            ? { title: 'X' }
+            : path.includes('runnerAgents')
+              ? { tool: 'codex', model: 'x', description: 'x' }
+              : { description: 'x', expectedRevision: 1 },
+      });
+      expect(refused.status).toBe(400);
+      expect(refused.body.error.metadata).toMatchObject({
+        reason: 'READ_ONLY',
+      });
+    }
+  });
+
+  it('offers the panel the usable Chat Agents by name, the team default first', async () => {
+    h = await createHarness({ config: CONFIG, env: { ACME_KEY: 'k' } });
+    const all = await panelModels('alice');
+    expect(all).toHaveLength(1);
+    // `deep` is limited to sales; `off` is disabled; `nokey` has no key.
+    expect(
+      all[0].models.map((model: { label: string }) => model.label),
+    ).toEqual(['Daily assistant']);
+    const sales = await panelModels('sam', SALES);
+    expect(
+      sales[0].models.map((model: { label: string }) => model.label),
+    ).toEqual(['Acme AI · deep', 'Daily assistant']);
+  });
+
+  it('makes one per chat model of a stored service, until the configuration stops reading them', async () => {
+    h = await createHarness();
+    await h.services.models.services.create({
+      title: 'Stored AI',
+      provider: 'openai-compatible',
+      baseUrl: 'http://stored.invalid/v1',
+      apiKey: 'stored-key',
+      models: [
+        { value: 'one' },
+        { value: 'two', label: 'Two' },
+        { value: 'vec', kind: 'embedding' },
       ],
     });
+    const listed = await agentList();
+    expect(
+      listed
+        .filter((agent) => agent.definedBy === 'database' && agent.chat)
+        .map((agent) => agent.name),
+    ).toEqual(['Stored AI · one', 'Stored AI · Two']);
+
+    await h.close();
+    h = await createHarness({ config: { legacyDatabase: false } });
+    expect((await agentList()).filter((agent) => agent.chat)).toEqual([]);
+  });
+
+  it('starts a panel chat with the team default, never hands it work, and leaves a chat readable once its agent is gone', async () => {
+    h = await createHarness({ config: CONFIG, env: { ACME_KEY: 'k' } });
+    const created = await h.request('POST', '/agents/conversations', {
+      user: 'sam',
+      headers: SALES,
+      body: {},
+    });
     expect(created.status).toBe(201);
-    expect(created.body.data).toEqual([
-      expect.objectContaining({
-        id: chatAgentId('acme-ai', 'fast'),
-        name: 'Acme AI · Fast',
-        description: 'Quick answers',
-        source: 'service',
-        chat: {
-          modelService: 'acme-ai',
-          model: 'fast',
-          effort: 'low',
-          webSearch: true,
-        },
-      }),
-      expect.objectContaining({ name: 'Acme AI · Deep' }),
-    ]);
-    expect(
-      (await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] }))
-        .body.error.metadata,
-    ).toMatchObject({ reason: 'AGENT_EXISTS' });
-    expect(
-      (await add({ modelService: 'acme-ai', agents: [{ model: 'vectors' }] }))
-        .body.error.metadata,
-    ).toMatchObject({ reason: 'MODEL_UNAVAILABLE' });
-    expect(
-      (await add({ modelService: 'nowhere', agents: [{ model: 'fast' }] }))
-        .body.error.metadata,
-    ).toMatchObject({ reason: 'SERVICE_UNAVAILABLE' });
-
-    const page = await h.request('GET', '/agents', {
-      user: 'admin',
-      can: MANAGE,
-    });
-    const fast = page.body.data.find(
-      (agent: { id: string }) => agent.id === chatAgentId('acme-ai', 'fast'),
+    const id = created.body.data.id;
+    const config = await h.request(
+      'GET',
+      `/agents/conversations/${id}/config`,
+      { user: 'sam', headers: SALES },
     );
-    expect(fast).toMatchObject({ canDelete: true, unusable: null });
-  });
-
-  it('edits only what a Chat Agent has, removes it, and adds it again', async () => {
-    await setUp();
-    await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });
-    const id = chatAgentId('acme-ai', 'fast');
-    const patch = async (body: Record<string, unknown>) =>
-      h.request('PATCH', `/agents/${id}`, {
-        user: 'admin',
-        can: MANAGE,
-        body: {
-          ...body,
-          expectedRevision: (await h.services.agents.get(id)).revision,
-        },
-      });
-    const edited = await patch({
-      name: 'Helper',
-      effort: 'high',
-      webSearch: false,
+    expect(config.body.data.selectedModel).toEqual({
+      modelService: 'acme',
+      model: 'deep',
     });
-    expect(edited.status).toBe(200);
-    expect(edited.body.data).toMatchObject({
-      name: 'Helper',
-      chat: { effort: 'high', webSearch: false },
-    });
-    expect(
-      (await patch({ permissionMode: 'bypass' })).body.error.metadata,
-    ).toMatchObject({ reason: 'FIELD_UNSUPPORTED' });
-    // An empty name goes back to the one made from the service and model.
-    expect((await patch({ name: '' })).body.data.name).toBe('Acme AI · Fast');
 
-    const removed = await h.request('DELETE', `/agents/${id}`, {
-      user: 'admin',
-      can: MANAGE,
-    });
-    expect(removed.status).toBe(204);
-    expect(await panelModels()).toEqual([]);
-    expect(
-      (await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] }))
-        .status,
-    ).toBe(201);
-    expect((await panelModels())[0].models).toHaveLength(1);
-  });
-
-  it('offers the panel its Chat Agents by name, never takes work, and leaves a chat readable once its agent is gone', async () => {
-    await setUp();
-    expect(await panelModels()).toEqual([]);
-    expect(
-      (
-        await h.request('POST', '/agents/conversations', {
-          user: 'alice',
-          body: {},
-        })
-      ).body.error.metadata,
-    ).toMatchObject({ reason: 'NO_CHAT_AGENT' });
-
-    await add({
-      modelService: 'acme-ai',
-      agents: [{ model: 'deep', description: 'Thinks it through' }],
-    });
-    const [service] = await panelModels();
-    expect(service.models).toEqual([
-      expect.objectContaining({
-        value: 'deep',
-        label: 'Acme AI · Deep',
-        agent: expect.objectContaining({
-          id: chatAgentId('acme-ai', 'deep'),
-          description: 'Thinks it through',
-        }),
-      }),
-    ]);
-
-    // Dispatch and the roster know only Runner agents.
+    // Dispatch and the roster know only Coding Agents.
     const roster = await h.request('GET', '/agents/available', {
       user: 'admin',
       can: MANAGE,
     });
     expect(
-      roster.body.data.some(
-        (agent: { id: string }) => agent.id === chatAgentId('acme-ai', 'deep'),
+      roster.body.data.some((agent: { id: string }) =>
+        agent.id.startsWith('chat-'),
       ),
     ).toBe(false);
 
-    const created = await h.request('POST', '/agents/conversations', {
+    // A model with no usable Chat Agent is refused, and an existing chat on it only reads.
+    const refused = await h.request('POST', '/agents/conversations', {
       user: 'alice',
-      body: {},
+      body: { selectedModel: { modelService: 'acme', model: 'old' } },
     });
-    expect(created.status).toBe(201);
-    const id = created.body.data.id;
-    const config = await h.request('GET', `/agents/conversations/${id}/config`, {
-      user: 'alice',
-    });
-    expect(config.body.data.selectedModel).toEqual({
-      modelService: 'acme-ai',
-      model: 'deep',
-    });
-
-    await h.disableAgent(chatAgentId('acme-ai', 'deep'));
-    const refused = await h.request(
-      'POST',
-      `/agents/conversations/${id}/messages`,
-      {
-        user: 'alice',
-        body: {
-          message: {
-            id: 'question',
-            role: 'user',
-            parts: [{ type: 'text', text: 'Still there?' }],
-          },
-        },
-      },
-    );
     expect(refused.status).toBe(400);
     expect(refused.body.error.metadata).toMatchObject({
       reason: 'CHAT_AGENT_UNAVAILABLE',
     });
     expect(
-      (await h.request('GET', `/agents/conversations/${id}`, { user: 'alice' }))
-        .status,
+      (
+        await h.request('GET', `/agents/conversations/${id}`, {
+          user: 'sam',
+          headers: SALES,
+        })
+      ).status,
     ).toBe(200);
   });
 });

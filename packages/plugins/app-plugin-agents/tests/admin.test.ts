@@ -131,7 +131,7 @@ describe('admin API', () => {
     expect(list.body.data).toEqual([
       expect.objectContaining({ id, status: 'disabled', canEdit: false }),
     ]);
-    const reader = await h.request('PATCH', `/agents/${id}`, {
+    const reader = await h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'bob',
       can: ['agents.agents/read'],
       body: { description: 'Reviews', enabled: true, expectedRevision: 1 },
@@ -219,7 +219,7 @@ describe('admin API', () => {
       status: 'disabled',
       modelEntries: [{ tool: 'codex', model: 'gpt-6-astra', effort: 'medium' }],
     });
-    const bare = await h.request('PATCH', `/agents/${id}`, {
+    const bare = await h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'alice',
       can: ADMIN,
       body: { enabled: true, expectedRevision: 1 },
@@ -229,7 +229,7 @@ describe('admin API', () => {
       reason: 'GOOD_AT_REQUIRED',
     });
     // Neither Codex nor Claude Code takes `minimal`.
-    const effort = await h.request('PATCH', `/agents/${id}`, {
+    const effort = await h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'alice',
       can: ADMIN,
       body: { effort: 'minimal', expectedRevision: 1 },
@@ -238,7 +238,7 @@ describe('admin API', () => {
     expect(effort.body.error.metadata).toMatchObject({
       reason: 'EFFORT_UNSUPPORTED',
     });
-    const enabled = await h.request('PATCH', `/agents/${id}`, {
+    const enabled = await h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'alice',
       can: ADMIN,
       body: {
@@ -255,7 +255,7 @@ describe('admin API', () => {
       modelEntries: [{ tool: 'codex', model: 'gpt-6-astra', effort: 'high' }],
       revision: 2,
     });
-    const stale = await h.request('PATCH', `/agents/${id}`, {
+    const stale = await h.request('PATCH', `/test-legacy/agents/${id}`, {
       user: 'alice',
       can: ADMIN,
       body: { enabled: false, expectedRevision: 1 },
@@ -272,7 +272,7 @@ describe('admin API', () => {
     });
     // The application's own agents are changed through the application.
     const own = await h.createAgent({ name: 'Manager' });
-    const managed = await h.request('PATCH', `/agents/${own}`, {
+    const managed = await h.request('PATCH', `/test-legacy/agents/${own}`, {
       user: 'alice',
       can: ADMIN,
       body: { description: 'x', expectedRevision: 1 },

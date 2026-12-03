@@ -704,6 +704,10 @@ const agentObject = z.object({
     description:
       '`runner`: one of the coding tools and models runners report (a Coding Agent); `system`: kept by the application; `service`: a model service’s chat model (a Chat Agent).',
   }),
+  definedBy: z.enum(['config', 'database']).optional().meta({
+    description:
+      '`config` when the configuration defines it, `database` when it was stored before; both are read-only.',
+  }),
   chat: z
     .object({
       modelService: z.string().meta({ description: 'Its model service.' }),
@@ -807,9 +811,9 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
-    canDelete: z.boolean().optional().meta({
+    configKey: z.string().optional().meta({
       description:
-        'Whether the caller may remove it: a Chat Agent only; a Coding Agent is disabled instead.',
+        'The key the configuration defines it under (`agents.agents.<key>`); absent for one stored before.',
     }),
     serviceTitle: z.string().nullable().optional().meta({
       description:

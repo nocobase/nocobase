@@ -36,3 +36,59 @@ export function useWhere(): (agent: AgentView) => string {
           ? t('agents.where.team', { count: runners.team })
           : t('agents.where.personal', { count: runners.personal });
 }
+
+/** A YAML scalar: JSON's quoting is YAML's too. */
+const yamlValue = (value: string): string => JSON.stringify(value);
+
+/** A key for an agent the configuration does not name yet: its name, lowercased, with dashes. */
+function keyOf(agent: AgentView): string {
+  if (agent.configKey) return agent.configKey;
+  const slug = agent.name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-+|-+$/gu, '')
+    .slice(0, 48);
+  return slug || agent.id;
+}
+
+/** The agent as `agents.agents` in config.yml writes it: what "Copy configuration" copies. */
+export function agentSnippet(agent: AgentView): string {
+  const lines = [`${keyOf(agent)}:`];
+  if (agent.chat)
+    lines.push(
+      `  chat: { service: ${yamlValue(agent.chat.modelService)}, model: ${yamlValue(agent.chat.model)} }`,
+    );
+  else if (agent.tool && agent.model)
+    lines.push(
+      `  coding: { tool: ${yamlValue(agent.tool)}, model: ${yamlValue(agent.model)} }`,
+    );
+  const name = agent.nameText?.values;
+  if (name)
+    lines.push(
+      '  name:',
+      ...Object.entries(name).map(
+        ([locale, text]) => `    ${locale}: ${yamlValue(text)}`,
+      ),
+    );
+  else lines.push(`  name: ${yamlValue(agent.name)}`);
+  const description = agent.descriptionText?.values;
+  if (description)
+    lines.push(
+      '  description:',
+      ...Object.entries(description).map(
+        ([locale, text]) => `    ${locale}: ${yamlValue(text)}`,
+      ),
+    );
+  else if (agent.description)
+    lines.push(`  description: ${yamlValue(agent.description)}`);
+  if (agent.effort) lines.push(`  effort: ${agent.effort}`);
+  if (agent.chat) lines.push(`  webSearch: ${agent.chat.webSearch}`);
+  const permissionMode = agent.toolPolicy?.permissionMode;
+  if (!agent.chat && permissionMode)
+    lines.push(`  permissionMode: ${permissionMode}`);
+  if (agent.chatRoles?.length)
+    lines.push(`  chatRoles: [${agent.chatRoles.map(yamlValue).join(', ')}]`);
+  lines.push(`  enabled: ${agent.status !== 'disabled'}`);
+  return `${lines.join('\n')}\n`;
+}

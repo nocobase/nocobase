@@ -103,11 +103,25 @@ export function createModelRoutes(
         });
       // The chat panel's list: only the models people added as Chat Agents and the caller may talk to.
       const usable = usableChatAgents(
-        await agents.agents.list(),
+        await agents.chatAgents.list(),
         await online.services.list(),
         await context.get('caller').chatAudience(),
       );
-      const data = chatAgentModels(services, usable);
+      // The team default Agent first, so the panel starts with it.
+      const teamDefault = agents.definitions.defaultAgentId;
+      const first = (service: (typeof services)[number]) =>
+        service.models.some((model) => model.agent?.id === teamDefault);
+      const listed = chatAgentModels(services, usable).map((service) => ({
+        ...service,
+        models: [
+          ...service.models.filter((model) => model.agent?.id === teamDefault),
+          ...service.models.filter((model) => model.agent?.id !== teamDefault),
+        ],
+      }));
+      const data = [
+        ...listed.filter(first),
+        ...listed.filter((service) => !first(service)),
+      ];
       return context.json({ data, meta: { total: data.length } });
     },
   );

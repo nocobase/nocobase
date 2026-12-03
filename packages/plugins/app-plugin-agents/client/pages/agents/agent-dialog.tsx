@@ -8,29 +8,18 @@
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2Icon } from 'lucide-react';
+import { copyText } from '@nocobase/app-client';
+import { useMutation } from '@tanstack/react-query';
+import { CopyIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
 import type { ModelCheck } from '../../../shared/models.js';
-import { agentsKeys } from '../../api/keys.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../../components/ui/field.js';
@@ -47,21 +36,22 @@ import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { Textarea } from '../../components/ui/textarea.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useNotify } from '../../hooks/use-notify.js';
-import { ChatRolesField, EffortField } from './agent-fields.js';
 import { KindBadge } from './agent-kind.js';
 import {
+  agentSnippet,
   kindOf,
   modelIdOf,
   sourceTitle,
   useWhere,
 } from './agent-kind-utils.js';
-import {
-  chatRolesMissing,
-  chatRolesValue,
-  DEFAULT_EFFORT,
-  type ChatRolesValue,
-} from './agent-settings.js';
-import { GoodAtTemplates } from './good-at-templates.js';
+import { useChatRoles, useRoleTitle } from './chat-roles.js';
+import { useAgentText as useAgentVocabulary } from '../../hooks/use-vocabulary.js';
+
+/** The agent's name or description in the reader's language. */
+function useAgentText(agent: AgentView, field: 'name' | 'description'): string {
+  const text = useAgentVocabulary();
+  return field === 'name' ? text.name(agent) : (text.description(agent) ?? '');
+}
 
 export interface AgentDialogProps {
   readonly agent: AgentView | null;
@@ -106,7 +96,7 @@ function permissionOf(agent: AgentView): PermissionMode {
   return PERMISSION_MODES.find((item) => item === mode) ?? 'acceptEdits';
 }
 
-/** The sheet's content for one agent, its fields starting from what the agent has. */
+/** The sheet's content for one agent: what the configuration says, shown and not changed. */
 function AgentForm({
   agent,
   onClose,
@@ -115,110 +105,41 @@ function AgentForm({
   readonly onClose: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const api = useAgentsApi();
   const notify = useNotify();
-  const queryClient = useQueryClient();
   const kind = kindOf(agent);
-  const readOnly = !agent.canEdit;
-  const [name, setName] = useState(agent.name);
-  const [goodAt, setGoodAt] = useState(() => agent.description ?? '');
-  const [effort, setEffort] = useState<string>(agent.effort ?? DEFAULT_EFFORT);
-  const [enabled, setEnabled] = useState(agent.status !== 'disabled');
-  const [roles, setRoles] = useState<ChatRolesValue>(() =>
-    chatRolesValue(agent.chatRoles),
-  );
-  const [webSearch, setWebSearch] = useState(agent.chat?.webSearch ?? true);
-  const [permission, setPermission] = useState<PermissionMode>(() =>
-    permissionOf(agent),
-  );
-  const [submitted, setSubmitted] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-
-  const refresh = async () => {
-    await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
-    // The chat panel's lists of agents.
-    void queryClient.invalidateQueries({ queryKey: ['agents', 'chat'] });
-  };
-
-  const save = useMutation({
-    mutationFn: (target: AgentView) =>
-      api.updateAgent(target.id, {
-        ...(name.trim() !== target.name ? { name: name.trim() } : {}),
-        description: goodAt.trim() || null,
-        effort: effort === DEFAULT_EFFORT ? null : effort,
-        enabled,
-        chatRoles: roles.audience === 'roles' ? [...roles.roles] : null,
-        ...(kind === 'chat'
-          ? { webSearch }
-          : permission !== permissionOf(target)
-            ? { permissionMode: permission }
-            : {}),
-        expectedRevision: target.revision,
-      }),
-    onSuccess: async (saved) => {
-      // A pending list read must not replace the saved values before reopening.
-      await queryClient.cancelQueries({ queryKey: agentsKeys.agents });
-      queryClient.setQueryData<AgentView[]>(agentsKeys.agents, (current) =>
-        current?.map((item) =>
-          item.id === saved.id ? { ...item, ...saved } : item,
-        ),
-      );
-      notify.success(t('agents.edit.done', { name: saved.name }));
-      void refresh();
-      onClose();
-    },
-    onError: (error) => notify.error(error),
-  });
-
-  const remove = useMutation({
-    mutationFn: () => api.deleteAgent(agent.id),
-    onSuccess: async () => {
-      notify.success(t('agents.settings.deleted', { name: agent.name }));
-      setDeleting(false);
-      await refresh();
-      onClose();
-    },
-    onError: (error) => notify.error(error),
-  });
-
-  // A Coding Agent takes work by what it is good at; a Chat Agent is picked by people and needs none.
-  const missing = kind === 'coding' && enabled && goodAt.trim() === '';
-  const rolesMissing = chatRolesMissing(roles);
+  const effortLabel = agent.effort
+    ? t(`agents.effort.${agent.effort}`, { defaultValue: agent.effort })
+    : kind === 'chat'
+      ? t('agents.effortModelDefault')
+      : t('agents.effort.default');
+  const permission = permissionOf(agent);
   const subtitle =
     kind === 'chat'
       ? t('agents.source.chatSubtitle', { service: sourceTitle(agent) })
       : t('agents.source.codingSubtitle', { tool: sourceTitle(agent) });
+  const name = useAgentText(agent, 'name');
+  const description = useAgentText(agent, 'description');
 
   return (
     <>
       <SheetHeader className='shrink-0 border-b'>
         <SheetTitle className='flex min-w-0 items-center gap-2 pr-8'>
-          <span className='truncate'>{agent.name}</span>
+          <span className='truncate'>{name}</span>
           <KindBadge kind={kind} />
         </SheetTitle>
         <SheetDescription>{subtitle}</SheetDescription>
       </SheetHeader>
-      <form
-        id='agent-dialog-form'
-        className='min-h-0 flex-1 overflow-y-auto p-4'
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (readOnly) return;
-          setSubmitted(true);
-          if (missing || rolesMissing) return;
-          save.mutate(agent);
-        }}
-      >
-        <fieldset disabled={readOnly} className='contents'>
+      <div className='min-h-0 flex-1 overflow-y-auto p-4'>
+        <fieldset disabled className='contents'>
           <FieldGroup>
-            {readOnly ? (
-              <p
-                className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'
-                data-testid='agent-summary'
-              >
-                {t('agents.detail.readOnly')}
-              </p>
-            ) : null}
+            <p
+              className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'
+              data-testid='agent-summary'
+            >
+              {agent.definedBy === 'database'
+                ? t('agents.config.legacyHint')
+                : t('agents.config.readOnlyHint')}
+            </p>
             <Field>
               <FieldLabel htmlFor='agent-name'>
                 {t('agents.settings.name')}
@@ -226,36 +147,22 @@ function AgentForm({
               <Input
                 id='agent-name'
                 value={name}
-                maxLength={200}
-                onChange={(event) => setName(event.target.value)}
+                readOnly
                 data-testid='agent-name'
               />
             </Field>
-            <Field data-invalid={submitted && missing ? true : undefined}>
-              <div className='flex flex-wrap items-center justify-between gap-2'>
-                <FieldLabel htmlFor='agent-good-at'>
-                  {t('agents.columns.goodAt')}
-                </FieldLabel>
-                {kind === 'coding' && !readOnly ? (
-                  <GoodAtTemplates
-                    value={goodAt}
-                    onChange={setGoodAt}
-                    disabled={save.isPending}
-                  />
-                ) : null}
-              </div>
+            <Field>
+              <FieldLabel htmlFor='agent-good-at'>
+                {t('agents.columns.goodAt')}
+              </FieldLabel>
               <Textarea
                 id='agent-good-at'
                 rows={3}
-                value={goodAt}
-                onChange={(event) => setGoodAt(event.target.value)}
-                aria-invalid={submitted && missing ? true : undefined}
+                value={description}
+                readOnly
                 data-testid='agent-good-at'
               />
               <FieldDescription>{t('agents.goodAtHint')}</FieldDescription>
-              {submitted && missing ? (
-                <FieldError>{t('agents.enable.goodAtRequired')}</FieldError>
-              ) : null}
             </Field>
             <Field>
               <FieldLabel>{t('agents.source.label')}</FieldLabel>
@@ -264,36 +171,31 @@ function AgentForm({
               ) : (
                 <CodingSource agent={agent} />
               )}
-              <FieldDescription>{t('agents.source.readOnly')}</FieldDescription>
             </Field>
             <div className='grid gap-4 sm:grid-cols-2'>
-              {agent.efforts.length > 0 ? (
-                <EffortField
+              <Field className='min-w-0'>
+                <FieldLabel htmlFor='agent-effort'>
+                  {t('agents.columns.effort')}
+                </FieldLabel>
+                <Input
                   id='agent-effort'
-                  efforts={agent.efforts}
-                  value={effort}
-                  onChange={setEffort}
-                  defaultLabel={
-                    kind === 'chat'
-                      ? t('agents.effortModelDefault')
-                      : t('agents.effort.default')
-                  }
-                  disabled={readOnly}
+                  value={effortLabel}
+                  readOnly
+                  data-testid='agent-effort'
                 />
-              ) : null}
-              <ChatRolesField
-                id='agent-chat-roles-select'
-                value={roles}
-                onChange={setRoles}
-                showError={submitted}
-                disabled={readOnly}
-              />
+              </Field>
+              <Field className='min-w-0'>
+                <FieldLabel htmlFor='agent-chat-roles'>
+                  {t('agents.chatRoles.label')}
+                </FieldLabel>
+                <ChatRolesText id='agent-chat-roles' roles={agent.chatRoles} />
+              </Field>
             </div>
             {kind === 'chat' ? (
               <Field>
                 <FieldLabel>{t('agents.settings.capabilities')}</FieldLabel>
                 <div className='divide-y rounded-lg border'>
-                  <label className='flex items-center gap-3 px-3 py-2.5'>
+                  <div className='flex items-center gap-3 px-3 py-2.5'>
                     <span className='min-w-0 flex-1'>
                       <span className='block'>
                         {t('agents.settings.webSearch')}
@@ -303,15 +205,12 @@ function AgentForm({
                       </span>
                     </span>
                     <Switch
-                      checked={webSearch}
-                      disabled={readOnly}
-                      onCheckedChange={(checked: boolean) =>
-                        setWebSearch(checked)
-                      }
+                      checked={agent.chat?.webSearch !== false}
+                      disabled
                       aria-label={t('agents.settings.webSearch')}
                       data-testid='agent-web-search'
                     />
-                  </label>
+                  </div>
                   <div className='px-3 py-2.5'>
                     <span className='block'>
                       {t('agents.settings.sandbox')}
@@ -327,22 +226,13 @@ function AgentForm({
                 <FieldLabel id='agent-permission-label'>
                   {t('agents.settings.permission')}
                 </FieldLabel>
-                <Tabs
-                  value={permission}
-                  onValueChange={(value) => {
-                    if (
-                      !readOnly &&
-                      PERMISSION_MODES.includes(value as PermissionMode)
-                    )
-                      setPermission(value as PermissionMode);
-                  }}
-                >
+                <Tabs value={permission}>
                   <TabsList aria-labelledby='agent-permission-label'>
                     {PERMISSION_MODES.map((mode) => (
                       <TabsTrigger
                         key={mode}
                         value={mode}
-                        disabled={readOnly}
+                        disabled={mode !== permission}
                         data-testid={`agent-permission-${mode}`}
                       >
                         {t(`agents.settings.permissions.${mode}`)}
@@ -374,9 +264,8 @@ function AgentForm({
             <Field orientation='horizontal'>
               <Switch
                 id='agent-enabled'
-                checked={enabled}
-                disabled={readOnly}
-                onCheckedChange={(checked: boolean) => setEnabled(checked)}
+                checked={agent.status !== 'disabled'}
+                disabled
               />
               <FieldLabel htmlFor='agent-enabled'>
                 {t('agents.edit.enabled')}
@@ -389,58 +278,59 @@ function AgentForm({
             ) : null}
           </FieldGroup>
         </fieldset>
-      </form>
-      {readOnly ? null : (
-        <div className='flex shrink-0 items-center justify-end gap-2 border-t p-4'>
-          {agent.canDelete ? (
-            <Button
-              variant='ghost'
-              type='button'
-              className='mr-auto text-destructive hover:text-destructive'
-              onClick={() => setDeleting(true)}
-              data-testid='agent-delete'
-            >
-              <Trash2Icon />
-              {t('agents.settings.delete')}
-            </Button>
-          ) : null}
-          <Button variant='outline' type='button' onClick={onClose}>
-            {t('actions.cancel')}
-          </Button>
-          <Button
-            type='submit'
-            form='agent-dialog-form'
-            disabled={save.isPending}
-            data-testid='agent-dialog-save'
-          >
-            {t('actions.save')}
-          </Button>
-        </div>
-      )}
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('agents.settings.deleteTitle', { name: agent.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('agents.settings.deleteDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={remove.isPending}
-              onClick={() => remove.mutate()}
-              data-testid='agent-delete-confirm'
-            >
-              {t('agents.settings.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      </div>
+      <div className='flex shrink-0 flex-wrap items-center justify-end gap-2 border-t p-4'>
+        <span className='mr-auto text-xs text-muted-foreground'>
+          {t('agents.config.whereToChange')}
+        </span>
+        <Button
+          variant='outline'
+          type='button'
+          onClick={() => {
+            void copyText(agentSnippet(agent)).then((copied) => {
+              if (copied) notify.success(t('agents.config.copied'));
+              else notify.error(new Error(t('agents.config.copyFailed')));
+            });
+          }}
+          data-testid='agent-copy-config'
+        >
+          <CopyIcon />
+          {t('agents.config.copy')}
+        </Button>
+        <Button
+          type='button'
+          onClick={onClose}
+          data-testid='agent-dialog-close'
+        >
+          {t('actions.close')}
+        </Button>
+      </div>
     </>
+  );
+}
+
+/** Who may chat with the agent, as text: every member, or the roles' titles. */
+function ChatRolesText({
+  id,
+  roles,
+}: {
+  readonly id: string;
+  readonly roles: readonly string[] | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const known = useChatRoles();
+  const title = useRoleTitle(known.data);
+  return (
+    <Input
+      id={id}
+      readOnly
+      value={
+        roles?.length
+          ? roles.map(title).join(', ')
+          : t('agents.chatRoles.everyone')
+      }
+      data-testid='agent-chat-roles'
+    />
   );
 }
 

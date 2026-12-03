@@ -29,16 +29,26 @@ export function useVocabulary(): AgentsVocabulary {
   return vocabulary.data ?? EMPTY;
 }
 
-/** Translates a contributed text in its own namespace; `fallback` when there is none. */
+/** Translates a contributed text in its own namespace, or picks the reader's locale's; `fallback` when there is none. */
 export function useText(): (
   text: I18nText | null | undefined,
   fallback: string,
 ) => string {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n?.language;
   return useCallback(
-    (text, fallback) =>
-      text ? t(text.key, { ns: text.ns, defaultValue: fallback }) : fallback,
-    [t],
+    (text, fallback) => {
+      if (!text) return fallback;
+      // Text per locale, as the configuration writes it: the reader's, else en-US, else the fallback it carries.
+      if (text.values)
+        return (
+          (locale ? text.values[locale] : undefined) ??
+          text.values['en-US'] ??
+          text.key
+        );
+      return t(text.key, { ns: text.ns, defaultValue: fallback });
+    },
+    [t, locale],
   );
 }
 

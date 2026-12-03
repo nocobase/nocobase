@@ -82,6 +82,8 @@ export function createChatSettingsService(deps: {
   readonly clock: Clock;
   readonly agents: Pick<AgentService, 'mayInvoke'>;
   readonly nativeAvailable: () => Promise<boolean>;
+  /** The team default the configuration names (`agents.defaultAgent`): it stands over the stored one. */
+  readonly configuredDefault?: string;
 }): ChatSettingsService {
   const { tx, clock } = deps;
 
@@ -118,7 +120,10 @@ export function createChatSettingsService(deps: {
   }
 
   return {
-    settings: (conn) => readSettings(conn ?? tx.read()),
+    settings: async (conn) =>
+      deps.configuredDefault
+        ? { defaultAgentId: deps.configuredDefault }
+        : readSettings(conn ?? tx.read()),
 
     updateSettings: async (byUserId, patch) => {
       // Nothing to change: answer without writing. Writing the whole row back would restore a default another manager

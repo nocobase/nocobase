@@ -27,16 +27,11 @@ import {
   type AgentChange,
   type AgentName,
   type AgentPatch,
-  type ChatAgentCreateInput,
   type ChatAgentModel,
   type RunnerAgentCreateInput,
   type SystemAgentInput,
 } from '../../../shared/agents.js';
-import {
-  isReasoningLevel,
-  REASONING_LEVELS,
-  type ModelServiceView,
-} from '../../../shared/models.js';
+import { isReasoningLevel, REASONING_LEVELS } from '../../../shared/models.js';
 import {
   uniqueAgentName,
   agentNameOf,
@@ -112,43 +107,6 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
     .describe('The revision last read; reject if the record has changed.'),
 });
 
-/** What adding Chat Agents accepts. */
-export const ChatAgentCreateSchema: z.ZodType<ChatAgentCreateInput> =
-  z.strictObject({
-    modelService: z.string().trim().min(1).max(200).meta({
-      description: 'The model service whose chat models become Chat Agents.',
-    }),
-    agents: z
-      .array(
-        z.strictObject({
-          model: z.string().trim().min(1).max(200).meta({
-            description: 'One of the service’s chat models.',
-          }),
-          description: z.string().max(10_000).nullable().optional().meta({
-            description: 'What it is good at, shown where people pick it.',
-          }),
-          effort: z.enum(REASONING_LEVELS).nullable().optional().meta({
-            description:
-              "Its default thinking level; null or absent for the provider's default.",
-          }),
-          chatRoles: z
-            .array(z.string().trim().min(1).max(255))
-            .max(100)
-            .nullable()
-            .optional()
-            .meta({
-              description:
-                'Who may chat with it: null or empty for every signed-in person, else permission set keys.',
-            }),
-          enabled: z.boolean().optional().meta({
-            description: 'Whether it starts enabled; true when absent.',
-          }),
-        }),
-      )
-      .min(1)
-      .max(50),
-  });
-
 /** What every agent discovered from runners is: the application's instructions and business actions. */
 export interface AgentDefaults {
   readonly instructions: string | null;
@@ -204,14 +162,6 @@ export function chatAgentId(modelService: string, model: string): string {
     .digest('hex')
     .slice(0, 24);
   return `chat-${hash}`;
-}
-
-/** The name a Chat Agent starts with: its service's title and the model's label (`DeepSeek · deepseek-v4`). */
-export function chatAgentName(
-  service: Pick<ModelServiceView, 'title'>,
-  model: { readonly value: string; readonly label?: string },
-): string {
-  return `${service.title} · ${model.label || model.value}`.slice(0, 200);
 }
 
 /** The fixed id of the agent of a tool and model, so two runners reporting it at once create one. */
@@ -293,17 +243,6 @@ export interface AgentService {
     input: RunnerAgentCreateInput,
     byUserId: string | null,
   ): Promise<Agent>;
-  /**
-   * Adds a Chat Agent for each of a model service's chat models in `input`: 400 `SERVICE_UNAVAILABLE` for a service
-   * that does not exist or is turned off, `MODEL_UNAVAILABLE` for a model it does not offer as a chat model,
-   * `AGENT_EXISTS` for a model that already has one. A removed one is added again with what `input` says.
-   */
-  createChatAgents(
-    input: ChatAgentCreateInput,
-    byUserId: string | null,
-  ): Promise<Agent[]>;
-  /** Removes a Chat Agent; its conversations stay readable. A Coding Agent is disabled instead (400 `AGENT_MANAGED`). */
-  remove(id: string, byUserId: string | null): Promise<void>;
   /** The agent's history, newest first; with `afterRevision`, the changes made after that revision. 404 when absent. */
   history(id: string, options?: HistoryOptions): Promise<AgentChange[]>;
   /** Records in the agent's history, on `conn`, that one of its variables was added, changed or removed. */
@@ -326,8 +265,6 @@ export interface AgentServiceDeps {
   readonly clock: Clock;
   /** Names of the people in the history. */
   readonly people: People;
-  /** The model services, for adding Chat Agents: which exist, are on, and which chat models each offers. */
-  readonly modelServices?: () => Promise<readonly ModelServiceView[]>;
   /** The agent's runs: disabling it withdraws its queued runs. */
   readonly owned?: {
     readonly withdrawQueued: (
@@ -424,17 +361,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
   async function defaultNameOf(agent: Agent): Promise<string | null> {
     if (agent.source === 'runner' && agent.tool)
       return agentNameOf(agent.tool, agent.model ?? '');
-    if (agent.source !== 'service' || !agent.chat) return null;
-    const chat = agent.chat;
-    const service = (await deps.modelServices?.())?.find(
-      (item) => item.name === chat.modelService,
-    );
-    return chatAgentName(
-      service ?? { title: chat.modelService },
-      service?.models.find((item) => item.value === chat.model) ?? {
-        value: chat.model,
-      },
-    );
+    return null;
   }
 
   async function createRunnerAgent(
@@ -890,155 +817,6 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
         });
         emit({ type: 'agent.changed', agentId: id });
         return (await findAgent(conn, id))!;
-      });
-    },
-    async createChatAgents(input, byUserId) {
-      const service = (await deps.modelServices?.())?.find(
-        (item) => item.name === input.modelService,
-      );
-      if (!service || !service.enabled)
-        throw invalid(
-          'This model service does not exist or is turned off: turn it on under Model services first.',
-          { reason: 'SERVICE_UNAVAILABLE', field: 'modelService' },
-        );
-      const seen = new Set<string>();
-      for (const item of input.agents) {
-        if (seen.has(item.model))
-          throw invalid(`${item.model} is listed twice.`, {
-            reason: 'MODEL_DUPLICATE',
-            field: 'agents',
-          });
-        seen.add(item.model);
-        const offered = service.models.find(
-          (model) => model.value === item.model && model.kind === 'chat',
-        );
-        if (!offered)
-          throw invalid(
-            `${service.title} offers no chat model ${item.model}: add it to the service first.`,
-            { reason: 'MODEL_UNAVAILABLE', field: 'agents' },
-          );
-      }
-      return tx.run(async ({ conn, emit }) => {
-        const now = clock.now().toISOString();
-        const created: Agent[] = [];
-        for (const item of input.agents) {
-          const id = chatAgentId(service.name, item.model);
-          const existing = await agentsRepo(conn).findOne({ filter: { id } });
-          if (existing && existing.deletedAt === null)
-            throw invalid(
-              `${service.title} · ${item.model} is already a Chat Agent.`,
-              { reason: 'AGENT_EXISTS', field: 'agents' },
-            );
-          const model = service.models.find(
-            (option) => option.value === item.model,
-          )!;
-          const values = {
-            name: chatAgentName(service, model),
-            description: item.description?.trim() || null,
-            nameText: null,
-            descriptionText: null,
-            avatar: null,
-            type: 'online',
-            source: 'service',
-            status: item.enabled === false ? 'disabled' : 'enabled',
-            tool: null,
-            model: item.model,
-            modelEntries: [
-              {
-                modelService: service.name,
-                model: item.model,
-                effort: item.effort ?? null,
-                webSearch: true,
-              } satisfies ChatAgentModel,
-            ],
-            instructions: null,
-            runnerIds: [],
-            actions: [],
-            access: 'everyone',
-            ownerUserId: 'system',
-            maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
-            maxAttempts: AGENT_ATTEMPTS,
-            toolPolicy: null,
-            lastReportedAt: null,
-            updatedAt: now,
-          } as const;
-          let revision = 1;
-          if (existing) {
-            // Added again after it was removed: the same id, so its old conversations find it.
-            revision = Number(existing.revision) + 1;
-            await updateAgent(conn, id, {
-              ...values,
-              modelEntries: [...values.modelEntries],
-              runnerIds: [],
-              actions: [],
-              chatRoles: normalizeChatRoles(item.chatRoles),
-              archivedAt: null,
-              deletedAt: null,
-              revision,
-            });
-          } else {
-            await insertAgent(conn, {
-              id,
-              ...values,
-              modelEntries: [...values.modelEntries],
-              runnerIds: [],
-              actions: [],
-              createdAt: now,
-            });
-            if (item.chatRoles?.length)
-              await updateAgent(conn, id, {
-                chatRoles: normalizeChatRoles(item.chatRoles),
-              });
-          }
-          await recordChange(conn, {
-            id: ids.next(),
-            agentId: id,
-            revision,
-            action: 'created',
-            actorUserId: byUserId,
-            changes: [],
-            createdAt: now,
-          });
-          emit({ type: 'agent.changed', agentId: id });
-          created.push((await findAgent(conn, id))!);
-        }
-        return created;
-      });
-    },
-    async remove(id, byUserId) {
-      const current = await require(tx.read(), id);
-      if (current.source !== 'service')
-        throw invalid(
-          'Only a Chat Agent is removed: disable a Coding Agent instead.',
-          { reason: 'AGENT_MANAGED' },
-        );
-      await tx.run(async (unit) => {
-        const { conn, emit } = unit;
-        await lockAgentRow(conn, id);
-        if ((await teamDefaultAgentId(conn)) === id)
-          throw invalid(
-            'This agent is the team default: choose another team default first.',
-            { reason: 'AGENT_TEAM_DEFAULT' },
-          );
-        const before = await require(conn, id);
-        const now = clock.now().toISOString();
-        await updateAgent(conn, id, {
-          status: 'disabled',
-          deletedAt: now,
-          updatedAt: now,
-          revision: before.revision + 1,
-        });
-        await recordChange(conn, {
-          id: ids.next(),
-          agentId: id,
-          revision: before.revision + 1,
-          action: 'archived',
-          actorUserId: byUserId,
-          changes: [],
-          createdAt: now,
-        });
-        removed(unit, before, byUserId);
-        emit({ type: 'agent.changed', agentId: id });
       });
     },
     async applyDefaults(options = {}) {

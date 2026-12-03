@@ -163,6 +163,11 @@ export interface Agent {
   readonly revision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /**
+   * Where its definition comes from: `config` for one the configuration defines (`docs/agents-config.md`),
+   * `database` for one stored before. Both are read-only; absent on older servers.
+   */
+  readonly definedBy?: 'config' | 'database';
 }
 
 /**
@@ -217,8 +222,8 @@ export interface AgentView extends Agent {
   readonly suggestion: { readonly en: string; readonly zh: string } | null;
   /** Whether the caller may change it: good-at, effort, enabled. */
   readonly canEdit: boolean;
-  /** Whether the caller may remove it: only a Chat Agent is removed; a Coding Agent is disabled instead. */
-  readonly canDelete?: boolean;
+  /** The key the configuration defines it under (`agents.agents.<key>`); absent for one stored before. */
+  readonly configKey?: string;
   /** A Chat Agent's model service title, null when the service is gone; absent for other agents. */
   readonly serviceTitle?: string | null;
 }
@@ -266,21 +271,6 @@ export interface AgentPatch {
   /** A Coding Agent: how far its coding tool may go (`plan` reads only, `acceptEdits` edits, `bypass` unrestricted). */
   readonly permissionMode?: 'plan' | 'acceptEdits' | 'bypass';
   readonly expectedRevision: number;
-}
-
-/**
- * What adding Chat Agents takes (`POST /api/agents/chatAgents`): a model service and, for each of its chat models to
- * add, what it is good at, its thinking level, who may chat with it and whether it starts enabled.
- */
-export interface ChatAgentCreateInput {
-  readonly modelService: string;
-  readonly agents: readonly {
-    readonly model: string;
-    readonly description?: string | null;
-    readonly effort?: string | null;
-    readonly chatRoles?: readonly string[] | null;
-    readonly enabled?: boolean;
-  }[];
 }
 
 /**

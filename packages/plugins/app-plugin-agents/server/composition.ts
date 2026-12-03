@@ -6,7 +6,11 @@ import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
 import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
-import { usableChatAgents } from './core/agents/chat-agents.js';
+import {
+  createChatAgentRegistry,
+  usableChatAgents,
+  type ChatAgentRegistry,
+} from './core/agents/chat-agents.js';
 import { RunnerOnlineAgentAdapter } from './online/agent/runner/backend.js';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { OnlineAgentService } from './online/agent/service.js';
@@ -225,6 +229,10 @@ export interface Agents {
   readonly tx: TxRunner;
   readonly clock: Clock;
   readonly agents: AgentService;
+  /** The Chat Agents: from the configuration, and from stored services while those are read. Never stored. */
+  readonly chatAgents: ChatAgentRegistry;
+  /** The model services and agents the configuration defines, and what is wrong in it. */
+  readonly definitions: AgentDefinitions;
   /**
    * Per agent, whether it could start work now (an online runner with its tool and model, installed and signed in,
    * among the runners it may use and whose owner's policy lets it), and how many of its runs have not finished.
@@ -444,14 +452,16 @@ export function createAgents(deps: AgentsDeps): Agents {
       disk: deps.skillDisk ?? (() => fallbackDisk!),
     }),
   });
+  const chatAgents = createChatAgentRegistry({
+    definitions,
+    services: () =>
+      modelServicesEnabled ? modelServices.list() : Promise.resolve([]),
+  });
   const agents: AgentService = createAgentService({
     tx,
     ids,
     clock,
     people,
-    ...(modelServicesEnabled
-      ? { modelServices: () => modelServices.list() }
-      : {}),
     owned: {
       withdrawQueued: async (unit, agentId, byUserId) => {
         await runs.withdrawQueued(
@@ -573,6 +583,17 @@ export function createAgents(deps: AgentsDeps): Agents {
     clock,
     agents,
     nativeAvailable,
+    // The configuration's team default stands over the stored one: a Chat Agent answers as the online agent.
+    ...(definitions.defaultAgentId
+      ? {
+          configuredDefault: definitions.agents.some(
+            (agent) =>
+              agent.id === definitions.defaultAgentId && agent.kind === 'chat',
+          )
+            ? 'online'
+            : definitions.defaultAgentId,
+        }
+      : {}),
   });
   const basePath = deps.basePath ?? (() => '');
   const chatAttachments = createChatAttachments({
@@ -602,7 +623,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     nativeAvailable,
     chatAgentsAvailable: async (audience) =>
       usableChatAgents(
-        await agents.list(),
+        await chatAgents.list(),
         await modelServices.list(),
         audience,
       ).length > 0,
@@ -668,8 +689,19 @@ export function createAgents(deps: AgentsDeps): Agents {
     fileInputs,
     modelUsage,
     model: (ref, sessionId) => fileInputs.model(ref, sessionId),
-    defaultModel: async () =>
-      (await modelServices.catalog()).defaultModel ?? null,
+    // No system default model: the team default Agent's, else the first chat model offered.
+    defaultModel: async () => {
+      const team = definitions.defaultAgentId
+        ? await chatAgents.get(definitions.defaultAgentId)
+        : null;
+      if (team?.chat)
+        return { modelService: team.chat.modelService, model: team.chat.model };
+      const first = (await modelServices.catalog()).services.at(0);
+      const model = first?.models.at(0);
+      return first && model
+        ? { modelService: first.name, model: model.value }
+        : null;
+    },
     onError: (error) =>
       onError('OnlineAgent execution or finalization failed.', error),
   });
@@ -727,6 +759,8 @@ export function createAgents(deps: AgentsDeps): Agents {
     tx,
     clock,
     agents,
+    chatAgents,
+    definitions,
     availability,
     roster: async (conn, userId) =>
       availableAgents(conn, await agents.listActive(conn), {
@@ -735,12 +769,17 @@ export function createAgents(deps: AgentsDeps): Agents {
         now: clock.now(),
       }),
     views: async (conn, userId, options) => {
-      const shown = (await listAgents(conn)).filter(
-        (agent) =>
-          agent.source === 'runner' ||
-          (modelServicesEnabled && agent.source === 'service'),
+      // Coding Agents from the table, Chat Agents from the configuration (or stored services): never stored.
+      const shown = [
+        ...(await listAgents(conn)).filter(
+          (agent) => agent.source === 'runner',
+        ),
+        ...(modelServicesEnabled ? await chatAgents.list() : []),
+      ];
+      const keys = new Map(
+        definitions.agents.map((agent) => [agent.id, agent.key]),
       );
-      return agentViews(conn, shown, {
+      const views = await agentViews(conn, shown, {
         availability,
         userId,
         canEdit: options.canEdit,
@@ -751,6 +790,14 @@ export function createAgents(deps: AgentsDeps): Agents {
         modelServices: shown.some((agent) => agent.source === 'service')
           ? await modelServices.list()
           : [],
+      });
+      return views.map((view) => {
+        const key = keys.get(view.id);
+        return {
+          ...view,
+          definedBy: key ? 'config' : (view.definedBy ?? 'database'),
+          ...(key ? { configKey: key } : {}),
+        };
       });
     },
     eligibility,
