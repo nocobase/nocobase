@@ -224,9 +224,9 @@ describe('table settings', () => {
     );
     await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
     await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
+    // "Saved" shows only once the newest change is stored, as one set of settings.
     expect(await within(drawer).findByText('Saved')).toBeVisible();
-    // Saved once the changes settle, as one set of settings.
-    const last = saves(backend).at(-1)!.config!;
+    const last = backend.personal()!.config;
     expect(last).toMatchObject({
       sort: [{ id: 'code', desc: true }],
       filters: [{ field: 'code', op: 'eq', value: 'EQ-04' }],
@@ -243,6 +243,35 @@ describe('table settings', () => {
     expect(
       document.querySelector('[data-slot=table-settings-dot]'),
     ).toBeInTheDocument();
+  });
+
+  it('keeps a change made after "Saved" when the table is left at once', async () => {
+    const user = userEvent.setup();
+    const backend = createTableViewsBackend();
+    const view = await render(backend);
+    await screen.findByText('EQ-001');
+    const drawer = await openSettings(user);
+    await user.click(within(drawer).getByRole('tab', { name: 'Display' }));
+    await user.click(within(drawer).getByRole('button', { name: 'Compact' }));
+    expect(await within(drawer).findByText('Saved')).toBeVisible();
+    await user.click(
+      within(drawer).getByRole('button', { name: 'Comfortable' }),
+    );
+    // The newer change is not saved yet, so the drawer no longer says it is.
+    expect(within(drawer).queryByText('Saved')).not.toBeInTheDocument();
+    expect(within(drawer).getByText('Saving…')).toBeVisible();
+    view.unmount();
+    await waitFor(() =>
+      expect(backend.personal()?.config.density).toBe('comfortable'),
+    );
+
+    // Opening the table again shows what was stored last.
+    await render(backend);
+    const reopened = await openSettings(user);
+    await user.click(within(reopened).getByRole('tab', { name: 'Display' }));
+    expect(
+      within(reopened).getByRole('button', { name: 'Comfortable' }),
+    ).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('opens with the saved settings, and Restore defaults goes back to the default', async () => {

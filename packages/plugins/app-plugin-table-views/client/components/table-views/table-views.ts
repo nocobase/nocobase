@@ -612,7 +612,16 @@ export function useTableViewsWith<TData>(
   useEffect(() => {
     flushRef.current = flush;
   });
-  useEffect(() => () => clearTimeout(timer.current), []);
+  // Leaving the table with a change still waiting saves it at once rather than dropping it.
+  useEffect(
+    () => () => {
+      if (timer.current === undefined) return;
+      clearTimeout(timer.current);
+      timer.current = undefined;
+      void flushRef.current();
+    },
+    [],
+  );
   const retrySave = useCallback(() => void flushRef.current(), []);
 
   const setDraft = useCallback(
@@ -626,14 +635,20 @@ export function useTableViewsWith<TData>(
         updateParams((params) => params.delete('page'));
       if (!canCustomize) return;
       queued.current = next;
+      // "Saved" describes the newest change only: until it is confirmed the state is "saving".
+      setSaveState('saving');
       clearTimeout(timer.current);
-      timer.current = setTimeout(() => void flushRef.current(), SAVE_DELAY_MS);
+      timer.current = setTimeout(() => {
+        timer.current = undefined;
+        void flushRef.current();
+      }, SAVE_DELAY_MS);
     },
     [saved, draft, updateParams, canCustomize],
   );
 
   const afterReplace = () => {
     clearTimeout(timer.current);
+    timer.current = undefined;
     queued.current = undefined;
     failed.current = undefined;
     setLocal(undefined);

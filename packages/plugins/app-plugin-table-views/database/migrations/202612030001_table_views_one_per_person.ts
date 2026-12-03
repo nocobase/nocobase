@@ -57,7 +57,9 @@ const migration: MigrationDefinition = defineMigration({
           ? [row.tableKey, 'default']
           : [row.tableKey, 'personal', row.ownerId],
       );
-      groups.set(key, [...(groups.get(key) ?? []), row]);
+      const group = groups.get(key);
+      if (group) group.push(row);
+      else groups.set(key, [row]);
     }
     const doomed: string[] = [];
     const defaults: string[] = [];
