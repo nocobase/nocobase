@@ -43,8 +43,14 @@ function: Table settings
   {
     "key": "table-settings.grant-in-roles",
     "title": "An administrator grants table settings to a role",
-    "expected": "Roles and permissions lists Use table settings and Set everyone's table default under Business › Table settings, and members of a role granted Use table settings see the Table settings button on lists that offer it.",
+    "expected": "Editing a role on Roles and permissions shows a Table settings object with Use table settings and Set everyone's table default, and members of a role granted Use table settings see the Table settings button on lists that offer it.",
     "permission": true
+  },
+  {
+    "key": "table-settings.not-registered",
+    "title": "An application that has not turned table settings on works as before",
+    "expected": "In a new or upgraded application, the procurement list keeps its own search box and status filter with no Table settings or Export button, and editing a role on Roles and permissions shows no Table settings object.",
+    "permission": false
   }
 ]
 ```
