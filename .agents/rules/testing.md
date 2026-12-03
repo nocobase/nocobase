@@ -1,6 +1,6 @@
 # Tests and Validation
 
-Read this before writing, moving or deleting a test, deciding which file and which level a test belongs at, writing a test that needs a database, asserting on a version, or deciding what to run after a change.
+Read this before writing, moving or deleting a test, deciding which file and which level a test belongs at, writing a test that needs a database, asserting on a version, fixing a test that fails only sometimes, or deciding what to run after a change.
 
 ### Test Layout
 
@@ -81,6 +81,19 @@ The release workflow runs `changeset version` and then runs the tests, so every 
 This applies to the version of any workspace package, whether the test owns it or depends on it. It does not apply to a version a test makes up for a fixture it writes itself — `version: '1.0.0'` in a synthetic `package.json` describes nothing real and never drifts.
 
 The same reasoning covers anything else a release rewrites. Assert against the manifest, not against a copy of what it currently says.
+
+### Make Tests Independent of Time, Machine and Order
+
+A test that passes today and fails next week, on another machine or beside another file fails for everyone at once, on pull requests that never touched it. Control everything the test does not create itself:
+
+- **Time.** A test that needs a particular time fakes the whole clock with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime(new Date('2026-11-25T17:00:00.000Z'))`, moves it with `vi.setSystemTime()`, and calls `vi.useRealTimers()` in `afterEach`, not halfway through, because rows written on the fake clock then meet a real one that disagrees. Never replace `Date.now` alone or the `Date` constructor alone: libraries read both. better-auth sets a session's expiry from `Date.now()` and checks it against `new Date()`, so the route tests of `app-plugin-verification`, which froze only `Date.now()`, started failing on every pull request exactly seven days after their frozen instant. The Oxlint and ESLint presets refuse `vi.spyOn(Date, 'now')`, assigning `Date.now` and replacing the global `Date` in test files (`nocobase/no-partial-clock-fake`). Without a fake clock, no expectation depends on when the test runs: no literal date compared with the real clock, nothing that changes with the hour, the day, the end of a month or the year. Check it by moving the fixed instant years forward and back; the test still passes.
+- **Waiting.** Wait for the state you assert (`findBy*`, `waitFor`, `vi.waitFor`, an event), never for an amount of time: a sleep or `setTimeout` used as synchronization passes on a fast machine and fails under CI load. For controls, see [Wait for a Control to Be Interactive Before Using It](#wait-for-a-control-to-be-interactive-before-using-it).
+- **Timezone and locale.** The result does not depend on `TZ` or the machine's locale. Build and compare instants in UTC (`Date.UTC()`, ISO strings ending in `Z`), and when the subject is formatting or a calendar day, pass the timezone and locale explicitly. A case that passes only under `TZ=UTC` fails on the machine of everyone in another zone.
+- **Network.** No real DNS and no remote host, including a name expected not to resolve: some resolvers answer every name, so a test that expects `no-such-host.invalid` not to resolve fails on those machines. Start a local server on port 0, or stub the client or the resolver at the boundary.
+- **Shared state and order.** A test passes alone (`vitest run <file> -t <name>`) and beside any other: Vitest runs a package's files in parallel, and CI runs packages beside each other in no fixed order. Port 0, a `mkdtemp` directory and restored globals are covered in [How CI Runs the Tests](#how-ci-runs-the-tests); in addition, a case leaves nothing for the next case or file to read and relies on nothing an earlier one left.
+- **Randomness.** When an assertion depends on a generated id, token or order, inject the value or fix the seed; otherwise assert its shape.
+
+When a test fails intermittently, find what it depends on and control that. A retry, a longer timeout, a looser assertion or `skip` only hides the dependency, and a rerun that passes is not a fix.
 
 ### Wait for a Control to Be Interactive Before Using It
 
