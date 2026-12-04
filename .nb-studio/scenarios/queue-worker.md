@@ -23,6 +23,11 @@ function: Queue Worker handlers
     "key": "queue-worker.resume",
     "title": "An operator restarts an application during report generation",
     "expected": "The interrupted report runs again after restart without using up a retry."
+  },
+  {
+    "key": "queue-worker.completed-shutdown",
+    "title": "An operator restarts an application after a Worker reports completion",
+    "expected": "The completed report stays out of the queue even if shutdown started while the Worker was exiting."
   }
 ]
 ```

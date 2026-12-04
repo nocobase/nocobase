@@ -78,6 +78,5 @@ export function createWorkerHandler<T>(
         cleanup?.();
       }
     }
-    signal.throwIfAborted();
   };
 }
