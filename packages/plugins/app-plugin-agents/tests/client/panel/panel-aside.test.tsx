@@ -5,29 +5,30 @@ import {
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ApiClient } from '@nocobase/app-client';
 import type { ComponentType, ReactElement } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { ChatPanelValue } from '../../../client/chat/provider.js';
 import enUS from '../../../client/locales/en-US.js';
-import { agentsLayoutExtension } from '../../../client/shell/layout.js';
-import {
-  ChatPanelPreloadContext,
-  chatPanelPreloader,
-  prefetchChatPanelData,
-  type ChatPanelComponent,
-} from '../../../client/shell/panel-preload.js';
-import { agentsQueryClient } from '../../../client/query.js';
-import { api } from '../fake-client.js';
+import type { ChatPanelComponent } from '../../../client/shell/panel-preload.js';
+import { api, clientMocks, resetApi } from '../fake-client.js';
 
-const panel = {
-  available: true,
-  open: true,
-  mode: 'docked',
-  closeChat: vi.fn(),
-};
-vi.mock('../../../client/chat/provider.js', async (original) => ({
-  ...(await original<typeof import('../../../client/chat/provider.js')>()),
-  useChatPanel: () => panel as unknown as ChatPanelValue,
+vi.mock('@nocobase/app-client', async () => {
+  const actual = await vi.importActual<typeof import('@nocobase/app-client')>(
+    '@nocobase/app-client',
+  );
+  return {
+    ...(await clientMocks.appClient()),
+    ClientApplicationContext: actual.ClientApplicationContext,
+  };
+});
+
+// Who is signed in; a test switches it.
+const session = { userId: 'alice' };
+vi.mock('@nocobase/app-plugin-authentication/client', () => ({
+  useAuthentication: () => ({
+    isPending: false,
+    session: { user: { id: session.userId } },
+  }),
 }));
 
 // The panel's code arrives when a test says so.
@@ -43,6 +44,21 @@ vi.mock('../../../client/shell/panel-preload.js', async (original) => ({
     }),
 }));
 
+const { CHAT_PANEL_ATTRIBUTE, CHAT_PANEL_ID, ChatProvider } =
+  await import('../../../client/chat/provider.js');
+const { AgentHeaderButton } =
+  await import('../../../client/launchers/index.js');
+const { agentsQueryClient } = await import('../../../client/query.js');
+const { agentsLayoutExtension } =
+  await import('../../../client/shell/layout.js');
+const {
+  ChatPanelPreloadContext,
+  chatPanelPreloader,
+  prefetchChatPanelData,
+  useChatPanelPreload,
+} = await import('../../../client/shell/panel-preload.js');
+const { chatKeys } = await import('../../../client/chat/keys.js');
+
 const runtime = await createTestI18nRuntime({
   namespaces: { '@nocobase/app-plugin-agents': enUS },
 });
@@ -52,12 +68,18 @@ const Aside = agentsLayoutExtension({
   panel: { width: 380, defaultOpen: false },
 } as Parameters<typeof agentsLayoutExtension>[0]).aside as ComponentType;
 
-function renderAside(preload = vi.fn()): ReturnType<typeof render> {
+/** The header button and the aside under the real panel state, as the layout renders them. */
+function renderShell(preload = vi.fn()): ReturnType<typeof render> {
   return render(
     <TestI18nProvider runtime={runtime}>
-      <ChatPanelPreloadContext.Provider value={preload}>
-        <Aside />
-      </ChatPanelPreloadContext.Provider>
+      <MemoryRouter initialEntries={['/home']}>
+        <ChatProvider>
+          <ChatPanelPreloadContext.Provider value={preload}>
+            <AgentHeaderButton />
+            <Aside />
+          </ChatPanelPreloadContext.Provider>
+        </ChatProvider>
+      </MemoryRouter>
     </TestI18nProvider>,
   );
 }
@@ -75,14 +97,25 @@ function phone(matches: boolean): void {
   );
 }
 
+function shortcut(): void {
+  fireEvent.keyDown(document.activeElement ?? document.body, {
+    key: 'j',
+    code: 'KeyJ',
+    ctrlKey: true,
+  });
+}
+
 function RealPanel({ width }: { readonly width?: number }): ReactElement {
   return <aside data-testid='chat-panel'>{width}</aside>;
 }
 
 beforeEach(() => {
-  panel.open = true;
-  panel.mode = 'docked';
-  panel.closeChat.mockClear();
+  window.sessionStorage.clear();
+  resetApi({
+    'agents/chatAgents': () => [],
+    'agents/models': () => [],
+    'agents/conversations': () => ({ data: [], meta: {} }),
+  });
   phone(false);
 });
 
@@ -93,17 +126,17 @@ afterEach(() => {
 describe('the panel aside', () => {
   it('shows a placeholder of the panel’s size at once, then the panel when its code arrives', async () => {
     const preload = vi.fn();
-    renderAside(preload);
+    renderShell(preload);
+    expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
+    expect(preload).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
     const placeholder = screen.getByTestId('chat-panel-placeholder');
     expect(placeholder).toHaveAttribute('aria-busy', 'true');
     expect(placeholder).toHaveStyle({ width: '380px' });
     expect(screen.getByRole('complementary', { name: 'Agent chat' })).toBe(
       placeholder,
     );
-    // It takes the focus, as the panel does, and Escape closes it.
-    expect(placeholder).toHaveFocus();
-    fireEvent.keyDown(placeholder, { key: 'Escape' });
-    expect(panel.closeChat).toHaveBeenCalledTimes(1);
     // Opening starts the data together with the code.
     expect(preload).toHaveBeenCalled();
 
@@ -112,20 +145,41 @@ describe('the panel aside', () => {
     expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
   });
 
-  it('covers the screen on a phone', () => {
-    phone(true);
-    renderAside();
-    const placeholder = screen.getByRole('dialog', { name: 'Agent chat' });
-    expect(placeholder).toHaveClass('fixed', 'inset-0');
-    expect(placeholder.style.width).toBe('');
+  it('is the panel for the keyboard: ⌘J / Ctrl+J and Escape close it and give the focus back', () => {
+    renderShell();
+    const button = screen.getByRole('button', { name: 'Open Agent' });
+    button.focus();
+    shortcut();
+    const placeholder = screen.getByTestId('chat-panel-placeholder');
+    expect(placeholder).toHaveAttribute('id', CHAT_PANEL_ID);
+    expect(placeholder).toHaveAttribute(CHAT_PANEL_ATTRIBUTE);
+    expect(button).toHaveAttribute('aria-controls', CHAT_PANEL_ID);
+    expect(placeholder).toHaveFocus();
+
+    // Pressed again while the code still downloads, the shortcut closes it.
+    shortcut();
+    expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
+    expect(button).toHaveFocus();
+
+    shortcut();
+    fireEvent.keyDown(screen.getByTestId('chat-panel-placeholder'), {
+      key: 'Escape',
+    });
+    expect(screen.queryByTestId('chat-panel-placeholder')).toBeNull();
+    expect(button).toHaveFocus();
   });
 
-  it('renders nothing before the panel first opens', () => {
-    panel.open = false;
-    const preload = vi.fn();
-    const { container } = renderAside(preload);
-    expect(container).toBeEmptyDOMElement();
-    expect(preload).not.toHaveBeenCalled();
+  it('covers the screen on a phone and keeps Tab inside', () => {
+    phone(true);
+    renderShell();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Agent' }));
+    const placeholder = screen.getByRole('dialog', { name: 'Agent chat' });
+    expect(placeholder).toHaveAttribute('aria-modal', 'true');
+    expect(placeholder).toHaveClass('fixed', 'inset-0');
+    expect(placeholder.style.width).toBe('');
+    expect(placeholder).toHaveFocus();
+    // `false`: the Tab was prevented, so the focus stays on the placeholder.
+    expect(fireEvent.keyDown(placeholder, { key: 'Tab' })).toBe(false);
   });
 });
 
@@ -174,5 +228,71 @@ describe('prefetching the panel’s first screen', () => {
     preload(true);
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.calls).toHaveLength(3);
+  });
+});
+
+describe('prefetching across a change of person', () => {
+  it('keeps a request made for the previous person out of the next person’s cache', async () => {
+    agentsQueryClient().clear();
+    const answers: Record<string, (value: unknown) => void> = {};
+    api.routes = {
+      'agents/chatAgents': () => [],
+      'agents/models': () => [],
+      // Each person's list answers when the test says so.
+      'agents/conversations': () =>
+        new Promise((resolve) => {
+          answers[session.userId] = resolve;
+        }),
+    };
+    const extension = agentsLayoutExtension({
+      chatPath: '/chat',
+      panel: { width: 380, defaultOpen: false },
+    } as Parameters<typeof agentsLayoutExtension>[0]);
+    const Provider = extension.provider as ComponentType<{
+      readonly children?: ReactElement;
+    }>;
+    function Preload(): ReactElement {
+      const preload = useChatPanelPreload();
+      return (
+        <button type='button' onClick={preload}>
+          preload
+        </button>
+      );
+    }
+    function Shell(): ReactElement {
+      return (
+        <TestI18nProvider runtime={runtime}>
+          <MemoryRouter initialEntries={['/home']}>
+            <Provider>
+              <Preload />
+            </Provider>
+          </MemoryRouter>
+        </TestI18nProvider>
+      );
+    }
+    const view = render(<Shell />);
+    fireEvent.click(await screen.findByRole('button', { name: 'preload' }));
+    await vi.waitFor(() => expect(answers.alice).toBeDefined());
+
+    session.userId = 'bob';
+    view.rerender(<Shell />);
+    fireEvent.click(await screen.findByRole('button', { name: 'preload' }));
+    await vi.waitFor(() => expect(answers.bob).toBeDefined());
+
+    const page = (owner: string) => ({
+      data: [{ id: `${owner}-conversation` }],
+      meta: {},
+    });
+    // Bob's list arrives, then the one asked for Alice before she signed out.
+    await act(async () => answers.bob?.(page('bob')));
+    await act(async () => answers.alice?.(page('alice')));
+    const list = agentsQueryClient().getQueryData<{
+      pages: { items: { id: string }[] }[];
+    }>(chatKeys.list({ archived: false }));
+    expect(
+      list?.pages.flatMap((one) => one.items.map((item) => item.id)),
+    ).toEqual(['bob-conversation']);
+    session.userId = 'alice';
+    agentsQueryClient().clear();
   });
 });
