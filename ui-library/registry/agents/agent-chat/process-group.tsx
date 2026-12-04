@@ -281,10 +281,12 @@ function SavedToolOutput({
 }
 
 function FullOutputToggle({
+  preview,
   result,
   saved,
   toolCallId,
 }: {
+  readonly preview: ReactNode;
   readonly result: unknown;
   readonly saved?: ProcessStep['savedOutput'];
   readonly toolCallId: string;
@@ -292,28 +294,33 @@ function FullOutputToggle({
   const { t } = useChatTranslation();
   const [open, setOpen] = useState(false);
   return (
-    <div>
-      <Button
-        size='sm'
-        variant='ghost'
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {t(open ? 'chat.process.output.hideFull' : 'chat.process.output.full')}
-      </Button>
-      {open &&
-        (saved ? (
-          <SavedToolOutput {...saved} toolCallId={toolCallId} />
-        ) : (
-          <CompleteOutput
-            output={
-              typeof result === 'string'
-                ? result
-                : (JSON.stringify(result, null, 2) ?? '')
-            }
-          />
-        ))}
-    </div>
+    <>
+      {!open && preview}
+      <div>
+        <Button
+          size='sm'
+          variant='ghost'
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t(
+            open ? 'chat.process.output.hideFull' : 'chat.process.output.full',
+          )}
+        </Button>
+        {open &&
+          (saved ? (
+            <SavedToolOutput {...saved} toolCallId={toolCallId} />
+          ) : (
+            <CompleteOutput
+              output={
+                typeof result === 'string'
+                  ? result
+                  : (JSON.stringify(result, null, 2) ?? '')
+              }
+            />
+          ))}
+      </div>
+    </>
   );
 }
 
@@ -572,40 +579,36 @@ function StepRow({
     body.push(
       <WebSourceList key='sources' sources={sources} className='pl-16' />,
     );
-  if (generic && (part.input !== undefined || result !== undefined)) {
-    if (part.input !== undefined)
-      body.push(
-        <JsonBlock
-          key='input'
-          title={t('chat.process.input')}
-          value={part.input}
-        />,
-      );
-    if (result !== undefined)
-      body.push(
-        <JsonBlock
-          key='result'
-          title={t('chat.process.result')}
-          value={result}
-        />,
-      );
-  } else if (shownOutput.trim())
+  if (generic && part.input !== undefined)
     body.push(
-      <TerminalOutput
-        key='output'
-        output={shownOutput}
-        failed={step.status === 'failed'}
+      <JsonBlock
+        key='input'
+        title={t('chat.process.input')}
+        value={part.input}
       />,
     );
+  const preview = generic ? (
+    result === undefined ? null : (
+      <JsonBlock key='result' title={t('chat.process.result')} value={result} />
+    )
+  ) : shownOutput.trim() ? (
+    <TerminalOutput
+      key='output'
+      output={shownOutput}
+      failed={step.status === 'failed'}
+    />
+  ) : null;
   if (step.savedOutput || outputTail(output).omitted > 0)
     body.push(
       <FullOutputToggle
         key='full-output'
+        preview={preview}
         result={result}
         saved={step.savedOutput}
         toolCallId={part.toolCallId}
       />,
     );
+  else if (preview) body.push(preview);
   if (!body.length)
     return (
       <div

@@ -136,6 +136,7 @@ async function fixture(
   const resolveModel = vi.fn((ref: ModelRef, id: string) =>
     fileInputs.model(ref, id),
   );
+  const onError = vi.fn<(error: unknown) => void>();
   const create = () => {
     const service = new OnlineAgentService({
       sandboxProvider: createSandboxProvider({ skills: h.services.skills }),
@@ -151,7 +152,7 @@ async function fixture(
       fileInputs,
       model: resolveModel,
       defaultModel: async () => ref,
-      onError: () => {},
+      onError,
     });
     service.configurator.registerTool('business', {
       version: '1',
@@ -248,6 +249,7 @@ async function fixture(
     resolveModel,
     prompts,
     measurements,
+    onError,
     execute,
     request,
     chatFor,
@@ -290,12 +292,14 @@ describe('native SDK transport, persistence and approval', () => {
 
   it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
     const f = await fixture();
+    const failure = providerError(429, 'rate_limit_exceeded');
     f.model.doStream = async () => {
-      throw providerError(429, 'rate_limit_exceeded');
+      throw failure;
     };
     const chat = f.chatFor();
     await chat.sendMessage({ text: 'Write the release notes.' });
     expect(chat.error).toBeUndefined();
+    expect(f.onError.mock.calls[0]?.[0]).toBe(failure);
     const [message] = (await f.agent.history()).filter(
       (item) => item.role === 'assistant',
     );
@@ -337,6 +341,57 @@ describe('native SDK transport, persistence and approval', () => {
       data: { status: 429, code: 'rate_limit_exceeded' },
     });
   });
+  it.each(['sdk', 'projection'] as const)(
+    'keeps an internal %s error out of conversation diagnostics',
+    async (source) => {
+      const f = await fixture();
+      const failure = new Error(
+        source === 'sdk'
+          ? 'private-internal-context'
+          : 'fetch failed in private projection',
+      );
+      if (source === 'sdk') {
+        f.model.doStream = async () => {
+          throw failure;
+        };
+      } else {
+        const messages = f.sessions.native.messages;
+        const stream = messages.stream.bind(messages);
+        vi.spyOn(messages, 'stream').mockImplementationOnce((...args) => {
+          const projection = stream(...args);
+          vi.spyOn(projection, 'project').mockRejectedValueOnce(failure);
+          return projection;
+        });
+      }
+      const chat = f.chatFor();
+      await chat.sendMessage({ text: 'Write the release notes.' });
+      expect(chat.error).toBeUndefined();
+      expect(f.onError.mock.calls[0]?.[0]).toBe(failure);
+      const [message] = (await f.agent.history()).filter(
+        (item) => item.role === 'assistant',
+      );
+      const notice = {
+        type: 'data-notice',
+        id: 'execution-status',
+        data: { type: 'failed', title: 'Interrupted' },
+      };
+      expect(chat.messages.at(-1)?.parts).toContainEqual(notice);
+      expect(message.parts).toContainEqual(notice);
+      expect(JSON.stringify([chat.messages, message])).not.toContain(
+        failure.message,
+      );
+      const details = await f.request(
+        `${f.base}/messages/${message.id}/modelFailure`,
+        'GET',
+        undefined,
+        'alice',
+        true,
+      );
+      expect(details.status).toBe(404);
+      expect(await details.text()).not.toContain(failure.message);
+    },
+  );
+
   it('resends the last user in place through a real SDK control request and keeps the high water mark', async () => {
     const f = await fixture();
     const chat = f.chatFor();

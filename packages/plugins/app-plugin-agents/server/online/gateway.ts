@@ -405,12 +405,16 @@ export function classify(error: unknown, signal?: AbortSignal): ModelError {
 }
 
 /** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
-export function modelFailureDiagnostic(error: unknown): {
-  reason: ModelFailureReason;
-  details?: ModelFailureDetails;
-} {
+export function modelFailureDiagnostic(error: unknown):
+  | {
+      reason: ModelFailureReason;
+      details?: ModelFailureDetails;
+    }
+  | undefined {
   const failure = classify(error);
   const cause: unknown = failure.cause ?? error;
+  if (failure.code === 'unknown' && !APICallError.isInstance(cause))
+    return undefined;
   const { code, type } = APICallError.isInstance(cause)
     ? bodyCodes(cause.responseBody)
     : { code: '', type: '' };

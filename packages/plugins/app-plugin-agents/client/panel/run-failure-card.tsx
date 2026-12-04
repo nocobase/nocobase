@@ -157,13 +157,15 @@ export function RunFailureCard({
         <AlertTriangleIcon aria-hidden='true' className='size-4 shrink-0' />
         {t(started ? 'chat.failure.interrupted' : 'chat.failure.notStarted')}
       </p>
-      <p className='mt-0.5 text-xs text-muted-foreground'>
-        {modelReason
-          ? t(`chat.failure.model.${modelReason}`)
-          : reason
-            ? t(`failures.${reason}`)
-            : t('chat.failure.generic')}
-      </p>
+      {modelReason || reason || runId || onRetry ? (
+        <p className='mt-0.5 text-xs text-muted-foreground'>
+          {modelReason
+            ? t(`chat.failure.model.${modelReason}`)
+            : reason
+              ? t(`failures.${reason}`)
+              : t('chat.failure.generic')}
+        </p>
+      ) : null}
       {sendAgain ? (
         <p className='mt-1 text-xs text-muted-foreground' data-send-again>
           {t('chat.failure.sendAgain')}

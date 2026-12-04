@@ -278,9 +278,14 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.native-interruption",
+    "title": "A user sees that a native Agent reply stopped unexpectedly",
+    "expected": "The failure card reports that the reply stopped without showing model advice, internal error details, or actions unavailable for that reply."
+  },
+  {
     "key": "agent-chat.full-tool-output",
     "title": "A user reads past a long tool output preview",
-    "expected": "The expanded output shows all saved text, with a notice at the top if the output exceeded 64 KB.",
+    "expected": "The full saved output replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",
     "permission": true,
     "requires": ["runner"]
   }
