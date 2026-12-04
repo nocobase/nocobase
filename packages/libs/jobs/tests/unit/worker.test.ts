@@ -397,6 +397,16 @@ describe('createWorker', () => {
     await expect(new Malformed(null).execute(context())).rejects.toThrow(
       'The job worker sent an invalid "fail" message.',
     );
+
+    // Even a type that cannot be turned into a string.
+    const Untyped = createWorker(
+      `const { parentPort } = require('node:worker_threads');
+      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: { toString: 0, valueOf: 0 } }));`,
+      { type: 'job', name: 'untyped', workerOptions: { eval: true } },
+    );
+    await expect(new Untyped(null).execute(context())).rejects.toThrow(
+      'The job worker sent a message with an invalid type.',
+    );
   });
 
   it('fails an execution whose task cannot be sent, releasing its thread', async () => {
@@ -453,6 +463,56 @@ describe('createWorker', () => {
     controller.abort();
     await expect(execution).resolves.toBeUndefined();
     expect(live.size).toBe(0);
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([]);
+  });
+
+  it('waits for reports of a worker that exits by itself, unless aborted', async () => {
+    // The entry reports, finishes and closes its port, so the thread exits
+    // on its own before the report is stored.
+    const Exiting = service().createWorker(
+      `const { parentPort } = require('node:worker_threads');
+      parentPort.once('message', () => {
+        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'progress', id: 1, progress: 50 });
+        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
+        parentPort.close();
+      });`,
+      { type: 'job', name: 'exiting', workerOptions: { eval: true } },
+    );
+    const run = (signal: AbortSignal) => {
+      let store: (() => void) | undefined;
+      let done = false;
+      const execution = new Exiting(null)
+        .execute(
+          context({
+            signal,
+            reportProgress: () =>
+              new Promise<void>((resolve) => {
+                store = resolve;
+              }),
+          }),
+        )
+        .finally(() => {
+          done = true;
+        });
+      return { execution, stored: () => store, isDone: () => done };
+    };
+
+    const stored = run(new AbortController().signal);
+    await expect
+      .poll(() => stored.stored() !== undefined && live.size === 0)
+      .toBe(true);
+    expect(stored.isDone()).toBe(false);
+    stored.stored()!();
+    await expect(stored.execution).resolves.toBeUndefined();
+
+    const controller = new AbortController();
+    const aborted = run(controller.signal);
+    await expect
+      .poll(() => aborted.stored() !== undefined && live.size === 0)
+      .toBe(true);
+    expect(aborted.isDone()).toBe(false);
+    controller.abort();
+    await expect(aborted.execution).resolves.toBeUndefined();
     expect(getEventListeners(controller.signal, 'abort')).toEqual([]);
   });
 

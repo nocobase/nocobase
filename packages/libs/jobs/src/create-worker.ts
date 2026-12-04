@@ -257,6 +257,14 @@ function runWorker<TTask extends WorkerTaskInput>(
       settle({ status: 'failed', error });
     };
     started.on('message', (message: unknown) => {
+      try {
+        receive(message);
+      } catch (error) {
+        // Whatever a malformed message breaks fails this execution only.
+        fail(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+    const receive = (message: unknown): void => {
       if (outcome || !isProtocolMessage(message)) return;
       const invalid = invalidResult(message);
       if (invalid) {
@@ -292,7 +300,7 @@ function runWorker<TTask extends WorkerTaskInput>(
           }
         });
       }
-    });
+    };
     started.on('error', fail);
     started.on('messageerror', fail);
     started.once('exit', (code: number) => {
@@ -308,10 +316,24 @@ function runWorker<TTask extends WorkerTaskInput>(
               ),
             },
       );
-      // A report still pending cannot reach subscribers: the executor drops
-      // reports that complete after its attempt has settled.
-      started.removeAllListeners();
-      resolve(outcome!);
+      // A thread can exit by itself while reports it sent are being stored.
+      // The execution waits for them, as it does before terminating, unless
+      // an abort ends the wait: a report completing after its attempt
+      // settled never reaches subscribers.
+      let finished = false;
+      const finish = (): void => {
+        if (finished) return;
+        finished = true;
+        signal.removeEventListener('abort', finish);
+        started.removeAllListeners();
+        resolve(outcome!);
+      };
+      if (signal.aborted) {
+        finish();
+        return;
+      }
+      signal.addEventListener('abort', finish, { once: true });
+      void progress.then(finish);
     });
     signal.addEventListener('abort', onAbort, { once: true });
     try {
@@ -352,6 +374,8 @@ function invalidResult(message: WorkerResultMessage): Error | undefined {
   return valid
     ? undefined
     : new TypeError(
-        `The job worker sent an invalid ${JSON.stringify(String(fields.type))} message.`,
+        typeof fields.type === 'string'
+          ? `The job worker sent an invalid ${JSON.stringify(fields.type)} message.`
+          : 'The job worker sent a message with an invalid type.',
       );
 }
