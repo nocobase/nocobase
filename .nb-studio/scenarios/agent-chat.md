@@ -246,7 +246,7 @@ function: Agent conversations
   {
     "key": "agent-chat.message-actions",
     "title": "A user copies, edits or regenerates a message from its action row",
-    "expected": "Under each message one quiet row shows the time it was sent (\"7:16\" today, the date before) followed by small gray icons: Copy then Edit under the user's message on the right, Copy then Regenerate under the agent's answer on the left; on a desktop the row appears on hover, on a phone it is always shown."
+    "expected": "Under each message one row shows the time it was sent in the interface language (\"7:42 AM\" today, \"Oct 30, 7:16 AM\" earlier this year, \"Dec 2, 2025, 6:05 PM\" before; the full date with weekday and seconds on hover) followed by small gray icons: Copy then Edit under the user's message on the right, Copy then Regenerate under the agent's answer on the left above its turn line; on a desktop the row stays invisible but keeps its height until the message is hovered, on a phone it is always shown."
   }
 ]
 ```
