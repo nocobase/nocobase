@@ -30,6 +30,7 @@ import {
   useConversationMessages,
   useChatStream,
   useChatController,
+  useRetryCarries,
   useRetryRun,
   useSendMessage,
   useResendMessage,
@@ -81,27 +82,6 @@ import { useHeaderChoiceSlot } from './header-slot.js';
 import { AgentSlotOutlet } from '../ui-slots.js';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
-
-/**
- * Why a run can fail before its agent was given any of its input (preparing, claiming, starting). Retrying such a run
- * (`POST agents/runs/{id}/retry`, which carries over the input the agent was not given) starts the same message again,
- * with its files, page context and any message queued behind it. After any other failure the agent may already have
- * been given the message, which a retry would not carry over, so the card offers no Retry then.
- */
-const FAILED_BEFORE_INPUT: ReadonlySet<string> = new Set([
-  'runnerOfflineBeforeStart',
-  'startTimeout',
-  'setupFailed',
-  'checkoutFailed',
-  'cliUnavailable',
-  'queuedExpired',
-  'delegatedQueueTimeout',
-  'policyRefused',
-  'prepareNetwork',
-  'workspaceBusy',
-  'repoAccessUnavailable',
-  'repoAccessDenied',
-]);
 
 function noTimelineItems(): readonly ChatTimelineItem[] {
   return NO_ITEMS;
@@ -511,6 +491,21 @@ function ConversationBody({
   // Only a failure nothing followed yet: once its retry (or anything else) answered, retrying it again is refused.
   const lastItem = messages.items.at(-1);
   const latestFailedRun = lastItem ? failedRunOf(lastItem)?.runId : undefined;
+  // The person's message the failed turn answered: the first one sent to that run. Retry is offered only when the run's
+  // own inputs say a retry would give the agent that message again (with its files and page context); otherwise, and
+  // while that cannot be told, the card says to send it again.
+  const failedTurnMessage =
+    latestFailedRun === undefined
+      ? null
+      : (messages.items.find(
+          (item) =>
+            item.role === 'user' &&
+            item.metadata?.executionId === latestFailedRun,
+        )?.id ?? null);
+  const retryCarries = useRetryCarries(
+    latestFailedRun ?? null,
+    failedTurnMessage,
+  );
   const replyStarted = (runId: string): boolean =>
     messages.items.some(
       (item) =>
@@ -615,14 +610,12 @@ function ConversationBody({
                   const failed = failedRunOf(segment.message);
                   if (failed === undefined) return undefined;
                   const started = replyStarted(failed.runId);
-                  const retryable =
-                    !started &&
-                    failed.reason !== null &&
-                    FAILED_BEFORE_INPUT.has(failed.reason);
                   return {
                     started,
-                    ...(failed.runId === latestFailedRun && canRetry
-                      ? retryable
+                    ...(failed.runId === latestFailedRun &&
+                    canRetry &&
+                    retryCarries !== 'loading'
+                      ? retryCarries === 'carries'
                         ? { onRetry: () => retryFailed(failed.runId) }
                         : { sendAgain: true }
                       : {}),

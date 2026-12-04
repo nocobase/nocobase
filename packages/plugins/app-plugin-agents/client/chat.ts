@@ -124,6 +124,7 @@ export {
 export {
   useConversationSources,
   useLiveRunEvents,
+  useRetryCarries,
   useRetryRun,
   useRunToolActivity,
   type ConversationSourceOption,

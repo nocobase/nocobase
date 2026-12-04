@@ -1094,7 +1094,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       hideLog: '收合執行記錄',
       retryFailed: '沒能重新執行。請重新整理會話，它可能已經重試過。',
       sendAgain:
-        'Agent 可能已經收到這則訊息，重試不會再帶上它。請重新傳送以繼續。',
+        '重試不一定會再次把這則訊息交給 Agent。請重新傳送以繼續，或查看執行記錄。',
     },
     code: {
       copy: '複製',

@@ -809,7 +809,7 @@ const agentChatEnUS: AgentChatLocale = {
       retryFailed:
         'Could not start the run again. Refresh the conversation; it may already have been retried.',
       sendAgain:
-        'The agent may already have had your message, so a retry would not repeat it. Send it again to continue.',
+        'A retry might not give the agent your message again. Send it again to continue, or check the run log.',
     },
     code: {
       copy: 'Copy',

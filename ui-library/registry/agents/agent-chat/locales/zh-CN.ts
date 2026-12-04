@@ -269,7 +269,7 @@ const agentChatZhCN: AgentChatLocale = {
       hideLog: '收起运行记录',
       retryFailed: '没能重新运行。请刷新会话，它可能已经重试过。',
       sendAgain:
-        'Agent 可能已经收到这条消息，重试不会再带上它。请重新发送以继续。',
+        '重试不一定会再次把这条消息交给 Agent。请重新发送以继续，或查看运行记录。',
     },
     code: {
       copy: '复制',

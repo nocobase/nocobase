@@ -15,7 +15,10 @@ import {
 import type { ReactNode } from 'react';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { useRunToolActivity } from '../../../client/chat/ui-hooks.js';
+import {
+  useRetryCarries,
+  useRunToolActivity,
+} from '../../../client/chat/ui-hooks.js';
 import { agentsUi } from '../../../client/ui-registry.js';
 import { MessageItem } from '../../../client/panel/message-item.js';
 import { runToolActivity } from '../../../client/chat/run-tool-activity.js';
@@ -42,10 +45,22 @@ const runtime = await createTestI18nRuntime({
 const runEvents = vi.hoisted(() => ({
   byRun: new Map<string, Record<string, unknown>[]>(),
   reads: [] as { runId: string; after: number }[],
+  /** Each run's status and inputs (`GET agents/runs/{id}`); a run not listed has ended. */
+  status: new Map<string, string>(),
+  inputs: new Map<string, Record<string, unknown>[]>(),
+  failing: new Set<string>(),
 }));
 vi.mock('../../../client/api/client.js', async (original) => ({
   ...(await original<typeof import('../../../client/api/client.js')>()),
   AgentsApi: class {
+    run(runId: string) {
+      if (runEvents.failing.has(runId))
+        return Promise.reject(new Error('forbidden'));
+      return Promise.resolve({
+        status: runEvents.status.get(runId) ?? 'completed',
+        inputs: runEvents.inputs.get(runId) ?? [],
+      });
+    }
     runEvents(runId: string, after: number) {
       runEvents.reads.push({ runId, after });
       const events = (runEvents.byRun.get(runId) ?? []).filter(
@@ -703,6 +718,107 @@ it('reads a run’s events after those it holds, and its last ones once more whe
   );
   const reads = runEvents.reads.filter((read) => read.runId === 'run-tail');
   expect(reads.map((read) => read.after)).toEqual([0, 1]);
+});
+
+it('keeps reading a run an earlier turn of it was shown for, until the run itself ends', async () => {
+  // A queued message started a second turn of the run; the first turn's view opens while the second one works.
+  runEvents.status.set('run-turns', 'running');
+  runEvents.byRun.set('run-turns', [
+    {
+      seq: 1,
+      at: at(0),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'ls' },
+      meta: { toolUseId: 'first' },
+    },
+    {
+      seq: 2,
+      at: at(1),
+      type: 'toolResult',
+      tool: 'Bash',
+      output: 'a',
+      meta: { toolUseId: 'first' },
+    },
+  ]);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ClientApplicationContext.Provider value={app}>
+      {children}
+    </ClientApplicationContext.Provider>
+  );
+  const earlier = renderHook(() => useRunToolActivity('run-turns', false), {
+    wrapper,
+  });
+  await waitFor(() => expect(earlier.result.current.calls.first).toBeDefined());
+  const later = renderHook(
+    ({ live }) => useRunToolActivity('run-turns', live),
+    { initialProps: { live: true }, wrapper },
+  );
+  // The second turn calls a tool, which returns; then the run ends.
+  runEvents.byRun
+    .get('run-turns')!
+    .push(
+      {
+        seq: 3,
+        at: at(5),
+        type: 'toolUse',
+        tool: 'Bash',
+        input: { command: 'make' },
+        meta: { toolUseId: 'second' },
+      },
+      {
+        seq: 4,
+        at: at(8),
+        type: 'toolResult',
+        tool: 'Bash',
+        output: 'b',
+        meta: { toolUseId: 'second', exitCode: 2 },
+      },
+    );
+  runEvents.status.set('run-turns', 'completed');
+  later.rerender({ live: false });
+  await waitFor(() =>
+    expect(later.result.current.calls.second).toMatchObject({
+      durationMs: 3000,
+      exitCode: 2,
+    }),
+  );
+  // Both views share what was read; the reads only continued after what was held.
+  expect(earlier.result.current.calls.second).toBeDefined();
+  const afters = runEvents.reads
+    .filter((read) => read.runId === 'run-turns')
+    .map((read) => read.after);
+  expect(afters[0]).toBe(0);
+  expect(afters.at(-1)).toBeGreaterThanOrEqual(2);
+  expect(afters.filter((after) => after === 0)).toHaveLength(1);
+});
+
+it('offers Retry only when the run’s inputs say a retry gives the agent the turn’s message again', async () => {
+  const input = (messageId: string, handledAt: string | null) => ({
+    id: messageId,
+    type: 'comment',
+    payload: { trigger: 'message', messageId },
+    handledAt,
+  });
+  // The run failed before its agent took message A; B was queued behind it: a retry carries both.
+  runEvents.inputs.set('run-unhandled', [input('A', null), input('B', null)]);
+  // The agent had taken A before the run failed: a retry would carry only B.
+  runEvents.inputs.set('run-handled', [input('A', at(1)), input('B', null)]);
+  runEvents.failing.add('run-hidden');
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <ClientApplicationContext.Provider value={app}>
+      {children}
+    </ClientApplicationContext.Provider>
+  );
+  const carries = (runId: string, messageId: string | null) =>
+    renderHook(() => useRetryCarries(runId, messageId), { wrapper }).result;
+  const unhandled = carries('run-unhandled', 'A');
+  const handled = carries('run-handled', 'A');
+  const hidden = carries('run-hidden', 'A');
+  await waitFor(() => expect(unhandled.current).toBe('carries'));
+  await waitFor(() => expect(handled.current).toBe('drops'));
+  await waitFor(() => expect(hidden.current).toBe('unknown'));
+  expect(carries('run-unhandled', null).current).toBe('unknown');
 });
 
 it('offers Retry for a run that failed before its agent had the message, and says to send it again otherwise', () => {

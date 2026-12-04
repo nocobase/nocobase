@@ -2083,6 +2083,8 @@ export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
     [events],
   );
 };
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
 // Retrying a run is the server's; the preview has nothing to start again.
 export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
 export {

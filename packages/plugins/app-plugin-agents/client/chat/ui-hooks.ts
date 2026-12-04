@@ -62,7 +62,10 @@ export function useRunToolActivity(
       // Each read continues after the last event already held, so a long run never sends the same events twice.
       queryFn: async () => {
         const held = client.getQueryData<RunToolEvents>(queryKey);
-        const final = !liveRef.current;
+        // Whether the run itself ended, asked before reading its events, so every event it wrote is among them. A
+        // reply no longer being received says nothing: the run may go on with a turn a queued message started.
+        const final =
+          !liveRef.current && ENDED.has((await api!.run(runId!)).status);
         let after = held?.lastSeq ?? 0;
         const events = new Map(
           (held?.events ?? []).map((event) => [event.seq, event]),
@@ -86,20 +89,29 @@ export function useRunToolActivity(
       },
       enabled: runId !== null && api !== null,
       // Kept for good only once read after the run ended: a read while it worked may lack its last results.
-      staleTime: (current) =>
-        !live && current.state.data?.final ? Infinity : 0,
+      staleTime: (current) => (current.state.data?.final ? Infinity : 0),
       refetchInterval: live ? 3000 : false,
       retry: false,
     },
     client,
   );
-  const { data, refetch } = query;
-  // The run just ended between two reads: read its last events once more, so its last call keeps its result.
+  const { refetch } = query;
+  // The reply this view shows stopped being received: read what followed the last read once more, so its last call
+  // keeps its result. A view mounted later reads again by itself until a read finds the run ended.
+  const wasLive = useRef(live);
   useEffect(() => {
-    if (!live && data && !data.final) void refetch();
-  }, [live, data, refetch]);
+    if (wasLive.current && !live) void refetch();
+    wasLive.current = live;
+  }, [live, refetch]);
+  const data = query.data;
   return data?.activity ?? NO_RUN_TOOL_ACTIVITY;
 }
+
+const ENDED: ReadonlySet<string> = new Set([
+  'completed',
+  'failed',
+  'cancelled',
+]);
 
 /** What `useRunToolActivity` holds for a run: the events read so far, up to `lastSeq`. */
 interface RunToolEvents {
@@ -108,6 +120,44 @@ interface RunToolEvents {
   /** Read after the run ended: nothing more will come. */
   readonly final: boolean;
   readonly activity: RunToolActivity;
+}
+
+/**
+ * Whether retrying a failed run gives its agent the turn's message again. The retry (`POST agents/runs/{id}/retry`)
+ * carries over only the input its agent had not handled, so it does when the input holding `messageId` (the person's
+ * message the turn answered) is not handled yet: `carries`. `drops` when that input was handled or is not the run's;
+ * `unknown` when the run's inputs cannot be read (no application, no permission, a failed request); `loading` before.
+ */
+export function useRetryCarries(
+  runId: string | null,
+  messageId: string | null,
+): 'loading' | 'carries' | 'drops' | 'unknown' {
+  const app = useContext(ClientApplicationContext);
+  const api = useMemo(
+    () => (app ? new AgentsApi(app.services.resolve(apiClientToken)) : null),
+    [app],
+  );
+  const query = useQuery(
+    {
+      queryKey: ['agents', 'runInputs', runId],
+      queryFn: async () => (await api!.run(runId!)).inputs,
+      enabled: runId !== null && api !== null,
+      retry: false,
+    },
+    agentsQueryClient(),
+  );
+  if (runId === null || messageId === null || api === null) return 'unknown';
+  if (query.isError) return 'unknown';
+  if (!query.data) return 'loading';
+  const input = query.data.find((each) => {
+    const payload = each.payload;
+    return (
+      payload !== null &&
+      typeof payload === 'object' &&
+      (payload as { messageId?: unknown }).messageId === messageId
+    );
+  });
+  return input && input.handledAt === null ? 'carries' : 'drops';
 }
 
 /**
