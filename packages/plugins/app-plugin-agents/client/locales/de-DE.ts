@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
 import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Agenteneinstellungen öffnen',
@@ -1052,11 +1053,11 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   chat: {
     // Not translated yet: the English wording.
-    process: panelEnUS.chat.process,
-    review: panelEnUS.chat.review,
-    queue: panelEnUS.chat.queue,
-    failure: panelEnUS.chat.failure,
-    code: panelEnUS.chat.code,
+    process: withPluralForms(panelEnUS.chat.process, 'de-DE'),
+    review: withPluralForms(panelEnUS.chat.review, 'de-DE'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'de-DE'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'de-DE'),
+    code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     thinking: {
       levels: {
         'provider-default': 'Standard',

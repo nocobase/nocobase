@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
 import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
@@ -1019,11 +1020,11 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   chat: {
     // Not translated yet: the English wording.
-    process: panelEnUS.chat.process,
-    review: panelEnUS.chat.review,
-    queue: panelEnUS.chat.queue,
-    failure: panelEnUS.chat.failure,
-    code: panelEnUS.chat.code,
+    process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+    review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
+    code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     thinking: {
       levels: {
         'provider-default': 'Mặc định',

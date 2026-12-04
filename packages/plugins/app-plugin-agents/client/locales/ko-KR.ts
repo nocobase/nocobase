@@ -2,6 +2,7 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
 import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   openAgentSettings: '에이전트 설정 열기',
@@ -997,11 +998,11 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   chat: {
     // Not translated yet: the English wording.
-    process: panelEnUS.chat.process,
-    review: panelEnUS.chat.review,
-    queue: panelEnUS.chat.queue,
-    failure: panelEnUS.chat.failure,
-    code: panelEnUS.chat.code,
+    process: withPluralForms(panelEnUS.chat.process, 'ko-KR'),
+    review: withPluralForms(panelEnUS.chat.review, 'ko-KR'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'ko-KR'),
+    code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     thinking: {
       levels: {
         'provider-default': '기본값',
