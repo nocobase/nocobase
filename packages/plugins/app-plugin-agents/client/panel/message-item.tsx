@@ -617,13 +617,24 @@ export function DefaultMessageItem({
       aria-label={t('chat.reply.writing')}
     />
   ) : null;
+  // A message's actions and time appear on hover and take no room of their own, so messages keep the prototype's
+  // spacing; on a touch screen, where nothing hovers, they stay visible in the flow.
+  const hoverRow = (children: ReactNode, end: boolean): ReactNode =>
+    children ? (
+      <div
+        className={cn(
+          'flex items-center gap-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none',
+          'pointer-fine:absolute pointer-fine:top-full pointer-fine:z-10',
+          end ? 'right-0 justify-end' : 'left-0',
+          'pointer-coarse:mt-1 pointer-coarse:opacity-100',
+        )}
+        data-chat-hover-row
+      >
+        {children}
+      </div>
+    ) : null;
   const footer = (
     <>
-      {actions && !editor ? (
-        <div className='mt-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-          {actions}
-        </div>
-      ) : null}
       {approvalError ? (
         <p role='alert' className='mt-1 text-xs text-destructive'>
           {t('chat.approval.failed')}
@@ -640,7 +651,7 @@ export function DefaultMessageItem({
   if (fromAgent)
     return (
       <li
-        className='group/message flex min-w-0 max-w-full flex-col gap-1.5'
+        className='group/message relative flex min-w-0 max-w-full flex-col gap-1.5'
         data-chat-message={message.role}
         data-message-id={message.id}
         data-seq={segment?.seq ?? message.metadata?.seq}
@@ -674,11 +685,12 @@ export function DefaultMessageItem({
           {cursor}
         </div>
         {footer}
+        {hoverRow(actions && !editor ? actions : null, false)}
       </li>
     );
   return (
     <li
-      className='group/message flex min-w-0 max-w-full justify-end gap-2'
+      className='group/message relative flex min-w-0 max-w-full justify-end gap-2'
       data-chat-message={message.role}
       data-message-id={message.id}
       data-seq={segment?.seq ?? message.metadata?.seq}
@@ -711,12 +723,17 @@ export function DefaultMessageItem({
           <QueueState message={message} working={working} />
         ) : null}
         {footer}
-        {at ? (
-          <Time
-            at={at}
-            className='mt-1 text-muted-foreground/80 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'
-          />
-        ) : null}
+        {hoverRow(
+          (actions && !editor) || at ? (
+            <>
+              {at ? (
+                <Time at={at} className='text-muted-foreground/80' />
+              ) : null}
+              {actions && !editor ? actions : null}
+            </>
+          ) : null,
+          true,
+        )}
       </div>
     </li>
   );

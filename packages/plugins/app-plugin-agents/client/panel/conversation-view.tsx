@@ -568,7 +568,12 @@ function ConversationBody({
             ) : null
           }
           actions={
-            segment.last && segment.message.role !== 'system' ? (
+            segment.last &&
+            segment.message.role !== 'system' &&
+            // A reply offers its actions once it is over and has text to copy.
+            (segment.message.role === 'user' ||
+              (appUIMessageText(segment.message).trim() !== '' &&
+                !(running && segment.message.id === latestReply))) ? (
               <MessageActions
                 text={appUIMessageText(segment.message)}
                 disabled={resendDisabled}
@@ -703,6 +708,14 @@ function ConversationBody({
           )),
     ),
   });
+  // The current turn's reply already shows something (its stage, its process, its text).
+  const replyShowing = messages.items.some(
+    (item) =>
+      item.role === 'assistant' &&
+      (item.metadata?.seq ?? Infinity) >= afterUser &&
+      // Its stage line shows only while the reply is received.
+      item.parts.some((part) => part.type !== 'data-phase' || receiving),
+  );
   const busyFeedback =
     feedback === 'sending' ||
     feedback === 'waiting' ||
@@ -1004,7 +1017,10 @@ function ConversationBody({
                   </li>
                 ) : null}
                 {/* Waiting belongs where the next reply will appear, not beside the composer. */}
-                {busyFeedback ? <li>{feedbackNotice}</li> : null}
+                {/* One status at a time: once the reply shows its stage or its process, it says where it stands. */}
+                {busyFeedback && !replyShowing ? (
+                  <li>{feedbackNotice}</li>
+                ) : null}
               </ol>
             </>
           )}

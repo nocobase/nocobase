@@ -30,6 +30,7 @@ const control = vi.hoisted(() => ({
   archived: false,
   splitAssistant: false,
   hideUser: false,
+  noAnswerText: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
 }));
 vi.mock('../../../client/chat.js', async () => {
@@ -56,6 +57,17 @@ vi.mock('../../../client/chat.js', async () => {
           .filter((message) => !control.hideUser || message.role !== 'user')
           .map((message) => ({
             ...message,
+            ...(control.noAnswerText && message.role === 'assistant'
+              ? {
+                  parts: [
+                    {
+                      type: 'reasoning' as const,
+                      text: 'Still thinking',
+                      state: 'done' as const,
+                    },
+                  ],
+                }
+              : {}),
             ...(control.splitAssistant && message.role === 'assistant'
               ? {
                   parts: [
@@ -121,6 +133,7 @@ afterEach(() => {
   control.archived = false;
   control.splitAssistant = false;
   control.hideUser = false;
+  control.noAnswerText = false;
   control.resend.mockClear();
   resetChatDemo();
 });
@@ -380,4 +393,17 @@ it('does not apply an old unmounted admission result to a replacement editor', a
   );
   expect(screen.queryByText(enUS.chat.resend.needsSync)).toBeNull();
   expect(control.resend).toHaveBeenCalledTimes(1);
+});
+
+it('offers no actions on a reply with no text to copy yet', async () => {
+  control.noAnswerText = true;
+  panel();
+  // Its thought is folded into the reply's process line.
+  const reply = (
+    await screen.findByRole('button', { name: 'Thought' })
+  ).closest('li')!;
+  expect(
+    within(reply).queryByRole('button', { name: 'Copy', exact: true }),
+  ).toBeNull();
+  expect(reply.querySelector('[data-chat-hover-row]')).toBeNull();
 });
