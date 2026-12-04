@@ -393,9 +393,13 @@ describe('ChatPanel', () => {
     expect(
       await screen.findByRole('heading', { name: 'Release notes draft' }),
     ).toBeVisible();
-    // The run failed: a notice in place of a reply, and the agent cannot answer now.
+    // The run failed before replying: a card in place of a reply, and the agent cannot answer now.
+    const failure = screen
+      .getByText('The agent could not start replying')
+      .closest<HTMLElement>('[data-chat-part="run-failure"]')!;
+    expect(failure).toHaveTextContent('The agent could not start replying');
     expect(
-      screen.getByText(/The agent stopped before answering\./u),
+      within(failure).getByRole('button', { name: 'View run log' }),
     ).toBeVisible();
     expect(screen.getByTestId('chat-offline')).toHaveTextContent(
       'Release manager has no runtime online right now',

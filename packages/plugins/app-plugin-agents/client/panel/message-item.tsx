@@ -346,7 +346,11 @@ export function DefaultMessageItem({
       const card = extensions.renderDataPart?.(part, message);
       if (card != null)
         return (
-          <div key={part.id ?? key} data-chat-part='business'>
+          <div
+            key={part.id ?? key}
+            className='min-w-0 max-w-full overflow-x-auto'
+            data-chat-part='business'
+          >
             {card}
           </div>
         );
@@ -373,7 +377,15 @@ export function DefaultMessageItem({
           />
         );
       return (
-        <p key={part.id ?? key} className='text-xs text-muted-foreground'>
+        <p
+          key={part.id ?? key}
+          className={cn(
+            'text-xs text-muted-foreground',
+            // A notice of its own reads as a thin label in the middle of the conversation, apart from the replies.
+            message.role === 'system' &&
+              'mx-auto w-fit max-w-full rounded-full border border-dashed px-2.5 py-0.5 text-center',
+          )}
+        >
           {noticeText(
             t,
             notice,
@@ -588,7 +600,9 @@ export function DefaultMessageItem({
       <div
         className={cn(
           'flex min-w-0 flex-col',
-          editor ? 'w-[21.5rem] max-w-[92%] items-end' : 'max-w-[85%] items-end',
+          editor
+            ? 'w-[21.5rem] max-w-[92%] items-end'
+            : 'max-w-[85%] items-end',
         )}
       >
         <span className='sr-only'>{t('chat.you')}</span>

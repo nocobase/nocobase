@@ -799,7 +799,8 @@ const agentChatEnUS: AgentChatLocale = {
     failure: {
       interrupted: 'Reply interrupted',
       notStarted: 'The agent could not start replying',
-      generic: 'The run ended before the agent finished. Retry, or check the run log.',
+      generic:
+        'The run ended before the agent finished. Retry, or check the run log.',
       retry: 'Retry',
       log: 'View run log',
       hideLog: 'Hide run log',

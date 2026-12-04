@@ -371,15 +371,20 @@ it('retains unknown-tool fallback including errors, denial and exact-name matchi
     </AIToolRendererProvider>,
     { wrapper },
   );
+  // An unknown tool is a step of the process; its failure opens the group and marks the step.
   expect(screen.getByText('propose')).toBeVisible();
-  expect(screen.getByRole('alert')).toHaveTextContent('Public error');
+  expect(
+    view.container.querySelector('[data-step-status="failed"]'),
+  ).not.toBeNull();
+  fireEvent.click(screen.getByText('propose'));
+  expect(screen.getByText('Public error')).toBeVisible();
   expect(screen.getByText(/"safe": "input"/u)).toBeVisible();
   view.rerender(
     <ol>
       <MessageItem message={message(states[6])} agentName={() => 'Agent'} />
     </ol>,
   );
-  expect(screen.getByText(enUS.chat.approval.denied)).toBeVisible();
+  expect(screen.getByText(enUS.chat.review.denied)).toBeVisible();
 });
 
 it('binds custom approval to the actual part and exposes pending, read-only and error state', async () => {

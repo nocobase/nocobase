@@ -207,7 +207,11 @@ it('binds approval actions to the persisted message and execution and renders de
               toolCallId: 'call',
               state: 'output-denied',
               input: { title: 'Review' },
-              approval: { id: 'approval', approved: false },
+              approval: {
+                id: 'approval',
+                approved: false,
+                reason: 'Wait for the review',
+              },
             },
           ],
         }}
@@ -215,7 +219,13 @@ it('binds approval actions to the persisted message and execution and renders de
       />
     </ol>,
   );
-  expect(screen.getByText('Tool execution was denied.')).toBeVisible();
+  // A denial is one receipt line with its reason, not a card with buttons.
+  const receipt = tree.container.querySelector(
+    '[data-chat-part="approval-receipt"]',
+  )!;
+  expect(receipt).toHaveTextContent('You denied');
+  expect(receipt).toHaveTextContent('Reason: Wait for the review');
+  expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
 });
 it('preserves stable source segments and complete SDK objects without manufacturing logical messages', () => {
   const logical: AppUIMessage = {
@@ -513,17 +523,17 @@ it('bounds custom business cards without imposing layout requirements on their r
     { wrapper },
   );
   expect(
-    screen.getByText('Wide business card').closest('.rounded-lg'),
+    screen.getByText('Wide business card').closest('[data-chat-part]'),
   ).toHaveClass('min-w-0', 'max-w-full', 'overflow-x-auto');
 });
 
-it('retains per-part manual choice on same-message revisions and keeps multi-step reasoning in order', () => {
+it('folds reasoning on either side of a text into its own process group, open only while it is written', () => {
   const message: AppUIMessage = {
     id: 'reasoned',
     role: 'assistant',
     metadata,
     parts: [
-      { type: 'reasoning', text: 'First thought', state: 'streaming' },
+      { type: 'reasoning', text: 'First thought', state: 'done' },
       { type: 'text', text: 'Between' },
       { type: 'reasoning', text: 'Second thought', state: 'streaming' },
     ],
@@ -538,8 +548,16 @@ it('retains per-part manual choice on same-message revisions and keeps multi-ste
     </ol>
   );
   const tree = render(view(message), { wrapper });
-  const buttons = screen.getAllByRole('button', { name: 'Thinking…' });
-  fireEvent.click(buttons[0]);
+  // The finished thought is folded; the one being written is open, whole.
+  expect(screen.getByRole('button', { name: 'Thought' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  expect(screen.getByRole('button', { name: 'Thinking…' })).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  expect(screen.getByText('Second thought')).toBeVisible();
   const revised: AppUIMessage = {
     ...message,
     metadata: { ...metadata, revision: 2 },
@@ -550,24 +568,26 @@ it('retains per-part manual choice on same-message revisions and keeps multi-ste
     ],
   };
   tree.rerender(view(revised, false));
-  const reasoning = screen.getAllByRole('button', { name: 'Reasoning' });
-  expect(reasoning[0]).toHaveAttribute('aria-expanded', 'false');
-  expect(reasoning[1]).toHaveAttribute('aria-expanded', 'false');
-  fireEvent.click(reasoning[0]);
+  const groups = screen.getAllByRole('button', { name: 'Thought' });
+  expect(groups).toHaveLength(2);
+  for (const group of groups)
+    expect(group).toHaveAttribute('aria-expanded', 'false');
+  fireEvent.click(groups[0]);
+  // The person's choice survives a revision of the same message.
   tree.rerender(
     view({ ...revised, metadata: { ...metadata, revision: 3 } }, false),
   );
-  expect(
-    screen.getAllByRole('button', { name: 'Reasoning' })[0],
-  ).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getAllByRole('button', { name: 'Thought' })[0]).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
   expect(screen.getByText('First thought delta')).toBeVisible();
-  expect(screen.queryByText('Second thought delta')).not.toBeInTheDocument();
   expect(appUIMessageText(revised)).toBe('Between');
   const row = tree.container.querySelector('[data-message-id="reasoned"]')!;
   expect(row.textContent!.indexOf('First thought delta')).toBeLessThan(
     row.textContent!.indexOf('Between'),
   );
-  expect(row.querySelector('[data-reasoning-streaming="true"]')).toBeNull();
+  expect(row.querySelector('[data-process-live="true"]')).toBeNull();
 });
 
 it('keeps a block in one Markdown part across live updates and a history reload', async () => {

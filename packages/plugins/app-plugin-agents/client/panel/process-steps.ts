@@ -181,7 +181,8 @@ function pathOf(input: Record<string, unknown>): string | null {
     return (
       entries
         .map(([path, change]) => {
-          const to = text(record(change.kind).move_path) ?? text(change.move_path);
+          const to =
+            text(record(change.kind).move_path) ?? text(change.move_path);
           return to ? `${path} → ${to}` : path;
         })
         .filter(Boolean)
@@ -418,8 +419,7 @@ export function approvalOf(
 ): { readonly approved: boolean; readonly reason?: string } | null {
   if (part.state === 'approval-requested' || !('approval' in part)) return null;
   const approval = part.approval as
-    | { approved?: boolean; reason?: string }
-    | undefined;
+    { approved?: boolean; reason?: string } | undefined;
   if (!approval || typeof approval.approved !== 'boolean')
     return part.state === 'output-denied' ? { approved: false } : null;
   return {

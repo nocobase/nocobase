@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,6 +29,7 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../client/chat/message-model.js';
@@ -2080,6 +2083,7 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,

@@ -298,7 +298,7 @@ it('renders one bubble and action group for a multi-part logical assistant and c
   const second = screen.getByText('Second segment');
   const bubble = first.closest('li')!;
   expect(bubble).toBe(second.closest('li'));
-  const reasoning = bubble.querySelector('[data-chat-part="reasoning"]')!;
+  const reasoning = bubble.querySelector('[data-chat-part="process"]')!;
   expect(reasoning).toBeInTheDocument();
   expect(
     reasoning.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,

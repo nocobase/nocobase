@@ -472,6 +472,49 @@ function ConversationBody({
         ];
       })
     : [];
+  // A failed run's card: whether its reply had begun, and, for the latest one while nothing runs, a retry that sends
+  // the person's last message again.
+  const lastUser = messages.items.filter((item) => item.role === 'user').at(-1);
+  const failedRunOf = (
+    message: (typeof messages.items)[number],
+  ): { started: boolean; latest: boolean } | undefined => {
+    const runId = message.parts
+      .map((part) =>
+        part.type === 'data-business' && part.data.kind === 'runFailed'
+          ? (part.data.payload as { runId?: unknown }).runId
+          : undefined,
+      )
+      .find((id): id is string => typeof id === 'string');
+    if (runId === undefined) return undefined;
+    return {
+      started: messages.items.some(
+        (item) =>
+          item.role === 'assistant' &&
+          item.metadata?.executionId === runId &&
+          item.parts.some(
+            (part) =>
+              (part.type === 'text' && part.text.trim().length > 0) ||
+              part.type === 'reasoning' ||
+              part.type === 'dynamic-tool' ||
+              part.type.startsWith('tool-'),
+          ),
+      ),
+      latest:
+        lastUser !== undefined &&
+        (message.metadata?.seq ?? 0) >= (lastUser.metadata?.seq ?? Infinity),
+    };
+  };
+  const canRetry =
+    lastUser !== undefined &&
+    conversationId !== null &&
+    !conversation?.archivedAt &&
+    !running &&
+    (!nativeMessages || !resendDisabled);
+  const retryLast = () => {
+    if (!lastUser) return;
+    if (nativeMessages) void submitResend({ messageId: lastUser.id });
+    else void send({ content: appUIMessageText(lastUser), context: undefined });
+  };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -548,6 +591,22 @@ function ConversationBody({
             ) : null
           }
           segment={segment}
+          working={running}
+          failure={
+            segment.message.role === 'system'
+              ? (() => {
+                  const failed = failedRunOf(segment.message);
+                  return failed
+                    ? {
+                        started: failed.started,
+                        ...(failed.latest && canRetry
+                          ? { onRetry: retryLast }
+                          : {}),
+                      }
+                    : undefined;
+                })()
+              : undefined
+          }
           streaming={
             receiving && segment.message.id === messages.items.at(-1)?.id
           }

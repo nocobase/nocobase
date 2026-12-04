@@ -107,15 +107,12 @@ export interface AgentToolRenderers {
 const toolRenderers: AgentToolRenderers = {
   add({ name, component: renderer, label, summary }) {
     const key = nonEmpty('A tool renderer name', name);
-    if (renderer !== undefined)
-      component(`Tool renderer "${key}"`, renderer);
+    if (renderer !== undefined) component(`Tool renderer "${key}"`, renderer);
     if (label !== undefined) nonEmpty(`The label of tool "${key}"`, label);
     if (summary !== undefined && typeof summary !== 'function')
       throw new Error(`The summary of tool "${key}" must be a function.`);
     if (renderer === undefined && label === undefined && summary === undefined)
-      throw new Error(
-        `Tool "${key}" needs a component, a label or a summary.`,
-      );
+      throw new Error(`Tool "${key}" needs a component, a label or a summary.`);
     return toolRendererStore.set(key, {
       ...(renderer ? { component: renderer } : {}),
       ...(label ? { label: label.trim() } : {}),

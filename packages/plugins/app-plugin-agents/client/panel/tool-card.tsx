@@ -19,12 +19,7 @@ import { cn } from 'cn';
 import { replaceable } from '../ui-slots.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { ProcessGroup, TERMINAL } from './process-group.js';
-import {
-  approvalOf,
-  outputText,
-  stepOf,
-  toolStep,
-} from './process-steps.js';
+import { approvalOf, outputText, stepOf, toolStep } from './process-steps.js';
 
 export interface ConfirmationCardProps {
   readonly toolName: string;
@@ -160,7 +155,9 @@ export function DefaultToolCard({
       >
         <p className='flex min-w-0 items-center gap-1.5 font-medium text-amber-800 dark:text-amber-300'>
           <AlertTriangleIcon aria-hidden='true' className='size-4 shrink-0' />
-          <span className='min-w-0'>{t('chat.review.waiting', { action })}</span>
+          <span className='min-w-0'>
+            {t('chat.review.waiting', { action })}
+          </span>
         </p>
         {step.generic ? (
           <p className='mt-1.5 font-mono text-xs'>{toolName}</p>
@@ -206,9 +203,7 @@ export function DefaultToolCard({
         <ApprovalReceipt approved subject={step.subject ?? name} />
       ) : null}
       <ProcessGroup
-        steps={[
-          stepOf(part, part.toolCallId, context.streaming, display),
-        ]}
+        steps={[stepOf(part, part.toolCallId, context.streaming, display)]}
         live={context.streaming}
       />
     </div>

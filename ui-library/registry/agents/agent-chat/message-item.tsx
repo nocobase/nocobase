@@ -1,10 +1,18 @@
-/** Ordered SDK parts, with source segments retaining one logical message and independent notices. */
+/**
+ * Ordered SDK parts, with source segments retaining one logical message and independent notices. An agent's reply
+ * reads as a transcript across the column, not a bubble: its texts; its reasoning and tool calls folded into process
+ * groups (`process-group.tsx`); what needs its own place between them — a tool's own card, a call waiting for the
+ * person, a sub-agent, the agent's todo list; a failed run's card; and the line a finished turn closes with. A
+ * person's message stays a bubble, and one sent while the agent worked says it is queued and can be taken back.
+ */
 import {
   AgentAvatar,
   chatMessageSegments,
   ChatExtensionsContext,
   noticeText,
+  useChatController,
   useFormatters,
+  useAIToolLookup,
   useAIToolRenderer,
   getAIToolSourceMessage,
   type AIToolRendererContext,
@@ -16,7 +24,7 @@ import {
 } from '@nocobase/app-plugin-agents/client/chat';
 import type { ConversationNotice } from '@nocobase/app-plugin-agents/shared/conversations';
 import { getToolName, isToolUIPart } from 'ai';
-import { AlertCircleIcon, RotateCcwIcon } from 'lucide-react';
+import { AlertCircleIcon, ClockIcon, RotateCcwIcon } from 'lucide-react';
 import {
   useContext,
   useRef,
@@ -32,8 +40,23 @@ import { useChatTranslation } from './chat-i18n.js';
 import { ConsultationCard } from './consultation-card.js';
 import { SentContext } from './context-chips.js';
 import { MessageAttachments } from './message-attachments.js';
-import { ReasoningPart } from './reasoning-part.js';
-import { ToolCard } from './tool-card.js';
+import {
+  PhaseLine,
+  PlanCard,
+  ProcessGroup,
+  SubAgentCard,
+  TurnFooter,
+} from './process-group.js';
+import {
+  approvalOf,
+  isSubAgentTool,
+  planOf,
+  processGroups,
+  stepOf,
+  type ToolDisplay,
+} from './process-steps.js';
+import { RunFailureCard } from './run-failure-card.js';
+import { ApprovalReceipt, ToolCard } from './tool-card.js';
 import { WebSearchCard } from './web-search-card.js';
 import { replaceable } from '@nocobase/app-plugin-agents/client/chat';
 import { WEB_SEARCH_TOOL } from '@nocobase/app-plugin-agents/shared/web-search';
@@ -87,6 +110,61 @@ function ToolPart({
 }
 /* eslint-enable react-hooks/static-components */
 
+/** Where a message sent while the agent worked stands, with the way to take it back while it waits. */
+function QueueState({
+  message,
+  working,
+}: {
+  readonly message: AppUIMessage;
+  readonly working: boolean;
+}): ReactElement | null {
+  const { t } = useChatTranslation();
+  const controller = useChatController();
+  const [state, setState] = useState<'idle' | 'busy' | 'taken'>('idle');
+  const queue = message.metadata?.queue;
+  if (!queue) return null;
+  const shown = queue === 'queued' && !working ? 'unanswered' : queue;
+  return (
+    <p
+      className='mt-1 flex items-center gap-1 text-xs text-muted-foreground'
+      data-chat-queue={shown}
+    >
+      {shown === 'queued' ? (
+        <ClockIcon aria-hidden='true' className='size-3 shrink-0' />
+      ) : null}
+      <span>{t(`chat.queue.${shown}`)}</span>
+      {shown === 'queued' && state !== 'taken' ? (
+        <Button
+          type='button'
+          variant='ghost'
+          size='xs'
+          disabled={state === 'busy'}
+          onClick={() => {
+            const id = message.metadata?.conversationId;
+            if (!id) return;
+            setState('busy');
+            // Only the runner having it already (`CONVERSATION_CONFLICT`) says so; any other failure leaves the
+            // button to try again.
+            void controller.withdraw(id, message.id).then(
+              () => setState('idle'),
+              (error: unknown) =>
+                setState(
+                  (error as { reason?: unknown } | null)?.reason ===
+                    'CONVERSATION_CONFLICT'
+                    ? 'taken'
+                    : 'idle',
+                ),
+            );
+          }}
+        >
+          {t('chat.queue.withdraw')}
+        </Button>
+      ) : null}
+      {state === 'taken' ? <span>{t('chat.queue.taken')}</span> : null}
+    </p>
+  );
+}
+
 export interface MessageItemProps {
   readonly message: AppUIMessage;
   readonly segment?: ChatMessageSegment;
@@ -101,7 +179,25 @@ export interface MessageItemProps {
   readonly sourceMessage?: AppUIMessage | null;
   /** Only the message owning the current SDK response may display a writing indicator. */
   readonly streaming?: boolean;
+  /** The agent is working on the conversation: a queued message still waits rather than went unanswered. */
+  readonly working?: boolean;
+  /**
+   * For a failed run's notice: whether its reply had begun, and how to send the person's message again (absent when
+   * that is not possible now).
+   */
+  readonly failure?: {
+    readonly started: boolean;
+    readonly onRetry?: () => void;
+  };
 }
+
+type Part = AppUIMessage['parts'][number];
+
+/** An agent usually uploads a file before writing about it: its files go after what it wrote and ran, above the turn's line. */
+function agentRank(part: Part): number {
+  return part.type === 'file' ? 1 : part.type === 'data-turn' ? 2 : 0;
+}
+
 /** One message of the conversation; replaceable as `MessageItem` (`agents.components.replace`). */
 export function DefaultMessageItem({
   message,
@@ -115,9 +211,12 @@ export function DefaultMessageItem({
   readOnly = false,
   sourceMessage = null,
   streaming = false,
+  working = false,
+  failure,
 }: MessageItemProps): ReactElement | null {
   const { t } = useChatTranslation();
   const extensions = useContext(ChatExtensionsContext);
+  const lookup = useAIToolLookup();
   const [approving, setApproving] = useState(false);
   const approvingRef = useRef(false);
   const origin = getAIToolSourceMessage(
@@ -125,22 +224,52 @@ export function DefaultMessageItem({
     sourceMessage ? [sourceMessage] : [],
   );
   const [approvalError, setApprovalError] = useState(false);
-  const parts = (
+  const fromAgent = message.role === 'assistant';
+  const shownParts = (
     segment?.partIndexes ??
     chatMessageSegments([message]).flatMap((item) => item.partIndexes)
   ).map((index) => ({ part: message.parts[index], index }));
-  const fromAgent = message.role === 'assistant';
-  const fullWidthSearch =
-    fromAgent &&
-    parts.some(
-      ({ part }) => isToolUIPart(part) && getToolName(part) === WEB_SEARCH_TOOL,
-    );
+  const parts = fromAgent
+    ? [...shownParts].sort((a, b) => agentRank(a.part) - agentRank(b.part))
+    : shownParts;
   const writing =
     streaming &&
     parts.some(
       ({ part }) => part.type === 'text' && part.state === 'streaming',
     );
   const at = segment?.at || message.metadata?.createdAt;
+  const stopped = parts.some(
+    ({ part }) =>
+      part.type === 'data-turn' && part.data.outcome === 'cancelled',
+  );
+  const lastPlan = parts.reduce(
+    (last, { part }, position) => (planOf(part) === null ? last : position),
+    -1,
+  );
+  // A live reply says where it stands only until it has anything else to show.
+  const onlyPhase = parts.every(({ part }) => part.type === 'data-phase');
+  const keyOf = (index: number): string =>
+    message.metadata?.sourceRecords?.find(
+      (source) => source.partIndex === index,
+    )?.partId ?? `${message.id}:${index}`;
+  const displayOf = (part: AIToolPart): ToolDisplay | undefined => {
+    const found = lookup(getToolName(part));
+    return found.label || found.summary
+      ? {
+          ...(found.label ? { label: found.label } : {}),
+          ...(found.summary ? { summary: found.summary } : {}),
+        }
+      : undefined;
+  };
+  // A tool with a card of its own, a call that needs the person and a sub-agent stand in their own place.
+  const separate = (part: AIToolPart): boolean => {
+    const name = getToolName(part);
+    if (name === WEB_SEARCH_TOOL || lookup(name).renderer) return true;
+    if (isSubAgentTool(part) || part.state === 'approval-requested')
+      return true;
+    const decision = approvalOf(part);
+    return decision !== null && !decision.approved;
+  };
   const approve = async (approval: {
     id: string;
     approved: boolean;
@@ -170,10 +299,11 @@ export function DefaultMessageItem({
       setApproving(false);
     }
   };
-  const content = parts.map(({ part, index }, position): ReactNode => {
+  const renderPart = (
+    { part, index }: (typeof parts)[number],
+    position: number,
+  ): ReactNode => {
     const key = String(index);
-    if (part.type === 'reasoning')
-      return <ReasoningPart key={key} part={part} streaming={streaming} />;
     if (part.type === 'text' && editor) return null;
     if (part.type === 'text')
       return fromAgent ? (
@@ -216,7 +346,11 @@ export function DefaultMessageItem({
       const card = extensions.renderDataPart?.(part, message);
       if (card != null)
         return (
-          <div key={part.id ?? key} data-chat-part='business'>
+          <div
+            key={part.id ?? key}
+            className='min-w-0 max-w-full overflow-x-auto'
+            data-chat-part='business'
+          >
             {card}
           </div>
         );
@@ -230,8 +364,28 @@ export function DefaultMessageItem({
           : undefined;
       if (notice?.code === 'consultation')
         return <ConsultationCard key={part.id ?? key} notice={notice} />;
+      if (notice?.code === 'runFailed')
+        return (
+          <RunFailureCard
+            key={part.id ?? key}
+            runId={notice.runId}
+            reason={notice.reason}
+            started={failure?.started ?? false}
+            {...(failure?.onRetry && !readOnly
+              ? { onRetry: failure.onRetry }
+              : {})}
+          />
+        );
       return (
-        <p key={part.id ?? key} className='text-xs text-muted-foreground'>
+        <p
+          key={part.id ?? key}
+          className={cn(
+            'text-xs text-muted-foreground',
+            // A notice of its own reads as a thin label in the middle of the conversation, apart from the replies.
+            message.role === 'system' &&
+              'mx-auto w-fit max-w-full rounded-full border border-dashed px-2.5 py-0.5 text-center',
+          )}
+        >
           {noticeText(
             t,
             notice,
@@ -242,7 +396,23 @@ export function DefaultMessageItem({
         </p>
       );
     }
+    const plan = planOf(part);
+    if (plan)
+      // The agent's todo list as it last reported it; earlier versions of it are not repeated.
+      return position === lastPlan ? (
+        <PlanCard key={key} entries={plan} />
+      ) : null;
+    if (part.type === 'data-turn')
+      return <TurnFooter key={part.id ?? key} turn={part.data} />;
+    if (part.type === 'data-phase')
+      return streaming && onlyPhase ? (
+        <PhaseLine key={part.id ?? key} phase={part.data.phase} />
+      ) : null;
     if (isToolUIPart(part)) {
+      if (isSubAgentTool(part))
+        return (
+          <SubAgentCard key={part.toolCallId} part={part} live={streaming} />
+        );
       const name = getToolName(part);
       const context: AIToolRendererContext = {
         readOnly,
@@ -287,6 +457,45 @@ export function DefaultMessageItem({
       );
     }
     return null;
+  };
+  // Consecutive reasoning and tool calls fold into one group each; everything else stays in its place.
+  const grouped = processGroups(parts, ({ part }) => part, separate);
+  const content = grouped.map((entry): ReactNode => {
+    if (entry.type === 'part')
+      return renderPart(entry.item, parts.indexOf(entry.item));
+    const steps = entry.items.map(({ part, index }) =>
+      part.type === 'reasoning'
+        ? stepOf(part, keyOf(index), streaming)
+        : stepOf(
+            part as AIToolPart,
+            keyOf(index),
+            streaming,
+            displayOf(part as AIToolPart),
+          ),
+    );
+    // A call the person approved: the decision on its own line, the call among the steps.
+    const receipts = steps.flatMap((step) => {
+      if (step.part.type === 'reasoning') return [];
+      const decision = approvalOf(step.part);
+      return decision?.approved
+        ? [
+            <ApprovalReceipt
+              key={`approved:${step.key}`}
+              approved
+              subject={step.subject ?? step.tool}
+            />,
+          ]
+        : [];
+    });
+    const group = (
+      <ProcessGroup
+        key={`process:${steps[0].key}`}
+        steps={steps}
+        live={streaming}
+        stopped={stopped}
+      />
+    );
+    return receipts.length ? [...receipts, group] : group;
   });
   if (!editor && content.every((part) => part == null)) {
     const context = message.role === 'user' ? message.metadata?.context : null;
@@ -316,86 +525,112 @@ export function DefaultMessageItem({
       </li>
     );
   const name = fromAgent ? agentName(message.metadata?.agentId) : null;
+  const cursor = writing ? (
+    <span
+      className='ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-foreground/60 align-middle motion-reduce:animate-none'
+      role='status'
+      aria-label={t('chat.reply.writing')}
+    />
+  ) : null;
+  const footer = (
+    <>
+      {actions && !editor ? (
+        <div className='mt-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
+          {actions}
+        </div>
+      ) : null}
+      {approvalError ? (
+        <p role='alert' className='mt-1 text-xs text-destructive'>
+          {t('chat.approval.failed')}
+        </p>
+      ) : null}
+      {extra == null ? null : (
+        <div className='min-w-0 max-w-full overflow-x-auto wrap-anywhere'>
+          {extra}
+        </div>
+      )}
+    </>
+  );
+  // The agent's reply reads across the column as a transcript; only the person's messages are bubbles.
+  if (fromAgent)
+    return (
+      <li
+        className='group/message flex min-w-0 max-w-full flex-col gap-1.5'
+        data-chat-message={message.role}
+        data-message-id={message.id}
+        data-seq={segment?.seq ?? message.metadata?.seq}
+        data-streaming={writing ? true : undefined}
+        aria-busy={writing ? true : undefined}
+      >
+        <p className='flex min-w-0 items-center gap-1.5 text-xs'>
+          <AgentAvatar name={name} size='sm' />
+          <span
+            className='min-w-0 truncate font-medium text-muted-foreground'
+            title={name ?? undefined}
+          >
+            {name}
+          </span>
+          {at ? (
+            <>
+              <span aria-hidden='true' className='text-muted-foreground'>
+                ·
+              </span>
+              <Time at={at} className='shrink-0 whitespace-nowrap' />
+            </>
+          ) : null}
+        </p>
+        <div
+          className='flex min-w-0 max-w-full flex-col gap-2 text-sm wrap-anywhere [&_table]:wrap-normal'
+          data-chat-body='agent'
+        >
+          {editor}
+          {content}
+          {cursor}
+        </div>
+        {footer}
+      </li>
+    );
   return (
     <li
-      className={cn(
-        'group/message flex min-w-0 max-w-full gap-2',
-        !fromAgent && 'justify-end',
-      )}
+      className='group/message flex min-w-0 max-w-full justify-end gap-2'
       data-chat-message={message.role}
       data-message-id={message.id}
       data-seq={segment?.seq ?? message.metadata?.seq}
-      data-streaming={writing ? true : undefined}
-      aria-busy={writing ? true : undefined}
     >
-      {fromAgent ? (
-        <AgentAvatar name={name} size='sm' className='mt-0.5' />
-      ) : null}
       <div
         className={cn(
           'flex min-w-0 flex-col',
           editor
             ? 'w-[21.5rem] max-w-[92%] items-end'
-            : fromAgent
-              ? 'max-w-[92%] items-start'
-              : 'max-w-[85%] items-end',
-          fullWidthSearch && 'flex-1 max-w-none items-stretch',
+            : 'max-w-[85%] items-end',
         )}
       >
-        {fromAgent ? (
-          <p className='mb-1 flex items-center gap-2 text-xs'>
-            <span className='font-medium text-muted-foreground'>{name}</span>
-            {at ? <Time at={at} /> : null}
-          </p>
-        ) : (
-          <span className='sr-only'>{t('chat.you')}</span>
-        )}
+        <span className='sr-only'>{t('chat.you')}</span>
         <div
           className={cn(
             'max-w-full min-w-0 space-y-1 text-sm wrap-anywhere [&_table]:wrap-normal',
             editor
               ? 'w-full'
-              : cn(
-                  'overflow-x-auto rounded-lg px-3 py-2',
-                  fromAgent ? 'bg-muted' : 'bg-primary/10',
-                ),
-            fullWidthSearch && 'w-full',
+              : 'overflow-x-auto rounded-lg bg-primary/10 px-3 py-2',
           )}
+          data-chat-body='person'
         >
           {editor}
           {content}
-          {writing ? (
-            <span
-              className='ml-0.5 inline-block h-3.5 w-1.5 animate-pulse rounded-sm bg-foreground/60 align-middle motion-reduce:animate-none'
-              role='status'
-              aria-label={t('chat.reply.writing')}
-            />
-          ) : null}
         </div>
-        {!fromAgent && message.metadata?.context ? (
+        {message.metadata?.context ? (
           <SentContext context={message.metadata.context} />
         ) : null}
-        {actions && !editor ? (
-          <div className='mt-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'>
-            {actions}
-          </div>
+        {!readOnly && message.metadata?.queue ? (
+          <QueueState message={message} working={working} />
         ) : null}
-        {!fromAgent && at ? (
+        {footer}
+        {at ? (
           <Time
             at={at}
             className='mt-1 text-muted-foreground/80 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100'
           />
         ) : null}
-        {approvalError ? (
-          <p role='alert' className='mt-1 text-xs text-destructive'>
-            {t('chat.approval.failed')}
-          </p>
-        ) : null}
-        {extra == null ? null : (
-          <div className='min-w-0 max-w-full overflow-x-auto wrap-anywhere'>
-            {extra}
-          </div>
-        )}
       </div>
     </li>
   );

@@ -282,18 +282,27 @@ function ThinkRow({ step }: { readonly step: ProcessStep }): ReactElement {
   );
   const body = (
     <div className='mt-0.5 mb-1.5 min-w-0 pl-16 text-xs text-muted-foreground'>
-      <ChatMarkdown content={content} />
-      {live ? (
-        <span className='ml-0.5 inline-block h-3 w-1.5 animate-pulse rounded-sm bg-foreground/50 align-middle motion-reduce:animate-none' />
-      ) : null}
+      <ChatMarkdown
+        content={content}
+        className='text-xs [&_p]:leading-5'
+      />
     </div>
   );
   // A thought being written shows whole as it grows.
   if (live)
     return (
-      <div className='px-1' data-chat-step='think' data-step-status='running'>
-        {head}
-        {body}
+      <div
+        className='flex min-w-0 gap-2 px-1 py-0.5'
+        data-chat-step='think'
+        data-step-status='running'
+      >
+        <span className='w-14 shrink-0 text-xs text-muted-foreground'>
+          {t('chat.process.kinds.think')}
+        </span>
+        <div className='min-w-0 flex-1 text-xs text-muted-foreground'>
+          <ChatMarkdown content={content} className='text-xs [&_p]:leading-5' />
+          <span className='ml-0.5 inline-block h-3 w-1.5 animate-pulse rounded-sm bg-foreground/50 align-middle motion-reduce:animate-none' />
+        </div>
       </div>
     );
   return (
@@ -342,7 +351,8 @@ function StepRow({
 }): ReactElement {
   const { t } = useChatTranslation();
   const part = step.part as AIToolPart;
-  const [open, setOpen] = useState(false);
+  // A failed call opens on what it printed, as its group does.
+  const [open, setOpen] = useState(step.status === 'failed');
   const result = toolResult(part);
   const output = outputText(result).trimEnd();
   const changes =
@@ -367,8 +377,7 @@ function StepRow({
       ? ''
       : output;
   let meta: ReactNode = null;
-  if (step.status === 'running')
-    meta = <Spin className='text-primary' />;
+  if (step.status === 'running') meta = <Spin className='text-primary' />;
   else if (step.status === 'failed')
     meta = (
       <span className='inline-flex shrink-0 items-center gap-0.5 text-[11px] text-destructive'>
@@ -470,7 +479,11 @@ function StepRow({
       );
     if (result !== undefined)
       body.push(
-        <JsonBlock key='result' title={t('chat.process.result')} value={result} />,
+        <JsonBlock
+          key='result'
+          title={t('chat.process.result')}
+          value={result}
+        />,
       );
   } else if (shownOutput.trim())
     body.push(
@@ -673,7 +686,8 @@ export function SubAgentCard({
     [input.description, input.title, input.prompt, input.message].find(
       (value): value is string => typeof value === 'string' && !!value.trim(),
     ) ?? '';
-  const failed = part.state === 'output-error' || part.state === 'output-denied';
+  const failed =
+    part.state === 'output-error' || part.state === 'output-denied';
   const done = part.state === 'output-available';
   const status = failed
     ? 'failed'
@@ -772,9 +786,7 @@ export function TurnFooter({
     >
       <span className='min-w-0 text-center'>
         {ending ? (
-          <span
-            className={cn(turn.outcome === 'failed' && 'text-destructive')}
-          >
+          <span className={cn(turn.outcome === 'failed' && 'text-destructive')}>
             {ending}
           </span>
         ) : null}
@@ -796,7 +808,11 @@ export function PhaseLine({
   const { t } = useChatTranslation();
   const current = PHASES.indexOf(phase);
   return (
-    <div className='flex flex-col gap-0.5' data-chat-part='phase' data-phase={phase}>
+    <div
+      className='flex flex-col gap-0.5'
+      data-chat-part='phase'
+      data-phase={phase}
+    >
       <p
         role='status'
         aria-live='polite'
