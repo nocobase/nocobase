@@ -167,9 +167,7 @@ export type RunnerToolPart = Extract<
  * The run's tool calls among `events`, in order, each with its result when one is among them. Keyed by the part id
  * the response's sources use (`tool:<toolUseId>`).
  */
-export function runnerToolParts(
-  events: readonly SavedReasoning[],
-): Map<
+export function runnerToolParts(events: readonly SavedReasoning[]): Map<
   string,
   {
     readonly seq: number;
@@ -205,8 +203,10 @@ export function runnerToolParts(
     else if (event.type === 'toolResult') {
       const call = parts.get(id);
       if (!call) continue;
-      if (event.truncated || (event.output?.length ?? 0) > STEP_TEXT_MAX)
-        call.toolResultSeq = Number(event.seq);
+      call.toolResultSeq =
+        event.truncated || (event.output?.length ?? 0) > STEP_TEXT_MAX
+          ? Number(event.seq)
+          : undefined;
       const output = bounded(event.output ?? '');
       call.part =
         meta.isError === true

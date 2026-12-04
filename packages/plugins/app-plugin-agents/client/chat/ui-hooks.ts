@@ -61,6 +61,7 @@ export function useSavedToolOutput(
         };
       },
       staleTime: Infinity,
+      gcTime: 0,
       retry: false,
     },
     agentsQueryClient(),
