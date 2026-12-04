@@ -1,5 +1,72 @@
 # @nocobase/app-template-examples
 
+## 2.0.0-beta.11
+
+### Minor Changes
+
+- 1928595: Add three optional extension points to the preinstalled `DataTable`. `searchBox` renders the table's own search box from its props; `conditions` adds a Filter button with one removable tag per temporary filter condition the page keeps; `views` lets a table-settings extension decide the columns' order, visibility, display names and widths, freeze leading columns, set the row density, resize columns from their headers, place its controls on the toolbar and show phone cards with the visible columns. A table that passes none of them renders and behaves exactly as before. An existing application needs the new `conditions.tsx`, the updated `data-table.tsx` and the new `dataTable` translation keys only when one of its tables turns on table settings; the `nocobase-app-upgrade` Skill describes merging them then. The UI Library catalog in the `nocobase-app-development` Skill describes the new props.
+- 1928595: Preinstall `@nocobase/app-plugin-table-views` (personal table settings) in the Default and Examples templates without registering it, so new and upgraded applications look and behave exactly as before: no `tableViews` table, no route, no permission and no request until `pnpm nocobase plugin register table-views`. The plugin's Skill arrives with it and says which lists to offer table settings for and how to turn them on. In Examples, the procurement list shows personal table settings, export and the Business › Table settings permissions once the plugin is registered, and its plain list until then. The `nocobase-app-development` Skill points list pages to the plugin, and the `nocobase-app-upgrade` Skill keeps the plugin unregistered during an upgrade and merges the `DataTable` extension props only when a table turns the settings on. The Default and Examples DataTable tests now compare the table without the extension props with its markup from before them.
+
+### Patch Changes
+
+- Updated dependencies [0aa9a2d]
+  - @nocobase/app-plugin-agents@2.0.0-beta.26
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authorization-example@1.0.0-beta.30
+  - @nocobase/app-plugin-cli-example@0.1.0-beta.9
+  - @nocobase/app-plugin-database-example@0.1.0-beta.12
+  - @nocobase/app-plugin-file-example@1.0.0-beta.30
+  - @nocobase/app-plugin-jobs-example@1.0.0-beta.15
+  - @nocobase/app-plugin-lifecycle-example@0.1.0-beta.25
+  - @nocobase/app-plugin-mail-example@1.0.0-beta.16
+  - @nocobase/app-plugin-message-broker-example@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-example@1.0.0-beta.21
+  - @nocobase/app-plugin-office-flows-example@0.1.0-beta.16
+  - @nocobase/app-plugin-queue-example@1.0.0-beta.17
+  - @nocobase/app-plugin-realtime-example@0.1.0-beta.19
+  - @nocobase/app-plugin-repository-example@2.0.0-beta.11
+  - @nocobase/app-plugin-routes-example@1.0.0-beta.28
+  - @nocobase/app-plugin-service-provider-example@1.0.0-beta.13
+  - @nocobase/app-plugin-skills-example@1.0.0-beta.13
+  - @nocobase/app-plugin-template-print-example@1.0.0-beta.14
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.32
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.27
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-notification-web-push@0.1.0-beta.15
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-users@2.0.0-beta.26
+
 ## 2.0.0-beta.10
 
 ### Minor Changes

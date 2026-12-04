@@ -2,6 +2,21 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 新機能
+
+- **[テーブル設定]** テーブル設定プラグインを追加しました。一覧の列、列幅、並べ替え、既定のフィルター、1 ページの件数を各自で設定して表示中のデータをエクスポートでき、管理者は全員の既定を設定できます。 ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 改善
+
+- **[開発ツール]** `vi.spyOn(Date, 'now')` のように時計の一部だけを偽装するテストを lint で報告し、`vi.useFakeTimers({ toFake: ['Date'] })` への置き換えを案内します。 ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agent]** Agent パネルを初めて開くときもすぐに表示されます。サインイン後にバックグラウンドで読み込み、読み込み中もすぐにプレースホルダーを表示します。 ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 不具合修正
+
+- **[インターフェース]** Agent コンポーネントの依存先を公開済みの互換バージョンに更新し、UI Library の公開を復旧します。 ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
 ## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
 
 ### 🎉 新機能

@@ -2,6 +2,21 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 New Features
+
+- **[Table settings]** Add a Table settings plugin that lets each person choose a list's columns, widths, sort, default filter and page size, export what they see, and lets administrators set everyone's default. ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 Improvements
+
+- **[Development tooling]** Report tests that fake only part of the clock, such as `vi.spyOn(Date, 'now')`, and point to `vi.useFakeTimers({ toFake: ['Date'] })` instead. ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agents]** The Agent panel now opens at once the first time: it loads in the background after sign-in, and a placeholder shows immediately while it is still loading. ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 Bug Fixes
+
+- **[Interface]** Restore UI Library publication by updating agent components to a published, compatible agents plugin version. ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
 ## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
 
 ### 🎉 New Features
