@@ -240,8 +240,13 @@ function: Agent conversations
   {
     "key": "agent-chat.reply-status",
     "title": "A user follows a reply from the queue to its end",
-    "expected": "Only one status line shows at a time (waiting, preparing, starting, thinking, then the process and the text); no Copy action appears until the reply has finished with text, after which Copy copies the answer; the reply starts right below the user's message with the prototype's spacing.",
+    "expected": "Only one status shows at a time: the reply's stage line while queued, starting and thinking, then the open process group marked In progress while tools run; it folds while the text is written, no Copy action appears until the reply has finished with text, and the turn line with time and tokens closes it; messages are 16px apart.",
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.message-actions",
+    "title": "A user copies, edits or regenerates a message from its action row",
+    "expected": "Under each message one quiet row shows the time it was sent (\"7:16\" today, the date before) followed by small gray icons: Copy then Edit under the user's message on the right, Copy then Regenerate under the agent's answer on the left; on a desktop the row appears on hover, on a phone it is always shown."
   }
 ]
 ```

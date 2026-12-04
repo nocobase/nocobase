@@ -960,7 +960,7 @@ function ConversationBody({
               <ol
                 role='log'
                 aria-label={t('chat.messages')}
-                className='flex min-w-0 flex-col gap-4 py-1'
+                className='flex min-w-0 flex-col gap-[16px] py-1'
               >
                 {entries.map((entry) => entry.node)}
                 {messages.pending.map((message) => (

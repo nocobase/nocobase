@@ -669,7 +669,7 @@ export function DefaultMessageItem({
     return (
       <div
         className={cn(
-          'flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
+          'flex h-[24px] items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
           end
             ? 'justify-end pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-coarse:mt-1'
             : 'justify-start',
