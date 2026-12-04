@@ -1,4 +1,4 @@
-name: V3 Multi-tenant Sub-app Release
+name: V3 finder-smart-lab Release
 
 on:
   workflow_dispatch:
@@ -29,6 +29,7 @@ permissions:
   contents: read
 
 concurrency:
+  # Keep the lock shared with reruns created before the workflow was renamed.
   group: multi-tenant-sub-app-release
   cancel-in-progress: false
 
@@ -52,7 +53,7 @@ jobs:
         with:
           node-version: 24
       - name: Test release orchestration
-        run: node --test tests/scripts/multi-tenant-sub-app-release.test.mjs
+        run: node --test tests/scripts/finder-smart-lab-release.test.mjs
       - name: Check deployment and registry credentials
         env:
           DEPLOY_KEY: ${{ secrets.MULTI_TENANT_SUB_APP_DEPLOY_API_KEY }}
@@ -77,7 +78,7 @@ jobs:
           NB_DEPLOY_SERVER: ${{ inputs.server_url }}
           DRY_RUN: ${{ inputs.dry_run }}
           SOURCE_REF: ${{ inputs.source_ref }}
-        run: node scripts/multi-tenant-sub-app-release.mjs prepare
+        run: node scripts/finder-smart-lab-release.mjs prepare
       - name: Revoke source read token
         if: always() && steps.source-token.outputs.token != ''
         env:
@@ -128,13 +129,13 @@ jobs:
       - name: Configure private package access
         run: |
           umask 077
-          cat > "$RUNNER_TEMP/sub-app.npmrc" <<'EOF'
+          cat > "$RUNNER_TEMP/finder-smart-lab.npmrc" <<'EOF'
           @nocobase:registry=https://pkg-v3.nocobase.com/
           //pkg-v3.nocobase.com/:_authToken=${PRO_NPM_TOKEN}
           EOF
-          echo "PNPM_CONFIG_USERCONFIG=$RUNNER_TEMP/sub-app.npmrc" >> "$GITHUB_ENV"
-          echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/sub-app.npmrc" >> "$GITHUB_ENV"
-          echo "NB_DEPLOY_HOME=$RUNNER_TEMP/sub-app-deploy" >> "$GITHUB_ENV"
+          echo "PNPM_CONFIG_USERCONFIG=$RUNNER_TEMP/finder-smart-lab.npmrc" >> "$GITHUB_ENV"
+          echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/finder-smart-lab.npmrc" >> "$GITHUB_ENV"
+          echo "NB_DEPLOY_HOME=$RUNNER_TEMP/finder-smart-lab-deploy" >> "$GITHUB_ENV"
       - name: Install application dependencies
         env:
           PRO_NPM_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
@@ -151,19 +152,19 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
           TARGET_PLATFORM: ${{ inputs.target_platform }}
           TARGET_NODE: ${{ inputs.target_node }}
-        run: node workflow-tooling/scripts/multi-tenant-sub-app-release.mjs artifact
+        run: node workflow-tooling/scripts/finder-smart-lab-release.mjs artifact
       # The application and commercial dependencies must not become public artifacts.
       - name: Save release metadata only
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: multi-tenant-sub-app-release-report
-          path: ${{ runner.temp }}/multi-tenant-sub-app-release.json
+          name: finder-smart-lab-release-report
+          path: ${{ runner.temp }}/finder-smart-lab-release.json
           if-no-files-found: ignore
           retention-days: 14
       - name: Remove registry configuration
         if: always()
-        run: rm -f "$RUNNER_TEMP/sub-app.npmrc"
+        run: rm -f "$RUNNER_TEMP/finder-smart-lab.npmrc"
 
   release:
     needs: [prepare, artifact]
@@ -198,4 +199,4 @@ jobs:
           UPLOAD_STATUS: ${{ needs.artifact.outputs.status }}
           DRY_RUN: 'false'
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: node scripts/multi-tenant-sub-app-release.mjs finalize
+        run: node scripts/finder-smart-lab-release.mjs finalize

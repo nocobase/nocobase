@@ -18,7 +18,7 @@ import {
   prepare,
   releasePlan,
   serverUrl,
-} from '../../scripts/multi-tenant-sub-app-release.mjs';
+} from '../../scripts/finder-smart-lab-release.mjs';
 
 const sha = 'a'.repeat(40);
 const bumpSha = 'b'.repeat(40);
@@ -148,7 +148,9 @@ test('GitHub errors do not disclose response bodies or retry mutations', async (
 
 test('archive validation precedes upload; dry runs never upload and unknown writes stop', async () => {
   const original = process.cwd();
-  const directory = mkdtempSync(path.join(tmpdir(), 'sub-app-release-'));
+  const directory = mkdtempSync(
+    path.join(tmpdir(), 'finder-smart-lab-release-'),
+  );
   try {
     process.chdir(directory);
     writeFileSync('package.json', JSON.stringify(metadata));
@@ -218,7 +220,7 @@ test('archive validation precedes upload; dry runs never upload and unknown writ
     assert.equal(uploads, 1);
     assert.equal(
       JSON.parse(
-        readFileSync(path.join(directory, 'multi-tenant-sub-app-release.json')),
+        readFileSync(path.join(directory, 'finder-smart-lab-release.json')),
       ).status,
       'unknown',
     );
