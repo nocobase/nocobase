@@ -6,8 +6,10 @@
  */
 import { AlertTriangleIcon, CheckIcon, XIcon } from 'lucide-react';
 import type { ComponentType, ReactElement } from 'react';
+import { useState } from 'react';
 
 import {
+  APPROVAL_REASON_MAX,
   useAIToolLookup,
   type AIToolPart,
   type AIToolRendererContext,
@@ -15,6 +17,7 @@ import {
   type AppUIMessage,
 } from '../chat.js';
 import { Button } from '../components/ui/button.js';
+import { Textarea } from '../components/ui/textarea.js';
 import { cn } from 'cn';
 import { replaceable } from '../ui-slots.js';
 import { useChatTranslation } from './chat-i18n.js';
@@ -34,6 +37,45 @@ export function DefaultConfirmationCard({
   approval,
 }: ConfirmationCardProps): ReactElement {
   const { t } = useChatTranslation();
+  const [denying, setDenying] = useState(false);
+  const [reason, setReason] = useState('');
+  if (denying)
+    return (
+      <div className='space-y-2' data-chat-part='confirmation'>
+        <label className='block text-xs'>
+          {t('chat.approval.denyReason')}
+          <Textarea
+            className='mt-1'
+            autoFocus
+            rows={2}
+            maxLength={APPROVAL_REASON_MAX}
+            value={reason}
+            disabled={approval.disabled}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </label>
+        <div className='flex flex-wrap gap-2'>
+          <Button
+            size='sm'
+            variant='destructive'
+            disabled={approval.disabled}
+            onClick={() =>
+              void approval.respond(false, reason.trim() || undefined)
+            }
+          >
+            {t('chat.approval.confirmDeny')}
+          </Button>
+          <Button
+            size='sm'
+            variant='outline'
+            disabled={approval.pending}
+            onClick={() => setDenying(false)}
+          >
+            {t('chat.approval.cancelDeny')}
+          </Button>
+        </div>
+      </div>
+    );
   return (
     <div className='flex flex-wrap gap-2' data-chat-part='confirmation'>
       <Button
@@ -47,7 +89,7 @@ export function DefaultConfirmationCard({
         size='sm'
         variant='outline'
         disabled={approval.disabled}
-        onClick={() => void approval.respond(false)}
+        onClick={() => setDenying(true)}
       >
         {t('chat.approval.deny')}
       </Button>
@@ -75,7 +117,7 @@ export function ApprovalReceipt({
   const { t } = useChatTranslation();
   return (
     <p
-      className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'
+      className='flex min-w-0 items-start gap-1.5 text-xs text-muted-foreground'
       data-chat-part='approval-receipt'
       data-approved={approved ? 'true' : 'false'}
     >
@@ -101,7 +143,7 @@ export function ApprovalReceipt({
       {reason ? (
         <>
           <span aria-hidden='true'>·</span>
-          <span className='min-w-0 shrink-0 truncate'>
+          <span className='min-w-0 wrap-anywhere'>
             {t('chat.review.reason', { reason })}
           </span>
         </>
@@ -192,7 +234,7 @@ export function DefaultToolCard({
       <div data-chat-part='tool' data-tool-call={part.toolCallId}>
         <ApprovalReceipt
           approved={false}
-          subject={step.subject ?? name}
+          subject={null}
           {...(decision.reason ? { reason: decision.reason } : {})}
         />
       </div>

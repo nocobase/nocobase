@@ -9,6 +9,7 @@ import {
   AgentAvatar,
   chatMessageSegments,
   ChatExtensionsContext,
+  modelFailureReasons,
   noticeText,
   useChatController,
   useFormatters,
@@ -419,6 +420,36 @@ export function DefaultMessageItem({
       return <MessageAttachments key={key} attachments={files} />;
     }
     if (part.type === 'data-notice') {
+      if (
+        part.id === 'execution-status' &&
+        part.data.type === 'failed' &&
+        !part.data.params?.fileInputReason
+      ) {
+        const modelReason = modelFailureReasons.find(
+          (reason) => reason === part.data.params?.modelFailureReason,
+        );
+        const conversationId = message.metadata?.conversationId;
+        return (
+          <RunFailureCard
+            key={part.id}
+            reason={null}
+            modelReason={modelReason}
+            started={parts.some(
+              ({ part }) =>
+                part.type === 'reasoning' ||
+                (part.type === 'text' && !!part.text.trim()) ||
+                isToolUIPart(part),
+            )}
+            modelDetails={
+              !readOnly &&
+              conversationId &&
+              part.data.params?.hasModelFailureDetails === 'true'
+                ? { conversationId, messageId: message.id }
+                : undefined
+            }
+          />
+        );
+      }
       const card =
         extensions.renderDataPart?.(part, message) ??
         extensions.renderNews?.(part.data, message);
@@ -588,17 +619,22 @@ export function DefaultMessageItem({
   const content = grouped.map((entry): ReactNode => {
     if (entry.type === 'part')
       return renderPart(entry.item, parts.indexOf(entry.item));
-    const steps = entry.items.map(({ part, index }) =>
-      part.type === 'reasoning'
-        ? stepOf(part, keyOf(index), streaming)
-        : stepOf(
-            part as AIToolPart,
-            keyOf(index),
-            streaming,
-            displayOf(part as AIToolPart),
-            observedOf(part as AIToolPart),
-          ),
-    );
+    const steps = entry.items.map(({ part, index }) => {
+      if (part.type === 'reasoning')
+        return stepOf(part, keyOf(index), streaming);
+      const tool = part as AIToolPart;
+      const step = stepOf(
+        tool,
+        keyOf(index),
+        streaming,
+        displayOf(tool),
+        observedOf(tool),
+      );
+      const seq = message.metadata?.sourceRecords?.find(
+        (source) => source.partIndex === index,
+      )?.toolResultSeq;
+      return runId && seq ? { ...step, savedOutput: { runId, seq } } : step;
+    });
     // A call the person approved: the decision on its own line, the call among the steps.
     const receipts = steps.flatMap((step) => {
       if (step.part.type === 'reasoning') return [];

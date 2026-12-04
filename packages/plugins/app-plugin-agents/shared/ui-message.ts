@@ -120,6 +120,8 @@ export interface AppUIMessageMetadata {
     /** Index in ordered parts; SDK text parts do not retain their stream ID. */
     partIndex: number;
     output?: OutputBlock;
+    /** Transcript event with more output than the chat preview, or a storage truncation marker. */
+    toolResultSeq?: number;
     createdAt?: string;
   }[];
 }
@@ -149,6 +151,7 @@ export const appUIMessageMetadataSchema: z.ZodType<AppUIMessageMetadata> =
           partId: identity,
           partIndex: z.number().int().nonnegative(),
           output: OutputBlockSchema.optional(),
+          toolResultSeq: z.number().int().positive().optional(),
           createdAt: z.iso.datetime({ offset: true }).optional(),
         }),
       )
@@ -285,6 +288,8 @@ export type AppUIToolApprovalInput = {
   executionId: string;
   approval: { id: string; approved: boolean; reason?: string };
 };
+export const APPROVAL_REASON_MAX = 500;
+
 export const appUIToolApprovalInputSchema: z.ZodType<AppUIToolApprovalInput> =
   z.strictObject({
     messageId: z.string().min(1).max(64),
@@ -292,6 +297,6 @@ export const appUIToolApprovalInputSchema: z.ZodType<AppUIToolApprovalInput> =
     approval: z.strictObject({
       id: z.string().min(1).max(200),
       approved: z.boolean(),
-      reason: z.string().max(1000).optional(),
+      reason: z.string().max(APPROVAL_REASON_MAX).optional(),
     }),
   });

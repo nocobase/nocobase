@@ -4,7 +4,7 @@
  * viewer's language (the history's filter).
  */
 import type { RunEvent } from '@nocobase/agent-protocol';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { apiClientToken, ClientApplicationContext } from '@nocobase/app-client';
 
@@ -30,6 +30,41 @@ export function useLiveRunEvents(runId: string): readonly RunEvent[] {
   const events = useRunEvents(api, runId, true);
   useRealtimeTopic(runTopic(runId), () => events.fetchMore());
   return events.events;
+}
+
+/** Read a single saved result only after the viewer opens its full output. */
+export function useSavedToolOutput(
+  runId: string,
+  seq: number,
+  toolCallId: string,
+): UseQueryResult<{
+  readonly output: string;
+  readonly truncated: boolean;
+}> {
+  const api = useAgentsApi();
+  return useQuery(
+    {
+      queryKey: ['agents', 'savedToolOutput', runId, seq, toolCallId],
+      queryFn: async () => {
+        const {
+          events: [event],
+        } = await api.runEvents(runId, seq - 1, 1);
+        if (
+          event?.seq !== seq ||
+          event.type !== 'toolResult' ||
+          event.meta?.toolUseId !== toolCallId
+        )
+          throw new Error('The saved tool result is unavailable.');
+        return {
+          output: event.output ?? '',
+          truncated: event.truncated === true,
+        };
+      },
+      staleTime: Infinity,
+      retry: false,
+    },
+    agentsQueryClient(),
+  );
 }
 
 const EVENTS_PAGE = 500;

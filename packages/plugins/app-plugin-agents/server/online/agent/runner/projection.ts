@@ -31,7 +31,9 @@ type SavedReasoning = Pick<
   EventRecord,
   'runId' | 'seq' | 'at' | 'content' | 'meta'
 > &
-  Partial<Pick<EventRecord, 'type' | 'tool' | 'input' | 'output'>>;
+  Partial<
+    Pick<EventRecord, 'type' | 'tool' | 'input' | 'output' | 'truncated'>
+  >;
 
 /** The run event types a runner response's parts come from besides its messages. */
 const RUNNER_STEP_EVENT_TYPES: readonly string[] = [
@@ -169,11 +171,16 @@ export function runnerToolParts(
   events: readonly SavedReasoning[],
 ): Map<
   string,
-  { readonly seq: number; readonly at: string; part: RunnerToolPart }
+  {
+    readonly seq: number;
+    readonly at: string;
+    part: RunnerToolPart;
+    toolResultSeq?: number;
+  }
 > {
   const parts = new Map<
     string,
-    { seq: number; at: string; part: RunnerToolPart }
+    { seq: number; at: string; part: RunnerToolPart; toolResultSeq?: number }
   >();
   for (const event of events) {
     const meta = jsonObject(event.meta);
@@ -198,6 +205,8 @@ export function runnerToolParts(
     else if (event.type === 'toolResult') {
       const call = parts.get(id);
       if (!call) continue;
+      if (event.truncated || (event.output?.length ?? 0) > STEP_TEXT_MAX)
+        call.toolResultSeq = Number(event.seq);
       const output = bounded(event.output ?? '');
       call.part =
         meta.isError === true
@@ -423,6 +432,9 @@ export function runnerUIMessages(
           partId,
           partIndex: 0,
           seq: anchor?.source.seq ?? message.metadata!.seq!,
+          ...(call.toolResultSeq === undefined
+            ? {}
+            : { toolResultSeq: call.toolResultSeq }),
           ...(call.at ? { createdAt: call.at } : {}),
         },
         part: call.part,

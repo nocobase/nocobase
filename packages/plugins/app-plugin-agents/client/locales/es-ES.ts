@@ -1060,10 +1060,39 @@ const esES: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Mostrar más', less: 'Mostrar menos' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'es-ES'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'es-ES'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Ver la salida completa',
+        hideFull: 'Ocultar la salida completa',
+        truncated: 'La salida superó los 64 KB y se truncó.',
+        unavailable: 'No se pudo leer la salida guardada.',
+        loading: 'Cargando la salida guardada…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'es-ES'),
     queue: withPluralForms(panelEnUS.chat.queue, 'es-ES'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'es-ES'),
+    failure: {
+      ...withPluralForms(panelEnUS.chat.failure, 'es-ES'),
+      details: 'Detalles',
+      detailsUnavailable:
+        'No se pudieron leer los detalles del error del modelo.',
+      detailsLoading: 'Cargando detalles…',
+      providerCode: 'Código de error del proveedor: {{code}}',
+      providerStatus: 'Estado HTTP del proveedor: {{status}}',
+      model: {
+        rateLimit:
+          'El servicio del modelo recibió demasiadas solicitudes. Inténtalo más tarde.',
+        authentication:
+          'Falló la autenticación del servicio del modelo. Pide a un administrador que revise la configuración.',
+        timeout: 'La solicitud agotó el tiempo de espera. Inténtalo de nuevo.',
+        contextOverflow:
+          'La conversación superó el límite de contexto del modelo. Inicia una nueva conversación.',
+        unavailable:
+          'El servicio del modelo no está disponible temporalmente. Inténtalo más tarde.',
+      },
+    },
     code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
     thinking: {
       levels: {
@@ -1299,6 +1328,9 @@ const esES: LocaleResource<typeof enUS> = {
     contextFailed:
       'No se pudo leer el contexto seleccionado ni enviar el mensaje. Comprueba la página actual e inténtalo de nuevo.',
     approval: {
+      denyReason: 'Motivo (opcional)',
+      confirmDeny: 'Confirmar rechazo',
+      cancelDeny: 'Cancelar',
       request: 'Esta herramienta necesita tu aprobación antes de ejecutarse.',
       approve: 'Aprobar',
       deny: 'Denegar',

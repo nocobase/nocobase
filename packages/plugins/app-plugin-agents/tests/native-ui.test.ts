@@ -16,7 +16,7 @@ import type {
 import { appendFile } from 'node:fs/promises';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '@ai-sdk/react';
-import { DefaultChatTransport, isToolUIPart } from 'ai';
+import { APICallError, DefaultChatTransport, isToolUIPart } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
@@ -31,6 +31,7 @@ import { ProtocolError } from '../server/kernel/errors.js';
 import { jsonSafe } from '../server/online/agent/messages/json.js';
 import type { AdminEnv } from '../server/routes/admin.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
+import { modelFailureDiagnostic } from '../server/online/gateway.js';
 
 const ref = { modelService: 'fixture', model: 'chat' };
 const actor = (id = 'alice'): OnlineAgentContext => ({
@@ -181,7 +182,10 @@ async function fixture(
     if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
     c.set('caller', {
       userId: user,
-      can: async () => false,
+      can: async (item, action) =>
+        c.req.header('x-manage-model-services') === 'true' &&
+        item === 'agents.services' &&
+        action === 'manage',
       scope: async () => 'none',
       chatAudience: async () => 'all' as const,
       onlineContext: actor(user),
@@ -199,10 +203,15 @@ async function fixture(
     method = 'GET',
     body?: unknown,
     user = 'alice',
+    manageModelServices = false,
   ) =>
     app.request(`/agents${path}`, {
       method,
-      headers: { 'content-type': 'application/json', 'x-user': user },
+      headers: {
+        'content-type': 'application/json',
+        'x-user': user,
+        'x-manage-model-services': String(manageModelServices),
+      },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
   const agent = await service.realtime(actor(), {
@@ -250,7 +259,75 @@ async function fixture(
   };
 }
 
+function providerError(statusCode: number, code: string): APICallError {
+  return new APICallError({
+    message: 'private-provider-message',
+    statusCode,
+    url: 'http://fixture',
+    requestBodyValues: { prompt: 'private-request' },
+    responseBody: JSON.stringify({
+      error: { code, message: 'private-response-body' },
+    }),
+  });
+}
+
 describe('native SDK transport, persistence and approval', () => {
+  it.each([
+    [401, 'invalid_api_key', 'authentication'],
+    [408, 'request_timeout', 'timeout'],
+    [400, 'context_length_exceeded', 'contextOverflow'],
+    [429, 'rate_limit_exceeded', 'rateLimit'],
+    [503, 'private-provider-value', 'unavailable'],
+  ])(
+    'classifies provider status %i for the failure card',
+    (status, code, reason) => {
+      expect(modelFailureDiagnostic(providerError(status, code))).toEqual({
+        reason,
+        details: { status, ...(status === 503 ? {} : { code }) },
+      });
+    },
+  );
+
+  it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
+    const f = await fixture();
+    f.model.doStream = async () => {
+      throw providerError(429, 'rate_limit_exceeded');
+    };
+    const chat = f.chatFor();
+    await chat.sendMessage({ text: 'Write the release notes.' });
+    expect(chat.error).toBeUndefined();
+    const [message] = (await f.agent.history()).filter(
+      (item) => item.role === 'assistant',
+    );
+    const notice = {
+      type: 'data-notice',
+      id: 'execution-status',
+      data: {
+        type: 'failed',
+        title: 'Interrupted',
+        params: {
+          modelFailureReason: 'rateLimit',
+          hasModelFailureDetails: 'true',
+        },
+      },
+    };
+    expect(chat.messages.at(-1)?.parts).toContainEqual(notice);
+    expect(message.parts).toContainEqual(notice);
+    const body = await (await f.request(`${f.base}/messages`)).text();
+    for (const value of [body, JSON.stringify(chat.messages)]) {
+      expect(value).not.toMatch(/private-|rate_limit_exceeded|429/);
+    }
+    const path = `${f.base}/messages/${message.id}/modelFailure`;
+    expect((await f.request(path)).status).toBe(403);
+    expect((await f.request(path, 'GET', undefined, 'bob', true)).status).toBe(
+      404,
+    );
+    const details = await f.request(path, 'GET', undefined, 'alice', true);
+    expect(details.headers.get('cache-control')).toBe('private, no-store');
+    expect(await details.json()).toEqual({
+      data: { status: 429, code: 'rate_limit_exceeded' },
+    });
+  });
   it('resends the last user in place through a real SDK control request and keeps the high water mark', async () => {
     const f = await fixture();
     const chat = f.chatFor();
