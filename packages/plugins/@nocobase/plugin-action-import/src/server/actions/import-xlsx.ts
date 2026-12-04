@@ -71,6 +71,7 @@ async function importXlsxAction(ctx: Context, next: Next) {
       columns,
       workbook,
       explain: (ctx.request.body as any).explain,
+      templateHeaderRow: Number((ctx.request.body as { templateHeaderRow?: string }).templateHeaderRow),
       repository,
     });
 
