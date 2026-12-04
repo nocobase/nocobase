@@ -8,9 +8,9 @@
  */
 
 import { FlowEngine, FlowEngineProvider } from '@nocobase/flow-engine';
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { Link, MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const viewport = vi.hoisted(() => {
@@ -99,14 +99,17 @@ async function renderLayoutInUIEditorMode() {
   });
   await engine.flowSettings.enable();
 
-  const router = createMemoryRouter([{ path: '/admin/*', element: <AdminLayoutComponent /> }], {
-    initialEntries: ['/admin/page'],
-  });
-
   render(
     <FlowEngineProvider engine={engine}>
       <SchemaComponentContext.Provider value={{ designable: true }}>
-        <RouterProvider router={router} />
+        <MemoryRouter initialEntries={['/admin/page']}>
+          <Routes>
+            <Route path="/admin" element={<AdminLayoutComponent />}>
+              <Route path="page" element={<Link to="/admin/settings/api-keys">Open settings</Link>} />
+              <Route path="settings/api-keys" element={<div>API keys</div>} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
       </SchemaComponentContext.Provider>
     </FlowEngineProvider>,
   );
@@ -127,6 +130,19 @@ describe('AdminLayoutComponentV1 flow settings', () => {
     viewport.breakpointIsMobile = false;
     viewport.proLayoutIsMobile = false;
     viewport.menuItemCount = 0;
+  });
+
+  it('keeps the content container when a menu rule refreshes the tree before navigating to settings', async () => {
+    const engine = await renderLayoutInUIEditorMode();
+    const layout = engine.getModel<AdminLayoutModelV1>(ADMIN_LAYOUT_MODEL_UID);
+    const contentSelector = '.nb-subpages-slot-without-header-and-side';
+    const content = screen.getByRole('link', { name: 'Open settings' }).closest(contentSelector);
+    expect(content).toBeInTheDocument();
+
+    act(() => layout.refreshMenuRouteTree());
+    fireEvent.click(screen.getByRole('link', { name: 'Open settings' }));
+
+    expect(screen.getByText('API keys').closest(contentSelector)).toBe(content);
   });
 
   it('restores the UI editor after the viewport goes from mobile back to desktop', async () => {
