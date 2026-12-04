@@ -102,6 +102,18 @@ test('configures a chat model and streams, persists, resumes and stops an owned 
     expect(created.status).toBe(201);
     const service = ((await created.json()) as { data: ModelServiceView }).data;
     expect(service.apiKeySet).toBe(true);
+    // The chat panel answers only through a Chat Agent: add one for the fixture model, open to every signed-in person.
+    expect(
+      (
+        await admin.fetch(
+          '/agents/chatAgents',
+          write({
+            modelService: service.name,
+            agents: [{ model: 'fixture-chat' }],
+          }),
+        )
+      ).status,
+    ).toBe(201);
     expect(JSON.stringify(service)).not.toContain(apiKey);
     const check = await admin.fetch(
       '/agents/checkConnection',
