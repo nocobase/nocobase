@@ -48,10 +48,8 @@ import {
   type ServiceResolver,
 } from '@nocobase/service-provider';
 import type { AppWebSocketHandler } from '@nocobase/app-websocket';
-import {
-  createRealtimeWebSocketHandler,
-  registerRealtimeWebSocketRoutes,
-} from '../realtime/websocket.js';
+import { registerRealtimeWebSocketRoutes } from '../realtime/websocket.js';
+import { createDefaultWebSocketHandler } from './websocket.js';
 import { RealtimeProvider } from '../realtime/provider.js';
 import {
   createAppDatabaseTaskContributions,
@@ -63,6 +61,12 @@ import type { AppDatabaseTaskContributions } from '../database/types.js';
 import { resolveLocalesContribution } from '@nocobase/i18n';
 import { i18nToken, registerAppLocales } from '../i18n/index.js';
 import { sampleDataToken } from '../sample-data/token.js';
+
+export {
+  webSocketRegistryToken,
+  type AppWebSocketRegistry,
+} from './websocket.js';
+export type { AppWebSocketHandler } from '@nocobase/app-websocket';
 
 export type ApplicationFetchHandler = (
   request: Request,
@@ -145,7 +149,6 @@ export class Application<
 
   private readonly providerRegistry: ServiceProviderRegistry =
     new ServiceProviderRegistry();
-  private readonly websocketFactory: ApplicationWebSocketFactory;
   private readonly usesDefaultWebSocket: boolean;
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
@@ -161,7 +164,6 @@ export class Application<
   private releaseStorage: ReleaseStorageLock | undefined;
   private startPromise: Promise<void> | undefined;
   private shutdownPromise: Promise<void> | undefined;
-  private websocketHandler: AppWebSocketHandler | undefined;
   private appPackageName: string | undefined;
   private registeredServerPluginsValue: readonly AppServerPluginSnapshot[] = [];
   /** Defaults match an application that registered no server plugins. */
@@ -188,11 +190,18 @@ export class Application<
     this.paths = options.paths;
     this.configurationFile = options.configurationFile;
     this.container = new ServiceContainer();
-    this.usesDefaultWebSocket = options.websocket === undefined;
-    this.websocketFactory = options.websocket ?? createRealtimeWebSocketHandler;
+    const websocketFactory = options.websocket;
+    this.usesDefaultWebSocket = websocketFactory === undefined;
+    let customHandler: AppWebSocketHandler | undefined;
+    const dispatch: AppWebSocketHandler = websocketFactory
+      ? (request, env) => {
+          customHandler ??= websocketFactory(this.container);
+          return customHandler(request, env);
+        }
+      : createDefaultWebSocketHandler(this.container);
     this.websocket = async (request, env) => {
       await this.start();
-      return this.getWebSocketHandler()(request, env);
+      return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
     this.addServiceProvider(RouterProvider);
@@ -376,11 +385,6 @@ export class Application<
       this.releaseStorage?.();
       this.releaseStorage = undefined;
     }
-  }
-
-  private getWebSocketHandler(): AppWebSocketHandler {
-    this.websocketHandler ??= this.websocketFactory(this.container);
-    return this.websocketHandler;
   }
 
   private async startServiceProviders(): Promise<void> {

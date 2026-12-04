@@ -20,6 +20,12 @@ Plugins resolve `queueServiceToken`, register backend implementations in `regist
 
 `realtimeServiceToken` from `@nocobase/app-server/realtime` is the application's WebSocket topic service; browsers connect at `/ws`, signed in or not, and subscribe through `realtimeClientToken` of `@nocobase/app-client`. A server defines each topic it publishes with `defineTopic(name, { audience })`. A `user` topic is published to one person with `publishFor(userId, payload)` and requires an authenticated connection. A `public` topic reaches every subscriber, anonymous connections included, unless it is defined with `authenticated: true`: then subscribing without a signed-in principal is refused with `AUTHENTICATION_REQUIRED`, as for a `user` topic, and publishing skips connections without one. Use `authenticated: true` for any public payload that names records, even only by id; a payload says what changed, never content, and the page reads the record through the API, which checks access.
 
+## Plugin WebSocket endpoints
+
+In a plugin service provider's `boot()`, resolve `webSocketRegistryToken` from `@nocobase/app-server/application` and call `registry.register('/my-plugin/connect', handler)`. The registry matches the exact application-relative pathname, so an app mounted at `/main` accepts upgrades at `/main/my-plugin/connect`. Duplicate registrations, including attempts to register the built-in `/ws`, fail startup. The registry is available with the default WebSocket handler.
+
+The `AppWebSocketHandler` checks the caller's credentials before returning WebSocket events. It can return a `Response` to reject the upgrade. The registry checks that a supplied `Origin` matches the request origin and requires an `Authorization` header when `Origin` is absent.
+
 ## Standalone proxy
 
 `defineStandaloneServer()` accepts an optional `proxy: ({ application }) => ({ match, target })` factory, evaluated after application startup. `match(pathname)` chooses requests before the application's public base path adapter; `target()` returns the current upstream HTTP(S) origin or `null`. Both `create()` and `start()` configure this boundary. Applications without a proxy retain their normal routing.
