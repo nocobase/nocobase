@@ -256,7 +256,8 @@ function firstSentence(value: string): string {
       .find((each) => each.trim())
       ?.trim() ?? '';
   const sentence = /^.+?[。！？.!?](?=\s|$)/u.exec(line)?.[0] ?? line;
-  return sentence.replace(/^[#>*\-\s]+/u, '');
+  // Markdown emphasis around a summary's title (Codex's "**Checking files**") is not part of what it says.
+  return sentence.replace(/^[#>\-\s]+/u, '').replace(/\*\*|__/gu, '');
 }
 
 function ThinkRow({ step }: { readonly step: ProcessStep }): ReactElement {

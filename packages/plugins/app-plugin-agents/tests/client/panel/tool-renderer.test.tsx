@@ -376,7 +376,7 @@ it('retains unknown-tool fallback including errors, denial and exact-name matchi
   expect(
     view.container.querySelector('[data-step-status="failed"]'),
   ).not.toBeNull();
-  fireEvent.click(screen.getByText('propose'));
+  // The failed call opens on what it returned.
   expect(screen.getByText('Public error')).toBeVisible();
   expect(screen.getByText(/"safe": "input"/u)).toBeVisible();
   view.rerender(
