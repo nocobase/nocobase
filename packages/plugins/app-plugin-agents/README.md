@@ -350,10 +350,16 @@ From least to most, each layer keeping what the plugin's upgrades bring:
    ```ts
    import agents from '@nocobase/app-plugin-agents/client';
 
-   // A card for a business tool's calls (an AIToolRendererProvider above the panel still wins).
+   // A card for a business tool's calls, shown in their own place (an AIToolRendererProvider above the panel still wins).
    agents.toolRenderers.add({
      name: 'orders.update',
      component: OrderChangeCard,
+   });
+   // Or, without a card, how its calls read among the reply's steps: "Query orders  ACME · this month".
+   agents.toolRenderers.add({
+     name: 'orders.query',
+     label: 'Query orders',
+     summary: (input, output) => `${input.customer} · ${input.period}`,
    });
    // Beside the composer's attach button, among a message's actions, under a new conversation's empty state.
    agents.slots.composerActions.add({ key: 'quote', component: InsertQuote });
@@ -363,7 +369,7 @@ From least to most, each layer keeping what the plugin's upgrades bring:
    agents.preferenceSections.add({ key: 'my-computer', component: MyComputer });
    ```
 
-   Each `add` returns the function that removes it. On the server, `actions.provide`, `conversations.contextKinds.register` and `models.providers.register` (Model services) stay the ways to add business.
+   An agent's reply folds its reasoning and tool calls into process groups, one line each ("Thought 2 times · Ran 1 command · Used 1 tool") that opens to a row per step. A tool registered with a `component` stands in its own place, outside the groups, as does a call waiting for the person's approval. A tool registered with only `label` and `summary` is a step of the group, named by its label with the summary's one line; any other tool shows its name and opens to its input and output as formatted JSON. Each `add` returns the function that removes it. On the server, `actions.provide`, `conversations.contextKinds.register` and `models.providers.register` (Model services) stay the ways to add business.
 
 4. **Replace a part or a whole page.** `agents.components.replace('MessageItem', MyMessage)` renders `MyMessage` with the plugin's props and `Default`, the plugin's own component, to wrap rather than rewrite it; the parts are `MessageItem`, `Composer`, `ConversationListItem`, `PanelHeader`, `ToolCard` and `ConfirmationCard`. A whole page is the application's `routeComponentOverrides` (`{ routeId: '@nocobase/app-plugin-agents:agentChat', componentLoader }`; also `:agents`, `:models`, `:runtimes`, `:skills`, `:usage`, `:agentPreferences`), and ✦ the application's `headerActionOverrides` (`{ name: 'agent', component: MyButton }` or `{ name: 'agent', hidden: true }`).
 5. **Copy it out.** As a last resort, the UI Library's `agent-chat` block (`shadcn add @nocobase/agent-chat`) is the panel generated from this plugin's `client/panel/`. Install it into the application, register `agents({ headerAction: false, panel: false })` so the plugin's button and panel step aside (its provider stays, so the block's hooks from `client/chat` work), and merge each later version of the block by hand.

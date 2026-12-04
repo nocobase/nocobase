@@ -167,6 +167,53 @@ function: Agent conversations
     "title": "A user removes a file from a draft message",
     "expected": "The file disappears from the draft's attachment list.",
     "permission": true
+  },
+  {
+    "key": "agent-chat.process-collapsed",
+    "title": "A user reads a finished reply that reasoned and ran several commands",
+    "expected": "The reasoning and commands take one summary line such as \"Thought 2 times · Ran 2 commands · Read 1 file\", and the final answer is visible on the first screen.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.process-expand",
+    "title": "A user opens a reply's process to see what the agent did",
+    "expected": "Each thought and tool call is one row in time order; a thought opens to its full text and a command opens to its output in a terminal box without literal \\n or JSON wrappers.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.process-live",
+    "title": "A user watches the agent work",
+    "expected": "The current process group stays open with the running step spinning and the thought being written shown in full, and folds into one line when the reply finishes.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.process-failed",
+    "title": "A user sees a reply in which a command failed",
+    "expected": "The process group opens by itself and the failed row is red with its exit code.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.process-edit",
+    "title": "A user checks what the agent changed in files",
+    "expected": "Each edit row shows its added and removed line counts and opens to a diff, without the tool's own \"file has been updated\" receipt.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.approval-card",
+    "title": "A user decides on a call that waits for approval",
+    "expected": "An amber card outside the process group shows the command with Approve and Deny; after deciding, one receipt line says the user approved or denied it, with the reason given for a denial.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.run-failed",
+    "title": "A user sees a reply that stopped because its run failed",
+    "expected": "A red card says whether the reply was interrupted or never started, gives the reason (such as the runtime going offline), and offers Retry and the run log.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.business-tool-step",
+    "title": "A user reads a reply that used an application tool registered with a label and summary",
+    "expected": "The call appears in the process group as the tool's label followed by its one-line summary."
   }
 ]
 ```

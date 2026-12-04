@@ -58,13 +58,18 @@ In client code that runs once (the App's `client/plugins.ts`, or a plugin's clie
 import agents from '@nocobase/app-plugin-agents/client';
 
 agents.toolRenderers.add({ name: 'orders.update', component: OrderChangeCard });
+agents.toolRenderers.add({
+  name: 'orders.query',
+  label: 'Query orders',
+  summary: (input, output) => `${input.customer} · ${input.period}`,
+}); // a step of the process, no card
 agents.slots.composerActions.add({ key: 'quote', component: InsertQuote }); // gets { conversationId, agentId, insertText }
 agents.slots.messageActions.add({ key: 'pin', component: PinMessage }); // gets { conversationId, message }
 agents.slots.emptyState.add({ key: 'tips', component: OrderTips }); // gets { agentId, insertText }
 agents.preferenceSections.add({ key: 'my-computer', component: MyComputer }); // Personal settings › Agent
 ```
 
-A tool card gets `AIToolRendererProps` (`toolName`, `part`, `message`, `context` with `approval.respond(approved)` for a call waiting for confirmation). `AIToolRendererProvider` still works and wins over a registered card. Each `add` returns the function that removes it.
+A tool card gets `AIToolRendererProps` (`toolName`, `part`, `message`, `context` with `approval.respond(approved)` for a call waiting for confirmation) and stands in its own place in the reply. Without a `component`, a registration's `label` (the tool's display name) and `summary(input, output)` (one line about a call; `output` is undefined until it returns) name the tool's calls among the reply's process steps, which fold with its reasoning into one line per group; a tool registered with neither shows its name and opens to its input and output as JSON. `add` needs at least one of `component`, `label` and `summary`. `AIToolRendererProvider` still works and wins over a registered card. Each `add` returns the function that removes it.
 
 On the server: `actions.provide` (business actions), `conversations.contextKinds.register` (page context kinds) and `models.providers.register` (a model service provider; the Model services reference has an example).
 

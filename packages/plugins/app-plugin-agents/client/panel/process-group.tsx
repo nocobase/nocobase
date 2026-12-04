@@ -282,10 +282,7 @@ function ThinkRow({ step }: { readonly step: ProcessStep }): ReactElement {
   );
   const body = (
     <div className='mt-0.5 mb-1.5 min-w-0 pl-16 text-xs text-muted-foreground'>
-      <ChatMarkdown
-        content={content}
-        className='text-xs [&_p]:leading-5'
-      />
+      <ChatMarkdown content={content} className='text-xs [&_p]:leading-5' />
     </div>
   );
   // A thought being written shows whole as it grows.
