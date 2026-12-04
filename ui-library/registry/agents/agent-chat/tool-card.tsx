@@ -9,7 +9,6 @@ import type { ComponentType, ReactElement } from 'react';
 import { useState } from 'react';
 
 import {
-  APPROVAL_REASON_MAX,
   useAIToolLookup,
   type AIToolPart,
   type AIToolRendererContext,
@@ -48,7 +47,7 @@ export function DefaultConfirmationCard({
             className='mt-1'
             autoFocus
             rows={2}
-            maxLength={APPROVAL_REASON_MAX}
+            maxLength={500}
             value={reason}
             disabled={approval.disabled}
             onChange={(event) => setReason(event.target.value)}

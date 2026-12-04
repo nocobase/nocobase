@@ -120,10 +120,12 @@ it('does not classify a later Provider failure as file preparation or expose its
     .at(-1)
     ?.parts.find((part) => part.type === 'data-notice');
   expect(notice).toMatchObject({
-    data: { type: 'failed', title: 'Interrupted' },
+    data: {
+      type: 'failed',
+      title: 'Interrupted',
+      params: { modelFailureReason: 'unavailable' },
+    },
   });
-  if (notice?.type === 'data-notice')
-    expect(notice.data.params).toBeUndefined();
   expect(JSON.stringify(history)).not.toContain(secret);
 });
 

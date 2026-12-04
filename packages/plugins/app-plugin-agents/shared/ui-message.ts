@@ -288,8 +288,6 @@ export type AppUIToolApprovalInput = {
   executionId: string;
   approval: { id: string; approved: boolean; reason?: string };
 };
-export const APPROVAL_REASON_MAX = 500;
-
 export const appUIToolApprovalInputSchema: z.ZodType<AppUIToolApprovalInput> =
   z.strictObject({
     messageId: z.string().min(1).max(64),
@@ -297,6 +295,6 @@ export const appUIToolApprovalInputSchema: z.ZodType<AppUIToolApprovalInput> =
     approval: z.strictObject({
       id: z.string().min(1).max(200),
       approved: z.boolean(),
-      reason: z.string().max(APPROVAL_REASON_MAX).optional(),
+      reason: z.string().max(1000).optional(),
     }),
   });

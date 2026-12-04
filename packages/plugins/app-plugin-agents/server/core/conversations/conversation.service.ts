@@ -2165,7 +2165,8 @@ export function createConversationService(
       const details = modelFailureDetailsSchema.safeParse(
         jsonObject(message?.metadata).modelFailureDetails,
       );
-      if (!details.success) throw notFound('Message');
+      if (!details.success || (!details.data.code && !details.data.status))
+        throw notFound('Message');
       return details.data;
     },
     async snapshotMessages(userId, id, query) {

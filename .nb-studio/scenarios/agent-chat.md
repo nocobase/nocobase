@@ -268,7 +268,7 @@ function: Agent conversations
   {
     "key": "agent-chat.runner-offline",
     "title": "A user finds out why a Runner reply was interrupted",
-    "expected": "The failed reply names the disconnected Runner as the reason.",
+    "expected": "The failure card explains that the Runner went offline.",
     "requires": ["runner"]
   },
   {

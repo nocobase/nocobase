@@ -314,7 +314,16 @@ describe('native SDK transport, persistence and approval', () => {
     expect(chat.messages.at(-1)?.parts).toContainEqual(notice);
     expect(message.parts).toContainEqual(notice);
     const body = await (await f.request(`${f.base}/messages`)).text();
-    for (const value of [body, JSON.stringify(chat.messages)]) {
+    const generic = await h.services.conversations.messages(
+      'alice',
+      f.agent.sessionId,
+      {},
+    );
+    for (const value of [
+      body,
+      JSON.stringify(chat.messages),
+      JSON.stringify(generic),
+    ]) {
       expect(value).not.toMatch(/private-|rate_limit_exceeded|429/);
     }
     const path = `${f.base}/messages/${message.id}/modelFailure`;

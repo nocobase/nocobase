@@ -753,6 +753,11 @@ export function createChatRoutes(
   router.get(
     '/conversations/:conversationId/messages/:messageId/modelFailure',
     guard,
+    async (context, next) => {
+      if (!(await context.get('caller').can('agents.services', 'manage')))
+        throw forbidden('This needs agents.services manage permission.');
+      await next();
+    },
     describeRoute({
       tags,
       summary: 'Read the model failure details for a conversation message',
@@ -771,12 +776,9 @@ export function createChatRoutes(
     }),
     apiValidator('param', ConversationMessageParams),
     async (context) => {
-      const caller = context.get('caller');
-      if (!(await caller.can('agents.services', 'manage')))
-        throw forbidden('This needs agents.services manage permission.');
       const { conversationId, messageId } = context.req.valid('param');
       const data = await conversations.modelFailureDetails(
-        caller.userId,
+        me(context),
         conversationId,
         messageId,
       );

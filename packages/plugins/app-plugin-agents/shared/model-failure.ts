@@ -40,6 +40,15 @@ export interface ModelFailureDetails {
 
 export const modelFailureDetailsSchema: z.ZodType<ModelFailureDetails> =
   z.object({
-    status: z.number().int().min(400).max(599).optional(),
-    code: z.enum(providerCodes).optional(),
+    status: z
+      .number()
+      .int()
+      .min(400)
+      .max(599)
+      .optional()
+      .describe('HTTP status returned by the model provider.'),
+    code: z
+      .enum(providerCodes)
+      .optional()
+      .describe('Recognized error code returned by the model provider.'),
   });
