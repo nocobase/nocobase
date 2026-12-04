@@ -2,6 +2,21 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 新特性
+
+- **[表格设置]** 新增表格设置插件：每个人可以自行设置列表的列、列宽、排序、默认筛选和每页条数并导出当前数据，管理员可以设置所有人的默认表格设置。 ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 优化
+
+- **[开发工具]** 测试中只伪造部分时钟的写法（如 `vi.spyOn(Date, 'now')`）会被 lint 报出，并提示改用 `vi.useFakeTimers({ toFake: ['Date'] })`。 ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agent]** 首次打开 Agent 面板不再卡顿：登录后会在后台预先加载面板，仍在加载时也会立即显示占位框。 ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 修复
+
+- **[界面]** 更新 Agent 组件依赖至已发布且兼容的 agents 插件版本，恢复 UI Library 发布。 ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
 ## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
 
 ### 🎉 新特性
