@@ -52,6 +52,17 @@ export const pathDependencies = [
     path: 'ui-library/registry/file/',
     consumers: ['@nocobase/app-plugin-file'],
   },
+  // The table settings plugin's DataTable contract test renders the default template's DataTable and translations; the
+  // plugin cannot declare a template, which installs plugins, without a cycle.
+  ...[
+    'client/components/data-table/',
+    'client/locales/en-US.ts',
+    'client/locales/zh-CN.ts',
+    'client/locales/system/',
+  ].map((file) => ({
+    path: `packages/templates/app-template-default/${file}`,
+    consumers: ['@nocobase/app-plugin-table-views'],
+  })),
   // The installed-client regression reads each template's actual Vitest configuration and setup. Both templates
   // depend on app-testing, so it cannot declare them without a cycle.
   ...['app-template-default', 'app-template-examples'].flatMap((template) =>

@@ -27,6 +27,7 @@
     "@nocobase/agent-runner": "workspace:*",
     "@nocobase/app-cli-client": "workspace:*",
     "@nocobase/app-client": "workspace:*",
+    "@nocobase/app-plugin-table-views": "workspace:*",
     "@nocobase/app-plugin-template-print": "workspace:*",
     "@nocobase/app-skills": "workspace:*",
     "@nocobase/app-testing": "workspace:*",
