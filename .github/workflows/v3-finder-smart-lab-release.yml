@@ -20,7 +20,7 @@ on:
       'Build and validate only; do not upload, tag or bump the version':
         description: dry_run
         type: boolean
-        default: true
+        default: false
       'Dry run only; optional full source commit SHA instead of main':
         description: source_ref
         type: string
