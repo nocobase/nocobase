@@ -448,6 +448,10 @@ function ConversationBody({
     (conversation ? t('chat.agentGone') : t('chat.anyAgent'));
 
   const segments = chatMessageSegments(messages.items);
+  // The conversation's latest agent reply shows its answer whole; earlier ones fold a long answer.
+  const latestReply = segments
+    .filter((segment) => segment.message.role === 'assistant')
+    .at(-1)?.message.id;
   const segmented = new Set(segments.map((segment) => segment.message));
   const extraEntries: Entry[] = extensions.renderMessageExtra
     ? messages.items.flatMap((message): Entry[] => {
@@ -607,6 +611,10 @@ function ConversationBody({
           }
           segment={segment}
           working={running}
+          history={
+            segment.message.role === 'assistant' &&
+            segment.message.id !== latestReply
+          }
           failure={
             segment.message.role === 'system'
               ? (() => {

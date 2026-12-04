@@ -699,3 +699,41 @@ it('folds a person’s long message to a preview that opens and folds again, and
   expect(tree.container.querySelector('[data-slot="clamped"]')).toBeNull();
   vi.restoreAllMocks();
 });
+
+it('folds an earlier reply’s long answer, but never the latest one, nor one that becomes earlier while on screen', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(900);
+  const answer = (id: string): AppUIMessage => ({
+    id,
+    role: 'assistant',
+    metadata,
+    parts: [{ type: 'text', text: 'A long answer.' }],
+  });
+  const view = (history: boolean, id = 'earlier') => (
+    <ol>
+      <MessageItem
+        message={answer(id)}
+        agentName={() => 'Agent'}
+        history={history}
+      />
+    </ol>
+  );
+  const tree = render(view(true), { wrapper });
+  const more = await screen.findByRole('button', {
+    name: enUS.chat.clamp.more,
+  });
+  fireEvent.click(more);
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.less }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  tree.unmount();
+  // The latest reply shows whole; once a newer one arrives it stays whole until it is shown again.
+  const latest = render(view(false, 'latest'), { wrapper });
+  latest.rerender(view(true, 'latest'));
+  expect(latest.container.querySelector('[data-slot="clamped"]')).toBeNull();
+  latest.unmount();
+  render(view(true, 'latest'), { wrapper });
+  expect(
+    await screen.findByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeVisible();
+  vi.restoreAllMocks();
+});

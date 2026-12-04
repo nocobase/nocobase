@@ -230,7 +230,12 @@ function: Agent conversations
   {
     "key": "agent-chat.long-message",
     "title": "A user sends a long log and reads it back in the conversation",
-    "expected": "The user's long message shows as a short preview with a fading edge and Show more; it opens fully and folds again with Show less, returning to the start of the message, while the agent's long answer always shows in full."
+    "expected": "The user's long message shows as a short preview with a fading edge and Show more; it opens fully and folds again with Show less, returning to the start of the message."
+  },
+  {
+    "key": "agent-chat.long-answers",
+    "title": "A user rereads a conversation with several long agent answers",
+    "expected": "Only the latest answer shows in full, also while it is written; each earlier answer taller than about 400px shows as a preview that opens with Show more and folds again with Show less, returning to its start, and an answer that was on screen when a newer one arrived stays whole until the conversation is opened again."
   }
 ]
 ```

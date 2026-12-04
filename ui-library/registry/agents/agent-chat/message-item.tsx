@@ -185,6 +185,11 @@ export interface MessageItemProps {
   /** The agent is working on the conversation: a queued message still waits rather than went unanswered. */
   readonly working?: boolean;
   /**
+   * An agent reply that is no longer the conversation's latest: its long answer text folds to a preview. Read when the
+   * message mounts, so a reply on screen when a newer one arrives does not jump; it folds the next time it is shown.
+   */
+  readonly history?: boolean;
+  /**
    * For a failed run's notice: whether its reply had begun, and how to send the person's message again (absent when
    * that is not possible now).
    */
@@ -217,11 +222,15 @@ export function DefaultMessageItem({
   sourceMessage = null,
   streaming = false,
   working = false,
+  history = false,
   failure,
 }: MessageItemProps): ReactElement | null {
   const { t } = useChatTranslation();
   const extensions = useContext(ChatExtensionsContext);
   const lookup = useAIToolLookup();
+  // Whether this reply's long answer folds, decided once, when it mounts (see `history`).
+  // eslint-disable-next-line react/hook-use-state -- read once at mount and never changed while mounted
+  const [foldAnswer] = useState(history && message.role === 'assistant');
   const [approving, setApproving] = useState(false);
   const approvingRef = useRef(false);
   const origin = getAIToolSourceMessage(
@@ -347,9 +356,16 @@ export function DefaultMessageItem({
     if (part.type === 'text' && editor) return null;
     if (part.type === 'text')
       return fromAgent ? (
-        <ChatMarkdown key={key} content={part.text} />
+        // The latest reply shows whole, also while it is written; an earlier one's long answer folds.
+        foldAnswer ? (
+          <Clamped key={key} previewHeight={400}>
+            <ChatMarkdown content={part.text} />
+          </Clamped>
+        ) : (
+          <ChatMarkdown key={key} content={part.text} />
+        )
       ) : (
-        // A person's long message (a pasted log) folds to a preview; an agent's answer always shows whole.
+        // A person's long message (a pasted log) folds to a preview.
         <Clamped key={key} previewHeight={160}>
           <p className='whitespace-pre-wrap wrap-anywhere'>{part.text}</p>
         </Clamped>
