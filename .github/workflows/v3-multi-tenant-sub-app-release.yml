@@ -6,7 +6,7 @@ on:
       server_url:
         description: Platform base URL (the deployment key must allow this server)
         type: string
-        default: https://multi-tenant-platform.demo.nocobase.com
+        default: https://multi-tenant-platform.demo.nocobase.com/main
         required: true
       target_platform:
         description: Target platform; empty discovers the platform nodes
