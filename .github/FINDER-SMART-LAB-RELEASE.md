@@ -6,13 +6,13 @@ Run **V3 finder-smart-lab Release** in `nocobase/nocobase` Actions from the defa
 
 The Run workflow form shows the short labels below above their fields and the full instructions underneath. For API or CLI dispatch, use the exact instruction text from the workflow as the input key; the short labels are display text.
 
-| Input             | Default                                                | Meaning                                                                                                           |
-| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `server_url`      | `https://multi-tenant-platform.demo.nocobase.com/main` | Platform base URL, including its mount path. The configured deployment key must belong to this destination.       |
-| `target_platform` | Empty                                                  | Discover the platform nodes; set, for example, `linux-x64` when node discovery is unavailable.                    |
-| `target_node`     | Empty                                                  | Discover the target Node.js major; an explicit value such as `24` requires `target_platform`.                     |
-| `dry_run`         | `true`                                                 | Build and inspect the archive without uploading, tagging, or changing the source version. Turn off for a release. |
-| `source_ref`      | Empty                                                  | Optional full commit SHA for a dry run only. Releases always resolve source `main` once.                          |
+| Input             | Default                                                | Meaning                                                                                                                  |
+| ----------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `server_url`      | `https://multi-tenant-platform.demo.nocobase.com/main` | Platform base URL, including its mount path. The configured deployment key must belong to this destination.              |
+| `target_platform` | Empty                                                  | Discover the platform nodes; set, for example, `linux-x64` when node discovery is unavailable.                           |
+| `target_node`     | Empty                                                  | Discover the target Node.js major; an explicit value such as `24` requires `target_platform`.                            |
+| `dry_run`         | `false`                                                | Release by default. Turn on to build and inspect the archive without uploading, tagging, or changing the source version. |
+| `source_ref`      | Empty                                                  | Optional full commit SHA for a dry run only. Releases always resolve source `main` once.                                 |
 
 ## Credentials
 
@@ -39,7 +39,7 @@ The platform receives a **test version**. A platform administrator publishes tha
 
 ## Validation and recovery
 
-The default dry run verifies source access, dependency installation, platform target discovery when available, the complete build and portal archive integrity. It does not prove upload or Git write permission because it deliberately performs neither operation. Only the checksum and non-secret release report are saved as a GitHub Actions artifact. Private source and commercial dependencies are never uploaded as public Actions artifacts or placed in a shared build cache.
+An optional dry run verifies source access, dependency installation, platform target discovery when available, the complete build and portal archive integrity. It does not prove upload or Git write permission because it deliberately performs neither operation. Only the checksum and non-secret release report are saved as a GitHub Actions artifact. Private source and commercial dependencies are never uploaded as public Actions artifacts or placed in a shared build cache.
 
 An upload with an unknown outcome fails the run and is never retried automatically. Inspect the target platform's version list before any rerun. The runner's deployment receipts are ephemeral and are not exported to this public repository; do not assume a new runner can resume the same upload. If upload succeeded but tagging or version PR merging failed, keep the uploaded version and tag, resolve the source PR or complete the metadata manually, and do not rebuild and republish that version. The run summary records the last completed release stage and any created PR. A failed GitHub Release metadata request is reported separately and can be completed manually without uploading again.
 
