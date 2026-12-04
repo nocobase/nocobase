@@ -64,6 +64,7 @@ function Frame({
                     failure: {
                       started: entry.failure.started,
                       ...(entry.failure.retry ? { onRetry: noRetry } : {}),
+                      ...(entry.failure.sendAgain ? { sendAgain: true } : {}),
                     },
                   }
                 : {})}

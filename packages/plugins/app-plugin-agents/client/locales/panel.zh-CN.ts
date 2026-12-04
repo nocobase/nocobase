@@ -268,6 +268,8 @@ const agentChatZhCN: AgentChatLocale = {
       log: '查看运行记录',
       hideLog: '收起运行记录',
       retryFailed: '没能重新运行。请刷新会话，它可能已经重试过。',
+      sendAgain:
+        'Agent 可能已经收到这条消息，重试不会再带上它。请重新发送以继续。',
     },
     code: {
       copy: '复制',

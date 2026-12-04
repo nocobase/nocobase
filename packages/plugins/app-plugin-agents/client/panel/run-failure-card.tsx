@@ -54,6 +54,8 @@ export interface RunFailureCardProps {
   readonly started: boolean;
   /** Starts the run again with its own input; absent when that is not possible now. */
   readonly onRetry?: () => Promise<void>;
+  /** No retry can carry the message over (the agent may have had it): say to send it again. */
+  readonly sendAgain?: boolean;
 }
 
 export function RunFailureCard({
@@ -61,6 +63,7 @@ export function RunFailureCard({
   reason,
   started,
   onRetry,
+  sendAgain = false,
 }: RunFailureCardProps): ReactElement {
   const { t } = useChatTranslation();
   const [log, setLog] = useState(false);
@@ -79,6 +82,11 @@ export function RunFailureCard({
       <p className='mt-0.5 text-xs text-muted-foreground'>
         {reason ? t(`failures.${reason}`) : t('chat.failure.generic')}
       </p>
+      {sendAgain ? (
+        <p className='mt-1 text-xs text-muted-foreground' data-send-again>
+          {t('chat.failure.sendAgain')}
+        </p>
+      ) : null}
       <div className='mt-2 flex flex-wrap gap-2'>
         {onRetry ? (
           <Button

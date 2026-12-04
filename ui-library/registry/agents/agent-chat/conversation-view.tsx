@@ -85,6 +85,27 @@ import { AgentSlotOutlet } from '@nocobase/app-plugin-agents/client/chat';
 
 const NO_ITEMS: readonly ChatTimelineItem[] = [];
 
+/**
+ * Why a run can fail before its agent was given any of its input (preparing, claiming, starting). Retrying such a run
+ * (`POST agents/runs/{id}/retry`, which carries over the input the agent was not given) starts the same message again,
+ * with its files, page context and any message queued behind it. After any other failure the agent may already have
+ * been given the message, which a retry would not carry over, so the card offers no Retry then.
+ */
+const FAILED_BEFORE_INPUT: ReadonlySet<string> = new Set([
+  'runnerOfflineBeforeStart',
+  'startTimeout',
+  'setupFailed',
+  'checkoutFailed',
+  'cliUnavailable',
+  'queuedExpired',
+  'delegatedQueueTimeout',
+  'policyRefused',
+  'prepareNetwork',
+  'workspaceBusy',
+  'repoAccessUnavailable',
+  'repoAccessDenied',
+]);
+
 function noTimelineItems(): readonly ChatTimelineItem[] {
   return NO_ITEMS;
 }
@@ -475,19 +496,24 @@ function ConversationBody({
     : [];
   // A failed run's card: whether its reply had begun, and, while nothing runs and nothing followed it, a retry that
   // starts that run again with its own input (its message, files and page context), not the last message sent.
-  const failedRunIdOf = (
+  const failedRunOf = (
     message: (typeof messages.items)[number],
-  ): string | undefined =>
-    message.parts
-      .map((part) =>
-        part.type === 'data-business' && part.data.kind === 'runFailed'
-          ? (part.data.payload as { runId?: unknown }).runId
-          : undefined,
-      )
-      .find((id): id is string => typeof id === 'string');
+  ): { readonly runId: string; readonly reason: string | null } | undefined => {
+    for (const part of message.parts) {
+      if (part.type !== 'data-business' || part.data.kind !== 'runFailed')
+        continue;
+      const { runId, reason } = part.data.payload as {
+        runId?: unknown;
+        reason?: unknown;
+      };
+      if (typeof runId === 'string')
+        return { runId, reason: typeof reason === 'string' ? reason : null };
+    }
+    return undefined;
+  };
   // Only a failure nothing followed yet: once its retry (or anything else) answered, retrying it again is refused.
   const lastItem = messages.items.at(-1);
-  const latestFailedRun = lastItem ? failedRunIdOf(lastItem) : undefined;
+  const latestFailedRun = lastItem ? failedRunOf(lastItem)?.runId : undefined;
   const replyStarted = (runId: string): boolean =>
     messages.items.some(
       (item) =>
@@ -589,15 +615,21 @@ function ConversationBody({
           failure={
             segment.message.role === 'system'
               ? (() => {
-                  const runId = failedRunIdOf(segment.message);
-                  return runId === undefined
-                    ? undefined
-                    : {
-                        started: replyStarted(runId),
-                        ...(runId === latestFailedRun && canRetry
-                          ? { onRetry: () => retryFailed(runId) }
-                          : {}),
-                      };
+                  const failed = failedRunOf(segment.message);
+                  if (failed === undefined) return undefined;
+                  const started = replyStarted(failed.runId);
+                  const retryable =
+                    !started &&
+                    failed.reason !== null &&
+                    FAILED_BEFORE_INPUT.has(failed.reason);
+                  return {
+                    started,
+                    ...(failed.runId === latestFailedRun && canRetry
+                      ? retryable
+                        ? { onRetry: () => retryFailed(failed.runId) }
+                        : { sendAgain: true }
+                      : {}),
+                  };
                 })()
               : undefined
           }

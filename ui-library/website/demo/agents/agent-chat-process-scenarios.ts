@@ -265,7 +265,13 @@ export interface ProcessScenario {
     readonly streaming?: boolean;
     /** The agent works on the conversation (a queued message still waits). */
     readonly working?: boolean;
-    readonly failure?: { readonly started: boolean; readonly retry?: boolean };
+    readonly failure?: {
+      readonly started: boolean;
+      /** Retry carries the message over: the run failed before its agent had it. */
+      readonly retry?: boolean;
+      /** The agent may have had the message: only sending it again continues. */
+      readonly sendAgain?: boolean;
+    };
     /** Waits for the person's decision: its buttons are enabled. */
     readonly approval?: boolean;
   }[];
@@ -912,6 +918,47 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
         ],
       },
       {
+        key: 'sub-agent-no-children',
+        title: L(
+          '15. Sub-agent (Task) — steps not reported',
+          '15. 子 Agent（Task）（未上报子步骤）',
+        ),
+        note: L(
+          'The run recorded the sub-agent call but not which calls it made: its time shows, its step count does not.',
+          '运行记录了子 Agent 调用但未上报它的子调用：显示耗时，不显示步数。',
+        ),
+        conversation: L('Follow up', '跟进任务'),
+        messages: [
+          {
+            message: withRun(
+              'run-sub-agent-no-children',
+              agent([
+                call(
+                  'Task',
+                  {
+                    description: L('Check the flaky test', '检查不稳定测试'),
+                    prompt: 'Run the sign-in e2e test 50 times.',
+                  },
+                  {
+                    output: L(
+                      'Ran the sign-in e2e test 50 times: 50 passed, 0 failed.',
+                      '重复运行登录 e2e 50 次：50 通过，0 失败。',
+                    ),
+                  },
+                ),
+                text(
+                  L(
+                    'The sub-agent confirmed the fix holds.',
+                    '子 Agent 确认修复后不再偶发失败。',
+                  ),
+                ),
+              ]),
+              [160_000],
+            ),
+          },
+        ],
+      },
+      {
         key: 'consultation',
         title: L('16. Consulting another agent', '16. 咨询其他 Agent'),
         note: L(
@@ -1254,7 +1301,7 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
                 reason: 'runnerOffline',
               }),
             ]),
-            failure: { started: true, retry: true },
+            failure: { started: true, sendAgain: true },
           },
         ],
       },

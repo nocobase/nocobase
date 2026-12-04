@@ -190,6 +190,8 @@ export interface MessageItemProps {
   readonly failure?: {
     readonly started: boolean;
     readonly onRetry?: () => Promise<void>;
+    /** The run may have had the message already, so only sending it again continues: the card says so. */
+    readonly sendAgain?: boolean;
   };
 }
 
@@ -283,8 +285,10 @@ export function DefaultMessageItem({
   );
   // The run's own events give each call's time, a command's recorded exit code and a sub-agent's steps. They are read
   // once a group of this reply is opened, or at once when it has a sub-agent.
+  // A runner reply's run is its execution (`runner:<runId>`, or `runner:<runId>:<messageId>` for a turn a queued
+  // message started); an online agent's execution is not a run.
   const runId = message.id.startsWith('runner:')
-    ? message.id.slice('runner:'.length)
+    ? (message.metadata?.executionId ?? null)
     : null;
   const hasSubAgent = parts.some(
     ({ part }) => isToolUIPart(part) && isSubAgentTool(part),
@@ -409,6 +413,7 @@ export function DefaultMessageItem({
             {...(failure?.onRetry && !readOnly
               ? { onRetry: failure.onRetry }
               : {})}
+            sendAgain={Boolean(failure?.sendAgain) && !readOnly}
           />
         );
       return (
@@ -452,11 +457,12 @@ export function DefaultMessageItem({
             part={part}
             live={streaming}
             calls={
-              runId === null || !Object.hasOwn(activity.calls, part.toolCallId)
-                ? null
-                : (activity.children[part.toolCallId] ?? []).map(
+              // Only a runner that reports which calls a sub-agent made says how many steps it took.
+              Object.hasOwn(activity.children, part.toolCallId)
+                ? activity.children[part.toolCallId].map(
                     (id) => activity.calls[id],
                   )
+                : null
             }
             durationMs={activity.calls[part.toolCallId]?.durationMs ?? null}
           />

@@ -4,13 +4,23 @@ import {
   createTestI18nRuntime,
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, expect, it } from 'vitest';
+import { ClientApplicationContext } from '@nocobase/app-client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { useRunToolActivity } from '../../../client/chat/ui-hooks.js';
 import { agentsUi } from '../../../client/ui-registry.js';
 import { MessageItem } from '../../../client/panel/message-item.js';
 import { runToolActivity } from '../../../client/chat/run-tool-activity.js';
 import { SubAgentCard } from '../../../client/panel/process-group.js';
+import { RunFailureCard } from '../../../client/panel/run-failure-card.js';
 import {
   diffStat,
   durationText,
@@ -28,6 +38,31 @@ const runtime = await createTestI18nRuntime({
   application: { namespace: '@nocobase/test-app', resources: appResources },
   namespaces: { '@nocobase/app-plugin-agents': enUS },
 });
+// The run's events as the agents API answers them, by run: each read returns what follows `after`.
+const runEvents = vi.hoisted(() => ({
+  byRun: new Map<string, Record<string, unknown>[]>(),
+  reads: [] as { runId: string; after: number }[],
+}));
+vi.mock('../../../client/api/client.js', async (original) => ({
+  ...(await original<typeof import('../../../client/api/client.js')>()),
+  AgentsApi: class {
+    runEvents(runId: string, after: number) {
+      runEvents.reads.push({ runId, after });
+      const events = (runEvents.byRun.get(runId) ?? []).filter(
+        (event) => (event.seq as number) > after,
+      );
+      return Promise.resolve({
+        events,
+        lastSeq: Math.max(after, ...events.map((event) => event.seq as number)),
+      });
+    }
+  },
+}));
+// An application around the panel: the run's events can be read.
+const app = { services: { resolve: () => ({}) } } as never;
+const at = (second: number) =>
+  new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+
 const undos: (() => void)[] = [];
 afterEach(() => {
   for (const undo of undos.splice(0)) undo();
@@ -529,4 +564,164 @@ it('names an application’s tool by its registered label and summary', () => {
   expect(() => agentsUi.toolRenderers.add({ name: 'nothing' })).toThrow(
     /needs a component, a label or a summary/u,
   );
+});
+
+it('reads a queued turn’s events by its run, and keeps unreported sub-agent steps unknown', async () => {
+  runEvents.byRun.set('run-queued', [
+    {
+      seq: 1,
+      at: at(0),
+      type: 'toolUse',
+      tool: 'Task',
+      input: {},
+      meta: { toolUseId: 'task' },
+    },
+    {
+      seq: 2,
+      at: at(1),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'ls' },
+      meta: { toolUseId: 'child', parentToolUseId: 'task' },
+    },
+    {
+      seq: 3,
+      at: at(3),
+      type: 'toolResult',
+      tool: 'Bash',
+      output: 'a',
+      meta: { toolUseId: 'child', parentToolUseId: 'task' },
+    },
+    {
+      seq: 4,
+      at: at(9),
+      type: 'toolResult',
+      tool: 'Task',
+      output: 'Done.',
+      meta: { toolUseId: 'task' },
+    },
+  ]);
+  runEvents.byRun.set('run-flat', [
+    {
+      seq: 1,
+      at: at(0),
+      type: 'toolUse',
+      tool: 'Task',
+      input: {},
+      meta: { toolUseId: 'task' },
+    },
+    {
+      seq: 2,
+      at: at(12),
+      type: 'toolResult',
+      tool: 'Task',
+      output: 'Done.',
+      meta: { toolUseId: 'task' },
+    },
+  ]);
+  const reply = (id: string, runId: string): AppUIMessage => ({
+    id,
+    role: 'assistant',
+    metadata: {
+      conversationId: 'conversation',
+      executionId: runId,
+      createdAt: '2026-12-01T00:00:00.000Z',
+      revision: 1,
+    },
+    parts: [
+      tool('Task', { description: 'Check' }, { output: 'Done.' }, 'task'),
+    ],
+  });
+  const view = render(
+    <ClientApplicationContext.Provider value={app}>
+      <TestI18nProvider runtime={runtime}>
+        <ol>
+          {/* A turn a queued message started: the projection suffixes the message's id to the run's. */}
+          <MessageItem
+            message={reply('runner:run-queued:message-2', 'run-queued')}
+            agentName={() => 'Agent'}
+          />
+        </ol>
+      </TestI18nProvider>
+    </ClientApplicationContext.Provider>,
+  );
+  expect(await screen.findByText('Done · 1 step · 9s')).toBeVisible();
+  expect(runEvents.reads.map((read) => read.runId)).toContain('run-queued');
+  view.rerender(
+    <ClientApplicationContext.Provider value={app}>
+      <TestI18nProvider runtime={runtime}>
+        <ol>
+          {/* A runner that reports the sub-agent's call but not which calls it made. */}
+          <MessageItem
+            message={reply('runner:run-flat', 'run-flat')}
+            agentName={() => 'Agent'}
+          />
+        </ol>
+      </TestI18nProvider>
+    </ClientApplicationContext.Provider>,
+  );
+  expect(await screen.findByText('Done · 12s')).toBeVisible();
+  expect(screen.queryByText(/0 steps/u)).toBeNull();
+});
+
+it('reads a run’s events after those it holds, and its last ones once more when it ends', async () => {
+  runEvents.byRun.set('run-tail', [
+    {
+      seq: 1,
+      at: at(0),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'make' },
+      meta: { toolUseId: 'last' },
+    },
+  ]);
+  const hook = renderHook(({ live }) => useRunToolActivity('run-tail', live), {
+    initialProps: { live: true },
+    wrapper: ({ children }) => (
+      <ClientApplicationContext.Provider value={app}>
+        {children}
+      </ClientApplicationContext.Provider>
+    ),
+  });
+  await waitFor(() => expect(hook.result.current.calls.last).toBeDefined());
+  expect(hook.result.current.calls.last.endedAt).toBeNull();
+  // The call returns and the run ends between two reads.
+  runEvents.byRun.get('run-tail')!.push({
+    seq: 2,
+    at: at(4),
+    type: 'toolResult',
+    tool: 'Bash',
+    output: 'done',
+    meta: { toolUseId: 'last', exitCode: 2 },
+  });
+  hook.rerender({ live: false });
+  await waitFor(() =>
+    expect(hook.result.current.calls.last).toMatchObject({
+      durationMs: 4000,
+      exitCode: 2,
+    }),
+  );
+  const reads = runEvents.reads.filter((read) => read.runId === 'run-tail');
+  expect(reads.map((read) => read.after)).toEqual([0, 1]);
+});
+
+it('offers Retry for a run that failed before its agent had the message, and says to send it again otherwise', () => {
+  const view = render(
+    <TestI18nProvider runtime={runtime}>
+      <RunFailureCard
+        runId='run'
+        reason='cliUnavailable'
+        started={false}
+        onRetry={() => Promise.resolve()}
+      />
+    </TestI18nProvider>,
+  );
+  expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
+  view.rerender(
+    <TestI18nProvider runtime={runtime}>
+      <RunFailureCard runId='run' reason='runnerOffline' started sendAgain />
+    </TestI18nProvider>,
+  );
+  expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  expect(screen.getByText(/Send it again to continue/u)).toBeVisible();
 });

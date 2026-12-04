@@ -259,6 +259,7 @@ export interface AgentChatLocale {
       readonly log: string;
       readonly hideLog: string;
       readonly retryFailed: string;
+      readonly sendAgain: string;
     };
     readonly code: {
       readonly copy: string;
@@ -807,6 +808,8 @@ const agentChatEnUS: AgentChatLocale = {
       hideLog: 'Hide run log',
       retryFailed:
         'Could not start the run again. Refresh the conversation; it may already have been retried.',
+      sendAgain:
+        'The agent may already have had your message, so a retry would not repeat it. Send it again to continue.',
     },
     code: {
       copy: 'Copy',

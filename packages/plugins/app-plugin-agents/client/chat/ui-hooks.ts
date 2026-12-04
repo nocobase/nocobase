@@ -5,7 +5,7 @@
  */
 import type { RunEvent } from '@nocobase/agent-protocol';
 import { useQuery } from '@tanstack/react-query';
-import { useCallback, useContext, useMemo } from 'react';
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { apiClientToken, ClientApplicationContext } from '@nocobase/app-client';
 
 import { AgentsApi } from '../api/client.js';
@@ -50,28 +50,64 @@ export function useRunToolActivity(
     () => (app ? new AgentsApi(app.services.resolve(apiClientToken)) : null),
     [app],
   );
-  const query = useQuery(
+  const client = agentsQueryClient();
+  const liveRef = useRef(live);
+  useEffect(() => {
+    liveRef.current = live;
+  }, [live]);
+  const queryKey = useMemo(() => ['agents', 'runToolActivity', runId], [runId]);
+  const query = useQuery<RunToolEvents>(
     {
-      queryKey: ['agents', 'runToolActivity', runId],
+      queryKey,
+      // Each read continues after the last event already held, so a long run never sends the same events twice.
       queryFn: async () => {
-        const events: RunEvent[] = [];
-        let after = 0;
+        const held = client.getQueryData<RunToolEvents>(queryKey);
+        const final = !liveRef.current;
+        let after = held?.lastSeq ?? 0;
+        const events = new Map(
+          (held?.events ?? []).map((event) => [event.seq, event]),
+        );
         for (;;) {
           const page = await api!.runEvents(runId!, after, EVENTS_PAGE);
-          events.push(...page.events);
-          if (page.events.length < EVENTS_PAGE || page.lastSeq <= after) break;
+          for (const event of page.events) events.set(event.seq, event);
+          if (page.events.length < EVENTS_PAGE || page.lastSeq <= after) {
+            after = Math.max(after, page.lastSeq);
+            break;
+          }
           after = page.lastSeq;
         }
-        return runToolActivity(events);
+        const ordered = [...events.values()].sort((x, y) => x.seq - y.seq);
+        return {
+          events: ordered,
+          lastSeq: after,
+          final,
+          activity: runToolActivity(ordered),
+        };
       },
       enabled: runId !== null && api !== null,
-      staleTime: live ? 0 : Infinity,
+      // Kept for good only once read after the run ended: a read while it worked may lack its last results.
+      staleTime: (current) =>
+        !live && current.state.data?.final ? Infinity : 0,
       refetchInterval: live ? 3000 : false,
       retry: false,
     },
-    agentsQueryClient(),
+    client,
   );
-  return query.data ?? NO_RUN_TOOL_ACTIVITY;
+  const { data, refetch } = query;
+  // The run just ended between two reads: read its last events once more, so its last call keeps its result.
+  useEffect(() => {
+    if (!live && data && !data.final) void refetch();
+  }, [live, data, refetch]);
+  return data?.activity ?? NO_RUN_TOOL_ACTIVITY;
+}
+
+/** What `useRunToolActivity` holds for a run: the events read so far, up to `lastSeq`. */
+interface RunToolEvents {
+  readonly events: readonly RunEvent[];
+  readonly lastSeq: number;
+  /** Read after the run ended: nothing more will come. */
+  readonly final: boolean;
+  readonly activity: RunToolActivity;
 }
 
 /**
