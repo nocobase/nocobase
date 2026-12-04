@@ -470,8 +470,8 @@ function ConversationBody({
         ];
       })
     : [];
-  // A failed run's card: whether its reply had begun, and, for the latest failure while nothing runs, a retry that
-  // starts that run again with its own input (its message, files and page context), whatever was sent since.
+  // A failed run's card: whether its reply had begun, and, while nothing runs and nothing followed it, a retry that
+  // starts that run again with its own input (its message, files and page context), not the last message sent.
   const failedRunIdOf = (
     message: (typeof messages.items)[number],
   ): string | undefined =>
@@ -482,10 +482,9 @@ function ConversationBody({
           : undefined,
       )
       .find((id): id is string => typeof id === 'string');
-  const latestFailedRun = messages.items
-    .map(failedRunIdOf)
-    .filter((id): id is string => id !== undefined)
-    .at(-1);
+  // Only a failure nothing followed yet: once its retry (or anything else) answered, retrying it again is refused.
+  const lastItem = messages.items.at(-1);
+  const latestFailedRun = lastItem ? failedRunIdOf(lastItem) : undefined;
   const replyStarted = (runId: string): boolean =>
     messages.items.some(
       (item) =>

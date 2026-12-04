@@ -177,7 +177,7 @@ function: Agent conversations
   {
     "key": "agent-chat.process-expand",
     "title": "A user opens a reply's process to see what the agent did",
-    "expected": "Each thought and tool call is one row in time order; a thought opens to its full text and a command opens to its output in a terminal box without literal \\n or JSON wrappers.",
+    "expected": "Each thought and tool call is one row in time order with how long it took when the run recorded it; a thought opens to its full text and a command opens to its output in a terminal box without literal \\n or JSON wrappers.",
     "requires": ["runner"]
   },
   {
@@ -189,7 +189,7 @@ function: Agent conversations
   {
     "key": "agent-chat.process-failed",
     "title": "A user sees a reply in which a command failed",
-    "expected": "The process group opens by itself and the failed row is red with its exit code.",
+    "expected": "The process group opens by itself, the failed row is red with its exit code, and the folded summary line still shows the exit code.",
     "requires": ["runner"]
   },
   {
@@ -207,13 +207,25 @@ function: Agent conversations
   {
     "key": "agent-chat.run-failed",
     "title": "A user sees a reply that stopped because its run failed",
-    "expected": "A red card says whether the reply was interrupted or never started, gives the reason (such as the runtime going offline), and offers Retry and the run log.",
+    "expected": "A red card says whether the reply was interrupted or never started and gives the reason (such as the runtime going offline); Retry starts that run again with its own message, files and page context, and the new reply appears below the card.",
     "requires": ["runner"]
   },
   {
     "key": "agent-chat.business-tool-step",
     "title": "A user reads a reply that used an application tool registered with a label and summary",
     "expected": "The call appears in the process group as the tool's label followed by its one-line summary."
+  },
+  {
+    "key": "agent-chat.sub-agent",
+    "title": "A user checks what a sub-agent did for a reply",
+    "expected": "A sub-agent card shows the task, its status, how many steps it took and how long, and opens to its steps; without the run's events it shows the task, status and conclusion only.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.approval-special-tool",
+    "title": "A user approves a todo list or sub-agent call that waits for approval",
+    "expected": "The call shows the amber approval card with Approve and Deny instead of a plan or sub-agent card.",
+    "requires": ["runner"]
   }
 ]
 ```
