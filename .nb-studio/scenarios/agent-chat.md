@@ -207,7 +207,7 @@ function: Agent conversations
   {
     "key": "agent-chat.run-failed",
     "title": "A user sees a reply that stopped because its run failed",
-    "expected": "A red card says whether the reply was interrupted or never started and gives the reason; when the run failed before the agent had the message, Retry starts it again with the same message, files and page context and the new reply appears below the card, otherwise the card says to send the message again.",
+    "expected": "A red card says whether the reply was interrupted or never started and gives the reason; when the run's record shows the agent never took the message, Retry starts it again with the same message, files and page context and the new reply appears below the card; otherwise the card says to send the message again and offers the run log.",
     "requires": ["runner"]
   },
   {
