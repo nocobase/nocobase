@@ -185,23 +185,6 @@ function fromContextItem(item: ContextSelectorItem): SwitcherOption {
   };
 }
 
-// Sibling inputs can preload different paths through the same lazy node. They must traverse the same child objects.
-const pendingChildLoads = new WeakMap<MetaTreeNode, Promise<void>>();
-
-function ensureMetaTreeChildren(node: MetaTreeNode): Promise<void> {
-  const pending = pendingChildLoads.get(node);
-  if (pending) return pending;
-
-  const loader = node.children;
-  const request = loadMetaTreeChildren(node)
-    .then((children) => {
-      if (node.children === loader) node.children = children;
-    })
-    .finally(() => pendingChildLoads.delete(node));
-  pendingChildLoads.set(node, request);
-  return request;
-}
-
 function resolveVariableLabels(path: string[], metaTree: MetaTreeNode[]): string[] {
   const labels: string[] = [];
   let nodes: MetaTreeNode[] | undefined = metaTree;
@@ -482,15 +465,27 @@ export function TypedVariableInput(props: TypedVariableInputProps) {
       if (!meta) {
         return;
       }
+      // Already-resolved children (array): nothing to fetch.
+      if (Array.isArray(meta.children)) {
+        return;
+      }
       if (typeof meta.children !== 'function') {
         return;
       }
       target.loading = true;
       triggerUpdate();
-      return ensureMetaTreeChildren(meta).finally(() => {
-        target.loading = false;
-        triggerUpdate();
-      });
+      // `loadMetaTreeChildren` already swallows its own errors (returns []), so a bare chain is safe; `return`
+      // satisfies the promise/catch-or-return rule.
+      return loadMetaTreeChildren(meta)
+        .then((childMetas) => {
+          // Cache resolved children on the meta node; the options tree is then rebuilt from the mutated meta tree on
+          // the next `updateFlag` bump.
+          meta.children = childMetas;
+        })
+        .finally(() => {
+          target.loading = false;
+          triggerUpdate();
+        });
     },
     [triggerUpdate],
   );
@@ -602,7 +597,7 @@ export function TypedVariableInput(props: TypedVariableInputProps) {
 
   // Preload a saved variable's label path across lazy levels. `resolveVariableLabels` can only read already-loaded
   // `children`; when a saved reference points below a node whose children are still a lazy thunk (e.g. a relation field
-  // that hasn't been expanded), the label stops at that node. Walk the saved path on mount / value change,
+  // that hasn't been expanded), the deep segments render as raw names. Walk the saved path on mount / value change,
   // resolving each lazy level in place (then bump `updateFlag` so the labels recompute). Mirrors v1 `Variable.Input`'s
   // preload effect.
   useEffect(() => {
@@ -622,10 +617,11 @@ export function TypedVariableInput(props: TypedVariableInputProps) {
           break;
         }
         if (typeof matched.children === 'function') {
-          await ensureMetaTreeChildren(matched);
+          const resolved = await loadMetaTreeChildren(matched);
           if (cancelled) {
             return;
           }
+          matched.children = resolved;
           didLoad = true;
         }
         nodes = Array.isArray(matched.children) ? matched.children : undefined;
