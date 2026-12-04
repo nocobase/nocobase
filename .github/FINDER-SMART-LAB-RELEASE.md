@@ -1,6 +1,6 @@
-# Multi-tenant Sub-app release
+# finder-smart-lab release
 
-Run **V3 Multi-tenant Sub-app Release** in `nocobase/nocobase` Actions from the default branch. The workflow lives in [v3-multi-tenant-sub-app-release.yml](workflows/v3-multi-tenant-sub-app-release.yml). The old `nocobase/multi-tenant-sub-app` repository address redirects to the private `nocobase/finder-smart-lab` repository; that repository's `main` is the application source and receives the release tags and version PRs.
+Run **V3 finder-smart-lab Release** in `nocobase/nocobase` Actions from the default branch. The workflow lives in [v3-finder-smart-lab-release.yml](workflows/v3-finder-smart-lab-release.yml). The private `nocobase/finder-smart-lab` repository's `main` is the application source and receives the release tags and version PRs.
 
 ## Inputs
 
@@ -23,6 +23,8 @@ Configure these in the `nocobase/nocobase` repository or an organization scope a
 | `PRO_NPM_TOKEN`                       | Actions secret   | Read access to the application's commercial packages at `https://pkg-v3.nocobase.com/`. Used during dependency installation and native dependency packaging.                                                     |
 | `MULTI_TENANT_SUB_APP_DEPLOY_API_KEY` | Actions secret   | Target platform key allowed to upload this child application's versions; node read access permits automatic target discovery.                                                                                    |
 
+The deployment secret retains its existing name `MULTI_TENANT_SUB_APP_DEPLOY_API_KEY` so the workflow rename needs no credential reconfiguration.
+
 ## Release sequence
 
 1. Resolve source `main` to one commit, read the root package version, and ensure its `v<version>` tag and next-version branch are free. A dry run with `source_ref` skips the free-name checks so an old commit can be rebuilt.
@@ -39,4 +41,4 @@ The default dry run verifies source access, dependency installation, platform ta
 
 An upload with an unknown outcome fails the run and is never retried automatically. Inspect the target platform's version list before any rerun. The runner's deployment receipts are ephemeral and are not exported to this public repository; do not assume a new runner can resume the same upload. If upload succeeded but tagging or version PR merging failed, keep the uploaded version and tag, resolve the source PR or complete the metadata manually, and do not rebuild and republish that version. The run summary records the last completed release stage and any created PR. A failed GitHub Release metadata request is reported separately and can be completed manually without uploading again.
 
-The helper's focused tests run with `node --test tests/scripts/multi-tenant-sub-app-release.test.mjs`. No framework package is published by this workflow change, so it requires no changeset.
+The helper's focused tests run with `node --test tests/scripts/finder-smart-lab-release.test.mjs`. No framework package is published by this workflow change, so it requires no changeset.

@@ -35,7 +35,7 @@ export function releasePlan(version) {
     version,
     next,
     tag: `v${version}`,
-    bump_branch: `release/multi-tenant-sub-app-${next}`,
+    bump_branch: `release/finder-smart-lab-${next}`,
   };
 }
 
@@ -198,7 +198,7 @@ export async function artifact(env, run = runCommand) {
   };
   const reportFile = path.join(
     env.RUNNER_TEMP,
-    'multi-tenant-sub-app-release.json',
+    'finder-smart-lab-release.json',
   );
   try {
     const build = ['nocobase', 'deploy', 'artifact', 'build', '--json'];
@@ -301,7 +301,7 @@ export async function finalize(env, api, checkpoint = () => {}, sleep = delay) {
         },
       ],
     });
-    const title = `chore: bump multi-tenant-sub-app version to ${plan.next} [skip ci]`;
+    const title = `chore: bump finder-smart-lab version to ${plan.next} [skip ci]`;
     const commit = await api('git/commits', 'POST', {
       message: title,
       tree: tree.sha,
@@ -366,7 +366,7 @@ export async function finalize(env, api, checkpoint = () => {}, sleep = delay) {
         tag_name: plan.tag,
         name: plan.tag,
         prerelease: plan.version.includes('-'),
-        body: `Multi-tenant Sub-app ${plan.version} uploaded to ${report.server} as a test version.\n\nSource: ${env.COMMIT}\n\nArchive SHA-256: ${env.ARCHIVE_SHA256}\n\nRelease run: ${env.RUN_URL}\n\nPublish the version in the platform before tenants upgrade.`,
+        body: `finder-smart-lab ${plan.version} uploaded to ${report.server} as a test version.\n\nSource: ${env.COMMIT}\n\nArchive SHA-256: ${env.ARCHIVE_SHA256}\n\nRelease run: ${env.RUN_URL}\n\nPublish the version in the platform before tenants upgrade.`,
       }));
     report.releaseUrl = release.html_url;
   } catch {
@@ -388,7 +388,7 @@ function summary(value) {
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `### Multi-tenant Sub-app release\n\n\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\`\n`,
+      `### finder-smart-lab release\n\n\`\`\`json\n${JSON.stringify(value, null, 2)}\n\`\`\`\n`,
     );
 }
 async function main() {
