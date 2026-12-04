@@ -4,7 +4,7 @@ Run **V3 finder-smart-lab Release** in `nocobase/nocobase` Actions from the defa
 
 ## Inputs
 
-The Run workflow form uses short labels; its smaller text is the input's API identifier. See the table below for defaults and usage constraints.
+The Run workflow form shows the short labels below above their fields and the full instructions underneath. For API or CLI dispatch, use the exact instruction text from the workflow as the input key; the short labels are display text.
 
 | Input             | Default                                                | Meaning                                                                                                           |
 | ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |

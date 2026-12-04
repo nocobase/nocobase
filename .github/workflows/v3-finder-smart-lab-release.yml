@@ -2,26 +2,27 @@ name: V3 finder-smart-lab Release
 
 on:
   workflow_dispatch:
+    # GitHub shows description above the field and the input key below it.
     inputs:
-      server_url:
-        description: Platform URL
+      'Platform base URL (the deployment key must allow this server)':
+        description: server_url
         type: string
         default: https://multi-tenant-platform.demo.nocobase.com/main
         required: true
-      target_platform:
-        description: Target platform (optional)
+      'Target platform; empty discovers the platform nodes':
+        description: target_platform
         type: string
         default: ''
-      target_node:
-        description: Node.js major (optional)
+      'Target Node.js major; requires target_platform when set':
+        description: target_node
         type: string
         default: ''
-      dry_run:
-        description: Dry run (build only)
+      'Build and validate only; do not upload, tag or bump the version':
+        description: dry_run
         type: boolean
         default: true
-      source_ref:
-        description: Source commit (dry run only)
+      'Dry run only; optional full source commit SHA instead of main':
+        description: source_ref
         type: string
         default: ''
 
@@ -75,9 +76,9 @@ jobs:
         id: plan
         env:
           GH_TOKEN: ${{ steps.source-token.outputs.token }}
-          NB_DEPLOY_SERVER: ${{ inputs.server_url }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          SOURCE_REF: ${{ inputs.source_ref }}
+          NB_DEPLOY_SERVER: ${{ inputs['platform base url (the deployment key must allow this server)'] }}
+          DRY_RUN: ${{ inputs['build and validate only; do not upload, tag or bump the version'] }}
+          SOURCE_REF: ${{ inputs['dry run only; optional full source commit sha instead of main'] }}
         run: node scripts/finder-smart-lab-release.mjs prepare
       - name: Revoke source read token
         if: always() && steps.source-token.outputs.token != ''
@@ -149,9 +150,9 @@ jobs:
           NB_DEPLOY_SERVER: ${{ needs.prepare.outputs.server }}
           COMMIT: ${{ needs.prepare.outputs.commit }}
           VERSION: ${{ needs.prepare.outputs.version }}
-          DRY_RUN: ${{ inputs.dry_run }}
-          TARGET_PLATFORM: ${{ inputs.target_platform }}
-          TARGET_NODE: ${{ inputs.target_node }}
+          DRY_RUN: ${{ inputs['build and validate only; do not upload, tag or bump the version'] }}
+          TARGET_PLATFORM: ${{ inputs['target platform; empty discovers the platform nodes'] }}
+          TARGET_NODE: ${{ inputs['target node.js major; requires target_platform when set'] }}
         run: node workflow-tooling/scripts/finder-smart-lab-release.mjs artifact
       # The application and commercial dependencies must not become public artifacts.
       - name: Save release metadata only
@@ -168,7 +169,7 @@ jobs:
 
   release:
     needs: [prepare, artifact]
-    if: ${{ !inputs.dry_run && needs.artifact.outputs.status == 'uploaded' }}
+    if: ${{ !inputs['build and validate only; do not upload, tag or bump the version'] && needs.artifact.outputs.status == 'uploaded' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
