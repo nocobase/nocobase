@@ -236,6 +236,12 @@ function: Agent conversations
     "key": "agent-chat.long-answers",
     "title": "A user rereads a conversation with several long agent answers",
     "expected": "Only the latest answer shows in full, also while it is written; each earlier answer taller than about 400px shows as a preview that opens with Show more and folds again with Show less, returning to its start, and an answer that was on screen when a newer one arrived stays whole until the conversation is opened again."
+  },
+  {
+    "key": "agent-chat.reply-status",
+    "title": "A user follows a reply from the queue to its end",
+    "expected": "Only one status line shows at a time (waiting, preparing, starting, thinking, then the process and the text); no Copy action appears until the reply has finished with text, after which Copy copies the answer; the reply starts right below the user's message with the prototype's spacing.",
+    "requires": ["runner"]
   }
 ]
 ```
