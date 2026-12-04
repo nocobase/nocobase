@@ -1,0 +1,28 @@
+---
+function: Queue Worker handlers
+---
+
+```json
+[
+  {
+    "key": "queue-worker.process",
+    "title": "A developer runs CPU-intensive work through a queue",
+    "expected": "The report finishes in a Worker thread while the application continues responding to requests."
+  },
+  {
+    "key": "queue-worker.retry",
+    "title": "A developer retries a report after a Worker failure",
+    "expected": "The report completes on a later attempt with a fresh Worker."
+  },
+  {
+    "key": "queue-worker.cancel",
+    "title": "A developer cancels a running report",
+    "expected": "The queue records the report as canceled without starting another attempt."
+  },
+  {
+    "key": "queue-worker.resume",
+    "title": "An operator restarts an application during report generation",
+    "expected": "The interrupted report runs again after restart without using up a retry."
+  }
+]
+```

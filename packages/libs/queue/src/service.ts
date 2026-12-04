@@ -33,9 +33,11 @@ import type {
   QueueRuntimeOptions,
   QueueService,
   QueueServiceDefaults,
+  QueueWorkerOptions,
   RateLimitOptions,
   UnregisterHandler,
 } from './types.js';
+import { createWorkerHandler } from './worker.js';
 
 /** Budget of one publish, lazy initialization included. */
 const PUBLISH_BUDGET_MS = 10_000;
@@ -119,6 +121,13 @@ class DefaultQueueService implements QueueService, QueueHost {
   ) {
     this.logger = defaults.logger ?? consoleLogger;
     this.config = config;
+  }
+
+  public createWorker<T = unknown>(
+    entry: string | URL,
+    options?: QueueWorkerOptions<T>,
+  ): ConsumeHandler<T> {
+    return createWorkerHandler(entry, options);
   }
 
   public registerImplementation(

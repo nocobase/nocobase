@@ -59,6 +59,14 @@ export const silentLogger: QueueLogger = {
   error: () => undefined,
 };
 
+const cpuBoundWorker = `
+  const { parentPort, workerData } = require('node:worker_threads');
+  parentPort.once('message', () => {
+    Atomics.store(workerData, 0, 1);
+    for (;;) {}
+  });
+`;
+
 /**
  * The business contract both implementations satisfy. Each test uses its
  * own namespace, so persistent backends do not share queues between tests.
@@ -209,6 +217,85 @@ export function defineQueueContract(target: QueueContractTarget): void {
       await waitFor(() => matched.length === 2);
       await sleep(100);
       expect(matched.sort()).toEqual(['email', 'notification-email']);
+    });
+
+    it('runs Worker and ordinary handlers together and retries a Worker failure', async () => {
+      const queue = service({
+        attempts: 2,
+        removeOnComplete: true,
+        removeOnFail: false,
+      });
+      const consumer = queue.consumer('reports');
+      const producer = queue.producer('reports');
+      let attempt = 0;
+      consumer.consume(
+        withChannel(
+          'report',
+          queue.createWorker(
+            `
+              const { parentPort, workerData } = require('node:worker_threads');
+              parentPort.once('message', ({ channel, message }) => {
+                if (channel !== 'report' || message.id !== 42) throw new Error('Unexpected task.');
+                if (workerData === 1) throw new Error('Retry this report.');
+                parentPort.postMessage({ type: 'nocobase:queue:completed' });
+              });
+            `,
+            { workerOptions: () => ({ eval: true, workerData: ++attempt }) },
+          ),
+        ),
+      );
+      const channels: string[] = [];
+      consumer.consume(async (channel) => {
+        channels.push(channel);
+      });
+      await queue.setup();
+      const report = { id: 42 };
+      const options = { jobIdProducer: () => 'report-42' };
+      await producer.publish('report', report, options);
+      await waitFor(() => attempt === 2);
+      await producer.publish('sentinel', {});
+      await waitFor(() => channels.includes('sentinel'));
+      // Completion removed the job ID, so a new publish can use it.
+      await producer.publish('report', report, options);
+      await waitFor(() => attempt === 3);
+      await queue.shutdown();
+      expect(attempt).toBe(3);
+      expect(channels).toEqual(['report', 'report', 'sentinel', 'report']);
+    });
+
+    it('waits for an active Worker on unregister and cancels it without retrying', async () => {
+      const queue = service({ attempts: 3, shutdownTimeoutMs: 100 });
+      const state = new Int32Array(new SharedArrayBuffer(4));
+      const unregister = queue.consumer('reports').consume(
+        withChannel(
+          'report',
+          queue.createWorker(cpuBoundWorker, {
+            workerOptions: { eval: true, workerData: state },
+          }),
+        ),
+      );
+      const channels: string[] = [];
+      queue.consumer('reports').consume(async (channel) => {
+        channels.push(channel);
+      });
+      await queue.setup();
+      const producer = queue.producer('reports');
+      const { jobId } = await producer.publish('report', {});
+      await waitFor(() => Atomics.load(state, 0) === 1);
+      let unregistered = false;
+      const unregistering = unregister().then(() => {
+        unregistered = true;
+      });
+      await Promise.resolve();
+      expect(unregistered).toBe(false);
+      expect(queue.manager('reports').cancelJob(jobId, 'Stop report')).toBe(
+        true,
+      );
+      await unregistering;
+      await producer.publish('sentinel', {});
+      await waitFor(() => channels.includes('sentinel'));
+      await queue.shutdown();
+      expect(channels).toEqual(['report', 'sentinel']);
     });
 
     it('waits for running calls on unregister and holds jobs until a handler returns', async () => {
@@ -446,6 +533,31 @@ export function defineQueueContract(target: QueueContractTarget): void {
       await second.setup();
       await waitFor(() => received.length === 1);
       expect(received).toEqual(['work']);
+    });
+
+    it('stops a CPU-bound Worker at shutdown and recovers the queued message', async () => {
+      const namespace = `contract-${randomUUID()}`;
+      const options = { shutdownTimeoutMs: 100, cancellationGraceMs: 1000 };
+      const first = service(options, namespace);
+      const state = new Int32Array(new SharedArrayBuffer(4));
+      first.consumer('reports').consume(
+        first.createWorker(cpuBoundWorker, {
+          workerOptions: { eval: true, workerData: state },
+        }),
+      );
+      await first.setup();
+      await first.producer('reports').publish('report', { id: 42 });
+      await waitFor(() => Atomics.load(state, 0) === 1);
+      await first.shutdown();
+
+      const second = service(options, namespace);
+      const received: unknown[] = [];
+      second.consumer('reports').consume(async (_channel, message) => {
+        received.push(message);
+      });
+      await second.setup();
+      await waitFor(() => received.length === 1);
+      expect(received).toEqual([{ id: 42 }]);
     });
 
     it('reports handlers that ignore the shutdown signal past the grace period', async () => {
