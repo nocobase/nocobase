@@ -30,8 +30,8 @@ export function createApplicationUserRoleScope(
           assignment.subject.type === 'authenticated' &&
           assignment.subject.id === '*',
       ),
-    async options() {
-      const state = await directRoleState(permissionSets);
+    async options(connection) {
+      const state = await directRoleState(permissionSets, connection);
       return state.permissionSets.map((permissionSet) => {
         const titleDescriptor =
           typeof permissionSet.title === 'object'

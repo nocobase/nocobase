@@ -47,7 +47,10 @@ describe('@nocobase/app-plugin-users API routes', () => {
     const config = new AppConfig();
     await config.loadAll();
     config.mergeDefaults({
-      audit: { enabled: true, transports: { capture: { driver: 'memory' } } },
+      audit: {
+        captureBody: true,
+        transports: { capture: { driver: 'memory' } },
+      },
     });
     const app = new Application({
       config,
@@ -317,7 +320,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         expiresAt: '2020-01-01T00:00:00.000Z',
         roleScopes: {},
         data: {
-          '@nocobase/app-plugin-projects': { projectIds: ['private-project'] },
+          '@nocobase/app-plugin-authorization': { scopeIds: ['private-scope'] },
         },
       });
       vi.mocked(service.resendInvitation).mockResolvedValue({
@@ -1113,6 +1116,8 @@ describe('@nocobase/app-plugin-users API routes', () => {
         'usersInviteUsers',
         'usersListInvitations',
         'usersListMyPreferences',
+        'usersListScopeCandidates',
+        'usersListScopeTypes',
         'usersListUserOptions',
         'usersListUsers',
         'usersLookupInvitation',
@@ -1120,6 +1125,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         'usersReplaceUserRoleScope',
         'usersResendInvitation',
         'usersResetUserPassword',
+        'usersResolveScope',
         'usersRevokeInvitation',
         'usersRevokeUserSessions',
         'usersSetMyPreference',

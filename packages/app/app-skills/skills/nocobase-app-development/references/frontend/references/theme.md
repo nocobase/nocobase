@@ -164,6 +164,10 @@ The Spacious line heights are Tailwind's defaults.
 - Percentages, viewport units, container widths such as `max-w-2xl` or `w-xs`, and arbitrary values such as `mt-[7px]` do not use this scale. Breakpoints do not change.
 - Use numeric classes for ordinary spacing and sizes. Keep deliberate constraints that should not scale, such as viewport limits, images and separators. Do not change the root font size to simulate density, and do not add ad hoc height tokens.
 
+### Content width
+
+- `--app-content-max-width` is the widest a page's content grows in the application layout: `1440px` in both presets. The layout centers every page within it, plugin pages included, and so does a covering child page; it never scales with `--spacing`. Change the value in every preset to change it for the whole application; a route that needs the whole column declares `layout: 'fullWidth'` instead ([`shell.md`](shell.md)).
+
 ### Radius
 
 `--radius` is a nonnegative CSS length: `0.5rem` in both presets. The `@theme inline` block in `client/styles.css` derives the public corner classes from it:
@@ -241,7 +245,7 @@ The steps below add a preset with the id `forest`.
      --font-sans:
        ui-sans-serif, -apple-system, BlinkMacSystemFont, 'Segoe UI',
        'PingFang SC', 'Microsoft YaHei', sans-serif;
-     /* … --font-serif through --shadow-2xl: copied from compact.css unchanged */
+     /* … --font-serif through --shadow-2xl and --app-content-max-width: copied from compact.css unchanged */
      --radius: 0.5rem;
      --background: oklch(0.985 0.005 150);
      --foreground: oklch(0.2 0.02 150);

@@ -3,7 +3,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 const repo = path.resolve(import.meta.dirname, '..');
 const values = ['FormFeedback', 'formFeedbackErrors'];

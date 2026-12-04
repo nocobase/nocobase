@@ -196,7 +196,7 @@ describe('the inbox page', () => {
       defineInboxRenderer<null>({
         kinds: ['approval.requested'],
         icon: () => StampIcon,
-        // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- the renderer's hook, which needs no other hook here
+
         useWording: () => ({
           label: () => 'Approval',
           text: () => ({ title: 'Approve the budget', sentence: '' }),

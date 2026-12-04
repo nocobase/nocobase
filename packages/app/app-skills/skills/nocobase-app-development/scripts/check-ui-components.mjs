@@ -93,35 +93,97 @@ function inside(directory, file) {
   );
 }
 
-function attribute(ts, node, name) {
-  return node.attributes.properties.find(
-    (item) => ts.isJsxAttribute(item) && item.name.text === name,
+const isIdentifier = (node) =>
+  node?.type === 'Identifier' || node?.type === 'JSXIdentifier';
+const isMember = (node) =>
+  node?.type === 'JSXMemberExpression' ||
+  (node?.type === 'MemberExpression' && !node.computed);
+const isFunction = (node) =>
+  node.type === 'FunctionDeclaration' ||
+  node.type === 'FunctionExpression' ||
+  node.type === 'ArrowFunctionExpression';
+const isString = (node) =>
+  node?.type === 'Literal' && typeof node.value === 'string';
+
+function attribute(node, name) {
+  return node.attributes.find(
+    (item) => item.type === 'JSXAttribute' && item.name.name === name,
   );
 }
 
-function literal(ts, value) {
-  if (value && ts.isJsxExpression(value)) value = value.expression;
-  return value && ts.isStringLiteralLike(value) ? value.text : undefined;
+function literal(value) {
+  if (value?.type === 'JSXExpressionContainer') value = value.expression;
+  if (isString(value)) return value.value;
+  if (value?.type === 'TemplateLiteral' && value.expressions.length === 0)
+    return value.quasis[0].value.cooked;
+  return undefined;
 }
 
-/** Inspect JSX syntax, not strings or comments. The caller supplies its installed TypeScript. */
-export function inspectSource(ts, text, file, root) {
-  const kind =
-    /\.[jt]sx?$/.test(file) && !file.endsWith('.ts')
-      ? ts.ScriptKind.TSX
-      : ts.ScriptKind.TS;
-  const source = ts.createSourceFile(
+function propertyName(property) {
+  if (property.computed) return undefined;
+  const key = property.key;
+  return isIdentifier(key) ? key.name : isString(key) ? key.value : undefined;
+}
+
+function statementDeclaration(statement) {
+  return statement.type === 'ExportNamedDeclaration' ||
+    statement.type === 'ExportDefaultDeclaration'
+    ? statement.declaration
+    : statement;
+}
+
+/** Inspect JSX syntax, not strings or comments. */
+export function inspectSource(parser, text, file, root) {
+  const { program, comments, errors } = parser.parseSync(
     file,
     text,
-    ts.ScriptTarget.Latest,
-    true,
-    kind,
+    /\.[cm]?js$/u.test(file) ? { lang: 'jsx' } : undefined,
   );
-  if (source.parseDiagnostics.length) {
-    throw new Error(
-      `${file}: ${ts.flattenDiagnosticMessageText(source.parseDiagnostics[0].messageText, '\n')}`,
-    );
+  if (errors.length) throw new Error(`${file}: ${errors[0].message}`);
+  const sourceText = (node) => text.slice(node.start, node.end);
+  const lineStarts = [
+    0,
+    ...Array.from(
+      text.matchAll(/\r\n|[\n\r\u2028\u2029]/gu),
+      (match) => match.index + match[0].length,
+    ),
+  ];
+  function positionOf(offset) {
+    let low = 0;
+    let high = lineStarts.length;
+    while (low + 1 < high) {
+      const middle = Math.floor((low + high) / 2);
+      if (lineStarts[middle] <= offset) low = middle;
+      else high = middle;
+    }
+    return { line: low, character: offset - lineStarts[low] };
   }
+
+  function forEachChild(node, visit) {
+    for (const key of parser.visitorKeys[node.type] ?? []) {
+      const value = node[key];
+      if (Array.isArray(value)) {
+        for (const child of value) if (child) visit(child);
+      } else if (value) visit(value);
+    }
+  }
+  const parents = new WeakMap();
+  const emptyExpressions = new Map();
+  const parentOf = (node) => parents.get(node);
+  (function index(node) {
+    if (
+      node.type === 'JSXExpressionContainer' &&
+      node.expression.type === 'JSXEmptyExpression'
+    ) {
+      const { start, end } = node.expression;
+      const whitespace = /^\s*/u.exec(text.slice(start, end))[0].length;
+      emptyExpressions.set(start + whitespace, node);
+    }
+    forEachChild(node, (child) => {
+      parents.set(child, node);
+      index(child);
+    });
+  })(program);
   const primitives = new Set();
   const namespaces = new Set();
   let usesHookForm = false;
@@ -139,37 +201,10 @@ export function inspectSource(ts, text, file, root) {
   const definesFeedbackForm = /\bfunction FeedbackForm\b/.test(text);
   // Local names bound to an input primitive, including aliases.
   const inputs = new Set();
-  for (const statement of source.statements) {
-    if (
-      !ts.isImportDeclaration(statement) ||
-      !ts.isStringLiteral(statement.moduleSpecifier)
-    )
-      continue;
-    const specifier = statement.moduleSpecifier.text;
+  for (const statement of program.body) {
+    if (statement.type !== 'ImportDeclaration') continue;
+    const specifier = statement.source.value;
     if (specifier === 'react-hook-form') usesHookForm = true;
-    if (
-      specifier === '@nocobase/app-client' &&
-      statement.importClause?.namedBindings &&
-      ts.isNamespaceImport(statement.importClause.namedBindings)
-    )
-      guardNamespaces.add(statement.importClause.namedBindings.name.text);
-    if (
-      specifier === '@nocobase/app-client' &&
-      statement.importClause?.namedBindings &&
-      ts.isNamedImports(statement.importClause.namedBindings)
-    )
-      for (const item of statement.importClause.namedBindings.elements)
-        if ((item.propertyName ?? item.name).text === 'useNavigationGuard')
-          guardHooks.add(item.name.text);
-    // The application's own page-leave hook (the settings forms' `usePageLeave`, re-exported as `useSettingsLeave`).
-    if (
-      /^[.#]/.test(specifier) &&
-      statement.importClause?.namedBindings &&
-      ts.isNamedImports(statement.importClause.namedBindings)
-    )
-      for (const item of statement.importClause.namedBindings.elements)
-        if (/^use\w*Leave$/.test((item.propertyName ?? item.name).text))
-          leaveHooks.add(item.name.text);
     if (/(^|\/)route-(dialog|drawer|child-page)(\.js)?$/.test(specifier))
       usesOverlay = true;
     if (/(^|\/)page-container(\.js)?$/.test(specifier)) rendersPage = true;
@@ -181,18 +216,34 @@ export function inspectSource(ts, text, file, root) {
           resolve(root, 'client/components/ui'),
           resolve(dirname(file), specifier),
         ));
-    const clause = statement.importClause;
-    if (!isPrimitive || !clause || clause.isTypeOnly) continue;
-    if (clause.name) primitives.add(clause.name.text);
-    if (clause.namedBindings && ts.isNamedImports(clause.namedBindings)) {
-      for (const item of clause.namedBindings.elements) {
-        if (item.isTypeOnly) continue;
-        primitives.add(item.name.text);
-        if (inputPrimitives.has((item.propertyName ?? item.name).text))
-          inputs.add(item.name.text);
-      }
-    } else if (clause.namedBindings)
-      namespaces.add(clause.namedBindings.name.text);
+    for (const item of statement.specifiers) {
+      const name = item.local.name;
+      if (item.type === 'ImportSpecifier') {
+        const imported = isIdentifier(item.imported)
+          ? item.imported.name
+          : item.imported.value;
+        if (
+          specifier === '@nocobase/app-client' &&
+          imported === 'useNavigationGuard'
+        )
+          guardHooks.add(name);
+        if (/^[.#]/.test(specifier) && /^use\w*Leave$/.test(imported))
+          leaveHooks.add(name);
+        if (
+          isPrimitive &&
+          statement.importKind !== 'type' &&
+          item.importKind !== 'type'
+        ) {
+          primitives.add(name);
+          if (inputPrimitives.has(imported)) inputs.add(name);
+        }
+      } else if (item.type === 'ImportNamespaceSpecifier') {
+        if (specifier === '@nocobase/app-client') guardNamespaces.add(name);
+        if (isPrimitive && statement.importKind !== 'type')
+          namespaces.add(name);
+      } else if (isPrimitive && statement.importKind !== 'type')
+        primitives.add(name);
+    }
   }
 
   const exceptions = new Map();
@@ -203,64 +254,60 @@ export function inspectSource(ts, text, file, root) {
       .trim();
     if (!comment.startsWith('ui-component-exception:')) return;
     exceptions.set(start, {
-      line: source.getLineAndCharacterOfPosition(end).line,
-      nextLine: source.getLineAndCharacterOfPosition(adjacentEnd).line + 1,
+      line: positionOf(end).line,
+      nextLine: positionOf(adjacentEnd).line + 1,
       end: adjacentEnd,
       reason: comment.slice('ui-component-exception:'.length).trim(),
       used: false,
     });
   }
-  function collectComments(node) {
-    // Comment range scanning is context-free; JSX text is rendered content.
-    if (ts.isJsxText(node)) return;
-    for (const comment of ts.getLeadingCommentRanges(
-      text,
-      node.getFullStart(),
-    ) ?? []) {
-      rememberComment(comment.pos, comment.end);
-    }
-    if (ts.isJsxExpression(node) && !node.expression) {
-      const contents = node.getText(source);
-      const comment = /^\{\s*(\/\*[\s\S]*?\*\/)\s*\}$/.exec(contents);
-      if (comment) {
-        const start = node.getStart(source) + contents.indexOf('/*');
-        rememberComment(start, start + comment[1].length, node.end);
-      }
-    }
-    ts.forEachChild(node, collectComments);
+  for (const comment of comments) {
+    // Trailing comments belong to the line they follow. JSX comment containers
+    // end at the closing brace, which is part of the marker's adjacency.
+    const container = emptyExpressions.get(comment.start);
+    const adjacentEnd =
+      container &&
+      comment.type === 'Block' &&
+      /^\s*$/u.test(text.slice(comment.end, container.expression.end))
+        ? container.end
+        : undefined;
+    const lineStart = lineStarts[positionOf(comment.start).line];
+    if (
+      adjacentEnd !== undefined ||
+      /^\s*$/.test(text.slice(lineStart, comment.start))
+    )
+      rememberComment(comment.start, comment.end, adjacentEnd);
   }
-  collectComments(source);
 
   function renderedByPrimitive(node) {
-    let element = ts.isJsxOpeningElement(node) ? node.parent : node;
-    while (element.parent && ts.isParenthesizedExpression(element.parent))
-      element = element.parent;
-    const expression = element.parent;
+    let element = parentOf(node);
+    while (parentOf(element)?.type === 'ParenthesizedExpression')
+      element = parentOf(element);
+    const expression = parentOf(element);
     if (
-      !expression ||
-      !ts.isJsxExpression(expression) ||
+      expression?.type !== 'JSXExpressionContainer' ||
       expression.expression !== element
     )
       return false;
-    const prop = expression.parent;
-    if (!ts.isJsxAttribute(prop) || prop.name.text !== 'render') return false;
-    const owner = prop.parent.parent;
-    const tag = owner.tagName;
-    return ts.isIdentifier(tag)
-      ? primitives.has(tag.text)
-      : ts.isPropertyAccessExpression(tag) &&
-          ts.isIdentifier(tag.expression) &&
-          namespaces.has(tag.expression.text);
+    const prop = parentOf(expression);
+    if (prop?.type !== 'JSXAttribute' || prop.name.name !== 'render')
+      return false;
+    const tag = parentOf(prop).name;
+    return isIdentifier(tag)
+      ? primitives.has(tag.name)
+      : isMember(tag) &&
+          isIdentifier(tag.object) &&
+          namespaces.has(tag.object.name);
   }
 
   /** A primitive that renders a native input: `Input`, an alias of it, or `UI.Input` from a namespace import. */
   function inputPrimitive(tag) {
-    if (ts.isIdentifier(tag)) return inputs.has(tag.text);
+    if (isIdentifier(tag)) return inputs.has(tag.name);
     return (
-      ts.isPropertyAccessExpression(tag) &&
-      ts.isIdentifier(tag.expression) &&
-      namespaces.has(tag.expression.text) &&
-      inputPrimitives.has(tag.name.text)
+      isMember(tag) &&
+      isIdentifier(tag.object) &&
+      namespaces.has(tag.object.name) &&
+      inputPrimitives.has(tag.property.name)
     );
   }
 
@@ -269,16 +316,14 @@ export function inspectSource(ts, text, file, root) {
   // `exemptable` is false for the unsaved-input rules (mobile.md M7.4): no marker waives a create or edit form's
   // discard question.
   function report(node, tag, replacement, type, exemptable = true) {
-    const position = source.getLineAndCharacterOfPosition(
-      node.getStart(source),
-    );
+    const position = positionOf(node.start);
     const exception = !exemptable
       ? undefined
       : [...exceptions.values()].find(
           (item) =>
             item.nextLine === position.line &&
             !item.used &&
-            /^\s*$/.test(text.slice(item.end, node.getStart(source))),
+            /^\s*$/.test(text.slice(item.end, node.start)),
         );
     const finding = {
       file,
@@ -297,70 +342,66 @@ export function inspectSource(ts, text, file, root) {
   // `const` initialized with one. `null` when it cannot tell, such as for a call, a parameter or a computed key.
   function objectKeys(expression, seen = new Set()) {
     while (
-      ts.isParenthesizedExpression(expression) ||
-      ts.isAsExpression(expression) ||
-      ts.isSatisfiesExpression?.(expression)
+      [
+        'ParenthesizedExpression',
+        'TSAsExpression',
+        'TSSatisfiesExpression',
+      ].includes(expression.type)
     )
       expression = expression.expression;
-    if (ts.isObjectLiteralExpression(expression)) {
+    if (expression.type === 'ObjectExpression') {
       const keys = [];
       for (const property of expression.properties) {
-        if (
-          (ts.isPropertyAssignment(property) ||
-            ts.isShorthandPropertyAssignment(property) ||
-            ts.isMethodDeclaration(property)) &&
-          (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-        )
-          keys.push(property.name.text);
-        else if (ts.isSpreadAssignment(property)) {
-          const nested = objectKeys(property.expression, seen);
+        if (property.type === 'SpreadElement') {
+          const nested = objectKeys(property.argument, seen);
           if (!nested) return null;
           keys.push(...nested);
-        } else return null;
+        } else {
+          const name = propertyName(property);
+          if (name === undefined || property.kind !== 'init') return null;
+          keys.push(name);
+        }
       }
       return keys;
     }
-    if (!ts.isIdentifier(expression) || seen.has(expression.text)) return null;
-    seen.add(expression.text);
+    if (!isIdentifier(expression) || seen.has(expression.name)) return null;
+    seen.add(expression.name);
     const declarations = [];
     (function find(node) {
       if (
-        ts.isVariableDeclaration(node) &&
-        ts.isIdentifier(node.name) &&
-        node.name.text === expression.text
+        node.type === 'VariableDeclarator' &&
+        isIdentifier(node.id) &&
+        node.id.name === expression.name
       )
         declarations.push(node);
-      ts.forEachChild(node, find);
-    })(source);
+      forEachChild(node, find);
+    })(program);
     const [declaration] = declarations;
     if (
       declarations.length !== 1 ||
-      !declaration.initializer ||
-      !(ts.getCombinedNodeFlags(declaration.parent) & ts.NodeFlags.Const)
+      !declaration.init ||
+      parentOf(declaration).kind !== 'const'
     )
       return null;
-    return objectKeys(declaration.initializer, seen);
+    return objectKeys(declaration.init, seen);
   }
   function visit(node) {
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
-      const tag = node.tagName.getText(source);
+    if (node.type === 'JSXOpeningElement') {
+      const tag = sourceText(node.name);
       // Only a statically known type is checked; `type={kind}` and spread props are left to source review.
-      const type = literal(
-        ts,
-        attribute(ts, node, 'type')?.initializer,
-      )?.toLowerCase();
+      const type = literal(attribute(node, 'type')?.value)?.toLowerCase();
       const dateReplacement = dateTypes.get(type);
       if (tag === 'form') {
         if (
           !definesFeedbackForm &&
           (usesHookForm || usesOverlay) &&
-          literal(ts, attribute(ts, node, 'role')?.initializer) !== 'search'
+          literal(attribute(node, 'role')?.value) !== 'search'
         )
           report(node, tag, formReplacement, undefined, false);
       } else if (
         tag === 'FeedbackForm' &&
         !definesFeedbackForm &&
-        literal(ts, attribute(ts, node, 'role')?.initializer) !== 'search' &&
+        literal(attribute(node, 'role')?.value) !== 'search' &&
         // A form in a route overlay, React Hook Form or `useState` alike: without values and savedValues nothing saved
         // is compared, so a restored draft left untouched leaves without asking. Elsewhere a React Hook Form form
         // outside a page of its own (a form component an overlay renders). A form whose file asks its own question
@@ -371,14 +412,14 @@ export function inspectSource(ts, text, file, root) {
         // Explicit props, or a spread whose object this file shows (`{...{ values, savedValues }}` or a const object
         // declared here); any other spread cannot confirm them and is reported as unconfirmed, never passed silently.
         const names = new Set(
-          node.attributes.properties
-            .filter((item) => ts.isJsxAttribute(item))
-            .map((item) => item.name.getText(source)),
+          node.attributes
+            .filter((item) => item.type === 'JSXAttribute')
+            .map((item) => sourceText(item.name)),
         );
         let unknown = false;
-        for (const item of node.attributes.properties) {
-          if (!ts.isJsxSpreadAttribute(item)) continue;
-          const keys = objectKeys(item.expression);
+        for (const item of node.attributes) {
+          if (item.type !== 'JSXSpreadAttribute') continue;
+          const keys = objectKeys(item.argument);
           if (keys) for (const key of keys) names.add(key);
           else unknown = true;
         }
@@ -395,24 +436,21 @@ export function inspectSource(ts, text, file, root) {
         !covered(node, guarding, true)
       ) {
         report(node, tag, ownQuestion, undefined, false);
-      } else if (overlays.has(tag) && attribute(ts, node, 'dirty')) {
-        const value = attribute(ts, node, 'dirty').initializer;
-        if (value && /storage|draft|persist|saved/i.test(value.getText(source)))
+      } else if (overlays.has(tag) && attribute(node, 'dirty')) {
+        const value = attribute(node, 'dirty').value;
+        if (value && /storage|draft|persist|saved/i.test(sourceText(value)))
           report(node, tag, draftDirty, 'dirty', false);
       }
-      if (
-        dateReplacement &&
-        (tag === 'input' || inputPrimitive(node.tagName))
-      ) {
+      if (dateReplacement && (tag === 'input' || inputPrimitive(node.name))) {
         // A date input stays a native calendar even inside a primitive's `render`.
         report(node, tag, dateReplacement, type);
       } else if (/^[a-z]/.test(tag) && !tag.includes('.')) {
         const hidden = tag === 'input' && type === 'hidden';
-        const role = literal(ts, attribute(ts, node, 'role')?.initializer);
+        const role = literal(attribute(node, 'role')?.value);
         const clickable =
           passiveTags.has(tag) &&
           ['onClick', 'onPointerDown', 'onKeyDown'].some((name) =>
-            attribute(ts, node, name),
+            attribute(node, name),
           );
         const replacement =
           controls.get(tag) ??
@@ -423,16 +461,16 @@ export function inspectSource(ts, text, file, root) {
           report(node, tag, replacement);
       }
     }
-    ts.forEachChild(node, visit);
+    forEachChild(node, visit);
   }
   // The identifiers of a piece of code, without its comments or strings: what a guard reads, not what it says.
   function identifiers(node, skip) {
     const names = [];
     (function walk(child) {
       if (child === skip) return;
-      if (ts.isIdentifier(child) || ts.isPrivateIdentifier(child))
-        names.push(child.text);
-      ts.forEachChild(child, walk);
+      if (isIdentifier(child) || child.type === 'PrivateIdentifier')
+        names.push(child.name);
+      forEachChild(child, walk);
     })(node);
     return names.join(' ');
   }
@@ -450,71 +488,82 @@ export function inspectSource(ts, text, file, root) {
     const parts = [];
     (function walk(node) {
       if (node === skip) return;
-      if (ts.isIdentifier(node)) {
+      if (isIdentifier(node)) {
         const property =
-          ts.isPropertyAccessExpression(node.parent) &&
-          node.parent.name === node;
+          parentOf(node)?.type === 'MemberExpression' &&
+          isMember(parentOf(node)) &&
+          parentOf(node).property === node;
         const declared = property
-          ? (memberOf(node.parent.expression, node.text) ??
-            memberDeclarations(node.text))
+          ? (memberOf(parentOf(node).object, node.name) ??
+            memberDeclarations(node.name))
           : [lexicalDeclaration(node)].filter(Boolean);
-        if (nested && declared.length) parts.push(node.text);
+        if (nested && declared.length) parts.push(node.name);
         parts.push(
           ...(declared.length
             ? declared.map((child) => {
                 if (seen.has(child)) return '';
                 seen.add(child);
-                return guardReads(child, child.name, seen);
+                return guardReads(child, child.id ?? child.key, seen);
               })
-            : [node.text]),
+            : [node.name]),
         );
         return;
       }
-      ts.forEachChild(node, walk);
+      forEachChild(node, walk);
     })(argument);
     return parts.join(' ');
   }
   // Whether a binding name (an identifier or a destructuring pattern) binds `name`.
   function binds(binding, name) {
-    if (ts.isIdentifier(binding)) return binding.text === name;
-    if (ts.isObjectBindingPattern(binding) || ts.isArrayBindingPattern(binding))
-      return binding.elements.some(
-        (element) =>
-          !ts.isOmittedExpression(element) && binds(element.name, name),
+    if (!binding) return false;
+    if (isIdentifier(binding)) return binding.name === name;
+    if (binding.type === 'ObjectPattern')
+      return binding.properties.some((property) =>
+        binds(
+          property.type === 'RestElement' ? property.argument : property.value,
+          name,
+        ),
       );
+    if (binding.type === 'ArrayPattern')
+      return binding.elements.some((element) => binds(element, name));
+    if (binding.type === 'RestElement') return binds(binding.argument, name);
+    if (binding.type === 'AssignmentPattern') return binds(binding.left, name);
+    if (binding.type === 'TSParameterProperty')
+      return binds(binding.parameter, name);
     return false;
   }
-  // The declaration a plain name refers to at its position: the nearest enclosing scope declaring it. A parameter or a
-  // destructured binding has no body of its own to read, so it resolves to nothing and the name itself counts.
+  // Resolve a plain name at its position. Parameters and destructured bindings have no body to read.
   function lexicalDeclaration(identifier) {
-    const name = identifier.text;
-    for (let scope = identifier.parent; scope; scope = scope.parent) {
+    const name = identifier.name;
+    for (let scope = parentOf(identifier); scope; scope = parentOf(scope)) {
       if (
-        ts.isFunctionLike(scope) &&
-        scope.parameters?.some((parameter) => binds(parameter.name, name))
+        isFunction(scope) &&
+        scope.params.some((parameter) => binds(parameter, name))
       )
         return undefined;
-      const statements =
-        ts.isSourceFile(scope) ||
-        ts.isBlock(scope) ||
-        ts.isModuleBlock(scope) ||
-        ts.isCaseClause(scope) ||
-        ts.isDefaultClause(scope)
-          ? scope.statements
+      const statements = [
+        'Program',
+        'BlockStatement',
+        'TSModuleBlock',
+      ].includes(scope.type)
+        ? scope.body
+        : scope.type === 'SwitchCase'
+          ? scope.consequent
           : undefined;
-      if (!statements) continue;
-      for (const statement of statements) {
+      for (const statement of statements ?? []) {
+        const declared = statementDeclaration(statement);
+        if (!declared) continue;
         if (
-          (ts.isFunctionDeclaration(statement) ||
-            ts.isClassDeclaration(statement)) &&
-          statement.name?.text === name
+          (declared.type === 'FunctionDeclaration' ||
+            declared.type === 'ClassDeclaration') &&
+          declared.id?.name === name
         )
-          return statement;
-        if (ts.isVariableStatement(statement))
-          for (const declaration of statement.declarationList.declarations) {
-            if (ts.isIdentifier(declaration.name)) {
-              if (declaration.name.text === name) return declaration;
-            } else if (binds(declaration.name, name)) return undefined;
+          return declared;
+        if (declared.type === 'VariableDeclaration')
+          for (const declaration of declared.declarations) {
+            if (isIdentifier(declaration.id)) {
+              if (declaration.id.name === name) return declaration;
+            } else if (binds(declaration.id, name)) return undefined;
           }
       }
     }
@@ -526,82 +575,67 @@ export function inspectSource(ts, text, file, root) {
   // an imported hook; the caller then falls back to every member of that name in the file.
   function memberOf(expression, name, seen = new Set()) {
     while (
-      ts.isParenthesizedExpression(expression) ||
-      ts.isAsExpression(expression) ||
-      ts.isNonNullExpression(expression) ||
-      ts.isSatisfiesExpression?.(expression)
+      [
+        'ParenthesizedExpression',
+        'TSAsExpression',
+        'TSNonNullExpression',
+        'TSSatisfiesExpression',
+      ].includes(expression.type)
     )
       expression = expression.expression;
     if (seen.has(expression)) return null;
     seen.add(expression);
-    if (ts.isIdentifier(expression)) {
+    if (isIdentifier(expression)) {
       const declaration = lexicalDeclaration(expression);
-      if (!declaration) return null;
-      return ts.isVariableDeclaration(declaration) && declaration.initializer
-        ? memberOf(declaration.initializer, name, seen)
+      return declaration?.type === 'VariableDeclarator' && declaration.init
+        ? memberOf(declaration.init, name, seen)
         : null;
     }
-    if (ts.isObjectLiteralExpression(expression)) {
+    if (expression.type === 'ObjectExpression') {
       const found = [];
       for (const property of expression.properties) {
-        if (ts.isSpreadAssignment(property)) {
-          const nested = memberOf(property.expression, name, seen);
+        if (property.type === 'SpreadElement') {
+          const nested = memberOf(property.argument, name, seen);
           if (!nested) return null;
           found.push(...nested);
-        } else if (
-          property.name &&
-          (ts.isIdentifier(property.name) ||
-            ts.isStringLiteral(property.name)) &&
-          property.name.text === name
-        ) {
-          if (ts.isShorthandPropertyAssignment(property)) {
-            const declaration = lexicalDeclaration(property.name);
+        } else if (propertyName(property) === name) {
+          if (property.shorthand) {
+            const declaration = lexicalDeclaration(property.value);
             if (!declaration) return null;
             found.push(declaration);
           } else found.push(property);
-        } else if (!property.name || ts.isComputedPropertyName(property.name))
-          return null;
+        } else if (property.computed) return null;
       }
       return found;
     }
     if (
-      ts.isNewExpression(expression) &&
-      ts.isIdentifier(expression.expression)
+      expression.type === 'NewExpression' &&
+      isIdentifier(expression.callee)
     ) {
-      const declaration = lexicalDeclaration(expression.expression);
-      if (!declaration || !ts.isClassDeclaration(declaration)) return null;
-      return declaration.members.filter(
-        (member) =>
-          member.name &&
-          ts.isIdentifier(member.name) &&
-          member.name.text === name,
-      );
+      const declaration = lexicalDeclaration(expression.callee);
+      return declaration?.type === 'ClassDeclaration'
+        ? declaration.body.body.filter(
+            (member) => propertyName(member) === name,
+          )
+        : null;
     }
     if (
-      ts.isCallExpression(expression) &&
-      ts.isIdentifier(expression.expression)
+      expression.type === 'CallExpression' &&
+      isIdentifier(expression.callee)
     ) {
-      let declaration = lexicalDeclaration(expression.expression);
-      if (declaration && ts.isVariableDeclaration(declaration))
-        declaration = declaration.initializer;
-      if (
-        !declaration ||
-        !(
-          ts.isFunctionDeclaration(declaration) ||
-          ts.isArrowFunction(declaration) ||
-          ts.isFunctionExpression(declaration)
-        ) ||
-        !declaration.body
-      )
+      let declaration = lexicalDeclaration(expression.callee);
+      if (declaration?.type === 'VariableDeclarator')
+        declaration = declaration.init;
+      if (!declaration || !isFunction(declaration) || !declaration.body)
         return null;
-      if (!ts.isBlock(declaration.body))
+      if (declaration.body.type !== 'BlockStatement')
         return memberOf(declaration.body, name, seen);
       const returned = [];
       (function find(child) {
-        if (ts.isFunctionLike(child)) return;
-        if (ts.isReturnStatement(child) && child.expression)
-          returned.push(child.expression);
-        ts.forEachChild(child, find);
+        if (isFunction(child)) return;
+        if (child.type === 'ReturnStatement' && child.argument)
+          returned.push(child.argument);
+        forEachChild(child, find);
       })(declaration.body);
       if (!returned.length) return null;
       const found = [];
@@ -619,23 +653,20 @@ export function inspectSource(ts, text, file, root) {
     const declared = [];
     (function find(child) {
       if (
-        (ts.isPropertyDeclaration(child) ||
-          ts.isMethodDeclaration(child) ||
-          ts.isPropertyAssignment(child)) &&
-        child.name &&
-        ts.isIdentifier(child.name) &&
-        child.name.text === name
+        ['PropertyDefinition', 'MethodDefinition', 'Property'].includes(
+          child.type,
+        ) &&
+        !child.shorthand &&
+        propertyName(child) === name
       )
         declared.push(child);
-      ts.forEachChild(child, find);
-    })(source);
+      forEachChild(child, find);
+    })(program);
     return declared;
   }
-  // Each top-level statement is a unit: a component, a hook or a constant declared in this file. A form's question
-  // belongs to its own component, to a component of this file that renders it, or to a hook of this file that one of
-  // them calls; another form's component elsewhere in the file does not lend its question.
+  // Each top-level statement is a unit: a component, a hook or a constant declared in this file.
   function unitOf(node) {
-    while (node.parent && node.parent !== source) node = node.parent;
+    while (parentOf(node) && parentOf(node) !== program) node = parentOf(node);
     return node;
   }
   // A table's actions column (ui-guidelines.md T1.5): one RowActions "⋮" menu, no visible header text, not pinned.
@@ -648,24 +679,23 @@ export function inspectSource(ts, text, file, root) {
       const seen = new Set();
       for (let index = 0; index < roots.length; index += 1)
         (function find(node) {
-          if (ts.isIdentifier(node) && units.has(node.text)) {
-            const unit = units.get(node.text);
+          if (isIdentifier(node) && units.has(node.name)) {
+            const unit = units.get(node.name);
             if (!seen.has(unit) && !roots.includes(unit)) {
               seen.add(unit);
               roots.push(unit);
             }
           }
-          ts.forEachChild(node, find);
+          forEachChild(node, find);
         })(roots[index]);
       return roots;
     };
     const tagName = (element) => {
-      const tag = ts.isJsxElement(element)
-        ? element.openingElement.tagName
-        : element.tagName;
-      return ts.isPropertyAccessExpression(tag)
-        ? tag.name.text
-        : tag.getText(source);
+      const tag =
+        element.type === 'JSXElement'
+          ? element.openingElement.name
+          : element.name;
+      return isMember(tag) ? tag.property.name : sourceText(tag);
     };
     const actionControl = /^(Button|DropdownMenu\w*|Link|a)$/;
     // Overlays a row action opens (its confirmation, a dialog) hold their own buttons.
@@ -673,30 +703,24 @@ export function inspectSource(ts, text, file, root) {
     // A control is part of RowActions when it sits in one of its props, or is the `render` of a RowAction object
     // (`{ key, label, render: <Link … /> }`), wherever that object is built.
     const insideRowActions = (node, root) => {
-      for (let current = node.parent; current; current = current.parent) {
+      for (let current = parentOf(node); current; current = parentOf(current)) {
         if (
-          ts.isPropertyAssignment(current) &&
-          ts.isIdentifier(current.name) &&
-          current.name.text === 'render' &&
-          current.initializer
+          current.type === 'Property' &&
+          !current.shorthand &&
+          !current.method &&
+          propertyName(current) === 'render'
         ) {
-          let value = current.initializer;
-          while (ts.isParenthesizedExpression(value)) value = value.expression;
-          if (
-            value === node ||
-            value.getStart(source) === node.getStart(source)
-          )
-            return true;
+          let value = current.value;
+          while (value.type === 'ParenthesizedExpression')
+            value = value.expression;
+          if (value === node || value.start === node.start) return true;
         }
         if (
-          ts.isJsxAttribute(current) &&
-          tagName(current.parent.parent) === 'RowActions'
+          current.type === 'JSXAttribute' &&
+          tagName(parentOf(current)) === 'RowActions'
         )
           return true;
-        if (
-          (ts.isJsxElement(current) || ts.isJsxSelfClosingElement(current)) &&
-          overlay.test(tagName(current))
-        )
+        if (current.type === 'JSXElement' && overlay.test(tagName(current)))
           return true;
         if (current === root) break;
       }
@@ -707,40 +731,42 @@ export function inspectSource(ts, text, file, root) {
       for (const root of reachedRoots(cell))
         (function find(node) {
           if (
-            (ts.isJsxSelfClosingElement(node) || ts.isJsxElement(node)) &&
+            node.type === 'JSXElement' &&
             actionControl.test(tagName(node)) &&
             !insideRowActions(node, root)
           )
             found.push(node);
-          else ts.forEachChild(node, find);
+          else forEachChild(node, find);
         })(root);
       return found;
     };
     (function find(node) {
-      if (ts.isObjectLiteralExpression(node)) {
+      if (node.type === 'ObjectExpression') {
         const property = (name) =>
           node.properties.find(
             (item) =>
-              ts.isPropertyAssignment(item) &&
-              (ts.isIdentifier(item.name) || ts.isStringLiteral(item.name)) &&
-              item.name.text === name,
+              item.type === 'Property' &&
+              !item.shorthand &&
+              !item.method &&
+              item.kind === 'init' &&
+              propertyName(item) === name,
           );
         const id = property('id');
         const cell = property('cell');
         if (
           id &&
-          ts.isStringLiteralLike(id.initializer) &&
-          id.initializer.text === 'actions' &&
+          literal(id.value) !== undefined &&
+          literal(id.value) === 'actions' &&
           cell
         ) {
           const header = property('header');
-          if (header && !/\bsr-only\b/.test(header.initializer.getText(source)))
+          if (header && !/\bsr-only\b/.test(sourceText(header.value)))
             report(
               header,
               'actions column',
               "no visible header text: header: () => <span className='sr-only'>{t('…actions')}</span> (T1.5)",
             );
-          if (/\b(sticky|fixed|right-0|pinned)\b/.test(node.getText(source)))
+          if (/\b(sticky|fixed|right-0|pinned)\b/.test(sourceText(node)))
             report(
               id,
               'actions column',
@@ -748,7 +774,7 @@ export function inspectSource(ts, text, file, root) {
             );
           // Every control the cell renders outside RowActions is reported, also beside a RowActions menu: an action
           // shown outside the menu goes through its `exposed` prop.
-          for (const control of strayControls(cell.initializer))
+          for (const control of strayControls(cell.value))
             report(
               control,
               'actions column',
@@ -756,21 +782,23 @@ export function inspectSource(ts, text, file, root) {
             );
         }
       }
-      ts.forEachChild(node, find);
-    })(source);
+      forEachChild(node, find);
+    })(program);
   }
   const units = new Map();
-  for (const statement of source.statements) {
+  for (const statement of program.body) {
+    const declared = statementDeclaration(statement);
+    if (!declared) continue;
     if (
-      (ts.isFunctionDeclaration(statement) ||
-        ts.isClassDeclaration(statement)) &&
-      statement.name
+      (declared.type === 'FunctionDeclaration' ||
+        declared.type === 'ClassDeclaration') &&
+      declared.id
     )
-      units.set(statement.name.text, statement);
-    else if (ts.isVariableStatement(statement))
-      for (const declaration of statement.declarationList.declarations)
-        if (ts.isIdentifier(declaration.name))
-          units.set(declaration.name.text, statement);
+      units.set(declared.id.name, statement);
+    else if (declared.type === 'VariableDeclaration')
+      for (const declaration of declared.declarations)
+        if (isIdentifier(declaration.id))
+          units.set(declaration.id.name, statement);
   }
   // Units a unit renders as JSX, and units it calls (its hooks).
   const renders = new Map();
@@ -785,21 +813,17 @@ export function inspectSource(ts, text, file, root) {
   const asking = new Set();
   const guarding = new Set();
   (function findGuardCall(node) {
+    if (node.type === 'JSXOpeningElement' && isIdentifier(node.name))
+      link(renders, unitOf(node), node.name.name);
+    if (node.type === 'CallExpression' && isIdentifier(node.callee))
+      link(calls, unitOf(node), node.callee.name);
     if (
-      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      ts.isIdentifier(node.tagName)
-    )
-      link(renders, unitOf(node), node.tagName.text);
-    if (ts.isCallExpression(node) && ts.isIdentifier(node.expression))
-      link(calls, unitOf(node), node.expression.text);
-    if (
-      ts.isCallExpression(node) &&
-      ((ts.isIdentifier(node.expression) &&
-        guardHooks.has(node.expression.text)) ||
-        (ts.isPropertyAccessExpression(node.expression) &&
-          ts.isIdentifier(node.expression.expression) &&
-          guardNamespaces.has(node.expression.expression.text) &&
-          node.expression.name.text === 'useNavigationGuard')) &&
+      node.type === 'CallExpression' &&
+      ((isIdentifier(node.callee) && guardHooks.has(node.callee.name)) ||
+        (isMember(node.callee) &&
+          isIdentifier(node.callee.object) &&
+          guardNamespaces.has(node.callee.object.name) &&
+          node.callee.property.name === 'useNavigationGuard')) &&
       node.arguments[0] &&
       // A guard that asks about unsaved input reads it; one that only blocks while a save runs (`submitting`,
       // `pending`, a saved flag) does not ask anything, so it cannot stand in for the layer's question.
@@ -809,21 +833,21 @@ export function inspectSource(ts, text, file, root) {
       guarding.add(unitOf(node));
     }
     if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      leaveHooks.has(node.expression.text)
+      node.type === 'CallExpression' &&
+      isIdentifier(node.callee) &&
+      leaveHooks.has(node.callee.name)
     )
       asking.add(unitOf(node));
     // An overlay whose beforeClose reads the form's unsaved state asks its own question on close.
     if (
-      ts.isJsxAttribute(node) &&
-      node.name.getText(source) === 'beforeClose' &&
-      node.initializer &&
-      unsavedState.test(identifiers(node.initializer))
+      node.type === 'JSXAttribute' &&
+      node.name.name === 'beforeClose' &&
+      node.value &&
+      unsavedState.test(identifiers(node.value))
     )
       asking.add(unitOf(node));
-    ts.forEachChild(node, findGuardCall);
-  })(source);
+    forEachChild(node, findGuardCall);
+  })(program);
   // A unit calling a hook of this file that asks asks as well.
   for (const set of [asking, guarding])
     for (let grew = true; grew;) {
@@ -862,7 +886,7 @@ export function inspectSource(ts, text, file, root) {
     );
   }
   inspectActionColumns();
-  visit(source);
+  visit(program);
   for (const exception of exceptions.values()) {
     if (!exception.used)
       findings.push({
@@ -930,19 +954,37 @@ export function main(args) {
   }
   const manifest = resolve(root, 'package.json');
   JSON.parse(readFileSync(manifest, 'utf8'));
-  let ts;
+  const requireFromApp = createRequire(manifest);
+  let parser;
   try {
-    ts = createRequire(manifest)('typescript');
-  } catch {
-    throw new Error(
-      `Cannot resolve TypeScript from ${root}. Install this project's development dependencies before checking.`,
+    // The script is copied into .agents/skills and .claude/skills. Resolve the
+    // parser from the package that ships it, including under pnpm's isolation.
+    const skillManifest = requireFromApp.resolve(
+      '@nocobase/app-skills/package.json',
     );
+    parser = createRequire(skillManifest)('oxc-parser');
+  } catch (error) {
+    if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    try {
+      parser = createRequire(import.meta.url)('oxc-parser');
+    } catch (cause) {
+      if (cause.code !== 'MODULE_NOT_FOUND') throw cause;
+      throw new Error(
+        `Cannot resolve the UI checker parser from ${root}. Install this project's development dependencies.`,
+        { cause },
+      );
+    }
   }
   const { files, skipped } = collectFiles(root, requested);
   let findings = 0;
   let accepted = 0;
   for (const file of files) {
-    const result = inspectSource(ts, readFileSync(file, 'utf8'), file, root);
+    const result = inspectSource(
+      parser,
+      readFileSync(file, 'utf8'),
+      file,
+      root,
+    );
     for (const item of result.findings) {
       console.log(
         `${relative(root, file)}:${item.line}:${item.column} ${label(item)}: use ${item.replacement}.`,

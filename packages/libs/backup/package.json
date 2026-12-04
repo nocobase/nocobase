@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/backup",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Application database and local file backups and restores for NocoBase.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -41,8 +41,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -51,7 +51,8 @@
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:",
@@ -60,7 +61,7 @@
   },
   "dependencies": {
     "better-sqlite3": "catalog:",
-    "mysql2": "^3.23.3",
+    "mysql2": "^3.25.0",
     "pg": "^8.23.0",
     "tar": "catalog:",
     "zod": "catalog:"

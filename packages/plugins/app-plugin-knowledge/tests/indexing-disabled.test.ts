@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** `createKnowledgePlugin({ indexing: false })`: nothing of semantic indexing is registered, and search still answers. */
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';

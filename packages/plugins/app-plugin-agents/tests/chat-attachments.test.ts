@@ -327,8 +327,8 @@ describe('chat attachments', () => {
     await h.services.conversations.send(ALICE, id, { content: 'And now?' });
     const runner = await h.registerRunner();
     const [payload] = await claim(h, runner);
-    expect(payload.prompt.system).toContain('Earlier in this conversation');
-    expect(payload.prompt.system).toContain(
+    expect(payload.prompt.turn).toContain('Earlier in this conversation');
+    expect(payload.prompt.turn).toContain(
       `- build.log (text/plain, 5 bytes) [${log.id}]`,
     );
   });

@@ -10,7 +10,6 @@ import path from 'node:path';
 import {
   createPluginSourceEditor,
   formatPluginsFile,
-  localNameFor,
   type PluginSourceEditor,
   type PluginSourceDefinition,
 } from './client-plugins.ts';
@@ -39,13 +38,6 @@ export interface CliPluginsFile {
   readonly exists: boolean;
   readonly filePath: string;
   readonly sourceText: string;
-}
-
-export interface ManualCliPluginEdit {
-  readonly entry: string;
-  readonly filePath: string;
-  readonly importStatement: string;
-  readonly localName: string;
 }
 
 export function cliPluginsPath(appRoot: string): string {
@@ -78,23 +70,8 @@ export async function writeCliPlugins(
   return filePath;
 }
 
-export function describeCliPluginEdit(
-  appRoot: string,
-  packageName: string,
-): ManualCliPluginEdit {
-  const localName = localNameFor(packageName);
-  return {
-    entry: `${localName},`,
-    filePath: cliPluginsPath(appRoot),
-    importStatement: `import ${localName} from '${cliPluginEntrySpecifier(packageName)}';`,
-    localName,
-  };
-}
-
-export async function createCliPluginsEditor(
-  appRoot: string,
-): Promise<PluginSourceEditor> {
-  return createPluginSourceEditor(appRoot, CLI_SOURCE_DEFINITION);
+export function createCliPluginsEditor(): PluginSourceEditor {
+  return createPluginSourceEditor(CLI_SOURCE_DEFINITION);
 }
 
 export async function formatCliPlugins(

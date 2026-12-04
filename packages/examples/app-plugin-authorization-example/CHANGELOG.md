@@ -1,5 +1,39 @@
 # @nocobase/app-plugin-authorization-example
 
+## 1.0.0-beta.30
+
+### Patch Changes
+
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 1.0.0-beta.29
+
+### Patch Changes
+
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.24
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.22
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.23
+
 ## 1.0.0-beta.28
 
 ### Patch Changes

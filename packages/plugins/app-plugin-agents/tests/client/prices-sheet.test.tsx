@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The Usage page's Prices tab: the enabled services' (service, model) pairs and the coding tools, edited in place,
  * shown to who reads `agents.prices`.

@@ -1,5 +1,35 @@
 # @nocobase/create-plugin
 
+## 0.1.0-beta.30
+
+### Patch Changes
+
+- 047b455: Agents get business actions without application wiring. A plugin marks an action that every agent may take for a person who holds it with `agentDefault: true`, next to `humanOnly` for one no agent takes. Without a catalog or a gate of the application's own, the agents plugin offers the actions of the businesses placed under Business, gives every agent the `agentDefault` ones, and lets a run hold those the person who woke it holds. The role editor lists the businesses plugins place under Business without the application selecting them, and marks human-only actions. The Agent page's Business actions tab lists the actions only a person takes, links to Roles & permissions, and previews what a chosen person could do through the agent (`GET /api/agents/{agentId}/reach`).
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [65e2003]
+  - @nocobase/dev-config@0.1.0-beta.29
+
+## 0.1.0-beta.29
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- Updated dependencies [ee148ef]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [404c4c1]
+- Updated dependencies [91beb98]
+  - @nocobase/dev-config@0.1.0-beta.27
+
+## 0.1.0-beta.28
+
+### Patch Changes
+
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+
 ## 0.1.0-beta.27
 
 ### Patch Changes

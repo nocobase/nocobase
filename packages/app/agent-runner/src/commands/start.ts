@@ -16,14 +16,7 @@ import { readDaemonPid, RunnerDaemon } from '../core/loop.ts';
 import { killLeftovers } from '../core/process-tree.ts';
 import { readLauncherPid } from '../core/launcher.ts';
 import { SERVICE_ENV } from '../core/service.ts';
-import type { Timings } from '../core/supervisor.ts';
-
-/** `NOCOBASE_RUNNER_TIMINGS`, a JSON object of `Timings`, tunes the intervals; tests use it to run fast. */
-function timingsFromEnv(): Timings {
-  const raw = process.env.NOCOBASE_RUNNER_TIMINGS;
-  if (raw === undefined || raw === '') return {};
-  return JSON.parse(raw) as Timings;
-}
+import { timingsFromEnv } from '../lib/timings.ts';
 
 export default class Start extends RunnerCommand {
   static override summary: string = 'Start the runner daemon.';
@@ -67,6 +60,7 @@ export default class Start extends RunnerCommand {
 
   async run(): Promise<{ pid: number }> {
     const { flags } = await this.parse(Start);
+    if (flags.foreground) process.title = 'nb-r-daemon';
     const paths = this.paths;
     const registered = await readConnections(paths);
     const connections = registered.filter(

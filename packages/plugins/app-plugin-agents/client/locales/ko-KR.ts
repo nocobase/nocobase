@@ -257,8 +257,19 @@ const koKR: LocaleResource<typeof enUS> = {
         runs: '실행',
       },
       actionsHint:
-        '이 에이전트가 업무 데이터에 수행할 수 있는 작업입니다. 에이전트를 실행한 사용자에게도 해당 권한이 있어야 합니다.',
+        '업무 작업은 모든 에이전트에 동일하며 애플리케이션의 플러그인이 선언합니다. 에이전트는 실행한 사용자에게도 권한이 있을 때만 작업합니다. 에이전트를 통해 작업하게 하려면 사용자의 역할에 권한을 부여하세요:',
+      actionsRoles: '역할 및 권한',
+      actionsHumanOnly: '사람만 가능',
       actionsNone: '이 에이전트에는 업무 작업이 없습니다.',
+      reachTitle: '사용자별 미리보기',
+      reachPick: '사용자 선택',
+      reachHint:
+        '사용자를 선택하면 이 에이전트를 통해 할 수 있는 작업을 확인할 수 있습니다.',
+      reachUnavailable: '미리보기를 사용할 수 없습니다.',
+      reachAll: '{{name}} 님은 이 에이전트를 통해 모든 작업을 할 수 있습니다.',
+      reachNone:
+        '{{name}} 님의 역할에는 이 권한이 없어 이 에이전트가 아무것도 할 수 없습니다.',
+      reachSome: '취소선은 {{name}} 님의 역할에 없는 권한입니다. 권한 부여:',
       skillsHint:
         '모든 에이전트가 실행할 때마다 사용하는 팀 기본 스킬입니다. 스킬 페이지에서 변경할 수 있습니다.',
       skillsNone: '팀 기본 스킬이 아직 없습니다.',
@@ -778,6 +789,12 @@ const koKR: LocaleResource<typeof enUS> = {
       overTotal:
         '{{tools}}의 한도가 최대 동시 실행 수({{slots}})보다 큽니다. 동시에 최대 {{slots}}개만 실행됩니다.',
       noneChecked: '한도를 두려면 위에서 코딩 도구를 체크하세요.',
+    },
+    modelDetection: {
+      failed: '모델 감지 실패',
+      timedOut: '모델 감지 시간 초과',
+      commandFailed: '모델 목록 조회 명령 실패',
+      invalidResponse: '모델 목록 응답이 올바르지 않음',
     },
     toolTable: {
       tool: '도구',

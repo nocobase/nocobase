@@ -23,8 +23,17 @@ const shellZhCN: typeof shellEnUS = {
         runs: '运行记录',
       },
       actionsHint:
-        '应用允许这个 Agent 在业务数据里做的事。只有唤起它的人也有权限时，它才会执行。',
+        '所有 Agent 的业务操作都相同，由应用的插件声明。Agent 只在唤起它的人也有权限时执行：要让某人能通过 Agent 做某事，在这里给他的角色授权：',
+      actionsRoles: '角色与权限',
+      actionsHumanOnly: '只能由人做',
       actionsNone: '这个 Agent 没有业务操作。',
+      reachTitle: '按人预览',
+      reachPick: '选择一个人',
+      reachHint: '选一个人，看他唤起这个 Agent 时能做其中哪些操作。',
+      reachUnavailable: '暂时无法预览。',
+      reachAll: '{{name}} 唤起这个 Agent 时，这些操作都能做。',
+      reachNone: '{{name}} 的角色没有这些权限，这个 Agent 不能替他做任何事。',
+      reachSome: '划掉的是 {{name}} 的角色没有的权限，可以去这里授权：',
       skillsHint:
         '每个 Agent 的每次运行都会带上的团队默认技能，在「技能」页修改。',
       skillsNone: '还没有团队默认技能。',

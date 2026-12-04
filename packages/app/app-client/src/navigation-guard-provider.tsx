@@ -49,12 +49,14 @@ export function NavigationGuardProvider({
   const incoming = useContext(UNSAFE_LocationContext);
   const navigation = useContext(UNSAFE_NavigationContext);
   const { navigator } = navigation;
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [guards] = useState(() => new Set<NavigationGuard>());
   const [accepted, setAccepted] = useState(() => ({
     context: incoming,
     index: historyIndex(navigator),
   }));
   // Only entries observed in one continuous router history segment have comparable indexes.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [historyEntries] = useState(
     () => new Map([[incoming.location.key, historyIndex(navigator)]]),
   );

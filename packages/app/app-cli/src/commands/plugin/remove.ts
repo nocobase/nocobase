@@ -1,6 +1,5 @@
 import { Args, Flags } from '@oclif/core';
 import type { Command, Interfaces } from '@oclif/core';
-import path from 'node:path';
 
 import { AppCommand } from '../../context.ts';
 import {
@@ -101,7 +100,7 @@ export abstract class PluginRemovalCommand extends AppCommand {
       return { appRoot, packageName, removedFrom: [], skillRemovals };
     }
     if (dryRun) {
-      // A dry run changes nothing, whatever it would do; a plan that needs manual edits says so in `plan`.
+      // A dry run reports the plan without writing it.
       this.setStatus('success-noop');
       const invocation = shouldRemoveDependency
         ? removeDependencyCommand(await appPackageManager(appRoot), packageName)
@@ -180,30 +179,10 @@ export abstract class PluginRemovalCommand extends AppCommand {
         ...dependencySections,
       ]),
     ];
-    if (
-      issues.length > 0 ||
-      finalPlan.manualClientEdit ||
-      finalPlan.manualServerEdit ||
-      finalPlan.manualCliEdit
-    ) {
-      this.setStatus('partial-success');
-    }
+    if (issues.length > 0) this.setStatus('partial-success');
     this.log(`Removed ${packageName} (${removedFrom.join(', ')})`);
     for (const skill of removedSkills) {
       this.log(`  removed skill ${skill}`);
-    }
-    for (const edit of [
-      finalPlan.manualClientEdit,
-      finalPlan.manualServerEdit,
-      finalPlan.manualCliEdit,
-    ]) {
-      if (edit === undefined) continue;
-      this.log(
-        `\n${path.relative(appRoot, edit.filePath)} still imports this plugin and could not be edited: TypeScript is not installed in this app.`,
-      );
-      this.log('Remove these two lines by hand:');
-      this.log(`  1. ${edit.importStatement}`);
-      this.log(`  2. ${edit.entry}`);
     }
     return {
       mode: options.dependencySections === undefined ? 'remove' : 'unregister',

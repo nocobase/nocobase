@@ -173,6 +173,65 @@ const deDE: LocaleResource<typeof enUS> = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: 'Bestimmte Benutzer',
+      role: 'Benutzer mit einer Rolle',
+    },
+    conditions: 'Bedingungen',
+    conditionLabel: 'Bedingung {{position}}: {{title}}',
+    empty:
+      'Noch keine Bedingungen. Fügen Sie eine hinzu, um festzulegen, wer einbezogen wird.',
+    addCondition: 'Bedingung hinzufügen',
+    or: 'oder',
+    anyCondition:
+      'Alle, die eine der Bedingungen erfüllen, werden einbezogen; wer mehrere erfüllt, zählt einmal.',
+    moveUp: '{{label}} nach oben verschieben',
+    moveDown: '{{label}} nach unten verschieben',
+    remove: '{{label}} entfernen',
+    unknownType:
+      'Der Bedingungstyp „{{type}}“ ist in dieser Anwendung nicht verfügbar. Entfernen Sie die Bedingung oder installieren Sie das Plugin, das ihn bereitstellt.',
+    preview: 'Benutzer anzeigen',
+    previewing: 'Wird angezeigt…',
+    previewResult: 'Vorschauergebnis',
+    previewRefused:
+      'Eine Bedingung konnte nicht aufgelöst werden. Korrigieren Sie die markierte Bedingung und zeigen Sie die Vorschau erneut an.',
+    resolvedCount_one: '{{count}} Benutzer',
+    resolvedCount_other: '{{count}} Benutzer',
+    andMore_one: 'und {{count}} weitere',
+    andMore_other: 'und {{count}} weitere',
+    searchUsers: 'Benutzer nach Namen suchen',
+    searchUsersFor: 'Benutzer für {{label}} suchen',
+    unavailableUser: 'Nicht verfügbarer Benutzer',
+    loading: 'Wird geladen…',
+    searching: 'Suche läuft…',
+    loadMore: 'Mehr laden ({{shown}} von {{total}})',
+    noUsersFound: 'Keine Benutzer gefunden',
+    loadUsersFailed: 'Benutzer konnten nicht geladen werden.',
+    searchRoles: 'Rollen suchen',
+    searchRolesFor: 'Rollen für {{label}} suchen',
+    roleScopeFor: 'Rollentyp für {{label}}',
+    multipleRoles: 'Mehrere Rollen',
+    noRolesFound: 'Keine Rollen gefunden',
+    loadRolesFailed: 'Rollen konnten nicht geladen werden.',
+    missingRole: 'Gelöschte Rolle: {{role}}',
+    missingRoleScope: 'Der Rollentyp „{{scope}}“ existiert nicht mehr.',
+    invalidCondition:
+      'Die gespeicherten Einstellungen dieser Bedingung sind ungültig. Setzen Sie sie zurück oder entfernen Sie sie.',
+    resetCondition: 'Bedingung zurücksetzen',
+    errors: {
+      incomplete: 'Vervollständigen oder entfernen Sie diese Bedingung.',
+      typeNotFound: 'Dieser Bedingungstyp ist auf dem Server nicht verfügbar.',
+      subjectRequired:
+        'Diese Bedingung hängt davon ab, wer den Vorgang startet, und es gibt keine Person, für die sie in der Vorschau angezeigt werden kann.',
+      referenceNotFound:
+        'Etwas, worauf sich diese Bedingung bezieht, existiert nicht mehr, etwa eine gelöschte Rolle. Ändern oder entfernen Sie sie.',
+      invalidParams: 'Diese Bedingung ist unvollständig oder ungültig.',
+      previewFailed:
+        'Die Benutzer konnten nicht angezeigt werden. Versuchen Sie es erneut.',
+    },
+  },
   accept: {
     title: 'Nimm die Einladung an',
     language: 'Sprache',

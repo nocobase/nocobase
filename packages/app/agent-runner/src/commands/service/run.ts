@@ -9,6 +9,8 @@ export default class ServiceRun extends RunnerCommand {
   static override enableJsonFlag = false;
   async run(): Promise<never> {
     await this.parse(ServiceRun);
+    // Keep the executable and version directory out of the process listing.
+    process.title = 'nb-r-launcher';
     const log = new RunnerJournal(
       this.paths.logsDir,
       await readSettings(this.paths),

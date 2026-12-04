@@ -3,7 +3,7 @@
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist",
-    "tsBuildInfoFile": "dist/.tsbuildinfo"
+    "tsBuildInfoFile": "node_modules/.cache/nocobase-tsc/standalone.tsbuildinfo"
   },
   "include": ["src/**/*.ts", "src/**/*.d.mts"]
 }

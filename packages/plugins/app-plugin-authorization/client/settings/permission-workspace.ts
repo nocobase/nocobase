@@ -175,6 +175,11 @@ export const permissionObjectId = (resource: {
 
 const resourceKey = permissionObjectId;
 
+/** The workspace section plugins place their businesses in. */
+const BUSINESS_SECTION = 'business';
+/** Composite resources: the application's own businesses, which it selects with their scopes. */
+const COMPOSITE_TYPE = 'composite';
+
 function routeResources(
   route: AppClientRegisteredRoute,
   skipNavigation: boolean,
@@ -412,9 +417,10 @@ export function permissionWorkspace(
               ),
             }
           : {}),
-        ...(entry.risks?.[action.name]
-          ? { risk: entry.risks[action.name] }
+        ...((entry.risks?.[action.name] ?? action.risk)
+          ? { risk: entry.risks?.[action.name] ?? action.risk }
           : {}),
+        ...(action.humanOnly ? { humanOnly: text(action.humanOnly) } : {}),
       });
       bindings.set(id, {
         resource: { type: resource.type, id: resource.id },
@@ -455,6 +461,35 @@ export function permissionWorkspace(
     objects.push(object);
     objectIds.add(object.id);
   }
+  // A plugin's own businesses, placed under Business, are listed whether or not the application selects them: the
+  // application reads what is registered rather than keeping a list of the plugins' actions. Composites stay the
+  // application's to select, with their scopes. A business the application selects is its to decide, even when its
+  // entry shows no action, which is how it hides one.
+  const selected = new Set(selection.business.map(resourceKey));
+  for (const section of source.sections)
+    if (section.name === BUSINESS_SECTION)
+      for (const sub of section.subsections)
+        for (const resource of sub.resources) {
+          const key = resourceKey(resource);
+          if (
+            selected.has(key) ||
+            objectIds.has(key) ||
+            resource.type === COMPOSITE_TYPE ||
+            !resource.actions.length
+          )
+            continue;
+          const object = businessObject(
+            {
+              type: resource.type,
+              id: resource.id,
+              actions: resource.actions.map((action) => action.name),
+            },
+            resource,
+          );
+          if (!object) continue;
+          objects.push(object);
+          objectIds.add(key);
+        }
 
   /**
    * A settings resource as an object of its own, with the real actions the server registers for it. Settings objects
@@ -501,6 +536,7 @@ export function permissionWorkspace(
           : {}),
         ...(isView ? { view: true } : {}),
         ...(risk ? { risk } : {}),
+        ...(action.humanOnly ? { humanOnly: text(action.humanOnly) } : {}),
       });
       bindings.set(id, {
         resource: { type: resource.type, id: resource.id },

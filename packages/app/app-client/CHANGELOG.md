@@ -1,5 +1,33 @@
 # @nocobase/app-client
 
+## 4.0.0-beta.17
+
+### Minor Changes
+
+- 35b5b3d: Keep every page in the application layout, plugin pages and covering child pages included, within a theme-configurable maximum content width (`--app-content-max-width`, 1440px by default) centered beside the sidebar. A signed-in route or system settings page that needs the whole content column, such as a board or a diagram, declares `layout: 'fullWidth'`; a covering child page in a page without the application layout keeps that page's width.
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 4.0.0-beta.16
+
+### Patch Changes
+
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+
+## 4.0.0-beta.15
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 4.0.0-beta.14
 
 ### Minor Changes

@@ -1,5 +1,65 @@
 # @nocobase/app-plugin-notification-web-push
 
+## 0.1.0-beta.15
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+
+## 0.1.0-beta.14
+
+### Patch Changes
+
+- cf17fe2: Accept a `badge` worker option: a monochrome image the worker passes to every notification, so Android shows the application's small icon in the status bar and notification header instead of the browser's.
+- Updated dependencies [10906e8]
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+
+## 0.1.0-beta.13
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- eb43366: Accept native browser push subscriptions, support per-service outbound proxies, and show the result of device test notifications.
+- 3bca07d: Let a push message carry the installed app's icon badge count and its version from `nextBadgeVersion()`; the worker sets or clears the badge when the push arrives and ignores a count older than the newest one a push or a page applied through `setAppBadge()`, and asks open windows to set it again.
+- eb43366: Open a clicked notification's target reliably: the worker focuses the running window before navigating it, and hands the target to a window it does not control.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 0.1.0-beta.12
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-i18n@1.0.0-beta.25
+  - @nocobase/app-plugin-notification@2.0.0-beta.12
+
 ## 0.1.0-beta.11
 
 ### Patch Changes

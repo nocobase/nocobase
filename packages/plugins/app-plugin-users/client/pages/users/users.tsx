@@ -10,8 +10,9 @@ import {
 import {
   DataTable,
   DataTableColumnHeader,
+  DataTableFilter,
 } from '../../components/data-table/index.js';
-import type { ColumnDef } from '@tanstack/react-table';
+import type { ColumnDef, Row } from '@tanstack/react-table';
 import { useSettingsData, useUserPermission } from './hooks.js';
 import {
   resolveListState,
@@ -50,6 +51,10 @@ import {
 } from '../../components/ui/select.js';
 import { ConfirmAction, SettingsError } from './shared.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 function UserName({ user }: { readonly user: ManagedUser }): ReactElement {
   const canUpdate = useUserPermission('update', user.id);
   const canAssign = useUserPermission('assign-role', user.id);
@@ -60,6 +65,46 @@ function UserName({ user }: { readonly user: ManagedUser }): ReactElement {
     </RecordLink>
   ) : (
     <span className='font-medium'>{user.name}</span>
+  );
+}
+
+function UserStatus({ user }: { readonly user: ManagedUser }): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  return (
+    <StatusBadge tone={user.disabledAt ? 'neutral' : 'success'}>
+      {t(user.disabledAt ? 'management.disabled' : 'management.enabled')}
+    </StatusBadge>
+  );
+}
+
+/** A user as one phone card: name and status, then email and assigned roles; `DataTable` adds the row's actions menu. */
+function UserCard({
+  user,
+  roles,
+}: {
+  readonly user: ManagedUser;
+  readonly roles: string;
+}): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  return (
+    <div className='flex flex-col gap-2 rounded-lg border p-4'>
+      <div className='flex flex-wrap items-center gap-2'>
+        <span className='min-w-0 break-words'>
+          <UserName user={user} />
+        </span>
+        <UserStatus user={user} />
+      </div>
+      <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'>
+        <dt className='text-muted-foreground'>{t('management.email')}</dt>
+        <dd className='min-w-0 truncate' title={user.email}>
+          {user.email}
+        </dd>
+        <dt className='text-muted-foreground'>
+          {t('management.assignedRoles')}
+        </dt>
+        <dd className='min-w-0 break-words'>{roles}</dd>
+      </dl>
+    </div>
   );
 }
 
@@ -210,6 +255,19 @@ export default function UsersPage(): ReactElement {
           })
         : option.label,
     [t],
+  );
+  const assignedRoles = useCallback(
+    (user: ManagedUser) =>
+      Object.entries(user.roleScopes)
+        .flatMap(([scopeKey, value]) => {
+          const scope = roleScopes.find((entry) => entry.key === scopeKey);
+          return (typeof value === 'string' ? [value] : value).map((key) => {
+            const option = scope?.options.find((entry) => entry.value === key);
+            return option ? roleText(option) : key;
+          });
+        })
+        .join(', ') || t('management.noAssignedRoles'),
+    [roleScopes, roleText, t],
   );
   const roleChoices = roleScopes.flatMap((scope) =>
     scope.options.map((option) => ({
@@ -364,34 +422,13 @@ export default function UsersPage(): ReactElement {
         id: 'status',
         header: t('management.status'),
         enableSorting: false,
-        cell: ({ row }) => (
-          <StatusBadge tone={row.original.disabledAt ? 'neutral' : 'success'}>
-            {t(
-              row.original.disabledAt
-                ? 'management.disabled'
-                : 'management.enabled',
-            )}
-          </StatusBadge>
-        ),
+        cell: ({ row }) => <UserStatus user={row.original} />,
       },
       {
         id: 'roles',
         header: t('management.assignedRoles'),
         enableSorting: false,
-        cell: ({ row }) =>
-          Object.entries(row.original.roleScopes)
-            .flatMap(([scopeKey, value]) => {
-              const scope = roleScopes.find((entry) => entry.key === scopeKey);
-              return (typeof value === 'string' ? [value] : value).map(
-                (key) => {
-                  const option = scope?.options.find(
-                    (entry) => entry.value === key,
-                  );
-                  return option ? roleText(option) : key;
-                },
-              );
-            })
-            .join(', ') || t('management.noAssignedRoles'),
+        cell: ({ row }) => assignedRoles(row.original),
       },
       {
         id: 'actions',
@@ -402,16 +439,25 @@ export default function UsersPage(): ReactElement {
         cell: ({ row }) => <UserActions user={row.original} reload={reload} />,
       },
     ],
-    [t, reload, roleScopes, roleText],
+    [t, reload, assignedRoles],
+  );
+  const renderCard = useCallback(
+    (row: Row<ManagedUser>) => (
+      <UserCard user={row.original} roles={assignedRoles(row.original)} />
+    ),
+    [assignedRoles],
   );
   const create =
     canCreate && canAssign ? (
       <Button
+        className={PHONE_PLUS}
         nativeButton={false}
         render={<Link to={{ pathname: 'create', search: location.search }} />}
+        aria-label={t('management.newUser')}
       >
-        <PlusIcon />
-        {t('management.newUser')}
+        <PlusIcon data-icon='inline-start' />
+        {/* A phone shows the plus alone, beside the page's title. */}
+        <span className='max-sm:sr-only'>{t('management.newUser')}</span>
       </Button>
     ) : null;
   return (
@@ -425,82 +471,6 @@ export default function UsersPage(): ReactElement {
           description={t('management.usersDescription')}
           actions={canShowCreate ? create : undefined}
         />
-        <div className='flex flex-wrap items-center gap-3'>
-          <Input
-            ref={searchRef}
-            className='w-full sm:max-w-xs'
-            value={query}
-            aria-label={t('management.userSearch')}
-            placeholder={t('management.userSearch')}
-            onCompositionStart={() => setComposing(true)}
-            onCompositionEnd={() => setComposing(false)}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <Select
-            items={['all', 'enabled', 'disabled'].map((value) => ({
-              value,
-              label: t(`management.${value}`),
-            }))}
-            value={status}
-            onValueChange={(value) => update('status', String(value))}
-          >
-            <SelectTrigger aria-label={t('management.status')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-              {['all', 'enabled', 'disabled'].map((item) => (
-                <SelectItem key={item} value={item}>
-                  {t(`management.${item}`)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            items={[
-              { value: 'all', label: t('management.allRoles') },
-              ...roleChoices,
-            ]}
-            value={selectedRole}
-            onValueChange={(value) => {
-              if (!value) return;
-              setParams(
-                (old) => {
-                  const next = new URLSearchParams(old);
-                  next.delete('page');
-                  if (value === 'all') {
-                    next.delete('roleScope');
-                    next.delete('role');
-                  } else {
-                    const [scope, key] = JSON.parse(value) as [string, string];
-                    next.set('roleScope', scope);
-                    next.set('role', key);
-                  }
-                  return next;
-                },
-                { replace: true },
-              );
-            }}
-          >
-            <SelectTrigger aria-label={t('management.roleFilter')}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-              {[
-                { value: 'all', label: t('management.allRoles') },
-                ...roleChoices,
-              ].map((option) => (
-                <SelectItem key={option.value} value={option.value}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {filtered && listState !== 'no-results' && (
-            <Button variant='ghost' onClick={clearFilters}>
-              {t('management.clear')}
-            </Button>
-          )}
-        </div>
         {Boolean(roleScope) !== Boolean(role) && (
           <p role='alert' className='text-sm text-destructive'>
             {t('management.roleFilterIncomplete')}
@@ -526,6 +496,100 @@ export default function UsersPage(): ReactElement {
           listState={listState}
           onRetry={request.reload}
           onClearFilters={clearFilters}
+          filtered={filtered}
+          search={
+            <Input
+              ref={searchRef}
+              className='w-full'
+              value={query}
+              aria-label={t('management.userSearch')}
+              placeholder={t('management.userSearch')}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          }
+          filters={
+            <>
+              <DataTableFilter label={t('management.status')}>
+                <Select
+                  items={['all', 'enabled', 'disabled'].map((value) => ({
+                    value,
+                    label: t(`management.${value}`),
+                  }))}
+                  value={status}
+                  onValueChange={(value) => update('status', String(value))}
+                >
+                  <SelectTrigger
+                    className='w-full'
+                    aria-label={t('management.status')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                    {['all', 'enabled', 'disabled'].map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {t(`management.${item}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </DataTableFilter>
+              <DataTableFilter label={t('management.roleFilter')}>
+                <Select
+                  items={[
+                    { value: 'all', label: t('management.allRoles') },
+                    ...roleChoices,
+                  ]}
+                  value={selectedRole}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    setParams(
+                      (old) => {
+                        const next = new URLSearchParams(old);
+                        next.delete('page');
+                        if (value === 'all') {
+                          next.delete('roleScope');
+                          next.delete('role');
+                        } else {
+                          const [scope, key] = JSON.parse(value) as [
+                            string,
+                            string,
+                          ];
+                          next.set('roleScope', scope);
+                          next.set('role', key);
+                        }
+                        return next;
+                      },
+                      { replace: true },
+                    );
+                  }}
+                >
+                  <SelectTrigger
+                    className='w-full'
+                    aria-label={t('management.roleFilter')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
+                    {[
+                      { value: 'all', label: t('management.allRoles') },
+                      ...roleChoices,
+                    ].map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </DataTableFilter>
+            </>
+          }
+          filterCount={(status !== 'all' ? 1 : 0) + (roleScope || role ? 1 : 0)}
+          getColumnLabel={(column) =>
+            column.id === 'name' ? t('management.name') : column.id
+          }
+          renderCard={renderCard}
         />
       </PageContainer>
       <Outlet context={{ reload }} />

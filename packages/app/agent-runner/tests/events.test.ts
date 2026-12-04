@@ -11,8 +11,19 @@ describe('event spool', () => {
   const server = new FakeServer();
   const runsDir = tempDir('nocobase-runner-spool-');
   let client: ApiClient;
+  const runnerKey = 'test-runner-header-value';
 
   beforeAll(async () => {
+    server.app.post('/gateway-error/:status', (c) => {
+      const status = c.req.param('status') === '502' ? 502 : 413;
+      const title = status === 502 ? 'Bad Gateway' : 'Payload Too Large';
+      return c.html(
+        `<html><head><title>${title}\n${runnerKey} ${'x'.repeat(250)} tail</title></head>` +
+          '<body>Reflected request details</body></html>',
+        status,
+        { server: 'nginx/1.25.3' },
+      );
+    });
     await server.listen();
     server.registrationTokens.add('t');
     server.runners.set('r1', {
@@ -126,5 +137,40 @@ describe('event spool', () => {
     spool.push({ type: 'text', content: 'x' });
     expect(await spool.drain(2_000)).toBe(false);
     expect(fatal).toBe('LEASE_LOST');
+  });
+
+  it.each([
+    { status: 502, title: 'Bad Gateway', transient: true },
+    { status: 413, title: 'Payload Too Large', transient: false },
+  ])('logs a redacted gateway response for HTTP $status', async (test) => {
+    const messages: string[] = [];
+    const spool = EventSpool.open({
+      runsDir,
+      runId: `gateway-${test.status}`,
+      route: `/gateway-error/${test.status}`,
+      client: new ApiClient({
+        server: server.url,
+        headers: { [HEADERS.runnerKey]: runnerKey },
+      }),
+      firstSeq: 1,
+      log: (message) => messages.push(message),
+    });
+
+    spool.push({ type: 'text', content: 'test' });
+    await spool.flush();
+
+    expect(spool.size).toBe(1);
+    expect(spool.failure?.status).toBe(
+      test.transient ? undefined : test.status,
+    );
+    expect(messages).toHaveLength(1);
+    const message = messages[0];
+    expect(message).toContain(`answered ${test.status} (server="nginx/1.25.3"`);
+    const preview = /body="([^"]*)"/u.exec(message)?.[1];
+    expect(preview).toHaveLength(200);
+    expect(preview).toMatch(
+      new RegExp(`^${test.title} \\[REDACTED\\] x+…$`, 'u'),
+    );
+    expect(message).not.toContain('Reflected request details');
   });
 });

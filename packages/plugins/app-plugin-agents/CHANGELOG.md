@@ -1,5 +1,123 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.26
+
+### Patch Changes
+
+- 0aa9a2d: Open the Agent panel at once on its first use. The panel's code and the data its first screen shows (the agents, the chat models and the conversation list) now load once the page has finished loading after sign-in and the browser is idle, and as soon as the Agent button is hovered or focused, into the plugin's query cache. Until the code arrives, a placeholder of the panel's size — its title bar, loading rows and the message box's outline — stands in for it beside the page, or full screen on a phone; ⌘J / Ctrl+J and Escape close it and return the focus as they do for the panel. The panel no longer goes through `React.lazy`, whose Suspense reveal throttle held a first opening back for up to 300 ms after its code had arrived, and it loads only the panel rather than the conversation page and workspace that share its entry. A browser with data saving turned on loads the panel only when it is reached for.
+- @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+
+## 2.0.0-beta.25
+
+### Patch Changes
+
+- 047b455: Agents get business actions without application wiring. A plugin marks an action that every agent may take for a person who holds it with `agentDefault: true`, next to `humanOnly` for one no agent takes. Without a catalog or a gate of the application's own, the agents plugin offers the actions of the businesses placed under Business, gives every agent the `agentDefault` ones, and lets a run hold those the person who woke it holds. The role editor lists the businesses plugins place under Business without the application selecting them, and marks human-only actions. The Agent page's Business actions tab lists the actions only a person takes, links to Roles & permissions, and previews what a chosen person could do through the agent (`GET /api/agents/{agentId}/reach`).
+- 754ead8: Compress runner event and completion reports to reduce bandwidth and help large reports pass through request-size limits. Use JSON when the application lacks gzip support or replies with HTTP 415.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [12a2031]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [754ead8]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [e29cabb]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/agent-protocol@0.1.0-beta.26
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-cli-client@0.1.0-beta.30
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.24
+
+### Patch Changes
+
+- 99a369c: Allow indexed enum equality lookups while preserving case-sensitive filtering under the supported default collations. Add indexes for agent session lookups by subject and scheduler occurrence reconciliation by status.
+- b2f673a: Load conversation usage faster by keeping each conversation run's latest context window on the run instead of searching its event history.
+- 3969b7e: Reduce duplicate reads when loading or acknowledging agent conversations and pause conversation polling in hidden tabs.
+- a54f2e0: Reduce database contention from frequent Runner requests by throttling authentication timestamp writes.
+- deb6faa: Keep runner system prompts stable across resumed turns and deliver workspace changes and recovery history through the user turn.
+- d25946f: Report run-only Claude usage after resuming a session and use the reporting price table to estimate conversation costs, including cache-write tokens.
+- 14ea7dd: Reduce database work when runners report a batch of run events.
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+  - @nocobase/app-cli@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+
+## 2.0.0-beta.23
+
+### Minor Changes
+
+- f4903ea: Narrow the usage report to one subject with `subjectKind` and `subjectId`, covering every day of that subject's runs unless a start is given. Subjects the caller may no longer see are no longer named in the report: runs they woke or own there still count, under one unnamed row.
+
+### Patch Changes
+
+- 6c48b5d: Load run usage reports faster and fetch group filter options without generating a second report.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/markdown-mermaid@0.1.0-beta.3
+  - @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.22
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- 24d0cad: Give OpenCode time to activate providers on offline machines, recognize credentials configured in OpenCode JSONC, and show model discovery failures with safe diagnostics on the runtime details page. Load run skills alongside skills from the operator's OpenCode configuration.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [24d0cad]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-plugin-file@1.0.0-beta.35
+  - @nocobase/agent-protocol@0.1.0-beta.25
+  - @nocobase/acp-bridge@1.0.0-beta.9
+  - @nocobase/app-cli-client@0.1.0-beta.28
+  - @nocobase/app-cli@1.0.0-beta.41
+
 ## 2.0.0-beta.21
 
 ### Minor Changes

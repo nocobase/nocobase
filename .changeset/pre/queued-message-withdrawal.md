@@ -1,6 +1,5 @@
 ---
 '@nocobase/acp-bridge': minor
-'@nocobase/app-plugin-agent-sessions': minor
 '@nocobase/app-cli-client': patch
 ---
 

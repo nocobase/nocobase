@@ -12,7 +12,6 @@ import {
   localNameFor,
   readClientPlugins,
 } from '../src/lib/client-plugins.ts';
-import type { ClientPluginsEditor } from '../src/lib/client-plugins.ts';
 
 const created: string[] = [];
 
@@ -31,15 +30,10 @@ function moduleDirectory(packageName: string): string {
   return path.dirname(require.resolve(`${packageName}/package.json`));
 }
 
-/**
- * Builds a throwaway application. The editor resolves TypeScript from the application rather than from the CLI, so a
- * temporary directory only becomes editable once a compiler is reachable from it; linking the one this repository
- * already installs keeps the test honest about that lookup instead of stubbing it out.
- */
 async function createApp({
   prettier = false,
-  typescript = true,
-}: { prettier?: boolean; typescript?: boolean } = {}): Promise<string> {
+  typescript = 'typescript',
+}: { prettier?: boolean; typescript?: string | false } = {}): Promise<string> {
   const appRoot = await mkdtemp(path.join(os.tmpdir(), 'app-cli-client-'));
   created.push(appRoot);
   await writeFile(
@@ -49,7 +43,7 @@ async function createApp({
   await mkdir(path.join(appRoot, 'node_modules'), { recursive: true });
   if (typescript) {
     await symlink(
-      moduleDirectory('typescript'),
+      moduleDirectory(typescript),
       path.join(appRoot, 'node_modules', 'typescript'),
       'junction',
     );
@@ -62,10 +56,6 @@ async function createApp({
     );
   }
   return appRoot;
-}
-
-async function createEditor(): Promise<ClientPluginsEditor> {
-  return createClientPluginsEditor(await createApp());
 }
 
 const HEADER = `import {
@@ -90,7 +80,7 @@ function sourceWith(...shortNames: string[]): string {
 }
 
 // Exercise Node's native ESM loader without Vitest's URL transforms or fallback module lookup paths.
-function checkCompilerInNode(appRoot: string, assertion: string): void {
+function checkEditorInNode(appRoot: string, assertion: string): void {
   const editorUrl = new URL('../src/lib/client-plugins.ts', import.meta.url);
   execFileSync(
     process.execPath,
@@ -99,72 +89,30 @@ function checkCompilerInNode(appRoot: string, assertion: string): void {
       '--eval',
       `import assert from 'node:assert/strict';
 import { createClientPluginsEditor } from ${JSON.stringify(editorUrl.href)};
-const appRoot = process.argv[1];
 ${assertion}`,
-      appRoot,
     ],
-    { env: { ...process.env, NODE_PATH: '' }, timeout: 30_000 },
+    { cwd: appRoot, env: { ...process.env, NODE_PATH: '' }, timeout: 30_000 },
   );
 }
 
-describe('loading the application TypeScript compiler', () => {
-  it('loads a compiler entry whose path contains URL characters', async () => {
-    const appRoot = await createApp({ typescript: false });
-    const compilerRoot = path.join(appRoot, 'node_modules', 'typescript');
-    const entry = 'compiler #entry.cjs';
-    await mkdir(compilerRoot);
-    await writeFile(
-      path.join(compilerRoot, 'package.json'),
-      JSON.stringify({ name: 'typescript', main: entry }),
-    );
-    await writeFile(
-      path.join(compilerRoot, entry),
-      `module.exports = require(${JSON.stringify(require.resolve('typescript'))});\n`,
-    );
-
-    checkCompilerInNode(
-      appRoot,
-      `const editor = await createClientPluginsEditor(appRoot);
-assert.deepEqual(editor.list(${JSON.stringify(sourceWith('alpha'))}), [
+describe('application TypeScript compatibility', () => {
+  it.each(['typescript', 'typescript7', false] as const)(
+    'edits source with application TypeScript set to %s',
+    async (typescript) => {
+      const appRoot = await createApp({ typescript });
+      checkEditorInNode(
+        appRoot,
+        `const editor = createClientPluginsEditor();
+const original = ${JSON.stringify(sourceWith('alpha'))};
+const added = editor.add(original, '@nocobase/app-plugin-beta');
+assert.deepEqual(editor.list(added.sourceText), [
   { localName: 'alpha', packageName: '@nocobase/app-plugin-alpha' },
-]);`,
-    );
-  });
-
-  it('reports a missing compiler', async () => {
-    const appRoot = await createApp({ typescript: false });
-
-    checkCompilerInNode(
-      appRoot,
-      `await assert.rejects(createClientPluginsEditor(appRoot), {
-  name: 'MissingTypeScriptError',
-  message: /TypeScript is not installed/,
-});`,
-    );
-  });
-
-  it('preserves errors thrown by an installed compiler', async () => {
-    const appRoot = await createApp({ typescript: false });
-    const compilerRoot = path.join(appRoot, 'node_modules', 'typescript');
-    await mkdir(compilerRoot);
-    await writeFile(
-      path.join(compilerRoot, 'package.json'),
-      JSON.stringify({ name: 'typescript', main: 'index.cjs' }),
-    );
-    await writeFile(
-      path.join(compilerRoot, 'index.cjs'),
-      "throw Object.assign(new Error('Compiler dependency is missing'), { code: 'MODULE_NOT_FOUND' });\n",
-    );
-
-    checkCompilerInNode(
-      appRoot,
-      `await assert.rejects(createClientPluginsEditor(appRoot), {
-  name: 'Error',
-  code: 'MODULE_NOT_FOUND',
-  message: 'Compiler dependency is missing',
-});`,
-    );
-  });
+  { localName: 'beta', packageName: '@nocobase/app-plugin-beta' },
+]);
+assert.equal(editor.remove(added.sourceText, '@nocobase/app-plugin-beta').sourceText, original);`,
+      );
+    },
+  );
 });
 
 describe('localNameFor', () => {
@@ -200,8 +148,8 @@ describe('clientPluginEntrySpecifier', () => {
 });
 
 describe('listClientPlugins', () => {
-  it('returns registered packages in registration order', async () => {
-    const editor = await createEditor();
+  it('returns registered packages in registration order', () => {
+    const editor = createClientPluginsEditor();
 
     expect(
       editor.list(sourceWith('alpha', 'beta', 'gamma')).map((entry) => entry),
@@ -212,14 +160,14 @@ describe('listClientPlugins', () => {
     ]);
   });
 
-  it('returns nothing for an empty registration array', async () => {
-    const editor = await createEditor();
+  it('returns nothing for an empty registration array', () => {
+    const editor = createClientPluginsEditor();
 
     expect(editor.list(sourceWith())).toEqual([]);
   });
 
-  it('ignores an entry that no import binds', async () => {
-    const editor = await createEditor();
+  it('ignores an entry that no import binds', () => {
+    const editor = createClientPluginsEditor();
     const source = sourceWith('alpha').replace(
       '  alpha(),',
       '  alpha(),\n  strayThing(),',
@@ -233,7 +181,7 @@ describe('listClientPlugins', () => {
   it('recognises an app still wired to the pre-barrel entry', async () => {
     // Apps registered before the barrel gained its default export import `<package>/client/plugin`. Reading those as
     // unregistered would make `register` add a second, conflicting import for a plugin that is already wired.
-    const editor = await createEditor();
+    const editor = createClientPluginsEditor();
     const legacy = sourceWith('alpha').replace(
       "'@nocobase/app-plugin-alpha/client'",
       "'@nocobase/app-plugin-alpha/client/plugin'",
@@ -244,8 +192,8 @@ describe('listClientPlugins', () => {
     ]);
   });
 
-  it('leaves a pre-barrel registration alone rather than duplicating it', async () => {
-    const editor = await createEditor();
+  it('leaves a pre-barrel registration alone rather than duplicating it', () => {
+    const editor = createClientPluginsEditor();
     const legacy = sourceWith('alpha').replace(
       "'@nocobase/app-plugin-alpha/client'",
       "'@nocobase/app-plugin-alpha/client/plugin'",
@@ -257,8 +205,8 @@ describe('listClientPlugins', () => {
     expect(added.sourceText).toBe(legacy);
   });
 
-  it('rejects a file that never calls defineClientPlugins', async () => {
-    const editor = await createEditor();
+  it('rejects a file that never calls defineClientPlugins', () => {
+    const editor = createClientPluginsEditor();
 
     expect(() => editor.list('export default 1;\n')).toThrow(
       'must call defineClientPlugins()',
@@ -267,8 +215,8 @@ describe('listClientPlugins', () => {
 });
 
 describe('addClientPlugin', () => {
-  it('adds both the import and the registration entry', async () => {
-    const editor = await createEditor();
+  it('adds both the import and the registration entry', () => {
+    const editor = createClientPluginsEditor();
 
     const added = editor.add(
       sourceWith('alpha'),
@@ -286,8 +234,8 @@ describe('addClientPlugin', () => {
     ]);
   });
 
-  it('appends rather than sorting, so contribution order survives', async () => {
-    const editor = await createEditor();
+  it('appends rather than sorting, so contribution order survives', () => {
+    const editor = createClientPluginsEditor();
 
     const added = editor.add(
       sourceWith('zulu', 'alpha'),
@@ -301,8 +249,8 @@ describe('addClientPlugin', () => {
     ]);
   });
 
-  it('is idempotent, so re-adding reports no change', async () => {
-    const editor = await createEditor();
+  it('is idempotent, so re-adding reports no change', () => {
+    const editor = createClientPluginsEditor();
     const once = editor.add(sourceWith('alpha'), '@nocobase/app-plugin-beta');
 
     const twice = editor.add(once.sourceText, '@nocobase/app-plugin-beta');
@@ -312,8 +260,8 @@ describe('addClientPlugin', () => {
     expect(editor.list(twice.sourceText)).toHaveLength(2);
   });
 
-  it('produces a usable file when the registration array is empty', async () => {
-    const editor = await createEditor();
+  it('produces a usable file when the registration array is empty', () => {
+    const editor = createClientPluginsEditor();
 
     const added = editor.add(sourceWith(), '@nocobase/app-plugin-audit-log');
 
@@ -325,8 +273,8 @@ describe('addClientPlugin', () => {
     expect(added.sourceText).not.toMatch(/\[\s*,/u);
   });
 
-  it('refuses to shadow a binding the author already uses', async () => {
-    const editor = await createEditor();
+  it('refuses to shadow a binding the author already uses', () => {
+    const editor = createClientPluginsEditor();
     const source = `import auditLog from './my-own-helper';\n${sourceWith()}`;
 
     expect(() => editor.add(source, '@nocobase/app-plugin-audit-log')).toThrow(
@@ -336,8 +284,8 @@ describe('addClientPlugin', () => {
 });
 
 describe('removeClientPlugin', () => {
-  it('removes both the import and the registration entry', async () => {
-    const editor = await createEditor();
+  it('removes both the import and the registration entry', () => {
+    const editor = createClientPluginsEditor();
 
     const removed = editor.remove(
       sourceWith('alpha', 'beta'),
@@ -351,8 +299,8 @@ describe('removeClientPlugin', () => {
     ]);
   });
 
-  it('reports no change for a plugin that is not registered', async () => {
-    const editor = await createEditor();
+  it('reports no change for a plugin that is not registered', () => {
+    const editor = createClientPluginsEditor();
     const source = sourceWith('alpha');
 
     const removed = editor.remove(source, '@nocobase/app-plugin-missing');
@@ -361,8 +309,8 @@ describe('removeClientPlugin', () => {
     expect(removed.sourceText).toBe(source);
   });
 
-  it('leaves no doubled or dangling comma when the middle entry goes', async () => {
-    const editor = await createEditor();
+  it('leaves no doubled or dangling comma when the middle entry goes', () => {
+    const editor = createClientPluginsEditor();
 
     const removed = editor.remove(
       sourceWith('alpha', 'beta', 'gamma'),
@@ -373,8 +321,8 @@ describe('removeClientPlugin', () => {
     expect(removed.sourceText).not.toMatch(/,\s*,/u);
   });
 
-  it('leaves no doubled or dangling comma when the last entry goes', async () => {
-    const editor = await createEditor();
+  it('leaves no doubled or dangling comma when the last entry goes', () => {
+    const editor = createClientPluginsEditor();
 
     const removed = editor.remove(
       sourceWith('alpha', 'beta', 'gamma'),
@@ -388,8 +336,8 @@ describe('removeClientPlugin', () => {
   // Removing the sole entry has to take the comma it carried with it. Leaving it behind produces
   // `defineClientPlugins([,])`, an array hole rather than an empty array, which iterates one `undefined` and crashes
   // the application at boot. Reached by unregistering an app's last client plugin.
-  it('leaves a valid empty array when the only entry goes', async () => {
-    const editor = await createEditor();
+  it('leaves a valid empty array when the only entry goes', () => {
+    const editor = createClientPluginsEditor();
 
     const removed = editor.remove(
       sourceWith('alpha'),
@@ -404,8 +352,8 @@ describe('removeClientPlugin', () => {
     expect(removed.sourceText).toBe(sourceWith());
   });
 
-  it('round-trips through an empty array, so the last add and remove cancel out', async () => {
-    const editor = await createEditor();
+  it('round-trips through an empty array, so the last add and remove cancel out', () => {
+    const editor = createClientPluginsEditor();
     const original = sourceWith();
 
     const added = editor.add(original, '@nocobase/app-plugin-alpha');
@@ -417,8 +365,8 @@ describe('removeClientPlugin', () => {
     expect(removed.sourceText).toBe(original);
   });
 
-  it('round-trips, so add then remove restores the original byte for byte', async () => {
-    const editor = await createEditor();
+  it('round-trips, so add then remove restores the original byte for byte', () => {
+    const editor = createClientPluginsEditor();
     const original = sourceWith('alpha', 'beta', 'gamma');
 
     const added = editor.add(original, '@nocobase/app-plugin-delta');
@@ -429,6 +377,42 @@ describe('removeClientPlugin', () => {
 
     expect(added.changed).toBe(true);
     expect(removed.sourceText).toBe(original);
+  });
+});
+
+describe('sparse plugin registrations', () => {
+  it.each([
+    ['alpha(), , beta()', 'alpha(), ,'],
+    ['alpha(), , beta(),', 'alpha(), ,'],
+    [', , beta()', ', ,'],
+    ['alpha(), beta(), ,', 'alpha(), ,'],
+    ['beta(), , alpha()', ' , alpha()'],
+  ])(
+    'removes beta from [%s] without removing other slots',
+    (entries, expected) => {
+      const editor = createClientPluginsEditor();
+      const original = sourceWith('alpha', 'beta').replace(
+        /defineClientPlugins\(\[[^\]]*\]\)/u,
+        `defineClientPlugins([${entries}])`,
+      );
+
+      const removed = editor.remove(original, '@nocobase/app-plugin-beta');
+      expect(removed.sourceText).toContain(
+        `defineClientPlugins([${expected}])`,
+      );
+      expect(removed.sourceText).not.toContain('@nocobase/app-plugin-beta');
+    },
+  );
+
+  it('appends a registration after a trailing hole', () => {
+    const editor = createClientPluginsEditor();
+    const original = sourceWith('alpha').replace('alpha(),', 'alpha(), ,');
+    const added = editor.add(original, '@nocobase/app-plugin-beta');
+
+    expect(added.sourceText).toMatch(/alpha\(\), ,\s+beta\(\),/u);
+    expect(
+      editor.list(added.sourceText).map((entry) => entry.localName),
+    ).toEqual(['alpha', 'beta']);
   });
 });
 
@@ -450,7 +434,7 @@ describe('readClientPlugins', () => {
     const appRoot = await createApp();
 
     const file = await readClientPlugins(appRoot);
-    const editor = await createClientPluginsEditor(appRoot);
+    const editor = createClientPluginsEditor();
     const added = editor.add(file.sourceText, '@nocobase/app-plugin-audit-log');
 
     expect(file.exists).toBe(false);

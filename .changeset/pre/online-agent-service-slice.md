@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-plugin-agents": minor
-"@nocobase/app-plugin-projects": patch
 "@nocobase/api-client": patch
 ---
 

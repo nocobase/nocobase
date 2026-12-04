@@ -1,0 +1,53 @@
+---
+function: Application setup and operations
+---
+
+```json
+[
+  {
+    "key": "application-tools.configure",
+    "title": "An app operator initializes and validates a new application configuration",
+    "expected": "The configuration check confirms the selected database and application settings."
+  },
+  {
+    "key": "application-tools.install",
+    "title": "An app operator provisions a fresh application from a template",
+    "expected": "The created application reaches its sign-in page after installation and startup.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.build-start",
+    "title": "An app operator starts a production build",
+    "expected": "The deployed entry URL serves the application and an authorized user can sign in.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.upgrade",
+    "title": "An app operator upgrades a previously generated application",
+    "expected": "The upgraded application opens with its existing data and retained user customizations.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.register-plugin",
+    "title": "An app operator registers a plugin",
+    "expected": "The application reports the plugin registration and exposes the plugin's enabled feature after restart.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.api-document",
+    "title": "An app developer opens the authenticated API documentation",
+    "expected": "The document lists callable operations with their request and response schemas.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.database-migrate",
+    "title": "An app operator applies pending database migrations",
+    "expected": "The application reports the migrations as applied and can read previously stored data."
+  },
+  {
+    "key": "application-tools.template-print",
+    "title": "A user prints an application document using a saved template",
+    "expected": "The rendered output contains the intended record fields in their configured positions."
+  }
+]
+```

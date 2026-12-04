@@ -2,19 +2,35 @@
 // repository into a worktree of its own, runs a tiny build that produces a tarball, and streams it to the fake
 // server's upload route; plus failures, the timeout, cancelling, and what the command can see.
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 
 import { buildJobEnv } from '../src/core/jobs/env.ts';
 import { LineChunker } from '../src/core/jobs/process.ts';
-import type { BuildJobSpec } from '../src/protocol/index.ts';
+import { jobRecordKey } from '../src/core/supervisor.ts';
+import { runLogPath, runnerPaths } from '../src/lib/home.ts';
+import {
+  RUNNER_ROUTES,
+  routePath,
+  type BuildJobSpec,
+} from '../src/protocol/index.ts';
 import { FakeServer, waitFor, type FakeJob } from './fake-server.ts';
 import {
   cliEnv,
   git,
+  makeRemote,
+  makeRemoteTemplate,
+  publishSeed,
   groupAlive,
-  registerRunner,
   removeDir,
   startDaemon,
   stopDaemon,
@@ -70,8 +86,22 @@ describe('jobs', () => {
   let scratch: string;
   let env: NodeJS.ProcessEnv;
   let remote: string;
-  let seed: string;
+  let template: string;
+  let head: string;
   const daemons: Daemon[] = [];
+
+  beforeAll(() => {
+    template = tempDir('runner-jobs-template-');
+    makeRemoteTemplate(template, 'app');
+    const seed = path.join(template, 'app-seed');
+    writeFileSync(path.join(seed, 'build.sh'), BUILD_SCRIPT);
+    writeFileSync(path.join(seed, 'VERSION'), '1.0.0\n');
+    git(['add', '.'], seed);
+    git([...COMMIT, 'build'], seed);
+    publishSeed(template, 'app');
+    head = git(['rev-parse', 'HEAD'], seed);
+  });
+  afterAll(() => removeDir(template));
 
   beforeEach(async () => {
     server = new FakeServer();
@@ -82,20 +112,9 @@ describe('jobs', () => {
       NOCOBASE_RUNNER_LEAK_CHECK: 'should-not-leak',
       SSH_AUTH_SOCK: '/tmp/should-not-leak.sock',
     });
-    await registerRunner(server.url, env);
+    await server.seedRunner(home);
 
-    // A bare "remote" with a tiny project: a build script and a version file, on `main` and a side branch.
-    const bare = path.join(scratch, 'app.git');
-    seed = path.join(scratch, 'seed');
-    git(['init', '--quiet', '--bare', '--initial-branch=main', bare]);
-    git(['init', '--quiet', '--initial-branch=main', seed]);
-    writeFileSync(path.join(seed, 'build.sh'), BUILD_SCRIPT);
-    writeFileSync(path.join(seed, 'VERSION'), '1.0.0\n');
-    git(['add', '.'], seed);
-    git([...COMMIT, 'build'], seed);
-    git(['remote', 'add', 'origin', bare], seed);
-    git(['push', '--quiet', 'origin', 'main'], seed);
-    remote = `file://${bare}`;
+    remote = makeRemote(scratch, 'app', template);
   });
 
   afterEach(async () => {
@@ -112,10 +131,8 @@ describe('jobs', () => {
     return started;
   };
 
-  const head = (): string => git(['rev-parse', 'HEAD'], seed);
-
   const build = (overrides: Partial<BuildJobSpec> = {}): BuildJobSpec => ({
-    repo: { url: remote, ref: 'main', sha: head() },
+    repo: { url: remote, ref: 'main', sha: head },
     command: { argv: ['sh', 'build.sh'] },
     env: [
       { name: 'BUILD_FLAVOR', value: 'preview' },
@@ -163,11 +180,19 @@ describe('jobs', () => {
   });
 
   it('builds a commit in a worktree of its own and uploads the output with the given headers', async () => {
+    server.gzipRequests = true;
     const job = server.enqueueJob({ kind: 'build', spec: build() });
     daemon();
     await ended(job);
     expect(job.fail).toBeUndefined();
     expect(job.status).toBe('completed');
+    const jobId = job.payload.job.id;
+    expect(new Set(server.gzipReports)).toEqual(
+      new Set([
+        routePath(RUNNER_ROUTES.jobEvents, { jobId }),
+        routePath(RUNNER_ROUTES.jobComplete, { jobId }),
+      ]),
+    );
 
     // The upload arrived with exactly the headers given, and its checksum matches what the runner reports.
     expect(server.uploads).toHaveLength(1);
@@ -183,7 +208,7 @@ describe('jobs', () => {
     expect(upload?.headers).not.toHaveProperty('x-nocobase-runner-key');
     expect(job.result).toEqual({
       kind: 'build',
-      sha: head(),
+      sha: head,
       exitCode: 0,
       durationMs: expect.any(Number),
       outputs: [
@@ -276,9 +301,32 @@ describe('jobs', () => {
     });
     daemon();
     await ended(byRef);
-    expect(byRef.result).toMatchObject({ kind: 'build', sha: head() });
+    expect(byRef.result).toMatchObject({ kind: 'build', sha: head });
     await ended(missing);
     expect(missing.fail).toMatchObject({ reason: 'checkoutFailed' });
+  });
+
+  it('logs the gateway error before retrying the job failure report', async () => {
+    const job = server.enqueueJob({
+      kind: 'build',
+      spec: build({ command: { shell: 'exit 3' } }),
+    });
+    const jobId = job.payload.job.id;
+    const route = routePath(RUNNER_ROUTES.jobFail, { jobId });
+    server.gatewayErrorOnNextReport = route;
+
+    daemon();
+    await ended(job);
+
+    expect(job.fail).toMatchObject({ reason: 'commandFailed', exitCode: 3 });
+    const logFile = runLogPath(runnerPaths(home), jobRecordKey(jobId));
+    const messages = readFileSync(logFile, 'utf8')
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line).msg);
+    expect(messages).toContain(
+      `job ${jobId}: report failed (POST ${route} answered 502 (server="nginx" body="502 Bad Gateway")); retrying`,
+    );
   });
 
   it('reports a failing command with its exit code, and a missing output', async () => {
@@ -295,13 +343,13 @@ describe('jobs', () => {
     expect(failing.fail).toMatchObject({
       reason: 'commandFailed',
       exitCode: 3,
-      sha: head(),
+      sha: head,
       detail: expect.stringContaining('broken'),
     });
     await ended(noOutput);
     expect(noOutput.fail).toMatchObject({
       reason: 'outputMissing',
-      sha: head(),
+      sha: head,
     });
     expect(server.uploads).toHaveLength(0);
   });

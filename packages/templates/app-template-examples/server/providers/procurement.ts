@@ -85,7 +85,19 @@ export class ProcurementService {
   }
   async list(
     actor: ProcurementActor,
-    options: { q: string; status?: string; page: number; pageSize: number },
+    options: {
+      q: string;
+      status?: string;
+      page: number;
+      pageSize: number;
+      /** Further conditions and an order of the caller's own, such as a table's settings; scope still applies. */
+      where?: (
+        f: import('@nocobase/db').FilterBuilder,
+      ) => import('@nocobase/db').FilterNode;
+      sort?: import('@nocobase/db').FindManyOptions<
+        import('@nocobase/db').Row
+      >['sort'];
+    },
   ) {
     this.require(actor);
     const filter = (f: import('@nocobase/db').FilterBuilder) =>
@@ -104,12 +116,13 @@ export class ProcurementService {
         ]),
         ...(options.q ? [f.string('title').includes(options.q)] : []),
         ...(options.status ? [f.string('status').eq(options.status)] : []),
+        ...(options.where ? [options.where(f)] : []),
       ]);
     const repo = this.connection.repository('procurementRequests');
     const [rows, total] = await Promise.all([
       repo.findMany({
         filter,
-        sort: (s) => s.field('createdAt').desc(),
+        sort: options.sort ?? ((s) => s.field('createdAt').desc()),
         limit: options.pageSize,
         offset: (options.page - 1) * options.pageSize,
       }),

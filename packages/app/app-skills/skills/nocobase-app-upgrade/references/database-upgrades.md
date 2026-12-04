@@ -42,7 +42,7 @@ For an app-installer installation, do not run actual repair as preparation for a
 
 For a source application, after completing the independent checksum check, any required repair, and the documented data preparation, review the pending tasks again with the apply preview and execute `pnpm nocobase db apply --json` within the authorized upgrade scope. For a deployment, keep backup, repair, migration, and recovery inside the established maintenance procedure; use the ordinary installer upgrade directly when no repair is needed. Check the command result and relevant application behavior, including reads and writes affected by the migration; a running process alone is insufficient. Keep the reviewed checksum changes, migration results, and recovery path in the upgrade report.
 
-If a migration rejects existing data, preserve it and resolve the reported records under a data migration plan before retrying. For example, shortening a stored archive key without moving the corresponding archive breaks downloads. Do not silently truncate data to make a constraint pass.
+If a migration rejects existing data, preserve it and resolve the reported records under a data migration plan before retrying. Do not silently truncate data to make a constraint pass.
 
 MySQL DDL can leave partial tables or indexes after a failed migration without a successful history entry. Checksum repair cannot reconcile those objects. Preserve a database containing application data and diagnose the partial schema before retrying. A new empty database is appropriate only when the failed installation is confirmed disposable; never infer that from a missing history entry.
 
@@ -52,13 +52,6 @@ A code rollback does not run migration `down()` methods. If the applied correcti
 
 app-installer can restore the SQLite databases it backed up. It does not back up or restore external MySQL, PostgreSQL, or SQL Server databases; `--backup-done` acknowledges an operator backup, not automatic restoration. An exit reporting that the previous release is running does not prove an external database was restored. Use `--no-restore` only when retaining the upgraded schema is an intentional, verified compatible choice.
 
-## Known correction: agents and releases MySQL indexes
+## Known correction: Agents MySQL index
 
-When the installed plugins cross the index correction described in the [agents upgrade notes](https://github.com/nocobase/nocobase/blob/943a9a8a80cc1f76c7a01ecd4965a2a0c51be1eb/packages/plugins/app-plugin-agents/docs/mysql-installation-upgrade.md) or [releases upgrade notes](https://github.com/nocobase/nocobase/blob/943a9a8a80cc1f76c7a01ecd4965a2a0c51be1eb/packages/plugins/app-plugin-releases/docs/mysql-installation-upgrade.md), check these task identities against the target sources and database history:
-
-| Registered plugin               | Corrected creation migration     | Forward correction                     |
-| ------------------------------- | -------------------------------- | -------------------------------------- |
-| `@nocobase/app-plugin-agents`   | `202610020003_ag_create_runs`    | `202610260001_ag_drop_directory_index` |
-| `@nocobase/app-plugin-releases` | `202610020001_rel_create_tables` | `202610260002_rel_bound_artifact_keys` |
-
-The documented checksum changes apply to installations that executed the old creation sources on any supported dialect, not only MySQL. Only installed plugins are relevant. New databases that run the corrected sources need no checksum acknowledgment; their forward corrections may skip without a history entry. Existing old schemas require the forward corrections, which are irreversible when applied. The releases correction rejects archive keys longer than 172 characters before changing the schema; follow the release notes for data handling rather than rewriting keys independently of stored archives. Treat any other checksum difference as separate evidence to investigate.
+When an installed version crosses the correction described in the [Agents upgrade notes](https://github.com/nocobase/nocobase/blob/943a9a8a80cc1f76c7a01ecd4965a2a0c51be1eb/packages/plugins/app-plugin-agents/docs/mysql-installation-upgrade.md), compare `202610020003_ag_create_runs` (corrected creation migration) and `202610260001_ag_drop_directory_index` (forward correction) against the target sources and database history. The checksum change applies to installations that executed the old creation migration on any supported dialect. The forward correction is irreversible when applied to the old schema and may skip without a history entry on new schemas. Investigate other checksum differences separately.

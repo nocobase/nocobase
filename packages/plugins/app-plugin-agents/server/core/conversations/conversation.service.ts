@@ -60,7 +60,6 @@ import {
   MESSAGE_PAGE_DEFAULT,
   MESSAGE_PAGE_MAX,
   type ChatAgent,
-  type ChatAvailability,
   type ConversationAttentionCounts,
   type ConversationUsage,
   type ConversationNeedsYou,
@@ -81,6 +80,7 @@ import { runnerTakesAgent, type Runner } from '../../../shared/runners.js';
 import { CONSULT_MAX_DEPTH, type Run } from '../../../shared/runs.js';
 import { ACCESS_NAMESPACE } from '../../../shared/access.js';
 import { sampleValue } from '../../../shared/briefs.js';
+import { DEFAULT_CURRENCY } from '../../../shared/reports.js';
 import type { Clock } from '../../kernel/clock.js';
 import {
   forbidden,
@@ -93,8 +93,11 @@ import type { IdSource } from '../../kernel/ids.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { People } from '../../kernel/people.js';
 import type { Tx, TxRunner } from '../../kernel/tx.js';
-import { type AgentService, findAgent } from '../agents/index.js';
+import { type AgentService, findAgent, findAgents } from '../agents/index.js';
 import { agentNamesOf } from '../agents/agent.store.js';
+import { listPrices } from '../reports/prices.js';
+import { groupUsageTokens } from '../reports/usage-query.js';
+import { summarizeTokens } from '../reports/usage.js';
 import type { RunnerService } from '../../runners/index.js';
 import {
   eventsAfter,
@@ -110,7 +113,6 @@ import {
   type SubjectBinding,
 } from '../runs/index.js';
 import {
-  eventsRepo,
   findRunRecord,
   inputsRepo,
   runsRepo,
@@ -179,7 +181,7 @@ export interface ConversationServiceDeps {
   readonly ids: IdSource;
   readonly clock: Clock;
   readonly agents: Pick<AgentService, 'mayInvoke' | 'get' | 'list'>;
-  readonly runners: Pick<RunnerService, 'list' | 'all'>;
+  readonly runners: Pick<RunnerService, 'list' | 'all' | 'online'>;
   readonly eligibility: Pick<
     ClaimEligibility,
     'canClaim' | 'runnersFor' | 'prepare'
@@ -500,33 +502,54 @@ export function createConversationService(
       : null;
   }
 
-  async function summaries(
+  async function summaryAgents(
     conn: DatabaseConnection,
     records: readonly ConversationRecord[],
-  ): Promise<ConversationSummary[]> {
-    const linked = await links.summaries(conn, records);
-    const agents = new Map<string, Agent | null>();
+    defaultId?: string | null,
+  ): Promise<Map<string, Agent | null>> {
+    const ids = new Set<string>(defaultId ? [defaultId] : []);
     for (const record of records)
       for (const id of [
         jsonObject(record.metadata).onlineAgent ? null : record.agentId,
         record.fallbackFromAgentId,
       ])
-        if (id && !agents.has(id)) agents.set(id, await findAgent(conn, id));
-    const open = await openRunsOnEach(
-      conn,
-      CONVERSATION_SUBJECT,
-      records.map((record) => record.id),
-    );
-    const runnerIds = [
+        if (id) ids.add(id);
+    const agents = await findAgents(conn, [...ids]);
+    return new Map([...ids].map((id) => [id, agents.get(id) ?? null]));
+  }
+
+  async function summaryRunners(
+    conn: DatabaseConnection,
+    records: readonly ConversationRecord[],
+  ): Promise<Runner[]> {
+    const ids = [
       ...new Set(
         records.flatMap((record) => (record.runnerId ? [record.runnerId] : [])),
       ),
     ];
-    const machines = new Map(
-      (runnerIds.length ? await deps.runners.all(conn, runnerIds) : []).map(
-        (runner) => [runner.id, runner],
-      ),
-    );
+    return ids.length ? deps.runners.all(conn, ids) : [];
+  }
+
+  async function summaries(
+    conn: DatabaseConnection,
+    records: readonly ConversationRecord[],
+    loaded?: {
+      readonly agents: ReadonlyMap<string, Agent | null>;
+      readonly open: readonly Run[];
+      readonly runners: readonly Runner[];
+    },
+  ): Promise<ConversationSummary[]> {
+    const linked = await links.summaries(conn, records);
+    const agents = loaded?.agents ?? (await summaryAgents(conn, records));
+    const open =
+      loaded?.open ??
+      (await openRunsOnEach(
+        conn,
+        CONVERSATION_SUBJECT,
+        records.map((record) => record.id),
+      ));
+    const runners = loaded?.runners ?? (await summaryRunners(conn, records));
+    const machines = new Map(runners.map((runner) => [runner.id, runner]));
     return Promise.all(
       records.map(async (record) => ({
         id: record.id,
@@ -592,36 +615,6 @@ export function createConversationService(
     if (!defaultAgentId) return null;
     const agent = await findAgent(conn, defaultAgentId);
     return wakeable(agent, userId, deps.agents.mayInvoke) ? agent : null;
-  }
-
-  /** Reads the same features and variable restrictions as claim, before any write transaction. */
-  async function availabilityFor(
-    conn: DatabaseConnection,
-    agent: Agent | null,
-    userId: string,
-    runners?: readonly Runner[],
-    variableState?: { readonly held: boolean; readonly teamOnly: boolean },
-  ): Promise<ChatAvailability> {
-    if (!wakeable(agent, userId, deps.agents.mayInvoke))
-      return availabilityOf(agent, userId, deps.agents.mayInvoke, 0);
-    const online =
-      runners ??
-      (await deps.runners.list()).filter(
-        (runner) => runner.status === 'online',
-      );
-    const eligible = await deps.eligibility.runnersFor(conn, agent, {
-      actorUserId: userId,
-      runners: online,
-      variableState,
-    });
-    const now = clock.now().getTime();
-    return availabilityOf(
-      agent,
-      userId,
-      deps.agents.mayInvoke,
-      eligible.length,
-      online.some((runner) => runnerTakesAgent(runner, agent, now)),
-    );
   }
 
   async function selectableRunners(
@@ -699,62 +692,121 @@ export function createConversationService(
     return deps.eligibility.canClaim(conn, agent, { actorUserId: userId });
   }
 
-  /**
-   * The agent `fallback` switches the conversation to: the system default when it can answer. Null while the
-   * conversation already uses another agent in place of its own.
-   */
-  async function fallbackTarget(
+  async function fallbackCandidateId(
     conn: DatabaseConnection,
     record: ConversationRecord,
-  ): Promise<Agent | null> {
+  ): Promise<string | null> {
     if (
       record.fallbackFromAgentId ||
       jsonObject(record.metadata).onlineAgent ||
       runnerBinding(record.metadata)
     )
       return null;
-    const system = await systemDefault(conn, record.userId);
-    if (
-      system &&
-      system.id !== record.agentId &&
-      (await canAnswer(conn, system, record.userId))
-    )
-      return system;
-    return null;
+    const { defaultAgentId } = await deps.settings.settings(conn);
+    return defaultAgentId === record.agentId ? null : defaultAgentId;
+  }
+
+  /** The system default can replace the conversation's agent when it can answer. */
+  async function fallbackTarget(
+    conn: DatabaseConnection,
+    record: ConversationRecord,
+  ): Promise<Agent | null> {
+    const id = await fallbackCandidateId(conn, record);
+    const candidate = id ? await findAgent(conn, id) : null;
+    return (await canAnswer(conn, candidate, record.userId)) ? candidate : null;
   }
 
   async function detailOf(
     conn: DatabaseConnection,
     record: ConversationRecord,
   ): Promise<ConversationDetail> {
-    const [summary] = await summaries(conn, [record]);
-    if (jsonObject(record.metadata).onlineAgent)
+    const metadata = jsonObject(record.metadata);
+    if (metadata.onlineAgent) {
+      const [summary] = await summaries(conn, [record]);
       return {
         ...summary,
         availability: { online: true, reason: null, onlineRunners: 0 },
         canFallback: false,
         canRestore: false,
       };
-    const agent = record.agentId ? await findAgent(conn, record.agentId) : null;
-    const fallbackFrom = record.fallbackFromAgentId
-      ? await findAgent(conn, record.fallbackFromAgentId)
-      : null;
-    const target = await fallbackTarget(conn, record);
+    }
+    const [targetId, open] = await Promise.all([
+      fallbackCandidateId(conn, record),
+      openRunsOnEach(conn, CONVERSATION_SUBJECT, [record.id]),
+    ]);
+    const agents = await summaryAgents(conn, [record], targetId);
+    const agent = agents.get(record.agentId) ?? null;
+    const target = targetId ? (agents.get(targetId) ?? null) : null;
+    const fallbackFrom =
+      !runnerBinding(record.metadata) && record.fallbackFromAgentId
+        ? (agents.get(record.fallbackFromAgentId) ?? null)
+        : null;
+    const candidates = [...new Set([agent, fallbackFrom, target])].filter(
+      (candidate) => wakeable(candidate, record.userId, deps.agents.mayInvoke),
+    );
+    const run = runRef(open);
+    const queued = record.mode === 'runner' && run?.status === 'queued';
+    const runners =
+      candidates.length || queued
+        ? await deps.runners.online(conn, record.runnerId ?? undefined)
+        : await summaryRunners(conn, [record]);
+    const online = runners.filter((runner) => runner.status === 'online');
+    const time = clock.now().getTime();
+    const fitting =
+      candidates.length > 1
+        ? candidates.filter((candidate) =>
+            online.some((runner) =>
+              fitsActor(runner, candidate, record.userId, [], time),
+            ),
+          )
+        : candidates;
+    // A single agent keeps eligibility's lazy variable read. Multiple candidates share one prefetch.
+    const variableStates =
+      fitting.length > 1
+        ? await deps.eligibility.prepare(conn, fitting, {})
+        : undefined;
+    const eligible = new Map(
+      await Promise.all(
+        fitting.map(async (candidate) => {
+          const eligibleRunners = await deps.eligibility.runnersFor(
+            conn,
+            candidate,
+            {
+              actorUserId: record.userId,
+              runners: online,
+              variableState: variableStates?.get(candidate.id),
+            },
+          );
+          return [candidate.id, eligibleRunners.length] as const;
+        }),
+      ),
+    );
+    const [summary] = await summaries(conn, [record], {
+      agents,
+      open,
+      runners,
+    });
     return {
       ...summary,
-      effort:
-        typeof jsonObject(record.metadata).effort === 'string'
-          ? (jsonObject(record.metadata).effort as string)
-          : null,
-      wait:
-        summary.mode === 'runner' && summary.run?.status === 'queued'
-          ? await deps.runs.queueWait(summary.run.id, record.runnerId)
-          : null,
-      availability: await availabilityFor(conn, agent, record.userId),
-      canFallback: Boolean(target),
-      canRestore:
-        !runnerBinding(record.metadata) &&
-        (await canAnswer(conn, fallbackFrom, record.userId)),
+      effort: typeof metadata.effort === 'string' ? metadata.effort : null,
+      wait: queued
+        ? await deps.runs.queueWait(run.id, record.runnerId, {
+            agents,
+            runners,
+          })
+        : null,
+      availability: availabilityOf(
+        agent,
+        record.userId,
+        deps.agents.mayInvoke,
+        agent ? (eligible.get(agent.id) ?? 0) : 0,
+        Boolean(
+          agent &&
+          online.some((runner) => runnerTakesAgent(runner, agent, time)),
+        ),
+      ),
+      canFallback: Boolean(target && eligible.get(target.id)),
+      canRestore: Boolean(fallbackFrom && eligible.get(fallbackFrom.id)),
     };
   }
 
@@ -829,6 +881,42 @@ export function createConversationService(
           ? { lastSeq: at }
           : at),
     });
+  }
+
+  async function acknowledge(userId: string, id: string, seq?: number) {
+    const conn = tx.read();
+    const before = await owned(conn, userId, id);
+    // markRead acknowledges through the last message seen before taking the lock.
+    const through = seq ?? Number(before.lastSeq);
+    const changes = (record: ConversationRecord) => {
+      const last = Number(record.lastSeq);
+      const previous = Number(record.seenSeq ?? 0);
+      const seen = Math.max(previous, Math.min(through, last));
+      const waiting = needsYouOf(record);
+      return {
+        ...(seen !== previous ? { seenSeq: seen } : {}),
+        ...(seen >= last && !record.read ? { read: true } : {}),
+        ...(waiting && waiting.reason !== 'confirm' && seen >= waiting.seq
+          ? SETTLED
+          : {}),
+      };
+    };
+    // Already acknowledged: skip the transaction and the write that takes the lock.
+    if (Object.keys(changes(before)).length === 0)
+      return detailOf(conn, before);
+    const after = await tx.run(async (unit) => {
+      const record = await lockOwned(unit, userId, id, true);
+      const values = changes(record);
+      if (Object.keys(values).length === 0) return record;
+      await conversationsRepo(unit.conn).updateMany({ filter: { id }, values });
+      changed(
+        unit,
+        record,
+        values.seenSeq === undefined ? undefined : { seenSeq: values.seenSeq },
+      );
+      return { ...record, ...values };
+    });
+    return detailOf(conn, after);
   }
 
   async function append(
@@ -1318,7 +1406,13 @@ export function createConversationService(
       ...(linked ? [linked] : []),
       ...added.flatMap((lines) => lines.turn ?? []),
     ];
+    const context = conversationContext({
+      title: conversation.title,
+      startedAt: conversation.createdAt,
+      history,
+    });
     return {
+      briefSections: 'turn',
       subject: {
         key,
         ...(conversation.title ? { title: conversation.title } : {}),
@@ -1334,19 +1428,16 @@ export function createConversationService(
         rules: added.flatMap((lines) => lines.rules ?? []),
         sections: added.flatMap((lines) => lines.sections ?? []),
       }),
-      task: conversationTask({
-        key,
-        title: conversation.title,
-        ownerName,
-      }),
-      context: conversationContext({
-        title: conversation.title,
-        startedAt: conversation.createdAt,
-        history,
-      }),
+      task: conversationTask({ key, ownerName }),
+      context: '',
+      ...(history.length > 0 ? { recoveryContext: context } : {}),
       turn: {
+        fresh: context,
         prompt: [
           conversationTurn(claim.inputs.length),
+          ...(conversation.title
+            ? [`Conversation title: ${conversation.title}`]
+            : []),
           ...turnSections.map((section) => section.join('\n')),
         ].join('\n\n'),
         ...(previousSummary ? { previousSummary } : {}),
@@ -2587,46 +2678,14 @@ export function createConversationService(
       });
     },
 
-    async markRead(userId, id) {
-      const record = await owned(tx.read(), userId, id);
-      return service.markSeen(userId, id, Number(record.lastSeq));
+    markRead(userId, id) {
+      return acknowledge(userId, id);
     },
 
     async markSeen(userId, id, seq) {
       if (!Number.isInteger(seq) || seq < 0)
         throw invalid('seq must be a message seq.', { field: 'seq' });
-      const changes = (record: ConversationRecord) => {
-        const last = Number(record.lastSeq);
-        const seen = Math.max(Number(record.seenSeq ?? 0), Math.min(seq, last));
-        const waiting = needsYouOf(record);
-        return {
-          ...(seen !== Number(record.seenSeq ?? 0) ? { seenSeq: seen } : {}),
-          ...(seen >= last && !record.read ? { read: true } : {}),
-          ...(waiting && waiting.reason !== 'confirm' && seen >= waiting.seq
-            ? SETTLED
-            : {}),
-        };
-      };
-      // Nothing new seen: no write at all, not even the lock (a read-only deployment acknowledges freely).
-      if (Object.keys(changes(await owned(tx.read(), userId, id))).length === 0)
-        return detail(userId, id);
-      await tx.run(async (unit) => {
-        const record = await lockOwned(unit, userId, id, true);
-        const values = changes(record);
-        if (Object.keys(values).length === 0) return;
-        await conversationsRepo(unit.conn).updateMany({
-          filter: { id },
-          values,
-        });
-        changed(
-          unit,
-          record,
-          values.seenSeq === undefined
-            ? undefined
-            : { seenSeq: values.seenSeq },
-        );
-      });
-      return detail(userId, id);
+      return acknowledge(userId, id, seq);
     },
 
     async attention(userId) {
@@ -2657,72 +2716,47 @@ export function createConversationService(
     async usage(userId, id) {
       const conn = tx.read();
       await owned(conn, userId, id);
-      const totals = await conn.query
-        .selectFrom('agRunUsage as u')
-        .innerJoin('agRuns as r', 'r.id', 'u.runId')
-        .where('r.subjectKind', '=', CONVERSATION_SUBJECT)
-        .where('r.subjectId', '=', id)
-        .select((eb) => [
-          eb.fn.sum<number>('u.inputTokens').as('inputTokens'),
-          eb.fn.sum<number>('u.cacheReadTokens').as('cacheReadTokens'),
-          eb.fn.sum<number>('u.outputTokens').as('outputTokens'),
-          eb.fn.count<number>('u.runId').distinct().as('runs'),
-        ])
-        .executeTakeFirst();
-      // The status events its runs reported, read through the Repository: `content` is a text field, which some
-      // dialects (Oracle's CLOB) do not compare with `=`.
-      const runIds = (
-        await runsRepo(conn).findMany({
-          filter: (f) =>
-            f.and([
-              f.string('subjectKind').eq(CONVERSATION_SUBJECT),
-              f.string('subjectId').eq(id),
-            ]),
-        })
-      ).map((run) => String(run.id));
-      const statuses = async (content: string, limit?: number) =>
-        runIds.length === 0
-          ? []
-          : eventsRepo(conn).findMany({
-              filter: (f) =>
-                f.and([
-                  f.or(runIds.map((runId) => f.string('runId').eq(runId))),
-                  f.string('type').eq('status'),
-                  f.text('content').eq(content),
-                ]),
-              sort: (sort) =>
-                limit
-                  ? [sort.field('createdAt').desc(), sort.field('seq').desc()]
-                  : [sort.field('seq').asc()],
-              ...(limit ? { limit } : {}),
-            });
-      // The latest run that said how full its context window was.
-      const [latest] = await statuses('context', 1);
-      const context = jsonObject(jsonObject(latest?.meta).context);
-      const used = Number(context.used);
-      const size = Number(context.size);
-      // A run's tool reports what it cost so far at each turn's end: its last report is the run's.
-      const turns = await statuses('turnCompleted');
-      const costs = new Map<string, number>();
-      for (const turn of turns) {
-        const cost = Number(jsonObject(turn.meta).costUsd);
-        if (Number.isFinite(cost) && cost >= 0)
-          costs.set(String(turn.runId), cost);
-      }
+      const usage = conn.query
+        .selectFrom('agRunUsage as usage')
+        .innerJoin('agRuns as run', 'run.id', 'usage.runId')
+        .where('run.subjectKind', '=', CONVERSATION_SUBJECT)
+        .where('run.subjectId', '=', id);
+      const [rows, count, context] = await Promise.all([
+        groupUsageTokens(usage),
+        usage
+          .select((eb) => [
+            eb.fn.count<number>('usage.runId').distinct().as('runs'),
+          ])
+          .executeTakeFirst(),
+        conn.query
+          .selectFrom('agRuns')
+          .where('subjectKind', '=', CONVERSATION_SUBJECT)
+          .where('subjectId', '=', id)
+          .where('contextUpdatedAt', 'is not', null)
+          .select(['contextUsed', 'contextSize'])
+          .orderBy('contextUpdatedAt', 'desc')
+          .orderBy('contextSeq', 'desc')
+          .executeTakeFirst(),
+      ]);
+      // Older Claude event costs can include earlier runs. Price the persisted
+      // token counts with the same PriceBook as the usage report.
+      const { cost, ...tokens } = summarizeTokens(
+        rows,
+        rows.length
+          ? await listPrices(conn)
+          : { prices: [], subscriptions: [] },
+      );
       return {
-        inputTokens: Number(totals?.inputTokens ?? 0),
-        cacheReadTokens: Number(totals?.cacheReadTokens ?? 0),
-        outputTokens: Number(totals?.outputTokens ?? 0),
-        runs: Number(totals?.runs ?? 0),
+        ...tokens,
+        runs: Number(count?.runs ?? 0),
         context:
-          Number.isFinite(used) && Number.isFinite(size) && size > 0
-            ? { used, size }
+          context?.contextUsed != null && context.contextSize != null
+            ? {
+                used: Number(context.contextUsed),
+                size: Number(context.contextSize),
+              }
             : null,
-        costUsd: costs.size
-          ? Math.round(
-              [...costs.values()].reduce((sum, cost) => sum + cost, 0) * 1e6,
-            ) / 1e6
-          : null,
+        costUsd: cost?.[DEFAULT_CURRENCY] ?? null,
       } satisfies ConversationUsage;
     },
 

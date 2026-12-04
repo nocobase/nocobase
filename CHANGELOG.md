@@ -2,6 +2,127 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 New Features
+
+- **[Table settings]** Add a Table settings plugin that lets each person choose a list's columns, widths, sort, default filter and page size, export what they see, and lets administrators set everyone's default. ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 Improvements
+
+- **[Development tooling]** Report tests that fake only part of the clock, such as `vi.spyOn(Date, 'now')`, and point to `vi.useFakeTimers({ toFake: ['Date'] })` instead. ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agents]** The Agent panel now opens at once the first time: it loads in the background after sign-in, and a placeholder shows immediately while it is still loading. ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 Bug Fixes
+
+- **[Interface]** Restore UI Library publication by updating agent components to a published, compatible agents plugin version. ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
+## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
+
+### 🎉 New Features
+
+- **[Server]** Plugins can compile front-end code they store as data, such as approval node pages, on the server against the application's build, sharing its React, theme and UI components. ([#11772](https://github.com/nocobase/nocobase/pull/11772))
+- **[Users]** Add a user picker that combines specific users, one or several roles and ways other plugins add (such as departments or the leaders above a person), previews whom it names, and resolves it to the enabled people in order. ([#11817](https://github.com/nocobase/nocobase/pull/11817))
+- **[App host]** App Host can recover valid deployments in a set and report individual deployments that fail preflight. ([#11820](https://github.com/nocobase/nocobase/pull/11820))
+- **[Agents]** Agents can use the business actions that plugins offer to every agent, within what the person who woke them may do, and Roles & permissions lists plugin businesses so administrators can grant them. ([#11835](https://github.com/nocobase/nocobase/pull/11835))
+
+### 🚀 Improvements
+
+- **[Agent runner]** Runners compress run and job reports to reduce upload size and help large batches pass through proxies with request size limits. ([#11834](https://github.com/nocobase/nocobase/pull/11834))
+- **[App templates]** On wide screens, pages in the application layout, including plugin pages and child pages, stay within a centered maximum width (1440px by default, set in the theme); boards and diagrams can declare full width on their route. ([#11836](https://github.com/nocobase/nocobase/pull/11836))
+- **[Interface]** Projects, Releases, and Agent Sessions are maintained in Studio, and project and issue blocks are removed from the Core UI Library. ([#11843](https://github.com/nocobase/nocobase/pull/11843))
+- **[Testing tools]** List the slowest test files after each test run of an application or plugin, and add those taking 30 seconds or more to the GitHub Actions job summary. ([#11845](https://github.com/nocobase/nocobase/pull/11845))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** When a channel outage prevents all required notification deliveries, retrying `notify()` with the same idempotency key after recovery now delivers the notification once. ([#11807](https://github.com/nocobase/nocobase/pull/11807))
+- **[Users]** On phones, the Users settings page shows each user as a card with their status and actions, and keeps search, filters and sort on one row. ([#11814](https://github.com/nocobase/nocobase/pull/11814))
+- **[App templates]**
+  - The lifecycle example's Expense reports page now shows the first reports on a phone's first screen without scrolling. ([#11815](https://github.com/nocobase/nocobase/pull/11815))
+  - Show the start of the ticket queue on the first screen of the lifecycle example's help desk page on phones. ([#11816](https://github.com/nocobase/nocobase/pull/11816))
+- **[Projects]**
+  - On phones the project list shows one card per project with a Sort menu, "New project" stays beside the title, the pagination text stays on one line, and the search box says it searches project names. ([#11819](https://github.com/nocobase/nocobase/pull/11819))
+  - The project list stays a table on phones instead of switching to cards. ([#11821](https://github.com/nocobase/nocobase/pull/11821))
+  - The new issue form marks the title as required, returns focus to it when it is missing, and keeps what was entered, including pasted images, across a page reload. ([#11824](https://github.com/nocobase/nocobase/pull/11824))
+- **[Interface]** On phones, list pages show their New action as a plus icon beside the page title, and screen readers name each chip's remove button. ([#11825](https://github.com/nocobase/nocobase/pull/11825))
+- **[Agent runner]**
+  - Reduce accidental Runner shutdowns during development server cleanup on shared machines. ([#11830](https://github.com/nocobase/nocobase/pull/11830))
+  - Runner logs show the HTTP status, reported server, and a short, redacted summary when a gateway rejects a report. ([#11831](https://github.com/nocobase/nocobase/pull/11831))
+- **[Files]** Cluster readiness checks report local file usage faster across database engines. ([#11839](https://github.com/nocobase/nocobase/pull/11839))
+
+## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
+
+### 🐛 Bug Fixes
+
+- **[Mail]** Show mail Providers as cards on phones in Mailbox connections settings, so every field is visible without scrolling sideways. ([#11812](https://github.com/nocobase/nocobase/pull/11812))
+- **[App templates]** The lifecycle example's "About this example" guide is folded by default on phones so the page's list shows on the first screen. ([#11813](https://github.com/nocobase/nocobase/pull/11813))
+
+## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
+
+### 🚀 Improvements
+
+- **[Notifications]** Web Push notifications can show the application's own small icon in the Android status bar instead of the browser's. ([#11785](https://github.com/nocobase/nocobase/pull/11785))
+- **[Agents]**
+  - Reduce the database work needed when runners report run events. ([#11802](https://github.com/nocobase/nocobase/pull/11802))
+  - Conversation usage loads faster on large deployments. ([#11804](https://github.com/nocobase/nocobase/pull/11804))
+
+### 🐛 Bug Fixes
+
+- **[CLI]** Development servers use patched Vite and listen only on this machine by default, with explicit opt-in for LAN access. ([#11788](https://github.com/nocobase/nocobase/pull/11788))
+- **[App host]** Managed applications can be deployed at a nested base path. ([#11791](https://github.com/nocobase/nocobase/pull/11791))
+- **[Agents]**
+  - Resumed Claude conversations no longer double-count prior spend, and conversation usage uses configured prices and includes cache-write tokens. ([#11795](https://github.com/nocobase/nocobase/pull/11795))
+  - Resumed runner conversations preserve the cached system prompt while receiving current workspace details. ([#11798](https://github.com/nocobase/nocobase/pull/11798))
+  - Reduce database contention and delays when many Runner requests arrive at once. ([#11801](https://github.com/nocobase/nocobase/pull/11801))
+  - Load and acknowledge agent conversations with fewer database reads and pause conversation polling in hidden tabs. ([#11803](https://github.com/nocobase/nocobase/pull/11803))
+- **[Database]** Speed up indexed enum lookups, agent session lookups and scheduler reconciliation. ([#11799](https://github.com/nocobase/nocobase/pull/11799))
+
+## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
+
+### 🎉 New Features
+
+- **[CLI]** Capture routes at multiple widths, languages, and color modes from an isolated development application with `nocobase screenshot`. ([#11767](https://github.com/nocobase/nocobase/pull/11767))
+- **[Client]** The Default application template includes a Calendar component for date selection. ([#11771](https://github.com/nocobase/nocobase/pull/11771))
+
+### 🚀 Improvements
+
+- **[App templates]** Open System settings from the bottom of the sidebar or the mobile navigation drawer in the Default and Examples templates. ([#11758](https://github.com/nocobase/nocobase/pull/11758))
+- **[Agents]**
+  - View usage for a single task over its whole life, with tasks you can no longer access shown only in anonymous totals. ([#11764](https://github.com/nocobase/nocobase/pull/11764))
+  - Usage reports load faster when you open the page or change the date range. ([#11769](https://github.com/nocobase/nocobase/pull/11769))
+- **[Notifications]** Push notifications can update the installed app's icon badge while the app is closed. ([#11765](https://github.com/nocobase/nocobase/pull/11765))
+- **[CLI]** Build and type-check NocoBase applications faster with native TypeScript and reusable type-check results. ([#11766](https://github.com/nocobase/nocobase/pull/11766))
+- **[Development tooling]**
+  - New plugins use type-aware Oxlint, and application plugin tooling works with TypeScript 6 and 7. ([#11770](https://github.com/nocobase/nocobase/pull/11770))
+  - New applications and plugins use native TypeScript 7 for faster builds and type checks. ([#11775](https://github.com/nocobase/nocobase/pull/11775))
+
+### 🐛 Bug Fixes
+
+- **[Notifications]** Fix browser push subscription, support a dedicated outbound proxy, and explain device test failures; clicking a notification reliably opens its target. ([#11763](https://github.com/nocobase/nocobase/pull/11763))
+
+## [nocobase-v3-beta/2026-11-27.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.3)
+
+### 🎉 New Features
+
+- **[Message broker]** Message broker adapters can set a default attempt limit per subscription, with explicit limits taking precedence. ([#11760](https://github.com/nocobase/nocobase/pull/11760))
+
+## [nocobase-v3-beta/2026-11-27.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.2)
+
+### 🎉 New Features
+
+- **[Server]** Rotate audit files by UTC date and size, and keep archives for at least the configured retention period after the last write. ([#11742](https://github.com/nocobase/nocobase/pull/11742))
+- **[App host]** Managed App Hosts can remove an App and its business data while keeping its backups until they expire. ([#11743](https://github.com/nocobase/nocobase/pull/11743))
+- **[Audit]** Configure audit snapshots and redaction in the application YAML, with request and response bodies off by default. ([#11745](https://github.com/nocobase/nocobase/pull/11745))
+
+### 🚀 Improvements
+
+- **[App templates]** Default applications now preinstall Knowledge and Verification for optional activation. ([#11747](https://github.com/nocobase/nocobase/pull/11747))
+- **[General]** Published packages no longer include CHANGELOG.md, which makes them smaller. ([#11754](https://github.com/nocobase/nocobase/pull/11754))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** OpenCode can finish starting on offline runtimes, and runtime details show why model detection failed. ([#11751](https://github.com/nocobase/nocobase/pull/11751))
+
 ## [nocobase-v3-beta/2026-11-27.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.1)
 
 ### 🎉 New Features

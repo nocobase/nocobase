@@ -1,5 +1,46 @@
 # @nocobase/app-plugin-demo-mode
 
+## 0.2.0-beta.17
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- Updated dependencies [f4903ea]
+- Updated dependencies [6c48b5d]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-agents@2.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 0.2.0-beta.16
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [24d0cad]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-users@2.0.0-beta.24
+  - @nocobase/app-plugin-agents@2.0.0-beta.22
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-cli@1.0.0-beta.41
+
 ## 0.2.0-beta.15
 
 ### Patch Changes

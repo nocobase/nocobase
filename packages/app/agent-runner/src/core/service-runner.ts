@@ -10,6 +10,7 @@ import { RESTART_EXIT_CODE } from './update.ts';
 import { SERVICE_ENV } from './service.ts';
 
 import { RunnerJournal } from '../lib/journal.ts';
+import { timingsFromEnv } from '../lib/timings.ts';
 export { RunnerJournal } from '../lib/journal.ts';
 
 export interface ServiceRunnerOptions {
@@ -23,10 +24,28 @@ export interface ServiceRunnerOptions {
   signal?: AbortSignal;
 }
 
+function launcherRetryBaseMs(env: NodeJS.ProcessEnv): number {
+  try {
+    const ms = timingsFromEnv(env)?.launcherRetryBaseMs;
+    if (
+      ms !== undefined &&
+      Number.isSafeInteger(ms) &&
+      ms > 0 &&
+      ms <= 0x7fffffff / 8
+    )
+      return ms;
+  } catch {
+    // The daemon reports malformed timing configuration through its normal startup failure path.
+  }
+  return 10_000;
+}
+
 export async function runService(
   options: ServiceRunnerOptions,
 ): Promise<number> {
   const { log } = options;
+  const env = options.env ?? process.env;
+  const retryBaseMs = launcherRetryBaseMs(env);
   const now = options.now ?? Date.now;
   const wait =
     options.wait ?? ((ms, signal) => sleep(ms, undefined, { signal }));
@@ -61,7 +80,7 @@ export async function runService(
         const [command = '', ...args] = options.command;
         child = spawn(command, args, {
           env: {
-            ...(options.env ?? process.env),
+            ...env,
             NOCOBASE_RUNNER_LOG_PIPE: '1',
           },
           stdio: ['ignore', 'pipe', 'pipe'],
@@ -84,7 +103,7 @@ export async function runService(
       });
       if (stopping.signal.aborted) return 0;
       // The manager retries every exit in service mode, including auth failures and clean SIGTERM exits.
-      if ((options.env ?? process.env)[SERVICE_ENV] === '1') return code;
+      if (env[SERVICE_ENV] === '1') return code;
       if (code === 0 || code === EXIT_CODES.auth || code === RESTART_EXIT_CODE)
         return code;
       if (now() - started >= 60_000) failures = 0;
@@ -95,7 +114,7 @@ export async function runService(
         );
         return 0;
       }
-      const ms = 10_000 * 2 ** Math.max(0, failures - 1);
+      const ms = retryBaseMs * 2 ** Math.max(0, failures - 1);
       message(`Runner failed (${code}); retrying in ${ms / 1000} seconds.`);
       try {
         await wait(ms, stopping.signal);

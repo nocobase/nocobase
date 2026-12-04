@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** The plugin's declarations: its server capabilities, and the business actions an application's roles hold. */
 import { describe, expect, it } from 'vitest';
 

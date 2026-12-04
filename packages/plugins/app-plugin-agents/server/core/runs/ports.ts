@@ -55,6 +55,8 @@ export interface ClaimContext {
    * subject was reset, or the kept session is unusable): the subject gives its history again.
    */
   readonly freshSession?: boolean;
+  /** The kept tool session considered for this claim, before the fingerprint and session policy are checked. */
+  readonly resumeSessionId?: string;
 }
 
 /**
@@ -78,6 +80,8 @@ export interface SubjectScope {
 export interface SubjectAssembly {
   /** Render fixed instructions before task and runner details; server-only, with no session-policy effect. */
   readonly briefLayout?: 'stable-prefix';
+  /** Put contributed brief sections into the user turn. The default is the system prompt's context layer. */
+  readonly briefSections?: 'turn';
   /** Subject-specific effort for this run only; null uses the tool default, absent uses the Agent entry. */
   readonly effort?: string | null;
   /**
@@ -108,6 +112,8 @@ export interface SubjectAssembly {
   readonly task: string;
   /** The brief's context layer: the subject as it is now. */
   readonly context: string;
+  /** Full subject context for a runner that cannot restore the kept tool session. */
+  readonly recoveryContext?: string;
   /** Effective inputs selected by the subject for this turn; absent, deliver all claim inputs. */
   readonly inputs?: readonly RunInput[];
   readonly turn: {

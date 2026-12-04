@@ -8,14 +8,14 @@ Every item of the `@nocobase` shadcn registry (the NocoBase UI Library, previewe
 
 ### agent-queue
 
-An agent work queue: one lane per agent with the run in progress, what comes next and why it waits, and what waits for a person. Use it for an agents overview page. Presentational: map runs from @nocobase/app-plugin-agents/client/runs and issues from @nocobase/app-plugin-projects/client/issues to AgentQueueData.
+An agent work queue: one lane per agent with the run in progress, what comes next and why it waits, and what waits for a person. Use it for an agents overview page. Presentational: map runs from @nocobase/app-plugin-agents/client/runs and issue records from the application to AgentQueueData.
 
 - Kind: block
 - Install: `yes n | pnpm exec shadcn add @nocobase/agent-queue`
 - Installs to: `client/extensions/nocobase-agent-queue/`
 - Plugin dependencies: none
 - Example: `@nocobase/agent-queue-demo` (`pnpm exec shadcn view @nocobase/agent-queue-demo`)
-- After installing: Purely presentational: pass AgentQueueData (lanes built from @nocobase/app-plugin-agents runs and @nocobase/app-plugin-projects issues), the viewer, issueHref and onNavigate, and labels from your locale resources (English by default).
+- After installing: Purely presentational: pass AgentQueueData (lanes built from @nocobase/app-plugin-agents runs and the application’s issue records), the viewer, issueHref and onNavigate, and labels from your locale resources (English by default).
 
 ### agent-run-history
 
@@ -197,7 +197,7 @@ A native router link for record names and identifiers in tables and lists: foreg
 
 ### kanban
 
-A generic board: columns of cards dragged within and between columns, reporting each move through a callback. Use it for any board view, such as issues by status from @nocobase/app-plugin-projects.
+A generic board: columns of cards dragged within and between columns, reporting each move through a callback. Use it for any board view, such as records grouped by status.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/kanban`
@@ -230,7 +230,7 @@ A long text shown in part, the last line fading out instead of an ellipsis. Long
 
 ### comment-thread
 
-A record's activity line: comment threads with reactions, reply, edit, delete and resolve, the consumer's own entries between them, and a composer with modes and files. Use it for a record's discussion, such as an issue's comments from @nocobase/app-plugin-projects.
+A record's activity line: comment threads with reactions, reply, edit, delete and resolve, the consumer's own entries between them, and a composer with modes and files. Use it for a record's discussion, such as comments on an issue.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/comment-thread`
@@ -405,15 +405,15 @@ Application-owned delivery and provider attempt log components backed by the Noc
 
 ### data-table
 
-Standard TanStack Table v8 table with controlled server pagination and sorting, selection and column visibility.
+Standard TanStack Table v8 table with controlled server pagination and sorting, selection and column visibility, plus optional table-settings, filter-tag and search-box extension points.
 
 - Kind: component
 - Install: `yes n | pnpm exec shadcn add @nocobase/data-table`
-- Installs to: `client/components/data-table/column-header.tsx`, `client/components/data-table/data-table.tsx`, `client/components/data-table/filters.tsx`, `client/components/data-table/index.ts`, `client/components/data-table/pagination.tsx`, `client/components/data-table/search.tsx`, `client/components/data-table/sort-menu.tsx`, `client/components/data-table/view-options.tsx`
+- Installs to: `client/components/data-table/column-header.tsx`, `client/components/data-table/conditions.tsx`, `client/components/data-table/data-table.tsx`, `client/components/data-table/filters.tsx`, `client/components/data-table/index.ts`, `client/components/data-table/pagination.tsx`, `client/components/data-table/search.tsx`, `client/components/data-table/sort-menu.tsx`, `client/components/data-table/view-options.tsx`
 - Plugin dependencies: none
 - Also installs: `@nocobase/list-feedback`, `@nocobase/loading`
 - Example: `@nocobase/data-table-demo` (`pnpm exec shadcn view @nocobase/data-table-demo`)
-- After installing: Use DataTable with typed columns and getRowId. Server data must use manualPagination and manualSorting with controlled state; never sort or paginate only a fetched page locally. pagination=false renders every supplied row and leaves pagination to the caller. Pass loading={active && request.loading} for an app-owned list: explicit false suppresses unresolved loading feedback while the query is paused, while omitting loading keeps listState-driven feedback. Pass loading for the current request: with rows of the current query it is a background refresh that keeps rows and shows a delayed RefreshIndicator; a new query hides previous rows, keeps their body and pagination height, and never shows the previous page count. Pass listState from resolveListState so loading, empty, failure and permission states stay distinct. Pass loadingIdentity, the current query's stable identity such as its request path, so a new query restarts the 300ms and 10-second display thresholds without remounting the table or losing its kept geometry; the table itself is busy only while it shows retained rows. Pass renderCard for an ordinary business list so phones narrower than 768px show compact cards with the same states, selection and pagination. Pass DataTableSearch (value, onSearch, label) as search, with no separate search button: it applies 300ms after typing pauses and at once on Enter, never mid-IME composition. Pass each filter as a DataTableFilter with its label in filters, with filterCount: they share one toolbar row, and on a phone the filters collapse into an icon Filters button named and badged with the count that opens a bottom sheet; on desktop each filter sits in a compact slot of its own. Pass a result count as summary instead of a row above the table: it ends the toolbar row on desktop and sits above the pagination on a phone. Pass a translated getColumnLabel so phone cards get the icon Sort menu on that row by themselves; do not render another DataTableSortMenu in the toolbar. Each card shows the cell of the actions column (actionsColumnId, 'actions' by default): place renderCard's card.actions in the card's layout, or the table puts it in the card's top-right corner; pass actionsColumnId={null} only for a list whose rows and cards deliberately offer no actions. Spread useTableUrlState into DataTable so its sortableColumns limit header and menu sorting to the URL's sortColumns. Pass filtered with onClearFilters so Clear filters stays on the toolbar row while filtered results show, and give the select column's header checkbox its own aria-label: the visible "Select all on this page" text above the cards is a tap target hidden from assistive technology. Keep the selection column's id as select (or pass selectionColumnId) so its select-all header stays above the cards with a visible label.
+- After installing: Use DataTable with typed columns and getRowId. Server data must use manualPagination and manualSorting with controlled state; never sort or paginate only a fetched page locally. pagination=false renders every supplied row and leaves pagination to the caller. Pass loading={active && request.loading} for an app-owned list: explicit false suppresses unresolved loading feedback while the query is paused, while omitting loading keeps listState-driven feedback. Pass loading for the current request: with rows of the current query it is a background refresh that keeps rows and shows a delayed RefreshIndicator; a new query hides previous rows, keeps their body and pagination height, and never shows the previous page count. Pass listState from resolveListState so loading, empty, failure and permission states stay distinct. Pass loadingIdentity, the current query's stable identity such as its request path, so a new query restarts the 300ms and 10-second display thresholds without remounting the table or losing its kept geometry; the table itself is busy only while it shows retained rows. Pass renderCard for an ordinary business list so phones narrower than 768px show compact cards with the same states, selection and pagination. Pass DataTableSearch (value, onSearch, label) as search, with no separate search button: it applies 300ms after typing pauses and at once on Enter, never mid-IME composition. Pass each filter as a DataTableFilter with its label in filters, with filterCount: they share one toolbar row, and on a phone the filters collapse into an icon Filters button named and badged with the count that opens a bottom sheet; on desktop each filter sits in a compact slot of its own. Pass a result count as summary instead of a row above the table: it ends the toolbar row on desktop and sits above the pagination on a phone. Pass a translated getColumnLabel so phone cards get the icon Sort menu on that row by themselves; do not render another DataTableSortMenu in the toolbar. Each card shows the cell of the actions column (actionsColumnId, 'actions' by default): place renderCard's card.actions in the card's layout, or the table puts it in the card's top-right corner; pass actionsColumnId={null} only for a list whose rows and cards deliberately offer no actions. Spread useTableUrlState into DataTable so its sortableColumns limit header and menu sorting to the URL's sortColumns. Pass filtered with onClearFilters so Clear filters stays on the toolbar row while filtered results show, and give the select column's header checkbox its own aria-label: the visible "Select all on this page" text above the cards is a tap target hidden from assistive technology. Keep the selection column's id as select (or pass selectionColumnId) so its select-all header stays above the cards with a visible label. Three optional props are extension points and change nothing when omitted: searchBox renders DataTableSearch from its props in place of search; conditions (DataTableConditions: fields, value, onChange, max) adds a Filter button and one removable tag per temporary condition the host keeps and sends to its list; views (DataTableViews, normally the tableProps of @nocobase/app-plugin-table-views) lays the columns out by its draft (order, visibility, display names, widths, frozen leading columns, row density), resizes columns from their headers when setColumnWidth is given, adds its toolbar controls, and makes phone cards show the visible columns in order under their display names instead of renderCard.
 
 ### list-feedback
 
@@ -472,55 +472,6 @@ Contextual prerequisite checks for a feature, with missing, ready and unavailabl
 - Plugin dependencies: none
 - Example: `@nocobase/setup-readiness-demo` (`pnpm exec shadcn view @nocobase/setup-readiness-demo`)
 - After installing: Memoize SetupCheck descriptors and the async inspect callback; wire useSetupReadiness to the feature’s authorized aggregate read and pass its state to SetupReadiness. Supply translated labels, stable ids and authorized configuration links. No checks or disabled inspection causes no reads. Refresh on the host route key and after configuration saves; focus rechecks mounted checks. Unknown reason is unavailable, signIn, forbidden or invalid. Only missing checks render configuration links; denied/invalid reads are not missing. Initial all-ready hides; explicit refresh keeps a compact confirmation and the refresh control. This is informational; execution still validates prerequisites server-side. Templates also include RequiredRoleSetup for explicitly declared business roles.
-
-## Projects
-
-### issue-table
-
-The issues list: identifier, title with labels, status drawn as its shape, priority, owner (a person or an agent's avatar), project and last update, with sorting, selection, extra columns, group rows and a compact phone layout through props and callbacks. Use it for a list of issues. Presentational: map IssueListItem from @nocobase/app-plugin-projects/client/issues to IssueTableRow.
-
-- Kind: component
-- Install: `yes n | pnpm exec shadcn add @nocobase/issue-table`
-- Installs to: `client/components/issue-table.tsx`, `client/components/status-icon.tsx`, `client/components/status-shapes.ts`
-- Plugin dependencies: `@nocobase/app-plugin-agents`, `@nocobase/app-plugin-projects`
-- Example: `@nocobase/issue-table-demo` (`pnpm exec shadcn view @nocobase/issue-table-demo`)
-- After installing: Map your issues (such as @nocobase/app-plugin-projects' IssueListItem) to IssueTableRow; give a status its key to draw it as its shape (status-icon). Every word comes from the labels prop, English by default.
-
-### issue-card
-
-One issue, compact: identifier, title, status in its workflow colour, priority, owner and executor (person or agent), due date and labels, as a one-line row for lists or a stacked card for boards; one link or button, with slots for marks and trailing actions, and a loading skeleton. Use it wherever an issue is listed outside a table. Presentational: map the issues of @nocobase/app-plugin-projects/client/issues to IssueCardIssue.
-
-- Kind: component
-- Install: `yes n | pnpm exec shadcn add @nocobase/issue-card`
-- Installs to: `client/components/issue-card.tsx`
-- Plugin dependencies: none
-- Also installs: `@nocobase/issue-table`
-- Example: `@nocobase/issue-card-demo` (`pnpm exec shadcn view @nocobase/issue-card-demo`)
-- After installing: Map your issues (such as @nocobase/app-plugin-projects' IssueListItem) to IssueCardIssue, as for issue-table, which it installs for its status badge, priority and person. Pass href (with link for a router link) or onSelect. Add the issueCard keys (priority.urgent, priority.high, priority.medium, priority.low, due, overdue, owner, executor, loading) to your locale resources, or pass labels.
-
-### issue-detail
-
-An issue's page as presentational parts: the two-column frame of cards on the page background, the header and description opening the body card, an add bar under it, the secondary parts (sub-issues, dependencies with an issue search, files) as sections sharing one heading pattern and hidden while empty, files dropped or pasted on the body, and the side column over property-fields. Use it for an issue detail page over the hooks of @nocobase/app-plugin-projects/client/issues.
-
-- Kind: block
-- Install: `yes n | pnpm exec shadcn add @nocobase/issue-detail`
-- Installs to: `client/extensions/nocobase-issue-detail/`
-- Plugin dependencies: none
-- Also installs: `@nocobase/issue-table`, `@nocobase/issue-card`, `@nocobase/property-fields`, `@nocobase/rich-text-editor`, `@nocobase/comment-thread`, `@nocobase/attachment-list`, `@nocobase/markdown-view`
-- Example: `@nocobase/issue-detail-demo` (`pnpm exec shadcn view @nocobase/issue-detail-demo`)
-- After installing: Compose the page from the parts: IssueDetailLayout pads the page and stacks cards in both columns. The body is one card (IssueSurface, or ISSUE_SURFACE on the IssueFileDrop around it) opened by the header and description; every part below is an IssueSection (heading row with icon, name, count and actions over its content, a thin divider between), so draw your own sections with IssueSection too. A part with nothing to show renders nothing: put the buttons that add its first item in IssueAddBar under the description (IssueAddButton, IssueFilesButton; IssueDependencies opens its search through adding/onAddingChange), and wrap the body in IssueFileDrop so dropped or pasted files upload. Lay the activity out with comment-thread in a second IssueSurface below the body. Every part takes data through props and performs changes through callbacks (promises it waits for); feed them from @nocobase/app-plugin-projects/client/issues. Links go through the link renderer. Build IssueDetailLabels from your locale resources.
-
-### project-detail
-
-A project's page as presentational parts: the header with progress, the overview's numbers, status distribution, description and members, the working directories (each linking to its settings page, with a row menu and an empty state), members and visibility settings, and the unreleased changes and previews. Use it for a project detail page over the hooks of @nocobase/app-plugin-projects/client/projects.
-
-- Kind: block
-- Install: `yes n | pnpm exec shadcn add @nocobase/project-detail`
-- Installs to: `client/extensions/nocobase-project-detail/`
-- Plugin dependencies: none
-- Also installs: `@nocobase/issue-table`, `@nocobase/property-fields`, `@nocobase/rich-text-editor`, `@nocobase/markdown-view`
-- Example: `@nocobase/project-detail-demo` (`pnpm exec shadcn view @nocobase/project-detail-demo`)
-- After installing: Compose the page from the parts with your own tabs and sections between them; lay the properties out with property-fields. Every part takes data through props and performs changes through callbacks (promises it waits for); feed them from @nocobase/app-plugin-projects/client/projects. Links go through the link renderer. Build ProjectDetailLabels from your locale resources.
 
 ## Route overlays
 

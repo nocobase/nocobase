@@ -10,6 +10,7 @@
     "outDir": "dist"
   },
   "include": [
+    "locales/**/*.ts",
     "package.ts",
     "database/**/*.ts",
     "server/**/*.ts",

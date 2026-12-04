@@ -1,5 +1,10 @@
 import { useSyncServerLocale } from '@nocobase/app-plugin-i18n/client';
-import { Fragment, useMemo, type ReactElement } from 'react';
+import {
+  Fragment,
+  useMemo,
+  type CSSProperties,
+  type ReactElement,
+} from 'react';
 import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
 import { Outlet, useLocation } from 'react-router';
 
@@ -31,6 +36,7 @@ import { PersonalSettingsIdentity } from './components/personal-settings-identit
 import {
   buildPersonalSettingsNavigation,
   buildSettingsNavigation,
+  matchRouteTree,
   useRouteNavigation,
   selectedNavigationId,
 } from '../routing/route-navigation.js';
@@ -41,6 +47,13 @@ import {
   useRememberSettingsReturn,
   withSettingsShell,
 } from '../routing/settings-shell.js';
+
+// The width the shell gives its pages, published to them so a child page layer keeps the same width. Outside the
+// shell the variable is unset, so a layer in a standalone page (`layout: 'none'`) spans the width that page gives it.
+const CONTENT_WIDTH = {
+  '--app-layout-content-width': 'var(--app-content-max-width)',
+} as CSSProperties;
+const FULL_WIDTH = { '--app-layout-content-width': 'none' } as CSSProperties;
 
 export interface AppLayoutProps {
   readonly routes: readonly AppClientRegisteredRoute[];
@@ -58,6 +71,9 @@ export function AppLayout({
   const routes = useMemo(() => withSettingsShell(registered), [registered]);
   const { items, denied, loading } = useRouteNavigation(routes);
   const access = useMemo(() => ({ denied, loading }), [denied, loading]);
+  // System and personal settings pages replace the application's menu with their own, the way back first; elsewhere
+  // the single System settings entry stands apart at the bottom of the menu, and personal settings open from the
+  // account menu.
   const hasPersonalSettings = routes.some(
     (route) => route.surface === 'personalSettings',
   );
@@ -66,10 +82,10 @@ export function AppLayout({
     : Fragment;
   const inPersonalSettings =
     hasPersonalSettings && isPersonalSettingsPath(pathname);
-  const inSystemSettings =
-    routes.some((route) => route.surface === 'systemSettings') &&
-    isSettingsPath(pathname);
-  const inSettings = inSystemSettings || inPersonalSettings;
+  const inSettings =
+    (routes.some((route) => route.surface === 'systemSettings') &&
+      isSettingsPath(pathname)) ||
+    inPersonalSettings;
   const settingsItems = useMemo(
     () =>
       !inSettings || loading
@@ -79,6 +95,9 @@ export function AppLayout({
           : buildSettingsNavigation(routes, denied),
     [inSettings, inPersonalSettings, loading, routes, denied],
   );
+  const settingsEntry = items.filter(
+    (item) => item.route.name === SETTINGS_HOME,
+  );
   const menuItems = inSettings
     ? settingsItems
     : items.filter((item) => item.route.name !== SETTINGS_HOME);
@@ -87,6 +106,14 @@ export function AppLayout({
     pathname,
     denied,
     inSettings ? settingsItems : undefined,
+  );
+  // A page within the theme's maximum content width unless its route spans the whole column (`layout: 'fullWidth'`).
+  const fullWidth = useMemo(
+    () =>
+      matchRouteTree(routes, pathname)?.some(
+        ({ route }) => route.layout === 'fullWidth',
+      ) ?? false,
+    [routes, pathname],
   );
   const navigationLabel = inPersonalSettings
     ? t('settings.personal.navigation')
@@ -101,7 +128,24 @@ export function AppLayout({
       <RouteTreeProvider routes={routes} access={access}>
         <PageBreadcrumbProvider>
           <AppSidebarProvider>
-            <AppSidebar label={navigationLabel} footer={<AppSidebarFooter />}>
+            <AppSidebar
+              label={navigationLabel}
+              footer={
+                <>
+                  {/* The System settings entry stays in view at the bottom of the sidebar, outside the scrolling menu. */}
+                  {!inSettings && settingsEntry.length ? (
+                    <div className='shrink-0 border-t border-sidebar-border'>
+                      <NavigationMenu
+                        items={settingsEntry}
+                        label={t('settings.title')}
+                        selectedKey={undefined}
+                      />
+                    </div>
+                  ) : null}
+                  <AppSidebarFooter />
+                </>
+              }
+            >
               {inSettings ? <SettingsBack /> : null}
               {inPersonalSettings ? <PersonalSettingsIdentity /> : null}
               <NavigationMenu
@@ -130,9 +174,19 @@ export function AppLayout({
                   <div className='h-full overflow-y-auto'>
                     <Background>
                       <RememberSettingsReturn inSettings={inSettings} />
-                      <RouteLeaveBoundary hidden={loading}>
-                        <Outlet />
-                      </RouteLeaveBoundary>
+                      {/* Every page, a plugin's included, renders here: this is where it takes the theme's maximum
+                    content width (`--app-content-max-width`), or the whole column on a full-width route. The child
+                    page layers inside it re-apply the same width. It stays unpositioned, so those layers keep
+                    anchoring to main, and full height, so a page can fill it. */}
+                      <div
+                        className='mx-auto h-full w-full max-w-(--app-layout-content-width)'
+                        data-slot='app-content'
+                        style={fullWidth ? FULL_WIDTH : CONTENT_WIDTH}
+                      >
+                        <RouteLeaveBoundary hidden={loading}>
+                          <Outlet />
+                        </RouteLeaveBoundary>
+                      </div>
                     </Background>
                   </div>
                 </main>

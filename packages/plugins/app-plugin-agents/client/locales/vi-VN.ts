@@ -261,8 +261,19 @@ const viVN: LocaleResource<typeof enUS> = {
         runs: 'Lượt chạy',
       },
       actionsHint:
-        'Các thao tác mà ứng dụng cho phép tác tử thực hiện trên dữ liệu nghiệp vụ. Người kích hoạt tác tử cũng phải có quyền thực hiện thao tác đó.',
+        'Mọi tác tử có cùng các thao tác do plugin của ứng dụng khai báo. Tác tử chỉ thực hiện khi người kích hoạt cũng có quyền: để ai đó làm được việc gì qua tác tử, hãy cấp quyền đó cho vai trò của họ trong',
+      actionsRoles: 'Vai trò và quyền',
+      actionsHumanOnly: 'Chỉ con người',
       actionsNone: 'Tác tử này chưa có thao tác nghiệp vụ.',
+      reachTitle: 'Xem trước theo người',
+      reachPick: 'Chọn một người',
+      reachHint:
+        'Chọn một người để xem họ có thể thực hiện thao tác nào trong số này qua tác tử.',
+      reachUnavailable: 'Không thể xem trước.',
+      reachAll: '{{name}} có thể làm tất cả qua tác tử này.',
+      reachNone:
+        'Vai trò của {{name}} không có quyền nào trong số này, nên tác tử không thể làm gì cho họ.',
+      reachSome: 'Gạch ngang: vai trò của {{name}} chưa có. Cấp quyền trong',
       skillsHint:
         'Kỹ năng mặc định của nhóm được dùng trong mọi lần chạy của mọi tác tử. Bạn có thể thay đổi trên trang Kỹ năng.',
       skillsNone: 'Nhóm chưa có kỹ năng mặc định.',
@@ -801,6 +812,12 @@ const viVN: LocaleResource<typeof enUS> = {
       overTotal:
         'Giới hạn của {{tools}} cao hơn số lần chạy đồng thời tối đa ({{slots}}): nhiều nhất là {{slots}} chạy cùng một lúc.',
       noneChecked: 'Kiểm tra công cụ mã hóa ở trên để hạn chế.',
+    },
+    modelDetection: {
+      failed: 'Không thể phát hiện mô hình',
+      timedOut: 'Đã hết thời gian phát hiện mô hình',
+      commandFailed: 'Lệnh liệt kê mô hình thất bại',
+      invalidResponse: 'Phản hồi danh sách mô hình không hợp lệ',
     },
     toolTable: {
       tool: 'Công cụ',

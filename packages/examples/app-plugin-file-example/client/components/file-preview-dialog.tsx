@@ -186,6 +186,7 @@ export function FilePreviewDialog({
       );
     if (kind === 'pdf' && current?.url)
       return (
+        // oxlint-disable-next-line react/iframe-missing-sandbox -- The browser PDF viewer needs an unsandboxed frame for the fetched PDF blob.
         <iframe
           title={file.filename}
           src={current.url}

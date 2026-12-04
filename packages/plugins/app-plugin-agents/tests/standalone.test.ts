@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The plugin on its own: an application with only authentication, authorization and agents (their
  * migrations, no other plugin's tables), with nothing registered by an application. A person chats with an agent, a runner takes the

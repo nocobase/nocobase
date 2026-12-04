@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /** The ready-made System settings pages tell their pages where they are mounted, so links between them stay inside it. */
 import { render, screen } from '@testing-library/react';
 import type { ComponentType, ReactElement } from 'react';

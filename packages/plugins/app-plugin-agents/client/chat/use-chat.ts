@@ -176,6 +176,7 @@ export function useConversation(
         : {}),
       placeholderData: noPlaceholder,
       retry: notRetriedOnClientErrors,
+      refetchIntervalInBackground: false,
       refetchInterval: (query) =>
         !options.passive &&
         (query.state.data?.run ||

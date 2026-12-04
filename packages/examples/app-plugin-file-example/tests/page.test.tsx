@@ -24,6 +24,7 @@ vi.mock('@nocobase/app-client', async (importOriginal) => {
   return {
     ...original,
     useService: (token: unknown) => {
+      // oxlint-disable-next-line vitest/no-standalone-expect -- The test invokes this mock.
       expect(token).toBe(clientFileRepositoryManagerToken);
       return state.manager;
     },

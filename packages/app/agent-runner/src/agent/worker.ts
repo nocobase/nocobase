@@ -152,19 +152,12 @@ type Ending =
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
-/** The system prompt, with what only the runner knows put where the application asked for it. */
-export function systemPrompt(
-  system: string,
-  notes: string,
-  init: string = '',
-): string {
-  const fill = (text: string, placeholder: string, value: string): string =>
-    text.includes(placeholder) ? text.split(placeholder).join(value) : text;
-  return fill(
-    fill(system, WORKSPACE_NOTES_PLACEHOLDER, notes),
-    WORKSPACE_INIT_PLACEHOLDER,
-    init,
-  ).replace(/\n{3,}/gu, '\n\n');
+function systemPrompt(system: string): string {
+  return system
+    .replaceAll(WORKSPACE_NOTES_PLACEHOLDER, '')
+    .replaceAll(WORKSPACE_INIT_PLACEHOLDER, '')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trimEnd();
 }
 
 /** What the runner tells the agent about its working directories. */
@@ -193,6 +186,8 @@ export function workspaceNotes(options: {
   lines.push(
     `TMPDIR, TMP and TEMP point to ${tmpDir}, which you and your child processes may write.`,
     'All runs of this task share a fixed workspace on this machine, including other agents and read-only runs. Coordinate concurrent changes yourself. Each agent resumes its own session here; old attempt directories and sessions are not migrated.',
+    'This machine can run the Runner and development servers from several tasks at once. Never terminate processes by matching names, patterns, or paths, including with `pkill -f`, `pgrep | kill`, or `killall` targeting `nocobase`, `pnpm dev`, `vite`, or `node`.',
+    "To stop a background service, signal only the exact PID you recorded when you started it, or find the listening PID on your task's dedicated port and verify that its working directory (cwd) belongs to this task before stopping it. The Runner automatically cleans up this run's leftover child processes when it ends.",
   );
   if (dirs.length > 0) {
     lines.push(
@@ -654,9 +649,12 @@ export class RunWorker {
           Date.now() > deadline
         )
           throw error;
-        this.deps.log(
-          `run ${this.runId}: report failed (${error.reason}); retrying`,
-        );
+        const terminal = route.endsWith('/complete') || route.endsWith('/fail');
+        const detail =
+          terminal && error.apiStatus === undefined
+            ? error.message
+            : error.reason;
+        this.deps.log(`run ${this.runId}: report failed (${detail}); retrying`);
         await delay(backoff(attempt, 500, 10_000));
       }
     }
@@ -990,7 +988,10 @@ export class RunWorker {
     );
 
     // Turns
-    const init = workspaceInit(context.dirs);
+    const template = payload.prompt.system;
+    const init = template.includes(WORKSPACE_INIT_PLACEHOLDER)
+      ? workspaceInit(context.dirs)
+      : '';
     if (init !== '')
       this.writeEvent({
         type: 'status',
@@ -1003,28 +1004,27 @@ export class RunWorker {
             .map((dir) => dir.dir),
         },
       });
-    const system = systemPrompt(
-      payload.prompt.system,
-      workspaceNotes({
-        workDir,
-        tmpDir,
-        cwd,
-        dirs: context.dirs,
-        cli: payload.cli.name,
-        tool: payload.tool.kind,
-        ...(context.skills === undefined
-          ? {}
-          : { skillsDir: context.skills.dir }),
-        ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
-        pnpmStoreDir,
-        ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
-      }),
-      init,
-    );
+    const system = systemPrompt(template);
+    const notes = template.includes(WORKSPACE_NOTES_PLACEHOLDER)
+      ? workspaceNotes({
+          workDir,
+          tmpDir,
+          cwd,
+          dirs: context.dirs,
+          cli: payload.cli.name,
+          tool: payload.tool.kind,
+          ...(context.skills === undefined
+            ? {}
+            : { skillsDir: context.skills.dir }),
+          ...(context.mounts === undefined ? {} : { mounts: context.mounts }),
+          pnpmStoreDir,
+          ...(payload.workspace.readOnly === true ? { readOnly: true } : {}),
+        })
+      : '';
     const claimed = this.undelivered();
-    const turn = payload.prompt.turn;
-    let prompt =
-      claimed.length === 0 ? turn : `${turn}\n\n${formatInputs(claimed)}`;
+    let prompt = [notes, init, payload.prompt.turn, formatInputs(claimed)]
+      .filter((part) => part !== '')
+      .join('\n\n');
     this.deliverInPrompt(claimed, 'prompt');
     for (;;) {
       this.lastActivity = Date.now();

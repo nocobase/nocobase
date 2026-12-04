@@ -158,3 +158,32 @@ it('opens a registered personal settings page over the current business route', 
   );
   expect(screen.getByText('Current order')).toBeInTheDocument();
 });
+
+it('keeps pages within the theme content width unless their route spans the column', async () => {
+  await renderLayout(<h1>Detail page</h1>);
+  const content = screen
+    .getByRole('heading', { name: 'Detail page' })
+    .closest('[data-slot="app-content"]');
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)', 'h-full');
+  expect(
+    (content as HTMLElement).style.getPropertyValue(
+      '--app-layout-content-width',
+    ),
+  ).toBe('var(--app-content-max-width)');
+});
+
+it('lets a full-width route and its children span the content column', async () => {
+  await renderLayout(<h1>Board</h1>, '/orders/42', [
+    {
+      ...routes[0]!,
+      layout: 'fullWidth',
+      children: [{ ...detail, layout: 'fullWidth' }],
+    },
+  ]);
+  const content = screen
+    .getByRole('heading', { name: 'Board' })
+    .closest('[data-slot="app-content"]') as HTMLElement;
+  expect(content.style.getPropertyValue('--app-layout-content-width')).toBe(
+    'none',
+  );
+});

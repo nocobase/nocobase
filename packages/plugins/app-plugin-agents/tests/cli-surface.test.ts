@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The plugin's part of the application's command line: a run token as a credential of the application's
  * authentication, the manifest's callers, and the CLI of an online run's shell, built from the manifest.

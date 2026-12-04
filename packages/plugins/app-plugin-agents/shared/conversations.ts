@@ -327,11 +327,12 @@ export interface ConversationAttentionCounts {
 export interface ConversationUsage {
   readonly inputTokens: number;
   readonly cacheReadTokens: number;
+  readonly cacheWriteTokens?: number;
   readonly outputTokens: number;
   /** Runs that reported tokens. */
   readonly runs: number;
   readonly context: { readonly used: number; readonly size: number } | null;
-  /** What the runs cost in US dollars, over the runs whose coding tool priced them; null when none did. */
+  /** Estimated cost at the current USD model prices, including subscriptions; null when no usage is priced in USD. */
   readonly costUsd: number | null;
 }
 

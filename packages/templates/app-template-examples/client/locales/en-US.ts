@@ -9,6 +9,11 @@ import systemEnUS from './system/en-US.js';
 
 const enUS = {
   procurement,
+  procurementTable: {
+    status: 'Status',
+    created: 'Created',
+    fileName: 'procurement-requests.csv',
+  },
   onboarding,
   customerContacts,
   skillProjects: skillProjectsenUS,
@@ -639,6 +644,44 @@ const enUS = {
       null: 'Null values',
     },
   },
+  userScopeExample: {
+    title: 'Choosing people',
+    description:
+      'The user scope picker from the Users plugin, as an approval step would use it. Specific users and roles come with Users; departments and leaders above a person are registered by this application over a sample organization.',
+    scope: 'Who is included',
+    scopeHint:
+      'Conditions are combined in order, and each person appears once. Leaders above the person depend on whom the scope is resolved for: Preview resolves it for the person chosen in Preview as.',
+    previewAs: 'Preview as',
+    me: 'Me (signed-in user)',
+    subjectLoading: 'Loading {{name}}’s account before previewing for them…',
+    subjectFailed:
+      'The sample people could not be loaded, so Preview cannot resolve for {{name}}. Choose Me or reload the page.',
+    subjectMissing:
+      '{{name}} has no account in this application, so Preview cannot resolve for them. Choose someone else or Me.',
+    saved: 'Saved configuration',
+    organization: 'Sample organization',
+    leader: 'Leader: {{name}}',
+    noPeople:
+      'The sample people have not been created. Run pnpm nocobase db sample to add them.',
+    types: {
+      department: 'Department members (example)',
+      leaders: 'Leaders above the person (example)',
+    },
+    departments: {
+      company: 'Company',
+      sales: 'Sales',
+      salesEast: 'East sales team',
+      support: 'Support',
+    },
+    searchDepartments: 'Search departments',
+    searchDepartmentsFor: 'Search departments for {{label}}',
+    noDepartments: 'No departments found',
+    multipleDepartments: 'Multiple departments',
+    missingDepartment: 'Deleted department: {{id}}',
+    levelsFor: 'Levels for {{label}}',
+    levels_one: 'Up to {{count}} level',
+    levels_other: 'Up to {{count}} levels',
+  },
   examples: {
     onboarding: {
       title: onboarding.title,
@@ -687,6 +730,11 @@ const enUS = {
       title: 'External database',
       description:
         'Read orders and customers from a database another system owns, through an external connection and its metadata files.',
+    },
+    userScopes: {
+      title: 'Choosing people',
+      description:
+        'Combine specific users, roles, departments and leaders above a person, then preview whom the configuration names.',
     },
     eyebrow: 'NocoBase Examples',
     title: 'Explore working examples',
@@ -802,6 +850,7 @@ const enUS = {
     ...systemEnUS.navigation,
     i18nExamples: 'Internationalization',
     numbers: 'Numeric types',
+    userScopes: 'Choosing people',
     externalCrm: 'External CRM',
     routeOverlays: 'Route dialogs and drawers',
     articles: 'Articles',

@@ -1,5 +1,47 @@
 # @nocobase/app-plugin-mail
 
+## 1.0.0-beta.33
+
+### Patch Changes
+
+- 919e61b: Show each Provider as a card on phones in Mailbox connections settings, so its type, capabilities, account count and source are visible without scrolling sideways.
+- Updated dependencies [18fc7f3]
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-client@4.0.0-beta.16
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+
+## 1.0.0-beta.32
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 1.0.0-beta.31
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+
 ## 1.0.0-beta.30
 
 ### Patch Changes

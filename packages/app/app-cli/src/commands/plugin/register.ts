@@ -13,9 +13,6 @@ import {
   installedPluginDirectory,
   installedPluginVersion,
 } from '../../lib/plugin-install.ts';
-import type { ManualCliPluginEdit } from '../../lib/cli-plugins.ts';
-import type { ManualClientPluginEdit } from '../../lib/client-plugins.ts';
-import type { ManualServerPluginEdit } from '../../lib/server-plugins.ts';
 import {
   applyPluginRegistration,
   planPluginRegistration,
@@ -336,9 +333,6 @@ export default class PluginRegister extends AppCommand {
         notChecked: ['skills-content', 'runtime-behavior'],
       };
     }
-    if (plan.manualClientEdit || plan.manualServerEdit || plan.manualCliEdit) {
-      this.setStatus('partial-success');
-    }
     const skillsPlan = flags['no-skills']
       ? undefined
       : await planSkillsSync({
@@ -351,7 +345,7 @@ export default class PluginRegister extends AppCommand {
       reason: '--no-skills',
     };
     if (dryRun) {
-      // A dry run changes nothing, whatever it would do; a plan that needs manual edits says so in `plan`.
+      // A dry run reports the plan without writing it.
       this.setStatus('success-noop');
       this.log(this.describe(plan, appRoot, true));
       return {
@@ -550,51 +544,6 @@ export default class PluginRegister extends AppCommand {
     if (plan.skippedCliEntry === 'disabled') {
       lines.push('  cli/plugins.ts: skipped, the plugin is disabled');
     }
-    if (plan.manualClientEdit) {
-      lines.push(
-        ...manualEditInstructions(plan.manualClientEdit, appRoot, dryRun),
-      );
-    }
-    if (plan.manualServerEdit) {
-      lines.push(
-        ...manualEditInstructions(plan.manualServerEdit, appRoot, dryRun),
-      );
-    }
-    if (plan.manualCliEdit) {
-      lines.push(
-        ...manualEditInstructions(plan.manualCliEdit, appRoot, dryRun),
-      );
-    }
     return lines.join('\n');
   }
-}
-
-/**
- * Spells out the edit that could not be applied. The wording is deliberately literal — file, both lines, and where
- * each one goes — because the reader may be an agent with no view of the file, and "add the plugin to your client
- * entry" is not something it can act on.
- */
-function manualEditInstructions(
-  edit: ManualClientPluginEdit | ManualServerPluginEdit | ManualCliPluginEdit,
-  appRoot: string,
-  dryRun: boolean,
-): string[] {
-  const relativePath = path.relative(appRoot, edit.filePath);
-  const registerCallName = relativePath.startsWith(`server${path.sep}`)
-    ? 'defineServerPlugins'
-    : relativePath.startsWith(`cli${path.sep}`)
-      ? 'defineCliPlugins'
-      : 'defineClientPlugins';
-  return [
-    `  ${relativePath}: not edited, TypeScript is not installed in this app`,
-    '',
-    dryRun
-      ? `Everything else would be done. ${relativePath} would need two lines added by hand:`
-      : `Everything else is done. Add these two lines to ${relativePath} by hand:`,
-    `  1. after the existing imports:  ${edit.importStatement}`,
-    `  2. inside ${registerCallName}([...]):  ${edit.entry}`,
-    '',
-    'Or install TypeScript and re-run this command to have it written for you:',
-    '  pnpm add -D typescript',
-  ];
 }

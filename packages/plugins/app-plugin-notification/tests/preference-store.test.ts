@@ -1,5 +1,3 @@
-// @vitest-environment node
-
 import type { DatabaseConnection, DatabaseManager } from '@nocobase/db';
 import { type TestDatabase } from '@nocobase/app-testing/server';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';

@@ -38,10 +38,15 @@ import type { RunRecord } from '../runs/run.store.js';
 import { reliability } from './metrics.js';
 import { modelUsageRows } from './model-usage.js';
 import { listPrices } from './prices.js';
-import { aggregateUsage, type UsageRecord } from './usage.js';
+import { aggregateUsage, priceBuckets } from './usage.js';
+import {
+  createUsageQueries,
+  usageScope,
+  type SubjectBucket,
+  type SubjectProjection,
+} from './usage-query.js';
 
 const DAY_MS = 24 * 3600 * 1000;
-
 /** What the reports read of a run: never its texts or execution history. */
 type ReportRunRow = Pick<
   RunRecord,
@@ -80,19 +85,8 @@ const RUN_COLUMNS = [
   'lastActivityAt',
 ] as const;
 
-/** What the usage figures read of a run. */
-const USAGE_RUN_COLUMNS = [
-  'id',
-  'agentId',
-  'agentType',
-  'actorUserId',
-  'subjectKind',
-  'subjectId',
-  'startedAt',
-  'finishedAt',
-] as const;
-
 type Row = Record<string, unknown>;
+type UsageRun = ReportRunRow & { readonly inside: boolean };
 
 const text = (value: unknown): string =>
   typeof value === 'string'
@@ -155,6 +149,10 @@ export interface ReportService {
   /** `from` / `to` as UTC days; 400 when they are not dates, or out of order, or span more than 366 days. */
   range(query: { readonly from?: string; readonly to?: string }): ReportRange;
   usage(caller: ReportCaller, query: UsageQuery): Promise<UsageReport>;
+  usageGroups(
+    caller: ReportCaller,
+    query: { readonly from?: string; readonly to?: string },
+  ): Promise<{ id: string; name: string }[]>;
   /** The runs started in `range` (of `groupId`'s subjects, when given), and the usage reported in it. */
   runFigures(
     caller: ReportCaller,
@@ -173,6 +171,8 @@ export interface ReportRange {
   readonly start: Date;
   /** Exclusive: the day after `to`. */
   readonly end: Date;
+  /** No start was asked and none applies: every day up to `to` (one subject's report). */
+  readonly unbounded?: boolean;
 }
 
 const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/u;
@@ -192,9 +192,12 @@ function day(value: string | undefined, name: string): string | null {
 export function reportRange(
   query: { readonly from?: string; readonly to?: string },
   now: Date,
+  options: { readonly unbounded?: boolean } = {},
 ): ReportRange {
   const to = day(query.to, 'to') ?? now.toISOString().slice(0, 10);
   const end = new Date(Date.parse(`${to}T00:00:00Z`) + DAY_MS);
+  if (options.unbounded && !day(query.from, 'from'))
+    return { from: '1970-01-01', to, start: new Date(0), end, unbounded: true };
   const from =
     day(query.from, 'from') ??
     new Date(end.getTime() - DEFAULT_REPORT_DAYS * DAY_MS)
@@ -325,119 +328,25 @@ export function createReportService(deps: {
     );
   }
 
-  /**
-   * The usage reported in the range of the runs the caller counts, in two reads whatever its size: the usage, and the
-   * runs it was reported for.
-   */
-  async function usageRecords(
-    conn: DatabaseConnection,
-    caller: ReportCaller,
-    range: ReportRange,
-    filter: {
-      readonly groupId: string | null;
-      readonly agentId?: string | null;
-      readonly userId?: string | null;
-    },
-  ) {
-    const visibility = await runVisibility(
-      conn,
-      deps.subjects,
-      caller.userId,
-      caller.allRuns,
-      'run',
-    );
-    const ofRuns = <Q extends SelectQuery<Row, Row>>(query: Q): Q => {
-      let scoped = query.where(visibility) as Q;
-      if (filter.agentId)
-        scoped = scoped.where('run.agentId', '=', filter.agentId) as Q;
-      if (filter.userId)
-        scoped = scoped.where('run.actorUserId', '=', filter.userId) as Q;
-      return scoped;
+  function subjectAccess(facts: ReadonlyMap<string, SubjectFacts>) {
+    const binding = (run: Pick<ReportRunRow, 'subjectKind' | 'subjectId'>) =>
+      deps.subjects.get(run.subjectKind);
+    const fact = (run: Pick<ReportRunRow, 'subjectKind' | 'subjectId'>) =>
+      facts.get(`${run.subjectKind}:${run.subjectId}`);
+    // Participants keep their figures outside the naming bound. A private kind already restricts
+    // its runs to participants and can describe its subjects to them.
+    const shown = (
+      run: Pick<UsageRun, 'subjectKind' | 'subjectId' | 'inside'>,
+    ) =>
+      fact(run)?.visible === true &&
+      (run.inside || binding(run)?.private === true);
+    return {
+      shown,
+      groupOf: (run: Pick<UsageRun, 'subjectKind' | 'subjectId' | 'inside'>) =>
+        shown(run) ? (fact(run)?.group ?? null) : null,
+      counted: (run: Pick<ReportRunRow, 'subjectKind' | 'subjectId'>) =>
+        Boolean(binding(run)?.visibleSubjects || fact(run)?.visible),
     };
-    const usage = await ofRuns(
-      conn.query
-        .selectFrom('agRunUsage as usage')
-        .innerJoin('agRuns as run', 'run.id', 'usage.runId')
-        .select([
-          'usage.runId as runId',
-          'usage.tool as tool',
-          'usage.modelService as modelService',
-          'usage.model as model',
-          'usage.inputTokens as inputTokens',
-          'usage.outputTokens as outputTokens',
-          'usage.cacheReadTokens as cacheReadTokens',
-          'usage.cacheWriteTokens as cacheWriteTokens',
-          'usage.reasoningTokens as reasoningTokens',
-          'usage.createdAt as createdAt',
-        ])
-        .where('usage.createdAt', '>=', range.start)
-        .where('usage.createdAt', '<', range.end)
-        .orderBy('usage.id'),
-    ).execute<Row>();
-    // Each run once, however many usage records it has.
-    const runs =
-      usage.length === 0
-        ? []
-        : (
-            await ofRuns(
-              conn.query
-                .selectFrom('agRuns as run')
-                .select(
-                  USAGE_RUN_COLUMNS.map(
-                    (column) => `run.${column} as ${column}`,
-                  ),
-                )
-                .where((eb) =>
-                  eb(
-                    'run.id',
-                    'in',
-                    eb
-                      .selectFrom('agRunUsage')
-                      .select('runId')
-                      .where('createdAt', '>=', range.start)
-                      .where('createdAt', '<', range.end),
-                  ),
-                ),
-            ).execute<Row>()
-          ).map((row) => runRow(row));
-    const { runs: kept, facts } = await countable(
-      conn,
-      caller,
-      runs,
-      filter.groupId,
-    );
-    const byId = new Map(kept.map((run) => [run.id, run]));
-    const records: UsageRecord[] = [];
-    for (const row of usage) {
-      const run = byId.get(text(row.runId));
-      if (!run) continue;
-      const started = run.startedAt;
-      const finished = run.finishedAt;
-      records.push({
-        runId: run.id,
-        agentId: run.agentId,
-        type: run.agentType,
-        userId: run.actorUserId,
-        tool: text(row.tool),
-        modelService: textOrNull(row.modelService),
-        model: textOrNull(row.model),
-        subjectKind: run.subjectKind,
-        subjectId: run.subjectId,
-        groupId:
-          facts.get(`${run.subjectKind}:${run.subjectId}`)?.group?.id ?? null,
-        day: (iso(row.createdAt) ?? '').slice(0, 10),
-        durationMs:
-          started && finished
-            ? Math.max(0, Date.parse(finished) - Date.parse(started))
-            : 0,
-        inputTokens: Number(row.inputTokens) || 0,
-        outputTokens: Number(row.outputTokens) || 0,
-        cacheReadTokens: Number(row.cacheReadTokens) || 0,
-        cacheWriteTokens: Number(row.cacheWriteTokens) || 0,
-        reasoningTokens: Number(row.reasoningTokens) || 0,
-      });
-    }
-    return { records, facts };
   }
 
   async function agentNames(
@@ -471,7 +380,9 @@ export function createReportService(deps: {
       }
       case 'subject':
         return new Map(
-          keys.map((key) => [key, facts.get(key)?.label ?? key] as const),
+          keys
+            .filter(Boolean)
+            .map((key) => [key, facts.get(key)?.label ?? key] as const),
         );
       case 'type':
         // `online` and `runner` are words the application's pages translate; no name of the server's.
@@ -479,6 +390,133 @@ export function createReportService(deps: {
       default:
         return new Map(keys.filter(Boolean).map((key) => [key, key] as const));
     }
+  }
+
+  async function aggregate(
+    conn: DatabaseConnection,
+    caller: ReportCaller,
+    range: ReportRange,
+    query: UsageQuery,
+    groupBy: UsageGroupBy,
+    online: boolean,
+    prices: Awaited<ReturnType<typeof listPrices>>,
+  ) {
+    const subject =
+      query.subjectKind && query.subjectId
+        ? { kind: query.subjectKind, id: query.subjectId }
+        : null;
+    const scope = await usageScope(conn, deps.subjects, caller, range, {
+      ...query,
+      subject,
+    });
+    const legacyKinds = deps.subjects
+      .list()
+      .filter((kind) => kind.reports && !kind.visibleSubjects)
+      .map((kind) => kind.kind);
+    const reads = createUsageQueries(scope, online, legacyKinds);
+    const filtered = Boolean(query.groupId || subject);
+    const totalProjection: SubjectProjection = filtered
+      ? 'shown'
+      : legacyKinds.length
+        ? 'legacy'
+        : 'none';
+    const projection: SubjectProjection =
+      groupBy === 'subject' || groupBy === 'group' ? 'shown' : totalProjection;
+
+    const series = query.series === true;
+    const overlaps =
+      groupBy === 'model' || groupBy === 'tool' || groupBy === 'day';
+    // One run belongs to exactly one non-overlapping bucket. Its counts
+    // and duration can be read while the tokens are being grouped.
+    const [tokenRows, dayRows, firstDays, bucketedRuns] = await Promise.all([
+      reads.tokens(projection, groupBy, series),
+      series || groupBy === 'day'
+        ? null
+        : reads.tokens(totalProjection, null, true),
+      range.unbounded ? reads.firstDays(totalProjection) : [],
+      overlaps ? null : reads.runs(projection, groupBy, false),
+    ]);
+    const bucketSubject = (row: SubjectBucket) => ({
+      subjectKind: row.subjectKind ?? '',
+      subjectId: row.subjectId ?? '',
+      inside: row.insideKind === undefined || row.insideKind !== null,
+    });
+    const facts = await factsOf(
+      conn,
+      caller,
+      [...tokenRows, ...(dayRows ?? []), ...firstDays]
+        .filter((row) => row.subjectKind != null)
+        .map(bucketSubject),
+    );
+    const { shown, groupOf, counted } = subjectAccess(facts);
+    const keep = (row: SubjectBucket) => {
+      if (row.subjectKind == null) return true;
+      const run = bucketSubject(row);
+      return (
+        counted(run) &&
+        (!subject || shown(run)) &&
+        (!query.groupId || groupOf(run)?.id === query.groupId)
+      );
+    };
+    const keyOf = (
+      row: SubjectBucket & { dimension?: string | null; day?: string | null },
+    ) => {
+      if (groupBy === 'day') return row.day ?? '';
+      if (groupBy !== 'subject' && groupBy !== 'group')
+        return row.dimension ?? '';
+      const run = bucketSubject(row);
+      if (groupBy === 'group') return groupOf(run)?.id ?? '';
+      return shown(run) ? `${run.subjectKind}:${run.subjectId}` : '';
+    };
+
+    const tokens = tokenRows.filter(keep);
+    const price = priceBuckets(tokens, prices);
+    const needsPriceCount = !price.allUnpriced && price.unpriced.length > 0;
+    const mergeBlankModels =
+      groupBy === 'model' &&
+      tokens.some((row) => row.dimension === null) &&
+      tokens.some((row) => row.dimension === '');
+    const [runRows, totalRows, unpricedRows, totalUnpricedRows] = tokens.length
+      ? await Promise.all([
+          bucketedRuns ??
+            reads.runs(projection, groupBy, true, mergeBlankModels),
+          overlaps ? reads.runs(totalProjection, null, false) : null,
+          needsPriceCount
+            ? reads.unpricedRuns(
+                projection,
+                groupBy,
+                price.unpriced,
+                mergeBlankModels,
+              )
+            : [],
+          overlaps && needsPriceCount
+            ? reads.unpricedRuns(totalProjection, null, price.unpriced, false)
+            : null,
+        ])
+      : [[], null, [], null];
+    const runs = runRows.filter(keep);
+    const unpriced = unpricedRows.filter(keep);
+    const report = aggregateUsage({
+      groupBy,
+      tokens,
+      daily: dayRows ? dayRows.filter(keep) : tokens,
+      runs,
+      totalRuns: totalRows ? totalRows.filter(keep) : runs,
+      unpriced,
+      totalUnpriced: totalUnpricedRows
+        ? totalUnpricedRows.filter(keep)
+        : unpriced,
+      price,
+      keyOf,
+      series,
+    });
+    const from = range.unbounded
+      ? (firstDays
+          .filter(keep)
+          .flatMap((row) => (row.day ? [row.day] : []))
+          .sort()[0] ?? range.to)
+      : range.from;
+    return { report, facts, from };
   }
 
   return {
@@ -500,44 +538,68 @@ export function createReportService(deps: {
       const groupBy = query.groupBy ?? 'agent';
       if (!USAGE_GROUP_BYS.includes(groupBy))
         throw invalid(`groupBy must be one of ${USAGE_GROUP_BYS.join(', ')}.`);
-      const range = reportRange(query, deps.clock.now());
-      const conn = deps.tx.read();
-      const { records, facts } = await usageRecords(conn, caller, range, {
-        groupId: query.groupId ?? null,
-        agentId: query.agentId ?? null,
-        userId: query.userId ?? null,
+      // A subject report covers its whole life unless a starting date was requested.
+      const range = reportRange(query, deps.clock.now(), {
+        unbounded: Boolean(query.subjectKind && query.subjectId),
       });
-      const prices = await listPrices(conn);
-      const online = await deps.includeOnlineUsage();
-      const first = aggregateUsage(
-        online
-          ? records
-          : records.filter(
-              (record) => record.type !== 'online' && record.tool !== 'online',
-            ),
+      const conn = deps.tx.read();
+      const { report, facts, from } = await aggregate(
+        conn,
+        caller,
+        range,
+        query,
         groupBy,
-        prices,
-        undefined,
-        query.series === true,
+        await deps.includeOnlineUsage(),
+        await listPrices(conn),
       );
       const names = await groupNames(
         conn,
         groupBy,
-        first.rows.map((row) => row.key),
+        report.rows.map((row) => row.key),
         facts,
       );
       return {
-        from: range.from,
         to: range.to,
         groupBy,
-        rows: first.rows.map((row) => ({
+        from,
+        rows: report.rows.map((row) => ({
           ...row,
           name: names.get(row.key) ?? null,
         })),
-        totals: first.totals,
-        daily: first.daily,
-        unpricedModels: first.unpricedModels,
+        totals: report.totals,
+        daily: report.daily,
+        unpricedModels: report.unpricedModels,
       };
+    },
+
+    async usageGroups(caller, query) {
+      const range = reportRange(query, deps.clock.now());
+      const kinds = deps.subjects
+        .list()
+        .filter((kind) => kind.reports)
+        .map((kind) => kind.kind);
+      if (kinds.length === 0) return [];
+      const conn = deps.tx.read();
+      const online = await deps.includeOnlineUsage();
+      const scope = await usageScope(conn, deps.subjects, caller, range, {});
+      const subjects = await scope
+        .namedSubjects(scope.online(online))
+        .where('run.subjectKind', 'in', kinds)
+        .select([
+          'run.subjectKind as subjectKind',
+          'run.subjectId as subjectId',
+        ])
+        .distinct()
+        .execute<Pick<ReportRunRow, 'subjectKind' | 'subjectId'>>();
+      const { groupOf } = subjectAccess(await factsOf(conn, caller, subjects));
+      const groups = new Map<string, { id: string; name: string }>();
+      for (const subject of subjects) {
+        const group = groupOf({ ...subject, inside: true });
+        if (group) groups.set(group.id, group);
+      }
+      return [...groups.values()].sort(
+        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+      );
     },
 
     async runRecords(caller, query) {
@@ -584,24 +646,35 @@ export function createReportService(deps: {
         await runsQueued(conn, caller, range),
         range.groupId,
       );
-      // Cost of the usage reported in the range.
-      const { records } = await usageRecords(conn, caller, range, {
-        groupId: range.groupId,
-      });
       const prices = await listPrices(conn);
-      const usage = aggregateUsage(records, 'agent', prices);
-      const byType = aggregateUsage(records, 'type', prices);
+      const [byAgent, byAgentType] = await Promise.all([
+        aggregate(
+          conn,
+          caller,
+          range,
+          { groupId: range.groupId ?? undefined },
+          'agent',
+          true,
+          prices,
+        ),
+        aggregate(
+          conn,
+          caller,
+          range,
+          { groupId: range.groupId ?? undefined, series: true },
+          'type',
+          true,
+          prices,
+        ),
+      ]);
+      const usage = byAgent.report;
+      const byType = byAgentType.report;
       const dailyCost = (type: 'online' | 'runner') =>
         new Map(
-          aggregateUsage(
-            records.filter((record) =>
-              type === 'online'
-                ? record.type === 'online'
-                : record.type !== 'online',
-            ),
-            'day',
-            prices,
-          ).daily.map((point) => [point.day, point.cost] as const),
+          byType.daily.flatMap(({ day, series }) => {
+            const point = series?.find((point) => point.key === type);
+            return point ? [[day, point.cost] as const] : [];
+          }),
         );
       const names = await agentNames(conn);
       return {

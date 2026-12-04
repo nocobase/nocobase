@@ -274,8 +274,19 @@ const ptBR: LocaleResource<typeof enUS> = {
         runs: 'Execuções',
       },
       actionsHint:
-        'Ações que o aplicativo permite que este agente execute nos dados de negócio. A pessoa que o acionou também precisa ter permissão para executá-las.',
+        'Todos os agentes têm as mesmas ações, declaradas pelos plugins do aplicativo. Um agente só age onde a pessoa que o acionou também pode agir: para permitir que alguém faça algo por meio de um agente, conceda isso à função dessa pessoa em',
+      actionsRoles: 'Funções e permissões',
+      actionsHumanOnly: 'Somente pessoas',
       actionsNone: 'Este agente não tem ações de negócio.',
+      reachTitle: 'Prévia para uma pessoa',
+      reachPick: 'Escolha uma pessoa',
+      reachHint:
+        'Escolha uma pessoa para ver quais destas ações ela poderia realizar por meio deste agente.',
+      reachUnavailable: 'A prévia não está disponível.',
+      reachAll: '{{name}} poderia fazer tudo isso por meio deste agente.',
+      reachNone:
+        'As funções de {{name}} não concedem nenhuma destas ações, então este agente não pode fazer nada por essa pessoa.',
+      reachSome: 'Riscado: não concedido às funções de {{name}}. Conceda em',
       skillsHint:
         'Habilidades padrão da equipe usadas em cada execução de todos os agentes. Você pode alterá-las na página de habilidades.',
       skillsNone: 'A equipe ainda não tem habilidades padrão.',
@@ -833,6 +844,12 @@ const ptBR: LocaleResource<typeof enUS> = {
         'O limite de {{tools}} está acima do máximo de execuções simultâneas ({{slots}}): no máximo {{slots}} é executado de uma só vez.',
       noneChecked:
         'Verifique uma ferramenta de codificação acima para limitá-la.',
+    },
+    modelDetection: {
+      failed: 'Falha ao detectar modelos',
+      timedOut: 'Tempo limite excedido na detecção de modelos',
+      commandFailed: 'Falha no comando para listar modelos',
+      invalidResponse: 'Resposta da lista de modelos inválida',
     },
     toolTable: {
       tool: 'Ferramenta',

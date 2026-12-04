@@ -49,6 +49,11 @@
   "auth": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "session": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "api-keys": { "en": "API keys", "zh": "API 密钥", "ja": "API キー" },
+  "table-views": {
+    "en": "Table settings",
+    "zh": "表格设置",
+    "ja": "テーブル設定"
+  },
   "authorization": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "authz": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "acl": { "en": "Permissions", "zh": "权限", "ja": "権限" },
@@ -156,6 +161,7 @@
     "ja": "メッセージブローカー"
   },
   "logging": { "en": "Logging", "zh": "日志", "ja": "ログ" },
+  "audit": { "en": "Audit", "zh": "审计", "ja": "監査" },
   "lifecycle": {
     "en": "Plugin lifecycle",
     "zh": "插件生命周期",

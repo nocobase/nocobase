@@ -191,17 +191,125 @@ function SourceBadge({
   );
 }
 
+type MailSettingsProvider = MailSettingsOverview['providers'][number];
+
+function ProviderTypeLabel({
+  provider,
+}: {
+  readonly provider: MailSettingsProvider;
+}): ReactElement {
+  const registered = useMailExtensions().providerTypes.get(provider.type);
+  const Icon = registered?.icon;
+  return (
+    <span className='inline-flex min-w-0 items-center gap-2'>
+      {Icon ? <Icon className='size-4 shrink-0' /> : null}
+      {registered?.title ?? provider.label}
+      {provider.connection === 'oauth' ? ' (OAuth)' : ''}
+    </span>
+  );
+}
+
+function ProviderCapabilities({
+  provider,
+}: {
+  readonly provider: MailSettingsProvider;
+}): ReactElement {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  return (
+    <div className='flex flex-wrap gap-1.5'>
+      {Object.entries(provider.capabilities)
+        .filter(
+          ([name, enabled]) => enabled && name !== 'receive' && name !== 'send',
+        )
+        .map(([name]) => (
+          <span
+            className='rounded-md border bg-background px-2 py-0.5 text-xs text-muted-foreground'
+            key={name}
+          >
+            {t(`capabilities.${name}`, { defaultValue: name })}
+          </span>
+        ))}
+    </div>
+  );
+}
+
+function ProviderAttention({
+  provider,
+}: {
+  readonly provider: MailSettingsProvider;
+}): ReactElement | null {
+  const { t } = useTranslation(MAIL_PLUGIN_NS);
+  if (provider.attentionCount <= 0) return null;
+  return (
+    <MailStatusBadge
+      label={t('pages.settings.providers.attention', {
+        count: provider.attentionCount,
+        defaultValue: '{{count}} need reauthorization',
+      })}
+      tone='danger'
+    />
+  );
+}
+
 function ProvidersTab({
   overview,
 }: {
   readonly overview?: MailSettingsOverview;
 }): ReactElement {
   const { t } = useTranslation(MAIL_PLUGIN_NS);
-  const providerTypes = useMailExtensions().providerTypes;
   const callbackUrl = overview?.runtime.oauthCallbackUrl.value ?? '';
+  const providers = overview?.providers ?? [];
+  const empty =
+    overview && providers.length === 0
+      ? t('settings.providers.emptyTitle', {
+          defaultValue: 'No mail providers configured',
+        })
+      : null;
+  const accountsLabel = t('pages.settings.providers.accounts', {
+    defaultValue: 'Accounts',
+  });
+  const sourceLabel = t('pages.settings.providers.source', {
+    defaultValue: 'Source',
+  });
   return (
     <Card className='overflow-hidden'>
-      <div className='overflow-x-auto'>
+      {/* Phones: one card per Provider, so every field is visible without scrolling sideways. */}
+      <ul className='divide-y md:hidden' data-slot='mail-provider-cards'>
+        {providers.map((provider) => (
+          <li
+            className='space-y-3 px-4 py-4 text-sm'
+            data-slot='mail-provider-card'
+            key={`${provider.type}:${provider.name}`}
+          >
+            <div className='min-w-0 space-y-1'>
+              <p className='break-words font-medium'>{provider.name}</p>
+              <p className='text-muted-foreground'>
+                <ProviderTypeLabel provider={provider} />
+              </p>
+            </div>
+            <ProviderCapabilities provider={provider} />
+            <div className='flex flex-wrap items-center gap-x-4 gap-y-2 text-muted-foreground'>
+              <span className='inline-flex flex-wrap items-center gap-2'>
+                {accountsLabel}
+                <span className='font-medium text-foreground'>
+                  {provider.accountCount}
+                </span>
+                <ProviderAttention provider={provider} />
+              </span>
+              <span className='inline-flex items-center gap-2'>
+                {sourceLabel}
+                <SourceBadge source={provider.source} />
+              </span>
+            </div>
+          </li>
+        ))}
+        {empty ? (
+          <li className='px-4 py-10 text-center text-sm text-muted-foreground'>
+            {empty}
+          </li>
+        ) : null}
+      </ul>
+      <div className='hidden overflow-x-auto md:block'>
         <table className='w-full min-w-[720px] text-left text-sm'>
           <thead className='border-b bg-muted/30 text-xs text-muted-foreground'>
             <tr>
@@ -216,82 +324,42 @@ function ProvidersTab({
                   defaultValue: 'Capabilities',
                 })}
               </th>
-              <th className='px-4 py-3 font-medium'>
-                {t('pages.settings.providers.accounts', {
-                  defaultValue: 'Accounts',
-                })}
-              </th>
-              <th className='px-4 py-3 font-medium'>
-                {t('pages.settings.providers.source', {
-                  defaultValue: 'Source',
-                })}
-              </th>
+              <th className='px-4 py-3 font-medium'>{accountsLabel}</th>
+              <th className='px-4 py-3 font-medium'>{sourceLabel}</th>
             </tr>
           </thead>
           <tbody className='divide-y'>
-            {(overview?.providers ?? []).map((provider) => {
-              const registered = providerTypes.get(provider.type);
-              const Icon = registered?.icon;
-              return (
-                <tr
-                  className='align-top'
-                  data-slot='mail-provider-row'
-                  key={`${provider.type}:${provider.name}`}
-                >
-                  <td className='px-4 py-3 font-medium'>{provider.name}</td>
-                  <td className='px-4 py-3 text-muted-foreground'>
-                    <span className='inline-flex items-center gap-2'>
-                      {Icon ? <Icon className='size-4' /> : null}
-                      {registered?.title ?? provider.label}
-                      {provider.connection === 'oauth' ? ' (OAuth)' : ''}
-                    </span>
-                  </td>
-                  <td className='px-4 py-3'>
-                    <div className='flex flex-wrap gap-1.5'>
-                      {Object.entries(provider.capabilities)
-                        .filter(
-                          ([name, enabled]) =>
-                            enabled && name !== 'receive' && name !== 'send',
-                        )
-                        .map(([name]) => (
-                          <span
-                            className='rounded-md border bg-background px-2 py-0.5 text-xs text-muted-foreground'
-                            key={name}
-                          >
-                            {t(`capabilities.${name}`, { defaultValue: name })}
-                          </span>
-                        ))}
-                    </div>
-                  </td>
-                  <td className='px-4 py-3'>
-                    <span className='inline-flex flex-wrap items-center gap-2'>
-                      {provider.accountCount}
-                      {provider.attentionCount > 0 ? (
-                        <MailStatusBadge
-                          label={t('pages.settings.providers.attention', {
-                            count: provider.attentionCount,
-                            defaultValue: '{{count}} need reauthorization',
-                          })}
-                          tone='danger'
-                        />
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className='px-4 py-3'>
-                    <SourceBadge source={provider.source} />
-                  </td>
-                </tr>
-              );
-            })}
-            {overview && overview.providers.length === 0 ? (
+            {providers.map((provider) => (
+              <tr
+                className='align-top'
+                data-slot='mail-provider-row'
+                key={`${provider.type}:${provider.name}`}
+              >
+                <td className='px-4 py-3 font-medium'>{provider.name}</td>
+                <td className='px-4 py-3 text-muted-foreground'>
+                  <ProviderTypeLabel provider={provider} />
+                </td>
+                <td className='px-4 py-3'>
+                  <ProviderCapabilities provider={provider} />
+                </td>
+                <td className='px-4 py-3'>
+                  <span className='inline-flex flex-wrap items-center gap-2'>
+                    {provider.accountCount}
+                    <ProviderAttention provider={provider} />
+                  </span>
+                </td>
+                <td className='px-4 py-3'>
+                  <SourceBadge source={provider.source} />
+                </td>
+              </tr>
+            ))}
+            {empty ? (
               <tr>
                 <td
                   className='px-4 py-10 text-center text-muted-foreground'
                   colSpan={5}
                 >
-                  {t('settings.providers.emptyTitle', {
-                    defaultValue: 'No mail providers configured',
-                  })}
+                  {empty}
                 </td>
               </tr>
             ) : null}

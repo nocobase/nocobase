@@ -2,13 +2,14 @@
   "name": "@nocobase/app-plugin-notification-web-push",
   "displayName": "Web Push App Plugin",
   "description": "Web Push App Plugin.",
-  "version": "0.1.0-beta.11",
+  "version": "0.1.0-beta.15",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
   },
   "nocobase": {
+    "pluginPolicy": "preinstall-only",
     "title": {
       "en-US": "Web push",
       "zh-CN": "浏览器推送"
@@ -59,7 +60,6 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -94,8 +94,8 @@
     "build": "tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -103,6 +103,7 @@
   },
   "dependencies": {
     "hono": "catalog:",
+    "undici": "^8.12.4",
     "web-push": "^3.6.7",
     "zod": "catalog:"
   },
@@ -131,7 +132,8 @@
     "@types/node": "catalog:",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "prettier": "catalog:",
     "react-dom": "catalog:",

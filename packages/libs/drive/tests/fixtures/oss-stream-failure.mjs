@@ -13,13 +13,11 @@ sdkRequire('urllib').request = async () => {
   throw new Error('Failed streams must not reach OSS.');
 };
 
-let now = Date.now();
-Date.now = () => now;
-
 // No uncaughtException or input error handler: an unhandled stream error must
 // terminate this child and fail the parent test.
 for (const sourceKind of ['file', 'upstream']) {
   const credentialsFail = process.argv[2] === 'credentials-fail';
+  const refreshing = process.argv[2] === 'refresh';
   const metadataStarted = Promise.withResolvers();
   const metadataResponse = Promise.withResolvers();
   let blocked = false;
@@ -37,7 +35,10 @@ for (const sourceKind of ['file', 'upstream']) {
       AccessKeyId: `test-key-${reads}`,
       AccessKeySecret: `test-secret-${reads}`,
       SecurityToken: `test-token-${reads}`,
-      Expiration: new Date(now + 3600000).toISOString(),
+      // In the refresh run, the first credentials expire inside the driver's five-minute refresh margin, so the upload has to fetch new ones.
+      Expiration: new Date(
+        Date.now() + (refreshing && reads === 1 ? 4 : 60) * 60000,
+      ).toISOString(),
     });
   };
   const storage = createDriveManager({
@@ -52,10 +53,8 @@ for (const sourceKind of ['file', 'upstream']) {
       },
     },
   }).use();
-  const refreshing = process.argv[2] === 'refresh';
   if (refreshing) {
     await storage.getSignedUrl('file');
-    now += 56 * 60000;
   }
   blocked = true;
   const source =

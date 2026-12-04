@@ -1,5 +1,54 @@
 # @nocobase/app-plugin-notification
 
+## 2.0.0-beta.14
+
+### Patch Changes
+
+- 446e66c: When a channel outage prevents all required deliveries, `notify()` throws `NOTIFICATION_TRANSPORT_UNAVAILABLE` before saving the notification. Retry with the same idempotency key after the channel recovers to deliver the notification once.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.13
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.12
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+
 ## 2.0.0-beta.11
 
 ### Patch Changes

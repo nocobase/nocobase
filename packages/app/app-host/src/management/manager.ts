@@ -21,7 +21,7 @@ import {
 import type { AppHostMode } from '../host-mode.ts';
 import { ManagedReconciler } from './managed-reconciler.ts';
 import type { OperationLog } from './operation-log.ts';
-import { ManagedScopes } from './scopes.ts';
+import { ManagedScopes, UNSCOPED } from './scopes.ts';
 import { readHostRuntime } from './runtime.ts';
 import type {
   ApplyDeploymentSetResult,
@@ -91,6 +91,11 @@ export interface HostManagementService {
   removeDeployment(
     appId: string,
     options?: { purgeData?: boolean },
+  ): Promise<HostStatus>;
+  /** Removes the App and its business data, keeping its backups. Pass the scope of external-service Apps for retries. */
+  removeDeploymentKeepingBackups?(
+    appId: string,
+    options?: { scope?: HostScope },
   ): Promise<HostStatus>;
   /** The Host's status, or one scope's or some Apps' part of it. */
   getStatus(query?: HostStatusQuery): Promise<HostStatus>;
@@ -219,10 +224,16 @@ export class HostManager implements HostManagementService {
   ): Promise<ApplyDeploymentSetResult> {
     if (this.state.mode !== 'managed')
       throw new Error('Deployment restoration requires managed host mode');
-    if (deploymentSet?.scope)
-      return this.state.scopes.applySet(deploymentSet, true);
-    this.state.scopes.assertAccepting();
-    return this.state.reconciler.restoreDeploymentSet(deploymentSet);
+    const { scopes, reconciler } = this.state;
+    if (
+      deploymentSet?.scope ||
+      (deploymentSet?.partial === true && deploymentSet.scope !== undefined)
+    )
+      return scopes.applySet(deploymentSet, true);
+    scopes.assertAccepting();
+    return reconciler.restoreDeploymentSet(deploymentSet, (spec) =>
+      scopes.ownershipIssue(UNSCOPED, spec.appId),
+    );
   }
   reloadAppConfig(
     appId: string,
@@ -358,6 +369,19 @@ export class HostManager implements HostManagementService {
     const status = await this.state.reconciler.removeDeployment(appId, options);
     this.state.scopes.forget(appId);
     return status;
+  }
+
+  removeDeploymentKeepingBackups(
+    appId: string,
+    options: { scope?: HostScope } = {},
+  ): Promise<HostStatus> {
+    if (this.state.mode !== 'managed') {
+      throw new Error('Deployments require managed host mode');
+    }
+    return this.state.scopes.removeDeploymentKeepingBackups(
+      appId,
+      options.scope,
+    );
   }
 
   getOperation(

@@ -82,6 +82,8 @@ export interface RunRecord {
 }
 
 export interface Timings {
+  /** Initial delay before a standalone launcher retries a failed daemon. */
+  launcherRetryBaseMs?: number;
   heartbeatIntervalMs?: number;
   pollTimeoutMs?: number;
   /** An empty claim answered sooner than this means the server does not long-poll: wait out the rest. */
@@ -108,7 +110,7 @@ export interface Timings {
 }
 
 /** What a worker reads from its stdin: a run, or a job (`kind: 'job'`). */
-export type WorkerJob =
+export type WorkerJob = { gzipRequests?: boolean } & (
   | {
       kind?: 'run';
       appKey: string;
@@ -116,7 +118,8 @@ export type WorkerJob =
       timings: Timings;
       toolVersion?: string;
     }
-  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings };
+  | { kind: 'job'; appKey: string; payload: JobPayload; timings: Timings }
+);
 
 /** The name of a job's record, spool and log on the runner: apart from run records. */
 export function jobRecordKey(jobId: string): string {
@@ -342,6 +345,7 @@ export class Supervisor {
       );
       supervised.tool = payload.tool.kind;
       void supervised.exited
+        // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
         .finally(() => Promise.all(releases.map((release) => release())))
         .catch((error: unknown) => this.options.log(String(error)));
       return supervised;
@@ -464,6 +468,7 @@ export class Supervisor {
                 `${noun} ${label}: killed ${left} process(es) the run left behind`,
               );
           })
+          // oxlint-disable-next-line typescript/no-misused-promises -- Promise.finally waits for the cleanup promise.
           .finally(async () => {
             if (code === 0 && signal === null)
               await removeEmptyStderr(rawFile).catch((error: unknown) =>
@@ -480,7 +485,10 @@ export class Supervisor {
       });
     });
     child.stdin?.on('error', () => undefined);
-    child.stdin?.end(JSON.stringify(job));
+    const gzipRequests = this.options.clientFor(appKey)?.gzipRequests === true;
+    child.stdin?.end(
+      JSON.stringify({ ...job, gzipRequests } satisfies WorkerJob),
+    );
     const supervised: SupervisedRun = {
       readOnly: job.kind !== 'job' && job.payload.workspace.readOnly === true,
       runId,

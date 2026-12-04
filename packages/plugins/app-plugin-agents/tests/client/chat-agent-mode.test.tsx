@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The panel's two kinds of agent and the agent last used, as a chat UI reads them from the headless entry.
  */

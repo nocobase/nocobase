@@ -66,6 +66,7 @@ export interface RunRecord {
   readonly dispatchedAt: string | null;
   readonly startedAt: string | null;
   readonly finishedAt: string | null;
+  readonly durationMs?: number | string | null;
   readonly lastActivityAt: string | null;
   readonly cancelRequestedAt: string | null;
   readonly cancelledById: string | null;
@@ -87,6 +88,11 @@ export interface RunRecord {
   readonly teamOnlyVariables?: JsonColumn;
   /** While held: the repository URLs its runner may ask credentials for on demand (`RunGit.onDemand`); null otherwise. */
   readonly gitCredentialUrls?: JsonColumn;
+  /** A conversation run's latest `context` status: receipt time, then sequence, decide which is latest. */
+  readonly contextUsed?: number | null;
+  readonly contextSize?: number | null;
+  readonly contextUpdatedAt?: string | null;
+  readonly contextSeq?: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -120,6 +126,22 @@ export interface EventRecord {
   readonly createdAt: string;
 }
 
+/** A malformed latest snapshot still supersedes older snapshots, as no context. */
+export function runContextValues(
+  meta: JsonColumn,
+): Pick<RunRecord, 'contextUsed' | 'contextSize'> {
+  const context = jsonObject(jsonObject(meta).context);
+  try {
+    const used = Number(context.used);
+    const size = Number(context.size);
+    if (Number.isFinite(used) && Number.isFinite(size) && size > 0)
+      return { contextUsed: used, contextSize: size };
+  } catch {
+    // An arbitrary JSON object need not be coercible to a number.
+  }
+  return { contextUsed: null, contextSize: null };
+}
+
 export interface UsageRecord {
   readonly id: string;
   readonly runId: string;
@@ -132,6 +154,7 @@ export interface UsageRecord {
   readonly cacheReadTokens: number;
   readonly cacheWriteTokens: number;
   readonly reasoningTokens: number;
+  readonly day: string;
   readonly createdAt: string;
 }
 

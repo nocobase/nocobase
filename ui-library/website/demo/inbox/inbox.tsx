@@ -86,7 +86,7 @@ function field(entry: InboxEntry, name: string): string {
 const deploysRenderer = defineInboxRenderer<null>({
   source: 'deploys',
   icon: () => RocketIcon,
-  // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- the renderer's hook; plain words need no other hook
+
   useWording: () => ({
     label: (_entry, where) =>
       where === 'detail' ? 'Deployment request' : 'Deployment',
@@ -97,7 +97,7 @@ const deploysRenderer = defineInboxRenderer<null>({
     outcome: (outcome) => (outcome === 'approved' ? 'Approved' : 'Rejected'),
     open: 'Open the request',
   }),
-  // eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- the renderer's hook, which needs no other hook here
+
   useCanAct: (entry) =>
     entry.notice?.resolvedAt ? { state: 'none' } : { state: 'yes' },
   Actions: DeployActions,

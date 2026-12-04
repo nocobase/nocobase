@@ -7,10 +7,8 @@ import type * as InApp from '@nocobase/app-plugin-notification-in-app/client';
 export const IN_APP_NOTIFICATION_CLIENT_NAMESPACE: typeof InApp.IN_APP_NOTIFICATION_CLIENT_NAMESPACE =
   '@nocobase/app-plugin-notification-in-app';
 
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
 export const useInboxRenderers: typeof InApp.useInboxRenderers = () => [];
 
 const noSource = { id: 'notifications' } as const;
 
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
 export const useInboxSource: typeof InApp.useInboxSource = () => noSource;

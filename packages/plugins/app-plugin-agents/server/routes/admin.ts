@@ -61,7 +61,7 @@ import {
   type SkillView,
 } from '../../shared/skills.js';
 import { CONVERSATION_SUBJECT } from '../../shared/conversations.js';
-import type { ChatAudience } from '../../shared/agents.js';
+import type { AgentReach, ChatAudience } from '../../shared/agents.js';
 import type { Run } from '../../shared/runs.js';
 import type { VariableScope } from '../../shared/variables.js';
 import type { AgentsVocabulary } from '../../shared/vocabulary.js';
@@ -101,6 +101,8 @@ import type { KeyScope } from '@nocobase/authorization/core';
 import { tags } from './openapi.js';
 import {
   AgentActionOptionSchema,
+  AgentReachQuery,
+  AgentReachSchema,
   AgentChangeSchema,
   AgentHistoryQuery,
   AgentParams,
@@ -137,7 +139,7 @@ import {
   VariableValueSchema,
   VocabularySchema,
   AuditListQuery,
-  ModelUsageQuery,
+  UsageRangeQuery,
   PreviewBriefQuery,
   RunEventsQuery,
   RunAgentsQuery,
@@ -1831,7 +1833,7 @@ export function createAdminRoutes(
         examples: ['run usage --group-by agent --from 2026-09-01'],
       }),
       description:
-        "What runs used and cost, grouped by `groupBy`, over `from` to `to` (UTC days, the last 30 by default, at most 366). Every run for a reader of usage (`agents.prices` read, or whom the application's usage policy admits), otherwise the runs the caller started or owns.",
+        "What runs used and cost, grouped by `groupBy`, over `from` to `to` (UTC days, the last 30 by default, at most 366; with `subjectKind` and `subjectId`, that subject's runs, every day of them up to `to` unless `from` is given). Runs the caller counts on subjects they may no longer see add up to an unnamed row (`key` `''`) by subject or group, and a report of such a subject is empty. Every run for a reader of usage (`agents.prices` read, or whom the application's usage policy admits), otherwise the runs the caller started or owns.",
       responses: {
         200: dataResponse(UsageReportSchema),
         400: apiErrorResponse(
@@ -1862,6 +1864,39 @@ export function createAdminRoutes(
     },
   );
 
+  router.get(
+    '/usage/groups',
+    scoped,
+    describeRoute({
+      tags,
+      summary: 'List visible groups with run usage',
+      operationId: 'agentsListUsageGroups',
+      ...cliRoute(false),
+      description:
+        'The filter options for the usage report. Lists the caller’s visible groups with run usage in the selected UTC date range, using the same run permissions as the report.',
+      responses: {
+        200: dataResponse(
+          z.array(z.object({ id: z.string(), name: z.string() })),
+        ),
+        400: apiErrorResponse(
+          400,
+          'The UTC date range is invalid (INVALID_ARGUMENT).',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('query', UsageRangeQuery),
+    async (context) => {
+      const who = caller(context);
+      return context.json({
+        data: await services.reporting.usageGroups(
+          { userId: who.userId, allRuns: await usageOfAll(who) },
+          context.req.valid('query'),
+        ),
+      });
+    },
+  );
+
   // Model use outside runs, including native online agent turns.
   router.get(
     '/usage/models',
@@ -1882,7 +1917,7 @@ export function createAdminRoutes(
         ...apiErrorResponses,
       },
     }),
-    apiValidator('query', ModelUsageQuery),
+    apiValidator('query', UsageRangeQuery),
     async (context) => {
       const who = caller(context);
       const range = Object.fromEntries(
@@ -2058,6 +2093,7 @@ export function createAdminRoutes(
         userId: who.userId,
         canEdit: await who.can('agents.agents', 'manage'),
         now: services.clock.now(),
+        actionsOf: services.agentActions,
       });
       return context.json({ data });
     },
@@ -2117,6 +2153,48 @@ export function createAdminRoutes(
               }
             : {},
       });
+    },
+  );
+  router.get(
+    '/:agentId/reach',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Preview what an agent would do for a person',
+      operationId: 'agentsGetAgentReach',
+      ...cliRoute({
+        command: 'agent reach',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' }, userId: { name: 'user' } },
+      }),
+      description:
+        'The business actions the agent would hold were the person to wake it: of those the agent has, the ones the person holds. Needs `agents.agents` read.',
+      responses: {
+        200: dataResponse(AgentReachSchema),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    apiValidator('query', AgentReachQuery),
+    async (context) => {
+      const agent = await services.agents.get(
+        context.req.valid('param').agentId,
+      );
+      const { userId } = context.req.valid('query');
+      const held = await services.gate.allowed({
+        kind: 'run',
+        userId,
+        displayName: agent.name,
+        agent,
+      });
+      const offered = new Set(services.actions.keys());
+      const data: AgentReach = {
+        userId,
+        actions: [...held].filter((key) => offered.has(key)),
+      };
+      return context.json({ data });
     },
   );
   router.patch(

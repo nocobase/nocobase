@@ -1,5 +1,11 @@
 # @nocobase/db
 
+## 1.0.0-beta.32
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+
 ## 1.0.0-beta.31
 
 ### Patch Changes

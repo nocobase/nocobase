@@ -188,8 +188,16 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Version: $BATCH ($CHANNEL)"
 
+      # Leaving prerelease mode, changeset version reads every beta's changesets in .changeset/pre/ again to release each package at its final version, and would list all their entries again in the new stable CHANGELOG sections. scripts/version-first-stable.mjs runs the same changeset version and keeps those sections to what is new since the last beta. Pro's packages are versioned the same way in pro-check and pro-candidate, and in v3-pro-release.yml.
       - name: Version
-        run: pnpm changeset version
+        env:
+          EXITING: ${{ steps.channel.outputs.exiting }}
+        run: |
+          if [ "$EXITING" = true ]; then
+            node ../scripts/version-first-stable.mjs --root .
+          else
+            pnpm changeset version
+          fi
 
       # changesets updates package versions but does not know about create-app's defaultTemplateVersion field.
       - name: Sync template version
@@ -538,6 +546,9 @@ jobs:
       smoke_tree: ${{ steps.tested.outputs.smoke_tree }}
       smoke_unmerged_tags: ${{ steps.tested.outputs.smoke_unmerged_tags }}
       smoke_complete: ${{ steps.tested.outputs.smoke_complete }}
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first.
       - name: Check out workflow tooling
@@ -545,6 +556,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -586,12 +603,6 @@ jobs:
         env:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:
@@ -668,11 +679,18 @@ jobs:
             echo "release=$PLANNED" >> "$GITHUB_OUTPUT"
           fi
 
+      # Leaving prerelease mode, the first stable CHANGELOG sections list only what is new since the last beta, as for the open-source packages in prepare.
       - name: Version Pro packages
         if: steps.plan.outputs.release == 'true'
         id: changed
+        env:
+          EXITING: ${{ steps.pro_channel.outputs.exiting }}
         run: |
-          pnpm changeset version
+          if [ "$EXITING" = true ]; then
+            node ./vendor/nocobase3/scripts/version-first-stable.mjs --root .
+          else
+            pnpm changeset version
+          fi
           CHANGED=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --changed "$RUNNER_TEMP/pro-versions-before.json")
           test -n "$CHANGED" || { echo '::error::Pro changesets changed no package versions'; exit 1; }
           echo "$CHANGED"
@@ -767,6 +785,9 @@ jobs:
       batch: ${{ steps.release_name.outputs.batch }}
       rows: ${{ steps.changed.outputs.rows }}
       specs: ${{ steps.changed.outputs.specs }}
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first.
       - name: Check out workflow tooling
@@ -774,6 +795,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -840,12 +867,6 @@ jobs:
         env:
           CHANNEL: ${{ needs.prepare.outputs.channel }}
         run: node "$RUNNER_TEMP/oss-tools/release-channel.mjs" --root . --expect "$CHANNEL" --name "Pro $PRO_BRANCH"
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:
@@ -922,11 +943,18 @@ jobs:
             echo "release=$PLANNED" >> "$GITHUB_OUTPUT"
           fi
 
+      # Leaving prerelease mode, the first stable CHANGELOG sections list only what is new since the last beta, as for the open-source packages in prepare.
       - name: Version Pro packages
         if: steps.plan.outputs.release == 'true'
         id: changed
+        env:
+          EXITING: ${{ steps.pro_channel.outputs.exiting }}
         run: |
-          pnpm changeset version
+          if [ "$EXITING" = true ]; then
+            node ./vendor/nocobase3/scripts/version-first-stable.mjs --root .
+          else
+            pnpm changeset version
+          fi
           CHANGED=$(node ./vendor/nocobase3/scripts/list-package-versions.mjs --changed "$RUNNER_TEMP/pro-versions-before.json")
           test -n "$CHANGED" || { echo '::error::Pro changesets changed no package versions'; exit 1; }
           echo "$CHANGED"
@@ -1500,6 +1528,9 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    env:
+      # Keep the release tooling's pnpm when Pro declares a different version.
+      pnpm_config_pm_on_fail: ignore
     steps:
       # The Pro checkout below replaces the workspace, so the open-source tooling this job runs is copied out first. The failure notification uses this copy, so it also works when the job failed before the submodule was checked out.
       - name: Check out workflow tooling
@@ -1507,6 +1538,12 @@ jobs:
         with:
           path: .workflow-tools
           persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          package_json_file: .workflow-tools/package.json
+          run_install: false
 
       - name: Copy release tooling outside the checkout
         run: |
@@ -1554,12 +1591,6 @@ jobs:
           git -C vendor/nocobase3 checkout --quiet --detach "$TAG_SHA"
           git submodule absorbgitdirs vendor/nocobase3
           test -z "$(git status --porcelain --untracked-files=no)" || { git status --short; echo '::error::The candidate checkout is not clean'; exit 1; }
-
-      - name: Set up pnpm
-        uses: pnpm/action-setup@v4
-        with:
-          version: 11.7.0
-          run_install: false
 
       - name: Validate the Pro npm registry
         env:

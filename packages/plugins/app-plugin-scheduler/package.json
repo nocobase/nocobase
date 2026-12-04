@@ -2,13 +2,14 @@
   "name": "@nocobase/app-plugin-scheduler",
   "displayName": "Scheduler App Plugin",
   "description": "Scheduler App Plugin.",
-  "version": "1.0.0-beta.27",
+  "version": "1.0.0-beta.30",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
   },
   "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Scheduled jobs",
       "zh-CN": "定时任务"
@@ -41,7 +42,6 @@
   "files": [
     "dist",
     "README.md",
-    "CHANGELOG.md",
     "skills"
   ],
   "publishConfig": {
@@ -71,8 +71,8 @@
     "build": "pnpm clean && tsc -p tsconfig.json && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --passWithNoTests --exclude \"**/tests/integration/**\"",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -117,7 +117,8 @@
     "@types/react": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "jsdom": "catalog:",
     "lucide-react": "catalog:",
     "prettier": "catalog:",

@@ -42,6 +42,8 @@ several seconds there, and the default turns ordinary growth into a timeout
 failure. A package that needs a different value sets its own `testTimeout`,
 which takes precedence over the shared one.
 
+After `vitest run`, both factories print the package's ten slowest test files by the time their tests and hooks took, marking those of 30 seconds or more, and when `GITHUB_STEP_SUMMARY` is set they append the files of 30 seconds or more to that job summary as a table under the package name; a package without such a file appends nothing. The report is added only when the run uses Vitest's default reporters (`default`, `agent`, `github-actions`) and not in watch mode, so `--reporter=json` or a configuration choosing its own reporters gets exactly those. It never fails a run or changes its exit code. A configuration whose `projects` each come from a factory gets one report for the whole run.
+
 Aliases, include patterns, coverage provider and output, thresholds, and other
 package-specific behavior stay in the local configuration. The shared presets
 do not impose coverage thresholds.

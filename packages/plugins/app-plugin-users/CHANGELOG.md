@@ -1,5 +1,68 @@
 # @nocobase/app-plugin-users
 
+## 2.0.0-beta.26
+
+### Minor Changes
+
+- bd2e80a: Add user scopes for choosing people: `userScopeServiceToken` resolves an ordered list of conditions (specific users, one or several roles, or a type another plugin registers, such as a department) into the enabled people it names, for a subject such as whoever starts the work when a condition is relative to a person, without duplicates and in configuration order, with clear errors for an unregistered type or a deleted role. `POST /api/users/scopes/resolve`, `GET /api/users/scopes/candidates` and `GET /api/users/scopes/types` serve it over HTTP, and the exported `UserScopePicker` edits a scope, with paged user search, reordering, a preview and phone layout; other plugins add their own condition types through `userScopeTypesToken`, and can offer one or several records, such as departments, with `UserScopeChoiceField`, the field the role condition's Multiple roles switch uses. Previewing a scope for someone other than the signed-in user requires `update` on that user.
+
+### Patch Changes
+
+- bba3c5b: On phones, the primary "New" action beside a list page's title (users and API keys) shows as a plus icon that keeps its full accessible name. The remove button on each chip of a multi-select is now named after the option it removes.
+- bd93080: Show users as cards on phones and keep the user list's search, filters and sort on one toolbar row.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [446e66c]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.25
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 2.0.0-beta.24
+
+### Patch Changes
+
+- 888bca5: Configure audit body capture and additional redaction in application YAML. Body capture defaults to off, and target resolution can use any available context without reading disabled bodies. Application and route redaction use `{ fields, paths }`.
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [c1f20c6]
+- Updated dependencies [cf23bfe]
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-plugin-notification@2.0.0-beta.12
+
 ## 2.0.0-beta.23
 
 ### Patch Changes

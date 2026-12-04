@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** Spaces exported as files: the layout, the manifest, the hash consumers cache by, and what changed in a series. */
 import { createHash } from 'node:crypto';
 

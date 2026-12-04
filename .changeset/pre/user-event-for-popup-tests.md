@@ -3,7 +3,6 @@
 '@nocobase/app-plugin-authz-default-access': patch
 '@nocobase/app-plugin-knowledge': patch
 '@nocobase/app-plugin-notification-example': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-plugin-scheduler': patch
 ---
 

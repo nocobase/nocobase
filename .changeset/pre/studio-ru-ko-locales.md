@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': minor
-'@nocobase/app-plugin-agent-sessions': minor
 '@nocobase/app-plugin-authentication': minor
 '@nocobase/app-plugin-authorization': minor
 '@nocobase/app-plugin-authz-default-access': minor
@@ -14,8 +13,6 @@
 '@nocobase/app-plugin-notification-in-app': minor
 '@nocobase/app-plugin-notification-providers': minor
 '@nocobase/app-plugin-notification-web-push': minor
-'@nocobase/app-plugin-projects': minor
-'@nocobase/app-plugin-releases': minor
 '@nocobase/app-plugin-scheduler': minor
 '@nocobase/app-plugin-users': minor
 '@nocobase/i18n': patch

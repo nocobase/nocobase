@@ -1,17 +1,14 @@
 // Which packages an application's CLI composition root registers.
 //
 // `plugin inspect`, the App Foundation plugins page and `pnpm build` all answer it here, so they never disagree. A
-// source checkout's `cli/plugins.ts` is parsed with the application's own TypeScript compiler: the members of the
+// source checkout's `cli/plugins.ts` is parsed without running the application's source: the members of the
 // array passed to `defineCliPlugins([...])`, each traced to the `<package>/cli` default import it names. A deployment
 // has no TypeScript and no `cli/plugins.ts`, so `pnpm build` writes the answer for the source into
 // `dist/cli/plugins.json`, which a deployment reads instead.
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
-
-import type ts from 'typescript';
+import type { ArrayExpression, Expression, Program } from '@babel/types';
 
 /** The registration list `pnpm build` writes beside the compiled CLI, relative to the deployment's root. */
 export const CLI_PLUGIN_REGISTRATIONS_FILE = 'cli/plugins.json';
@@ -26,39 +23,31 @@ const CLI_SUFFIX = '/cli';
 const REGISTER_CALL = 'defineCliPlugins';
 
 /**
- * The packages `sourceText`, a `cli/plugins.ts`, passes to `defineCliPlugins([...])`, in array order, parsed with the
- * TypeScript compiler the application at `appRoot` depends on. An import the array does not use registers nothing,
+ * The packages `sourceText`, a `cli/plugins.ts`, passes to `defineCliPlugins([...])`, in array order. An import the array does not use registers nothing,
  * and neither does anything inside a comment, a string, a template literal or a regular expression.
  */
 export async function listCliPluginRegistrations(
   sourceText: string,
-  options: { readonly appRoot: string },
+  _options?: { readonly appRoot: string },
 ): Promise<string[]> {
-  const typescript = await loadTypeScript(options.appRoot);
-  const sourceFile = typescript.createSourceFile(
-    'plugins.ts',
-    sourceText,
-    typescript.ScriptTarget.Latest,
-    true,
-    typescript.ScriptKind.TS,
-  );
+  const { parse } = await import('@babel/parser');
+  const { program } = parse(sourceText, {
+    sourceType: 'module',
+    createParenthesizedExpressions: true,
+    plugins: ['typescript'],
+  });
   const imports = new Map<string, string>();
-  for (const statement of sourceFile.statements) {
-    if (
-      typescript.isImportDeclaration(statement) &&
-      typescript.isStringLiteral(statement.moduleSpecifier) &&
-      statement.importClause?.name
-    )
-      imports.set(
-        statement.importClause.name.text,
-        statement.moduleSpecifier.text,
-      );
+  for (const statement of program.body) {
+    if (statement.type !== 'ImportDeclaration') continue;
+    const binding = statement.specifiers.find(
+      (item) => item.type === 'ImportDefaultSpecifier',
+    );
+    if (binding) imports.set(binding.local.name, statement.source.value);
   }
   const registered: string[] = [];
-  for (const element of registrationArray(typescript, sourceFile)?.elements ??
-    []) {
-    if (!typescript.isIdentifier(element)) continue;
-    const specifier = imports.get(element.text);
+  for (const element of registrationArray(program)?.elements ?? []) {
+    if (element?.type !== 'Identifier') continue;
+    const specifier = imports.get(element.name);
     if (!specifier?.endsWith(CLI_SUFFIX)) continue;
     const packageName = specifier.slice(0, -CLI_SUFFIX.length);
     if (!registered.includes(packageName)) registered.push(packageName);
@@ -77,9 +66,7 @@ export async function readCliPluginRegistrations(
 ): Promise<string[] | undefined> {
   const source = path.join(appRoot, 'cli', 'plugins.ts');
   if (existsSync(source))
-    return listCliPluginRegistrations(await readFile(source, 'utf8'), {
-      appRoot,
-    });
+    return listCliPluginRegistrations(await readFile(source, 'utf8'));
   const manifest = path.join(appRoot, CLI_PLUGIN_REGISTRATIONS_FILE);
   if (!existsSync(manifest))
     return existsSync(path.join(appRoot, 'cli', 'plugins.js')) ? undefined : [];
@@ -99,122 +86,74 @@ export async function readCliPluginRegistrations(
  * `const` initialized with that call and exported as the default, as both templates write it. A call anywhere else —
  * inside a function, a branch or another variable — registers nothing, since it is not what the CLI loads.
  */
-function registrationArray(
-  typescript: typeof ts,
-  sourceFile: ts.SourceFile,
-): ts.ArrayLiteralExpression | undefined {
-  const exported = defaultExport(typescript, sourceFile);
+function registrationArray(program: Program): ArrayExpression | undefined {
+  const exported = defaultExport(program);
   if (!exported) return undefined;
-  const value = unwrap(typescript, exported);
-  const expression = typescript.isIdentifier(value)
-    ? topLevelInitializer(typescript, sourceFile, value.text)
-    : value;
-  const call = expression && unwrap(typescript, expression);
+  const value = unwrap(exported);
+  const expression =
+    value.type === 'Identifier'
+      ? topLevelInitializer(program, value.name)
+      : value;
+  const call = expression && unwrap(expression);
   if (
-    !call ||
-    !typescript.isCallExpression(call) ||
-    !typescript.isIdentifier(call.expression) ||
-    call.expression.text !== REGISTER_CALL ||
+    call?.type !== 'CallExpression' ||
+    call.callee.type !== 'Identifier' ||
+    call.callee.name !== REGISTER_CALL ||
     call.arguments.length !== 1 ||
-    !typescript.isArrayLiteralExpression(call.arguments[0])
+    call.arguments[0].type !== 'ArrayExpression'
   )
     return undefined;
   return call.arguments[0];
 }
 
-/** `export default <expression>`, or the name in `export { name as default }`. */
-function defaultExport(
-  typescript: typeof ts,
-  sourceFile: ts.SourceFile,
-): ts.Expression | undefined {
-  for (const statement of sourceFile.statements) {
-    if (typescript.isExportAssignment(statement) && !statement.isExportEquals)
-      return statement.expression;
-    if (
-      typescript.isExportDeclaration(statement) &&
-      !statement.moduleSpecifier &&
-      statement.exportClause &&
-      typescript.isNamedExports(statement.exportClause)
-    ) {
-      const element = statement.exportClause.elements.find(
-        (item) => item.name.text === 'default',
-      );
-      if (element)
-        return typescript.factory.createIdentifier(
-          (element.propertyName ?? element.name).text,
-        );
-    }
-  }
-  return undefined;
-}
-
-/** The initializer of the module-level `const name = …`. */
-function topLevelInitializer(
-  typescript: typeof ts,
-  sourceFile: ts.SourceFile,
-  name: string,
-): ts.Expression | undefined {
-  for (const statement of sourceFile.statements) {
-    if (!typescript.isVariableStatement(statement)) continue;
-    for (const declaration of statement.declarationList.declarations) {
+/** The expression or identifier exported as the module's default. */
+function defaultExport(program: Program): Expression | undefined {
+  for (const statement of program.body) {
+    if (statement.type === 'ExportDefaultDeclaration') {
+      const { declaration } = statement;
       if (
-        typescript.isIdentifier(declaration.name) &&
-        declaration.name.text === name
+        declaration.type !== 'FunctionDeclaration' &&
+        declaration.type !== 'ClassDeclaration' &&
+        declaration.type !== 'TSDeclareFunction'
       )
-        return declaration.initializer;
+        return declaration;
+    }
+    if (statement.type === 'ExportNamedDeclaration' && !statement.source) {
+      const specifier = statement.specifiers.find((item) => {
+        if (item.type !== 'ExportSpecifier') return false;
+        const { exported } = item;
+        return (
+          (exported.type === 'Identifier' ? exported.name : exported.value) ===
+          'default'
+        );
+      });
+      if (specifier?.type === 'ExportSpecifier') return specifier.local;
     }
   }
   return undefined;
 }
 
-/** The expression inside parentheses and `as` / `satisfies` / `!` wrappers. */
-function unwrap(
-  typescript: typeof ts,
-  expression: ts.Expression,
-): ts.Expression {
-  let current = expression;
-  while (
-    typescript.isParenthesizedExpression(current) ||
-    typescript.isAsExpression(current) ||
-    typescript.isSatisfiesExpression(current) ||
-    typescript.isNonNullExpression(current)
-  )
-    current = current.expression;
-  return current;
+function topLevelInitializer(
+  program: Program,
+  name: string,
+): Expression | undefined {
+  for (const statement of program.body) {
+    if (statement.type !== 'VariableDeclaration') continue;
+    for (const { id, init } of statement.declarations) {
+      if (id.type === 'Identifier' && id.name === name)
+        return init ?? undefined;
+    }
+  }
+  return undefined;
 }
 
-const compilers = new Map<string, Promise<typeof ts>>();
-
-/**
- * The TypeScript the application depends on, loaded once per application. A source checkout has it, since it builds
- * its own TypeScript; nothing here adds a second copy to the application or one to a deployment.
- */
-function loadTypeScript(appRoot: string): Promise<typeof ts> {
-  let pending = compilers.get(appRoot);
-  if (!pending) {
-    pending = (async () => {
-      let entry: string;
-      try {
-        entry = createRequire(path.join(appRoot, 'package.json')).resolve(
-          'typescript',
-        );
-      } catch (cause) {
-        throw new Error(
-          `TypeScript is not installed in ${appRoot}, so cli/plugins.ts cannot be read.`,
-          { cause },
-        );
-      }
-      const loaded = (await import(pathToFileURL(entry).href)) as Record<
-        string,
-        unknown
-      >;
-      // TypeScript is CommonJS: its API is the namespace itself or its `default`, depending on how Node hoists it.
-      return (
-        typeof loaded.createSourceFile === 'function' ? loaded : loaded.default
-      ) as typeof ts;
-    })();
-    pending.catch(() => compilers.delete(appRoot));
-    compilers.set(appRoot, pending);
-  }
-  return pending;
+function unwrap(expression: Expression): Expression {
+  while (
+    expression.type === 'ParenthesizedExpression' ||
+    expression.type === 'TSAsExpression' ||
+    expression.type === 'TSSatisfiesExpression' ||
+    expression.type === 'TSNonNullExpression'
+  )
+    expression = expression.expression;
+  return expression;
 }

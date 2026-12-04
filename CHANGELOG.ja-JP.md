@@ -2,6 +2,127 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 新機能
+
+- **[テーブル設定]** テーブル設定プラグインを追加しました。一覧の列、列幅、並べ替え、既定のフィルター、1 ページの件数を各自で設定して表示中のデータをエクスポートでき、管理者は全員の既定を設定できます。 ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 改善
+
+- **[開発ツール]** `vi.spyOn(Date, 'now')` のように時計の一部だけを偽装するテストを lint で報告し、`vi.useFakeTimers({ toFake: ['Date'] })` への置き換えを案内します。 ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agent]** Agent パネルを初めて開くときもすぐに表示されます。サインイン後にバックグラウンドで読み込み、読み込み中もすぐにプレースホルダーを表示します。 ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 不具合修正
+
+- **[インターフェース]** Agent コンポーネントの依存先を公開済みの互換バージョンに更新し、UI Library の公開を復旧します。 ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
+## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
+
+### 🎉 新機能
+
+- **[サーバー]** プラグインは、承認のノード画面などデータとして保存したフロントエンドコードを、アプリケーションのビルドに合わせてサーバーでコンパイルし、React、テーマ、UI コンポーネントを共有できます。 ([#11772](https://github.com/nocobase/nocobase/pull/11772))
+- **[ユーザー]** 特定のユーザー、1 つまたは複数のロール、他のプラグインが追加する方法（部署や上位の責任者など）を組み合わせて対象者を選び、プレビューし、有効なユーザーを設定順に解決できるユーザー選択を追加しました。 ([#11817](https://github.com/nocobase/nocobase/pull/11817))
+- **[アプリホスティング]** App Host はセット内の有効なデプロイを復元し、事前チェックに失敗したデプロイを個別に報告できます。 ([#11820](https://github.com/nocobase/nocobase/pull/11820))
+- **[Agent]** エージェントはプラグインが全エージェント向けに宣言した業務アクションを、起動したユーザーの権限の範囲で使えます。「ロールと権限」にプラグインの業務が表示され、管理者が付与できます。 ([#11835](https://github.com/nocobase/nocobase/pull/11835))
+
+### 🚀 改善
+
+- **[Agent ランナー]** Runner は実行とジョブの報告を圧縮し、アップロード量を減らして、大きなバッチがプロキシのリクエストサイズ制限を通過しやすくします。 ([#11834](https://github.com/nocobase/nocobase/pull/11834))
+- **[アプリテンプレート]** ワイド画面では、プラグインページや子ページを含むアプリケーションレイアウト内のページが、中央寄せの最大幅（既定 1440px、テーマで設定可能）に収まります。ボードや図のページはルートで全幅を宣言できます。 ([#11836](https://github.com/nocobase/nocobase/pull/11836))
+- **[インターフェース]** プロジェクト、リリース、Agent セッションは Studio で管理され、Core UI Library からプロジェクトと課題のブロックが削除されます。 ([#11843](https://github.com/nocobase/nocobase/pull/11843))
+- **[テストツール]** アプリケーションやプラグインのテスト実行後に最も遅いテストファイルを表示し、30 秒以上かかったファイルを GitHub Actions のジョブサマリーに追加します。 ([#11845](https://github.com/nocobase/nocobase/pull/11845))
+
+### 🐛 不具合修正
+
+- **[通知]** チャネルの障害ですべての必須通知を配信できない場合、復旧後に同じ冪等性キーで `notify()` を再試行すると、通知が一度だけ配信されます。 ([#11807](https://github.com/nocobase/nocobase/pull/11807))
+- **[ユーザー]** スマートフォンでは、ユーザー設定ページで各ユーザーをステータスと操作付きのカードで表示し、検索・フィルター・並べ替えを 1 行にまとめます。 ([#11814](https://github.com/nocobase/nocobase/pull/11814))
+- **[アプリテンプレート]**
+  - ライフサイクル例の経費精算ページで、スマートフォンでもスクロールせずに最初の画面でレポート一覧の先頭が表示されるようになりました。 ([#11815](https://github.com/nocobase/nocobase/pull/11815))
+  - ライフサイクル例のヘルプデスクページで、スマートフォンの最初の画面にチケット一覧の先頭が表示されるようにしました。 ([#11816](https://github.com/nocobase/nocobase/pull/11816))
+- **[プロジェクト]**
+  - スマートフォンではプロジェクト一覧をプロジェクトごとのカードで表示して並べ替えメニューで並べ替えられるようにし、「新規プロジェクト」をタイトルと同じ行に置き、ページ表示を 1 行に保ち、検索欄にプロジェクト名で検索することを示します。 ([#11819](https://github.com/nocobase/nocobase/pull/11819))
+  - スマートフォンでもプロジェクト一覧はカードに切り替えず、表のまま表示します。 ([#11821](https://github.com/nocobase/nocobase/pull/11821))
+  - 新規タスクフォームでタイトルを必須として表示し、未入力のまま送信するとタイトルにフォーカスを戻し、ページを再読み込みしても貼り付けた画像を含む入力内容を保持します。 ([#11824](https://github.com/nocobase/nocobase/pull/11824))
+- **[インターフェース]** スマートフォンでは一覧ページの新規作成ボタンがタイトル横の「+」アイコンになり、スクリーンリーダーが各チップの削除ボタン名を読み上げます。 ([#11825](https://github.com/nocobase/nocobase/pull/11825))
+- **[Agent ランナー]**
+  - 共有マシンで開発サーバーを停止する際に、誤ってランナーを停止するリスクを減らします。 ([#11830](https://github.com/nocobase/nocobase/pull/11830))
+  - ゲートウェイが報告を拒否した場合、Runner のログに HTTP ステータス、応答サーバー、機密情報を伏せた短い要約が表示されます。 ([#11831](https://github.com/nocobase/nocobase/pull/11831))
+- **[ファイル]** クラスター準備状況の確認で、各データベースのローカルファイル使用状況をより速く報告できるようになりました。 ([#11839](https://github.com/nocobase/nocobase/pull/11839))
+
+## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
+
+### 🐛 不具合修正
+
+- **[メール]** メールボックス接続の設定で、スマートフォンではメールプロバイダーをカード表示し、横スクロールせずにすべての項目を確認できるようにしました。 ([#11812](https://github.com/nocobase/nocobase/pull/11812))
+- **[アプリテンプレート]** ライフサイクル例の「About this example」ガイドはスマートフォンでは既定で折りたたまれ、最初の画面でページの一覧が見えるようになりました。 ([#11813](https://github.com/nocobase/nocobase/pull/11813))
+
+## [nocobase-v3-beta/2026-12-01.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.1)
+
+### 🚀 改善
+
+- **[通知]** Web Push 通知で、Android のステータスバーにブラウザではなくアプリ独自の小さなアイコンを表示できます。 ([#11785](https://github.com/nocobase/nocobase/pull/11785))
+- **[Agent]**
+  - ランナーが実行イベントを報告する際のデータベース負荷を軽減します。 ([#11802](https://github.com/nocobase/nocobase/pull/11802))
+  - 大規模な環境で、会話の使用量がより速く読み込まれます。 ([#11804](https://github.com/nocobase/nocobase/pull/11804))
+
+### 🐛 不具合修正
+
+- **[CLI]** 開発サーバーは修正済みの Vite を使用し、既定ではローカルのみで接続を受け付け、LAN アクセスは明示的に有効化できます。 ([#11788](https://github.com/nocobase/nocobase/pull/11788))
+- **[アプリホスティング]** 管理対象のアプリを階層化されたベースパスにデプロイできます。 ([#11791](https://github.com/nocobase/nocobase/pull/11791))
+- **[Agent]**
+  - Claude の再開セッションで過去の費用が重複計上されず、会話の利用量には設定された料金とキャッシュ書き込みトークンが反映されます。 ([#11795](https://github.com/nocobase/nocobase/pull/11795))
+  - ランナーで会話を再開すると、システムプロンプトのキャッシュを維持しながら最新の作業環境情報を受け取れます。 ([#11798](https://github.com/nocobase/nocobase/pull/11798))
+  - Runner リクエストが集中した際のデータベース競合と応答遅延を軽減します。 ([#11801](https://github.com/nocobase/nocobase/pull/11801))
+  - エージェントの会話表示と既読処理に必要なデータベースの読み取りを減らし、非表示のタブで会話の定期取得を停止します。 ([#11803](https://github.com/nocobase/nocobase/pull/11803))
+- **[データベース]** インデックスを使った列挙値とエージェントセッションの検索、およびスケジューラーの実行状況の照合を高速化します。 ([#11799](https://github.com/nocobase/nocobase/pull/11799))
+
+## [nocobase-v3-beta/2026-11-29.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-29.1)
+
+### 🎉 新機能
+
+- **[CLI]** `nocobase screenshot` を使って、独立した開発環境で複数の画面幅、言語、カラーモードのスクリーンショットを撮影できます。 ([#11767](https://github.com/nocobase/nocobase/pull/11767))
+- **[クライアント]** Default テンプレートに日付選択用のカレンダーが追加されました。 ([#11771](https://github.com/nocobase/nocobase/pull/11771))
+
+### 🚀 改善
+
+- **[アプリテンプレート]** Default と Examples テンプレートでは、サイドバーまたはモバイルのナビゲーションドロワーの下部からシステム設定を開けます。 ([#11758](https://github.com/nocobase/nocobase/pull/11758))
+- **[Agent]**
+  - 個別のタスクの全期間の使用量を確認でき、アクセス権を失ったタスクは匿名の合計にのみ含まれます。 ([#11764](https://github.com/nocobase/nocobase/pull/11764))
+  - 使用量ページを開いたときや日付範囲を変更したときに、レポートがより速く表示されます。 ([#11769](https://github.com/nocobase/nocobase/pull/11769))
+- **[通知]** アプリを閉じている間も、プッシュ通知でインストール済みアプリのアイコンバッジを更新できます。 ([#11765](https://github.com/nocobase/nocobase/pull/11765))
+- **[CLI]** ネイティブ TypeScript と増分型チェックで、NocoBase アプリのビルドと型チェックが高速になります。 ([#11766](https://github.com/nocobase/nocobase/pull/11766))
+- **[開発ツール]**
+  - 新しいプラグインでは型情報を使う Oxlint が標準となり、アプリのプラグイン用ツールは TypeScript 6 と 7 に対応します。 ([#11770](https://github.com/nocobase/nocobase/pull/11770))
+  - 新規アプリとプラグインはネイティブの TypeScript 7 を使い、ビルドと型チェックを高速化します。 ([#11775](https://github.com/nocobase/nocobase/pull/11775))
+
+### 🐛 不具合修正
+
+- **[通知]** ブラウザーのプッシュ通知の購読を修正し、専用プロキシと端末テストのエラー表示に対応し、通知をクリックすると確実に対象ページが開くようにしました。 ([#11763](https://github.com/nocobase/nocobase/pull/11763))
+
+## [nocobase-v3-beta/2026-11-27.3](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.3)
+
+### 🎉 新機能
+
+- **[メッセージブローカー]** メッセージブローカーのアダプターでサブスクリプションごとの既定の試行回数を設定でき、明示した回数が優先されます。 ([#11760](https://github.com/nocobase/nocobase/pull/11760))
+
+## [nocobase-v3-beta/2026-11-27.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.2)
+
+### 🎉 新機能
+
+- **[サーバー]** 監査ファイルを UTC の日付とサイズでローテーションし、最終書き込みから設定された期間以上アーカイブを保持します。 ([#11742](https://github.com/nocobase/nocobase/pull/11742))
+- **[アプリホスティング]** マネージド App Host で、アプリと業務データを削除してもバックアップを有効期限まで保持できるようになりました。 ([#11743](https://github.com/nocobase/nocobase/pull/11743))
+- **[監査]** アプリケーションの YAML で監査スナップショットとマスキングを設定でき、リクエストとレスポンスの本文は既定で記録しません。 ([#11745](https://github.com/nocobase/nocobase/pull/11745))
+
+### 🚀 改善
+
+- **[アプリテンプレート]** デフォルトアプリにはナレッジと検証のプラグインがプリインストールされ、必要に応じて有効化できます。 ([#11747](https://github.com/nocobase/nocobase/pull/11747))
+- **[全般]** 公開パッケージに CHANGELOG.md を含めなくなり、サイズが小さくなりました。 ([#11754](https://github.com/nocobase/nocobase/pull/11754))
+
+### 🐛 不具合修正
+
+- **[Agent]** オフラインのランタイムで OpenCode の起動を待ち、モデル検出に失敗した原因をランタイムの詳細に表示します。 ([#11751](https://github.com/nocobase/nocobase/pull/11751))
+
 ## [nocobase-v3-beta/2026-11-27.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-27.1)
 
 ### 🎉 新機能

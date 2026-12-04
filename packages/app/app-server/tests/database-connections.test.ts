@@ -16,7 +16,7 @@ import {
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { Knex } from 'knex';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { objectProvider } from '@nocobase/config/providers/object';
 import postgres from '@nocobase/db-postgres';
 import mysql from '@nocobase/db-mysql';

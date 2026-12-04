@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * Clearing what uploads leave behind: expired upload tickets, and stored files nothing names once they are older than
  * the grace period. A file a version or a pending proposal names stays, however old.
