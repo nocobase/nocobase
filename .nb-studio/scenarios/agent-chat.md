@@ -172,6 +172,12 @@ function: Agent conversations
     "key": "agent-chat.first-open",
     "title": "A user opens the Agent panel for the first time after loading a page",
     "expected": "The panel's outline appears right after the click, beside the page on a desktop and full screen on a phone, then shows the new conversation with its message box ready."
+  },
+  {
+    "key": "agent-chat.first-open-history",
+    "title": "A user picks an existing conversation from the Agent panel right after loading a page",
+    "expected": "The panel's conversation list shows the user's own conversations, and choosing one shows its title and transcript in the panel.",
+    "permission": true
   }
 ]
 ```

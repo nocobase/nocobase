@@ -48,8 +48,46 @@ function whenIdle(callback: () => void): () => void {
   return () => window.clearTimeout(handle);
 }
 
+/** How long no request of the page may finish before the panel's preload starts, and the longest wait for that. */
+const QUIET_MS = 1_000;
+const QUIET_LIMIT_MS = 10_000;
+
 /**
- * Loads the panel ahead of its first opening: once the page has loaded and the browser is idle, then the conversation
+ * `callback` once the page's own requests have settled (none finished for `QUIET_MS`, or `QUIET_LIMIT_MS` at most)
+ * and the browser is idle, so the preload does not take bandwidth from what the page is still loading.
+ */
+function whenPageSettles(callback: () => void): () => void {
+  let cancelIdle = (): void => {};
+  let quiet: number | undefined;
+  let observer: PerformanceObserver | null = null;
+  const settle = (): void => {
+    observer?.disconnect();
+    window.clearTimeout(quiet);
+    window.clearTimeout(limit);
+    cancelIdle = whenIdle(callback);
+  };
+  const wait = (): void => {
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(settle, QUIET_MS);
+  };
+  const limit = window.setTimeout(settle, QUIET_LIMIT_MS);
+  try {
+    observer = new PerformanceObserver(wait);
+    observer.observe({ type: 'resource' });
+  } catch {
+    // Without resource timing, the quiet period starts at the load event.
+  }
+  wait();
+  return () => {
+    observer?.disconnect();
+    window.clearTimeout(quiet);
+    window.clearTimeout(limit);
+    cancelIdle();
+  };
+}
+
+/**
+ * Loads the panel ahead of its first opening: once the page has loaded and settled and the browser is idle, then the conversation
  * list once the realtime topic is subscribed. Children reach `preload` through `useChatPanelPreload()`.
  */
 function PanelPreload({ children }: PropsWithChildren): ReactElement {
@@ -72,7 +110,7 @@ function PanelPreload({ children }: PropsWithChildren): ReactElement {
       return undefined;
     let cancel = (): void => {};
     const schedule = (): void => {
-      cancel = whenIdle(() => setIdle(true));
+      cancel = whenPageSettles(() => setIdle(true));
     };
     if (document.readyState === 'complete') schedule();
     else window.addEventListener('load', schedule, { once: true });
