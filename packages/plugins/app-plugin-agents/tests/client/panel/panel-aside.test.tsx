@@ -12,6 +12,7 @@ import enUS from '../../../client/locales/en-US.js';
 import { agentsLayoutExtension } from '../../../client/shell/layout.js';
 import {
   ChatPanelPreloadContext,
+  chatPanelPreloader,
   prefetchChatPanelData,
   type ChatPanelComponent,
 } from '../../../client/shell/panel-preload.js';
@@ -151,5 +152,27 @@ describe('prefetching the panel’s first screen', () => {
       'agents/models',
     ]);
     agentsQueryClient().clear();
+  });
+
+  it('prefetches once per sign-in, however often the button is hovered or the panel opened', async () => {
+    agentsQueryClient().clear();
+    api.calls = [];
+    api.routes = {
+      'agents/chatAgents': () => [],
+      'agents/models': () => [],
+      'agents/conversations': () => ({ data: [], meta: {} }),
+    };
+    const preload = chatPanelPreloader(api as unknown as ApiClient);
+    preload(false);
+    preload(false);
+    await vi.waitFor(() => expect(api.calls).toHaveLength(2));
+    preload(true);
+    preload(true);
+    await vi.waitFor(() => expect(api.calls).toHaveLength(3));
+    // Stale data is the panel's own queries' to refresh, not a hover's.
+    agentsQueryClient().clear();
+    preload(true);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.calls).toHaveLength(3);
   });
 });

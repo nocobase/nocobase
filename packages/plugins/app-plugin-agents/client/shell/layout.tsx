@@ -14,6 +14,7 @@ import {
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PropsWithChildren,
@@ -31,9 +32,9 @@ import { AgentsOptionsContext, type ResolvedAgentsOptions } from './options.js';
 import { ChatPanelPlaceholder } from './panel-placeholder.js';
 import {
   ChatPanelPreloadContext,
+  chatPanelPreloader,
   loadChatPanel,
   loadedChatPanel,
-  prefetchChatPanelData,
   useChatPanelPreload,
 } from './panel-preload.js';
 
@@ -55,13 +56,11 @@ function PanelPreload({ children }: PropsWithChildren): ReactElement {
   const api = useApiClient();
   const { available } = useChatPanel();
   const subscribed = useRealtimeReadiness([CONVERSATIONS_TOPIC]);
+  // One per sign-in: IdentityChat mounts anew for each person.
+  const preloader = useMemo(() => chatPanelPreloader(api), [api]);
   const preload = useCallback(() => {
-    if (!available) return;
-    // The data first: a few small requests, which would otherwise queue behind the code's many files.
-    prefetchChatPanelData(api, { conversations: subscribed });
-    // The panel shows its own error when it opens; a failed download here is tried again then.
-    loadChatPanel().catch(() => {});
-  }, [api, available, subscribed]);
+    if (available) preloader(subscribed);
+  }, [preloader, available, subscribed]);
   const [idle, setIdle] = useState(false);
   useEffect(() => {
     if (!available) return undefined;

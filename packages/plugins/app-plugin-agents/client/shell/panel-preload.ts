@@ -92,6 +92,27 @@ export function prefetchChatPanelData(
   });
 }
 
+/**
+ * Preloads the panel for one signed-in person: the code, and the data once, plus the conversation list once the
+ * realtime topic is `subscribed`. Later calls (a hover, an opening) issue no request: the panel's own queries keep its
+ * data current from then on.
+ */
+export function chatPanelPreloader(
+  api: ApiClient,
+): (subscribed: boolean) => void {
+  let prefetched: 'none' | 'first' | 'all' = 'none';
+  return (subscribed) => {
+    const wanted = subscribed ? 'all' : 'first';
+    if (prefetched !== 'all' && prefetched !== wanted) {
+      prefetched = wanted;
+      // The data first: a few small requests, which would otherwise queue behind the code's many files.
+      prefetchChatPanelData(api, { conversations: subscribed });
+    }
+    // The panel shows its own error when it opens; a failed download here is tried again then.
+    loadChatPanel().catch(() => {});
+  };
+}
+
 function noop(): void {}
 
 /** Starts loading the panel's code and data; a no-op outside the agents' layout or where the viewer may not chat. */
