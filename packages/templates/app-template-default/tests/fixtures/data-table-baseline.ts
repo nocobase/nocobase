@@ -1,7 +1,12 @@
-// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
-
-exports[`DataTable without the extension props > pages, sorts and selects as before 1`] = `
-"<div class="flex flex-col gap-4">
+/**
+ * The structure `DataTable` rendered before the `views`, `conditions` and `searchBox` extension points existed, as
+ * `tests/client/data-table.test.tsx` serializes it: elements, classes, roles, ARIA state, widths and text. A table that
+ * passes none of those props must keep rendering exactly this. Kept as plain strings rather than a Vitest snapshot so
+ * the comparison does not depend on snapshot state, which is missing when the test runs from a copied template.
+ * Update an entry only for a change that is meant to alter every table.
+ */
+export const dataTableBaseline: Readonly<Record<string, string>> = {
+  'pages, sorts and selects as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
@@ -101,11 +106,8 @@ exports[`DataTable without the extension props > pages, sorts and selects as bef
             <span class="sr-only"> Go to last page
             <svg class="lucide lucide-chevrons-right">
               <path>
-              <path>"
-`;
-
-exports[`DataTable without the extension props > renders phone cards as before 1`] = `
-"<div class="flex flex-col gap-4">
+              <path>`,
+  'renders phone cards as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
@@ -175,11 +177,8 @@ exports[`DataTable without the extension props > renders phone cards as before 1
             <span class="sr-only"> Go to last page
             <svg class="lucide lucide-chevrons-right">
               <path>
-              <path>"
-`;
-
-exports[`DataTable without the extension props > renders the desktop table as before 1`] = `
-"<div class="flex flex-col gap-4">
+              <path>`,
+  'renders the desktop table as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
@@ -279,11 +278,8 @@ exports[`DataTable without the extension props > renders the desktop table as be
             <span class="sr-only"> Go to last page
             <svg class="lucide lucide-chevrons-right">
               <path>
-              <path>"
-`;
-
-exports[`DataTable without the extension props > renders the empty table as before 1`] = `
-"<div class="flex flex-col gap-4">
+              <path>`,
+  'renders the empty table as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
@@ -324,11 +320,8 @@ exports[`DataTable without the extension props > renders the empty table as befo
                     <path>
                 <div class="font-heading tracking-tight text-sm font-medium text-muted-foreground" data-slot="empty-title"> No data yet
               <div class="flex w-full min-w-0 flex-col items-center gap-2.5 text-sm text-balance max-w-full px-4 pb-4 text-center" data-slot="empty-content">
-                <div class="text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary max-w-md wrap-anywhere" data-slot="empty-description"> No tickets"
-`;
-
-exports[`DataTable without the extension props > renders the loading table as before 1`] = `
-"<div class="flex flex-col gap-4">
+                <div class="text-sm/relaxed text-muted-foreground [&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary max-w-md wrap-anywhere" data-slot="empty-description"> No tickets`,
+  'renders the loading table as before': `<div class="flex flex-col gap-4">
   <div class="flex flex-wrap items-center gap-2" data-slot="data-table-toolbar">
     <div class="flex min-w-0 flex-1 basis-40 md:max-w-sm">
       <input aria-label="Search tickets">
@@ -428,5 +421,5 @@ exports[`DataTable without the extension props > renders the loading table as be
             <span class="sr-only"> Go to last page
             <svg class="lucide lucide-chevrons-right">
               <path>
-              <path>"
-`;
+              <path>`,
+};
