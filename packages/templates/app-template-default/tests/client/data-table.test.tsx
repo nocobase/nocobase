@@ -13,6 +13,7 @@ import {
 } from '../../client/components/data-table/index.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import { dataTableBaseline } from '../fixtures/data-table-baseline.js';
 const namespace = '@nocobase/datatable-test';
 const namespaces = {
   [namespace]: {
@@ -346,9 +347,10 @@ describe('DataTable extension points', () => {
 
 /**
  * The structure the table rendered before `views`, `conditions` and `searchBox` existed, recorded in
- * `__snapshots__/data-table.test.tsx.snap` from that earlier source with the same props: elements, classes, roles,
+ * `tests/fixtures/data-table-baseline.ts` from that earlier source with the same props: elements, classes, roles,
  * ARIA state, widths and text. A table that passes none of them must keep rendering it, after the same interactions;
- * regenerate the snapshot only for a change that is meant to alter every table.
+ * update the baseline only for a change that is meant to alter every table. It is a plain comparison, not a Vitest
+ * snapshot, so it also holds when the test runs from a copy of the template.
  */
 describe('DataTable without the extension props', () => {
   type Ticket = { id: string; title: string; status: string };
@@ -465,7 +467,9 @@ describe('DataTable without the extension props', () => {
       namespace,
       namespaces,
     });
-    expect(markup(container)).toMatchSnapshot();
+    expect(markup(container)).toBe(
+      dataTableBaseline[`renders the ${name} table as before`],
+    );
     vi.unstubAllGlobals();
   });
 
@@ -475,7 +479,9 @@ describe('DataTable without the extension props', () => {
       namespace,
       namespaces,
     });
-    expect(markup(container)).toMatchSnapshot();
+    expect(markup(container)).toBe(
+      dataTableBaseline['renders phone cards as before'],
+    );
     vi.unstubAllGlobals();
   });
 
@@ -494,7 +500,9 @@ describe('DataTable without the extension props', () => {
       await screen.findByRole('menuitem', { name: 'Desc', exact: true }),
     );
     await user.keyboard('{Escape}');
-    expect(markup(container)).toMatchSnapshot();
+    expect(markup(container)).toBe(
+      dataTableBaseline['pages, sorts and selects as before'],
+    );
     vi.unstubAllGlobals();
   });
 });
