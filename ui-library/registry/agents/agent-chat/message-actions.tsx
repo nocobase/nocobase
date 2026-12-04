@@ -1,7 +1,7 @@
 /** Message-local controls; the conversation owns editing and resend admission. */
 import { copyText } from '@nocobase/app-client';
 
-import { CopyIcon, PencilIcon, RefreshCwIcon } from 'lucide-react';
+import { CopyIcon, RefreshCwIcon, SquarePenIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { Button } from '#components/ui/button';
 import { Textarea } from '#components/ui/textarea';
@@ -30,8 +30,8 @@ function ActionButton({
           <Button
             variant='ghost'
             size='icon-xs'
-            // The variant's small icon in its target, a shade lighter than the time beside it: quiet beside the message.
-            className='text-muted-foreground/60 hover:bg-muted hover:text-foreground'
+            // An 0.875rem icon in the variant's target, in the time's grey beside it: quiet beside the message.
+            className='text-muted-foreground/70 hover:bg-muted hover:text-foreground'
             disabled={disabled}
             aria-label={label}
             onClick={onClick}
@@ -74,7 +74,7 @@ export function MessageActions({
         disabled={!text.trim()}
         onClick={() => void copy()}
       >
-        <CopyIcon aria-hidden='true' strokeWidth={1.5} />
+        <CopyIcon aria-hidden='true' className='size-3.5' strokeWidth={1.75} />
       </ActionButton>
       {onEdit ? (
         <ActionButton
@@ -82,7 +82,11 @@ export function MessageActions({
           disabled={disabled}
           onClick={onEdit}
         >
-          <PencilIcon aria-hidden='true' strokeWidth={1.5} />
+          <SquarePenIcon
+            aria-hidden='true'
+            className='size-3.5'
+            strokeWidth={1.75}
+          />
         </ActionButton>
       ) : null}
       {onRefresh ? (
@@ -91,7 +95,11 @@ export function MessageActions({
           disabled={disabled}
           onClick={onRefresh}
         >
-          <RefreshCwIcon aria-hidden='true' strokeWidth={1.5} />
+          <RefreshCwIcon
+            aria-hidden='true'
+            className='size-3.5'
+            strokeWidth={1.75}
+          />
         </ActionButton>
       ) : null}
       {children ?? null}
