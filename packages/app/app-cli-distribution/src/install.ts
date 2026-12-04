@@ -1,6 +1,6 @@
 import {
   DIST_PRODUCT_PATTERN,
-  DIST_ROUTES,
+  distRoutes,
   HEADERS,
 } from '@nocobase/agent-protocol';
 import { npmLauncherScript } from '@nocobase/app-cli-client/install';
@@ -38,6 +38,7 @@ export interface InstallScriptExtensions {
 export interface InstallScriptOptions {
   readonly cli: string;
   readonly server?: string;
+  readonly distBase?: string;
   readonly extensions?: InstallScriptExtensions;
 }
 export function installScript(options: InstallScriptOptions): string {
@@ -49,6 +50,7 @@ export function installScript(options: InstallScriptOptions): string {
   const server = options.server ?? '';
   const fallback = SAFE_SERVER.test(server) ? server.replace(/\/+$/u, '') : '';
   const extensions = { ...DEFAULT_EXTENSIONS, ...options.extensions };
+  const routes = distRoutes(options.distBase);
   return INSTALL_SCRIPT_TEMPLATE.replace(
     /@([A-Za-z]+)@/gu,
     (marker, key: string) =>
@@ -57,10 +59,17 @@ export function installScript(options: InstallScriptOptions): string {
         : marker,
   )
     .replaceAll('@CLI@', options.cli)
-    .replace('@DEFAULT_SERVER@', fallback);
+    .replace('@DEFAULT_SERVER@', fallback)
+    .replace('@DIST_INSTALL_SCRIPT@', routes.installScript)
+    .replace('@DIST_RESOLVE@', () =>
+      routes.resolve
+        .replace(':product', '$product')
+        .replace(':target', '$target'),
+    );
 }
 export interface InstallRoutesOptions {
   readonly cli: () => string;
+  readonly distBase?: string;
   readonly publicOrigin?: () => string | undefined;
   readonly publicBasePath?: string;
   readonly extensions?: InstallScriptExtensions;
@@ -68,7 +77,10 @@ export interface InstallRoutesOptions {
 }
 export function requestedServer(
   context: Context,
-  options: Pick<InstallRoutesOptions, 'publicOrigin' | 'publicBasePath'> = {},
+  options: Pick<
+    InstallRoutesOptions,
+    'publicOrigin' | 'publicBasePath' | 'distBase'
+  > = {},
 ): string {
   const url = new URL(context.req.url);
   const configured = options.publicOrigin?.();
@@ -89,18 +101,19 @@ export function requestedServer(
         : url.protocol.replace(/:$/u, '');
     origin = `${protocol}://${host}`;
   }
+  const installPath = distRoutes(options.distBase).installScript;
   const base =
     options.publicBasePath !== undefined
       ? options.publicBasePath.replace(/\/+$/u, '')
-      : url.pathname.endsWith(DIST_ROUTES.installScript)
-        ? url.pathname.slice(0, -DIST_ROUTES.installScript.length)
+      : url.pathname.endsWith(installPath)
+        ? url.pathname.slice(0, -installPath.length)
         : '';
   return `${origin}${base}`;
 }
 
 const DEFAULT_EXTENSIONS: Required<InstallScriptExtensions> = {
   intro: `# Installs the @CLI@ CLI this application serves.
-#   curl -fsSL <server>/api/agents/dist/installScript | sh -s -- --token <download token> [options]
+#   curl -fsSL <server>@DIST_INSTALL_SCRIPT@ | sh -s -- --token <download token> [options]
 `,
   usage: `Usage: install.sh --token <token> [--server <url>] [options]
 
@@ -292,7 +305,7 @@ ${npmLauncherScript()}LAUNCHER
   dir="$2"
   mode="$3"
   installed=new
-  status="$(get_product "$server/api/agents/dist/products/$product/targets/$target?format=env&accept=npm" "$tmp/resolve" -sS)" || exit 1
+  status="$(get_product "$server@DIST_RESOLVE@?format=env&accept=npm" "$tmp/resolve" -sS)" || exit 1
 @resolveFailure@
   kind="$(field kind)"
   version="$(field version)"
@@ -408,6 +421,9 @@ export function createInstallRoutes(options: InstallRoutesOptions): Hono {
         installScript({
           cli: options.cli(),
           server: requestedServer(context, options),
+          ...(options.distBase === undefined
+            ? {}
+            : { distBase: options.distBase }),
           ...(options.extensions ? { extensions: options.extensions } : {}),
         }),
         200,

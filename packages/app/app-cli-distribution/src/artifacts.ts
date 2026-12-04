@@ -25,7 +25,7 @@ import path from 'node:path';
 import {
   compareVersions,
   DIST_PRODUCT_PATTERN,
-  DIST_ROUTES,
+  distRoutes,
   DIST_TARGET_PATTERN,
   EXACT_VERSION_PATTERN,
   NPM_PACKAGE_PATTERN,
@@ -45,7 +45,7 @@ function notFound(what: 'Product' | 'File'): ProtocolError {
   );
 }
 
-/** `agents.dist` in the application's configuration. */
+/** Artifact distribution settings, such as `agents.dist` in the application's configuration. */
 export interface DistConfig {
   /** Where the built tarballs are; `storage/runners/dist` of the application by default. */
   readonly dir?: string;
@@ -133,8 +133,13 @@ export interface DistService {
   npmPackage(product: string): Promise<DistNpmPackage | null>;
 }
 
-export function createArtifactStore(config: DistConfig = {}): DistService {
+/** `distBase` is the distribution mount path relative to the application. */
+export function createArtifactStore(
+  config: DistConfig = {},
+  distBase?: string,
+): DistService {
   const channel = config.channel ?? DEFAULT_CHANNEL;
+  const routes = distRoutes(distBase);
   const npmSources = parseNpmSources(config.npm);
   const channelDir =
     config.dir === undefined ? null : path.resolve(config.dir, channel);
@@ -238,7 +243,7 @@ export function createArtifactStore(config: DistConfig = {}): DistService {
       product,
       version,
       target,
-      url: routePath(DIST_ROUTES.file, {
+      url: routePath(routes.file, {
         product,
         version,
         file: path.posix.basename(entry.file),
