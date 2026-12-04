@@ -226,6 +226,11 @@ function: Agent conversations
     "title": "A user approves a todo list or sub-agent call that waits for approval",
     "expected": "The call shows the amber approval card with Approve and Deny instead of a plan or sub-agent card.",
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.long-message",
+    "title": "A user sends a long log and reads it back in the conversation",
+    "expected": "The user's long message shows as a short preview with a fading edge and Show more; it opens fully and folds again with Show less, returning to the start of the message, while the agent's long answer always shows in full."
   }
 ]
 ```

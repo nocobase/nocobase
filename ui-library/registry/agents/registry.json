@@ -210,6 +210,11 @@
           "target": "client/extensions/nocobase-agent-chat/process-group.tsx"
         },
         {
+          "path": "agent-chat/clamped.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/clamped.tsx"
+        },
+        {
           "path": "agent-chat/run-failure-card.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-agent-chat/run-failure-card.tsx"

@@ -657,3 +657,45 @@ it('keeps a block in one Markdown part across live updates and a history reload'
   );
   await waitFor(() => expect(reloaded.container.innerHTML).toBe(html));
 });
+
+it('folds a person’s long message to a preview that opens and folds again, and never folds an agent’s answer', async () => {
+  vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(600);
+  const long = Array.from({ length: 40 }, (_, line) => `log line ${line}`).join(
+    '\n',
+  );
+  const view = (role: 'user' | 'assistant') => (
+    <ol>
+      <MessageItem
+        message={{
+          id: role,
+          role,
+          metadata,
+          parts: [{ type: 'text', text: long }],
+        }}
+        agentName={() => 'Agent'}
+      />
+    </ol>
+  );
+  const tree = render(view('user'), { wrapper });
+  // The body is measured on the next frame.
+  const more = await screen.findByRole('button', {
+    name: enUS.chat.clamp.more,
+  });
+  expect(more).toHaveAttribute('aria-expanded', 'false');
+  expect(tree.container.querySelector('[data-clamped]')).not.toBeNull();
+  fireEvent.click(more);
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.less }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  expect(tree.container.querySelector('[data-clamped]')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: enUS.chat.clamp.less }));
+  expect(
+    screen.getByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeVisible();
+  tree.rerender(view('assistant'));
+  expect(
+    screen.queryByRole('button', { name: enUS.chat.clamp.more }),
+  ).toBeNull();
+  expect(tree.container.querySelector('[data-slot="clamped"]')).toBeNull();
+  vi.restoreAllMocks();
+});

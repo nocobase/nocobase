@@ -2,6 +2,7 @@ import type { AgentChatLocale } from './panel.en-US.js';
 const agentChatZhCN: AgentChatLocale = {
   openAgentSettings: '前往 Agent 设置',
   chat: {
+    clamp: { more: '展开', less: '收起' },
     sharing: {
       related: '关联记录',
       title: '分享快照',

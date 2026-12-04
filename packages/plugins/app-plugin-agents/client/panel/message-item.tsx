@@ -38,6 +38,7 @@ import {
 import { Button } from '../components/ui/button.js';
 import { cn } from 'cn';
 import { ChatMarkdown } from './chat-markdown.js';
+import { Clamped } from './clamped.js';
 import { useChatTranslation } from './chat-i18n.js';
 import { ConsultationCard } from './consultation-card.js';
 import { SentContext } from './context-chips.js';
@@ -348,9 +349,10 @@ export function DefaultMessageItem({
       return fromAgent ? (
         <ChatMarkdown key={key} content={part.text} />
       ) : (
-        <p key={key} className='whitespace-pre-wrap wrap-anywhere'>
-          {part.text}
-        </p>
+        // A person's long message (a pasted log) folds to a preview; an agent's answer always shows whole.
+        <Clamped key={key} previewHeight={160}>
+          <p className='whitespace-pre-wrap wrap-anywhere'>{part.text}</p>
+        </Clamped>
       );
     if (part.type === 'file') {
       if (parts[position - 1]?.part.type === 'file') return null;

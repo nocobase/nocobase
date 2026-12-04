@@ -1021,6 +1021,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'もっと見る', less: '折りたたむ' },
     // Not translated yet: the English wording.
     process: withPluralForms(panelEnUS.chat.process, 'ja-JP'),
     review: withPluralForms(panelEnUS.chat.review, 'ja-JP'),

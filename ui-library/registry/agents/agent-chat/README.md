@@ -26,6 +26,7 @@ File preparation failures use the plugin's `noticeText` formatter for both order
 | `message-actions.tsx`     | `MessageActions`, `MessageEditor`: public-text copy and direct inline edit/resend controls            |
 | `process-steps.ts`        | The process model: step kinds, subjects, output text, diffs, plan, grouping                           |
 | `process-group.tsx`       | `ProcessGroup`, `PlanCard`, `SubAgentCard`, `TurnFooter`, `PhaseLine`                                 |
+| `clamped.tsx`             | `Clamped`: a person's long message as a preview that opens and folds again                            |
 | `run-failure-card.tsx`    | `RunFailureCard`: a failed run's reason, Retry and its record                                         |
 | `message-attachments.tsx` | `MessageAttachments`: a message's files through `attachment-list`                                     |
 | `live-steps.tsx`          | `LiveSteps`, `TurnAnnouncer`                                                                          |

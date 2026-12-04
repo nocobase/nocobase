@@ -1056,6 +1056,7 @@ const frFR: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Afficher plus', less: 'Afficher moins' },
     // Not translated yet: the English wording.
     process: withPluralForms(panelEnUS.chat.process, 'fr-FR'),
     review: withPluralForms(panelEnUS.chat.review, 'fr-FR'),

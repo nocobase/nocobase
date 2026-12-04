@@ -1019,6 +1019,7 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Xem thêm', less: 'Thu gọn' },
     // Not translated yet: the English wording.
     process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
     review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),

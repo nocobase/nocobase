@@ -139,6 +139,10 @@ export interface AgentChatLocale {
       readonly title: string;
       readonly thinking: string;
     };
+    readonly clamp: {
+      readonly more: string;
+      readonly less: string;
+    };
     readonly process: {
       readonly separator: string;
       readonly plan: string;
@@ -527,6 +531,7 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    clamp: { more: 'Show more', less: 'Show less' },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',

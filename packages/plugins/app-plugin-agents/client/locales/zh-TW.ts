@@ -973,6 +973,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: '展開', less: '收合' },
     process: {
       separator: ' · ',
       plan: '計畫 {{done}}/{{total}}',

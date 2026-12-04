@@ -1060,6 +1060,7 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Показать больше', less: 'Свернуть' },
     // Not translated yet: the English wording.
     process: withPluralForms(panelEnUS.chat.process, 'ru-RU'),
     review: withPluralForms(panelEnUS.chat.review, 'ru-RU'),
