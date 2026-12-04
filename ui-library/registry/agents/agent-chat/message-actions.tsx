@@ -29,7 +29,8 @@ function ActionButton({
         render={
           <Button
             variant='ghost'
-            size='icon-sm'
+            size='icon-xs'
+            className='text-muted-foreground hover:bg-transparent hover:text-foreground [&_svg]:size-3.5'
             disabled={disabled}
             aria-label={label}
             onClick={onClick}
@@ -64,9 +65,16 @@ export function MessageActions({
   };
   return (
     <div
-      className='flex flex-wrap items-center gap-1'
+      className='flex flex-wrap items-center gap-0.5'
       data-chat-message-actions
     >
+      <ActionButton
+        label={t('chat.copyMessage')}
+        disabled={!text.trim()}
+        onClick={() => void copy()}
+      >
+        <CopyIcon aria-hidden='true' />
+      </ActionButton>
       {onEdit ? (
         <ActionButton
           label={t('chat.editMessage')}
@@ -76,13 +84,6 @@ export function MessageActions({
           <PencilIcon aria-hidden='true' />
         </ActionButton>
       ) : null}
-      <ActionButton
-        label={t('chat.copyMessage')}
-        disabled={!text.trim()}
-        onClick={() => void copy()}
-      >
-        <CopyIcon aria-hidden='true' />
-      </ActionButton>
       {onRefresh ? (
         <ActionButton
           label={t('chat.refreshReply')}

@@ -24,6 +24,7 @@ import {
   type ChatMessageSegment,
 } from '@nocobase/app-plugin-agents/client/chat';
 import type { ConversationNotice } from '@nocobase/app-plugin-agents/shared/conversations';
+import { useTranslation } from '@nocobase/i18n/client';
 import { getToolName, isToolUIPart } from 'ai';
 import { AlertCircleIcon, ClockIcon, RotateCcwIcon } from 'lucide-react';
 import {
@@ -79,6 +80,34 @@ function Time({
       title={format.dateTime(at)}
     >
       {format.relative(at)}
+    </time>
+  );
+}
+/**
+ * When a message was sent, as a moment rather than an age: "7:16" today, "Oct 30, 7:16" earlier this year, with the
+ * year before that; the full date and time on hover.
+ */
+function SentAt({ at }: { readonly at: string }): ReactElement {
+  const format = useFormatters();
+  const { i18n } = useTranslation();
+  const date = new Date(at);
+  // Today, as of when the row was first shown; enough to tell today's messages from earlier ones.
+  // eslint-disable-next-line react/hook-use-state -- read once at mount and never changed while mounted
+  const [now] = useState(() => new Date());
+  const time = { hour: 'numeric', minute: '2-digit' } as const;
+  const options: Intl.DateTimeFormatOptions =
+    date.toDateString() === now.toDateString()
+      ? time
+      : date.getFullYear() === now.getFullYear()
+        ? { month: 'short', day: 'numeric', ...time }
+        : { year: 'numeric', month: 'short', day: 'numeric', ...time };
+  return (
+    <time
+      dateTime={at}
+      className='px-0.5 text-xs whitespace-nowrap text-muted-foreground'
+      title={format.dateTime(at)}
+    >
+      {new Intl.DateTimeFormat(i18n.language, options).format(date)}
     </time>
   );
 }
@@ -286,6 +315,14 @@ export function DefaultMessageItem({
   // Those, and a sub-agent, stand in their own place, out of the process groups.
   const separate = (part: AIToolPart): boolean =>
     ownCard(part) || isSubAgentTool(part);
+  const turnPart = fromAgent
+    ? parts
+        .map(({ part }) => part)
+        .find(
+          (part): part is Extract<Part, { type: 'data-turn' }> =>
+            part.type === 'data-turn',
+        )
+    : undefined;
   const lastPlan = parts.reduce(
     (last, { part }, position) =>
       planOf(part) === null || (isToolUIPart(part) && ownCard(part))
@@ -461,8 +498,11 @@ export function DefaultMessageItem({
       return position === lastPlan ? (
         <PlanCard key={key} entries={plan} />
       ) : null;
+    // A reply's turn line closes it, below its actions (`turnPart`).
     if (part.type === 'data-turn')
-      return <TurnFooter key={part.id ?? key} turn={part.data} />;
+      return fromAgent ? null : (
+        <TurnFooter key={part.id ?? key} turn={part.data} />
+      );
     if (part.type === 'data-phase')
       return streaming && onlyPhase ? (
         <PhaseLine key={part.id ?? key} phase={part.data.phase} />
@@ -619,20 +659,28 @@ export function DefaultMessageItem({
   ) : null;
   // A message's actions and time appear on hover and take no room of their own, so messages keep the prototype's
   // spacing; on a touch screen, where nothing hovers, they stay visible in the flow.
-  const hoverRow = (children: ReactNode, end: boolean): ReactNode =>
-    children ? (
+  // One row under a message: when it was sent, then its actions (copy, edit or regenerate), on the message's side.
+  // Transparent until the message is hovered or focused; on a touch screen, where nothing hovers, always shown. A
+  // person's row floats below the bubble without taking room, so messages keep their 16px spacing; a reply's row
+  // keeps its height above the turn's line, so it appearing never moves the text.
+  const actionRow = (end: boolean): ReactNode => {
+    const shownActions = actions && !editor ? actions : null;
+    if (!shownActions && !at) return null;
+    return (
       <div
         className={cn(
-          'flex items-center gap-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none',
-          'pointer-fine:absolute pointer-fine:top-full pointer-fine:z-10',
-          end ? 'right-0 justify-end' : 'left-0',
-          'pointer-coarse:mt-1 pointer-coarse:opacity-100',
+          'flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
+          end
+            ? 'justify-end pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-coarse:mt-1'
+            : 'justify-start',
         )}
         data-chat-hover-row
       >
-        {children}
+        {at ? <SentAt at={at} /> : null}
+        {shownActions}
       </div>
-    ) : null;
+    );
+  };
   const footer = (
     <>
       {approvalError ? (
@@ -685,7 +733,8 @@ export function DefaultMessageItem({
           {cursor}
         </div>
         {footer}
-        {hoverRow(actions && !editor ? actions : null, false)}
+        {actions && !editor ? actionRow(false) : null}
+        {turnPart ? <TurnFooter turn={turnPart.data} /> : null}
       </li>
     );
   return (
@@ -723,17 +772,7 @@ export function DefaultMessageItem({
           <QueueState message={message} working={working} />
         ) : null}
         {footer}
-        {hoverRow(
-          (actions && !editor) || at ? (
-            <>
-              {at ? (
-                <Time at={at} className='text-muted-foreground/80' />
-              ) : null}
-              {actions && !editor ? actions : null}
-            </>
-          ) : null,
-          true,
-        )}
+        {actionRow(true)}
       </div>
     </li>
   );

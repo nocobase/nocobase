@@ -407,3 +407,28 @@ it('offers no actions on a reply with no text to copy yet', async () => {
   ).toBeNull();
   expect(reply.querySelector('[data-chat-hover-row]')).toBeNull();
 });
+
+it('puts the time and the actions on one row: time, copy, edit under a person; time, copy, regenerate under a reply', async () => {
+  panel();
+  await screen.findAllByRole('button', { name: 'Regenerate', exact: true });
+  const order = (row: Element) =>
+    [...row.querySelectorAll('time, button')].map((element) =>
+      element.tagName === 'TIME'
+        ? 'time'
+        : (element.getAttribute('aria-label') ?? ''),
+    );
+  const person = [
+    ...document.querySelectorAll('[data-chat-message="user"]'),
+  ].at(-1)!;
+  const reply = [
+    ...document.querySelectorAll('[data-chat-message="assistant"]'),
+  ].at(-1)!;
+  expect(person.querySelectorAll('[data-chat-hover-row]')).toHaveLength(1);
+  expect(reply.querySelectorAll('[data-chat-hover-row]')).toHaveLength(1);
+  expect(
+    order(person.querySelector('[data-chat-hover-row]')!).slice(0, 3),
+  ).toEqual(['time', 'Copy', 'Edit']);
+  expect(
+    order(reply.querySelector('[data-chat-hover-row]')!).slice(0, 3),
+  ).toEqual(['time', 'Copy', 'Regenerate']);
+});
