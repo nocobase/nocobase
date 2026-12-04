@@ -755,26 +755,24 @@ it('keeps reading a run an earlier turn of it was shown for, until the run itsel
     { initialProps: { live: true }, wrapper },
   );
   // The second turn calls a tool, which returns; then the run ends.
-  runEvents.byRun
-    .get('run-turns')!
-    .push(
-      {
-        seq: 3,
-        at: at(5),
-        type: 'toolUse',
-        tool: 'Bash',
-        input: { command: 'make' },
-        meta: { toolUseId: 'second' },
-      },
-      {
-        seq: 4,
-        at: at(8),
-        type: 'toolResult',
-        tool: 'Bash',
-        output: 'b',
-        meta: { toolUseId: 'second', exitCode: 2 },
-      },
-    );
+  runEvents.byRun.get('run-turns')!.push(
+    {
+      seq: 3,
+      at: at(5),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'make' },
+      meta: { toolUseId: 'second' },
+    },
+    {
+      seq: 4,
+      at: at(8),
+      type: 'toolResult',
+      tool: 'Bash',
+      output: 'b',
+      meta: { toolUseId: 'second', exitCode: 2 },
+    },
+  );
   runEvents.status.set('run-turns', 'completed');
   later.rerender({ live: false });
   await waitFor(() =>
