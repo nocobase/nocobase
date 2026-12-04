@@ -4,6 +4,8 @@ Run **V3 finder-smart-lab Release** in `nocobase/nocobase` Actions from the defa
 
 ## Inputs
 
+The Run workflow form uses short labels; its smaller text is the input's API identifier. See the table below for defaults and usage constraints.
+
 | Input             | Default                                                | Meaning                                                                                                           |
 | ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | `server_url`      | `https://multi-tenant-platform.demo.nocobase.com/main` | Platform base URL, including its mount path. The configured deployment key must belong to this destination.       |
