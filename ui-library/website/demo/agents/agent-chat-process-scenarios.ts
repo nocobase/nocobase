@@ -1286,8 +1286,8 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
           '24. 执行机掉线 / 回复中断',
         ),
         note: L(
-          'A red card with the reason, Retry and the run’s record.',
-          '红色卡写原因，提供重试和查看运行记录',
+          'A red card with the reason: the agent already had the message, so it asks to send it again and offers the run’s record.',
+          '红色卡写原因：Agent 已收到消息，提示重新发送并提供查看运行记录',
         ),
         conversation: L('Full build', '完整构建'),
         messages: [
