@@ -30,9 +30,9 @@ describe('Excel import header diagnostics', () => {
     await app.destroy();
   });
 
-  function upload(rows: string[][], locale = 'en-US', importColumns = columns, origin = 'C3') {
+  function upload(rows: string[][], locale = 'en-US', importColumns = columns, explain = '', templateHeaderRow = '') {
     const sheet = XLSX.utils.aoa_to_sheet([]);
-    XLSX.utils.sheet_add_aoa(sheet, rows, { origin });
+    XLSX.utils.sheet_add_aoa(sheet, rows, { origin: 'C1' });
     const workbook = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(workbook, sheet, 'Addresses');
     return app
@@ -40,58 +40,60 @@ describe('Excel import header diagnostics', () => {
       .post('/addresses:importXlsx')
       .set('X-Locale', locale)
       .field('columns', JSON.stringify(importColumns))
+      .field('explain', explain)
+      .field('templateHeaderRow', templateHeaderRow)
       .attach('file', XLSX.write(workbook, { bookType: 'xlsx', type: 'buffer' }), 'addresses.xlsx');
   }
 
-  it('lists unmatched titles and asks the user to download the Excel template again', async () => {
-    const res = await upload([['Instructions'], [], ['Email', 'Name ', '  City\u00a0', 'Unknown']]);
-    expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe(
-      'Unmatched column names: Name (D5), City (E5), Postcode. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
-    );
-  });
-
-  it.each([
-    { headers: ['城市', '邮箱 ', '姓名'], missing: '邮箱 (B1)' },
-    { headers: ['城市', '姓名'], missing: '邮箱' },
-  ])('identifies the missing title in a reordered Chinese template: $headers', async ({ headers, missing }) => {
-    const importColumns = ['姓名', '邮箱', '城市'].map((defaultTitle, i) => ({ ...columns[i], defaultTitle }));
-    const res = await upload([headers], 'zh-CN', importColumns, 'A1');
-    expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe(
-      `未匹配的模板列名：${missing}。请重新下载 Excel 模板文件。\n预期列名：姓名, 邮箱, 城市`,
-    );
-  });
-
-  it('reports each unmatched expected title once', async () => {
-    const res = await upload([['Email', ' Name', 'Name ', 'City', 'Zip']], 'zh-CN');
-    expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe(
-      '未匹配的模板列名：Name, Postcode。请重新下载 Excel 模板文件。\n预期列名：Name, Email, City, Postcode',
-    );
-  });
-
-  it('recommends downloading a new template for a single unmatched column in Chinese', async () => {
-    const res = await upload([['Name ']], 'zh-CN', columns.slice(0, 1));
-    expect(res.status).toBe(400);
-    expect(res.body.errors[0].message).toBe('未匹配的模板列名：Name (C3)。请重新下载 Excel 模板文件。\n预期列名：Name');
-  });
-
-  it.each([
-    {
-      rows: [
-        ['Email', 'City'],
-        ['Name', 'Postcode'],
+  it('uses the physical template row after multiline instructions, a separator and a field description', async () => {
+    const importColumns = columns.map((column, i) => ({ ...column, description: i === 0 ? 'Required' : '' }));
+    const res = await upload(
+      [
+        ['Instructions'],
+        ['Second line'],
+        [],
+        ['Name：Required'],
+        ['Email', 'Name ', 'City'],
+        ['Name', 'Postcode', 'City'],
       ],
-      expected: 'The column headers do not match the template',
-    },
-    { rows: [['Email'], ['Unrelated text']], expected: 'Unmatched column names: Name, City, Postcode' },
-    { rows: [], expected: 'Unmatched column names: Name, Email, City, Postcode' },
-  ])('only identifies provably absent titles when the header row is uncertain: $rows', async ({ rows, expected }) => {
-    const res = await upload(rows);
+      'en-US',
+      importColumns,
+      'Instructions\nSecond line',
+    );
     expect(res.status).toBe(400);
     expect(res.body.errors[0].message).toBe(
-      expected + '. Please download the Excel template again.\nExpected headers: Name, Email, City, Postcode',
+      'Excel row 5 is missing template columns: Name, Postcode. Please download the Excel template again.',
+    );
+  });
+
+  it.each([
+    { headers: ['城市', '邮箱 ', '姓名'], missing: '邮箱' },
+    { headers: ['城市', '姓名'], missing: '邮箱' },
+    { headers: ['全名', '电子邮件', '所在地'], missing: '姓名, 邮箱, 城市' },
+    { headers: [], missing: '姓名, 邮箱, 城市' },
+  ])('reports only the columns missing from the first row: $headers', async ({ headers, missing }) => {
+    const importColumns = ['姓名', '邮箱', '城市'].map((defaultTitle, i) => ({ ...columns[i], defaultTitle }));
+    const res = await upload([headers, ['姓名', '邮箱', '上海']], 'zh-CN', importColumns);
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].message).toBe(
+      `Excel 第 1 行表头与模板不匹配，缺少列：${missing}。请重新下载 Excel 模板文件。`,
+    );
+  });
+
+  it('uses the row supplied by clients that render translated, multiline field descriptions', async () => {
+    const importColumns = [{ ...columns[0], description: '{{ translation }}' }];
+    const res = await upload([['First line'], ['Second line'], ['Full name']], 'en-US', importColumns, '', '3');
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].message).toBe(
+      'Excel row 3 is missing template columns: Name. Please download the Excel template again.',
+    );
+  });
+
+  it('lists all expected titles when the file ends before the template header row', async () => {
+    const res = await upload([['Name', 'Email']], 'en-US', columns, 'Instructions');
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].message).toBe(
+      'Excel row 2 is missing template columns: Name, Email, City, Postcode. Please download the Excel template again.',
     );
   });
 

@@ -468,6 +468,8 @@ describe('ImportActionModel', () => {
       );
       expect(ctx.resource.refresh).toHaveBeenCalled();
     });
+    const upload = ctx.importXlsx.mock.calls[0][0].values as FormData;
+    expect(upload.get('templateHeaderRow')).toBe('2');
     expect(await screen.findByText('2 records have been successfully imported')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'To download the failure data' }));

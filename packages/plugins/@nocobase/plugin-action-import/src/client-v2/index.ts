@@ -20,6 +20,7 @@ export class PluginActionImportClient extends Plugin {
   }
 }
 
+export { getTemplateHeaderRowNumber } from '../common/template-layout';
 export { buildImportFieldOptions } from './buildImportFieldOptions';
 export { ImportActionModel } from './ImportActionModel';
 export default PluginActionImportClient;
