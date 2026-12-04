@@ -4,13 +4,13 @@ Run **V3 Multi-tenant Sub-app Release** in `nocobase/nocobase` Actions from the 
 
 ## Inputs
 
-| Input             | Default                                           | Meaning                                                                                                           |
-| ----------------- | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `server_url`      | `https://multi-tenant-platform.demo.nocobase.com` | Platform base URL. The configured deployment key must belong to this destination.                                 |
-| `target_platform` | Empty                                             | Discover the platform nodes; set, for example, `linux-x64` when node discovery is unavailable.                    |
-| `target_node`     | Empty                                             | Discover the target Node.js major; an explicit value such as `24` requires `target_platform`.                     |
-| `dry_run`         | `true`                                            | Build and inspect the archive without uploading, tagging, or changing the source version. Turn off for a release. |
-| `source_ref`      | Empty                                             | Optional full commit SHA for a dry run only. Releases always resolve source `main` once.                          |
+| Input             | Default                                                | Meaning                                                                                                           |
+| ----------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| `server_url`      | `https://multi-tenant-platform.demo.nocobase.com/main` | Platform base URL, including its mount path. The configured deployment key must belong to this destination.       |
+| `target_platform` | Empty                                                  | Discover the platform nodes; set, for example, `linux-x64` when node discovery is unavailable.                    |
+| `target_node`     | Empty                                                  | Discover the target Node.js major; an explicit value such as `24` requires `target_platform`.                     |
+| `dry_run`         | `true`                                                 | Build and inspect the archive without uploading, tagging, or changing the source version. Turn off for a release. |
+| `source_ref`      | Empty                                                  | Optional full commit SHA for a dry run only. Releases always resolve source `main` once.                          |
 
 ## Credentials
 
