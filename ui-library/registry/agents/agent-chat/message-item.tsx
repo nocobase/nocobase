@@ -648,8 +648,9 @@ export function DefaultMessageItem({
             </>
           ) : null}
         </p>
+        {/* Without a bubble's padding, a list's markers (a two-digit "10.") need room inside the column. */}
         <div
-          className='flex min-w-0 max-w-full flex-col gap-2 text-sm wrap-anywhere [&_table]:wrap-normal'
+          className='flex min-w-0 max-w-full flex-col gap-2 text-sm wrap-anywhere [&_ol]:pl-2 [&_table]:wrap-normal [&_ul]:pl-1'
           data-chat-body='agent'
         >
           {editor}
