@@ -1,5 +1,6 @@
 import type { JobsImplementation } from './adapters.js';
 import type { ResolvedJobsConfig } from './config.js';
+import type { CreateWorker } from './create-worker.js';
 import type { JobExecutor } from './job/types.js';
 import type { ScheduleExecutor } from './schedule/types.js';
 
@@ -16,6 +17,13 @@ export interface JobExecutorService {
   ): void;
   getScheduleExecutor(scope: string, name?: string): ScheduleExecutor;
   getJobExecutor(scope: string, name?: string): JobExecutor;
+  /**
+   * Adapts a worker thread entry to the existing registration interfaces:
+   * `type: 'job'` returns a class for `registerJob` and `addJob`, and
+   * `type: 'schedule'` a job for `ScheduleExecutor.addJob`. Each execution
+   * starts its own worker; nothing starts when the adapter is created.
+   */
+  readonly createWorker: CreateWorker;
   /**
    * What the service runs on: configured backends by name and adapter, and the consumers that selected a backend
    * other than the default. Never includes a backend's options. Optional so that test doubles need not implement it.

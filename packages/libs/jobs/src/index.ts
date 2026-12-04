@@ -23,6 +23,18 @@ export type {
   ResolvedMemoryJobsConfig,
 } from './config.js';
 export { createJobExecutorService } from './create.js';
+export type {
+  CreateWorker,
+  JobWorkerOptions,
+  ScheduleWorkerOptions,
+  WorkerEntry,
+  WorkerOptionsInput,
+} from './create-worker.js';
+export type {
+  JobWorkerTaskInput,
+  ScheduleWorkerTaskInput,
+  WorkerTaskInput,
+} from './worker.js';
 export {
   JobsBackendNotRegisteredError,
   type JobsImplementation,
