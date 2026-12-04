@@ -1,8 +1,7 @@
 import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
-  ArrowDownIcon,
-  ArrowUpIcon,
+  GripVerticalIcon,
   PlusIcon,
   Trash2Icon,
   UsersIcon,
@@ -32,6 +31,7 @@ import {
   type ResolvedUserScope,
   type UserScopeCondition,
 } from '../user-client.js';
+import { AlwaysMultipleContext } from './choice-mode.js';
 import { useUserScopeTypes, type UserScopeTypeDefinition } from './registry.js';
 
 export interface UserScopePickerProps {
@@ -41,6 +41,8 @@ export interface UserScopePickerProps {
   readonly disabled?: boolean;
   /** Shows the Preview button, which asks the server whom the complete conditions name. Defaults to true. */
   readonly preview?: boolean;
+  /** Offer multiple choices immediately in role and other choice fields, with no mode switch. */
+  readonly alwaysMultiple?: boolean;
   /** How many resolved people the preview names; the rest are counted. Defaults to 20. */
   readonly previewSize?: number;
   /**
@@ -99,6 +101,7 @@ export function UserScopePicker({
   onChange,
   disabled = false,
   preview = true,
+  alwaysMultiple = false,
   previewSize = 20,
   previewSubjectId,
   previewUnavailable,
@@ -109,6 +112,14 @@ export function UserScopePicker({
   const api = useApiClient();
   const client = useMemo(() => new UsersClient(api), [api]);
   const keys = useConditionKeys(value.length);
+  const [dragging, setDragging] = useState<number>();
+  const [over, setOver] = useState<number>();
+  const list = useRef<HTMLOListElement>(null);
+  const sortable = !disabled && value.length > 1;
+  const endDrag = () => {
+    setDragging(undefined);
+    setOver(undefined);
+  };
   const idBase = useId();
   // The preview belongs to the configuration it was asked for: a different value, whether edited here or replaced by
   // the caller, shows none of it, and an answer that arrives after another preview started is dropped.
@@ -143,13 +154,21 @@ export function UserScopePicker({
     keys.remove(index);
     change(value.filter((_, position) => position !== index));
   };
-  const move = (index: number, offset: -1 | 1) => {
-    const target = index + offset;
-    if (target < 0 || target >= value.length) return;
+  const move = (index: number, target: number) => {
+    if (!sortable || index === target || target < 0 || target >= value.length)
+      return;
     keys.swap(index, target);
     const next = [...value];
     next.splice(target, 0, ...next.splice(index, 1));
     change(next);
+  };
+  const touchTarget = (x: number, y: number) => {
+    const card = document
+      .elementFromPoint(x, y)
+      ?.closest<HTMLElement>('[data-condition-index]');
+    if (card && card.parentElement === list.current)
+      return Number(card.dataset.conditionIndex);
+    return undefined;
   };
   const replace = (index: number, params: unknown) => {
     const next = [...value];
@@ -216,14 +235,12 @@ export function UserScopePicker({
       ) : (
         <>
           {value.length > 1 && (
-            <p
-              id={`${idBase}-relation`}
-              className='text-sm text-muted-foreground'
-            >
+            <p id={`${idBase}-relation`} className='sr-only'>
               {t('userScopes.anyCondition')}
             </p>
           )}
           <ol
+            ref={list}
             className='flex flex-col gap-2'
             aria-label={t('userScopes.conditions')}
             {...(value.length > 1
@@ -242,58 +259,116 @@ export function UserScopePicker({
                 <li
                   key={keys.list[index]}
                   aria-label={label}
+                  data-condition-index={index}
+                  draggable={sortable}
+                  onMouseDownCapture={(event) => {
+                    const control = (event.target as Element).closest(
+                      'button, input, textarea, select, [contenteditable=true], [role=combobox]',
+                    );
+                    event.currentTarget.draggable =
+                      sortable &&
+                      (!control || control.hasAttribute('data-sort-handle'));
+                  }}
+                  onDragStart={(event) => {
+                    if (!sortable || !event.currentTarget.draggable) {
+                      event.preventDefault();
+                      return;
+                    }
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', label);
+                    setDragging(index);
+                  }}
+                  onDragOver={(event) => {
+                    if (dragging === undefined) return;
+                    event.preventDefault();
+                    setOver(index);
+                  }}
+                  onDrop={(event) => {
+                    if (dragging === undefined) return;
+                    event.preventDefault();
+                    move(dragging, index);
+                    endDrag();
+                  }}
+                  onDragEnd={endDrag}
                   className={cn(
-                    'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    'group/condition flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    dragging === index && 'opacity-50',
+                    over === index && dragging !== index && 'border-ring',
                     errors.has(index) && 'border-destructive',
                   )}
                 >
                   <div className='flex items-center gap-2'>
+                    {sortable && (
+                      <Button
+                        type='button'
+                        data-sort-handle
+                        variant='ghost'
+                        size='icon-sm'
+                        className='-ml-1 touch-none cursor-grab text-muted-foreground active:cursor-grabbing'
+                        aria-label={t('userScopes.reorder', { label })}
+                        aria-keyshortcuts='ArrowUp ArrowDown'
+                        onKeyDown={(event) => {
+                          if (
+                            event.key !== 'ArrowUp' &&
+                            event.key !== 'ArrowDown'
+                          )
+                            return;
+                          event.preventDefault();
+                          move(
+                            index,
+                            index + (event.key === 'ArrowUp' ? -1 : 1),
+                          );
+                        }}
+                        onPointerDown={(event) => {
+                          if (event.pointerType !== 'touch') return;
+                          event.currentTarget.setPointerCapture(
+                            event.pointerId,
+                          );
+                          setDragging(index);
+                        }}
+                        onPointerMove={(event) => {
+                          if (
+                            dragging !== index ||
+                            event.pointerType !== 'touch'
+                          )
+                            return;
+                          setOver(touchTarget(event.clientX, event.clientY));
+                        }}
+                        onPointerUp={(event) => {
+                          if (
+                            dragging !== index ||
+                            event.pointerType !== 'touch'
+                          )
+                            return;
+                          const target = touchTarget(
+                            event.clientX,
+                            event.clientY,
+                          );
+                          if (target !== undefined) move(index, target);
+                          endDrag();
+                        }}
+                        onPointerCancel={endDrag}
+                      >
+                        <GripVerticalIcon aria-hidden />
+                      </Button>
+                    )}
                     <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums'>
                       {index + 1}
                     </span>
                     <span className='min-w-0 flex-1 truncate text-sm font-medium'>
                       {type ? title(type) : condition.type}
                     </span>
-                    {index > 0 && (
-                      <Badge
-                        variant='outline'
-                        className='hidden sm:inline-flex'
-                      >
-                        {t('userScopes.or')}
-                      </Badge>
-                    )}
-                    <div className='flex shrink-0 items-center'>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.moveUp', { label })}
-                        disabled={disabled || index === 0}
-                        onClick={() => move(index, -1)}
-                      >
-                        <ArrowUpIcon />
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.moveDown', { label })}
-                        disabled={disabled || index === value.length - 1}
-                        onClick={() => move(index, 1)}
-                      >
-                        <ArrowDownIcon />
-                      </Button>
-                      <Button
-                        type='button'
-                        variant='ghost'
-                        size='icon-sm'
-                        aria-label={t('userScopes.remove', { label })}
-                        disabled={disabled}
-                        onClick={() => remove(index)}
-                      >
-                        <Trash2Icon />
-                      </Button>
-                    </div>
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon-sm'
+                      className='opacity-0 group-hover/condition:opacity-100 group-focus-within/condition:opacity-100 [@media(hover:none)]:opacity-100'
+                      aria-label={t('userScopes.remove', { label })}
+                      disabled={disabled}
+                      onClick={() => remove(index)}
+                    >
+                      <Trash2Icon />
+                    </Button>
                   </div>
                   {!type || !Editor ? (
                     <p className='text-sm text-destructive'>
@@ -314,18 +389,20 @@ export function UserScopePicker({
                         />
                       }
                     >
-                      <Editor
-                        value={condition.params}
-                        label={label}
-                        disabled={disabled}
-                        {...(errors.has(index)
-                          ? {
-                              error: errors.get(index),
-                              errorId: `${idBase}-${index}-error`,
-                            }
-                          : {})}
-                        onChange={(params) => replace(index, params)}
-                      />
+                      <AlwaysMultipleContext.Provider value={alwaysMultiple}>
+                        <Editor
+                          value={condition.params}
+                          label={label}
+                          disabled={disabled}
+                          {...(errors.has(index)
+                            ? {
+                                error: errors.get(index),
+                                errorId: `${idBase}-${index}-error`,
+                              }
+                            : {})}
+                          onChange={(params) => replace(index, params)}
+                        />
+                      </AlwaysMultipleContext.Provider>
                     </EditorBoundary>
                   )}
                   {errors.has(index) && (

@@ -4,7 +4,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ClientApplication } from '@nocobase/app-client';
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState, type ReactElement } from 'react';
 import { expect, it, vi } from 'vitest';
@@ -93,14 +93,17 @@ function services(app: ClientApplication): void {
 
 function Harness({
   initial = [],
+  alwaysMultiple = false,
   onChange,
 }: {
   readonly initial?: UserScopeCondition[];
+  readonly alwaysMultiple?: boolean;
   readonly onChange?: (value: UserScopeCondition[]) => void;
 }): ReactElement {
   const [value, setValue] = useState<UserScopeCondition[]>(initial);
   return (
     <UserScopePicker
+      alwaysMultiple={alwaysMultiple}
       value={value}
       onChange={(next) => {
         setValue(next);
@@ -421,6 +424,37 @@ it('names saved users, and marks ones that are no longer available', async () =>
   expect(await screen.findByText('Unavailable user')).toBeInTheDocument();
 });
 
+it('can keep built-in and contributed choice fields in multiple mode without changing the loaded value', async () => {
+  const user = userEvent.setup();
+  const changes = vi.fn();
+  const role = { type: 'role', params: { scope: 'app', roles: ['reviewer'] } };
+  await renderWithApp(
+    <Harness
+      alwaysMultiple
+      onChange={changes}
+      initial={[
+        role,
+        { type: 'department', params: { departmentIds: ['sales'] } },
+      ]}
+    />,
+    { namespace, namespaces, services, fetch: answerApi(api()) },
+  );
+  const field = await screen.findByRole('combobox', {
+    name: /Departments for/,
+  });
+  expect(screen.queryByRole('switch')).toBeNull();
+  expect(changes).not.toHaveBeenCalled();
+  await user.click(field);
+  await user.click(await screen.findByRole('option', { name: 'Support' }));
+  expect(changes).toHaveBeenLastCalledWith([
+    role,
+    {
+      type: 'department',
+      params: { departmentIds: ['sales', 'support'], multiple: true },
+    },
+  ]);
+});
+
 it('reorders and removes conditions', async () => {
   const user = userEvent.setup();
   const changes = vi.fn();
@@ -434,11 +468,28 @@ it('reorders and removes conditions', async () => {
     />,
     { namespace, namespaces, services, fetch: answerApi(api()) },
   );
-  await user.click(
-    await screen.findByRole('button', {
-      name: 'Move Condition 1: Specific users down',
+  const first = await screen.findByRole('listitem', {
+    name: 'Condition 1: Specific users',
+  });
+  const second = screen.getByRole('listitem', {
+    name: 'Condition 2: Users with a role',
+  });
+  const handle = within(first).getByRole('button', {
+    name: 'Reorder Condition 1: Specific users',
+  });
+  fireEvent.dragStart(handle, { dataTransfer: { setData: vi.fn() } });
+  fireEvent.dragOver(second);
+  fireEvent.drop(second);
+  expect(
+    within(first).getByRole('button', {
+      name: 'Reorder Condition 2: Specific users',
     }),
-  );
+  ).toBe(handle);
+  handle.focus();
+  await user.keyboard('{ArrowUp}');
+  expect(first).toHaveAccessibleName('Condition 1: Specific users');
+  await user.keyboard('{ArrowDown}');
+  expect(handle).toHaveFocus();
   expect(changes).toHaveBeenLastCalledWith([
     { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
     { type: 'users', params: { userIds: ['u1'] } },
