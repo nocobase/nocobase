@@ -7,6 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
+import { getTemplateHeaderRowNumber } from '../common/template-layout';
 import { DeleteOutlined, ExclamationCircleFilled, LoadingOutlined, PaperClipOutlined } from '@ant-design/icons';
 import { css } from '@emotion/css';
 import { observable } from '@formily/reactive';
@@ -199,6 +200,7 @@ ImportActionModel.registerFlow({
           formData.append('file', sourceFile);
           formData.append('columns', JSON.stringify(columns));
           formData.append('explain', explain);
+          formData.append('templateHeaderRow', String(getTemplateHeaderRowNumber({ explain, columns })));
 
           const importMode = ctx.model.getProps().importMode;
 

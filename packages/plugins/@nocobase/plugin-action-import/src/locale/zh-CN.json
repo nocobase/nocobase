@@ -14,6 +14,8 @@
   "File size cannot exceed 10M": "文件大小不能超过10M",
   "Header mismatch at column {{column}}: expected \"{{expected}}\", but got \"{{actual}}\"": "第 {{column}} 列的表头不匹配：预期 \"{{expected}}\"，实际是 \"{{actual}}\"",
   "Headers not found. Expected headers: {{headers}}": "未找到表头。预期的表头：{{headers}}",
+  "Excel row {{row}} is missing template columns: {{missing}}. Please download the Excel template again.": "Excel 第 {{row}} 行表头与模板不匹配，缺少列：{{missing}}。请重新下载 Excel 模板文件。",
+  "The column headers do not match the template. Please download the Excel template again.": "表头与模板不匹配。请重新下载 Excel 模板文件。",
   "Illegal percentage format": "百分比格式有误",
   "Import": "导入",
   "Import Data": "导入数据",
