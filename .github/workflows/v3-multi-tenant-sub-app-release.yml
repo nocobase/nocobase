@@ -1,0 +1,201 @@
+name: V3 Multi-tenant Sub-app Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: Platform base URL (the deployment key must allow this server)
+        type: string
+        default: https://multi-tenant-platform.demo.nocobase.com
+        required: true
+      target_platform:
+        description: Target platform; empty discovers the platform nodes
+        type: string
+        default: ''
+      target_node:
+        description: Target Node.js major; requires target_platform when set
+        type: string
+        default: ''
+      dry_run:
+        description: Build and validate only; do not upload, tag or bump the version
+        type: boolean
+        default: true
+      source_ref:
+        description: Dry run only; optional full source commit SHA instead of main
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multi-tenant-sub-app-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.plan.outputs.commit }}
+      version: ${{ steps.plan.outputs.version }}
+      server: ${{ steps.plan.outputs.server }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts
+            tests/scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test release orchestration
+        run: node --test tests/scripts/multi-tenant-sub-app-release.test.mjs
+      - name: Check deployment and registry credentials
+        env:
+          DEPLOY_KEY: ${{ secrets.MULTI_TENANT_SUB_APP_DEPLOY_API_KEY }}
+          PRO_NPM_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
+        run: |
+          test -n "$DEPLOY_KEY" || { echo '::error::Configure MULTI_TENANT_SUB_APP_DEPLOY_API_KEY'; exit 1; }
+          test -n "$PRO_NPM_TOKEN" || { echo '::error::Configure PRO_NPM_TOKEN'; exit 1; }
+      - name: Create source read token
+        id: source-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: finder-smart-lab
+          permission-contents: read
+          skip-token-revoke: true
+      - name: Pin the source and validate the release
+        id: plan
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+          NB_DEPLOY_SERVER: ${{ inputs.server_url }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SOURCE_REF: ${{ inputs.source_ref }}
+        run: node scripts/multi-tenant-sub-app-release.mjs prepare
+      - name: Revoke source read token
+        if: always() && steps.source-token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+        run: gh api --method DELETE installation/token
+
+  artifact:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      status: ${{ steps.publish.outputs.status }}
+      sha256: ${{ steps.publish.outputs.sha256 }}
+    steps:
+      - name: Create source read token
+        id: source-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: finder-smart-lab
+          permission-contents: read
+          skip-token-revoke: true
+      - name: Check out the pinned application
+        uses: actions/checkout@v4
+        with:
+          repository: nocobase/finder-smart-lab
+          ref: ${{ needs.prepare.outputs.commit }}
+          token: ${{ steps.source-token.outputs.token }}
+          persist-credentials: false
+      - name: Revoke source token before executing application code
+        if: always() && steps.source-token.outputs.token != ''
+        env:
+          GH_TOKEN: ${{ steps.source-token.outputs.token }}
+        run: gh api --method DELETE installation/token
+      - name: Check out release tooling
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: workflow-tooling
+          sparse-checkout: scripts
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - name: Configure private package access
+        run: |
+          umask 077
+          cat > "$RUNNER_TEMP/sub-app.npmrc" <<'EOF'
+          @nocobase:registry=https://pkg-v3.nocobase.com/
+          //pkg-v3.nocobase.com/:_authToken=${PRO_NPM_TOKEN}
+          EOF
+          echo "PNPM_CONFIG_USERCONFIG=$RUNNER_TEMP/sub-app.npmrc" >> "$GITHUB_ENV"
+          echo "NPM_CONFIG_USERCONFIG=$RUNNER_TEMP/sub-app.npmrc" >> "$GITHUB_ENV"
+          echo "NB_DEPLOY_HOME=$RUNNER_TEMP/sub-app-deploy" >> "$GITHUB_ENV"
+      - name: Install application dependencies
+        env:
+          PRO_NPM_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
+        run: pnpm install --frozen-lockfile
+      - name: Build, validate and upload the archive
+        id: publish
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
+          PRO_NPM_TOKEN: ${{ secrets.PRO_NPM_TOKEN }}
+          NB_DEPLOY_API_KEY: ${{ secrets.MULTI_TENANT_SUB_APP_DEPLOY_API_KEY }}
+          NB_DEPLOY_SERVER: ${{ needs.prepare.outputs.server }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          TARGET_PLATFORM: ${{ inputs.target_platform }}
+          TARGET_NODE: ${{ inputs.target_node }}
+        run: node workflow-tooling/scripts/multi-tenant-sub-app-release.mjs artifact
+      # The application and commercial dependencies must not become public artifacts.
+      - name: Save release metadata only
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multi-tenant-sub-app-release-report
+          path: ${{ runner.temp }}/multi-tenant-sub-app-release.json
+          if-no-files-found: ignore
+          retention-days: 14
+      - name: Remove registry configuration
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sub-app.npmrc"
+
+  release:
+    needs: [prepare, artifact]
+    if: ${{ !inputs.dry_run && needs.artifact.outputs.status == 'uploaded' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Create source release token
+        id: release-token
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ vars.NOCOBASE_APP_ID }}
+          private-key: ${{ secrets.NOCOBASE_APP_PRIVATE_KEY }}
+          owner: nocobase
+          repositories: finder-smart-lab
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Tag the built commit and merge the version bump
+        env:
+          GH_TOKEN: ${{ steps.release-token.outputs.token }}
+          NB_DEPLOY_SERVER: ${{ needs.prepare.outputs.server }}
+          COMMIT: ${{ needs.prepare.outputs.commit }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+          ARCHIVE_SHA256: ${{ needs.artifact.outputs.sha256 }}
+          UPLOAD_STATUS: ${{ needs.artifact.outputs.status }}
+          DRY_RUN: 'false'
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node scripts/multi-tenant-sub-app-release.mjs finalize
