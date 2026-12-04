@@ -30,8 +30,8 @@ function ActionButton({
           <Button
             variant='ghost'
             size='icon-xs'
-            // 14px icons in a 24px target, whatever the theme's density: quiet beside the message.
-            className='size-[24px] text-muted-foreground hover:bg-muted hover:text-foreground'
+            // The variant's small icon in its target, a shade lighter than the time beside it: quiet beside the message.
+            className='text-muted-foreground/60 hover:bg-muted hover:text-foreground'
             disabled={disabled}
             aria-label={label}
             onClick={onClick}
@@ -74,7 +74,7 @@ export function MessageActions({
         disabled={!text.trim()}
         onClick={() => void copy()}
       >
-        <CopyIcon aria-hidden='true' className='size-[14px]' />
+        <CopyIcon aria-hidden='true' strokeWidth={1.5} />
       </ActionButton>
       {onEdit ? (
         <ActionButton
@@ -82,7 +82,7 @@ export function MessageActions({
           disabled={disabled}
           onClick={onEdit}
         >
-          <PencilIcon aria-hidden='true' className='size-[14px]' />
+          <PencilIcon aria-hidden='true' strokeWidth={1.5} />
         </ActionButton>
       ) : null}
       {onRefresh ? (
@@ -91,7 +91,7 @@ export function MessageActions({
           disabled={disabled}
           onClick={onRefresh}
         >
-          <RefreshCwIcon aria-hidden='true' className='size-[14px]' />
+          <RefreshCwIcon aria-hidden='true' strokeWidth={1.5} />
         </ActionButton>
       ) : null}
       {children ?? null}

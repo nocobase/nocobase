@@ -103,7 +103,7 @@ function SentAt({ at }: { readonly at: string }): ReactElement {
   return (
     <time
       dateTime={at}
-      className='px-0.5 text-xs whitespace-nowrap text-muted-foreground'
+      className='text-xs whitespace-nowrap text-muted-foreground/70'
       title={new Intl.DateTimeFormat(i18n.language, {
         dateStyle: 'full',
         timeStyle: 'medium',
@@ -670,7 +670,7 @@ export function DefaultMessageItem({
     return (
       <div
         className={cn(
-          'flex h-[24px] items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
+          'flex h-6 items-center gap-1 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
           end ? 'mt-1 justify-end' : 'justify-start',
         )}
         data-chat-hover-row
