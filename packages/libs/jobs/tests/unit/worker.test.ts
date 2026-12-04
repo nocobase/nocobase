@@ -387,6 +387,73 @@ describe('createWorker', () => {
         cause: { message: 'no resources' },
       },
     );
+
+    // A malformed result fails only this execution, not the main thread.
+    const Malformed = createWorker(
+      `const { parentPort } = require('node:worker_threads');
+      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'fail' }));`,
+      { type: 'job', name: 'malformed', workerOptions: { eval: true } },
+    );
+    await expect(new Malformed(null).execute(context())).rejects.toThrow(
+      'The job worker sent an invalid "fail" message.',
+    );
+  });
+
+  it('fails an execution whose task cannot be sent, releasing its thread', async () => {
+    const schedule = service().createWorker(entry, {
+      type: 'schedule',
+      name: 'unclonable',
+      options: { every: 1000 },
+      payload: { compute: () => 1 },
+    });
+    await expect(
+      schedule.execute({
+        jobId: 'unclonable:1',
+        scheduledAt: new Date(),
+        runAt: new Date(),
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toMatchObject({
+      message: 'The job worker could not receive its task.',
+      cause: { name: 'DataCloneError' },
+    });
+    expect(created).toBe(1);
+    expect(live.size).toBe(0);
+  });
+
+  it('ends an execution at abort even when a progress write never returns', async () => {
+    const Reporting = service().createWorker(
+      `const { parentPort } = require('node:worker_threads');
+      parentPort.on('message', (message) => {
+        if (message.type !== 'run') return;
+        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'progress', id: 1, progress: 50 });
+        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
+      });`,
+      {
+        type: 'job',
+        name: 'stuck-progress',
+        abortTimeout: 20,
+        workerOptions: { eval: true },
+      },
+    );
+    const controller = new AbortController();
+    let reported = false;
+    const execution = new Reporting(null).execute(
+      context({
+        signal: controller.signal,
+        reportProgress: () => {
+          reported = true;
+          return new Promise<void>(() => {});
+        },
+      }),
+    );
+    await expect.poll(() => reported).toBe(true);
+    // The result arrived, but the thread waits for the report to be stored.
+    expect(live.size).toBe(1);
+    controller.abort();
+    await expect(execution).resolves.toBeUndefined();
+    expect(live.size).toBe(0);
+    expect(getEventListeners(controller.signal, 'abort')).toEqual([]);
   });
 
   it('distinguishes interruption from failure when the signal aborts', async () => {
@@ -415,6 +482,23 @@ describe('createWorker', () => {
     const cooperating = job('cooperate', 60_000);
     setTimeout(() => cooperating.controller.abort(), 50);
     await expect(cooperating.execution).rejects.toBeInstanceOf(
+      JobInterruptedError,
+    );
+
+    // Node APIs given the signal throw an AbortError caused by its reason.
+    const sleeping = job('timer', 60_000);
+    setTimeout(() => sleeping.controller.abort(), 50);
+    await expect(sleeping.execution).rejects.toBeInstanceOf(
+      JobInterruptedError,
+    );
+    // The AbortError of the work's own timeout stays a failure, even when
+    // the execution's signal aborted meanwhile.
+    const timingOut = job('timeout', 60_000);
+    setTimeout(() => timingOut.controller.abort(), 20);
+    await expect(timingOut.execution).rejects.toMatchObject({
+      name: 'AbortError',
+    });
+    await expect(timingOut.execution).rejects.not.toBeInstanceOf(
       JobInterruptedError,
     );
 

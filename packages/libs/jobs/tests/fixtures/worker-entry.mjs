@@ -1,6 +1,7 @@
 // A worker entry for the createWorker tests. The payload says what to do;
 // `workerData.port`, when present, is a MessagePort created for this
 // execution, through which the entry tells the test what it received.
+import { setTimeout as sleep } from 'node:timers/promises';
 import { workerData } from 'node:worker_threads';
 
 import { runJobWorker } from '../../src/worker.ts';
@@ -41,6 +42,12 @@ runJobWorker(async (task) => {
       task.signal.addEventListener('abort', resolve),
     );
     task.signal.throwIfAborted();
+  } else if (action === 'timer') {
+    // Node rejects with an AbortError whose cause is the signal's reason.
+    await sleep(60_000, undefined, { signal: task.signal });
+  } else if (action === 'timeout') {
+    // A business timeout of its own stays an ordinary failure.
+    await sleep(60_000, undefined, { signal: AbortSignal.timeout(100) });
   } else if (action === 'finish-after-abort') {
     await new Promise((resolve) =>
       task.signal.addEventListener('abort', resolve),

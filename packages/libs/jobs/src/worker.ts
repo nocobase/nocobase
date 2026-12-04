@@ -156,15 +156,25 @@ export function runJobWorker<TPayload = unknown>(
               protocol: JOB_WORKER_PROTOCOL,
               type: 'fail',
               error: toErrorData(caught),
-              interrupted:
-                signal.aborted &&
-                (caught === signal.reason ||
-                  (caught instanceof Error &&
-                    caught.name === 'JobInterruptedError')),
+              interrupted: signal.aborted && isInterruption(caught, signal),
             }),
         );
     }
   });
+}
+
+/**
+ * The abort itself, an explicit `JobInterruptedError`, or an `AbortError`
+ * caused by the abort, which Node APIs given `signal` throw. An `AbortError`
+ * from another signal, such as a business timeout, stays a failure.
+ */
+function isInterruption(caught: unknown, signal: AbortSignal): boolean {
+  if (caught === signal.reason) return true;
+  if (!(caught instanceof Error)) return false;
+  return (
+    caught.name === 'JobInterruptedError' ||
+    (caught.name === 'AbortError' && caught.cause === signal.reason)
+  );
 }
 
 function isControlMessage(value: unknown): value is WorkerControlMessage {
@@ -190,7 +200,7 @@ export function toErrorData(value: unknown): WorkerErrorData {
 export function toError(data: WorkerErrorData): Error {
   const error = new Error(data.message);
   error.name = data.name;
-  if (data.stack !== undefined) error.stack = data.stack;
+  if (typeof data.stack === 'string') error.stack = data.stack;
   return error;
 }
 

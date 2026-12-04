@@ -239,6 +239,8 @@ function runWorker<TTask extends WorkerTaskInput>(
         /* The worker has already exited; its exit settles the execution. */
       }
     };
+    // Stays registered until the thread exits, so an abort can still end a
+    // settled execution whose progress writes never return.
     const onAbort = (): void => {
       post({ protocol: JOB_WORKER_PROTOCOL, type: 'abort' });
       timer = setTimeout(() => void started.terminate(), abortTimeout);
@@ -246,18 +248,24 @@ function runWorker<TTask extends WorkerTaskInput>(
     const settle = (result: Outcome): void => {
       if (outcome) return;
       outcome = result;
-      signal.removeEventListener('abort', onAbort);
-      if (timer) clearTimeout(timer);
-      // Reports already received are stored before the execution settles, so
-      // none of them arrives after it; then the thread goes, whatever it left running.
+      // Reports already received are stored before the thread goes, so none
+      // of them arrives after the execution settles; then the thread goes,
+      // whatever it left running.
       void progress.then(() => started.terminate());
     };
+    const fail = (error: Error): void => {
+      settle({ status: 'failed', error });
+    };
     started.on('message', (message: unknown) => {
-      if (outcome || !isResultMessage(message)) return;
-      if (message.type === 'done') settle({ status: 'done' });
-      else if (message.type === 'fail') {
+      if (outcome || !isProtocolMessage(message)) return;
+      const invalid = invalidResult(message);
+      if (invalid) {
+        fail(invalid);
+      } else if (message.type === 'done') {
+        settle({ status: 'done' });
+      } else if (message.type === 'fail') {
         settle(
-          message.interrupted && signal.aborted
+          message.interrupted === true && signal.aborted
             ? { status: 'interrupted' }
             : { status: 'failed', error: toError(message.error) },
         );
@@ -285,13 +293,11 @@ function runWorker<TTask extends WorkerTaskInput>(
         });
       }
     });
-    started.on('error', (error: Error) => {
-      settle({ status: 'failed', error });
-    });
-    started.on('messageerror', (error: Error) => {
-      settle({ status: 'failed', error });
-    });
+    started.on('error', fail);
+    started.on('messageerror', fail);
     started.once('exit', (code: number) => {
+      signal.removeEventListener('abort', onAbort);
+      if (timer) clearTimeout(timer);
       settle(
         signal.aborted
           ? { status: 'interrupted' }
@@ -302,20 +308,50 @@ function runWorker<TTask extends WorkerTaskInput>(
               ),
             },
       );
-      void progress.then(() => {
-        started.removeAllListeners();
-        resolve(outcome!);
-      });
+      // A report still pending cannot reach subscribers: the executor drops
+      // reports that complete after its attempt has settled.
+      started.removeAllListeners();
+      resolve(outcome!);
     });
     signal.addEventListener('abort', onAbort, { once: true });
-    post({ protocol: JOB_WORKER_PROTOCOL, type: 'run', task });
+    try {
+      started.postMessage({ protocol: JOB_WORKER_PROTOCOL, type: 'run', task });
+    } catch (error) {
+      // Such as a payload structured clone cannot copy: the worker would wait
+      // for its task forever.
+      fail(
+        new Error('The job worker could not receive its task.', {
+          cause: error,
+        }),
+      );
+    }
   });
 }
 
-function isResultMessage(value: unknown): value is WorkerResultMessage {
+function isProtocolMessage(value: unknown): value is WorkerResultMessage {
   return (
     typeof value === 'object' &&
     value !== null &&
     (value as { protocol?: unknown }).protocol === JOB_WORKER_PROTOCOL
   );
+}
+
+/** A hand-written entry may send anything under the tag; only well-formed results count. */
+function invalidResult(message: WorkerResultMessage): Error | undefined {
+  const fields = message as unknown as Record<string, unknown>;
+  const valid =
+    message.type === 'done' ||
+    (message.type === 'fail' &&
+      typeof fields.error === 'object' &&
+      fields.error !== null &&
+      typeof (fields.error as Record<string, unknown>).message === 'string' &&
+      typeof (fields.error as Record<string, unknown>).name === 'string') ||
+    (message.type === 'progress' &&
+      Number.isInteger(fields.id) &&
+      typeof fields.progress === 'number');
+  return valid
+    ? undefined
+    : new TypeError(
+        `The job worker sent an invalid ${JSON.stringify(String(fields.type))} message.`,
+      );
 }
