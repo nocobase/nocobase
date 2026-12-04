@@ -23,7 +23,7 @@ const workflow = (name) =>
 // and main, with the Pro registry token; tests/scripts/pro-release-workflow-policy.test.mjs covers them.
 const ossJobs = (source) =>
   source.replace(
-    /\n  (?:pro-check|pro-candidate|pro-release):\n[\s\S]*?(?=\n  [a-z][\w-]*:\n|$)/gu,
+    /\n {2}(?:pro-check|pro-candidate|pro-release):\n[\s\S]*?(?=\n {2}[a-z][\w-]*:\n|$)/gu,
     '\n',
   );
 
@@ -537,17 +537,17 @@ test('the release derives its channel from pre.json and points beta at stable re
   );
 });
 
-test('GitHub Release titles identify Beta releases, and a stable release takes Latest', () => {
+test('GitHub Release titles name NocoBase Core, a beta is a prerelease, and a stable release takes Latest', () => {
   const source = workflow('github-release');
   const script = source
     .match(/ {10}case "\$TAG" in([\s\S]*?) {10}esac/u)[0]
     .replace(/^ {10}/gm, '');
   const expected = {
-    'nocobase-v3': 'NocoBase v3 · 2026-10-28.2\n--latest\n',
+    'nocobase-v3': 'NocoBase Core · 2026-10-28.2\n--latest\n',
     'nocobase-v3-beta':
-      'NocoBase v3 Beta · 2026-10-28.2\n--prerelease --latest=false\n',
+      'NocoBase Core · 2026-10-28.2\n--prerelease --latest=false\n',
     'release-beta':
-      'NocoBase v3 Beta · 2026-10-28.2\n--prerelease --latest=false\n',
+      'NocoBase Core · 2026-10-28.2\n--prerelease --latest=false\n',
     release: '2026-10-28.2\n--latest=false\n',
   };
   for (const [prefix, output] of Object.entries(expected)) {

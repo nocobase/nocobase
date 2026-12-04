@@ -83,11 +83,11 @@ jobs:
           case "$TAG" in
             nocobase-v3/*)
               FLAGS=(--latest)
-              TITLE="NocoBase v3 · ${TAG##*/}"
+              TITLE="NocoBase Core · ${TAG##*/}"
               ;;
             nocobase-v3-beta/*|release-beta/*)
               FLAGS=(--prerelease --latest=false)
-              TITLE="NocoBase v3 Beta · ${TAG##*/}"
+              TITLE="NocoBase Core · ${TAG##*/}"
               ;;
             release/*) FLAGS=(--latest=false); TITLE="${TAG##*/}" ;;
             *)
