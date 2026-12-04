@@ -643,6 +643,16 @@ function initialStore(): Store {
           lastMessageAt: ago(12),
         },
       ),
+      // A conversation someone shared with the viewer: a read-only snapshot with two long answers.
+      conversation(
+        'shared-answers',
+        'coder',
+        L('Shared: flaky test notes', '分享：不稳定测试笔记'),
+        {
+          lastMessageAt: ago(20),
+          snapshot: { cutoffSeq: 4, snapshotAt: ago(20) },
+        },
+      ),
       // Runner agent, archived after its run failed.
       conversation(
         'notes',
@@ -655,6 +665,44 @@ function initialStore(): Store {
       ),
     ],
     messages: {
+      'shared-answers': [
+        message(
+          'shared-answers',
+          1,
+          'user',
+          L(
+            'List what can make the sign-in test flaky.',
+            '列出登录测试不稳定的原因。',
+          ),
+        ),
+        message(
+          'shared-answers',
+          2,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) =>
+              `${line + 1}. A sign-in note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+        message(
+          'shared-answers',
+          3,
+          'user',
+          L('And how to fix each of them?', '每条怎么修？'),
+        ),
+        message(
+          'shared-answers',
+          4,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) => `${line + 1}. A fix note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+      ],
       'release-follow-up': [
         message(
           'release-follow-up',
@@ -2162,6 +2210,8 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       );
     },
     conversationLinks: async () => [],
+    // A shared snapshot reads its messages as the recipient may see them.
+    messages: async (id: string) => ({ items: store.messages[id] ?? [] }),
     usage: async () => ({
       inputTokens: 1200,
       cacheReadTokens: 8000,
