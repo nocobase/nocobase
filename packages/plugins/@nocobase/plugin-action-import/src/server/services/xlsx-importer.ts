@@ -30,6 +30,8 @@ import {
 import { MultiAssociationAccessors, Transaction, ValidationError } from 'sequelize';
 import EventEmitter from 'events';
 import { ImportValidationError, ImportError } from '../errors';
+import { HeaderMismatchDiagnostics } from './header-mismatch-error';
+import { getTemplateHeaderRowNumber } from '../../common/template-layout';
 import { Context } from '@nocobase/actions';
 import _ from 'lodash';
 import { Logger } from '@nocobase/logger';
@@ -57,6 +59,7 @@ export type ImporterOptions = {
   filePath?: string;
   chunkSize?: number;
   explain?: string;
+  templateHeaderRow?: number;
   repository?: any;
   logger?: Logger;
 };
@@ -626,6 +629,15 @@ export class XlsxImporter extends EventEmitter {
     return str;
   }
 
+  protected createHeaderDiagnostics(expectedHeaders: string[]) {
+    const { templateHeaderRow } = this.options;
+    const row =
+      Number.isSafeInteger(templateHeaderRow) && templateHeaderRow > 0
+        ? templateHeaderRow
+        : getTemplateHeaderRowNumber(this.options);
+    return new HeaderMismatchDiagnostics(row, expectedHeaders);
+  }
+
   protected getExpectedHeaders(ctx?: Context): string[] {
     const columns = this.getColumnsByPermission(ctx);
     return columns.map((col) => col.title || col.defaultTitle);
@@ -645,9 +657,7 @@ export class XlsxImporter extends EventEmitter {
     const expectedHeaders = this.getExpectedHeaders(ctx);
     const { headerRowIndex, headers } = this.findAndValidateHeaders({ data, expectedHeaders });
     if (headerRowIndex === -1) {
-      throw new ImportValidationError('Headers not found. Expected headers: {{headers}}', {
-        headers: expectedHeaders.join(', '),
-      });
+      throw this.createHeaderDiagnostics(expectedHeaders).worksheetError(worksheet);
     }
     data = this.alignWithHeaders({ data, expectedHeaders, headerRowIndex });
     // Extract data rows
@@ -665,15 +675,19 @@ export class XlsxImporter extends EventEmitter {
     data: string[][];
     expectedHeaders: string[];
     headerRowIndex: number;
+    onMismatch?: () => Error;
   }): string[][] {
     const { data, expectedHeaders, headerRowIndex } = params;
     const headerRow = data[headerRowIndex];
     const keepCols = expectedHeaders.map((header) => headerRow.indexOf(header));
 
     if (keepCols.some((index) => index < 0)) {
-      throw new ImportValidationError('Headers not found. Expected headers: {{headers}}', {
-        headers: expectedHeaders.join(', '),
-      });
+      throw (
+        params.onMismatch?.() ??
+        new ImportValidationError('Headers not found. Expected headers: {{headers}}', {
+          headers: expectedHeaders.join(', '),
+        })
+      );
     }
 
     return data.map((row) => keepCols.map((i) => row[i]));
