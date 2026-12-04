@@ -2,7 +2,8 @@ import {
   createTestI18nRuntime,
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import type { ApiClient } from '@nocobase/app-client';
 import type { ComponentType, ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,10 +12,18 @@ import enUS from '../../../client/locales/en-US.js';
 import { agentsLayoutExtension } from '../../../client/shell/layout.js';
 import {
   ChatPanelPreloadContext,
+  prefetchChatPanelData,
   type ChatPanelComponent,
 } from '../../../client/shell/panel-preload.js';
+import { agentsQueryClient } from '../../../client/query.js';
+import { api } from '../fake-client.js';
 
-const panel = { available: true, open: true, mode: 'docked' };
+const panel = {
+  available: true,
+  open: true,
+  mode: 'docked',
+  closeChat: vi.fn(),
+};
 vi.mock('../../../client/chat/provider.js', async (original) => ({
   ...(await original<typeof import('../../../client/chat/provider.js')>()),
   useChatPanel: () => panel as unknown as ChatPanelValue,
@@ -72,6 +81,7 @@ function RealPanel({ width }: { readonly width?: number }): ReactElement {
 beforeEach(() => {
   panel.open = true;
   panel.mode = 'docked';
+  panel.closeChat.mockClear();
   phone(false);
 });
 
@@ -89,6 +99,10 @@ describe('the panel aside', () => {
     expect(screen.getByRole('complementary', { name: 'Agent chat' })).toBe(
       placeholder,
     );
+    // It takes the focus, as the panel does, and Escape closes it.
+    expect(placeholder).toHaveFocus();
+    fireEvent.keyDown(placeholder, { key: 'Escape' });
+    expect(panel.closeChat).toHaveBeenCalledTimes(1);
     // Opening starts the data together with the code.
     expect(preload).toHaveBeenCalled();
 
@@ -111,5 +125,31 @@ describe('the panel aside', () => {
     const { container } = renderAside(preload);
     expect(container).toBeEmptyDOMElement();
     expect(preload).not.toHaveBeenCalled();
+  });
+});
+
+describe('prefetching the panel’s first screen', () => {
+  it('reads the agents, the models and the conversation list once, and nothing still fresh again', async () => {
+    agentsQueryClient().clear();
+    api.calls = [];
+    api.routes = {
+      'agents/chatAgents': () => [],
+      'agents/models': () => [],
+      'agents/conversations': () => ({ data: [], meta: {} }),
+    };
+    const client = api as unknown as ApiClient;
+    prefetchChatPanelData(client, { conversations: false });
+    await vi.waitFor(() => expect(api.calls).toHaveLength(2));
+    // The list waits for the realtime subscription; then only it is fetched.
+    prefetchChatPanelData(client, { conversations: true });
+    await vi.waitFor(() => expect(api.calls).toHaveLength(3));
+    prefetchChatPanelData(client, { conversations: true });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(api.calls.map((call) => call.path).sort()).toEqual([
+      'agents/chatAgents',
+      'agents/conversations',
+      'agents/models',
+    ]);
+    agentsQueryClient().clear();
   });
 });

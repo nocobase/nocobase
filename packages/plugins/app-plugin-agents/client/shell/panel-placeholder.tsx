@@ -1,10 +1,11 @@
 /**
  * What stands in for the panel while its code downloads: the same box in the same place (docked beside the content,
  * covering it while expanded, full screen on a phone), with the title bar, a few loading rows and the composer's
- * outline, so a click on the Agent button shows the panel at once. Eager and small, like the header button.
+ * outline, so a click on the Agent button shows the panel at once. It takes the focus and closes on Escape, as the
+ * panel does. Eager and small, like the header button.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { cn } from 'cn';
 
 import { ACCESS_NAMESPACE } from '../../shared/access.js';
@@ -18,19 +19,30 @@ export function ChatPanelPlaceholder({
 }: {
   readonly width: number;
 }): ReactElement | null {
-  const { open, mode } = useChatPanel();
+  const { open, mode, closeChat } = useChatPanel();
   const mobile = useMediaQuery(CHAT_MOBILE_QUERY);
   const { t } = useTranslation(ACCESS_NAMESPACE);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (open) ref.current?.focus();
+  }, [open]);
   if (!open) return null;
   const expanded = !mobile && mode === 'expanded';
   return (
     <div
+      ref={ref}
+      tabIndex={-1}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        closeChat();
+      }}
       role={mobile ? 'dialog' : 'complementary'}
       aria-label={t('chat.title', { defaultValue: 'Agent chat' })}
       aria-busy='true'
       data-testid='chat-panel-placeholder'
       className={cn(
-        'flex min-h-0 min-w-0 flex-col overflow-hidden bg-background',
+        'flex min-h-0 min-w-0 flex-col overflow-hidden bg-background outline-none',
         mobile
           ? 'fixed inset-0 z-50 h-dvh'
           : expanded
