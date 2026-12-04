@@ -716,26 +716,25 @@ export function createAgents(deps: AgentsDeps): Agents {
         userId,
         now: clock.now(),
       }),
-    views: async (conn, userId, options) =>
-      {
-        const shown = (await listAgents(conn)).filter(
-          (agent) =>
-            agent.source === 'runner' ||
-            (modelServicesEnabled && agent.source === 'service'),
-        );
-        return agentViews(conn, shown, {
-          availability,
-          userId,
-          canEdit: options.canEdit,
-          now: clock.now(),
-          suggestion: agents.suggestion,
-          actionsOf: agentActions,
-          // Only Chat Agents need the services, which cost a read.
-          modelServices: shown.some((agent) => agent.source === 'service')
-            ? await modelServices.list()
-            : [],
-        });
-      },
+    views: async (conn, userId, options) => {
+      const shown = (await listAgents(conn)).filter(
+        (agent) =>
+          agent.source === 'runner' ||
+          (modelServicesEnabled && agent.source === 'service'),
+      );
+      return agentViews(conn, shown, {
+        availability,
+        userId,
+        canEdit: options.canEdit,
+        now: clock.now(),
+        suggestion: agents.suggestion,
+        actionsOf: agentActions,
+        // Only Chat Agents need the services, which cost a read.
+        modelServices: shown.some((agent) => agent.source === 'service')
+          ? await modelServices.list()
+          : [],
+      });
+    },
     eligibility,
     app,
     cli,

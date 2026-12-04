@@ -398,9 +398,7 @@ export function createChatRoutes(
   const scopedModel = (record: { metadata?: unknown }): boolean => {
     const model = (
       record.metadata as
-        | { onlineAgent?: { config?: { model?: unknown } } }
-        | null
-        | undefined
+        { onlineAgent?: { config?: { model?: unknown } } } | null | undefined
     )?.onlineAgent?.config?.model;
     return Array.isArray(model) && model.length > 0;
   };

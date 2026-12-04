@@ -20,9 +20,7 @@ import { chatUnusableReason } from './agent.views.js';
  * stores `panel` when a request names no source; an application's own conversations (`chat` when started through
  * the service without one) choose their model themselves.
  */
-export const PANEL_CHAT_SOURCES: ReadonlySet<string> = new Set([
-  'panel',
-]);
+export const PANEL_CHAT_SOURCES: ReadonlySet<string> = new Set(['panel']);
 
 /** The Chat Agents `audience` may chat with that can answer now, by name. */
 export function usableChatAgents(

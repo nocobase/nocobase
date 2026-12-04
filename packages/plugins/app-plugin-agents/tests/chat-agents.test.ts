@@ -70,16 +70,16 @@ describe('Chat Agents', () => {
       expect.objectContaining({ name: 'Acme AI · Deep' }),
     ]);
     expect(
-      (await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] }))
-        .body.error.metadata,
+      (await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] })).body
+        .error.metadata,
     ).toMatchObject({ reason: 'AGENT_EXISTS' });
     expect(
       (await add({ modelService: 'acme-ai', agents: [{ model: 'vectors' }] }))
         .body.error.metadata,
     ).toMatchObject({ reason: 'MODEL_UNAVAILABLE' });
     expect(
-      (await add({ modelService: 'nowhere', agents: [{ model: 'fast' }] }))
-        .body.error.metadata,
+      (await add({ modelService: 'nowhere', agents: [{ model: 'fast' }] })).body
+        .error.metadata,
     ).toMatchObject({ reason: 'SERVICE_UNAVAILABLE' });
 
     const page = await h.request('GET', '/agents', {
@@ -179,9 +179,13 @@ describe('Chat Agents', () => {
     });
     expect(created.status).toBe(201);
     const id = created.body.data.id;
-    const config = await h.request('GET', `/agents/conversations/${id}/config`, {
-      user: 'alice',
-    });
+    const config = await h.request(
+      'GET',
+      `/agents/conversations/${id}/config`,
+      {
+        user: 'alice',
+      },
+    );
     expect(config.body.data.selectedModel).toEqual({
       modelService: 'acme-ai',
       model: 'deep',
