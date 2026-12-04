@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   openAgentSettings: 'エージェント設定を開く',
@@ -1019,6 +1020,12 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    // Not translated yet: the English wording.
+    process: panelEnUS.chat.process,
+    review: panelEnUS.chat.review,
+    queue: panelEnUS.chat.queue,
+    failure: panelEnUS.chat.failure,
+    code: panelEnUS.chat.code,
     thinking: {
       levels: {
         'provider-default': 'デフォルト',

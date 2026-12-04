@@ -42,7 +42,9 @@ export { appUIMessageText } from '../shared/online-agent.js';
 export {
   AIToolRendererProvider,
   useAIToolRenderer,
+  useAIToolLookup,
   getAIToolSourceMessage,
+  type AIToolLookup,
   type AIToolPart,
   type AIToolRendererContext,
   type AIToolRendererMap,

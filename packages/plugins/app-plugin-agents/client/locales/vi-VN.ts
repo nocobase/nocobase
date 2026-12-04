@@ -1,6 +1,7 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
@@ -1017,6 +1018,12 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    // Not translated yet: the English wording.
+    process: panelEnUS.chat.process,
+    review: panelEnUS.chat.review,
+    queue: panelEnUS.chat.queue,
+    failure: panelEnUS.chat.failure,
+    code: panelEnUS.chat.code,
     thinking: {
       levels: {
         'provider-default': 'Mặc định',
