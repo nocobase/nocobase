@@ -301,6 +301,45 @@ describe('independent host without Agents, a database or background jobs', () =>
     expect(script).toContain('server="http://localhost/nested/main"');
     expect(script).toContain('Business access requires a separate login.');
   });
+  it.each([createInstallRoutes, createPublicInstallRoutes])(
+    'serves a custom distribution below the application mount',
+    async (createInstaller) => {
+      const { dir } = await fixture();
+      const distBase = '/api/tools/dist';
+      const mount = `/nested/main${distBase}`;
+      const app = new Hono()
+        .route(mount, createInstaller({ cli: () => 'acme', distBase }))
+        .route(
+          mount,
+          createDistributionRoutes({
+            artifacts: createArtifactStore({ dir }, distBase),
+            products: ['acme'],
+            fallback: session,
+          }),
+        );
+      const script = await (await app.request(`${mount}/installScript`)).text();
+      expect(script).toContain('server="http://localhost/nested/main"');
+      expect(script).toContain(`${distBase}/products/`);
+
+      const response = await app.request(
+        `${mount}/products/acme/targets/linux-x64`,
+        { headers },
+      );
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { url: string; sha256: string };
+      };
+      expect(data.url).toBe(
+        `${distBase}/products/acme/versions/1.0.0/files/cli.tar.gz`,
+      );
+      const download = await app.request(`/nested/main${data.url}`, {
+        headers,
+      });
+      expect(download.status).toBe(200);
+      expect(download.headers.get('x-checksum-sha256')).toBe(data.sha256);
+      await download.body?.cancel();
+    },
+  );
   it('keeps unsafe server addresses out of the shell script', () => {
     expect(
       installScript({ cli: 'acme', server: 'https://example.test/$(bad)' }),
