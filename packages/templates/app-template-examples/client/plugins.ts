@@ -37,17 +37,28 @@ import agents from '@nocobase/app-plugin-agents/client';
 import foundation from '@nocobase/app-plugin-foundation/client';
 import knowledge from '@nocobase/app-plugin-knowledge/client';
 import { FormProposalRenderer } from '#components/online-agent/form-proposal-card';
-import { EXAMPLES_FORM_TOOL } from '../shared/ai-form-fill.js';
+import {
+  EXAMPLES_FORM_TOOL,
+  formProposalSchema,
+} from '../shared/ai-form-fill.js';
 
 const auditLabels = defineClientPlugin({
   packageName: '@nocobase/audit',
   locales: auditLocales,
 });
 
-// The AI form demonstration's proposal card, shown in the Agent panel wherever the agent calls its tool.
+// The AI form demonstration's proposal card, shown in the Agent panel wherever the agent calls its tool. `label` and
+// `summary` name its calls wherever the panel names the tool rather than showing the card, such as an approval.
 agents.toolRenderers.add({
   name: EXAMPLES_FORM_TOOL,
   component: FormProposalRenderer,
+  label: 'Form proposal',
+  summary: (input) => {
+    const proposal = formProposalSchema.safeParse(input);
+    return proposal.success
+      ? `${proposal.data.formId} · ${Object.keys(proposal.data.values).join(', ')}`
+      : null;
+  },
 });
 
 // Array order is contribution order. A plugin is enabled by appearing in this

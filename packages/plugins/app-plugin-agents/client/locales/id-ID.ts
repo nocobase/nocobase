@@ -1,6 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const idID: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Buka pengaturan agen',
@@ -1019,6 +1021,13 @@ const idID: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
+    // Not translated yet: the English wording.
+    process: withPluralForms(panelEnUS.chat.process, 'id-ID'),
+    review: withPluralForms(panelEnUS.chat.review, 'id-ID'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'id-ID'),
+    code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     thinking: {
       levels: {
         'provider-default': 'Bawaan',

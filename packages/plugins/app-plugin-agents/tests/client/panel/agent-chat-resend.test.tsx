@@ -30,6 +30,7 @@ const control = vi.hoisted(() => ({
   archived: false,
   splitAssistant: false,
   hideUser: false,
+  noAnswerText: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
 }));
 vi.mock('../../../client/chat.js', async () => {
@@ -56,6 +57,17 @@ vi.mock('../../../client/chat.js', async () => {
           .filter((message) => !control.hideUser || message.role !== 'user')
           .map((message) => ({
             ...message,
+            ...(control.noAnswerText && message.role === 'assistant'
+              ? {
+                  parts: [
+                    {
+                      type: 'reasoning' as const,
+                      text: 'Still thinking',
+                      state: 'done' as const,
+                    },
+                  ],
+                }
+              : {}),
             ...(control.splitAssistant && message.role === 'assistant'
               ? {
                   parts: [
@@ -121,6 +133,7 @@ afterEach(() => {
   control.archived = false;
   control.splitAssistant = false;
   control.hideUser = false;
+  control.noAnswerText = false;
   control.resend.mockClear();
   resetChatDemo();
 });
@@ -298,7 +311,7 @@ it('renders one bubble and action group for a multi-part logical assistant and c
   const second = screen.getByText('Second segment');
   const bubble = first.closest('li')!;
   expect(bubble).toBe(second.closest('li'));
-  const reasoning = bubble.querySelector('[data-chat-part="reasoning"]')!;
+  const reasoning = bubble.querySelector('[data-chat-part="process"]')!;
   expect(reasoning).toBeInTheDocument();
   expect(
     reasoning.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING,
@@ -380,4 +393,42 @@ it('does not apply an old unmounted admission result to a replacement editor', a
   );
   expect(screen.queryByText(enUS.chat.resend.needsSync)).toBeNull();
   expect(control.resend).toHaveBeenCalledTimes(1);
+});
+
+it('offers no actions on a reply with no text to copy yet', async () => {
+  control.noAnswerText = true;
+  panel();
+  // Its thought is folded into the reply's process line.
+  const reply = (
+    await screen.findByRole('button', { name: 'Thought' })
+  ).closest('li')!;
+  expect(
+    within(reply).queryByRole('button', { name: 'Copy', exact: true }),
+  ).toBeNull();
+  expect(reply.querySelector('[data-chat-hover-row]')).toBeNull();
+});
+
+it('puts the time and the actions on one row: time, copy, edit under a person; time, copy, regenerate under a reply', async () => {
+  panel();
+  await screen.findAllByRole('button', { name: 'Regenerate', exact: true });
+  const order = (row: Element) =>
+    [...row.querySelectorAll('time, button')].map((element) =>
+      element.tagName === 'TIME'
+        ? 'time'
+        : (element.getAttribute('aria-label') ?? ''),
+    );
+  const person = [
+    ...document.querySelectorAll('[data-chat-message="user"]'),
+  ].at(-1)!;
+  const reply = [
+    ...document.querySelectorAll('[data-chat-message="assistant"]'),
+  ].at(-1)!;
+  expect(person.querySelectorAll('[data-chat-hover-row]')).toHaveLength(1);
+  expect(reply.querySelectorAll('[data-chat-hover-row]')).toHaveLength(1);
+  expect(
+    order(person.querySelector('[data-chat-hover-row]')!).slice(0, 3),
+  ).toEqual(['time', 'Copy', 'Edit']);
+  expect(
+    order(reply.querySelector('[data-chat-hover-row]')!).slice(0, 3),
+  ).toEqual(['time', 'Copy', 'Regenerate']);
 });

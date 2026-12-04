@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,6 +29,7 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../client/chat/message-model.js';
@@ -60,6 +63,10 @@ import type {
 } from '../../../../shared/conversations.js';
 import type { ModelService } from '../../../../shared/models.js';
 import { BotIcon } from 'lucide-react';
+import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../client/chat/run-tool-activity.js';
 import {
   type ContextType,
   createContext,
@@ -2061,6 +2068,26 @@ export const useConversationActions: typeof Chat.useConversationActions =
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
 
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events = runId === null ? undefined : stored[runId];
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../client/chat/run-tool-activity.js';
+
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },
   { key: 'home', label: 'Home page' },
@@ -2080,6 +2107,7 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,

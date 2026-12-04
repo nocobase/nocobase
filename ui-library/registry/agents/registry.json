@@ -200,9 +200,24 @@
           "target": "client/extensions/nocobase-agent-chat/conversation-view.tsx"
         },
         {
-          "path": "agent-chat/reasoning-part.tsx",
+          "path": "agent-chat/process-steps.ts",
           "type": "registry:component",
-          "target": "client/extensions/nocobase-agent-chat/reasoning-part.tsx"
+          "target": "client/extensions/nocobase-agent-chat/process-steps.ts"
+        },
+        {
+          "path": "agent-chat/process-group.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/process-group.tsx"
+        },
+        {
+          "path": "agent-chat/clamped.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/clamped.tsx"
+        },
+        {
+          "path": "agent-chat/run-failure-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/run-failure-card.tsx"
         },
         {
           "path": "agent-chat/message-item.tsx",

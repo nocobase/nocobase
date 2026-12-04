@@ -1,6 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Mở cài đặt Agent',
@@ -1017,6 +1019,13 @@ const viVN: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Xem thêm', less: 'Thu gọn' },
+    // Not translated yet: the English wording.
+    process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+    review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
+    code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     thinking: {
       levels: {
         'provider-default': 'Mặc định',

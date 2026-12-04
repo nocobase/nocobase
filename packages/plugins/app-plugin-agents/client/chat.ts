@@ -42,7 +42,9 @@ export { appUIMessageText } from '../shared/online-agent.js';
 export {
   AIToolRendererProvider,
   useAIToolRenderer,
+  useAIToolLookup,
   getAIToolSourceMessage,
+  type AIToolLookup,
   type AIToolPart,
   type AIToolRendererContext,
   type AIToolRendererMap,
@@ -122,8 +124,17 @@ export {
 export {
   useConversationSources,
   useLiveRunEvents,
+  useRetryCarries,
+  useRetryRun,
+  useRunToolActivity,
   type ConversationSourceOption,
 } from './chat/ui-hooks.js';
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from './chat/run-tool-activity.js';
 /** The kit's agent avatar, names and formatters, for a chat UI that imports this entry alone. */
 export {
   AgentAvatar,

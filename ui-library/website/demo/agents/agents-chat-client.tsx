@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../packages/plugins/app-plugin-agents/client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,6 +29,7 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../packages/plugins/app-plugin-agents/client/chat/message-model.js';
@@ -60,6 +63,11 @@ import type {
 } from '@nocobase/app-plugin-agents/shared/conversations';
 import type { ModelService } from '@nocobase/app-plugin-agents/shared/models';
 import { BotIcon } from 'lucide-react';
+import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/run-tool-activity.js';
+import { PROCESS_RUN_EVENTS } from './agent-chat-process-scenarios.js';
 import {
   type ContextType,
   createContext,
@@ -635,6 +643,16 @@ function initialStore(): Store {
           lastMessageAt: ago(12),
         },
       ),
+      // A conversation someone shared with the viewer: a read-only snapshot with two long answers.
+      conversation(
+        'shared-answers',
+        'coder',
+        L('Shared: flaky test notes', '分享：不稳定测试笔记'),
+        {
+          lastMessageAt: ago(20),
+          snapshot: { cutoffSeq: 4, snapshotAt: ago(20) },
+        },
+      ),
       // Runner agent, archived after its run failed.
       conversation(
         'notes',
@@ -647,6 +665,44 @@ function initialStore(): Store {
       ),
     ],
     messages: {
+      'shared-answers': [
+        message(
+          'shared-answers',
+          1,
+          'user',
+          L(
+            'List what can make the sign-in test flaky.',
+            '列出登录测试不稳定的原因。',
+          ),
+        ),
+        message(
+          'shared-answers',
+          2,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) =>
+              `${line + 1}. A sign-in note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+        message(
+          'shared-answers',
+          3,
+          'user',
+          L('And how to fix each of them?', '每条怎么修？'),
+        ),
+        message(
+          'shared-answers',
+          4,
+          'assistant',
+          Array.from(
+            { length: 42 },
+            (_, line) => `${line + 1}. A fix note, kept long enough to fold.`,
+          ).join('\n'),
+          { metadata: { agentId: 'coder' } },
+        ),
+      ],
       'release-follow-up': [
         message(
           'release-follow-up',
@@ -2065,6 +2121,27 @@ export const useConversationActions: typeof Chat.useConversationActions =
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
 
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events =
+    runId === null ? undefined : (stored[runId] ?? PROCESS_RUN_EVENTS[runId]);
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../packages/plugins/app-plugin-agents/client/chat/run-tool-activity.js';
+
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },
   { key: 'home', label: 'Home page' },
@@ -2084,6 +2161,7 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,
@@ -2132,6 +2210,8 @@ export const useChatApi: typeof Chat.useChatApi = () =>
       );
     },
     conversationLinks: async () => [],
+    // A shared snapshot reads its messages as the recipient may see them.
+    messages: async (id: string) => ({ items: store.messages[id] ?? [] }),
     usage: async () => ({
       inputTokens: 1200,
       cacheReadTokens: 8000,

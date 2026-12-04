@@ -139,6 +139,136 @@ export interface AgentChatLocale {
       readonly title: string;
       readonly thinking: string;
     };
+    readonly clamp: {
+      readonly more: string;
+      readonly less: string;
+    };
+    readonly process: {
+      readonly separator: string;
+      readonly plan: string;
+      readonly inProgress: string;
+      readonly thinking: string;
+      readonly failed_one: string;
+      readonly failed_other: string;
+      readonly counts: {
+        readonly think_one: string;
+        readonly think_other: string;
+        readonly execute_one: string;
+        readonly execute_other: string;
+        readonly read_one: string;
+        readonly read_other: string;
+        readonly skill_one: string;
+        readonly skill_other: string;
+        readonly edit_one: string;
+        readonly edit_other: string;
+        readonly search_one: string;
+        readonly search_other: string;
+        readonly fetch_one: string;
+        readonly fetch_other: string;
+        readonly other_one: string;
+        readonly other_other: string;
+      };
+      readonly kinds: {
+        readonly think: string;
+        readonly execute: string;
+        readonly read: string;
+        readonly skill: string;
+        readonly edit: string;
+        readonly search: string;
+        readonly fetch: string;
+        readonly other: string;
+      };
+      readonly actions: {
+        readonly write: string;
+        readonly create: string;
+        readonly delete: string;
+        readonly move: string;
+      };
+      readonly status: {
+        readonly running: string;
+        readonly stopped: string;
+        readonly interrupted: string;
+        readonly noOutput: string;
+        readonly exitCode: string;
+      };
+      readonly meta: {
+        readonly lines_one: string;
+        readonly lines_other: string;
+        readonly results_one: string;
+        readonly results_other: string;
+      };
+      readonly output: {
+        readonly omitted: string;
+        readonly tail: string;
+      };
+      readonly input: string;
+      readonly result: string;
+      readonly subAgent: {
+        readonly title: string;
+        readonly untitled: string;
+        readonly running: string;
+        readonly done: string;
+        readonly failed: string;
+        readonly interrupted: string;
+        readonly steps_one: string;
+        readonly steps_other: string;
+      };
+      readonly turn: {
+        readonly cancelled: string;
+        readonly failed: string;
+        readonly seconds_one: string;
+        readonly seconds_other: string;
+        readonly minutes: string;
+        readonly input: string;
+        readonly cached: string;
+        readonly output: string;
+      };
+      readonly phase: {
+        readonly waiting: string;
+        readonly preparing: string;
+        readonly starting: string;
+        readonly thinking: string;
+      };
+      readonly stages: {
+        readonly waiting: string;
+        readonly preparing: string;
+        readonly starting: string;
+        readonly thinking: string;
+      };
+    };
+    readonly review: {
+      readonly waiting: string;
+      readonly actions: {
+        readonly execute: string;
+        readonly edit: string;
+        readonly read: string;
+        readonly other: string;
+      };
+      readonly approved: string;
+      readonly denied: string;
+      readonly reason: string;
+    };
+    readonly queue: {
+      readonly queued: string;
+      readonly withdrawn: string;
+      readonly unanswered: string;
+      readonly withdraw: string;
+      readonly taken: string;
+    };
+    readonly failure: {
+      readonly interrupted: string;
+      readonly notStarted: string;
+      readonly generic: string;
+      readonly retry: string;
+      readonly log: string;
+      readonly hideLog: string;
+      readonly retryFailed: string;
+      readonly sendAgain: string;
+    };
+    readonly code: {
+      readonly copy: string;
+      readonly copied: string;
+    };
     readonly reply: {
       readonly writing: string;
       readonly interrupted: string;
@@ -401,6 +531,7 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    clamp: { more: 'Show more', less: 'Show less' },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',
@@ -559,6 +690,135 @@ const agentChatEnUS: AgentChatLocale = {
     reasoning: {
       title: 'Reasoning',
       thinking: 'Thinking…',
+    },
+    process: {
+      separator: ' · ',
+      plan: 'Plan {{done}}/{{total}}',
+      inProgress: 'In progress…',
+      thinking: 'Thinking…',
+      failed_one: '{{count}} failed',
+      failed_other: '{{count}} failed',
+      counts: {
+        think_one: 'Thought',
+        think_other: 'Thought {{count}} times',
+        execute_one: 'Ran {{count}} command',
+        execute_other: 'Ran {{count}} commands',
+        read_one: 'Read {{count}} file',
+        read_other: 'Read {{count}} files',
+        skill_one: 'Read {{count}} skill',
+        skill_other: 'Read {{count}} skills',
+        edit_one: 'Edited {{count}} file',
+        edit_other: 'Edited {{count}} files',
+        search_one: 'Searched once',
+        search_other: 'Searched {{count}} times',
+        fetch_one: 'Fetched {{count}} page',
+        fetch_other: 'Fetched {{count}} pages',
+        other_one: 'Used {{count}} tool',
+        other_other: 'Used {{count}} tools',
+      },
+      kinds: {
+        think: 'Think',
+        execute: 'Run',
+        read: 'Read',
+        skill: 'Skill',
+        edit: 'Edit',
+        search: 'Search',
+        fetch: 'Fetch',
+        other: 'Tool',
+      },
+      actions: {
+        write: 'Write',
+        create: 'Create',
+        delete: 'Delete',
+        move: 'Move',
+      },
+      status: {
+        running: 'Running',
+        stopped: 'Stopped',
+        interrupted: 'Interrupted',
+        noOutput: 'No output',
+        exitCode: 'Exit code {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} line',
+        lines_other: '{{count}} lines',
+        results_one: '{{count}} result',
+        results_other: '{{count}} results',
+      },
+      output: {
+        omitted: '… {{count}} earlier lines omitted',
+        tail: '{{total}} lines · showing the last {{shown}}',
+      },
+      input: 'Input',
+      result: 'Result',
+      subAgent: {
+        title: 'Sub-agent · {{task}}',
+        untitled: 'Sub-agent',
+        running: 'Working…',
+        done: 'Done',
+        failed: 'Failed',
+        interrupted: 'Interrupted',
+        steps_one: '{{count}} step',
+        steps_other: '{{count}} steps',
+      },
+      turn: {
+        cancelled: 'Stopped',
+        failed: 'Failed',
+        seconds_one: 'Took {{count}} second',
+        seconds_other: 'Took {{count}} seconds',
+        minutes: 'Took {{minutes}} min {{seconds}} s',
+        input: 'Input {{count}}',
+        cached: 'Cached {{count}}',
+        output: 'Output {{count}}',
+      },
+      phase: {
+        waiting: 'Waiting for a runtime to pick this up…',
+        preparing: 'Preparing the workspace…',
+        starting: 'Starting the agent…',
+        thinking: 'Thinking…',
+      },
+      stages: {
+        waiting: 'Runtime picks up',
+        preparing: 'Prepare workspace',
+        starting: 'Start agent',
+        thinking: 'Think',
+      },
+    },
+    review: {
+      waiting: 'Waiting for your approval · {{action}}',
+      actions: {
+        execute: 'Run a command',
+        edit: 'Change a file',
+        read: 'Read a file',
+        other: 'Use {{tool}}',
+      },
+      approved: 'You approved',
+      denied: 'You denied',
+      reason: 'Reason: {{reason}}',
+    },
+    queue: {
+      queued: 'Queued · handled after this turn',
+      withdrawn: 'Withdrawn',
+      unanswered: 'Not answered: the turn ended first',
+      withdraw: 'Withdraw',
+      taken: 'The agent already has it',
+    },
+    failure: {
+      interrupted: 'Reply interrupted',
+      notStarted: 'The agent could not start replying',
+      generic:
+        'The run ended before the agent finished. Retry, or check the run log.',
+      retry: 'Retry',
+      log: 'View run log',
+      hideLog: 'Hide run log',
+      retryFailed:
+        'Could not start the run again. Refresh the conversation; it may already have been retried.',
+      sendAgain:
+        'A retry might not give the agent your message again. Send it again to continue, or check the run log.',
+    },
+    code: {
+      copy: 'Copy',
+      copied: 'Copied',
     },
     reply: {
       writing: 'Writing…',

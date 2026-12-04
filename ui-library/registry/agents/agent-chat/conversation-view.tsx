@@ -30,6 +30,8 @@ import {
   useConversationMessages,
   useChatStream,
   useChatController,
+  useRetryCarries,
+  useRetryRun,
   useSendMessage,
   useResendMessage,
   type OnlineAgentResendOptions,
@@ -446,6 +448,10 @@ function ConversationBody({
     (conversation ? t('chat.agentGone') : t('chat.anyAgent'));
 
   const segments = chatMessageSegments(messages.items);
+  // The conversation's latest agent reply shows its answer whole; earlier ones fold a long answer.
+  const latestReply = segments
+    .filter((segment) => segment.message.role === 'assistant')
+    .at(-1)?.message.id;
   const segmented = new Set(segments.map((segment) => segment.message));
   const extraEntries: Entry[] = extensions.renderMessageExtra
     ? messages.items.flatMap((message): Entry[] => {
@@ -472,6 +478,62 @@ function ConversationBody({
         ];
       })
     : [];
+  // A failed run's card: whether its reply had begun, and, while nothing runs and nothing followed it, a retry that
+  // starts that run again with its own input (its message, files and page context), not the last message sent.
+  const failedRunOf = (
+    message: (typeof messages.items)[number],
+  ): { readonly runId: string; readonly reason: string | null } | undefined => {
+    for (const part of message.parts) {
+      if (part.type !== 'data-business' || part.data.kind !== 'runFailed')
+        continue;
+      const { runId, reason } = part.data.payload as {
+        runId?: unknown;
+        reason?: unknown;
+      };
+      if (typeof runId === 'string')
+        return { runId, reason: typeof reason === 'string' ? reason : null };
+    }
+    return undefined;
+  };
+  // Only a failure nothing followed yet: once its retry (or anything else) answered, retrying it again is refused.
+  const lastItem = messages.items.at(-1);
+  const latestFailedRun = lastItem ? failedRunOf(lastItem)?.runId : undefined;
+  // The person's message the failed turn answered: the first one sent to that run. Retry is offered only when the run's
+  // own inputs say a retry would give the agent that message again (with its files and page context); otherwise, and
+  // while that cannot be told, the card says to send it again.
+  const failedTurnMessage =
+    latestFailedRun === undefined
+      ? null
+      : (messages.items.find(
+          (item) =>
+            item.role === 'user' &&
+            item.metadata?.executionId === latestFailedRun,
+        )?.id ?? null);
+  const retryCarries = useRetryCarries(
+    latestFailedRun ?? null,
+    failedTurnMessage,
+  );
+  const replyStarted = (runId: string): boolean =>
+    messages.items.some(
+      (item) =>
+        item.role === 'assistant' &&
+        item.metadata?.executionId === runId &&
+        item.parts.some(
+          (part) =>
+            (part.type === 'text' && part.text.trim().length > 0) ||
+            part.type === 'reasoning' ||
+            part.type === 'dynamic-tool' ||
+            part.type.startsWith('tool-'),
+        ),
+    );
+  const canRetry =
+    conversationId !== null && !conversation?.archivedAt && !running;
+  const retryRun = useRetryRun();
+  const retryFailed = async (runId: string): Promise<void> => {
+    await retryRun(runId);
+    messages.fetchNewer();
+    if (conversationId) void chatController.resume(conversationId);
+  };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -509,7 +571,12 @@ function ConversationBody({
             ) : null
           }
           actions={
-            segment.last && segment.message.role !== 'system' ? (
+            segment.last &&
+            segment.message.role !== 'system' &&
+            // A reply offers its actions once it is over and has text to copy.
+            (segment.message.role === 'user' ||
+              (appUIMessageText(segment.message).trim() !== '' &&
+                !(running && segment.message.id === latestReply))) ? (
               <MessageActions
                 text={appUIMessageText(segment.message)}
                 disabled={resendDisabled}
@@ -548,6 +615,30 @@ function ConversationBody({
             ) : null
           }
           segment={segment}
+          working={running}
+          history={
+            segment.message.role === 'assistant' &&
+            segment.message.id !== latestReply
+          }
+          failure={
+            segment.message.role === 'system'
+              ? (() => {
+                  const failed = failedRunOf(segment.message);
+                  if (failed === undefined) return undefined;
+                  const started = replyStarted(failed.runId);
+                  return {
+                    started,
+                    ...(failed.runId === latestFailedRun &&
+                    canRetry &&
+                    retryCarries !== 'loading'
+                      ? retryCarries === 'carries'
+                        ? { onRetry: () => retryFailed(failed.runId) }
+                        : { sendAgain: true }
+                      : {}),
+                  };
+                })()
+              : undefined
+          }
           streaming={
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
@@ -620,6 +711,14 @@ function ConversationBody({
           )),
     ),
   });
+  // The current turn's reply already shows something (its stage, its process, its text).
+  const replyShowing = messages.items.some(
+    (item) =>
+      item.role === 'assistant' &&
+      (item.metadata?.seq ?? Infinity) >= afterUser &&
+      // Its stage line shows only while the reply is received.
+      item.parts.some((part) => part.type !== 'data-phase' || receiving),
+  );
   const busyFeedback =
     feedback === 'sending' ||
     feedback === 'waiting' ||
@@ -864,7 +963,7 @@ function ConversationBody({
               <ol
                 role='log'
                 aria-label={t('chat.messages')}
-                className='flex min-w-0 flex-col gap-4 py-1'
+                className='flex min-w-0 flex-col gap-[16px] py-1'
               >
                 {entries.map((entry) => entry.node)}
                 {messages.pending.map((message) => (
@@ -921,7 +1020,10 @@ function ConversationBody({
                   </li>
                 ) : null}
                 {/* Waiting belongs where the next reply will appear, not beside the composer. */}
-                {busyFeedback ? <li>{feedbackNotice}</li> : null}
+                {/* One status at a time: once the reply shows its stage or its process, it says where it stands. */}
+                {busyFeedback && !replyShowing ? (
+                  <li>{feedbackNotice}</li>
+                ) : null}
               </ol>
             </>
           )}

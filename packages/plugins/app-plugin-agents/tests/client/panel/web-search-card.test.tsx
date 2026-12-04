@@ -109,7 +109,7 @@ it('uses a fixed four-line preview and expands each query independently without 
     'Long second result',
   ]);
   const before = structuredClone(owner);
-  const view = mount(owner);
+  mount(owner);
   const first = within(screen.getByRole('region', { name: 'Query one' }));
   const second = within(screen.getByRole('region', { name: 'Query two' }));
   const paragraph = first.getByTestId('chat-web-search-findings');
@@ -141,9 +141,8 @@ it('uses a fixed four-line preview and expands each query independently without 
   expect(owner).toEqual(before);
   const card = screen.getByTestId('chat-web-search');
   expect(card).toHaveClass('w-full');
-  expect(
-    view.container.querySelector('.flex-1.max-w-none.items-stretch'),
-  ).not.toBeNull();
+  // Every agent reply spans the column, the search card with it.
+  expect(card.closest('[data-chat-body="agent"]')).not.toBeNull();
 });
 
 it('only offers expansion for overflowing content and rechecks it on resize', () => {
@@ -251,7 +250,7 @@ it('renders four full-height search skeleton rows and removes them after complet
   expect(screen.queryByTestId('chat-web-search-skeleton')).toBeNull();
 });
 
-it('preserves upstream reasoning beside the full-width search card', () => {
+it('keeps upstream reasoning in its own process group before the search card', () => {
   const owner = message();
   owner.parts.unshift({
     type: 'reasoning',
@@ -260,8 +259,11 @@ it('preserves upstream reasoning beside the full-width search card', () => {
   });
   const tree = mount(owner);
   expect(
-    tree.container.querySelector('[data-chat-part="reasoning"]'),
+    tree.container.querySelector('[data-chat-part="process"]'),
   ).not.toBeNull();
+  expect(
+    screen.getByTestId('chat-web-search').closest('[data-chat-part="process"]'),
+  ).toBeNull();
   expect(screen.getByTestId('chat-web-search')).toBeVisible();
   expect(screen.getByTestId('chat-web-search').parentElement).toHaveAttribute(
     'data-chat-part',

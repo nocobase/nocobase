@@ -1,6 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const esES: LocaleResource<typeof enUS> = {
   openAgentSettings: 'Abrir la configuración de agentes',
@@ -1056,6 +1058,13 @@ const esES: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'Mostrar más', less: 'Mostrar menos' },
+    // Not translated yet: the English wording.
+    process: withPluralForms(panelEnUS.chat.process, 'es-ES'),
+    review: withPluralForms(panelEnUS.chat.review, 'es-ES'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'es-ES'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'es-ES'),
+    code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
     thinking: {
       levels: {
         'provider-default': 'Predeterminado',

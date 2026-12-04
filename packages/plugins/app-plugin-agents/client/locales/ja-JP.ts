@@ -1,6 +1,8 @@
 import type { LocaleResource } from '@nocobase/i18n';
 
 import type enUS from './en-US.js';
+import panelEnUS from './panel.en-US.js';
+import { withPluralForms } from './plural-forms.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   openAgentSettings: 'エージェント設定を開く',
@@ -1019,6 +1021,13 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
   },
   chat: {
+    clamp: { more: 'もっと見る', less: '折りたたむ' },
+    // Not translated yet: the English wording.
+    process: withPluralForms(panelEnUS.chat.process, 'ja-JP'),
+    review: withPluralForms(panelEnUS.chat.review, 'ja-JP'),
+    queue: withPluralForms(panelEnUS.chat.queue, 'ja-JP'),
+    failure: withPluralForms(panelEnUS.chat.failure, 'ja-JP'),
+    code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     thinking: {
       levels: {
         'provider-default': 'デフォルト',
