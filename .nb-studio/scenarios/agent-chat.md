@@ -247,6 +247,17 @@ function: Agent conversations
     "key": "agent-chat.message-actions",
     "title": "A user copies, edits or regenerates a message from its action row",
     "expected": "Under each message one row shows the time it was sent in the interface language (\"7:42 AM\" today, \"Oct 30, 7:16 AM\" earlier this year, \"Dec 2, 2025, 6:05 PM\" before; the full date with weekday and seconds on hover) followed by small gray icons: Copy then Edit under the user's message on the right, Copy then Regenerate under the agent's answer on the left above its turn line; on a desktop the row stays invisible but keeps its height until the message is hovered, on a phone it is always shown."
+  },
+  {
+    "key": "agent-chat.first-open",
+    "title": "A user opens the Agent panel for the first time after loading a page",
+    "expected": "The panel's outline appears right after the click, beside the page on a desktop and full screen on a phone, then shows the new conversation with its message box ready."
+  },
+  {
+    "key": "agent-chat.first-open-history",
+    "title": "A user picks an existing conversation from the Agent panel right after loading a page",
+    "expected": "The panel's conversation list shows the user's own conversations, and choosing one shows its title and transcript in the panel.",
+    "permission": true
   }
 ]
 ```

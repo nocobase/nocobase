@@ -2,6 +2,7 @@ import CliActionGateProvider from './cli-action-gate.js';
 import ConversationSharingProvider from './conversation-sharing.js';
 import OnboardingRegistration from './onboarding-registration.js';
 import ProcurementRegistration from './procurement-registration.js';
+import ProcurementTableViewsProvider from './procurement-table-views.js';
 import SubmissionProvider from './submission.js';
 import type { ApplicationServiceProviderConstructor } from '@nocobase/app-server/application';
 
@@ -27,6 +28,7 @@ const serviceProviders: readonly ApplicationServiceProviderConstructor[] = [
   ConversationSharingProvider,
   CliActionGateProvider,
   ProcurementRegistration,
+  ProcurementTableViewsProvider,
   OnboardingRegistration,
   AppExampleProvider,
   AIFormFillProvider,

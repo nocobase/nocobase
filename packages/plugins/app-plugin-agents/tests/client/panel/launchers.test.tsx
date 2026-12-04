@@ -14,6 +14,7 @@ import {
   AgentHeaderButton,
   AskAgentButton,
 } from '../../../client/launchers/index.js';
+import { ChatPanelPreloadContext } from '../../../client/shell/panel-preload.js';
 
 // The launchers reach the panel only through its state; a stand-in records what they ask of it.
 const panel = {
@@ -63,6 +64,20 @@ describe('AgentHeaderButton', () => {
     expect(await screen.findByText(/^(⌘|Ctrl) J$/u)).toBeInTheDocument();
     fireEvent.click(button);
     expect(panel.toggleChat).toHaveBeenCalledTimes(1);
+  });
+
+  it('starts loading the panel when it is hovered or focused', async () => {
+    const preload = vi.fn();
+    renderWith(
+      <ChatPanelPreloadContext.Provider value={preload}>
+        <AgentHeaderButton />
+      </ChatPanelPreloadContext.Provider>,
+    );
+    const button = screen.getByRole('button', { name: 'Open Agent' });
+    await userEvent.hover(button);
+    expect(preload).toHaveBeenCalledTimes(1);
+    fireEvent.focus(button);
+    expect(preload).toHaveBeenCalledTimes(2);
   });
 
   it('names the close action when the panel is open', () => {

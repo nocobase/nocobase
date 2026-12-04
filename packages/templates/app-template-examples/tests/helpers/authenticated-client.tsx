@@ -35,6 +35,8 @@ export async function renderAuthenticatedClient(
     locale?: string;
     /** `false` leaves out the three rule plugins the application registers, as an application without them. */
     rulePlugins?: boolean;
+    /** Further client plugins the application registers, such as one `pnpm nocobase plugin register` added. */
+    plugins?: NonNullable<Parameters<typeof renderWithApp>[1]>['plugins'];
     prepare?: (server: TestApp, session: TestSession) => Promise<void>;
     namespaces?: NonNullable<Parameters<typeof renderWithApp>[1]>['namespaces'];
     beforeRequest?: (request: Request) => void | Promise<void>;
@@ -92,9 +94,11 @@ export async function renderAuthenticatedClient(
   return renderClient(server, session, permissionSetKey, ui, options);
 }
 
-function createClientTestServer() {
+export function createClientTestServer(
+  createServer: typeof createStandaloneServer = createStandaloneServer,
+) {
   return createTestApp({
-    createServer: createStandaloneServer,
+    createServer,
     // Local preview origins must not change test cookie security or trusted origins.
     server: {
       env: {
@@ -180,6 +184,7 @@ async function renderClient(
       ...(options.rulePlugins === false
         ? []
         : [defaultAccess(), sharingRules(), restrictionRules()]),
+      ...(options.plugins ?? []),
     ],
     namespace: packageMetadata.name,
     namespaces: {

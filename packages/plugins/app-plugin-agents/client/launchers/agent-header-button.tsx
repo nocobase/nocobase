@@ -1,6 +1,6 @@
 /**
  * The header's Agent button: opens and closes the panel (⌘J / Ctrl+J does the same, its tooltip says so). Eager and
- * small on purpose — it never imports the panel, which loads the first time the panel opens.
+ * small on purpose — it never imports the panel; hovering or focusing it starts loading the panel's code and data.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { BotIcon } from 'lucide-react';
@@ -11,6 +11,7 @@ import { modifierKeyLabel } from '../chat/panel-state.js';
 import { CHAT_PANEL_ID, useChatPanel } from '../chat/provider.js';
 import { Button } from '../components/ui/button.js';
 import { Kbd } from '../components/ui/kbd.js';
+import { useChatPanelPreload } from '../shell/panel-preload.js';
 import {
   Tooltip,
   TooltipContent,
@@ -28,6 +29,7 @@ export function AgentHeaderButton(
   props: AgentHeaderButtonProps,
 ): ReactElement | null {
   const panel = useChatPanel();
+  const preload = useChatPanelPreload();
   const { t } = useTranslation(ACCESS_NAMESPACE);
   if (!panel.available) return null;
   const label = panel.open
@@ -47,6 +49,14 @@ export function AgentHeaderButton(
               aria-keyshortcuts='Meta+J Control+J'
               data-testid='agent-header-button'
               {...props}
+              onPointerEnter={(event) => {
+                preload();
+                props.onPointerEnter?.(event);
+              }}
+              onFocus={(event) => {
+                preload();
+                props.onFocus?.(event);
+              }}
               onClick={() => panel.toggleChat()}
             />
           }

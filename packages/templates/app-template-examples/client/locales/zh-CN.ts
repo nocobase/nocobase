@@ -8,6 +8,11 @@ import systemZhCN from './system/zh-CN.js';
 
 const zhCN: AppResource = {
   procurement,
+  procurementTable: {
+    status: '状态',
+    created: '创建时间',
+    fileName: 'procurement-requests.csv',
+  },
   onboarding,
   customerContacts,
   skillProjects: skillProjectszhCN,
