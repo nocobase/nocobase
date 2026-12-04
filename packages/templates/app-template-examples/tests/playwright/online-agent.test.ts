@@ -24,6 +24,7 @@ test('streams through the installed chat, persists across reload and stops indep
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let serviceName: string | undefined;
+  let chatAgentIds: string[] = [];
   const headers = { origin: new URL(app).origin };
   const screenshot = async (name: string) => {
     if (!process.env.E2E_SCREENSHOT_DIR) return;
@@ -54,6 +55,15 @@ test('streams through the installed chat, persists across reload and stops indep
     });
     expect(service.status()).toBe(201);
     serviceName = (await service.json()).data.name;
+    // The chat panel answers only through Chat Agents: add one for each chat model.
+    const chatAgents = await page.request.post(app + '/api/agents/chatAgents', {
+      headers,
+      data: { modelService: serviceName, agents: [{ model: 'fixture-chat' }] },
+    });
+    expect(chatAgents.status()).toBe(201);
+    chatAgentIds = (await chatAgents.json()).data.map(
+      (agent: { id: string }) => agent.id,
+    );
     await page.reload();
     await page.getByTestId('chat-header-button').click();
     const panel = page.getByTestId('chat-panel');
@@ -164,6 +174,8 @@ test('streams through the installed chat, persists across reload and stops indep
     expect(fixture.streams).toHaveLength(3);
     expect(errors).toEqual([]);
   } finally {
+    for (const id of chatAgentIds)
+      await page.request.delete(app + '/api/agents/' + id, { headers });
     if (serviceName)
       await page.request.delete(app + '/api/agents/services/' + serviceName, {
         headers,
@@ -186,6 +198,7 @@ for (const viewport of [
     page.on('pageerror', (error) => errors.push(error.message));
     const headers = { origin: new URL(app).origin };
     let serviceName: string | undefined;
+    let chatAgentIds: string[] = [];
     const screenshot = async (phase: string) => {
       if (!process.env.E2E_SCREENSHOT_DIR) return;
       await mkdir(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
@@ -220,6 +233,21 @@ for (const viewport of [
       });
       expect(service.status()).toBe(201);
       serviceName = (await service.json()).data.name;
+      // The chat panel answers only through Chat Agents: add one for each chat model.
+      const chatAgents = await page.request.post(
+        app + '/api/agents/chatAgents',
+        {
+          headers,
+          data: {
+            modelService: serviceName,
+            agents: [{ model: 'fixture-chat' }],
+          },
+        },
+      );
+      expect(chatAgents.status()).toBe(201);
+      chatAgentIds = (await chatAgents.json()).data.map(
+        (agent: { id: string }) => agent.id,
+      );
       await page.reload();
       await page.getByTestId('chat-header-button').click();
       const panel = page.getByTestId('chat-panel');
@@ -420,6 +448,8 @@ for (const viewport of [
       expect(errors).toEqual([]);
     } finally {
       try {
+        for (const id of chatAgentIds)
+          await page.request.delete(app + '/api/agents/' + id, { headers });
         if (serviceName)
           await page.request.delete(
             app + '/api/agents/services/' + encodeURIComponent(serviceName),
@@ -443,6 +473,7 @@ test('keeps partial approvals pending and renders advisory uncertainty', async (
   const fixture = await createOnlineAgentModelFixture({ initialText: '' });
   const headers = { origin: new URL(app).origin };
   let serviceName: string | undefined;
+  let chatAgentIds: string[] = [];
   try {
     await page.goto(app + '/login');
     await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
@@ -464,6 +495,15 @@ test('keeps partial approvals pending and renders advisory uncertainty', async (
     });
     expect(configured.status()).toBe(201);
     serviceName = (await configured.json()).data.name;
+    // The chat panel answers only through Chat Agents: add one for each chat model.
+    const chatAgents = await page.request.post(app + '/api/agents/chatAgents', {
+      headers,
+      data: { modelService: serviceName, agents: [{ model: 'fixture-chat' }] },
+    });
+    expect(chatAgents.status()).toBe(201);
+    chatAgentIds = (await chatAgents.json()).data.map(
+      (agent: { id: string }) => agent.id,
+    );
     const created = await page.request.post(app + '/api/agents/conversations', {
       headers,
       data: {
@@ -551,6 +591,8 @@ test('keeps partial approvals pending and renders advisory uncertainty', async (
       .poll(async () => (await detail()).execution.status)
       .toBe('idle');
   } finally {
+    for (const id of chatAgentIds)
+      await page.request.delete(app + '/api/agents/' + id, { headers });
     if (serviceName)
       await page.request.delete(
         app + '/api/agents/services/' + encodeURIComponent(serviceName),
@@ -571,6 +613,7 @@ for (const width of [1440, 375]) {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     let serviceName: string | undefined;
+    let chatAgentIds: string[] = [];
     const shot = async (phase: string) => {
       if (!process.env.E2E_SCREENSHOT_DIR) return;
       await mkdir(process.env.E2E_SCREENSHOT_DIR, { recursive: true });
@@ -605,6 +648,21 @@ for (const width of [1440, 375]) {
       });
       expect(service.status()).toBe(201);
       serviceName = (await service.json()).data.name;
+      // The chat panel answers only through Chat Agents: add one for each chat model.
+      const chatAgents = await page.request.post(
+        app + '/api/agents/chatAgents',
+        {
+          headers,
+          data: {
+            modelService: serviceName,
+            agents: [{ model: 'fixture-chat' }],
+          },
+        },
+      );
+      expect(chatAgents.status()).toBe(201);
+      chatAgentIds = (await chatAgents.json()).data.map(
+        (agent: { id: string }) => agent.id,
+      );
       await page.reload();
       await page.getByTestId('chat-header-button').click();
       const panel = page.getByTestId('chat-panel');
@@ -746,6 +804,8 @@ for (const width of [1440, 375]) {
       await shot('history-dark-zh');
       expect(errors).toEqual([]);
     } finally {
+      for (const id of chatAgentIds)
+        await page.request.delete(app + '/api/agents/' + id, { headers });
       if (serviceName)
         await page.request.delete(app + '/api/agents/services/' + serviceName, {
           headers,
@@ -766,6 +826,7 @@ test('resend replaces history atomically through installed edit and refresh cont
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   let serviceName: string | undefined;
+  let chatAgentIds: string[] = [];
   const observer = await context.newPage();
   let mobile: Awaited<ReturnType<typeof browser.newContext>> | undefined;
   let resendPosts = 0;
@@ -806,6 +867,15 @@ test('resend replaces history atomically through installed edit and refresh cont
     });
     expect(service.status()).toBe(201);
     serviceName = (await service.json()).data.name;
+    // The chat panel answers only through Chat Agents: add one for each chat model.
+    const chatAgents = await page.request.post(app + '/api/agents/chatAgents', {
+      headers,
+      data: { modelService: serviceName, agents: [{ model: 'fixture-chat' }] },
+    });
+    expect(chatAgents.status()).toBe(201);
+    chatAgentIds = (await chatAgents.json()).data.map(
+      (agent: { id: string }) => agent.id,
+    );
     await page.reload();
     await page.getByTestId('chat-header-button').click();
     const panel = page.getByTestId('chat-panel');
@@ -1028,6 +1098,8 @@ test('resend replaces history atomically through installed edit and refresh cont
   } finally {
     await mobile?.close();
     await observer.close();
+    for (const id of chatAgentIds)
+      await page.request.delete(app + '/api/agents/' + id, { headers });
     if (serviceName)
       await page.request.delete(app + '/api/agents/services/' + serviceName, {
         headers,
