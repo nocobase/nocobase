@@ -30,6 +30,7 @@ import {
   useConversationMessages,
   useChatStream,
   useChatController,
+  useRetryRun,
   useSendMessage,
   useResendMessage,
   type OnlineAgentResendOptions,
@@ -469,48 +470,42 @@ function ConversationBody({
         ];
       })
     : [];
-  // A failed run's card: whether its reply had begun, and, for the latest one while nothing runs, a retry that sends
-  // the person's last message again.
-  const lastUser = messages.items.filter((item) => item.role === 'user').at(-1);
-  const failedRunOf = (
+  // A failed run's card: whether its reply had begun, and, for the latest failure while nothing runs, a retry that
+  // starts that run again with its own input (its message, files and page context), whatever was sent since.
+  const failedRunIdOf = (
     message: (typeof messages.items)[number],
-  ): { started: boolean; latest: boolean } | undefined => {
-    const runId = message.parts
+  ): string | undefined =>
+    message.parts
       .map((part) =>
         part.type === 'data-business' && part.data.kind === 'runFailed'
           ? (part.data.payload as { runId?: unknown }).runId
           : undefined,
       )
       .find((id): id is string => typeof id === 'string');
-    if (runId === undefined) return undefined;
-    return {
-      started: messages.items.some(
-        (item) =>
-          item.role === 'assistant' &&
-          item.metadata?.executionId === runId &&
-          item.parts.some(
-            (part) =>
-              (part.type === 'text' && part.text.trim().length > 0) ||
-              part.type === 'reasoning' ||
-              part.type === 'dynamic-tool' ||
-              part.type.startsWith('tool-'),
-          ),
-      ),
-      latest:
-        lastUser !== undefined &&
-        (message.metadata?.seq ?? 0) >= (lastUser.metadata?.seq ?? Infinity),
-    };
-  };
+  const latestFailedRun = messages.items
+    .map(failedRunIdOf)
+    .filter((id): id is string => id !== undefined)
+    .at(-1);
+  const replyStarted = (runId: string): boolean =>
+    messages.items.some(
+      (item) =>
+        item.role === 'assistant' &&
+        item.metadata?.executionId === runId &&
+        item.parts.some(
+          (part) =>
+            (part.type === 'text' && part.text.trim().length > 0) ||
+            part.type === 'reasoning' ||
+            part.type === 'dynamic-tool' ||
+            part.type.startsWith('tool-'),
+        ),
+    );
   const canRetry =
-    lastUser !== undefined &&
-    conversationId !== null &&
-    !conversation?.archivedAt &&
-    !running &&
-    (!nativeMessages || !resendDisabled);
-  const retryLast = () => {
-    if (!lastUser) return;
-    if (nativeMessages) void submitResend({ messageId: lastUser.id });
-    else void send({ content: appUIMessageText(lastUser), context: undefined });
+    conversationId !== null && !conversation?.archivedAt && !running;
+  const retryRun = useRetryRun();
+  const retryFailed = async (runId: string): Promise<void> => {
+    await retryRun(runId);
+    messages.fetchNewer();
+    if (conversationId) void chatController.resume(conversationId);
   };
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
@@ -592,15 +587,15 @@ function ConversationBody({
           failure={
             segment.message.role === 'system'
               ? (() => {
-                  const failed = failedRunOf(segment.message);
-                  return failed
-                    ? {
-                        started: failed.started,
-                        ...(failed.latest && canRetry
-                          ? { onRetry: retryLast }
+                  const runId = failedRunIdOf(segment.message);
+                  return runId === undefined
+                    ? undefined
+                    : {
+                        started: replyStarted(runId),
+                        ...(runId === latestFailedRun && canRetry
+                          ? { onRetry: () => retryFailed(runId) }
                           : {}),
-                      }
-                    : undefined;
+                      };
                 })()
               : undefined
           }

@@ -47,6 +47,8 @@ export interface ProcessStep {
   readonly action: EditAction;
   /** A command's exit code, when it reported one other than 0. */
   readonly exitCode: number | null;
+  /** How long the call took, from the run's own events; null when they say nothing or could not be read. */
+  readonly durationMs: number | null;
   /** A tool the panel knows nothing about (no MCP server, no application label or summary): opens to its JSON. */
   readonly generic: boolean;
   readonly part: AIToolPart | ReasoningPart;
@@ -295,14 +297,19 @@ export function outputText(value: unknown): string {
 }
 
 /** The exit code a command reported, when it is not 0: `{exitCode}`, or "Exit code 2" in what it printed. */
-function exitCodeOf(part: AIToolPart): number | null {
-  const result = toolResult(part);
-  const object = record(result);
-  for (const key of ['exitCode', 'exit_code', 'code'])
-    if (typeof object[key] === 'number' && object[key] !== 0)
-      return object[key];
-  if (typeof result === 'string') {
-    const match = /\bexit(?:ed with)? code:?\s*(-?\d+)/iu.exec(result);
+/**
+ * A command's exit code when it was not 0: the `exitCode` its result carries (the online agent's `bash`), the one the
+ * run recorded for the call (`observed`, Codex), or "Exit code N" leading the error a failed call returned (Claude
+ * Code). Only commands have one: another tool's `{code: 200}` or a file that mentions an exit code says nothing.
+ */
+function exitCodeOf(part: AIToolPart, observed?: number | null): number | null {
+  const object = record(toolResult(part));
+  for (const key of ['exitCode', 'exit_code'])
+    if (typeof object[key] === 'number')
+      return object[key] === 0 ? null : object[key];
+  if (typeof observed === 'number') return observed === 0 ? null : observed;
+  if (part.state === 'output-error') {
+    const match = /^\s*exit code:?\s*(-?\d+)/iu.exec(part.errorText);
     if (match && Number(match[1]) !== 0) return Number(match[1]);
   }
   return null;
@@ -380,6 +387,11 @@ export function stepOf(
   key: string,
   live: boolean,
   display?: ToolDisplay,
+  /** What the run's own events say about the call (`runToolActivity`), when they could be read. */
+  observed?: {
+    readonly durationMs: number | null;
+    readonly exitCode: number | null;
+  },
 ): ProcessStep {
   if (part.type === 'reasoning')
     return {
@@ -391,13 +403,16 @@ export function stepOf(
       status: live && part.state === 'streaming' ? 'running' : 'done',
       action: 'edit',
       exitCode: null,
+      durationMs: null,
       generic: false,
       part,
     };
-  const exitCode = exitCodeOf(part);
+  const step = toolStep(part, display);
+  const exitCode =
+    step.kind === 'execute' ? exitCodeOf(part, observed?.exitCode) : null;
   return {
     key,
-    ...toolStep(part, display),
+    ...step,
     status:
       part.state === 'output-error' ||
       part.state === 'output-denied' ||
@@ -409,6 +424,7 @@ export function stepOf(
             ? 'running'
             : 'interrupted',
     exitCode,
+    durationMs: observed?.durationMs ?? null,
     part,
   };
 }
@@ -587,7 +603,8 @@ export function lineDiff(
   context = 3,
 ): DiffLine[] {
   const before = oldText === null || oldText === '' ? [] : oldText.split('\n');
-  const after = newText.split('\n');
+  // An empty text has no lines: deleting a whole file's only line is -1 +0, not a removed line and an empty added one.
+  const after = newText === '' ? [] : newText.split('\n');
   let start = 0;
   while (
     start < before.length &&
@@ -658,6 +675,16 @@ export function diffStat(lines: readonly DiffLine[]): {
     added: lines.filter((line) => line.type === 'added').length,
     removed: lines.filter((line) => line.type === 'removed').length,
   };
+}
+
+/** How long a call took, short: 0.4s, 8s, 1m12s; null when unknown. */
+export function durationText(ms: number | null): string | null {
+  if (ms === null || !Number.isFinite(ms) || ms < 0) return null;
+  if (ms < 10_000) return `${Math.round(ms / 100) / 10}s`;
+  const seconds = Math.round(ms / 1000);
+  return seconds < 60
+    ? `${seconds}s`
+    : `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, '0')}s`;
 }
 
 /** The most lines of a tool's output shown; the rest is counted above them. */

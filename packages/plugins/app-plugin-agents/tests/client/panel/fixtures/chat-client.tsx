@@ -64,6 +64,10 @@ import type {
 import type { ModelService } from '../../../../shared/models.js';
 import { BotIcon } from 'lucide-react';
 import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../client/chat/run-tool-activity.js';
+import {
   type ContextType,
   createContext,
   useCallback,
@@ -2063,6 +2067,24 @@ export const useConversationActions: typeof Chat.useConversationActions =
 
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
+
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events = runId === null ? undefined : stored[runId];
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../client/chat/run-tool-activity.js';
 
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },

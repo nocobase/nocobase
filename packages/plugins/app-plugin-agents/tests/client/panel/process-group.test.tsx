@@ -9,7 +9,12 @@ import type { ReactNode } from 'react';
 import { afterEach, expect, it } from 'vitest';
 import { agentsUi } from '../../../client/ui-registry.js';
 import { MessageItem } from '../../../client/panel/message-item.js';
+import { runToolActivity } from '../../../client/chat/run-tool-activity.js';
+import { SubAgentCard } from '../../../client/panel/process-group.js';
 import {
+  diffStat,
+  durationText,
+  lineDiff,
   outputText,
   outputTail,
   processGroups,
@@ -254,8 +259,223 @@ it('shows a finished reply’s process as one folded line with what it did, and 
   expect(
     within(group as HTMLElement).getAllByRole('button')[0],
   ).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByText('1 failed')).toBeVisible();
-  expect(screen.getByText('Exit code 2')).toBeVisible();
+  // Folded, the group's line still says which command failed and how.
+  const folded = within(group as HTMLElement).getAllByRole('button')[0];
+  expect(folded).toHaveTextContent('1 failed · Exit code 2');
+  fireEvent.click(folded);
+  expect(folded).toHaveAttribute('aria-expanded', 'false');
+  expect(folded).toHaveTextContent('1 failed · Exit code 2');
+});
+
+it('marks a call failed only by its failure state or a command’s exit code', () => {
+  const done = (part: AIToolPart, observed?: number) =>
+    stepOf(
+      part,
+      'k',
+      false,
+      undefined,
+      observed === undefined
+        ? undefined
+        : { durationMs: 10, exitCode: observed },
+    );
+  // An application tool's own `code` and a file mentioning an exit code are results, not failures.
+  expect(
+    done(tool('orders_create', {}, { output: { code: 200, id: 7 } })),
+  ).toMatchObject({ status: 'done', exitCode: null });
+  expect(
+    done(
+      tool(
+        'Read',
+        { file_path: 'notes.md' },
+        { output: 'The job ended with exit code 2.' },
+      ),
+    ),
+  ).toMatchObject({ status: 'done', exitCode: null });
+  expect(
+    done(
+      tool(
+        'bash',
+        { command: 'false' },
+        { output: { stdout: '', exitCode: 2 } },
+      ),
+    ),
+  ).toMatchObject({ status: 'failed', exitCode: 2 });
+  // Codex records a command's exit code with its result in the run's events.
+  expect(
+    done(tool('exec_command', { command: 'make' }, { output: 'ok' }), 1),
+  ).toMatchObject({ status: 'failed', exitCode: 1, durationMs: 10 });
+  expect(
+    done(
+      tool(
+        'Bash',
+        { command: 'make' },
+        { error: 'Exit code 127\nmake: not found' },
+      ),
+    ),
+  ).toMatchObject({ status: 'failed', exitCode: 127 });
+});
+
+it('counts a whole deletion as removed lines only', () => {
+  expect(diffStat(lineDiff('only line', ''))).toEqual({ added: 0, removed: 1 });
+  expect(diffStat(lineDiff(null, 'a\nb'))).toEqual({ added: 2, removed: 0 });
+  expect(diffStat(lineDiff('a', 'a\nb'))).toEqual({ added: 1, removed: 0 });
+  expect(durationText(400)).toBe('0.4s');
+  expect(durationText(72_000)).toBe('1m12s');
+  expect(durationText(null)).toBeNull();
+});
+
+it('pairs a run’s tool events into calls with their times, exit codes and sub-agent steps', () => {
+  const at = (second: number) =>
+    new Date(Date.UTC(2026, 0, 1, 0, 0, second)).toISOString();
+  const activity = runToolActivity([
+    {
+      seq: 1,
+      at: at(0),
+      type: 'toolUse',
+      tool: 'Task',
+      input: {},
+      meta: { toolUseId: 'task' },
+    },
+    {
+      seq: 2,
+      at: at(1),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'ls' },
+      meta: { toolUseId: 'a', parentToolUseId: 'task' },
+    },
+    {
+      seq: 3,
+      at: at(1),
+      type: 'toolUse',
+      tool: 'Bash',
+      input: { command: 'ls' },
+      meta: { toolUseId: 'a', parentToolUseId: 'task' },
+    },
+    {
+      seq: 4,
+      at: at(3),
+      type: 'toolResult',
+      tool: 'Bash',
+      output: 'x',
+      meta: {
+        toolUseId: 'a',
+        parentToolUseId: 'task',
+        exitCode: 2,
+        isError: true,
+      },
+    },
+    {
+      seq: 5,
+      at: at(9),
+      type: 'toolResult',
+      tool: 'Task',
+      output: 'done',
+      meta: { toolUseId: 'task' },
+    },
+    {
+      seq: 6,
+      at: at(9),
+      type: 'toolResult',
+      tool: 'Read',
+      output: 'orphan',
+      meta: { toolUseId: 'unknown' },
+    },
+  ]);
+  expect(activity.children).toEqual({ task: ['a'] });
+  expect(activity.calls.a).toMatchObject({
+    durationMs: 2000,
+    exitCode: 2,
+    isError: true,
+  });
+  expect(activity.calls.task).toMatchObject({
+    durationMs: 9000,
+    parentToolUseId: null,
+  });
+  expect(Object.keys(activity.calls)).toEqual(['task', 'a']);
+});
+
+it.each([
+  [
+    'a todo list',
+    'TodoWrite',
+    { todos: [{ content: 'Ship', status: 'pending' }] },
+  ],
+  ['a sub-agent', 'Task', { description: 'Check the tests' }],
+])(
+  'keeps the approval buttons of %s waiting for the person',
+  (_name, toolName, input) => {
+    mount([
+      {
+        type: 'dynamic-tool',
+        toolName,
+        toolCallId: 'waiting',
+        state: 'approval-requested',
+        input,
+        approval: { id: 'approval' },
+      } as AIToolPart,
+    ]);
+    expect(screen.getByRole('button', { name: 'Approve' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Deny' })).toBeVisible();
+    expect(document.querySelector('[data-chat-part="plan"]')).toBeNull();
+    expect(document.querySelector('[data-chat-part="sub-agent"]')).toBeNull();
+  },
+);
+
+it('renders a card registered for a sub-agent tool in place of the sub-agent card', () => {
+  undos.push(
+    agentsUi.toolRenderers.add({
+      name: 'Task',
+      component: () => <p>Custom task card</p>,
+    }),
+  );
+  mount([tool('Task', { description: 'Check' }, { output: 'Done.' })]);
+  expect(screen.getByText('Custom task card')).toBeVisible();
+  expect(document.querySelector('[data-chat-part="sub-agent"]')).toBeNull();
+});
+
+it('shows a sub-agent’s steps and time when the run’s events give them, and neither when they do not', () => {
+  const task = tool(
+    'Task',
+    { description: 'Check the flaky test' },
+    { output: '50 passed.' },
+  );
+  const call = (id: string, toolName: string, input: unknown) => ({
+    toolUseId: id,
+    tool: toolName,
+    input,
+    startedAt: '2026-01-01T00:00:00.000Z',
+    endedAt: '2026-01-01T00:00:02.000Z',
+    durationMs: 2000,
+    output: 'ok',
+    isError: false,
+    exitCode: null,
+    parentToolUseId: 'Task',
+  });
+  const view = render(
+    <TestI18nProvider runtime={runtime}>
+      <SubAgentCard
+        part={task}
+        live={false}
+        durationMs={160_000}
+        calls={[
+          call('a', 'Bash', { command: 'pnpm test' }),
+          call('b', 'Read', { file_path: 'a.ts' }),
+        ]}
+      />
+    </TestI18nProvider>,
+  );
+  expect(screen.getByText('Done · 2 steps · 2m40s')).toBeVisible();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Ran 1 command · Read 1 file' }),
+  );
+  expect(screen.getByText('pnpm test')).toBeVisible();
+  view.rerender(
+    <TestI18nProvider runtime={runtime}>
+      <SubAgentCard part={task} live={false} />
+    </TestI18nProvider>,
+  );
+  expect(screen.getByText('Done')).toBeVisible();
 });
 
 it('keeps a live group open on its current step and shows the thought being written whole', () => {

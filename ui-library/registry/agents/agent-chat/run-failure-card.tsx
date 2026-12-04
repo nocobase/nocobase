@@ -52,8 +52,8 @@ export interface RunFailureCardProps {
   readonly reason: string | null;
   /** Whether the reply had begun: "Reply interrupted" rather than "could not start replying". */
   readonly started: boolean;
-  /** Sends the person's message again; absent when that is not possible now. */
-  readonly onRetry?: () => void;
+  /** Starts the run again with its own input; absent when that is not possible now. */
+  readonly onRetry?: () => Promise<void>;
 }
 
 export function RunFailureCard({
@@ -64,6 +64,7 @@ export function RunFailureCard({
 }: RunFailureCardProps): ReactElement {
   const { t } = useChatTranslation();
   const [log, setLog] = useState(false);
+  const [retry, setRetry] = useState<'idle' | 'busy' | 'failed'>('idle');
   return (
     <div
       role='alert'
@@ -80,7 +81,18 @@ export function RunFailureCard({
       </p>
       <div className='mt-2 flex flex-wrap gap-2'>
         {onRetry ? (
-          <Button size='sm' variant='outline' onClick={onRetry}>
+          <Button
+            size='sm'
+            variant='outline'
+            disabled={retry === 'busy'}
+            onClick={() => {
+              setRetry('busy');
+              onRetry().then(
+                () => setRetry('idle'),
+                () => setRetry('failed'),
+              );
+            }}
+          >
             <RotateCcwIcon data-icon='inline-start' />
             {t('chat.failure.retry')}
           </Button>
@@ -95,6 +107,11 @@ export function RunFailureCard({
           {t(log ? 'chat.failure.hideLog' : 'chat.failure.log')}
         </Button>
       </div>
+      {retry === 'failed' ? (
+        <p className='mt-1.5 text-xs text-destructive' data-retry-failed>
+          {t('chat.failure.retryFailed')}
+        </p>
+      ) : null}
       {log ? <RunLog runId={runId} /> : null}
     </div>
   );

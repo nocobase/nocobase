@@ -1092,6 +1092,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       retry: '重試',
       log: '查看執行記錄',
       hideLog: '收合執行記錄',
+      retryFailed: '沒能重新執行。請重新整理會話，它可能已經重試過。',
     },
     code: {
       copy: '複製',

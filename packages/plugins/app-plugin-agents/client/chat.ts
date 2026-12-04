@@ -124,8 +124,16 @@ export {
 export {
   useConversationSources,
   useLiveRunEvents,
+  useRetryRun,
+  useRunToolActivity,
   type ConversationSourceOption,
 } from './chat/ui-hooks.js';
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from './chat/run-tool-activity.js';
 /** The kit's agent avatar, names and formatters, for a chat UI that imports this entry alone. */
 export {
   AgentAvatar,

@@ -20,7 +20,7 @@ const agentName = (agentId: string | undefined): string =>
     : L('Coding agent', '编码 Agent');
 
 async function noApproval(): Promise<void> {}
-function noRetry(): void {}
+async function noRetry(): Promise<void> {}
 
 /** One scenario in a frame as wide as the chat panel: its header, its messages and the composer's corner. */
 function Frame({

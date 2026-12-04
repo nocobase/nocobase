@@ -14,6 +14,7 @@ import {
   useFormatters,
   useAIToolLookup,
   useAIToolRenderer,
+  useRunToolActivity,
   getAIToolSourceMessage,
   type AIToolRendererContext,
   type AIToolPart,
@@ -26,6 +27,7 @@ import type { ConversationNotice } from '@nocobase/app-plugin-agents/shared/conv
 import { getToolName, isToolUIPart } from 'ai';
 import { AlertCircleIcon, ClockIcon, RotateCcwIcon } from 'lucide-react';
 import {
+  useCallback,
   useContext,
   useRef,
   useState,
@@ -187,7 +189,7 @@ export interface MessageItemProps {
    */
   readonly failure?: {
     readonly started: boolean;
-    readonly onRetry?: () => void;
+    readonly onRetry?: () => Promise<void>;
   };
 }
 
@@ -242,10 +244,7 @@ export function DefaultMessageItem({
     ({ part }) =>
       part.type === 'data-turn' && part.data.outcome === 'cancelled',
   );
-  const lastPlan = parts.reduce(
-    (last, { part }, position) => (planOf(part) === null ? last : position),
-    -1,
-  );
+
   // A live reply says where it stands only until it has anything else to show.
   const onlyPhase = parts.every(({ part }) => part.type === 'data-phase');
   const keyOf = (index: number): string =>
@@ -261,15 +260,51 @@ export function DefaultMessageItem({
         }
       : undefined;
   };
-  // A tool with a card of its own, a call that needs the person and a sub-agent stand in their own place.
-  const separate = (part: AIToolPart): boolean => {
+  /**
+   * A call that needs the person (waiting for approval, or denied) and a tool with a card of its own go through the
+   * tool renderer whatever else they are, a todo list or a sub-agent included, so the buttons and the card stay.
+   */
+  const ownCard = (part: AIToolPart): boolean => {
     const name = getToolName(part);
     if (name === WEB_SEARCH_TOOL || lookup(name).renderer) return true;
-    if (isSubAgentTool(part) || part.state === 'approval-requested')
-      return true;
+    if (part.state === 'approval-requested') return true;
     const decision = approvalOf(part);
     return decision !== null && !decision.approved;
   };
+  // Those, and a sub-agent, stand in their own place, out of the process groups.
+  const separate = (part: AIToolPart): boolean =>
+    ownCard(part) || isSubAgentTool(part);
+  const lastPlan = parts.reduce(
+    (last, { part }, position) =>
+      planOf(part) === null || (isToolUIPart(part) && ownCard(part))
+        ? last
+        : position,
+    -1,
+  );
+  // The run's own events give each call's time, a command's recorded exit code and a sub-agent's steps. They are read
+  // once a group of this reply is opened, or at once when it has a sub-agent.
+  const runId = message.id.startsWith('runner:')
+    ? message.id.slice('runner:'.length)
+    : null;
+  const hasSubAgent = parts.some(
+    ({ part }) => isToolUIPart(part) && isSubAgentTool(part),
+  );
+  const [wantsActivity, setWantsActivity] = useState(false);
+  const activity = useRunToolActivity(
+    runId && (hasSubAgent || wantsActivity) ? runId : null,
+    streaming,
+  );
+  const readActivity = useCallback(() => setWantsActivity(true), []);
+  const observedOf = (
+    part: AIToolPart,
+  ): { durationMs: number | null; exitCode: number | null } | undefined => {
+    const call = activity.calls[part.toolCallId];
+    return call
+      ? { durationMs: call.durationMs, exitCode: call.exitCode }
+      : undefined;
+  };
+  // A sub-agent's own calls belong on its card, not among the reply's steps.
+  const subAgentCalls = new Set(Object.values(activity.children).flat());
   const approve = async (approval: {
     id: string;
     approved: boolean;
@@ -396,6 +431,7 @@ export function DefaultMessageItem({
         </p>
       );
     }
+    if (isToolUIPart(part) && ownCard(part)) return toolCard(part);
     const plan = planOf(part);
     if (plan)
       // The agent's todo list as it last reported it; earlier versions of it are not repeated.
@@ -411,8 +447,26 @@ export function DefaultMessageItem({
     if (isToolUIPart(part)) {
       if (isSubAgentTool(part))
         return (
-          <SubAgentCard key={part.toolCallId} part={part} live={streaming} />
+          <SubAgentCard
+            key={part.toolCallId}
+            part={part}
+            live={streaming}
+            calls={
+              runId === null || !Object.hasOwn(activity.calls, part.toolCallId)
+                ? null
+                : (activity.children[part.toolCallId] ?? []).map(
+                    (id) => activity.calls[id],
+                  )
+            }
+            durationMs={activity.calls[part.toolCallId]?.durationMs ?? null}
+          />
         );
+      return toolCard(part);
+    }
+    return null;
+  };
+  function toolCard(part: AIToolPart): ReactNode {
+    {
       const name = getToolName(part);
       const context: AIToolRendererContext = {
         readOnly,
@@ -456,10 +510,15 @@ export function DefaultMessageItem({
         />
       );
     }
-    return null;
-  };
+  }
   // Consecutive reasoning and tool calls fold into one group each; everything else stays in its place.
-  const grouped = processGroups(parts, ({ part }) => part, separate);
+  const grouped = processGroups(
+    parts.filter(
+      ({ part }) => !(isToolUIPart(part) && subAgentCalls.has(part.toolCallId)),
+    ),
+    ({ part }) => part,
+    separate,
+  );
   const content = grouped.map((entry): ReactNode => {
     if (entry.type === 'part')
       return renderPart(entry.item, parts.indexOf(entry.item));
@@ -471,6 +530,7 @@ export function DefaultMessageItem({
             keyOf(index),
             streaming,
             displayOf(part as AIToolPart),
+            observedOf(part as AIToolPart),
           ),
     );
     // A call the person approved: the decision on its own line, the call among the steps.
@@ -493,6 +553,7 @@ export function DefaultMessageItem({
         steps={steps}
         live={streaming}
         stopped={stopped}
+        onOpen={readActivity}
       />
     );
     return receipts.length ? [...receipts, group] : group;

@@ -26,11 +26,12 @@ import {
   WrenchIcon,
   XIcon,
 } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
 import type {
   AIToolPart,
   AppUIData,
+  RunToolCall,
 } from '@nocobase/app-plugin-agents/client/chat';
 import {
   Collapsible,
@@ -43,6 +44,8 @@ import { ChatMarkdown } from './chat-markdown.js';
 import { useChatTranslation } from './chat-i18n.js';
 import {
   diffStat,
+  durationText,
+  stepOf,
   lineDiff,
   OUTPUT_TAIL_LINES,
   outputTail,
@@ -383,9 +386,14 @@ function StepRow({
     meta = (
       <span className='inline-flex shrink-0 items-center gap-0.5 text-[11px] text-destructive'>
         <XIcon aria-hidden='true' className='size-3.5' />
-        {step.exitCode === null
-          ? null
-          : t('chat.process.status.exitCode', { code: step.exitCode })}
+        {[
+          step.exitCode === null
+            ? null
+            : t('chat.process.status.exitCode', { code: step.exitCode }),
+          durationText(step.durationMs),
+        ]
+          .filter(Boolean)
+          .join(' · ')}
       </span>
     );
   else if (step.status === 'interrupted')
@@ -427,6 +435,8 @@ function StepRow({
       });
     else if (step.kind === 'execute' && !output)
       words = t('chat.process.status.noOutput');
+    const took = durationText(step.durationMs);
+    if (took) words = words ? `${words} · ${took}` : took;
     if (words)
       meta = (
         <span className={cn('shrink-0 text-[11px] tabular-nums', tone)}>
@@ -527,17 +537,26 @@ export function ProcessGroup({
   steps,
   live,
   stopped = false,
+  onOpen,
 }: {
   readonly steps: readonly ProcessStep[];
   readonly live: boolean;
   readonly stopped?: boolean;
+  /** Called once the group is open, by the person or by itself: what it shows may need more data. */
+  readonly onOpen?: () => void;
 }): ReactElement | null {
   const { t } = useChatTranslation();
   const [manual, setManual] = useState<boolean | null>(null);
-  if (steps.length === 0) return null;
   const running = live && steps.some((step) => step.status === 'running');
-  const failed = steps.filter((step) => step.status === 'failed').length;
+  const failures = steps.filter((step) => step.status === 'failed');
+  const failed = failures.length;
   const open = manual ?? (running || failed > 0);
+  useEffect(() => {
+    if (open) onOpen?.();
+  }, [open, onOpen]);
+  if (steps.length === 0) return null;
+  // One failed command keeps its exit code on the folded line.
+  const failedCode = failed === 1 ? failures[0].exitCode : null;
   const kinds = stepSummary(steps);
   const onlyThinking = kinds.length === 1 && kinds[0].kind === 'think';
   const label =
@@ -580,6 +599,9 @@ export function ProcessGroup({
           >
             <XIcon aria-hidden='true' className='size-3.5' />
             {t('chat.process.failed', { count: failed })}
+            {failedCode === null
+              ? null
+              : `${t('chat.process.separator')}${t('chat.process.status.exitCode', { code: failedCode })}`}
           </span>
         ) : null
       }
@@ -674,12 +696,32 @@ export function PlanCard({
 }
 
 /** Another agent working on a task the reply gave it: the task, how it stands, and what it concluded. */
+/** A call a sub-agent made, read from the run's events, as the tool part the process rows read. */
+function childPart(call: RunToolCall): AIToolPart {
+  const base = {
+    type: 'dynamic-tool' as const,
+    toolName: call.tool,
+    toolCallId: call.toolUseId,
+    input: call.input,
+  };
+  if (call.endedAt === null) return { ...base, state: 'input-available' };
+  return call.isError
+    ? { ...base, state: 'output-error', errorText: call.output ?? '' }
+    : { ...base, state: 'output-available', output: call.output ?? '' };
+}
+
 export function SubAgentCard({
   part,
   live,
+  calls = null,
+  durationMs = null,
 }: {
   readonly part: AIToolPart;
   readonly live: boolean;
+  /** The calls it made, from the run's events; null when they are not known (not read, not reported, not allowed). */
+  readonly calls?: readonly RunToolCall[] | null;
+  /** How long it worked, from the run's events. */
+  readonly durationMs?: number | null;
 }): ReactElement {
   const { t } = useChatTranslation();
   const input = (part.input ?? {}) as Record<string, unknown>;
@@ -723,13 +765,34 @@ export function SubAgentCard({
           )}
         >
           {status === 'running' ? <Spin className='text-primary' /> : null}
-          {t(`chat.process.subAgent.${status}`)}
+          {[
+            t(`chat.process.subAgent.${status}`),
+            calls === null
+              ? null
+              : t('chat.process.subAgent.steps', { count: calls.length }),
+            durationText(durationMs),
+          ]
+            .filter(Boolean)
+            .join(' · ')}
         </span>
       </div>
       {conclusion ? (
         <p className='mt-1 line-clamp-3 text-xs whitespace-pre-line text-muted-foreground'>
           {conclusion}
         </p>
+      ) : null}
+      {calls?.length ? (
+        <div className='mt-1'>
+          <ProcessGroup
+            steps={calls.map((call) =>
+              stepOf(childPart(call), call.toolUseId, live, undefined, {
+                durationMs: call.durationMs,
+                exitCode: call.exitCode,
+              }),
+            )}
+            live={live}
+          />
+        </div>
       ) : null}
     </div>
   );

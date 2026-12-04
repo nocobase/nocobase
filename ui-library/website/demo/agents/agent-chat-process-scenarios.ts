@@ -93,6 +93,89 @@ function call(
   return { ...base, state: 'input-available', input };
 }
 
+type RunEvent = ReturnType<typeof Chat.useLiveRunEvents>[number];
+
+/** The run events behind the replies that have them (`withRun`), read by the preview's `useRunToolActivity`. */
+export const PROCESS_RUN_EVENTS: Record<string, RunEvent[]> = {};
+
+/**
+ * A reply as a runner run's (`runner:<runId>`), with the events the run recorded for its tool calls: each started and
+ * returned after the time `durations` gives it, in order; `children` are the calls the sub-agent (Task) made.
+ */
+function withRun(
+  runId: string,
+  reply: Message,
+  durations: readonly number[],
+  children: readonly {
+    readonly tool: string;
+    readonly input: Chat.AppUIJson;
+    readonly output: string;
+    readonly ms: number;
+  }[] = [],
+): Message {
+  const events: RunEvent[] = [];
+  let at = now - 20 * 60_000;
+  let seq = 0;
+  const event = (fields: Omit<RunEvent, 'seq' | 'at'>, ms = 0): void => {
+    at += ms;
+    seq += 1;
+    events.push({ seq, at: new Date(at).toISOString(), ...fields });
+  };
+  let index = 0;
+  for (const part of reply.parts) {
+    if (part.type !== 'dynamic-tool') continue;
+    const ms = durations[index] ?? 1000;
+    index += 1;
+    event({
+      type: 'toolUse',
+      tool: part.toolName,
+      input: part.input,
+      meta: { toolUseId: part.toolCallId },
+    });
+    let spent = 0;
+    if (/^task$/iu.test(part.toolName))
+      children.forEach((child, number) => {
+        const id = `${part.toolCallId}-child-${number + 1}`;
+        event({
+          type: 'toolUse',
+          tool: child.tool,
+          input: child.input,
+          meta: { toolUseId: id, parentToolUseId: part.toolCallId },
+        });
+        event(
+          {
+            type: 'toolResult',
+            tool: child.tool,
+            output: child.output,
+            meta: { toolUseId: id, parentToolUseId: part.toolCallId },
+          },
+          child.ms,
+        );
+        spent += child.ms;
+      });
+    if (part.state === 'output-available' || part.state === 'output-error')
+      event(
+        {
+          type: 'toolResult',
+          tool: part.toolName,
+          output:
+            part.state === 'output-error'
+              ? part.errorText
+              : typeof part.output === 'string'
+                ? part.output
+                : JSON.stringify(part.output),
+          meta: {
+            toolUseId: part.toolCallId,
+            isError: part.state === 'output-error',
+          },
+        },
+        Math.max(0, ms - spent),
+      );
+  }
+  PROCESS_RUN_EVENTS[runId] = events;
+  return { ...reply, id: `runner:${runId}` };
+}
+
 const turn = (
   durationMs: number,
   tokens: { input: number; cached?: number; output: number },
@@ -394,6 +477,36 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
         note: L(
           'Open the thought to read it; open a command for its terminal output.',
           '点开思考看推理；点开命令看终端输出（限高可滚动）',
+        ),
+        conversation: runner,
+        messages: [
+          {
+            message: withRun(
+              'run-finished-open',
+              agent([
+                think(FIRST_THOUGHT),
+                call(
+                  'Read',
+                  { file_path: 'e2e/sign-in.test.ts' },
+                  { output: READ_SIGN_IN },
+                ),
+                call('Bash', { command: E2E }, { output: TEST_OUTPUT }),
+                text(CAUSE),
+              ]),
+              [300, 72_000],
+            ),
+          },
+        ],
+      },
+      {
+        key: 'finished-open-no-events',
+        title: L(
+          '8. Reasoning and commands (open) — no run events',
+          '8. 推理 + 执行命令（展开）（无运行事件）',
+        ),
+        note: L(
+          'Without the run’s events: no times and no step count.',
+          '缺运行事件时：不显示耗时与步数。',
         ),
         conversation: runner,
         messages: [
@@ -707,6 +820,73 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
         conversation: L('Follow up', '跟进任务'),
         messages: [
           {
+            message: withRun(
+              'run-sub-agent',
+              agent([
+                call(
+                  'Task',
+                  {
+                    description: L('Check the flaky test', '检查不稳定测试'),
+                    prompt: 'Run the sign-in e2e test 50 times.',
+                  },
+                  {
+                    output: L(
+                      'Ran the sign-in e2e test 50 times: 50 passed, 0 failed.',
+                      '重复运行登录 e2e 50 次：50 通过，0 失败。',
+                    ),
+                  },
+                ),
+                text(
+                  L(
+                    'The sub-agent confirmed the fix holds.',
+                    '子 Agent 确认修复后不再偶发失败。',
+                  ),
+                ),
+              ]),
+              [160_000],
+              [
+                {
+                  tool: 'Bash',
+                  input: { command: 'pnpm test:e2e sign-in --repeat-each 50' },
+                  output: '50 passed (2.3m)',
+                  ms: 140_000,
+                },
+                {
+                  tool: 'Read',
+                  input: { file_path: 'e2e/sign-in.test.ts' },
+                  output: 'await expect(page).toHaveURL("/");',
+                  ms: 200,
+                },
+                {
+                  tool: 'Read',
+                  input: { file_path: 'packages/auth/client/src/sign-in.tsx' },
+                  output: 'await session.ready;',
+                  ms: 300,
+                },
+                {
+                  tool: 'Bash',
+                  input: { command: 'git diff --stat' },
+                  output: ' 2 files changed, 4 insertions(+)',
+                  ms: 1_500,
+                },
+              ],
+            ),
+          },
+        ],
+      },
+      {
+        key: 'sub-agent-no-events',
+        title: L(
+          '15. Sub-agent (Task) — no run events',
+          '15. 子 Agent（Task）（无运行事件）',
+        ),
+        note: L(
+          'Without the run’s events: no times and no step count.',
+          '缺运行事件时：不显示耗时与步数。',
+        ),
+        conversation: L('Follow up', '跟进任务'),
+        messages: [
+          {
             message: agent([
               call(
                 'Task',
@@ -978,6 +1158,39 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
         note: L(
           'A group with a failed step opens by itself; the step is red with its exit code.',
           '含失败步骤的组自动展开，失败行标红并写退出码；回复可以继续',
+        ),
+        conversation: L('Full build', '完整构建'),
+        messages: [
+          {
+            message: withRun(
+              'run-command-failed',
+              agent([
+                call(
+                  'Bash',
+                  { command: 'pnpm --filter @nocobase/auth build' },
+                  { error: `Exit code 2\n${BUILD_ERROR}` },
+                ),
+                text(
+                  L(
+                    'The build failed: `Session` has no `ready`; I will add the type.',
+                    '构建失败：`Session` 类型缺少 `ready`，我来补上类型。',
+                  ),
+                ),
+              ]),
+              [3_200],
+            ),
+          },
+        ],
+      },
+      {
+        key: 'command-failed-no-events',
+        title: L(
+          '22. A command failed — no run events',
+          '22. 命令失败（无运行事件）',
+        ),
+        note: L(
+          'Without the run’s events: no times and no step count.',
+          '缺运行事件时：不显示耗时与步数。',
         ),
         conversation: L('Full build', '完整构建'),
         messages: [
