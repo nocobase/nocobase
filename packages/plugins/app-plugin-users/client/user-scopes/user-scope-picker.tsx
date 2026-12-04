@@ -261,14 +261,56 @@ export function UserScopePicker({
                   aria-label={label}
                   data-condition-index={index}
                   draggable={sortable}
-                  onMouseDownCapture={(event) => {
-                    const control = (event.target as Element).closest(
-                      'button, input, textarea, select, [contenteditable=true], [role=combobox]',
+                  onPointerDownCapture={(event) => {
+                    if (!sortable || event.button !== 0 || !event.isPrimary)
+                      return;
+                    const card = event.currentTarget;
+                    const target = event.target as Element;
+                    if (!card.contains(target)) return;
+                    const control = target.closest(
+                      'button, input, textarea, select, a, label, [contenteditable=true], [role=combobox]',
                     );
-                    event.currentTarget.draggable = sortable && !control;
+                    const canDrag =
+                      !control || control.hasAttribute('data-sort-handle');
+                    card.draggable = canDrag && event.pointerType === 'mouse';
+                    if (!canDrag || event.pointerType === 'mouse') return;
+                    event.preventDefault();
+                    if (control instanceof HTMLElement)
+                      control.focus({ preventScroll: true });
+                    card.setPointerCapture(event.pointerId);
+                    setDragging(index);
+                  }}
+                  onPointerMove={(event) => {
+                    if (
+                      dragging === index &&
+                      event.currentTarget.hasPointerCapture(event.pointerId)
+                    )
+                      setOver(cardAtPoint(event.clientX, event.clientY));
+                  }}
+                  onPointerUp={(event) => {
+                    if (
+                      dragging !== index ||
+                      !event.currentTarget.hasPointerCapture(event.pointerId)
+                    )
+                      return;
+                    const target = cardAtPoint(event.clientX, event.clientY);
+                    if (target !== undefined) move(index, target);
+                    endDrag();
+                  }}
+                  onLostPointerCapture={(event) => {
+                    if (
+                      event.target === event.currentTarget &&
+                      event.pointerType !== 'mouse'
+                    )
+                      endDrag();
+                  }}
+                  onPointerCancel={(event) => {
+                    // Native mouse dragging sends pointercancel after dragstart.
+                    if (event.pointerType !== 'mouse') endDrag();
                   }}
                   onDragStart={(event) => {
-                    if (!sortable || !event.currentTarget.draggable) {
+                    const card = event.currentTarget;
+                    if (!sortable || !card.draggable || event.target !== card) {
                       event.preventDefault();
                       return;
                     }
@@ -295,13 +337,18 @@ export function UserScopePicker({
                     errors.has(index) && 'border-destructive',
                   )}
                 >
-                  <div className='flex items-center gap-2'>
+                  <div
+                    className={cn(
+                      'flex items-center gap-2',
+                      sortable && 'touch-none',
+                    )}
+                  >
                     {sortable && (
                       <Button
                         type='button'
                         variant='ghost'
                         size='icon-sm'
-                        className='-ml-1 touch-none cursor-grab text-muted-foreground active:cursor-grabbing'
+                        className='-ml-1 cursor-grab text-muted-foreground active:cursor-grabbing'
                         aria-label={t('userScopes.reorder', { label })}
                         data-sort-handle
                         aria-keyshortcuts='ArrowUp ArrowDown'
@@ -317,45 +364,6 @@ export function UserScopePicker({
                             index + (event.key === 'ArrowUp' ? -1 : 1),
                           );
                         }}
-                        onPointerDown={(event) => {
-                          if (event.button !== 0 || !event.isPrimary) return;
-                          // Native card dragging and pointer capture must not compete for this gesture.
-                          const card = event.currentTarget.closest('li');
-                          if (card) card.draggable = false;
-                          event.preventDefault();
-                          event.currentTarget.focus({ preventScroll: true });
-                          event.currentTarget.setPointerCapture(
-                            event.pointerId,
-                          );
-                          setDragging(index);
-                        }}
-                        onPointerMove={(event) => {
-                          if (
-                            dragging !== index ||
-                            !event.currentTarget.hasPointerCapture(
-                              event.pointerId,
-                            )
-                          )
-                            return;
-                          setOver(cardAtPoint(event.clientX, event.clientY));
-                        }}
-                        onPointerUp={(event) => {
-                          if (
-                            dragging !== index ||
-                            !event.currentTarget.hasPointerCapture(
-                              event.pointerId,
-                            )
-                          )
-                            return;
-                          const target = cardAtPoint(
-                            event.clientX,
-                            event.clientY,
-                          );
-                          if (target !== undefined) move(index, target);
-                          endDrag();
-                        }}
-                        onLostPointerCapture={endDrag}
-                        onPointerCancel={endDrag}
                       >
                         <GripVerticalIcon aria-hidden />
                       </Button>
