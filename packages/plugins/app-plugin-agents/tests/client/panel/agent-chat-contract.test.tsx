@@ -737,3 +737,62 @@ it('folds an earlier reply’s long answer, but never the latest one, nor one th
   ).toBeVisible();
   vi.restoreAllMocks();
 });
+
+it.each([
+  [
+    'en-US',
+    ['7:42 AM', 'Oct 30, 7:16 AM', 'Dec 2, 2025, 6:05 PM'],
+    'Friday, October 30, 2026 at 7:16:42 AM',
+  ],
+  [
+    'zh-CN',
+    ['7:42', '10月30日 7:16', '2025年12月2日 18:05'],
+    '2026年10月30日星期五 07:16:42',
+  ],
+] as const)(
+  'shows when a message was sent as a moment in %s: today, earlier this year, an earlier year',
+  async (locale, shown, full) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 4, 10, 0, 0));
+    try {
+      const localized = await createTestI18nRuntime({
+        locale,
+        application: {
+          namespace: '@nocobase/test-app',
+          resources: appResources,
+        },
+        namespaces: { '@nocobase/app-plugin-agents': enUS },
+      });
+      const sent = [
+        new Date(2026, 11, 4, 7, 42, 0),
+        new Date(2026, 9, 30, 7, 16, 42),
+        new Date(2025, 11, 2, 18, 5, 0),
+      ];
+      const view = render(
+        <TestI18nProvider runtime={localized}>
+          <ol>
+            {sent.map((at, index) => (
+              <MessageItem
+                key={at.toISOString()}
+                message={{
+                  id: `m${index}`,
+                  role: 'user',
+                  metadata: { ...metadata, createdAt: at.toISOString() },
+                  parts: [{ type: 'text', text: `Message ${index}` }],
+                }}
+                agentName={() => 'Agent'}
+              />
+            ))}
+          </ol>
+        </TestI18nProvider>,
+      );
+      const times = [
+        ...view.container.querySelectorAll('[data-chat-hover-row] time'),
+      ];
+      expect(times.map((time) => time.textContent)).toEqual(shown);
+      expect(times[1].getAttribute('title')?.replace(/\s/gu, ' ')).toBe(full);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

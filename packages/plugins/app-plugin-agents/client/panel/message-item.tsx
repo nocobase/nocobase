@@ -85,10 +85,9 @@ function Time({
 }
 /**
  * When a message was sent, as a moment rather than an age: "7:16" today, "Oct 30, 7:16" earlier this year, with the
- * year before that; the full date and time on hover.
+ * year before that; on hover, the full date with its weekday and the time to the second, in the interface's language.
  */
 function SentAt({ at }: { readonly at: string }): ReactElement {
-  const format = useFormatters();
   const { i18n } = useTranslation();
   const date = new Date(at);
   // Today, as of when the row was first shown; enough to tell today's messages from earlier ones.
@@ -105,7 +104,10 @@ function SentAt({ at }: { readonly at: string }): ReactElement {
     <time
       dateTime={at}
       className='px-0.5 text-xs whitespace-nowrap text-muted-foreground'
-      title={format.dateTime(at)}
+      title={new Intl.DateTimeFormat(i18n.language, {
+        dateStyle: 'full',
+        timeStyle: 'medium',
+      }).format(date)}
     >
       {new Intl.DateTimeFormat(i18n.language, options).format(date)}
     </time>
@@ -659,10 +661,9 @@ export function DefaultMessageItem({
   ) : null;
   // A message's actions and time appear on hover and take no room of their own, so messages keep the prototype's
   // spacing; on a touch screen, where nothing hovers, they stay visible in the flow.
-  // One row under a message: when it was sent, then its actions (copy, edit or regenerate), on the message's side.
-  // Transparent until the message is hovered or focused; on a touch screen, where nothing hovers, always shown. A
-  // person's row floats below the bubble without taking room, so messages keep their 16px spacing; a reply's row
-  // keeps its height above the turn's line, so it appearing never moves the text.
+  // One row under a message: when it was sent, then its actions (copy, edit or regenerate), on the message's side, a
+  // reply's above its turn line. On a desktop it is transparent until the message is hovered or focused but keeps its
+  // 24px, so nothing moves; on a touch screen, where nothing hovers, it is always shown.
   const actionRow = (end: boolean): ReactNode => {
     const shownActions = actions && !editor ? actions : null;
     if (!shownActions && !at) return null;
@@ -670,9 +671,7 @@ export function DefaultMessageItem({
       <div
         className={cn(
           'flex h-[24px] items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100 motion-reduce:transition-none pointer-coarse:opacity-100',
-          end
-            ? 'justify-end pointer-fine:absolute pointer-fine:top-full pointer-fine:right-0 pointer-fine:z-10 pointer-coarse:mt-1'
-            : 'justify-start',
+          end ? 'mt-1 justify-end' : 'justify-start',
         )}
         data-chat-hover-row
       >
@@ -714,7 +713,8 @@ export function DefaultMessageItem({
           >
             {name}
           </span>
-          {at ? (
+          {/* Until its action row shows when it was sent (a reply at work), the header says how recent it is. */}
+          {at && !(actions && !editor) ? (
             <>
               <span aria-hidden='true' className='text-muted-foreground'>
                 ·

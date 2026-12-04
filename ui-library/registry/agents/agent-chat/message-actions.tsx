@@ -31,7 +31,7 @@ function ActionButton({
             variant='ghost'
             size='icon-xs'
             // 14px icons in a 24px target, whatever the theme's density: quiet beside the message.
-            className='size-[24px] text-muted-foreground hover:bg-transparent hover:text-foreground'
+            className='size-[24px] text-muted-foreground hover:bg-muted hover:text-foreground'
             disabled={disabled}
             aria-label={label}
             onClick={onClick}
