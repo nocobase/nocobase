@@ -477,7 +477,7 @@ it('reorders and removes conditions', async () => {
   const handle = within(first).getByRole('button', {
     name: 'Reorder Condition 1: Specific users',
   });
-  fireEvent.dragStart(handle, { dataTransfer: { setData: vi.fn() } });
+  fireEvent.dragStart(first, { dataTransfer: { setData: vi.fn() } });
   fireEvent.dragOver(second);
   fireEvent.drop(second);
   expect(
@@ -508,6 +508,56 @@ it('reorders and removes conditions', async () => {
     { type: 'users', params: { userIds: ['u1'] } },
   ]);
 });
+
+it.each(['mouse', 'touch', 'pen'])(
+  'sorts from the handle with a %s pointer without starting a native card drag',
+  async (pointerType) => {
+    const changes = vi.fn();
+    const initial = [
+      { type: 'users', params: { userIds: ['u1'] } },
+      { type: 'role', params: { scope: 'app', roles: ['reviewer'] } },
+    ];
+    await renderWithApp(<Harness initial={initial} onChange={changes} />, {
+      namespace,
+      namespaces,
+      services,
+      fetch: answerApi(api()),
+    });
+    const list = await screen.findByRole('list', { name: 'Conditions' });
+    const [first, second] = within(list).getAllByRole('listitem');
+    const handle = within(first!).getByRole('button', { name: /Reorder/ });
+    // jsdom has no pointer capture or layout hit testing.
+    const capture = vi.fn();
+    Object.defineProperties(handle, {
+      setPointerCapture: { configurable: true, value: capture },
+      hasPointerCapture: {
+        configurable: true,
+        value: (id: number) => id === 7,
+      },
+    });
+    const previous = Object.getOwnPropertyDescriptor(
+      document,
+      'elementFromPoint',
+    );
+    Object.defineProperty(document, 'elementFromPoint', {
+      configurable: true,
+      value: () => second,
+    });
+    try {
+      const pointer = { pointerType, pointerId: 7, isPrimary: true, button: 0 };
+      fireEvent.pointerDown(handle, pointer);
+      expect(capture).toHaveBeenCalledWith(7);
+      expect(first).toHaveAttribute('draggable', 'false');
+      fireEvent.pointerMove(handle, { ...pointer, clientY: 80 });
+      fireEvent.pointerUp(handle, { ...pointer, clientY: 80 });
+      expect(changes).toHaveBeenCalledExactlyOnceWith([initial[1], initial[0]]);
+    } finally {
+      if (previous)
+        Object.defineProperty(document, 'elementFromPoint', previous);
+      else Reflect.deleteProperty(document, 'elementFromPoint');
+    }
+  },
+);
 
 it('marks a deleted role and the condition the server refuses', async () => {
   const user = userEvent.setup();

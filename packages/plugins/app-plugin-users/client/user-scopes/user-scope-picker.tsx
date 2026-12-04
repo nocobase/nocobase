@@ -162,7 +162,7 @@ export function UserScopePicker({
     next.splice(target, 0, ...next.splice(index, 1));
     change(next);
   };
-  const touchTarget = (x: number, y: number) => {
+  const cardAtPoint = (x: number, y: number) => {
     const card = document
       .elementFromPoint(x, y)
       ?.closest<HTMLElement>('[data-condition-index]');
@@ -265,9 +265,7 @@ export function UserScopePicker({
                     const control = (event.target as Element).closest(
                       'button, input, textarea, select, [contenteditable=true], [role=combobox]',
                     );
-                    event.currentTarget.draggable =
-                      sortable &&
-                      (!control || control.hasAttribute('data-sort-handle'));
+                    event.currentTarget.draggable = sortable && !control;
                   }}
                   onDragStart={(event) => {
                     if (!sortable || !event.currentTarget.draggable) {
@@ -301,11 +299,11 @@ export function UserScopePicker({
                     {sortable && (
                       <Button
                         type='button'
-                        data-sort-handle
                         variant='ghost'
                         size='icon-sm'
                         className='-ml-1 touch-none cursor-grab text-muted-foreground active:cursor-grabbing'
                         aria-label={t('userScopes.reorder', { label })}
+                        data-sort-handle
                         aria-keyshortcuts='ArrowUp ArrowDown'
                         onKeyDown={(event) => {
                           if (
@@ -320,7 +318,12 @@ export function UserScopePicker({
                           );
                         }}
                         onPointerDown={(event) => {
-                          if (event.pointerType !== 'touch') return;
+                          if (event.button !== 0 || !event.isPrimary) return;
+                          // Native card dragging and pointer capture must not compete for this gesture.
+                          const card = event.currentTarget.closest('li');
+                          if (card) card.draggable = false;
+                          event.preventDefault();
+                          event.currentTarget.focus({ preventScroll: true });
                           event.currentTarget.setPointerCapture(
                             event.pointerId,
                           );
@@ -329,24 +332,29 @@ export function UserScopePicker({
                         onPointerMove={(event) => {
                           if (
                             dragging !== index ||
-                            event.pointerType !== 'touch'
+                            !event.currentTarget.hasPointerCapture(
+                              event.pointerId,
+                            )
                           )
                             return;
-                          setOver(touchTarget(event.clientX, event.clientY));
+                          setOver(cardAtPoint(event.clientX, event.clientY));
                         }}
                         onPointerUp={(event) => {
                           if (
                             dragging !== index ||
-                            event.pointerType !== 'touch'
+                            !event.currentTarget.hasPointerCapture(
+                              event.pointerId,
+                            )
                           )
                             return;
-                          const target = touchTarget(
+                          const target = cardAtPoint(
                             event.clientX,
                             event.clientY,
                           );
                           if (target !== undefined) move(index, target);
                           endDrag();
                         }}
+                        onLostPointerCapture={endDrag}
                         onPointerCancel={endDrag}
                       >
                         <GripVerticalIcon aria-hidden />
