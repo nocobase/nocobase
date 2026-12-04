@@ -35,6 +35,10 @@ describe('the private npm registry token on demand', () => {
   let privateRegistry: Registry;
   let env: NodeJS.ProcessEnv;
   const daemons: Daemon[] = [];
+  const daemon = async () => {
+    await server.seedRunner(home, { appcli: writeFakeCli(scratch) });
+    daemons.push(startDaemon(env));
+  };
 
   beforeEach(async () => {
     server = new FakeServer();
@@ -55,10 +59,6 @@ describe('the private npm registry token on demand', () => {
       HOME: machineHome,
       NOCOBASE_RUNNER_NPM_REGISTRY: privateRegistry.url,
     });
-    await registerRunner(server.url, env, [
-      '--cli',
-      `appcli=${writeFakeCli(scratch)}`,
-    ]);
   });
 
   afterEach(async () => {
@@ -71,7 +71,8 @@ describe('the private npm registry token on demand', () => {
     removeDir(scratch);
   });
 
-  it('announces the feature', () => {
+  it('announces the feature', async () => {
+    await registerRunner(server.url, env);
     const runner = [...server.runners.values()][0];
     expect(runner?.register.features).toContain('npmCredentials');
   });
@@ -115,7 +116,7 @@ describe('the private npm registry token on demand', () => {
           ].join('\n'),
         },
       });
-      daemons.push(startDaemon(env));
+      await daemon();
       await waitFor(
         () => run.status === 'completed' || run.status === 'failed',
         60_000,
@@ -192,7 +193,7 @@ describe('the private npm registry token on demand', () => {
         ].join('\n'),
       },
     });
-    daemons.push(startDaemon(env));
+    await daemon();
     await waitFor(
       () => run.status === 'completed' || run.status === 'failed',
       60_000,

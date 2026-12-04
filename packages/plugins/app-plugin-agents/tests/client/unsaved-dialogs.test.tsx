@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // The new skill dialog asks before closing while it holds an unsaved draft.
 import { fireEvent, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

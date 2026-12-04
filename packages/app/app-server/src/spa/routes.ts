@@ -42,6 +42,16 @@ export function registerSpaRoutes(
       basePath,
     }),
   );
+  // The shims runtime code imports keep their address across builds, so they are revalidated rather than cached for
+  // good (runtime-modules in @nocobase/dev-config).
+  const runtimeModulesRoutePath = joinBasePath(basePath, '/runtime-modules');
+  router.all(`${runtimeModulesRoutePath}/*`, (context) =>
+    serveSpaAsset(context.req.raw, {
+      rootDir,
+      basePath,
+      cacheControl: 'no-cache',
+    }),
+  );
   router.get(basePath || '/', () =>
     serveSpaIndex(options.indexPath, {
       clientConfig: options.clientConfig,

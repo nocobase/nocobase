@@ -58,6 +58,7 @@ export {
   type AuditConfig,
   type AuditConfigFactory,
   type AuditDestinationConfig,
+  type AuditFileOptions,
 } from './config.js';
 export {
   describeAudit,
@@ -66,4 +67,4 @@ export {
   type AuditExecutionResult,
   type AuditTargets,
 } from './request.js';
-export type { AuditRedactRule } from './redact.js';
+export type { AuditRedactRules } from './redact.js';

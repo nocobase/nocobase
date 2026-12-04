@@ -4,6 +4,8 @@ import path from 'node:path';
 import type { ConfigEnv, Rollup, UserConfig, UserConfigExport } from 'vite';
 import { defineConfig, loadEnv, mergeConfig } from 'vite';
 
+import { runtimeModules } from './runtime-modules.js';
+
 // A locale module is a `locales/` sibling named after the locale it provides, such as `en-US.ts` or
 // `zh-CN.js`. Both extensions are accepted because a consumer may build from plugin sources or from an
 // already compiled package. The locale-shaped filename keeps barrels such as `locales/index.ts` out.
@@ -62,6 +64,14 @@ const resolveChunkFileName = (chunk: Rollup.PreRenderedChunk): string => {
 // `APP_BASE_PATH`.
 const BUILD_BASE = './';
 
+const LOOPBACK_AND_WILDCARD_HOSTS = new Set([
+  '127.0.0.1',
+  'localhost',
+  '::1',
+  '0.0.0.0',
+  '::',
+]);
+
 const resolveDevelopmentBase = (): string => {
   const basePath = process.env.APP_BASE_PATH?.trim();
   if (basePath === undefined) {
@@ -108,8 +118,17 @@ export const createAppViteConfig: (
     const env: Record<string, string> = envDirectory
       ? loadEnv(configEnvironment.mode, envDirectory, '')
       : {};
-    const devHost = env.APP_VITE_DEV_HOST?.trim();
-    const devPort = positiveInteger(env.APP_VITE_DEV_PORT) ?? 5173;
+    const devHost = (
+      process.env.APP_VITE_DEV_HOST ?? env.APP_VITE_DEV_HOST
+    )?.trim();
+    const devPort =
+      positiveInteger(process.env.APP_VITE_DEV_PORT ?? env.APP_VITE_DEV_PORT) ??
+      5173;
+    // Use the page hostname for loopback and wildcard binds so localhost, LAN IPs and forwarded ports work.
+    const hmrHost =
+      devHost && !LOOPBACK_AND_WILDCARD_HOSTS.has(devHost.toLowerCase())
+        ? devHost
+        : undefined;
     const sharedConfig: UserConfig = {
       root,
       base:
@@ -119,6 +138,8 @@ export const createAppViteConfig: (
       plugins: [
         react(),
         tailwindcss(),
+        // Shares the application's modules with code the server compiles at run time (vite/runtime-modules.ts).
+        runtimeModules({ appRoot: root }),
         {
           name: 'nocobase:client-plugin-styles',
           apply: 'serve',
@@ -144,7 +165,7 @@ export const createAppViteConfig: (
         configEnvironment.command === 'serve'
           ? {
               hmr: {
-                ...(devHost && devHost !== '0.0.0.0' ? { host: devHost } : {}),
+                ...(hmrHost ? { host: hmrHost } : {}),
                 clientPort: devPort,
               },
             }

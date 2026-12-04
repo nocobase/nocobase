@@ -41,15 +41,6 @@ export default class PluginUnregister extends AppCommand {
         packageName,
         retainRange,
       });
-      if (
-        plan.manualClientEdit ||
-        plan.manualServerEdit ||
-        plan.manualCliEdit
-      ) {
-        throw new Error(
-          'Install TypeScript in the application to safely remove its composition entries.',
-        );
-      }
       if (!plan.changed) {
         this.setStatus('success-noop');
         return { appRoot, packageName, changed: false };

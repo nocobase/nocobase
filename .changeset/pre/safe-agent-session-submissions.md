@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-plugin-agent-sessions': patch
 '@nocobase/app-plugin-file': patch
 ---
 

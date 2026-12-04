@@ -63,10 +63,18 @@ export const mysqlDriver: DatabaseDriverDefinition<
           typeof node.value === 'string' &&
           (node.operator === '$eq' || node.operator === '$ne')
         ) {
-          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](
-            `binary ?? ${node.operator === '$eq' ? '=' : '<>'} binary ?`,
-            [name, node.value],
-          );
+          // Equality narrows the candidates using the column's collation and index.
+          // The binary comparison distinguishes members the collation treats as equal.
+          const comparison =
+            node.operator === '$eq'
+              ? '(?? = ? and binary ?? = binary ?)'
+              : '(?? <> ? or binary ?? <> binary ?)';
+          query[boolean === 'or' ? 'orWhereRaw' : 'whereRaw'](comparison, [
+            name,
+            node.value,
+            name,
+            node.value,
+          ]);
           return { handled: true };
         }
         return { handled: false };

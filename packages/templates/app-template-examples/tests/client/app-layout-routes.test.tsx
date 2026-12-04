@@ -120,3 +120,16 @@ it('shows the trail a page declares, with its record names, in place of the rout
   );
   expect(within(trail).queryByText('Detail')).toBeNull();
 });
+
+it('keeps pages within the theme content width', async () => {
+  await renderLayout(<h1>Detail page</h1>);
+  const content = screen
+    .getByRole('heading', { name: 'Detail page' })
+    .closest('[data-slot="app-content"]');
+  expect(content).toHaveClass('max-w-(--app-layout-content-width)', 'h-full');
+  expect(
+    (content as HTMLElement).style.getPropertyValue(
+      '--app-layout-content-width',
+    ),
+  ).toBe('var(--app-content-max-width)');
+});

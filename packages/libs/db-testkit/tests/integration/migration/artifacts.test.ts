@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createHash } from 'node:crypto';
-import ts from 'typescript';
+import ts from 'typescript6';
 import { afterEach, expect, it } from 'vitest';
 import { generateDatabaseManifests } from '@nocobase/dev-config/build/database-manifests';
 import { loadMigrations, loadSeeds } from '../../../../db/src/index.js';

@@ -55,6 +55,7 @@ import {
   type Agent,
   type ChatRole,
   type AgentActionOption,
+  type AgentReach,
   type AgentChange,
   type AgentName,
   type AgentView,
@@ -369,34 +370,50 @@ export const UsageQuerySchema: z.ZodType<{
   groupId?: string | undefined;
   agentId?: string | undefined;
   userId?: string | undefined;
+  subjectKind?: string | undefined;
+  subjectId?: string | undefined;
   series?: boolean | undefined;
-}> = z.object({
-  from: z
-    .string()
-    .min(1)
-    .max(40)
-    .optional()
-    .describe('The beginning of the reporting period.'),
-  to: z
-    .string()
-    .min(1)
-    .max(40)
-    .optional()
-    .describe('The end of the reporting period.'),
-  groupBy: z
-    .enum(USAGE_GROUP_BYS)
-    .default('agent')
-    .describe('The dimension to group usage by.'),
-  groupId: id.optional().describe('The group identifier.'),
-  agentId: id.optional().describe('The agent identifier.'),
-  userId: id.optional().describe('The user identifier.'),
-  series: queryBoolean.optional().meta({
-    description:
-      'Also break each day of `daily` down by the `groupBy` key (`daily[].series`).',
-  }),
-});
+}> = z
+  .object({
+    from: z
+      .string()
+      .min(1)
+      .max(40)
+      .optional()
+      .describe('The beginning of the reporting period.'),
+    to: z
+      .string()
+      .min(1)
+      .max(40)
+      .optional()
+      .describe('The end of the reporting period.'),
+    groupBy: z
+      .enum(USAGE_GROUP_BYS)
+      .default('agent')
+      .describe('The dimension to group usage by.'),
+    groupId: id.optional().describe('The group identifier.'),
+    agentId: id.optional().describe('The agent identifier.'),
+    userId: id.optional().describe('The user identifier.'),
+    subjectKind: z
+      .string()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe('Only runs on subjects of this kind; given with `subjectId`.'),
+    subjectId: id
+      .optional()
+      .describe('Only runs on this subject; given with `subjectKind`.'),
+    series: queryBoolean.optional().meta({
+      description:
+        'Also break each day of `daily` down by the `groupBy` key (`daily[].series`).',
+    }),
+  })
+  .refine((query) => !query.subjectKind === !query.subjectId, {
+    message: '`subjectKind` and `subjectId` are given together.',
+    path: ['subjectId'],
+  });
 
-export const ModelUsageQuery: z.ZodType<{
+export const UsageRangeQuery: z.ZodType<{
   from?: string | undefined;
   to?: string | undefined;
 }> = z.object({
@@ -961,6 +978,22 @@ export const AgentActionOptionSchema: z.ZodType<AgentActionOption> = z.object({
   grantable: z.boolean().optional(),
   reason: I18nTextSchema.optional(),
 });
+
+export const AgentReachQuery: z.ZodType<{ readonly userId: string }> = z.object(
+  {
+    userId: z.string().min(1).describe('The person who would wake the agent.'),
+  },
+);
+
+export const AgentReachSchema: z.ZodType<AgentReach> = z
+  .object({
+    userId: z.string(),
+    actions: z.array(z.string()).meta({
+      description:
+        'The business action keys the agent would hold, of those `GET /api/agents/actions` lists.',
+    }),
+  })
+  .meta({ ref: 'AgentsAgentReach' });
 
 export const UserRefSchema: z.ZodType<UserRef> = z.object({
   id: z.string(),
@@ -1673,6 +1706,9 @@ export const ConversationUsageSchema: z.ZodType<ConversationUsage> = z
     cacheReadTokens: tokenCount.meta({
       description: 'Input tokens read from the cache over every run.',
     }),
+    cacheWriteTokens: tokenCount.optional().meta({
+      description: 'Input tokens written to the cache over every run.',
+    }),
     outputTokens: tokenCount.meta({
       description: 'Output tokens over every run.',
     }),
@@ -1692,7 +1728,7 @@ export const ConversationUsageSchema: z.ZodType<ConversationUsage> = z
       }),
     costUsd: z.number().nonnegative().nullable().meta({
       description:
-        'What the runs cost in US dollars, over the runs whose coding tool priced them (Claude Code, Pi, OpenCode); null when none did.',
+        'Estimated cost at the current USD model prices, including subscriptions; null when no usage is priced in USD.',
     }),
   })
   .meta({ ref: 'AgentsConversationUsage' });

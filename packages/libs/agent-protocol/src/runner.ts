@@ -163,6 +163,8 @@ export interface ToolCapabilities {
   readonly modelsDetectedAt?: string;
   readonly modelsDetectionStatus?: ModelsDetectionStatus;
   readonly modelsDetectionError?: ModelsDetectionError;
+  /** A redacted diagnostic for the latest failed model listing. */
+  readonly modelsDetectionDetail?: string;
 }
 
 /**
@@ -279,6 +281,7 @@ export const ToolInfoSchema: z.ZodType<ToolInfo> = z
     modelsDetectedAt: z.iso.datetime().optional(),
     modelsDetectionStatus: ModelsDetectionStatusSchema.optional(),
     modelsDetectionError: ModelsDetectionErrorSchema.optional(),
+    modelsDetectionDetail: ToolStatusDetailSchema.optional(),
   })
   .superRefine((tool, context) => {
     if (isNativeTool(tool.kind))
@@ -320,6 +323,7 @@ export const ReportedToolInfoSchema: z.ZodType<ToolInfo> = z
       ModelsDetectionStatusSchema.optional().catch(undefined),
     modelsDetectionError:
       ModelsDetectionErrorSchema.optional().catch(undefined),
+    modelsDetectionDetail: ToolStatusDetailSchema.optional().catch(undefined),
     statusReason: ToolStatusReasonSchema.optional().catch(undefined),
     statusDetail: ToolStatusDetailSchema.optional().catch(undefined),
   })
@@ -582,6 +586,8 @@ export const UpgradeRequiredSchema: z.ZodType<UpgradeRequired> = z.object({
 
 export interface HeartbeatResponse {
   readonly diagnostics?: DiagnosticsRequest;
+  /** The application accepts gzip-compressed JSON for run and job event and terminal reports. */
+  readonly gzipRequests?: boolean;
   readonly enabledTools?: readonly AgentTool[];
   readonly detectTools?: boolean;
   readonly capacity?: RunnerCapacity;
@@ -612,6 +618,7 @@ export interface HeartbeatResponse {
 
 export const HeartbeatResponseSchema: z.ZodType<HeartbeatResponse> = z.object({
   diagnostics: DiagnosticsRequestSchema.optional(),
+  gzipRequests: z.boolean().optional(),
   enabledTools: z.array(AgentToolSchema).optional(),
   detectTools: z.boolean().optional(),
   capacity: RunnerCapacitySchema.optional(),

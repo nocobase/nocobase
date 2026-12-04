@@ -1,4 +1,3 @@
-// @vitest-environment node
 import { createAppAuthorization } from '@nocobase/app-plugin-authorization';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import { describe, expect, it } from 'vitest';

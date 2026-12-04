@@ -8,6 +8,7 @@
     "customConditions": ["development"]
   },
   "include": [
+    "shared/**/*.ts",
     "server/**/*.ts",
     "database/**/*.ts",
     "client/**/*.ts",

@@ -1,4 +1,3 @@
-import { fileURLToPath } from 'node:url';
 import type {
   AdministratedUser,
   UserAdministrationService,
@@ -8,7 +7,11 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator, type DatabaseConnection } from '@nocobase/db';
+import {
+  authenticationMigrations,
+  authorizationMigrations,
+} from './fixtures/migrations.js';
+import type { DatabaseConnection } from '@nocobase/db';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   createUserManagementService,
@@ -32,22 +35,10 @@ describe('atomic user profile and role updates', () => {
   const now = new Date();
 
   beforeEach(async () => {
-    fixture = await createTestDatabase();
-    for (const [packageName, directory] of [
-      [
-        '@nocobase/app-plugin-authentication',
-        '../../app-plugin-authentication/database/migrations',
-      ],
-      [
-        '@nocobase/app-plugin-authorization',
-        '../../app-plugin-authorization/database/migrations',
-      ],
-    ])
-      await createMigrator({
-        database: fixture.database,
-        packageName: packageName!,
-        directory: fileURLToPath(new URL(directory!, import.meta.url)),
-      }).latest();
+    fixture = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations, authorizationMigrations],
+    });
     const connection = fixture.database.connection();
     for (const id of ['alice', 'other'])
       await connection.query

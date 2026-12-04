@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { cp, mkdtemp, rm, symlink } from 'node:fs/promises';
+import { cp, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -32,15 +32,25 @@ if (!dependencyRoot || process.argv.length !== 3) {
       path.join(scratch, 'node_modules'),
       'dir',
     );
+    let oxlint;
+    try {
+      require.resolve('oxlint-tsgolint/package.json');
+      oxlint = require.resolve('oxlint/package.json');
+    } catch (error) {
+      if (error.code !== 'MODULE_NOT_FOUND') throw error;
+    }
+    const lint = oxlint
+      ? [path.join(path.dirname(oxlint), 'bin/oxlint'), '--type-aware', '--deny-warnings']
+      : [path.join(path.dirname(require.resolve('eslint/package.json')), 'bin/eslint.js'), '.', '--max-warnings', '0'];
+    if (!oxlint) {
+      // Installed applications can still use the legacy ESLint preset.
+      await writeFile(
+        path.join(scratch, 'eslint.config.js'),
+        "import { createClientLibraryConfig } from '@nocobase/dev-config/eslint';\nexport default createClientLibraryConfig({ tsconfigRootDir: import.meta.dirname });\n",
+      );
+    }
     const commands = [
-      [
-        'lint',
-        path.join(
-          path.dirname(require.resolve('eslint/package.json')),
-          'bin/eslint.js',
-        ),
-        '.',
-      ],
+      ['lint', ...lint],
       [
         'typecheck',
         path.join(

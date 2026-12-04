@@ -208,6 +208,7 @@ export function RichTextEditor({
   const lastEmittedRef = useRef(value);
 
   // The extensions are created once; they reach the current props and list through this.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [live] = useState(
     () =>
       new Latest({
@@ -231,6 +232,7 @@ export function RichTextEditor({
   });
 
   // Read once, like every extension: a consumer passes a module constant or a memo.
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [extra] = useState(extensions);
   const hasUpload = onUpload !== undefined;
   const allExtensions = useMemo(() => {

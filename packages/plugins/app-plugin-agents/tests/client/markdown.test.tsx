@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 // Conversations and run transcripts hand `mermaid` code blocks to @nocobase/markdown-mermaid, whose own tests
 // cover the drawing; until a diagram is drawn, and when it cannot be, the block shows its source.
 import { render } from '@testing-library/react';

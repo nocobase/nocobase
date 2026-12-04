@@ -1,5 +1,74 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.45
+
+### Patch Changes
+
+- dbf19f9: Keep esbuild's statically linked `@esbuild/linux-x64` when building for `linux-x64-musl` instead of dropping it, and pick the target's member of a scoped platform set by the `os`, `cpu` and `libc` it declares, as an install on the target would. Other plain `linux-<arch>` packages are still treated as glibc builds.
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [65e2003]
+  - @nocobase/dev-config@0.1.0-beta.29
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/db@1.0.0-beta.32
+
+## 1.0.0-beta.44
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [93313a4]
+  - @nocobase/backup@0.1.0-beta.1
+  - @nocobase/app-server@5.0.0-beta.14
+
+## 1.0.0-beta.43
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+  - @nocobase/dev-config@0.1.0-beta.28
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/db@1.0.0-beta.32
+
+## 1.0.0-beta.42
+
+### Minor Changes
+
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- Updated dependencies [ee148ef]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+- Updated dependencies [91beb98]
+  - @nocobase/dev-config@0.1.0-beta.27
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+
+## 1.0.0-beta.41
+
+### Patch Changes
+
+- cc0bf33: Run outstanding sample data when enabled on existing databases. Write seed history only after a successful run and omit disabled sample seeds from dry-run plans. Apply the preview environment's sample data setting on every deployment and document the guidance for adding sample seeds to business changes.
+- Updated dependencies [cc0bf33]
+- Updated dependencies [4561d5f]
+- Updated dependencies [52d0b0d]
+- Updated dependencies [9acf418]
+  - @nocobase/app-server@5.0.0-beta.12
+  - @nocobase/db@1.0.0-beta.31
+  - @nocobase/secrets@0.1.0-beta.2
+
 ## 1.0.0-beta.40
 
 ### Patch Changes

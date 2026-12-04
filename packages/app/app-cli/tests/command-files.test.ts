@@ -1,11 +1,10 @@
 // Commands are found by their path, so a command's directory name is its topic. `dist` is the one topic whose
 // directory name every tool here ignores by default — the repository's .gitignore, both Prettier ignore files and the
-// shared ESLint preset — and the exceptions that let `src/commands/dist/` through are four separate lines in four
+// shared Oxlint preset — and the exceptions that let `src/commands/dist/` through are four separate lines in four
 // files. Losing one fails silently: a new command file never reaches git, or is never formatted or linted. This test
 // is what notices.
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { ESLint } from 'eslint';
 import { getFileInfo } from 'prettier';
 import { beforeAll, describe, expect, it } from 'vitest';
 
@@ -61,14 +60,15 @@ describe('command files', () => {
     expect(ignored).toEqual([]);
   });
 
-  it('are not ignored by ESLint', async () => {
-    const eslint = new ESLint({ cwd: packageRoot });
-    const ignored: string[] = [];
-    for (const file of files) {
-      if (await eslint.isPathIgnored(file)) {
-        ignored.push(path.relative(packageRoot, file));
-      }
-    }
-    expect(ignored).toEqual([]);
+  it('are not ignored by Oxlint', () => {
+    const result = spawnSync(
+      'pnpm',
+      ['exec', 'oxlint', '--debug=files', ...files],
+      { cwd: packageRoot, encoding: 'utf8' },
+    );
+    expect(result.stderr).toBe('');
+    expect(result.status).toBe(0);
+    for (const file of files)
+      expect(result.stdout).toContain(path.relative(packageRoot, file));
   });
 });

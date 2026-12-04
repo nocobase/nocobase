@@ -1,5 +1,18 @@
 # @nocobase/db-mssql
 
+## 0.1.0-beta.8
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+
+## 0.1.0-beta.7
+
+### Patch Changes
+
+- 99a369c: Allow indexed enum equality lookups while preserving case-sensitive filtering under the supported default collations. Add indexes for agent session lookups by subject and scheduler occurrence reconciliation by status.
+- @nocobase/db@1.0.0-beta.32
+
 ## 0.1.0-beta.6
 
 ### Patch Changes

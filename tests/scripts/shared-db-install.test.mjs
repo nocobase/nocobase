@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import test from 'node:test';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 const repoRoot = path.resolve(import.meta.dirname, '../..');
 

@@ -284,6 +284,7 @@ describe('app client routes', () => {
       { name: 'numeric-examples', authorizedAs: 'numeric-examples' },
       { name: 'i18n-examples', authorizedAs: 'i18n-examples' },
       { name: 'external-crm', authorizedAs: 'external-crm' },
+      { name: 'user-scopes', authorizedAs: 'user-scopes' },
       { name: 'ai-translation', authorizedAs: null },
       { name: 'ai-structured-extraction', authorizedAs: null },
       { name: 'ai-form-fill', authorizedAs: null },

@@ -1,5 +1,3 @@
-import { fileURLToPath } from 'node:url';
-
 import type {
   AdministratedUser,
   UserAdministrationService,
@@ -8,7 +6,7 @@ import {
   createTestDatabase,
   type TestDatabase,
 } from '@nocobase/app-testing/server';
-import { createMigrator } from '@nocobase/db';
+import { authenticationMigrations } from './fixtures/migrations.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -34,18 +32,10 @@ describe('a role scope guarding the accounts it protects', () => {
   let service: UserManagementService;
 
   beforeEach(async () => {
-    testDatabase = await createTestDatabase();
-    // The service locks the account's row before acting on it.
-    await createMigrator({
-      database: testDatabase.database,
-      packageName: '@nocobase/app-plugin-authentication',
-      directory: fileURLToPath(
-        new URL(
-          '../../app-plugin-authentication/database/migrations',
-          import.meta.url,
-        ),
-      ),
-    }).latest();
+    testDatabase = await createTestDatabase({
+      template: true,
+      migrations: [authenticationMigrations],
+    });
     const now = new Date();
     for (const id of ['owner', 'member'])
       await testDatabase.database

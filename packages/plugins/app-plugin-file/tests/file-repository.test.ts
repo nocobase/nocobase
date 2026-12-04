@@ -1173,7 +1173,7 @@ describe('API document', () => {
     });
     expect(
       (
-        document.components?.schemas?.AttachmentsCreateValues as {
+        document.components!.schemas!.AttachmentsCreateValues as {
           properties: Record<string, unknown>;
         }
       ).properties,

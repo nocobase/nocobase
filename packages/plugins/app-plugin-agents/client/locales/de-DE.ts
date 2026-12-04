@@ -267,8 +267,20 @@ const deDE: LocaleResource<typeof enUS> = {
         runs: 'Ausführungen',
       },
       actionsHint:
-        'Aktionen, die dieser Agent in den Geschäftsdaten ausführen darf. Auch die Person, die ihn gestartet hat, muss dazu berechtigt sein.',
+        'Alle Agenten haben dieselben Aktionen, die die Plugins der Anwendung festlegen. Ein Agent handelt nur, wo auch die Person, die ihn gestartet hat, handeln darf. Damit jemand etwas über einen Agenten tun kann, gewähren Sie es seiner Rolle unter',
+      actionsRoles: 'Rollen und Berechtigungen',
+      actionsHumanOnly: 'Nur Personen',
       actionsNone: 'Dieser Agent hat keine Geschäftsaktionen.',
+      reachTitle: 'Vorschau für eine Person',
+      reachPick: 'Person auswählen',
+      reachHint:
+        'Wählen Sie eine Person, um zu sehen, welche dieser Aktionen sie über diesen Agenten ausführen könnte.',
+      reachUnavailable: 'Die Vorschau ist nicht verfügbar.',
+      reachAll: '{{name}} könnte all dies über diesen Agenten tun.',
+      reachNone:
+        'Die Rollen von {{name}} gewähren keine dieser Aktionen; dieser Agent kann nichts für diese Person tun.',
+      reachSome:
+        'Durchgestrichen: den Rollen von {{name}} nicht gewährt. Gewähren unter',
       skillsHint:
         'Diese Standardfähigkeiten des Teams gelten für jeden Lauf aller Agenten. Sie können sie auf der Seite „Fähigkeiten“ ändern.',
       skillsNone: 'Noch keine Standardfähigkeiten für das Team.',
@@ -831,6 +843,12 @@ const deDE: LocaleResource<typeof enUS> = {
         'Der Grenzwert von {{tools}} liegt über der maximalen Anzahl gleichzeitiger Ausführungen ({{slots}}): Höchstens werden {{slots}} gleichzeitig ausgeführt.',
       noneChecked:
         'Überprüfen Sie oben ein Codierungstool, um es einzuschränken.',
+    },
+    modelDetection: {
+      failed: 'Modellerkennung fehlgeschlagen',
+      timedOut: 'Zeitüberschreitung bei der Modellerkennung',
+      commandFailed: 'Befehl zum Auflisten der Modelle fehlgeschlagen',
+      invalidResponse: 'Ungültige Antwort beim Auflisten der Modelle',
     },
     toolTable: {
       tool: 'Werkzeug',

@@ -6,10 +6,17 @@ export default defineConfig({
   test: {
     projects: [
       createNodeVitestConfig({
-        test: { name: 'server', include: ['tests/**/*.test.ts'] },
+        test: {
+          name: 'node',
+          include: ['tests/**/*.test.{ts,tsx}'],
+          exclude: ['tests/client/**'],
+        },
       }),
       createReactVitestConfig({
-        test: { name: 'client', include: ['tests/**/*.test.tsx'] },
+        test: {
+          name: 'client',
+          include: ['tests/client/**/*.test.{ts,tsx}'],
+        },
       }),
     ],
   },

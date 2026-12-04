@@ -18,10 +18,12 @@ import type {
   NotificationPreferenceStore,
 } from '../server/preferences.js';
 import { createNotificationRegistry } from '../server/registry.js';
+import { DatabaseNotificationStore } from '../server/store.js';
 import { NotificationTemplateRegistry } from '../server/templates.js';
 import { notificationUserLocalesToken } from '../server/tokens.js';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ProviderSendResult } from '../server/types.js';
+import { createNotificationTestDatabase } from './helpers/database.js';
 import { FakeNotificationStore } from './helpers/fake-notification-store.js';
 import { InlineJobExecutor } from './helpers/inline-job-executor.js';
 
@@ -62,6 +64,8 @@ class MemoryPreferenceStore implements NotificationPreferenceStore {
 function harness(
   options: {
     readonly emailOnly?: boolean;
+    readonly database?: DatabaseManager;
+    readonly initializeInbox?: () => Promise<void>;
     /** Each person's chosen language. */
     readonly locales?: Readonly<Record<string, string>>;
     /** Each person's push devices. */
@@ -83,6 +87,9 @@ function harness(
     class UserChannel implements ChannelInstance {
       static readonly type = type;
       readonly recipientKey = recipientKey;
+      async initialize() {
+        if (type === 'in-app') await options.initializeInbox?.();
+      }
       validateMessage(value: unknown) {
         const message = value as { to: object[]; title: string };
         return { message, recipients: message.to };
@@ -145,9 +152,16 @@ function harness(
     sample: { title: 'Sample' },
   });
   const preferences = new MemoryPreferenceStore();
-  const store = new FakeNotificationStore();
+  const store = options.database
+    ? new DatabaseNotificationStore(options.database)
+    : new FakeNotificationStore();
+  const channels = {
+    inbox: { type: 'in-app', enabled: true },
+    mail: { type: 'email', enabled: true },
+    push: { type: 'web-push' },
+  };
   const manager = createNotificationManager({
-    database: {} as DatabaseManager,
+    database: options.database ?? ({} as DatabaseManager),
     executor: new InlineJobExecutor(),
     store,
     registry,
@@ -174,15 +188,9 @@ function harness(
         }
       : {}),
     logger: createLogger({ level: 'silent' }),
-    config: {
-      channels: {
-        inbox: { type: 'in-app' },
-        mail: { type: 'email' },
-        push: { type: 'web-push' },
-      },
-    },
+    config: { channels },
   });
-  return { manager, sent, composed, preferences, store };
+  return { manager, sent, composed, preferences, store, channels };
 }
 
 describe('notify()', () => {
@@ -261,6 +269,91 @@ describe('notify()', () => {
         channelType: 'email',
         reason: 'preference',
       });
+    } finally {
+      await h.manager.close();
+    }
+  });
+
+  it.each([
+    { outage: 'disabled', userId: 'bob', expectedTypes: ['in-app'] },
+    {
+      outage: 'startup failure',
+      userId: 'alice',
+      expectedTypes: ['email', 'in-app'],
+    },
+  ])(
+    'retries the required inbox under the same key after $outage',
+    async ({ outage, userId, expectedTypes }) => {
+      const database = await createNotificationTestDatabase();
+      const initializeInbox = vi.fn(async () => {});
+      if (outage === 'startup failure')
+        initializeInbox.mockRejectedValueOnce(
+          new Error('Inbox startup failed.'),
+        );
+      const h = harness({ database: database.database, initializeInbox });
+      try {
+        h.channels.inbox.enabled = outage !== 'disabled';
+        const kind = 'approval.requested';
+        const input = {
+          to: [userId],
+          idempotencyKey: 'retry-inbox',
+          data: { title: 'Budget' },
+        };
+        await expect(h.manager.notify(kind, input)).rejects.toMatchObject({
+          code: 'NOTIFICATION_TRANSPORT_UNAVAILABLE',
+        });
+        await expect(
+          h.store.getLogByIdempotencyKey(input.idempotencyKey),
+        ).resolves.toBeUndefined();
+        expect(h.sent).not.toHaveBeenCalled();
+
+        h.channels.inbox.enabled = true;
+        const first = await h.manager.notify(kind, input);
+        expect(first.send?.deduplicated).toBe(false);
+        expect(
+          first.send?.deliveries.map(({ channelType }) => channelType).sort(),
+        ).toEqual(expectedTypes);
+        await expect(h.manager.notify(kind, input)).resolves.toMatchObject({
+          send: {
+            notificationId: first.send!.notificationId,
+            deduplicated: true,
+          },
+        });
+        await expect(
+          h.manager.notify(kind, { ...input, data: { title: 'Travel' } }),
+        ).rejects.toMatchObject({
+          code: 'IDEMPOTENCY_KEY_CONFLICT',
+        });
+        expect(h.sent.mock.calls.map(([type]) => type).sort()).toEqual(
+          expectedTypes,
+        );
+        expect(h.sent).toHaveBeenCalledWith(
+          'in-app',
+          expect.objectContaining({ recipient: { userId } }),
+        );
+      } finally {
+        await h.manager.close();
+        await database.destroy();
+      }
+    },
+  );
+
+  it('still records an unavailable optional channel as skipped and replays that result', async () => {
+    const h = harness({ emailOnly: true });
+    try {
+      h.channels.mail.enabled = false;
+      const kind = 'approval.requested';
+      const input = { to: ['alice'], idempotencyKey: 'optional-offline' };
+      const first = await h.manager.notify(kind, input);
+      expect(first).toEqual({
+        kind,
+        skipped: [
+          { userId: 'alice', channelType: 'email', reason: 'no_channel' },
+        ],
+      });
+      h.channels.mail.enabled = true;
+      await expect(h.manager.notify(kind, input)).resolves.toEqual(first);
+      expect(h.sent).not.toHaveBeenCalled();
     } finally {
       await h.manager.close();
     }

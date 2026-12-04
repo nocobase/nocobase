@@ -1,5 +1,91 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.15
+
+### Minor Changes
+
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- dbf19f9: Let a runtime module source keep its generated styles inside the element the host renders it in (`styleScope`): every rule is prefixed with `:where(<scope>)`, so a utility the source merely mentions, such as `hidden` in a comment, no longer hides elements of the application, such as its sidebar.
+- @nocobase/caching@1.0.0-beta.5
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-mssql@0.1.0-beta.8
+  - @nocobase/db-mysql@0.1.0-beta.7
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-postgres@0.1.0-beta.6
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 5.0.0-beta.14
+
+### Patch Changes
+
+- 10906e8: Allow managed applications to be deployed at a nested base path.
+  Allow standalone proxies to prepare upstream HTTP and WebSocket headers after resolving the target.
+- Updated dependencies [99a369c]
+  - @nocobase/db-postgres@0.1.0-beta.6
+  - @nocobase/db-mysql@0.1.0-beta.6
+  - @nocobase/db-mssql@0.1.0-beta.7
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 5.0.0-beta.13
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+- Updated dependencies [bb3f461]
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/db-mssql@0.1.0-beta.6
+  - @nocobase/db-mysql@0.1.0-beta.5
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-postgres@0.1.0-beta.5
+  - @nocobase/db-sqlite@0.1.0-beta.6
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 5.0.0-beta.12
+
+### Minor Changes
+
+- 4561d5f: Add a message broker for publishing and consuming messages within and across applications: business events, asynchronous commands and integration with external systems. Plugins publish and consume through logical names that the `messageBroker` configuration maps to the middleware's resources, so switching middleware changes configuration only. Backends declare their capabilities, and the service refuses at startup or at the call a subscription or call that needs one the backend lacks; startup fails naming any middleware resource that does not exist. Messages published inside a database transaction are stored in an outbox and sent after the commit, never after a rollback, and survive a crash; subscriptions can use an inbox that records each message in the same transaction as the handler's database writes, so a repeated message does not repeat them. Backend packages run the shared backend contract tests from `@nocobase/message-broker/contract`. The default and examples templates register the in-memory backend and the outbox plugin, the examples template adds a runnable example plugin with business tables, and the application development Skill gains a guide to choosing between jobs, queues and the message broker and to using it.
+- 52d0b0d: Configure audit capture for application operations and send events to multiple named destinations, including JSON Lines files. Configuring a destination enables explicitly declared audit operations by default. Audit uses the application authentication settings for its trusted proxies and forwarded IP headers.
+
+  The official templates assemble auditing with `AuditProvider` and ship the file driver. Custom application composition roots can add the provider and the audit configuration factory when they use audit routes or transports. Applications using only `@nocobase/app-server` can start without the audit package.
+
+  Built-in audit operations store English default names and translation keys. The official templates load Repository labels in the viewer's language, and JSON Lines keeps the original event names. Separate labels identify assigning and removing permission sets and enabling and disabling users and keys.
+
+### Patch Changes
+
+- cc0bf33: Run outstanding sample data when enabled on existing databases. Write seed history only after a successful run and omit disabled sample seeds from dry-run plans. Apply the preview environment's sample data setting on every deployment and document the guidance for adding sample seeds to business changes.
+- Updated dependencies [cc0bf33]
+- Updated dependencies [4561d5f]
+- Updated dependencies [52d0b0d]
+- Updated dependencies [9acf418]
+  - @nocobase/db@1.0.0-beta.31
+  - @nocobase/message-broker@0.1.0-beta.0
+  - @nocobase/secrets@0.1.0-beta.2
+  - @nocobase/db-mssql@0.1.0-beta.6
+  - @nocobase/db-mysql@0.1.0-beta.5
+  - @nocobase/db-oracle@0.1.0-beta.5
+  - @nocobase/db-postgres@0.1.0-beta.5
+  - @nocobase/db-sqlite@0.1.0-beta.6
+
 ## 5.0.0-beta.11
 
 ### Patch Changes

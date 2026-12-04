@@ -94,7 +94,7 @@ export function createBriefSectionRegistry(): BriefSectionRegistry {
   };
 }
 
-/** The subject's context with every contributed section after it, as the brief's context layer gets it. */
+/** Append contributed sections in the prompt layer selected by the subject. */
 export async function withSections(
   conn: DatabaseConnection,
   sections: BriefSectionRegistry | undefined,
@@ -121,6 +121,14 @@ export async function withSections(
     if (text?.trim()) added.push(text.trim());
   }
   if (added.length === 0) return assembly;
+  if (assembly.briefSections === 'turn')
+    return {
+      ...assembly,
+      turn: {
+        ...assembly.turn,
+        prompt: [assembly.turn.prompt, ...added].join('\n\n'),
+      },
+    };
   return {
     ...assembly,
     context: [assembly.context.trim(), ...added]

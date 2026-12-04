@@ -1,13 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
-import type {
-  DatabaseConnection,
-  DatabaseManager,
-  Repository,
-  RepositoryPolicy,
-  RepositoryQuery,
-  ScopedRepository,
+import {
+  CollectionResolutionError,
+  type CollectionMetadataStore,
+  type CollectionMetadataStoreConfig,
+  type DatabaseConnection,
+  type DatabaseManager,
+  type Repository,
+  type RepositoryPolicy,
+  type RepositoryQuery,
+  type ScopedRepository,
 } from '@nocobase/db';
 import type { driveManagerToken } from '@nocobase/app-server/drive';
 import type { ServiceToken } from '@nocobase/service-provider';
@@ -18,6 +21,7 @@ import type {
   UploadOneResult,
   UploadManyResult,
 } from '../shared/types.js';
+import { listCollectionMetadata } from './collection-metadata.js';
 import {
   FileUsageRegistry,
   type FileUsageConfig,
@@ -165,7 +169,7 @@ export interface LocalDiskCollection {
 export interface LocalDiskUsage {
   /** The Drive's default disk stores objects on this host's file system. */
   readonly defaultDiskIsLocal: boolean;
-  /** File Collections, on every checked connection, holding at least one record on a local disk. */
+  /** File Collections holding at least one record on a local disk. */
   readonly collections: readonly LocalDiskCollection[];
   /** Connections whose Collections could not be read, so their files are of unknown location. */
   readonly uncheckedConnections: readonly string[];
@@ -186,8 +190,13 @@ export interface FileUsageStats {
 /** The part of the database configuration that names its connections. */
 interface DatabaseConnectionsConfig {
   readonly default?: unknown;
-  readonly connections?: Readonly<Record<string, unknown>>;
+  readonly connections?: Readonly<
+    Record<string, { readonly metadataStore?: MetadataStore }>
+  >;
+  readonly metadataStore?: MetadataStore;
 }
+
+type MetadataStore = CollectionMetadataStore | CollectionMetadataStoreConfig;
 
 /** The configured connection names, the default first, so every connection's file Collections are checked. */
 function configuredConnections(
@@ -200,6 +209,54 @@ function configuredConnections(
   return first && names.includes(first)
     ? [first, ...names.filter((name) => name !== first)]
     : names;
+}
+
+function isMissingCollection(error: unknown, collection: string): boolean {
+  if (
+    !(error instanceof CollectionResolutionError) ||
+    error.issues.length !== 1
+  )
+    return false;
+  const [issue] = error.issues;
+  return (
+    issue.code === 'COLLECTION_SCHEMA_DRIFT' &&
+    issue.path.length === 2 &&
+    issue.path[0] === 'metadata' &&
+    issue.path[1] === collection &&
+    issue.message.startsWith(
+      `Metadata Collection "${collection}" maps to missing physical table `,
+    )
+  );
+}
+
+async function usesLocalDisk(
+  connection: DatabaseConnection,
+  collection: string,
+  local: readonly string[],
+): Promise<boolean> {
+  const definition = await connection.collections
+    .get(collection)
+    .catch((error: unknown) => {
+      if (isMissingCollection(error, collection)) return undefined;
+      throw error;
+    });
+  if (!definition || (definition.kind ?? 'table') !== 'table') return false;
+
+  try {
+    return await connection.repository<FileRecord>(collection).exists({
+      filter: (f) => f.or(local.map((disk) => f.string('disk').eq(disk))),
+    });
+  } catch (error) {
+    // The definition may still be cached after the physical table was dropped.
+    const current = await connection.collections
+      .refresh(collection)
+      .catch((refreshError: unknown) => {
+        if (isMissingCollection(refreshError, collection)) return undefined;
+        throw refreshError;
+      });
+    if (!current) return false;
+    throw error;
+  }
 }
 
 export class ServerFileRepositoryManager {
@@ -257,7 +314,7 @@ export class ServerFileRepositoryManager {
 
   /**
    * Reports which file Collections keep objects on a local file-system disk, which other instances of the application
-   * cannot read. Read-only: one schema scan per configured connection and one existence query per file Collection.
+   * cannot read. Migration metadata identifies file Collections by their field layout.
    * Disks are identified by name and driver only; their locations and credentials are never read. A connection that
    * cannot be read is listed in `uncheckedConnections` instead of failing the whole report.
    */
@@ -278,28 +335,26 @@ export class ServerFileRepositoryManager {
     const uncheckedConnections: string[] = [];
     if (local.length === 0)
       return { defaultDiskIsLocal, collections, uncheckedConnections };
-    const connectionNames = configuredConnections(
-      this.config?.get<DatabaseConnectionsConfig>('database'),
-    );
+    const database = this.config?.get<DatabaseConnectionsConfig>('database');
+    const connectionNames = configuredConnections(database);
     const names = connectionNames?.length ? connectionNames : [undefined];
     for (const name of names) {
       let connection: DatabaseConnection | undefined;
       try {
         connection = this.database.connection(name);
-        for await (const definition of connection.collections.scan()) {
-          const collection = definition.name;
-          if (!collection || (definition.kind ?? 'table') !== 'table') continue;
-          const fields = new Set(
-            (definition.fields ?? []).map(({ name }) => name),
-          );
-          if (!FILE_COLUMNS.every((column) => fields.has(column))) continue;
-          const used = await connection
-            .repository<FileRecord>(collection)
-            .exists({
-              filter: (f) =>
-                f.or(local.map((disk) => f.string('disk').eq(disk))),
-            });
-          if (used)
+        const store =
+          database?.connections?.[connection.name]?.metadataStore ??
+          database?.metadataStore;
+        for await (const { name: collection, fields } of listCollectionMetadata(
+          connection,
+          store,
+        )) {
+          if (
+            !fields ||
+            !FILE_COLUMNS.every((column) => Object.hasOwn(fields, column))
+          )
+            continue;
+          if (await usesLocalDisk(connection, collection, local))
             collections.push({ connection: connection.name, collection });
         }
       } catch {

@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The install script with the universal tarballs, which carry no Node: it checks the machine's `node` before
  * downloading, links the installation's `node` to it for the service, and with `--runner` warns about a missing `pnpm`.

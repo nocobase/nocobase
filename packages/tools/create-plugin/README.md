@@ -19,7 +19,7 @@ The current directory may be below the application root; `--dir` selects another
 
 ## Application dependencies and workspace settings
 
-Install the application before creating plugins. The generator resolves dependency versions from the application's installed packages, including its runtime packages, and uses exact versions for external dependencies. Real local packages retain workspace references. Missing, ambiguous or incompatible dependencies fail before writing files: install a compatible dependency in the application, then retry. It does not choose unrelated latest versions from the registry.
+Install the application before creating plugins. The generator resolves dependency versions from the application's installed packages, including its runtime packages, and uses exact versions for external dependencies. Each generated plugin installs its own TypeScript 7 compiler, including in an application that uses TypeScript 6. Real local packages retain workspace references. Missing, ambiguous or incompatible dependencies fail before writing files: install a compatible dependency in the application, then retry. It does not choose unrelated latest versions from the registry.
 
 Existing workspace settings and comments are preserved. The generator adds `packages/*` only when necessary, honors explicit exclusions, and rejects duplicate package names and existing application dependency declarations. `--no-install` writes the plugin and project changes without installing; run `pnpm install` before registration. An installation failure keeps generated files and project edits so installation can be retried without regenerating the plugin.
 

@@ -2,6 +2,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 
+import Status from '../src/commands/status.ts';
+import { localCommand } from './command-fixture.ts';
 import { createEchoAdapter } from '../src/agent/adapters/echo.ts';
 import { RunnerDaemon } from '../src/core/loop.ts';
 import {
@@ -41,7 +43,7 @@ describe('permanent runner revocation', () => {
       const server = new FakeServer();
       await server.listen();
       try {
-        await registerRunner(server.url, env);
+        await server.seedRunner(home);
         server.authFailure = { route, reason };
         const daemon = startDaemon(env);
         expect(await daemon.exited).toBe(3);
@@ -59,31 +61,15 @@ describe('permanent runner revocation', () => {
         if (route === RUNNER_ROUTES.heartbeat)
           expect(daemon.output()).not.toContain('gc:');
         const before = server.requests;
-        for (const args of [['start', '--foreground'], ['start']]) {
-          const result = await cli(args, env);
-          expect(result.code).toBe(3);
-          expect(result.stderr).toContain('register again');
-        }
-        expect(server.requests).toBe(before);
-        const status = JSON.parse(
-          (await cli(['status', '--json'], env)).stdout,
+        const status = await localCommand(Status, home);
+        expect((await status.run()).apps[0]?.revoked).toEqual(
+          registration.revoked,
         );
-        expect(status.result.apps[0].revoked).toEqual(registration.revoked);
-        const supervised = await cli(['service', 'run'], env);
-        expect(supervised.code).toBe(process.platform === 'darwin' ? 0 : 3);
-        const logsDir = path.join(home, 'logs');
-        const journals = readdirSync(logsDir).filter((name) =>
-          /^runner\.\d{4}-\d{2}-\d{2}\.\d+\.log$/.test(name),
-        );
-        expect(journals.length).toBeGreaterThan(0);
-        expect(
-          journals
-            .map((name) => readFileSync(path.join(logsDir, name), 'utf8'))
-            .join('\n'),
-        ).toContain('register again');
-        expect(server.requests).toBe(before);
         await server.close();
-        expect((await cli(['start', '--foreground'], env)).code).toBe(3);
+        const foreground = await cli(['start', '--foreground'], env);
+        expect(foreground.code).toBe(3);
+        expect(foreground.stderr).toContain('register again');
+        expect(server.requests).toBe(before);
       } finally {
         await server.close();
         removeDir(home);
@@ -91,6 +77,47 @@ describe('permanent runner revocation', () => {
       }
     },
   );
+
+  it('rejects background and service starts locally and reports a saved revocation', async () => {
+    const home = tempDir();
+    const env = cliEnv(home);
+    const paths = runnerPaths(home, workRootOf(home));
+    const server = new FakeServer();
+    await server.listen();
+    try {
+      await server.seedRunner(home);
+      const [connection] = await readConnections(paths);
+      await markRevoked(connection!.registration, 'RUNNER_REVOKED', paths);
+      const before = server.requests;
+      const [background, status, supervised] = await Promise.all([
+        cli(['start'], env),
+        cli(['status', '--json'], env),
+        cli(['service', 'run'], env),
+      ]);
+      expect(background.code).toBe(3);
+      expect(background.stderr).toContain('register again');
+      expect(JSON.parse(status.stdout).result.apps[0].revoked).toMatchObject({
+        reason: 'RUNNER_REVOKED',
+        at: expect.any(String),
+      });
+      expect(supervised.code).toBe(process.platform === 'darwin' ? 0 : 3);
+      const logsDir = path.join(home, 'logs');
+      const journals = readdirSync(logsDir).filter((name) =>
+        /^runner\.\d{4}-\d{2}-\d{2}\.\d+\.log$/.test(name),
+      );
+      expect(journals.length).toBeGreaterThan(0);
+      expect(
+        journals
+          .map((name) => readFileSync(path.join(logsDir, name), 'utf8'))
+          .join('\n'),
+      ).toContain('register again');
+      expect(server.requests).toBe(before);
+    } finally {
+      await server.close();
+      removeDir(home);
+      removeDir(workRootOf(home));
+    }
+  });
 
   it('keeps serving the other application, then stops when both are revoked', async () => {
     const home = tempDir();
@@ -101,8 +128,8 @@ describe('permanent runner revocation', () => {
     await second.listen();
     let daemon: ReturnType<typeof startDaemon> | undefined;
     try {
-      await registerRunner(first.url, env);
-      await registerRunner(second.url, env);
+      await first.seedRunner(home);
+      await second.seedRunner(home);
       first.authFailure = {
         route: RUNNER_ROUTES.heartbeat,
         reason: 'RUNNER_REVOKED',
@@ -167,7 +194,7 @@ describe('permanent runner revocation', () => {
     const server = new FakeServer();
     await server.listen();
     try {
-      await registerRunner(server.url, cliEnv(home));
+      await server.seedRunner(home);
       const connections = await readConnections(paths);
       connections[0]!.registration.revoked = {
         at: new Date().toISOString(),

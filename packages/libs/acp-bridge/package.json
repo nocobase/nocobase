@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/acp-bridge",
-  "version": "1.0.0-beta.8",
+  "version": "1.0.0-beta.9",
   "description": "Runs a person's coding agents on their own computer for a NocoBase application's agent sessions, over the Agent Client Protocol, and the wire protocol between that bridge and the application",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -53,15 +53,14 @@
   },
   "files": [
     "dist",
-    "CHANGELOG.md",
     "README.md"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -74,7 +73,8 @@
   "devDependencies": {
     "@nocobase/dev-config": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"

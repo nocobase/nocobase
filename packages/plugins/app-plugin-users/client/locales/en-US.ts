@@ -163,6 +163,63 @@ const messages = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: 'Specific users',
+      role: 'Users with a role',
+    },
+    conditions: 'Conditions',
+    conditionLabel: 'Condition {{position}}: {{title}}',
+    empty: 'No conditions yet. Add one to choose who is included.',
+    addCondition: 'Add condition',
+    or: 'or',
+    anyCondition:
+      'Anyone who matches any condition is included; people who match several are counted once.',
+    moveUp: 'Move {{label}} up',
+    moveDown: 'Move {{label}} down',
+    remove: 'Remove {{label}}',
+    unknownType:
+      'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',
+    preview: 'Preview users',
+    previewing: 'Previewing…',
+    previewResult: 'Preview result',
+    previewRefused:
+      'A condition could not be resolved. Fix the marked condition and preview again.',
+    resolvedCount_one: '{{count}} user',
+    resolvedCount_other: '{{count}} users',
+    andMore_one: 'and {{count}} more',
+    andMore_other: 'and {{count}} more',
+    searchUsers: 'Search users by name',
+    searchUsersFor: 'Search users for {{label}}',
+    unavailableUser: 'Unavailable user',
+    loading: 'Loading…',
+    searching: 'Searching…',
+    loadMore: 'Load more ({{shown}} of {{total}})',
+    noUsersFound: 'No users found',
+    loadUsersFailed: 'Users could not be loaded.',
+    searchRoles: 'Search roles',
+    searchRolesFor: 'Search roles for {{label}}',
+    roleScopeFor: 'Role type for {{label}}',
+    multipleRoles: 'Multiple roles',
+    noRolesFound: 'No roles found',
+    loadRolesFailed: 'Roles could not be loaded.',
+    missingRole: 'Deleted role: {{role}}',
+    missingRoleScope: 'The role type “{{scope}}” no longer exists.',
+    invalidCondition:
+      "This condition's saved settings are invalid. Reset it or remove it.",
+    resetCondition: 'Reset condition',
+    errors: {
+      incomplete: 'Complete this condition or remove it.',
+      typeNotFound: 'This condition type is not available on the server.',
+      subjectRequired:
+        'This condition depends on who starts the work, and there is no such person to preview it for.',
+      referenceNotFound:
+        'Something this condition refers to no longer exists, such as a deleted role. Update or remove it.',
+      invalidParams: 'This condition is incomplete or invalid.',
+      previewFailed: 'The users could not be previewed. Try again.',
+    },
+  },
   accept: {
     title: 'Accept the invitation',
     language: 'Language',

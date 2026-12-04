@@ -34,6 +34,10 @@ import {
   LastUsed,
 } from '../components/key-parts.js';
 
+/** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
+const PHONE_PLUS =
+  'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
+
 const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 
 /** What the list's outlet gives a key's pages: a way to refresh the list after a change. */
@@ -100,9 +104,15 @@ export default function SystemKeysPage(): ReactElement {
         actions={
           <>
             {mayManage && (
-              <Button nativeButton={false} render={<Link to='create' />}>
-                <PlusIcon aria-hidden />
-                {t('system.newKey')}
+              <Button
+                className={PHONE_PLUS}
+                nativeButton={false}
+                render={<Link to='create' />}
+                aria-label={t('system.newKey')}
+              >
+                <PlusIcon aria-hidden data-icon='inline-start' />
+                {/* A phone shows the plus alone, beside the page's title. */}
+                <span className='max-sm:sr-only'>{t('system.newKey')}</span>
               </Button>
             )}
             <Popover open={moreOpen} onOpenChange={setMoreOpen}>

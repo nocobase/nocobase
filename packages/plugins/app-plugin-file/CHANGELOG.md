@@ -1,5 +1,52 @@
 # @nocobase/app-plugin-file
 
+## 1.0.0-beta.37
+
+### Patch Changes
+
+- 12a2031: Speed up cluster readiness checks by discovering file Collections from migration metadata across database drivers.
+- e29cabb: Remove Studio-specific project and issue items from the Core UI Library and update the application Skills for the capabilities available in Core.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 1.0.0-beta.36
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-client@4.0.0-beta.15
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/service-provider@0.0.2-beta.2
+
+## 1.0.0-beta.35
+
+### Patch Changes
+
+- 1952789: Declare whether each product plugin is enabled by default, preinstalled only, available separately, or deprecated.
+- cf23bfe: Stop publishing CHANGELOG.md in the package; the changelog stays in the repository.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [cf23bfe]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+
 ## 1.0.0-beta.34
 
 ### Minor Changes

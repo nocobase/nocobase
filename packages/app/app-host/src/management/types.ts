@@ -112,6 +112,27 @@ export interface HostDeploymentSet {
   deployments: HostDeploymentSpec[];
   /** The environment the set is for: it replaces only that scope's Apps. */
   scope?: HostScope;
+  /** Opt in to per-deployment preflight failures on restore. Apply ignores this option. */
+  partial?: boolean;
+}
+
+export type HostRejectedDeploymentCode =
+  | 'DEPLOYMENT_SPEC_INVALID'
+  | 'DEPLOYMENT_DUPLICATE'
+  | 'ARTIFACT_APP_MISMATCH'
+  | 'DEPLOYMENT_BACKEND_MISMATCH'
+  | 'DEPLOYMENT_IDENTITY_CONFLICT'
+  | 'APP_OWNED_BY_OTHER_SCOPE';
+
+export interface HostRejectedDeployment {
+  /** Position within the requested set's deployments. */
+  index: number;
+  appId: string | null;
+  deploymentId: string | null;
+  errorCode: HostRejectedDeploymentCode;
+  field?: string;
+  /** Diagnostic text. Use errorCode for programmatic decisions. */
+  error: string;
 }
 
 export type DeploymentObservedState =
@@ -194,6 +215,8 @@ export interface ApplyDeploymentSetResult {
   status: HostStatus;
   /** For a set with a scope: the scope's revision after the call, which a newer set has to exceed. */
   revision?: number;
+  /** Present on partial restores, including an empty array when no deployment was rejected. */
+  rejected?: HostRejectedDeployment[];
 }
 
 /** How a recorded deployment stands. `interrupted`: the Host that ran it stopped before it finished. */
@@ -296,6 +319,8 @@ export interface HostBackendCapabilities {
   images: boolean;
   /** Backs an App's databases and files up and restores them on request (`createBackup`, `restoreBackup`). */
   backup: boolean;
+  /** Keeps backup archives when the App's business data is purged. */
+  keepBackupsOnPurge?: boolean;
   logs: boolean;
   urlModes: ('path' | 'subdomain')[];
 }
@@ -316,6 +341,7 @@ export interface HostDescription {
   /** Identifies this Host process; changes when it restarts. */
   hostId: string;
   backends: HostBackendDescription[];
+  capabilities?: { partialRestore?: boolean };
 }
 
 export interface HostScopeCheck {

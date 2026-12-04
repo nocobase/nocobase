@@ -133,17 +133,6 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Split provider-key fragment in a streaming redaction test"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = [
-  '''(?:^|/)packages/plugins/app-plugin-agent-sessions/tests/server/service\.test\.ts$''',
-]
-regexes = [
-  '''^(?:sk-proj-abc123def4)$''',
-]
-
-[[allowlists]]
 description = "Fixed authentication secret for isolated API documentation tests"
 targetRules = ["generic-api-key"]
 condition = "AND"
@@ -166,17 +155,6 @@ regexes = [
 ]
 
 [[allowlists]]
-description = "Fixed authentication secret for isolated invitation tests"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = [
-  '''(?:^|/)packages/plugins/app-plugin-projects/tests/helpers/invitation-app\.ts$''',
-]
-regexes = [
-  '''^(?:invitation-integration-test-secret-at-least-32-characters)$''',
-]
-
-[[allowlists]]
 description = "Fixed authentication secret for isolated username invitation tests"
 targetRules = ["generic-api-key"]
 condition = "AND"
@@ -185,17 +163,6 @@ paths = [
 ]
 regexes = [
   '''^(?:invitation-test-secret-at-least-32-characters)$''',
-]
-
-[[allowlists]]
-description = "Synthetic live-token-shaped configuration redaction input"
-targetRules = ["generic-api-key"]
-condition = "AND"
-paths = [
-  '''(?:^|/)packages/plugins/app-plugin-releases/tests/config-secrets\.test\.ts$''',
-]
-regexes = [
-  '''^(?:tok_live_1234567890)$''',
 ]
 
 [[allowlists]]

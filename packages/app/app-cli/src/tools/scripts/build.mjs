@@ -48,6 +48,7 @@ Deployment metadata:
 const { generateDatabaseManifests } =
   await import('@nocobase/dev-config/build/database-manifests');
 const { default: spawn } = await import('cross-spawn');
+const { resolveTypeScript } = await import('./utils/typescript.mjs');
 const {
   assertCliPluginRegistrationsCurrent,
   readCliHooks,
@@ -56,6 +57,7 @@ const {
 } = await import('./utils/cli-hooks.mjs');
 const { resolveBuildWorkspacePackages, buildNodeOptions } =
   await import('./utils/build-workspace.mjs');
+const { findWorkspaceRoot } = await import('./utils/workspace-packages.mjs');
 
 // Applies to compiler, bundler and hook subprocesses; callers can still choose their own heap limit.
 process.env.NODE_OPTIONS = buildNodeOptions(process.env.NODE_OPTIONS);
@@ -263,20 +265,29 @@ if (process.env.NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD !== '1') {
       'pnpm',
       [
         '-r',
+        '--fail-if-no-match',
         '--workspace-concurrency=2',
         ...dependencies.flatMap((name) => ['--filter', name]),
         '--if-present',
         'build',
       ],
       {
+        // The Default reference build runs from a staging directory outside the workspace package globs.
+        cwd: findWorkspaceRoot(rootDir) ?? rootDir,
         env: { ...process.env, NOCOBASE_SKIP_WORKSPACE_DEPENDENCY_BUILD: '1' },
       },
     );
   }
 }
 
-run('Typecheck client', 'pnpm', ['exec', 'tsc']);
-run('Typecheck tooling', 'pnpm', ['exec', 'tsc', '-p', 'tsconfig.node.json']);
+const compiler = resolveTypeScript(rootDir);
+console.log(`Using ${compiler.name}`);
+run('Typecheck client', compiler.command, compiler.args);
+run('Typecheck tooling', compiler.command, [
+  ...compiler.args,
+  '-p',
+  'tsconfig.node.json',
+]);
 // `vite.config.ts` reads only the environment it is given, so the `.env` files are resolved here with the process
 // environment taking precedence — the order `loadStandaloneAppEnv` applies on the server. Letting Vite read `.env`
 // files itself would also pick up `.env.production` and other mode files the server never loads.
@@ -287,7 +298,17 @@ run('Build client', 'pnpm', ['exec', 'vite', 'build'], {
   },
 });
 runHookStage(buildHooks, 'afterClientBuild', run);
-run('Build server', 'pnpm', ['exec', 'tsc', '-p', 'tsconfig.server.json']);
+// A no-emit check or an older build can have a warm cache while dist is empty. Start
+// this compilation with a fresh build info file and keep it out of the deployment.
+const serverBuildInfo = path.join(distDir, '.server.tsbuildinfo');
+run('Build server', compiler.command, [
+  ...compiler.args,
+  '-p',
+  'tsconfig.server.json',
+  '--tsBuildInfoFile',
+  serverBuildInfo,
+]);
+fs.rmSync(serverBuildInfo, { force: true });
 run('Rewrite server path aliases', 'pnpm', [
   'exec',
   'tsc-alias',

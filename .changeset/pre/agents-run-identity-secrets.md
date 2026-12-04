@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': minor
-'@nocobase/app-plugin-projects': minor
 ---
 
 Queue work as the person it runs as, and let a variable keep its runs on team runners.

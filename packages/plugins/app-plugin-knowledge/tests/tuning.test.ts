@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * How the application tunes the knowledge base: weighted fusion with a minimum relevance and the reranker's candidates,
  * how hits are explained and to whom, each space's chunking and cutting it again in the background, and where sections

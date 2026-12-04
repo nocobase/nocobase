@@ -170,6 +170,66 @@ const esES: LocaleResource<typeof enUS> = {
       },
     },
   },
+  // The user scope picker (`user-scopes/`).
+  userScopes: {
+    types: {
+      users: 'Usuarios concretos',
+      role: 'Usuarios con un rol',
+    },
+    conditions: 'Condiciones',
+    conditionLabel: 'Condición {{position}}: {{title}}',
+    empty: 'Aún no hay condiciones. Añade una para elegir a quién se incluye.',
+    addCondition: 'Añadir condición',
+    or: 'o',
+    anyCondition:
+      'Se incluye a quien cumpla cualquiera de las condiciones; quien cumpla varias cuenta una sola vez.',
+    moveUp: 'Subir {{label}}',
+    moveDown: 'Bajar {{label}}',
+    remove: 'Quitar {{label}}',
+    unknownType:
+      'El tipo de condición «{{type}}» no está disponible en esta aplicación. Quítala o instala el plugin que lo proporciona.',
+    preview: 'Previsualizar usuarios',
+    previewing: 'Previsualizando…',
+    previewResult: 'Resultado de la previsualización',
+    previewRefused:
+      'No se pudo resolver una condición. Corrige la condición marcada y vuelve a previsualizar.',
+    resolvedCount_one: '{{count}} usuario',
+    resolvedCount_other: '{{count}} usuarios',
+    andMore_one: 'y {{count}} más',
+    andMore_other: 'y {{count}} más',
+    resolvedCount_many: '{{count}} de usuarios',
+    andMore_many: 'y {{count}} más',
+    searchUsers: 'Buscar usuarios por nombre',
+    searchUsersFor: 'Buscar usuarios para {{label}}',
+    unavailableUser: 'Usuario no disponible',
+    loading: 'Cargando…',
+    searching: 'Buscando…',
+    loadMore: 'Cargar más ({{shown}} de {{total}})',
+    noUsersFound: 'No se encontraron usuarios',
+    loadUsersFailed: 'No se pudieron cargar los usuarios.',
+    searchRoles: 'Buscar roles',
+    searchRolesFor: 'Buscar roles para {{label}}',
+    roleScopeFor: 'Tipo de rol para {{label}}',
+    multipleRoles: 'Varios roles',
+    noRolesFound: 'No se encontraron roles',
+    loadRolesFailed: 'No se pudieron cargar los roles.',
+    missingRole: 'Rol eliminado: {{role}}',
+    missingRoleScope: 'El tipo de rol «{{scope}}» ya no existe.',
+    invalidCondition:
+      'La configuración guardada de esta condición no es válida. Restablécela o quítala.',
+    resetCondition: 'Restablecer condición',
+    errors: {
+      incomplete: 'Completa esta condición o quítala.',
+      typeNotFound: 'Este tipo de condición no está disponible en el servidor.',
+      subjectRequired:
+        'Esta condición depende de quién inicia el trabajo y no hay ninguna persona para la que previsualizarla.',
+      referenceNotFound:
+        'Algo a lo que hace referencia esta condición ya no existe, como un rol eliminado. Actualízala o quítala.',
+      invalidParams: 'Esta condición está incompleta o no es válida.',
+      previewFailed:
+        'No se pudo previsualizar a los usuarios. Inténtalo de nuevo.',
+    },
+  },
   accept: {
     title: 'Acepta la invitación',
     language: 'Idioma',

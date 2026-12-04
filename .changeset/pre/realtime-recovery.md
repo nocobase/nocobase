@@ -1,9 +1,7 @@
 ---
 "@nocobase/realtime": minor
 "@nocobase/app-client": minor
-"@nocobase/app-plugin-agent-sessions": patch
 "@nocobase/app-plugin-agents": patch
-"@nocobase/app-plugin-projects": patch
 "@nocobase/app-plugin-notification-in-app": patch
 ---
 

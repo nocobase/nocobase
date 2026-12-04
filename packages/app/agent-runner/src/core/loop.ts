@@ -916,6 +916,7 @@ export class RunnerDaemon {
         HeartbeatResponseSchema,
         { timeoutMs: 10_000 },
       );
+      link.client.gzipRequests = response.gzipRequests === true;
       const capacity = response.capacity ??
         link.capacity ?? {
           slots: this.options.settings.slots ?? 4,

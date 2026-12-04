@@ -1,4 +1,3 @@
-// @vitest-environment node
 /**
  * The plugin's API document: every route declares itself, the schemas are sound, every operation is listed under the
  * `Agents` tag with a unique `agents…` operationId, and the routes that take another credential than a session or an
@@ -155,6 +154,29 @@ describe('agents API document', () => {
       ]),
     );
   });
+
+  it('documents cache writes and estimated cost for conversation usage', () => {
+    expect(document.components?.schemas?.AgentsConversationUsage).toMatchObject(
+      {
+        properties: {
+          cacheWriteTokens: { type: 'integer' },
+          costUsd: { description: expect.stringContaining('current USD') },
+        },
+        required: expect.not.arrayContaining(['cacheWriteTokens']),
+      },
+    );
+    expect(
+      deriveAllCliCommands(document).find(
+        (entry) => entry.id === 'conversation:usage',
+      ),
+    ).toMatchObject({
+      method: 'GET',
+      path: '/api/agents/conversations/{conversationId}/usage',
+      summary: expect.stringContaining('estimated cost'),
+      description: expect.stringContaining('including cache writes'),
+    });
+  });
+
   it('declares every route and hides none', () => {
     expect(findUndeclaredApiRoutes(api)).toEqual([]);
     const routes = inspectApiRoutes(api);
@@ -504,5 +526,26 @@ describe('agents API document', () => {
         'application/gzip': { schema: { type: 'string', format: 'binary' } },
       },
     });
+  });
+
+  it('documents gzip JSON reports and their decompression limit', () => {
+    for (const route of ['runs/{runId}', 'jobs/{jobId}']) {
+      for (const action of ['events', 'complete', 'fail']) {
+        const report = operation(
+          'POST',
+          `/api/agents/runners/${route}/${action}`,
+        );
+        expect(report.requestBody).toMatchObject({
+          required: true,
+          content: {
+            'application/json': { schema: expect.any(Object) },
+            'application/gzip': {
+              schema: { type: 'string', format: 'binary' },
+            },
+          },
+        });
+        expect(report.responses?.['413']).toBeDefined();
+      }
+    }
   });
 });

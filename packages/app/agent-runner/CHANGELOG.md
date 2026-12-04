@@ -1,5 +1,63 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.40
+
+### Patch Changes
+
+- ff60aca: Include the gateway's server header and a redacted response excerpt when a Runner request fails without a standard API error.
+- 754ead8: Compress runner event and completion reports to reduce bandwidth and help large reports pass through request-size limits. Use JSON when the application lacks gzip support or replies with HTTP 415.
+- 45bda42: Give Runner processes distinct titles and guide agents to stop only development servers owned by their task.
+- Updated dependencies [754ead8]
+  - @nocobase/agent-protocol@0.1.0-beta.26
+  - @nocobase/app-cli-client@0.1.0-beta.30
+
+## 0.1.0-beta.39
+
+### Patch Changes
+
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+
+## 0.1.0-beta.38
+
+### Patch Changes
+
+- deb6faa: Keep runner system prompts stable across resumed turns and deliver workspace changes and recovery history through the user turn.
+- d25946f: Report run-only Claude usage after resuming a session and use the reporting price table to estimate conversation costs, including cache-write tokens.
+- @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/agent-protocol@0.1.0-beta.25
+
+## 0.1.0-beta.37
+
+### Patch Changes
+
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 91beb98: Use a shared TypeScript project graph for framework builds and keep incremental build metadata outside the published packages.
+- f007f9b: Allow runner tests to shorten standalone launcher backoff through the existing timing overrides.
+- Updated dependencies [91beb98]
+  - @nocobase/app-cli-client@0.1.0-beta.29
+  - @nocobase/agent-protocol@0.1.0-beta.25
+
+## 0.1.0-beta.36
+
+### Patch Changes
+
+- 24d0cad: Give OpenCode time to activate providers on offline machines, recognize credentials configured in OpenCode JSONC, and show model discovery failures with safe diagnostics on the runtime details page. Load run skills alongside skills from the operator's OpenCode configuration.
+- Updated dependencies [24d0cad]
+- Updated dependencies [cf23bfe]
+  - @nocobase/agent-protocol@0.1.0-beta.25
+  - @nocobase/acp-bridge@1.0.0-beta.9
+  - @nocobase/app-cli-client@0.1.0-beta.28
+
+## 0.1.0-beta.35
+
+### Patch Changes
+
+- 1f0b485: Detect the DeepSeek API key saved in the dsh Web settings (`$DSH_HOME/.credentials.yaml`, `~/.dsh` by default) in addition to `DEEPSEEK_API_KEY`, so a runner whose dsh already has a saved key no longer reports that it needs login.
+- 051d5e8: Fix missing OpenCode models when a runner detects them before OpenCode 2.4 finishes loading its plugins.
+- Updated dependencies [2b77e0d]
+  - @nocobase/agent-protocol@0.1.0-beta.24
+  - @nocobase/app-cli-client@0.1.0-beta.27
+
 ## 0.1.0-beta.34
 
 ### Patch Changes

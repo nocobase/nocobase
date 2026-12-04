@@ -725,4 +725,53 @@ describe('DataTableSearch', () => {
       vi.useRealTimers();
     }
   });
+
+  it('builds phone cards from the views’ visible columns in their order and names', async () => {
+    stubViewport(true);
+    const renderToolbar = vi.fn(({ phone }: { readonly phone: boolean }) => ({
+      end: (
+        <button type='button'>{phone ? 'Settings' : 'Table settings'}</button>
+      ),
+    }));
+    await renderWithApp(
+      <DataTable
+        columns={[
+          ...columns,
+          { accessorKey: 'id', id: 'code', header: 'Code' },
+        ]}
+        data={rows.slice(0, 2)}
+        getRowId={(row) => row.id}
+        showSelectedCount={false}
+        renderCard={(row) => <article aria-label={row.original.id} />}
+        views={{
+          draft: {
+            columns: [
+              { id: 'amount', visible: true, label: 'Total' },
+              { id: 'id', visible: true },
+              { id: 'code', visible: false },
+            ],
+            freezeFirst: false,
+            density: 'standard',
+          },
+          columns: [
+            { id: 'id', label: 'ID' },
+            { id: 'amount', label: 'Amount' },
+            { id: 'code', label: 'Code' },
+          ],
+          labelOf: (id) => (id === 'amount' ? 'Total' : undefined),
+          setColumnVisibility: () => {},
+          renderToolbar,
+        }}
+      />,
+      { namespace, namespaces },
+    );
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('article')).not.toBeInTheDocument();
+    const [first] = within(screen.getByRole('list')).getAllByRole('listitem');
+    // The first visible column is the card's title; the rest follow as label and value pairs; hidden columns stay out.
+    expect(first).toHaveTextContent(/^Total0IDrow-0$/);
+    expect(within(first!).queryByText('Code')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Settings' })).toBeVisible();
+    expect(renderToolbar).toHaveBeenLastCalledWith({ phone: true });
+  });
 });

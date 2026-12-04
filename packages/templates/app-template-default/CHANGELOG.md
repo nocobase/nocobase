@@ -1,5 +1,339 @@
 # @nocobase/app-template-default
 
+## 2.0.0-beta.11
+
+### Minor Changes
+
+- 1928595: Add three optional extension points to the preinstalled `DataTable`. `searchBox` renders the table's own search box from its props; `conditions` adds a Filter button with one removable tag per temporary filter condition the page keeps; `views` lets a table-settings extension decide the columns' order, visibility, display names and widths, freeze leading columns, set the row density, resize columns from their headers, place its controls on the toolbar and show phone cards with the visible columns. A table that passes none of them renders and behaves exactly as before. An existing application needs the new `conditions.tsx`, the updated `data-table.tsx` and the new `dataTable` translation keys only when one of its tables turns on table settings; the `nocobase-app-upgrade` Skill describes merging them then. The UI Library catalog in the `nocobase-app-development` Skill describes the new props.
+- 1928595: Preinstall `@nocobase/app-plugin-table-views` (personal table settings) in the Default and Examples templates without registering it, so new and upgraded applications look and behave exactly as before: no `tableViews` table, no route, no permission and no request until `pnpm nocobase plugin register table-views`. The plugin's Skill arrives with it and says which lists to offer table settings for and how to turn them on. In Examples, the procurement list shows personal table settings, export and the Business › Table settings permissions once the plugin is registered, and its plain list until then. The `nocobase-app-development` Skill points list pages to the plugin, and the `nocobase-app-upgrade` Skill keeps the plugin unregistered during an upgrade and merges the `DataTable` extension props only when a table turns the settings on. The Default and Examples DataTable tests now compare the table without the extension props with its markup from before them.
+
+### Patch Changes
+
+- Updated dependencies [0aa9a2d]
+  - @nocobase/app-plugin-agents@2.0.0-beta.26
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.32
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-users@2.0.0-beta.26
+
+## 2.0.0-beta.10
+
+### Minor Changes
+
+- 35b5b3d: Keep every page in the application layout, plugin pages and covering child pages included, within a theme-configurable maximum content width (`--app-content-max-width`, 1440px by default) centered beside the sidebar. A signed-in route or system settings page that needs the whole content column, such as a board or a diagram, declares `layout: 'fullWidth'`; a covering child page in a page without the application layout keeps that page's width.
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- bd2e80a: Offer command-line commands that name the `user/read` business action, such as the Users plugin's `user scope` commands, to people who may view users: the application now tells the agents plugin which business actions a signed-in caller or API key holds, from their own permissions.
+- Updated dependencies [047b455]
+- Updated dependencies [12a2031]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [bba3c5b]
+- Updated dependencies [446e66c]
+- Updated dependencies [754ead8]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [e29cabb]
+- Updated dependencies [bd93080]
+- Updated dependencies [bd2e80a]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-plugin-agents@2.0.0-beta.25
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+  - @nocobase/app-cli@1.0.0-beta.45
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.32
+  - @nocobase/app-plugin-users@2.0.0-beta.26
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
+## 2.0.0-beta.9
+
+### Patch Changes
+
+- 93313a4: Raise the supported dependency floors for Cross Spawn, MySQL, SQL Server, and the Web Push HTTP client to include upstream security fixes.
+- 18fc7f3: Update i18next and unstorage with security fixes. Keep empty translations and use compatible React bindings. Update the runner and new applications to pnpm 11.28.5 for lockfile validation. Build template workspace dependencies from the workspace root so staged reference applications can be packaged with pnpm 11.28.5.
+- Updated dependencies [919e61b]
+- Updated dependencies [93313a4]
+- Updated dependencies [18fc7f3]
+  - @nocobase/app-plugin-mail@1.0.0-beta.33
+  - @nocobase/app-cli@1.0.0-beta.44
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-agents@2.0.0-beta.24
+
+## 2.0.0-beta.8
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+- Updated dependencies [99a369c]
+- Updated dependencies [f2abfd0]
+- Updated dependencies [10906e8]
+- Updated dependencies [b2f673a]
+- Updated dependencies [3969b7e]
+- Updated dependencies [a54f2e0]
+- Updated dependencies [deb6faa]
+- Updated dependencies [d25946f]
+- Updated dependencies [14ea7dd]
+  - @nocobase/app-plugin-agents@2.0.0-beta.24
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-cli@1.0.0-beta.43
+  - @nocobase/app-server@5.0.0-beta.14
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.31
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/app-plugin-mail@1.0.0-beta.32
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+
+## 2.0.0-beta.7
+
+### Patch Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 16eddb5: Capture application pages from an isolated development instance with `nocobase screenshot`. Use a temporary SQLite database and Vite cache, capture multiple viewports and locales, and reuse a warm instance when iterating on the interface. Chromium is checked before starting the app, and captures synchronize the account theme before opening the page. Reused instances get their original account preferences back after capture.
+- de299d9: Restore the System settings shortcut to the bottom of the application sidebar on desktop and in the mobile navigation drawer.
+- Updated dependencies [f4903ea]
+- Updated dependencies [6c48b5d]
+- Updated dependencies [e564cf0]
+- Updated dependencies [bb3f461]
+- Updated dependencies [91beb98]
+- Updated dependencies [404c4c1]
+- Updated dependencies [16eddb5]
+  - @nocobase/app-plugin-agents@2.0.0-beta.23
+  - @nocobase/app-cli@1.0.0-beta.42
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/app-plugin-file@1.0.0-beta.36
+  - @nocobase/app-plugin-authorization@1.0.0-beta.43
+  - @nocobase/app-plugin-mail@1.0.0-beta.32
+  - @nocobase/app-plugin-notification@2.0.0-beta.13
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.11
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.29
+  - @nocobase/app-plugin-users@2.0.0-beta.25
+  - @nocobase/app-server@5.0.0-beta.13
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.31
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.25
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.26
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/caching@1.0.0-beta.5
+  - @nocobase/concurrency@0.1.0-beta.1
+  - @nocobase/config@0.1.0-beta.3
+  - @nocobase/i18n@2.0.0-beta.2
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/lifecycle@0.1.0-beta.7
+  - @nocobase/message-broker@0.1.0-beta.1
+  - @nocobase/queue@1.0.0-beta.13
+  - @nocobase/realtime@1.0.0-beta.2
+  - @nocobase/repository-input@0.1.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+  - @nocobase/snowflake@1.0.0-beta.4
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+
+## 2.0.0-beta.6
+
+### Patch Changes
+
+- Updated dependencies [37ad166]
+  - @nocobase/message-broker@0.1.0-beta.1
+
+## 2.0.0-beta.5
+
+### Patch Changes
+
+- 334439b: Preinstall the Knowledge and Verification plugins for optional registration in Default applications.
+- c1f20c6: Rotate audit JSON Lines files by UTC date and configurable size with `rotating-file-stream`, and retain archives for at least the configured duration after the last write. Existing file paths become prefixes for dated, numbered segments. The previous unsegmented files stay in place.
+- Updated dependencies [888bca5]
+- Updated dependencies [1952789]
+- Updated dependencies [c1f20c6]
+- Updated dependencies [24d0cad]
+- Updated dependencies [cf23bfe]
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/app-plugin-authentication@2.0.0-beta.27
+  - @nocobase/app-plugin-users@2.0.0-beta.24
+  - @nocobase/app-plugin-agents@2.0.0-beta.22
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.42
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.24
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.22
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.23
+  - @nocobase/app-plugin-concurrency@0.1.0-beta.5
+  - @nocobase/app-plugin-database-explorer@1.0.0-beta.22
+  - @nocobase/app-plugin-file@1.0.0-beta.35
+  - @nocobase/app-plugin-foundation@0.1.0-beta.24
+  - @nocobase/app-plugin-i18n@1.0.0-beta.25
+  - @nocobase/app-plugin-mail@1.0.0-beta.31
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.1
+  - @nocobase/app-plugin-notification@2.0.0-beta.12
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.10
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.23
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.28
+  - @nocobase/app-cli@1.0.0-beta.41
+
+## 2.0.0-beta.4
+
+### Minor Changes
+
+- c12d990: Allow signed-in App Routes to render without the application header and sidebar while keeping sign-in and page permissions.
+
+### Patch Changes
+
+- cc0bf33: Run outstanding sample data when enabled on existing databases. Write seed history only after a successful run and omit disabled sample seeds from dry-run plans. Apply the preview environment's sample data setting on every deployment and document the guidance for adding sample seeds to business changes.
+- 4561d5f: Add a message broker for publishing and consuming messages within and across applications: business events, asynchronous commands and integration with external systems. Plugins publish and consume through logical names that the `messageBroker` configuration maps to the middleware's resources, so switching middleware changes configuration only. Backends declare their capabilities, and the service refuses at startup or at the call a subscription or call that needs one the backend lacks; startup fails naming any middleware resource that does not exist. Messages published inside a database transaction are stored in an outbox and sent after the commit, never after a rollback, and survive a crash; subscriptions can use an inbox that records each message in the same transaction as the handler's database writes, so a repeated message does not repeat them. Backend packages run the shared backend contract tests from `@nocobase/message-broker/contract`. The default and examples templates register the in-memory backend and the outbox plugin, the examples template adds a runnable example plugin with business tables, and the application development Skill gains a guide to choosing between jobs, queues and the message broker and to using it.
+- 87e3dac: Add an `sms` notification channel type with built-in Alibaba Cloud and Tencent Cloud services, private credential mappings, readable SMS error codes, test send and notification-rule support, and list the new channel type in the notification settings.
+- 52d0b0d: Configure audit capture for application operations and send events to multiple named destinations, including JSON Lines files. Configuring a destination enables explicitly declared audit operations by default. Audit uses the application authentication settings for its trusted proxies and forwarded IP headers.
+
+  The official templates assemble auditing with `AuditProvider` and ship the file driver. Custom application composition roots can add the provider and the audit configuration factory when they use audit routes or transports. Applications using only `@nocobase/app-server` can start without the audit package.
+
+  Built-in audit operations store English default names and translation keys. The official templates load Repository labels in the viewer's language, and JSON Lines keeps the original event names. Separate labels identify assigning and removing permission sets and enabling and disabling users and keys.
+
+- 1b92cdb: Use ampersands in English settings navigation labels, including “Roles & permissions” and “Workflows & automation”.
+  Use “角色与权限” for the Simplified Chinese roles and permissions label.
+- 1b92cdb: Move the System settings shortcut from the sidebar footer to the header beside the account menu. Header actions can target a host application page with `app:<routeName>` and use `beforeAccount` placement to remain visible on mobile, and disabling system settings routes also removes the shortcut.
+- 78bdca8: Use “Authentication” in English and “身份认证” in Simplified Chinese in navigation, page headings and permission settings.
+- Updated dependencies [55277b8]
+- Updated dependencies [5e73680]
+- Updated dependencies [11f5151]
+- Updated dependencies [2b77e0d]
+- Updated dependencies [2b77e0d]
+- Updated dependencies [5e73680]
+- Updated dependencies [173ab75]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [cc0bf33]
+- Updated dependencies [169b1fb]
+- Updated dependencies [4561d5f]
+- Updated dependencies [87e3dac]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [52d0b0d]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [1b92cdb]
+- Updated dependencies [26ba243]
+- Updated dependencies [78bdca8]
+- Updated dependencies [91a8ff2]
+- Updated dependencies [87e3dac]
+- Updated dependencies [9acf418]
+  - @nocobase/app-plugin-agents@2.0.0-beta.21
+  - @nocobase/app-plugin-authz-default-access@1.0.0-beta.23
+  - @nocobase/app-plugin-notification-in-app@2.0.0-beta.9
+  - @nocobase/app-cli@1.0.0-beta.41
+  - @nocobase/app-server@5.0.0-beta.12
+  - @nocobase/app-plugin-foundation@0.1.0-beta.23
+  - @nocobase/app-plugin-message-broker@0.1.0-beta.0
+  - @nocobase/db@1.0.0-beta.31
+  - @nocobase/app-plugin-mail@1.0.0-beta.30
+  - @nocobase/message-broker@0.1.0-beta.0
+  - @nocobase/app-plugin-notification-providers@1.0.0-beta.22
+  - @nocobase/app-plugin-notification@2.0.0-beta.11
+  - @nocobase/audit@0.1.0-beta.0
+  - @nocobase/authorization@1.0.0-beta.18
+  - @nocobase/app-plugin-authentication@2.0.0-beta.26
+  - @nocobase/app-plugin-api-keys@1.0.0-beta.29
+  - @nocobase/app-plugin-authorization@1.0.0-beta.41
+  - @nocobase/app-plugin-authz-restriction-rules@1.0.0-beta.21
+  - @nocobase/app-plugin-authz-sharing-rules@1.0.0-beta.22
+  - @nocobase/app-plugin-users@2.0.0-beta.23
+  - @nocobase/app-plugin-knowledge@0.1.0-beta.25
+  - @nocobase/app-plugin-file@1.0.0-beta.34
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.27
+
 ## 2.0.0-beta.3
 
 ### Minor Changes

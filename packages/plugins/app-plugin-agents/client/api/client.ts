@@ -12,6 +12,7 @@ import type { RunStatus } from '@nocobase/agent-protocol';
 import type {
   Agent,
   AgentActionOption,
+  AgentReach,
   AgentChange,
   AgentName,
   AgentPatch,
@@ -190,6 +191,11 @@ export class AgentsApi {
     return this.send('prices', 'PUT', input);
   }
 
+  /** What the agent would hold were `userId` to wake it: of its business actions, those the person holds. */
+  public agentReach(agentId: string, userId: string): Promise<AgentReach> {
+    return this.get(`${id(agentId)}/reach`, { userId });
+  }
+
   /** People to pick from (who may use an agent); empty without a directory of people. */
   public users(): Promise<UserRef[]> {
     return this.list('users');
@@ -331,6 +337,13 @@ export class AgentsApi {
   /** What runs used and cost (`USAGE_ROUTE`); needs the usage page's grant. */
   public usage(query: UsageQuery): Promise<UsageReport> {
     return this.get('usage', { ...query });
+  }
+
+  public usageGroups(query: {
+    readonly from?: string;
+    readonly to?: string;
+  }): Promise<AgentName[]> {
+    return this.get('usage/groups', { ...query });
   }
 
   /** What model calls outside runs used (`MODEL_USAGE_ROUTE`); needs the usage page's grant. */

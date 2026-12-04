@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 import { noticeText } from '../../../client/chat.js';
 import { createTestI18nRuntime } from '@nocobase/i18n/testing';
 import { expect, it } from 'vitest';

@@ -33,7 +33,10 @@ const phone = '+12025550105';
 const newPhone = '+12025550106';
 const scene = 'externalSignIn';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 function captureSms() {
   const messages: { code: string; phone: string }[] = [];
@@ -64,12 +67,12 @@ function captureSms() {
 }
 
 function time() {
-  const clock = vi.spyOn(Date, 'now');
-  let now = new Date('2026-11-25T17:00:00.000Z').getTime();
-  clock.mockImplementation(() => now);
+  // Fake `Date` itself, not only `Date.now()`: sessions take their expiry from `Date.now()` but are checked against `new Date()`, so faking `Date.now()` alone lets real time expire them.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-25T17:00:00.000Z'));
   return {
     advance: (milliseconds: number) => {
-      now += milliseconds;
+      vi.setSystemTime(Date.now() + milliseconds);
     },
   };
 }

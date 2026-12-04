@@ -176,7 +176,10 @@ export function createBriefPreviewer(deps: {
           title: assembly.subject.title ?? null,
         },
         ...splitPrompt(brief.prompt, agent.instructions),
-        firstMessage: firstTurn(brief.turn, inputs),
+        firstMessage: firstTurn(
+          [brief.turn, assembly.turn.fresh].filter(Boolean).join('\n\n'),
+          inputs,
+        ),
       };
     },
   };

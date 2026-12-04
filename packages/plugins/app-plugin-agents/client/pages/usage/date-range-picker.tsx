@@ -69,6 +69,7 @@ export function DateRangePicker({
   const { locale } = useLocale();
   const wide = useMediaQuery('(min-width: 768px)');
   const [open, setOpen] = useState(false);
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [today] = useState(() => new Date());
   // The first end of a range being picked; null when none is.
   const [start, setStart] = useState<Date | null>(null);

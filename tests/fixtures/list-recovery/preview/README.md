@@ -30,7 +30,7 @@ Remote activation remains disabled by the checked-in `capacityConfirmed = false`
 
 The hook restores the two immutable inputs, builds them independently, copies deployment outputs to an owned staging tree, installs the wrapper, then physically deduplicates identical immutable code/assets with matching permissions. It never modifies the pnpm store or shares a runtime dependency directory. Every path and module identity remains distinct. Package manifests and embedded entry points remain independent regular files. Original file modes are preserved. The completed tree moves back to the carrier before the existing native `--tar` step; the existing CI upload remains the only remote release route.
 
-`list-recovery-archive.test.mjs` tests internal hard links through the actual release inspector and native host artifact resolver. No extraction safety rule is changed. `tree.mjs` compares all archived contents, symlink targets and modes before packing and after native extraction. Disk deduplication does not imply lower process memory.
+`list-recovery-archive.test.mjs` tests internal hard links through the native host artifact resolver. No extraction safety rule is changed. `tree.mjs` compares all archived contents, symlink targets and modes before packing and after native extraction. Disk deduplication does not imply lower process memory.
 
 ## Native login and manual verification
 
@@ -50,7 +50,7 @@ For a valid source page, choose 121 records, search `Loan 1`, select open status
 Put the staging tree's `deploymentTree()` output beside the final archive as `expected-tree.json`. Then run:
 
 ```bash
-node --import tsx tests/fixtures/list-recovery/preview/verify-host.mjs /absolute/dist.tar.gz /absolute/new-verification-directory
+node --import tsx tests/fixtures/list-recovery/preview/verify-host.mjs /absolute/dist.tar.gz /absolute/new-verification-directory <build-version>
 ```
 
-Install the repository's Playwright Chromium first and set `PLAYWRIGHT_BROWSERS_PATH` if using a local browser directory. The verifier uses the real release inspector and host extractor, verifies file contents and permissions, starts the extracted deployment at a non-root path, checks reset UI, native WebSocket ping/pong, cross-sample cookie rejection and logout/session isolation and all 42 deletion/breadcrumb/page-back/browser-back cases. Evidence contains synthetic data and screenshots only; runtime data and generated passwords must not be attached. Historical upgrade sources and verification records are not included in the active preview.
+Install the repository's Playwright Chromium first and set `PLAYWRIGHT_BROWSERS_PATH` if using a local browser directory. The verifier uses the native host extractor, verifies file contents and permissions, starts the extracted deployment at a non-root path, checks reset UI, native WebSocket ping/pong, cross-sample cookie rejection and logout/session isolation and all 42 deletion/breadcrumb/page-back/browser-back cases. Evidence contains synthetic data and screenshots only; runtime data and generated passwords must not be attached. Historical upgrade sources and verification records are not included in the active preview.

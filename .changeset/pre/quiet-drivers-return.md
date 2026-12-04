@@ -1,7 +1,6 @@
 ---
 '@nocobase/drive': minor
 '@nocobase/app-server': patch
-'@nocobase/app-plugin-releases': patch
 '@nocobase/app-skills': patch
 ---
 

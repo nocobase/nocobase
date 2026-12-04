@@ -2,13 +2,14 @@
   "name": "@nocobase/app-plugin-notification-providers",
   "displayName": "Notification Providers App Plugin",
   "description": "Provides built-in notification Channels and Providers.",
-  "version": "1.0.0-beta.21",
+  "version": "1.0.0-beta.23",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
     "node": ">=24.0.0"
   },
   "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
     "title": {
       "en-US": "Notification channels",
       "zh-CN": "通知渠道"
@@ -21,7 +22,6 @@
   "sideEffects": false,
   "files": [
     "dist",
-    "CHANGELOG.md",
     "README.md",
     "skills"
   ],
@@ -90,8 +90,8 @@
     "prepack": "pnpm build",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "test": "vitest run",
-    "lint": "eslint . --max-warnings 0",
-    "lint:fix": "eslint . --fix --max-warnings 0",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
@@ -114,7 +114,8 @@
     "@nocobase/jobs": "workspace:*",
     "@nocobase/logging": "workspace:*",
     "@types/node": "catalog:",
-    "eslint": "catalog:",
+    "oxlint": "catalog:",
+    "oxlint-tsgolint": "catalog:",
     "nodemailer": "^10.1.4",
     "prettier": "catalog:",
     "resend": "^6.22.1",

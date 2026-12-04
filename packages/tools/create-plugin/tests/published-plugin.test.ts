@@ -123,6 +123,7 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
         os?: string[];
         cpu?: string[];
         libc?: string[];
+        peerDependencies?: Record<string, string>;
       }
     >;
     snapshots: Record<
@@ -135,7 +136,7 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
     >;
   };
   // Frozen installs restore package contents, not the registry metadata pnpm add needs.
-  // Seed a private pnpm 11 metadata cache from actual installed, locked versions,
+  // Seed a private pnpm 11.28 metadata cache from actual installed, locked versions,
   // including the generated plugin's catalog dependencies and their transitives.
   // The real CLI still resolves dependencies and updates its own manifest/lockfile offline.
   const metadataByName = new Map<
@@ -198,26 +199,31 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
       continue;
     await addInstalled(path.join(store, entry.name, 'node_modules'));
   }
-  // pnpm 11.11 resolves locked optional packages even when this platform skips
-  // installing them (for example fsevents on Linux). Their locked platform and
-  // dependency metadata must be available without downloading their binaries.
-  for (const [id, locked] of Object.entries(lockfile.packages)) {
-    const snapshot = lockfile.snapshots[id];
-    if (!snapshot?.optional || !(locked.os || locked.cpu || locked.libc))
-      continue;
+  // pnpm resolves optional packages skipped on this host, including their
+  // platform-independent dependencies. Seed their metadata from the lockfile.
+  for (const [snapshotId, snapshot] of Object.entries(lockfile.snapshots)) {
+    if (!snapshot.optional) continue;
+    const id = snapshotId.split('(')[0]!;
+    const locked = lockfile.packages[id];
+    if (!locked?.resolution.integrity) continue;
     const separator = id.lastIndexOf('@');
     const name = id.slice(0, separator);
     const version = id.slice(separator + 1);
     if (metadataByName.get(name)?.versions[version]) continue;
+    // Snapshots include the selected peers alongside regular dependencies.
+    // Keep the published peer ranges on the manifest.
+    const peers = locked.peerDependencies ?? {};
     const dependencies = (entries: Record<string, string> = {}) =>
       Object.fromEntries(
-        Object.entries(entries).map(([dependency, reference]) => {
-          const version = reference.split('(')[0]!;
-          return [
-            dependency,
-            /^\d/u.test(version) ? version : `npm:${version}`,
-          ];
-        }),
+        Object.entries(entries)
+          .filter(([dependency]) => !Object.hasOwn(peers, dependency))
+          .map(([dependency, reference]) => {
+            const version = reference.split('(')[0]!;
+            return [
+              dependency,
+              /^\d/u.test(version) ? version : `npm:${version}`,
+            ];
+          }),
       );
     addManifest({
       ...locked,
@@ -232,9 +238,9 @@ async function prepareOfflineMetadata(cache: string): Promise<void> {
     for (const kind of ['metadata', 'metadata-full']) {
       const file = path.join(
         cache,
-        'v11',
+        'v12',
         kind,
-        'registry.npmjs.org',
+        'https%3A+registry.npmjs.org',
         `${name}.jsonl`,
       );
       await mkdir(path.dirname(file), { recursive: true });
@@ -345,6 +351,9 @@ it('installs a real registry item, builds and packs a generated plugin, and load
     ) as Record<string, unknown>;
     // This fixture has synthetic offline metadata without publish timestamps.
     workspaceConfig.minimumReleaseAge = 0;
+    // Keep shadcn's add scoped to the generated plugin and its own lockfile.
+    workspaceConfig.recursiveInstall = false;
+    workspaceConfig.sharedWorkspaceLockfile = false;
     await writeFile(workspaceConfigPath, stringify(workspaceConfig));
     for (const category of await readdir(path.join(repository, 'packages'))) {
       const source = path.join(repository, 'packages', category);

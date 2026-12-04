@@ -1,5 +1,41 @@
 # @nocobase/dev-config
 
+## 0.1.0-beta.30
+
+### Minor Changes
+
+- 0495b0b: Refuse partial clock fakes in test files. The new `nocobase/no-partial-clock-fake` rule, in both the Oxlint and the ESLint presets, reports `vi.spyOn(Date, 'now')`, assigning `Date.now`, and replacing the global `Date` by assignment, `vi.stubGlobal('Date', …)` or `Object.defineProperty()`. Code under test that reads the other clock keeps the real time, so such a test starts failing on its own once real time passes an expiry computed from the fake one. Fake the whole clock with `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime()`, and call `vi.useRealTimers()` in `afterEach`.
+
+## 0.1.0-beta.29
+
+### Minor Changes
+
+- dbf19f9: Compile front-end code a plugin holds as data, such as approval node pages, on the server against the running application's build. The application build now writes `runtime-modules/` with shims of the shared modules (React, `cn`, `#components/ui/*` and what plugins contribute), the theme and type declarations; `@nocobase/app-server/runtime-modules` compiles code against them with esbuild and Tailwind, caches each version, and refuses imports the application does not provide with their file and line; `@nocobase/app-client/runtime-modules` loads the compiled modules and their styles. Both templates register the compiler.
+
+### Patch Changes
+
+- dbf19f9: Read the shared modules' exports with the TypeScript 6 compiler API, so building an application that uses TypeScript 7 no longer fails in the runtime-modules Vite plugin. The compiler loads only when the shared modules are analyzed, so loading the Vite configuration and starting a development server no longer pay for it.
+- 65e2003: List the slowest test files after `vitest run`. The Node and React Vitest presets print a package's ten slowest test files, marking those of 30 seconds or more, and in GitHub Actions add the files of 30 seconds or more to the job summary. The report is added only beside Vitest's default reporters and never in watch mode, so a run with reporters of its own, such as `--reporter=json`, prints exactly what it did before, and the report never changes a run's result.
+
+## 0.1.0-beta.28
+
+### Patch Changes
+
+- f2abfd0: Use a patched Vite version and bind development servers to loopback by default. Set `APP_VITE_DEV_HOST=0.0.0.0` and `APP_SERVER_HOST=0.0.0.0` to share a full-stack development app on your local network.
+
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- ee148ef: Add shared Oxlint presets with type-aware TypeScript rules and switch the Default and Examples application templates to them. The ESLint preset remains available to existing projects.
+
+### Patch Changes
+
+- e564cf0: Speed up application builds and type checks with native TypeScript and incremental checking. Keep the TypeScript 6 compiler API available and avoid loading server-only types through browser-facing demo, authentication, and file contracts.
+- bb3f461: Use type-aware Oxlint without installing ESLint and edit plugin registrations independently of the application’s TypeScript version.
+- 404c4c1: Build and typecheck new applications and plugins with native TypeScript 7. The App CLI continues to support applications using TypeScript 6 and the optional compatibility compiler.
+- 91beb98: Reuse database task build manifests when only source timestamps change and keep validating their source and JavaScript checksums.
+
 ## 0.1.0-beta.26
 
 ### Patch Changes

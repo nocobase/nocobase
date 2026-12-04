@@ -20,7 +20,6 @@ export class ApiClientError extends Error {
   public readonly status: number = 500;
 }
 
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
 export const useApiClient: typeof AppClient.useApiClient = () =>
   ({
     // The linked chat panel's unlink is the one request a demo makes; it changes the sample conversation in memory.
@@ -48,7 +47,6 @@ const toaster: AppClient.Toaster = {
   },
 };
 
-// eslint-disable-next-line @eslint-react/no-unnecessary-use-prefix -- stands in for the hook of the same name
 export const useToaster: typeof AppClient.useToaster = () => toaster;
 
 // Reuse the real browser capability boundary; only application services are mocked.

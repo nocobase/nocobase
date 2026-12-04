@@ -1,4 +1,3 @@
-// @vitest-environment jsdom
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
  * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several
@@ -1209,7 +1208,16 @@ describe('the Agent page', () => {
         title: { key: 'Comment on deals', ns: 'crm' },
       },
       { key: 'crm.deals/delete', group: 'crm.deals' },
+      {
+        key: 'crm.deals/purge',
+        group: 'crm.deals',
+        title: { key: 'Purge deals', ns: 'crm' },
+        grantable: false,
+        reason: { key: 'Only a person purges deals', ns: 'crm' },
+      },
     ];
+    api.routes['agents/users'] = () => [{ id: 'bob', name: 'Bob' }];
+    api.routes['agents/sonnet/reach'] = () => ({ userId: 'bob', actions: [] });
     api.routes['agents/skillAttachments/global/default'] = () => ({
       skillIds: ['s1'],
     });
@@ -1230,6 +1238,29 @@ describe('the Agent page', () => {
     const actions = await within(sheet).findByTestId('agent-actions');
     expect(within(actions).getByText('Comment on deals')).toBeInTheDocument();
     expect(within(actions).queryByText('crm.deals/delete')).toBeNull();
+    // What no agent takes is listed apart, with why.
+    const human = within(actions).getByTestId('agent-actions-human-only');
+    expect(within(human).getByText('Purge deals')).toHaveAttribute(
+      'title',
+      'Only a person purges deals',
+    );
+    // A person's preview: struck through where their roles grant nothing, with the way to grant it.
+    await user.click(
+      within(actions).getByRole('combobox', {
+        name: 'agents.detail.reachPick',
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Bob' }));
+    const reach = within(actions).getByTestId('agent-reach');
+    expect(
+      await within(reach).findByText(/agents\.detail\.reachNone/u),
+    ).toBeInTheDocument();
+    expect(within(reach).getByText('Comment on deals')).not.toHaveAttribute(
+      'data-held',
+    );
+    expect(callsTo('GET', 'agents/sonnet/reach')[0]?.query).toMatchObject({
+      userId: 'bob',
+    });
     await user.click(within(sheet).getByTestId('agent-tab-skills'));
     const skills = await within(sheet).findByTestId('agent-skills');
     expect(within(skills).getByText('reviewing')).toBeInTheDocument();

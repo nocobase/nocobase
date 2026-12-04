@@ -1,5 +1,5 @@
 /* Rows contain controlled inputs only; positional keys preserve focus while names and dates change. */
-/* eslint-disable @eslint-react/no-array-index-key */
+/* eslint-disable react/no-array-index-key */
 import {
   useEffect,
   useRef,

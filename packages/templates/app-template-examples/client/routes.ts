@@ -15,6 +15,7 @@ import {
   Workflow,
   BookOpen,
   DatabaseZap,
+  UserCheck,
   UsersRound,
 } from 'lucide-react';
 import {
@@ -53,7 +54,7 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     auth: 'required',
     authz: { resource: { type: 'page', id: 'procurement' }, action: 'access' },
     navigation: { title: 'procurement.title', icon: ShoppingCart },
-    componentLoader: () => import('./pages/procurement/index.js'),
+    componentLoader: () => import('./pages/procurement/list.js'),
     children: [
       {
         name: 'procurement-new',
@@ -322,6 +323,14 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     name: 'external-crm',
     navigation: { title: 'navigation.externalCrm', icon: Plug },
     path: '/external-crm',
+  },
+  {
+    auth: 'required',
+    authz: { resource: { type: 'page', id: 'user-scopes' }, action: 'access' },
+    componentLoader: () => import('./pages/user-scopes/index.js'),
+    name: 'user-scopes',
+    navigation: { title: 'navigation.userScopes', icon: UserCheck },
+    path: '/user-scopes',
   },
   {
     // The AI demonstrations, which ask the Agent from a page. The Agent panel, its settings pages and the conversation

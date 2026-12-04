@@ -1,0 +1,600 @@
+import { ApiClientError, useApiClient } from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  PlusIcon,
+  Trash2Icon,
+  UsersIcon,
+} from 'lucide-react';
+import { cn } from 'cn';
+import {
+  Component,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+
+import { Badge } from '../components/ui/badge.js';
+import { Button } from '../components/ui/button.js';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '../components/ui/dropdown-menu.js';
+import { USERS_NAMESPACE } from '../namespace.js';
+import {
+  UsersClient,
+  type ResolvedUserScope,
+  type UserScopeCondition,
+} from '../user-client.js';
+import { useUserScopeTypes, type UserScopeTypeDefinition } from './registry.js';
+
+export interface UserScopePickerProps {
+  /** The conditions, in the order the resolved people follow. */
+  readonly value: readonly UserScopeCondition[];
+  readonly onChange: (value: UserScopeCondition[]) => void;
+  readonly disabled?: boolean;
+  /** Shows the Preview button, which asks the server whom the complete conditions name. Defaults to true. */
+  readonly preview?: boolean;
+  /** How many resolved people the preview names; the rest are counted. Defaults to 20. */
+  readonly previewSize?: number;
+  /**
+   * Whom the preview resolves conditions relative to a person for, such as "my department's leaders": the person who
+   * would start the work. Defaults to the signed-in user.
+   */
+  readonly previewSubjectId?: string;
+  /**
+   * Why the preview cannot run yet, such as the person to preview for still loading. When set, the Preview button is
+   * disabled and this text is shown beside it.
+   */
+  readonly previewUnavailable?: string;
+  readonly className?: string;
+}
+
+type ConditionErrors = ReadonlyMap<number, string>;
+
+const NO_ERRORS: ConditionErrors = new Map();
+
+/** A preview, for the configuration whose `scopeKey` is `key`. */
+type PreviewState =
+  | {
+      readonly key: string;
+      readonly status: 'loading';
+      readonly errors: ConditionErrors;
+    }
+  | {
+      readonly key: string;
+      readonly status: 'done';
+      readonly result: ResolvedUserScope;
+      readonly errors: ConditionErrors;
+    }
+  /** The server refused, or the picker found, conditions that cannot resolve; `errors` marks them. */
+  | {
+      readonly key: string;
+      readonly status: 'refused';
+      readonly errors: ConditionErrors;
+    }
+  | {
+      readonly key: string;
+      readonly status: 'failed';
+      readonly message: string;
+      readonly errors: ConditionErrors;
+    };
+
+type ConditionState = 'unknown' | 'invalid' | 'incomplete' | 'ready';
+
+/**
+ * Edits a user scope: an ordered list of conditions, each one of the condition types registered on
+ * `userScopeTypesToken`, such as specific users, users with a role, or a type another plugin adds. Conditions can be
+ * added, reordered and removed, and the preview shows whom the server resolves them to, with a refused condition
+ * marked where it is. The value is what `userScopeServiceToken.resolve()` and `POST /api/users/scopes/resolve` take.
+ */
+export function UserScopePicker({
+  value,
+  onChange,
+  disabled = false,
+  preview = true,
+  previewSize = 20,
+  previewSubjectId,
+  previewUnavailable,
+  className,
+}: UserScopePickerProps): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  const types = useUserScopeTypes();
+  const api = useApiClient();
+  const client = useMemo(() => new UsersClient(api), [api]);
+  const keys = useConditionKeys(value.length);
+  const idBase = useId();
+  // The preview belongs to the configuration it was asked for: a different value, whether edited here or replaced by
+  // the caller, shows none of it, and an answer that arrives after another preview started is dropped.
+  const [previewState, setPreviewState] = useState<PreviewState>();
+  const request = useRef(0);
+  const valueKey = useMemo(
+    () => `${previewSubjectId ?? ''}:${scopeKey(value)}`,
+    [value, previewSubjectId],
+  );
+  const current = previewState?.key === valueKey ? previewState : undefined;
+  const result = current?.status === 'done' ? current.result : undefined;
+  const errors: ConditionErrors = current?.errors ?? NO_ERRORS;
+
+  const title = (type: UserScopeTypeDefinition) =>
+    type.titleI18nKey
+      ? t(type.titleI18nKey, { ns: type.titleI18nNs, defaultValue: type.title })
+      : type.title;
+
+  // An edit drops the preview and any answer still on its way, so the configuration can be previewed again even when
+  // the edit is undone and the conditions match the ones that were being previewed.
+  const change = (next: UserScopeCondition[]) => {
+    request.current += 1;
+    setPreviewState(undefined);
+    onChange(next);
+  };
+
+  const add = (type: UserScopeTypeDefinition) => {
+    keys.insert(value.length);
+    change([...value, { type: type.key, params: type.defaultParams() }]);
+  };
+  const remove = (index: number) => {
+    keys.remove(index);
+    change(value.filter((_, position) => position !== index));
+  };
+  const move = (index: number, offset: -1 | 1) => {
+    const target = index + offset;
+    if (target < 0 || target >= value.length) return;
+    keys.swap(index, target);
+    const next = [...value];
+    next.splice(target, 0, ...next.splice(index, 1));
+    change(next);
+  };
+  const replace = (index: number, params: unknown) => {
+    const next = [...value];
+    next[index] = { type: value[index].type, params };
+    change(next);
+  };
+
+  const states = value.map((condition) =>
+    conditionState(
+      types.find((item) => item.key === condition.type),
+      condition.params,
+    ),
+  );
+
+  const runPreview = () => {
+    const id = ++request.current;
+    const key = valueKey;
+    // The server resolves the whole list and refuses an unfinished or malformed condition, as it does when the scope
+    // is used; such conditions are marked here without asking it.
+    const local = new Map<number, string>();
+    states.forEach((state, index) => {
+      if (state === 'incomplete')
+        local.set(index, t('userScopes.errors.incomplete'));
+      if (state === 'invalid')
+        local.set(index, t('userScopes.errors.invalidParams'));
+    });
+    if (local.size) {
+      setPreviewState({ key, status: 'refused', errors: local });
+      return;
+    }
+    setPreviewState({ key, status: 'loading', errors: NO_ERRORS });
+    client.resolveScope(value, previewSize, previewSubjectId).then(
+      (resolved) => {
+        if (id !== request.current) return;
+        setPreviewState({
+          key,
+          status: 'done',
+          result: resolved,
+          errors: NO_ERRORS,
+        });
+      },
+      (error: unknown) => {
+        if (id !== request.current) return;
+        const refused = refusedCondition(error);
+        const message = scopeErrorMessage(error, t);
+        setPreviewState(
+          refused !== undefined && refused < value.length
+            ? { key, status: 'refused', errors: new Map([[refused, message]]) }
+            : { key, status: 'failed', message, errors: NO_ERRORS },
+        );
+      },
+    );
+  };
+
+  return (
+    <div
+      data-slot='user-scope-picker'
+      className={cn('flex min-w-0 flex-col gap-3', className)}
+    >
+      {value.length === 0 ? (
+        <p className='rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground'>
+          {t('userScopes.empty')}
+        </p>
+      ) : (
+        <>
+          {value.length > 1 && (
+            <p
+              id={`${idBase}-relation`}
+              className='text-sm text-muted-foreground'
+            >
+              {t('userScopes.anyCondition')}
+            </p>
+          )}
+          <ol
+            className='flex flex-col gap-2'
+            aria-label={t('userScopes.conditions')}
+            {...(value.length > 1
+              ? { 'aria-describedby': `${idBase}-relation` }
+              : {})}
+          >
+            {value.map((condition, index) => {
+              const type = types.find((item) => item.key === condition.type);
+              const label = t('userScopes.conditionLabel', {
+                position: index + 1,
+                title: type ? title(type) : condition.type,
+              });
+              const Editor = type?.Editor;
+              const state = states[index];
+              return (
+                <li
+                  key={keys.list[index]}
+                  aria-label={label}
+                  className={cn(
+                    'flex min-w-0 flex-col gap-2 rounded-lg border bg-card p-3',
+                    errors.has(index) && 'border-destructive',
+                  )}
+                >
+                  <div className='flex items-center gap-2'>
+                    <span className='flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-medium tabular-nums'>
+                      {index + 1}
+                    </span>
+                    <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                      {type ? title(type) : condition.type}
+                    </span>
+                    {index > 0 && (
+                      <Badge
+                        variant='outline'
+                        className='hidden sm:inline-flex'
+                      >
+                        {t('userScopes.or')}
+                      </Badge>
+                    )}
+                    <div className='flex shrink-0 items-center'>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.moveUp', { label })}
+                        disabled={disabled || index === 0}
+                        onClick={() => move(index, -1)}
+                      >
+                        <ArrowUpIcon />
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.moveDown', { label })}
+                        disabled={disabled || index === value.length - 1}
+                        onClick={() => move(index, 1)}
+                      >
+                        <ArrowDownIcon />
+                      </Button>
+                      <Button
+                        type='button'
+                        variant='ghost'
+                        size='icon-sm'
+                        aria-label={t('userScopes.remove', { label })}
+                        disabled={disabled}
+                        onClick={() => remove(index)}
+                      >
+                        <Trash2Icon />
+                      </Button>
+                    </div>
+                  </div>
+                  {!type || !Editor ? (
+                    <p className='text-sm text-destructive'>
+                      {t('userScopes.unknownType', { type: condition.type })}
+                    </p>
+                  ) : state === 'invalid' ? (
+                    <InvalidCondition
+                      disabled={disabled}
+                      onReset={() => replace(index, type.defaultParams())}
+                    />
+                  ) : (
+                    <EditorBoundary
+                      params={condition.params}
+                      fallback={
+                        <InvalidCondition
+                          disabled={disabled}
+                          onReset={() => replace(index, type.defaultParams())}
+                        />
+                      }
+                    >
+                      <Editor
+                        value={condition.params}
+                        label={label}
+                        disabled={disabled}
+                        {...(errors.has(index)
+                          ? {
+                              error: errors.get(index),
+                              errorId: `${idBase}-${index}-error`,
+                            }
+                          : {})}
+                        onChange={(params) => replace(index, params)}
+                      />
+                    </EditorBoundary>
+                  )}
+                  {errors.has(index) && (
+                    <p
+                      id={`${idBase}-${index}-error`}
+                      className='text-sm text-destructive'
+                    >
+                      {errors.get(index)}
+                    </p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </>
+      )}
+      <div className='flex flex-wrap items-center gap-2'>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            disabled={disabled || types.length === 0}
+            render={<Button type='button' variant='outline' size='sm' />}
+          >
+            <PlusIcon />
+            {t('userScopes.addCondition')}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className='w-auto min-w-48'>
+            {types.map((type) => (
+              <DropdownMenuItem key={type.key} onClick={() => add(type)}>
+                {title(type)}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {preview && (
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            disabled={
+              disabled ||
+              current?.status === 'loading' ||
+              value.length === 0 ||
+              Boolean(previewUnavailable)
+            }
+            {...(previewUnavailable
+              ? { 'aria-describedby': `${idBase}-preview-unavailable` }
+              : {})}
+            onClick={runPreview}
+          >
+            <UsersIcon />
+            {current?.status === 'loading'
+              ? t('userScopes.previewing')
+              : t('userScopes.preview')}
+          </Button>
+        )}
+        {preview && previewUnavailable && (
+          <p
+            id={`${idBase}-preview-unavailable`}
+            role='status'
+            className='text-sm text-muted-foreground'
+          >
+            {previewUnavailable}
+          </p>
+        )}
+      </div>
+      {preview && current?.status === 'failed' && (
+        <p role='alert' className='text-sm text-destructive'>
+          {current.message}
+        </p>
+      )}
+      {preview && current?.status === 'refused' && (
+        <p role='alert' className='text-sm text-destructive'>
+          {t('userScopes.previewRefused')}
+        </p>
+      )}
+      {preview && result && (
+        <section
+          aria-label={t('userScopes.previewResult')}
+          aria-live='polite'
+          className='flex flex-col gap-2 rounded-lg bg-muted/50 p-3'
+        >
+          <p className='text-sm font-medium'>
+            {t('userScopes.resolvedCount', { count: result.total })}
+          </p>
+          {result.users.length > 0 && (
+            <ol className='flex flex-wrap gap-1.5'>
+              {result.users.map((user) => (
+                <li key={user.id}>
+                  <Badge variant='secondary' title={user.email}>
+                    {user.name}
+                  </Badge>
+                </li>
+              ))}
+              {result.total > result.users.length && (
+                <li className='text-xs text-muted-foreground self-center'>
+                  {t('userScopes.andMore', {
+                    count: result.total - result.users.length,
+                  })}
+                </li>
+              )}
+            </ol>
+          )}
+        </section>
+      )}
+    </div>
+  );
+}
+
+/** Identifies a configuration by content, so a preview is shown only beside the conditions it resolved. */
+function scopeKey(value: readonly UserScopeCondition[]): string {
+  try {
+    return JSON.stringify(value);
+  } catch {
+    // Parameters that cannot be serialized cannot be sent either; such a configuration never shows a preview.
+    return `unserializable:${Math.random()}`;
+  }
+}
+
+/** Whether a condition's saved parameters fit its type, and are complete enough to resolve. */
+function conditionState(
+  type: UserScopeTypeDefinition | undefined,
+  params: unknown,
+): ConditionState {
+  if (!type) return 'unknown';
+  try {
+    if (type.validate && !type.validate(params)) return 'invalid';
+    return (type.isComplete?.(params) ?? true) ? 'ready' : 'incomplete';
+  } catch {
+    // A type without `validate` whose `isComplete` cannot read these parameters.
+    return 'invalid';
+  }
+}
+
+/** What replaces the editor of a condition whose saved parameters it cannot show. */
+function InvalidCondition({
+  disabled,
+  onReset,
+}: {
+  readonly disabled: boolean;
+  readonly onReset: () => void;
+}): ReactElement {
+  const { t } = useTranslation(USERS_NAMESPACE);
+  return (
+    <div className='flex flex-wrap items-center gap-2'>
+      <p className='min-w-0 flex-1 text-sm text-destructive'>
+        {t('userScopes.invalidCondition')}
+      </p>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        disabled={disabled}
+        onClick={onReset}
+      >
+        {t('userScopes.resetCondition')}
+      </Button>
+    </div>
+  );
+}
+
+/**
+ * Keeps an editor that throws on parameters it does not expect from taking the whole picker down: the condition shows
+ * as invalid instead, with Reset and Remove, and the editor is tried again once its parameters change.
+ */
+const PENDING: unique symbol = Symbol('pending');
+
+interface EditorBoundaryProps {
+  /** The parameters the editor shows; a change gives the editor another try. */
+  readonly params: unknown;
+  readonly fallback: ReactNode;
+  readonly children: ReactNode;
+}
+
+interface EditorBoundaryState {
+  readonly failed: boolean;
+  /** The parameters the editor failed on. */
+  readonly failedFor: unknown;
+}
+
+class EditorBoundary extends Component<
+  EditorBoundaryProps,
+  EditorBoundaryState
+> {
+  public override state: EditorBoundaryState = {
+    failed: false,
+    failedFor: undefined,
+  };
+
+  public static getDerivedStateFromError(): EditorBoundaryState {
+    return { failed: true, failedFor: PENDING };
+  }
+
+  public static getDerivedStateFromProps(
+    props: EditorBoundaryProps,
+    state: EditorBoundaryState,
+  ): EditorBoundaryState | null {
+    if (!state.failed) return null;
+    if (state.failedFor === PENDING)
+      return { failed: true, failedFor: props.params };
+    return state.failedFor === props.params
+      ? null
+      : { failed: false, failedFor: undefined };
+  }
+
+  public override render(): ReactNode {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+let conditionKeys = 0;
+const create = (): string => `condition-${(conditionKeys += 1)}`;
+
+/** Stable React keys for the conditions, so an editor keeps its own state when its condition moves. */
+function useConditionKeys(length: number): {
+  readonly list: readonly string[];
+  insert(index: number): void;
+  remove(index: number): void;
+  swap(left: number, right: number): void;
+} {
+  const [list, setList] = useState<string[]>(() =>
+    Array.from({ length }, create),
+  );
+  // A value replaced from outside, such as a loaded configuration, gets fresh keys.
+  let current = list;
+  if (list.length !== length) {
+    current = Array.from({ length }, (_, index) => list[index] ?? create());
+    setList(current);
+  }
+  return {
+    list: current,
+    insert: (index) =>
+      setList((keys) => [
+        ...keys.slice(0, index),
+        create(),
+        ...keys.slice(index),
+      ]),
+    remove: (index) =>
+      setList((keys) => keys.filter((_, position) => position !== index)),
+    swap: (left, right) =>
+      setList((keys) => {
+        const swapped = [...keys];
+        swapped.splice(right, 0, ...swapped.splice(left, 1));
+        return swapped;
+      }),
+  };
+}
+
+/** The position of the condition the server refused, from the field violation `conditions.<index>…`. */
+function refusedCondition(error: unknown): number | undefined {
+  if (!(error instanceof ApiClientError)) return undefined;
+  const payload = error.payload as
+    { error?: { fieldViolations?: readonly { field?: string }[] } } | undefined;
+  const field = payload?.error?.fieldViolations?.[0]?.field;
+  const match = field ? /^conditions\.(\d+)/u.exec(field) : null;
+  return match ? Number(match[1]) : undefined;
+}
+
+function scopeErrorMessage(error: unknown, t: (key: string) => string): string {
+  const reason = error instanceof ApiClientError ? error.reason : undefined;
+  switch (reason) {
+    case 'USER_SCOPE_TYPE_NOT_FOUND':
+      return t('userScopes.errors.typeNotFound');
+    case 'USER_SCOPE_REFERENCE_NOT_FOUND':
+      return t('userScopes.errors.referenceNotFound');
+    case 'USER_SCOPE_SUBJECT_REQUIRED':
+      return t('userScopes.errors.subjectRequired');
+    case 'INVALID_USER_SCOPE_PARAMS':
+      return t('userScopes.errors.invalidParams');
+    default:
+      return t('userScopes.errors.previewFailed');
+  }
+}

@@ -4,7 +4,8 @@ import { migrations } from './fixtures/sources.js';
 
 const test = createDatabaseTest({ migrations, isolation: 'none' });
 
-describe('createDatabaseTest without isolation', () => {
+// The second case intentionally observes the first case's write.
+describe('createDatabaseTest without isolation', { shuffle: false }, () => {
   test('writes a row', async ({ connection }) => {
     await connection.repository('libraryAuthors').createOne({
       values: { id: 'author-3', name: 'Barbara' },

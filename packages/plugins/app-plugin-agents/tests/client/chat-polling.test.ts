@@ -1,8 +1,9 @@
-// @vitest-environment jsdom
 import { afterEach, expect, it, vi } from 'vitest';
 import { sdkController } from './sdk-controller.js';
 import { agentsQueryClient } from '../../client/query.js';
 import { chatKeys } from '../../client/chat/keys.js';
+import type { ConversationDetail } from '../../shared/conversations.js';
+
 afterEach(() => {
   vi.useRealTimers();
   agentsQueryClient().clear();
@@ -36,6 +37,57 @@ it('shares one durable poll between surfaces and removes it when the last surfac
   expect(detailReads()).toHaveLength(2);
   f.controller.dispose();
 });
+
+it.each([
+  {
+    kind: 'Runner',
+    run: { id: 'r1', status: 'running', acceptsInput: true },
+    execution: undefined,
+  },
+  { kind: 'online', run: null, execution: { status: 'running' } },
+] satisfies (Pick<ConversationDetail, 'run' | 'execution'> & {
+  kind: string;
+})[])(
+  'pauses the five-second poll for a hidden $kind conversation and resumes within five seconds',
+  async ({ run, execution }) => {
+    vi.useFakeTimers();
+    const visibility = vi
+      .spyOn(document, 'visibilityState', 'get')
+      .mockReturnValue('visible');
+    const f = sdkController();
+    f.state.detail = { ...f.state.detail, lastSeq: 0, run, execution };
+    f.output(); // Keep the execution stream open during the durable polls.
+    agentsQueryClient().setQueryData(
+      chatKeys.conversation('c1'),
+      f.state.detail,
+    );
+    const detailReads = () =>
+      f.request.mock.calls.filter(
+        ([request]) => request.path === 'agents/conversations/c1',
+      ).length;
+    const stop = f.controller.watch('c1');
+    try {
+      await vi.advanceTimersByTimeAsync(4999);
+      expect(detailReads()).toBe(0);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(detailReads()).toBe(1);
+
+      visibility.mockReturnValue('hidden');
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(15000);
+      expect(detailReads()).toBe(1);
+
+      visibility.mockReturnValue('visible');
+      document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(detailReads()).toBe(2);
+    } finally {
+      stop();
+      f.controller.dispose();
+      visibility.mockRestore();
+    }
+  },
+);
 
 it('uses one snapshot and one revision read per idle poll without losing missed messages', async () => {
   vi.useFakeTimers();

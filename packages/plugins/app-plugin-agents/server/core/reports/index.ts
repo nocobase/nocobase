@@ -13,7 +13,7 @@ export {
   type ReportRange,
   type ReportService,
 } from './report.service.js';
-export { aggregateUsage, costs, type UsageRecord } from './usage.js';
+export { costs } from './usage.js';
 export {
   LOST_AFTER_MS,
   percentile,

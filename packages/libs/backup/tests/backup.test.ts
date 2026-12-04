@@ -96,6 +96,7 @@ describe('SQLite application backup', () => {
           dialect: 'sqlite',
           filename: dbFile,
           readMigrations: async () => {
+            // oxlint-disable-next-line vitest/no-standalone-expect -- Assert when the backup invokes this callback.
             expect(online && !leased).toBe(false);
             return [initialMigration];
           },

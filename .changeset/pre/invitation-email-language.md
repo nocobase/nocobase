@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-plugin-users": minor
-"@nocobase/app-plugin-projects": minor
 ---
 
 Invitation emails are written in one language instead of every supported language. The language is chosen when inviting (`locale` on the invite endpoints, defaulting to the inviter's interface language and then the application's default), kept on the invitation and reused by resends. Only a language without email text falls back to the application's default language and English. The subject follows the email's language, and the expiry is formatted for that language and marked as UTC.

@@ -363,9 +363,13 @@ export async function removeConnection(
   await rm(credentialPath(paths, key), { force: true });
 }
 
-export function runnerClient(connection: AppConnection): ApiClient {
+export function runnerClient(
+  connection: AppConnection,
+  gzipRequests: boolean = false,
+): ApiClient {
   return new ApiClient({
     server: connection.registration.server,
+    gzipRequests,
     // The protocol on every request, so the server can tell this runner needs an upgrade (and when it no longer does).
     headers: {
       [HEADERS.runnerKey]: connection.runnerKey,

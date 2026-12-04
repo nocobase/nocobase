@@ -10,6 +10,10 @@ export {
 } from './routes.js';
 export { UsersClient } from './user-client.js';
 export type {
+  ResolvedUserScope,
+  UserScopeCandidatePage,
+  UserScopeCondition,
+  UserScopeUser,
   ManagedUser,
   UserRoleScopeOption,
   UserRoleValue,
@@ -20,3 +24,29 @@ export {
   UserForm,
   type UserFormOutletContext,
 } from './pages/users/user-form.js';
+export {
+  UserScopePicker,
+  type UserScopePickerProps,
+} from './user-scopes/user-scope-picker.js';
+export {
+  UserScopeTypeRegistry,
+  userScopeTypesToken,
+  useUserScopeTypeRegistry,
+  useUserScopeTypes,
+  type UserScopeParamsEditorProps,
+  type UserScopeTypeDefinition,
+} from './user-scopes/registry.js';
+export {
+  roleScopeType,
+  specificUsersScopeType,
+} from './user-scopes/built-in.js';
+export { RoleEditor, type RoleParams } from './user-scopes/role-editor.js';
+export {
+  UserScopeChoiceField,
+  type UserScopeChoiceFieldProps,
+  type UserScopeChoiceOption,
+} from './user-scopes/choice-field.js';
+export {
+  SpecificUsersEditor,
+  type SpecificUsersParams,
+} from './user-scopes/specific-users-editor.js';

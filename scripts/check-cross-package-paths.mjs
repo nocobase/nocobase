@@ -18,7 +18,7 @@
 import { readFile, readdir } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
-import ts from 'typescript';
+import ts from 'typescript6';
 
 import { readWorkspace } from './select-quality-scope.mjs';
 
@@ -68,6 +68,12 @@ export const EXEMPTIONS = [
     path: 'tests/agent-workflow.test.ts',
     reason:
       'Builds the same stand-in application from the default template’s primitives and node_modules, and type-checks it against the template’s vite-env.d.ts; see the comment above.',
+  },
+  {
+    packageName: '@nocobase/app-plugin-table-views',
+    path: 'tests/fixtures/data-table.ts',
+    reason:
+      'The DataTable contract test renders the default template’s DataTable and translations with the plugin’s table props. A plugin cannot declare the templates that install plugins without a dependency cycle; scripts/select-quality-scope.mjs maps the DataTable files to the plugin instead.',
   },
   {
     packageName: '@nocobase/app-testing',

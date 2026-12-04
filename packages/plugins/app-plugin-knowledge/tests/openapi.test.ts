@@ -1,4 +1,3 @@
-// @vitest-environment node
 /** `/api/knowledge` in the API document: every route declared, the schemas sound. */
 import {
   authenticationToken,
@@ -86,7 +85,7 @@ describe('knowledge API document', () => {
     expect(
       Object.keys(
         (
-          paths['/api/knowledge/docs/upload']?.post?.requestBody as {
+          paths['/api/knowledge/docs/upload']!.post!.requestBody as {
             content: Record<string, unknown>;
           }
         ).content,

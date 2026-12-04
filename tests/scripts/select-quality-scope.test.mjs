@@ -247,7 +247,7 @@ test('global paths run everything', () => {
     'pnpm-workspace.yaml',
     '.npmrc',
     '.pnpmfile.cjs',
-    'eslint.config.js',
+    'oxlint.config.ts',
     'lint-staged.config.mjs',
     'patches/knex.patch',
     'packages/tools/dev-config/src/vitest/node.ts',
@@ -311,7 +311,6 @@ test('a library many packages depend on selects its dependents and the generated
 test('a template change selects the template, its path consumers and the smoke tests it needs', () => {
   const examples = plan('packages/templates/app-template-examples/README.MD');
   assert.deepEqual(examples.packages, [
-    '@nocobase/app-plugin-projects',
     '@nocobase/app-template-examples',
     '@nocobase/ui-library',
   ]);
@@ -475,7 +474,7 @@ test('every path dependency names a path and consumers that still exist', () => 
     'package.json',
     'pnpm-lock.yaml',
     'pnpm-workspace.yaml',
-    'eslint.config.js',
+    'oxlint.config.ts',
     'lint-staged.config.mjs',
   ]) {
     assert.ok(fullFiles.has(file) && existsSync(path.join(root, file)), file);

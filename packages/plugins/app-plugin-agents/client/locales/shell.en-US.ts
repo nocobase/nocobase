@@ -27,8 +27,20 @@ const shellEnUS = {
         runs: 'Runs',
       },
       actionsHint:
-        'What the application lets this agent do in business data. It acts only where the person who woke it may act too.',
+        "Every agent has the same actions, which the application's plugins declare. An agent acts only where the person who woke it may act too: to let someone do something through an agent, grant it to their role in",
+      actionsRoles: 'Roles & permissions',
+      actionsHumanOnly: 'People only',
       actionsNone: 'This agent has no business actions.',
+      reachTitle: 'Preview for a person',
+      reachPick: 'Choose a person',
+      reachHint:
+        'Choose a person to see which of these actions they could take through this agent.',
+      reachUnavailable: 'The preview is unavailable.',
+      reachAll: '{{name}} could do all of these through this agent.',
+      reachNone:
+        "{{name}}'s roles grant none of these actions, so this agent can do nothing for them.",
+      reachSome:
+        'Struck through: not granted to the roles of {{name}}. Grant them in',
       skillsHint:
         'The team default skills every run of every agent gets. Change them on the Skills page.',
       skillsNone: 'No team default skills yet.',

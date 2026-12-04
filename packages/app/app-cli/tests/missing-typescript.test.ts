@@ -1,16 +1,9 @@
-// Registering into an application that has no TypeScript.
-//
-// These run the library in a child process rather than in-process. Vitest resolves modules through its own graph, so a
-// throwaway application under the system temp directory still finds this repository's hoisted TypeScript and the
-// degraded path never triggers. The child also has to drop the NODE_PATH vitest exports, which points at the pnpm
-// store and would resolve TypeScript from there for the same reason. What is left resolves the way the published CLI
-// does, which is the behaviour under test.
 import { execFile } from 'node:child_process';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, expect, it } from 'vitest';
 
 const run = promisify(execFile);
 const packageRoot = path.resolve(import.meta.dirname, '..');
@@ -68,6 +61,7 @@ async function createApp(): Promise<string> {
     path.join(pluginDirectory, 'package.json'),
     JSON.stringify({
       exports: {
+        './cli': './cli/index.js',
         './client': './client/index.js',
         './server': './server/index.js',
       },
@@ -78,83 +72,40 @@ async function createApp(): Promise<string> {
   return appRoot;
 }
 
-/** Plans a registration in a child process and returns the plan as JSON. */
-async function planInChildProcess(
-  appRoot: string,
-): Promise<Record<string, unknown>> {
+it('registers all three plugin entries in an application without TypeScript', async () => {
+  const appRoot = await createApp();
+  const packageName = '@nocobase/app-plugin-audit-log';
+  // Use Node's own loader with the fixture as cwd and no Vitest module lookup paths.
   const script = `
-    const { planPluginRegistration } = await import(${JSON.stringify(path.join(packageRoot, 'src/lib/plugin-registration.ts'))});
+    const { applyPluginRegistration, planPluginRegistration } = await import(${JSON.stringify(path.join(packageRoot, 'src/lib/plugin-registration.ts'))});
+    const appRoot = process.cwd();
     const plan = await planPluginRegistration({
-      appRoot: ${JSON.stringify(appRoot)},
+      appRoot,
       dependencyRange: '^1.0.0',
-      packageName: '@nocobase/app-plugin-audit-log',
-      pluginDirectory: ${JSON.stringify(path.join(appRoot, 'node_modules/@nocobase/app-plugin-audit-log'))},
+      packageName: ${JSON.stringify(packageName)},
+      pluginDirectory: 'node_modules/@nocobase/app-plugin-audit-log',
     });
-    process.stdout.write(JSON.stringify(plan));
+    await applyPluginRegistration(appRoot, plan);
   `;
-  const { NODE_PATH: _discarded, ...env } = process.env;
-  const { stdout } = await run(
-    process.execPath,
-    ['--input-type=module', '-e', script],
-    { env },
-  );
-  return JSON.parse(stdout) as Record<string, unknown>;
-}
-
-describe('registering without TypeScript', () => {
-  it('still records the dependency and the registration', async () => {
-    const plan = await planInChildProcess(await createApp());
-
-    expect(plan.changed).toBe(true);
-    expect(plan.manifestChanged).toBe(true);
-    expect(plan.clientPluginsChanged).toBe(false);
-    expect(plan.skippedClientEntry).toBe('no-typescript');
-    expect(plan.serverPluginsChanged).toBe(false);
-    expect(plan.skippedServerEntry).toBe('no-typescript');
+  await run(process.execPath, ['--input-type=module', '-e', script], {
+    cwd: appRoot,
+    env: { ...process.env, NODE_PATH: '' },
   });
 
-  it('reports the exact lines left for a person or agent to add', async () => {
-    const appRoot = await createApp();
-
-    const plan = await planInChildProcess(appRoot);
-
-    expect(plan.manualClientEdit).toEqual({
-      entry: 'auditLog(),',
-      filePath: path.join(appRoot, 'client', 'plugins.ts'),
-      importStatement:
-        "import auditLog from '@nocobase/app-plugin-audit-log/client';",
-      localName: 'auditLog',
-    });
-    expect(plan.manualServerEdit).toEqual({
-      entry: 'auditLog,',
-      filePath: path.join(appRoot, 'server', 'plugins.ts'),
-      importStatement:
-        "import auditLog from '@nocobase/app-plugin-audit-log/server';",
-      localName: 'auditLog',
-    });
-  });
-
-  it('writes a manifest that carries the plugin, so only the client edit is left', async () => {
-    const appRoot = await createApp();
-
-    const plan = await planInChildProcess(appRoot);
-    const manifest = JSON.parse(plan.manifestText as string) as {
-      dependencies: Record<string, string>;
-      nocobase: { plugins: Record<string, { enabled: boolean }> };
-    };
-
-    expect(manifest.dependencies['@nocobase/app-plugin-audit-log']).toBe(
-      '^1.0.0',
+  const manifest = JSON.parse(
+    await readFile(path.join(appRoot, 'package.json'), 'utf8'),
+  ) as { dependencies: Record<string, string> };
+  expect(manifest.dependencies[packageName]).toBe('^1.0.0');
+  for (const [entry, registration] of [
+    ['cli', /defineCliPlugins\(\[\s*auditLog,/u],
+    ['client', /defineClientPlugins\(\[\s*auditLog\(\),/u],
+    ['server', /defineServerPlugins\(\[\s*auditLog,/u],
+  ] as const) {
+    const source = await readFile(
+      path.join(appRoot, entry, 'plugins.ts'),
+      'utf8',
     );
-    expect(manifest.nocobase.plugins).toEqual({});
-    // The plan carries no new source, so applying it cannot touch either composition root.
-    expect(plan.clientPluginsText).toBeUndefined();
-    expect(plan.serverPluginsText).toBeUndefined();
-    expect(
-      await readFile(path.join(appRoot, 'client', 'plugins.ts'), 'utf8'),
-    ).toBe(CLIENT_SOURCE);
-    expect(
-      await readFile(path.join(appRoot, 'server', 'plugins.ts'), 'utf8'),
-    ).toBe(SERVER_SOURCE);
-  });
+    expect(source).toContain(`import auditLog from '${packageName}/${entry}';`);
+    expect(source).toMatch(registration);
+  }
 });

@@ -183,6 +183,7 @@ function FilterDraft({
 }: Pick<PermissionFilterProps, 'value' | 'fields' | 'labels' | 'onApply'> & {
   onCancel: () => void;
 }): ReactElement {
+  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [initial] = useState(() => read(value));
   const empty = (): DraftCondition => ({
     id: 0,

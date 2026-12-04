@@ -24,6 +24,11 @@ import type { DeploymentLogListener } from '../deployment-log.js';
 import { fullErrorMessage } from '../errors.ts';
 import { isServiceBackend, type ServiceBackend } from '../service-backend.ts';
 import { HostBackups } from './backups.ts';
+import {
+  deploymentSetPayload,
+  validateSetEnvelope,
+  type DeploymentIssue,
+} from './deployment-set.ts';
 import type { ManagedReconciler } from './managed-reconciler.ts';
 import {
   MemoryOperationLog,
@@ -60,9 +65,12 @@ export type HostManagementErrorCode =
   | 'BACKEND_UNAVAILABLE'
   | 'INVALID_SCOPE'
   | 'HOST_DRAINING'
+  | 'DEPLOYMENT_SET_INVALID'
+  | 'DEPLOYMENT_SET_REVISION_CONFLICT'
   | 'APP_NOT_FOUND'
   | 'BACKUP_NOT_FOUND'
   | 'BACKUP_UNSUPPORTED'
+  | 'BACKUP_RETENTION_UNSUPPORTED'
   | 'BACKUP_COMMAND_UNAVAILABLE'
   | 'BACKUP_FAILED'
   | 'BACKUP_INCOMPLETE'
@@ -210,6 +218,7 @@ export class ManagedScopes {
             rollout: 'stop-first',
             images: false,
             backup: true,
+            keepBackupsOnPurge: true,
             logs: true,
             urlModes: ['path'],
           },
@@ -230,7 +239,12 @@ export class ManagedScopes {
             : {}),
         });
     }
-    return { mode, hostId: this.hostId, backends };
+    return {
+      mode,
+      hostId: this.hostId,
+      backends,
+      capabilities: { partialRestore: true },
+    };
   }
 
   async check(scope: HostScope): Promise<HostScopeCheck> {
@@ -274,6 +288,7 @@ export class ManagedScopes {
     set: HostDeploymentSet,
     restoring: boolean,
   ): Promise<ApplyDeploymentSetResult> {
+    if (restoring && set.partial === true) return this.restorePartialSet(set);
     this.assertAccepting();
     const scope = set.scope!;
     const state = await this.bind(scope);
@@ -289,7 +304,7 @@ export class ManagedScopes {
       scope.id,
       specs.map((spec) => spec.appId),
     );
-    const payload = JSON.stringify(set);
+    const payload = deploymentSetPayload(set, restoring);
     if (
       set.revision < state.revision ||
       (set.revision === state.revision && payload === state.lastSet)
@@ -322,6 +337,60 @@ export class ManagedScopes {
       revision: state.revision,
       status: this.status({ scope: scope.id }),
     };
+  }
+
+  private restorePartialSet(
+    set: HostDeploymentSet,
+  ): Promise<ApplyDeploymentSetResult> {
+    this.assertAccepting();
+    validateSetEnvelope(set, true);
+    const scope = set.scope!;
+    return this.options.reconciler.restorePartialScope(
+      scope,
+      async (reconcile) => {
+        this.assertAccepting();
+        const state = await this.bind(scope, true);
+        this.assertAccepting();
+        const payload = deploymentSetPayload(set, true);
+        if (
+          set.revision < state.revision ||
+          (set.revision === state.revision && payload === state.lastSet)
+        ) {
+          return {
+            accepted: false,
+            revision: state.revision,
+            status: this.status({ scope: scope.id }),
+            rejected: [],
+          };
+        }
+        if (set.revision === state.revision) {
+          throw new HostManagementError(
+            `Deployment set revision ${set.revision} of scope "${scope.id}" cannot be changed`,
+            'DEPLOYMENT_SET_REVISION_CONFLICT',
+          );
+        }
+        const owned = [...this.owners]
+          .filter(([, owner]) => owner === scope.id)
+          .map(([appId]) => appId);
+        const { deployments, rejected, removed } = await reconcile(
+          set.deployments,
+          owned,
+          (spec) =>
+            this.ownershipIssue(scope.id, spec.appId) ??
+            this.backendIssue(spec, scope),
+        );
+        for (const appId of removed) this.owners.delete(appId);
+        for (const spec of deployments) this.owners.set(spec.appId, scope.id);
+        state.revision = set.revision;
+        state.lastSet = payload;
+        return {
+          accepted: true,
+          revision: state.revision,
+          status: this.status({ scope: scope.id }),
+          rejected,
+        };
+      },
+    );
   }
 
   /**
@@ -485,6 +554,19 @@ export class ManagedScopes {
     return { deleted: await this.backups.delete(appId, backupId) };
   }
 
+  async removeDeploymentKeepingBackups(
+    appId: string,
+    scope: HostScope | undefined,
+  ): Promise<HostStatus> {
+    await this.taskScope(appId, scope);
+    const status = await this.options.reconciler.removeDeployment(appId, {
+      keepBackups: true,
+      ...(scope ? { scopeId: scope.id, backend: this.backendOf(scope) } : {}),
+    });
+    this.forget(appId);
+    return status;
+  }
+
   /** Whether a backup or restore is under way. */
   isBusy(): boolean {
     return [...this.running.values()].some(
@@ -562,12 +644,18 @@ export class ManagedScopes {
   /** Refuses an App of another scope. */
   assertOwnership(scopeId: string, appIds: readonly string[]): void {
     for (const appId of appIds) {
-      const owner = this.owners.get(appId);
-      if (owner && owner !== scopeId)
-        throw new HostManagementError(
-          `App "${appId}" belongs to scope "${owner}" on this Host`,
-          'APP_OWNED_BY_OTHER_SCOPE',
-        );
+      const issue = this.ownershipIssue(scopeId, appId);
+      if (issue) throw new HostManagementError(issue.error, issue.errorCode);
+    }
+  }
+
+  ownershipIssue(scopeId: string, appId: string): DeploymentIssue | undefined {
+    const owner = this.owners.get(appId);
+    if (owner && owner !== scopeId) {
+      return {
+        errorCode: 'APP_OWNED_BY_OTHER_SCOPE',
+        error: `App "${appId}" belongs to scope "${owner}" on this Host`,
+      };
     }
   }
 
@@ -824,8 +912,8 @@ export class ManagedScopes {
   }
 
   /** The scope's state, (re)bound when the Host does not know it or its backend settings changed. */
-  private async bind(scope: HostScope): Promise<ScopeState> {
-    validateScopeShape(scope);
+  private async bind(scope: HostScope, partial = false): Promise<ScopeState> {
+    validateScopeShape(scope, partial);
     const backend = this.backendOf(scope);
     validateScope(scope, backend);
     const key = JSON.stringify([
@@ -845,12 +933,21 @@ export class ManagedScopes {
         `Scope "${scope.id}" runs its Apps on the "${current.scope.backend ?? IN_PROCESS_BACKEND}" backend; remove them before changing it`,
         'INVALID_SCOPE',
       );
-    if (backend)
-      await backend.bindScope({
-        scopeId: scope.id,
-        config: scope.backendConfig ?? {},
-        secret: scope.secret ?? null,
-      });
+    if (backend) {
+      try {
+        await backend.bindScope({
+          scopeId: scope.id,
+          config: scope.backendConfig ?? {},
+          secret: scope.secret ?? null,
+        });
+      } catch (error) {
+        if (!partial || error instanceof HostManagementError) throw error;
+        throw new HostManagementError(
+          `Could not bind scope "${scope.id}" to backend "${backend.name}"`,
+          'BACKEND_UNAVAILABLE',
+        );
+      }
+    }
     const state: ScopeState = current
       ? { ...current, scope, key }
       : { scope, key, revision: 0, lastSet: null };
@@ -888,13 +985,24 @@ export class ManagedScopes {
 
   /** A spec's backend kind has to be the one its scope names. */
   private assertBackend(spec: HostDeploymentSpec): void {
-    const external =
-      (spec.scope?.backend ?? IN_PROCESS_BACKEND) !== IN_PROCESS_BACKEND;
-    if (external !== (spec.backend === 'external-service'))
-      throw new HostManagementError(
-        `Deployment "${spec.id}" runs on "${spec.backend}", but its scope "${spec.scope?.id}" runs on "${spec.scope?.backend ?? IN_PROCESS_BACKEND}"`,
-        'INVALID_SCOPE',
-      );
+    const issue = this.backendIssue(spec, spec.scope);
+    if (issue) throw new HostManagementError(issue.error, 'INVALID_SCOPE');
+  }
+
+  private backendIssue(
+    spec: HostDeploymentSpec,
+    scope?: HostScope,
+  ): DeploymentIssue | undefined {
+    const backend = scope?.backend ?? IN_PROCESS_BACKEND;
+    if (
+      (backend !== IN_PROCESS_BACKEND) !==
+      (spec.backend === 'external-service')
+    ) {
+      return {
+        errorCode: 'DEPLOYMENT_BACKEND_MISMATCH',
+        error: `Deployment "${spec.id}" runs on "${spec.backend}", but its scope "${scope?.id}" runs on "${backend}"`,
+      };
+    }
   }
 
   private async logsDirectory(appId: string): Promise<string> {
@@ -913,10 +1021,25 @@ export class ManagedScopes {
   }
 }
 
-function validateScopeShape(scope: HostScope): void {
-  if (!scope || typeof scope !== 'object')
+function validateScopeShape(scope: HostScope, partial = false): void {
+  if (!scope || typeof scope !== 'object' || (partial && Array.isArray(scope)))
     throw new HostManagementError('Scope must be an object', 'INVALID_SCOPE');
-  assertScopeId(scope.id);
+  try {
+    assertScopeId(scope.id);
+  } catch (error) {
+    if (!partial) throw error;
+    throw new HostManagementError('Invalid scope ID', 'INVALID_SCOPE');
+  }
+  if (
+    partial &&
+    scope.backend !== undefined &&
+    typeof scope.backend !== 'string'
+  ) {
+    throw new HostManagementError(
+      'Scope backend must be a string',
+      'INVALID_SCOPE',
+    );
+  }
   if (scope.id === UNSCOPED || scope.id.startsWith('__'))
     throw new HostManagementError(
       `Scope ID "${scope.id}" is reserved`,

@@ -1,0 +1,55 @@
+---
+function: User scopes (choosing people)
+---
+
+```json
+[
+  {
+    "key": "user-scopes.search",
+    "title": "An administrator finds people to choose by name",
+    "expected": "Searching user scope candidates for part of a name lists only the enabled people whose name, username or email matches, sorted by name, 20 per page with the total; the next page lists the rest, and a disabled account never appears. After the search text changes, the list shows Searching… and offers none of the previous search's people until the new results arrive."
+  },
+  {
+    "key": "user-scopes.preview",
+    "title": "An administrator previews whom specific users plus a role name",
+    "expected": "Resolving specific users B and A followed by the System administrator role answers B, then A, then each administrator not already listed, each person once; a disabled user named in the scope is absent, and the total matches the listed ids."
+  },
+  {
+    "key": "user-scopes.any-condition",
+    "title": "A user sees how several conditions combine",
+    "expected": "With one condition no relation note is shown; after a second condition is added, the note \"Anyone who matches any condition is included; people who match several are counted once.\" appears above the conditions at both desktop and phone width."
+  },
+  {
+    "key": "user-scopes.multiple-roles",
+    "title": "An administrator lets one role condition name several roles and previews the result",
+    "expected": "A new role condition offers one role with Multiple roles off, and choosing another role replaces it; with Multiple roles on, both roles show as chips and Preview lists the first role's people, then the people only the second role adds, each once; a saved single-role condition opens with its role and Multiple roles off, and turning the switch off keeps only the first role."
+  },
+  {
+    "key": "user-scopes.legacy-roles",
+    "title": "A role condition saved with several roles before Multiple roles existed keeps working",
+    "expected": "A saved role condition holding two roles and no Multiple roles setting opens with both roles as chips and Multiple roles on, shows no invalid message, and Preview lists the first role's people, then the people only the second role adds; resolving it through the API at run time answers the same people in the same order."
+  },
+  {
+    "key": "user-scopes.multiple-invalid",
+    "title": "A role condition with Multiple roles explicitly off but several roles is refused",
+    "expected": "A saved role condition holding two roles with Multiple roles explicitly off shows that its saved settings are invalid, with Reset, and Preview lists nobody; resolving the same scope through the API is refused as invalid parameters on that condition's roles."
+  },
+  {
+    "key": "user-scopes.refused",
+    "title": "A scope that names a deleted role or an unknown condition type is refused",
+    "expected": "Resolving a scope whose second condition names a role that has been deleted answers that the role no longer exists and names the second condition; a condition with a type no plugin provides is refused as unavailable, and neither returns any people."
+  },
+  {
+    "key": "user-scopes.permission",
+    "title": "Only people who may view users can search and resolve user scopes",
+    "expected": "An identity holding Users · View can list the condition types, search candidates and resolve a scope, and its command line offers the user scope commands; a member without any user grant is refused with 403 on all three and is not offered those commands; an anonymous request is refused with 401.",
+    "permission": true
+  },
+  {
+    "key": "user-scopes.preview-for-someone",
+    "title": "Only people who may edit a user can preview a scope as that user",
+    "expected": "Someone with only Users · View previews a scope for themselves, with or without naming themselves, and naming another person is refused with 403; an administrator who may edit that person's account previews the scope as them and sees the people resolved relative to them.",
+    "permission": true
+  }
+]
+```

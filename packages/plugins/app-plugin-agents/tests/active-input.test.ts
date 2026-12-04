@@ -396,8 +396,10 @@ describe('active input revisions', () => {
       let once = true;
       vi.spyOn(store, 'eventsRepo').mockImplementation((connection) => {
         const repo = originalEventsRepo(connection);
-        const create = repo.createOne.bind(repo);
-        repo.createOne = async (...args: Parameters<typeof repo.createOne>) => {
+        const create = repo.createMany.bind(repo);
+        repo.createMany = async (
+          ...args: Parameters<typeof repo.createMany>
+        ) => {
           const added = await h.services.runs.enqueue(
             {
               agentId,
@@ -504,8 +506,10 @@ describe('active input revisions', () => {
       const eventsRepo = store.eventsRepo;
       vi.spyOn(store, 'eventsRepo').mockImplementation((conn) => {
         const repo = eventsRepo(conn);
-        const create = repo.createOne.bind(repo);
-        repo.createOne = async (...args: Parameters<typeof repo.createOne>) => {
+        const create = repo.createMany.bind(repo);
+        repo.createMany = async (
+          ...args: Parameters<typeof repo.createMany>
+        ) => {
           captured.release();
           await eventResume.promise;
           return create(...args);

@@ -5,8 +5,10 @@
  * the application bounds a run's requests by the same answer.
  *
  * A run's effective actions come from the host gate and its running identity's permissions; a person holds their
- * own, kept to the scope of the API key they call with. Without a gate, a caller holds only the plugin's own
- * universal actions: `AGENTS_VIEW_ACTION`, and `RUN_SELF_ACTION` for a run.
+ * own, kept to the scope of the API key they call with. An application that sets no gate gets the plugin's fallback
+ * (`CallerGate.fallback`): the business actions registered with the authorization plugin that the person holds, and
+ * for a run only those every agent has. Without either, a caller holds only the plugin's own universal actions:
+ * `AGENTS_VIEW_ACTION`, and `RUN_SELF_ACTION` for a run.
  *
  * A consultation's run (`Run.parentRunId`, an agent another one asked a question) only reads: of what its gate allows,
  * it keeps the reading actions (`isReadingAction`) and those the gate marks as safe for it (`ActionGate.consultable`,
@@ -69,6 +71,10 @@ export interface CallerGate {
   manifestPermissions?(identity: CallerIdentity): Promise<ManifestPermissions>;
   /** Sets who may do what; returns what removes it. */
   set(gate: ActionGate): () => void;
+  /** Who may do what while no gate is set; returns what removes it. */
+  fallback(gate: ActionGate): () => void;
+  /** Whether the application set a gate of its own, rather than the fallback answering. */
+  custom(): boolean;
   /** The business actions `identity` holds now: the gate's, and the plugin's universal ones. */
   allowed(identity: CallerIdentity): Promise<ReadonlySet<string>>;
   /**
@@ -79,7 +85,9 @@ export interface CallerGate {
 }
 
 export function createCallerGate(): CallerGate {
-  let current: ActionGate | undefined;
+  let custom: ActionGate | undefined;
+  let fallback: ActionGate | undefined;
+  const active = () => custom ?? fallback;
   const universal = (identity: CallerIdentity, held: Set<string>) => {
     held.add(AGENTS_VIEW_ACTION);
     if (identity.kind === 'run') held.add(RUN_SELF_ACTION);
@@ -103,7 +111,7 @@ export function createCallerGate(): CallerGate {
     );
   return {
     async manifestPermissions(identity) {
-      const gate = current;
+      const gate = active();
       const snapshot = gate?.manifestPermissions
         ? await gate.manifestPermissions(identity)
         : { actions: gate ? await gate.allowed(identity) : new Set<string>() };
@@ -115,13 +123,20 @@ export function createCallerGate(): CallerGate {
       };
     },
     set(gate) {
-      current = gate;
+      custom = gate;
       return () => {
-        if (current === gate) current = undefined;
+        if (custom === gate) custom = undefined;
       };
     },
+    fallback(gate) {
+      fallback = gate;
+      return () => {
+        if (fallback === gate) fallback = undefined;
+      };
+    },
+    custom: () => custom !== undefined,
     async allowed(identity) {
-      const gate = current;
+      const gate = active();
       let held = new Set(gate ? await gate.allowed(identity) : []);
       if (isConsultation(identity))
         held = new Set(
@@ -133,9 +148,10 @@ export function createCallerGate(): CallerGate {
       return universal(identity, held);
     },
     async reach(identity) {
+      const gate = active();
       return universal(
         identity,
-        new Set(current ? await current.allowed(identity) : []),
+        new Set(gate ? await gate.allowed(identity) : []),
       );
     },
   };
