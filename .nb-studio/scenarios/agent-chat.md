@@ -207,7 +207,7 @@ function: Agent conversations
   {
     "key": "agent-chat.run-failed",
     "title": "A user sees a reply that stopped because its run failed",
-    "expected": "A red card says whether the reply was interrupted or never started and gives the reason (such as the runtime going offline); Retry starts that run again with its own message, files and page context, and the new reply appears below the card.",
+    "expected": "A red card says whether the reply was interrupted or never started and gives the reason; when the run failed before the agent had the message, Retry starts it again with the same message, files and page context and the new reply appears below the card, otherwise the card says to send the message again.",
     "requires": ["runner"]
   },
   {
@@ -218,7 +218,7 @@ function: Agent conversations
   {
     "key": "agent-chat.sub-agent",
     "title": "A user checks what a sub-agent did for a reply",
-    "expected": "A sub-agent card shows the task, its status, how many steps it took and how long, and opens to its steps; without the run's events it shows the task, status and conclusion only.",
+    "expected": "A sub-agent card shows the task, its status, how long it took and, when the runtime reports them, how many steps it took, and opens to those steps; without the run's events it shows the task, status and conclusion only.",
     "requires": ["runner"]
   },
   {

@@ -173,7 +173,11 @@ function withRun(
       );
   }
   PROCESS_RUN_EVENTS[runId] = events;
-  return { ...reply, id: `runner:${runId}` };
+  return {
+    ...reply,
+    id: `runner:${runId}`,
+    metadata: { ...reply.metadata!, executionId: runId },
+  };
 }
 
 const turn = (
