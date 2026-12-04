@@ -9,7 +9,7 @@
 
 import { DeleteOutlined, PlusOutlined } from '@ant-design/icons';
 import { Button, Checkbox, ConfigProvider, Form, Input, InputNumber, Space, theme } from 'antd';
-import { TypedVariableInput } from '@nocobase/client-v2';
+import { TypedVariableInput, type TypedVariableInputProps } from '@nocobase/client-v2';
 import { useWorkflowVariableOptions } from '@nocobase/plugin-workflow/client-v2';
 import { css } from '@emotion/css';
 import React, { useMemo } from 'react';
@@ -53,13 +53,17 @@ function validateArgumentName(
   return Promise.resolve();
 }
 
+function ScriptArgumentValueInput(props: TypedVariableInputProps) {
+  // Each argument resolves lazy children on its own tree when the saved configuration opens.
+  const metaTree = useWorkflowVariableOptions();
+  return <TypedVariableInput {...props} types={SCRIPT_ARGUMENT_VALUE_TYPES} metaTree={metaTree} />;
+}
+
 export function ScriptFieldset() {
   const t = useT();
   const { token } = theme.useToken();
   const { componentDisabled } = ConfigProvider.useConfig();
   const form = Form.useFormInstance();
-  const metaTree = useWorkflowVariableOptions();
-  const argumentValueTypes = useMemo(() => SCRIPT_ARGUMENT_VALUE_TYPES, []);
   const disabled = Boolean(componentDisabled);
   const argumentRowClassName = useMemo(
     () => css`
@@ -92,13 +96,7 @@ export function ScriptFieldset() {
                     <Input placeholder={t('Name')} />
                   </Form.Item>
                   <Form.Item name={[field.name, 'value']}>
-                    <TypedVariableInput
-                      disabled={disabled}
-                      metaTree={metaTree}
-                      types={argumentValueTypes}
-                      placeholder={t('Value')}
-                      style={{ width: '100%' }}
-                    />
+                    <ScriptArgumentValueInput disabled={disabled} placeholder={t('Value')} style={{ width: '100%' }} />
                   </Form.Item>
                   <Button
                     aria-label={t('Delete')}
