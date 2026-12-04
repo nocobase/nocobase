@@ -39,7 +39,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'beta',
     version: '2026-11-12.1',
     date: '2026-11-12',
-    title: 'NocoBase v3 Beta · 2026-11-12.1',
+    title: 'NocoBase Core · 2026-11-12.1',
     id: 'beta-2026-11-12.1',
   });
   assert.equal(
@@ -55,7 +55,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'stable',
     version: '2026-12-01.1',
     date: '2026-12-01',
-    title: 'NocoBase v3 · 2026-12-01.1',
+    title: 'NocoBase Core · 2026-12-01.1',
     id: 'stable-2026-12-01.1',
   });
   assert.deepEqual(
@@ -86,7 +86,7 @@ test('builds the entry from each language section without its heading', () => {
     tag,
     channel: 'beta',
     version: '2026-11-12.1',
-    title: 'NocoBase v3 Beta · 2026-11-12.1',
+    title: 'NocoBase Core · 2026-11-12.1',
     date: '2026-11-12',
     publishedAt: '2026-11-12T08:31:00Z',
     url: 'https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1',
@@ -101,7 +101,7 @@ test('builds the entry from each language section without its heading', () => {
     `tag: "${tag}"`,
     'channel: "beta"',
     'version: "2026-11-12.1"',
-    'title: "NocoBase v3 Beta · 2026-11-12.1"',
+    'title: "NocoBase Core · 2026-11-12.1"',
     'date: "2026-11-12"',
     'publishedAt: "2026-11-12T08:31:00Z"',
     'url: "https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1"',

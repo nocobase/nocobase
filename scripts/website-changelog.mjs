@@ -69,10 +69,7 @@ export function describeRelease(tag) {
     channel: parsed.channel,
     version,
     date: parsed.date,
-    title:
-      parsed.channel === 'beta'
-        ? `NocoBase v3 Beta · ${version}`
-        : `NocoBase v3 · ${version}`,
+    title: `NocoBase Core · ${version}`,
     id: `${parsed.channel}-${version}`,
   };
 }
