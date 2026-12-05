@@ -52,11 +52,22 @@ import {
  * `guard` authenticates the request and sets `caller`; `scoped` does too, and lets a scoped API key through (the
  * services, whose every operation is a settings check).
  */
+export interface ModelRoutesOptions {
+  /** Where an unexpected failure to add a Chat Agent is recorded; without one, the console. */
+  readonly logger?: {
+    error(details: Readonly<Record<string, unknown>>, message: string): void;
+  };
+}
+
 export function createModelRoutes(
   agents: Agents,
   guard: MiddlewareHandler<AdminEnv>,
   scoped: MiddlewareHandler<AdminEnv> = guard,
+  options: ModelRoutesOptions = {},
 ): Hono<AdminEnv> {
+  const logger = options.logger ?? {
+    error: (details, message) => console.error(message, details),
+  };
   const router = domainRouter<AdminEnv>();
   const online = agents.models;
   if (online.enabled === false) return router;
@@ -74,13 +85,14 @@ export function createModelRoutes(
   const serviceParam = apiValidator('param', ServiceParams);
 
   /**
-   * A Chat Agent, with the defaults of adding one by checking its model, for each chat model `saved` offers that
-   * `before` did not: one at a time, so one that fails leaves the others added. A model that has an agent already,
-   * enabled or disabled, is left as it is; a removed one is added again.
+   * A Chat Agent, with the defaults of adding one by checking its model, for each chat model of `added`, the models
+   * the save made `saved` offer: one at a time, so one that fails leaves the others added. A model that has an agent
+   * already, enabled or disabled, is left as it is; a removed one is added again. A refusal says why; anything else
+   * is recorded here and answered as a failure to retry.
    */
   const addChatAgents = async (
     caller: AdminCaller,
-    before: readonly ModelOption[],
+    added: readonly ModelOption[],
     saved: ModelServiceView,
   ): Promise<ModelServiceSaved> => {
     const answer = (
@@ -94,35 +106,41 @@ export function createModelRoutes(
     if (!saved.enabled) return answer('serviceOff');
     if (!(await caller.can('agents.agents', 'manage')))
       return answer('forbidden');
-    const offered = new Set(before.map((model) => model.value));
-    const added: string[] = [];
+    const done: string[] = [];
     const existing: string[] = [];
     const failed: { model: string; reason: string | null; message: string }[] =
       [];
-    for (const model of saved.models) {
-      if (model.kind !== 'chat' || offered.has(model.value)) continue;
+    for (const model of added) {
+      if (model.kind !== 'chat') continue;
       try {
         await agents.agents.createChatAgents(
           { modelService: saved.name, agents: [newChatAgent(model.value)] },
           caller.userId,
         );
-        added.push(model.value);
+        done.push(model.value);
       } catch (error) {
-        const reason =
-          error instanceof ProtocolError &&
-          typeof error.details?.reason === 'string'
-            ? error.details.reason
-            : null;
-        if (reason === 'AGENT_EXISTS') existing.push(model.value);
-        else
+        if (!(error instanceof ProtocolError)) {
+          logger.error(
+            { err: error, modelService: saved.name, model: model.value },
+            'Agents could not add a Chat Agent while saving a model service.',
+          );
           failed.push({
             model: model.value,
-            reason,
-            message: error instanceof Error ? error.message : String(error),
+            reason: 'UNEXPECTED',
+            message: 'The agent could not be added. Try again.',
           });
+          continue;
+        }
+        const reason =
+          typeof error.details?.reason === 'string'
+            ? error.details.reason
+            : error.code;
+        if (reason === 'AGENT_EXISTS') existing.push(model.value);
+        else
+          failed.push({ model: model.value, reason, message: error.message });
       }
     }
-    return answer('done', { added, existing, failed });
+    return answer('done', { added: done, existing, failed });
   };
   const invalidConnection = apiErrorResponse(
     400,
@@ -273,7 +291,7 @@ export function createModelRoutes(
       return context.json(
         {
           data: withAgents
-            ? await addChatAgents(context.get('caller'), [], saved)
+            ? await addChatAgents(context.get('caller'), saved.models, saved)
             : saved,
         },
         201,
@@ -358,17 +376,17 @@ export function createModelRoutes(
     async (context) => {
       const name = context.req.valid('param').serviceName;
       const { addChatAgents: withAgents, ...input } = context.req.valid('json');
-      // What it offered before, read only when asked to add agents: the models the update adds are the new ones.
-      const before = withAgents
-        ? ((await online.services.list()).find(
-            (service) => service.name === name,
-          )?.models ?? [])
-        : [];
-      const saved = await online.services.update(name, input);
+      if (!withAgents)
+        return context.json({
+          data: await online.services.update(name, input),
+        });
+      // The models this update added, against the row it locked: not one another update added meanwhile.
+      const { service, added } = await online.services.updateAdding(
+        name,
+        input,
+      );
       return context.json({
-        data: withAgents
-          ? await addChatAgents(context.get('caller'), before, saved)
-          : saved,
+        data: await addChatAgents(context.get('caller'), added, service),
       });
     },
   );

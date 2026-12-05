@@ -258,6 +258,17 @@ export interface ModelServices extends ModelSource {
     name: string,
     input: UpdateModelServiceRequest,
   ): Promise<ModelServiceView>;
+  /**
+   * `update`, also answering the models the update made the service offer: compared with what it offered when its
+   * row was locked, so a model another update added meanwhile is not counted.
+   */
+  updateAdding(
+    name: string,
+    input: UpdateModelServiceRequest,
+  ): Promise<{
+    readonly service: ModelServiceView;
+    readonly added: readonly ModelOption[];
+  }>;
   remove(name: string): Promise<void>;
   /** The models the provider lists over the connection, or what it said instead. */
   models(request: ModelConnectionRequest): Promise<ProviderModels>;
@@ -463,6 +474,7 @@ export function createModelServices(deps: {
       capabilities: () => Promise.resolve({ webSearch: false }),
       create: unavailable,
       update: unavailable,
+      updateAdding: unavailable,
       remove: unavailable,
       check: unavailable,
       models: unavailable,
@@ -621,6 +633,52 @@ export function createModelServices(deps: {
   const names = async (conn: DatabaseConnection) =>
     new Set((await all(conn)).map((service) => service.name));
 
+  const updateAdding: ModelServices['updateAdding'] = (name, input) => {
+    return deps.tx.run(async ({ conn }) => {
+      // Lock the service's row before reading it: two updates adding models at once would otherwise both merge
+      // into the same list they read, and the later write would drop what the earlier one added.
+      await lockServiceRow(conn, name);
+      const current = await stored(conn, name);
+      const baseUrl =
+        input.baseUrl === undefined
+          ? undefined
+          : normalizeBaseUrl(input.baseUrl);
+      if (
+        baseUrl === null &&
+        !modelProviderOf(current.provider)?.defaultBaseUrl
+      )
+        throw invalid('This provider needs a base URL.');
+      await repo(conn).updateMany({
+        filter: { name },
+        values: {
+          ...(input.title === undefined ? {} : { title: input.title.trim() }),
+          ...(baseUrl === undefined ? {} : { baseUrl }),
+          ...(input.apiKey === undefined
+            ? {}
+            : sealed(name, text(input.apiKey))),
+          ...(input.models === undefined && input.addModels === undefined
+            ? {}
+            : {
+                // Read inside the transaction, so a model added meanwhile is kept; the first of an id wins.
+                models: cleanModels(providerName(current), [
+                  ...(input.models ?? modelsOf(current.models)),
+                  ...(input.addModels ?? []),
+                ]),
+              }),
+          ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
+          updatedAt: deps.clock.now().toISOString(),
+        },
+      });
+      await ensureDefault(conn);
+      const service = view(await stored(conn, name));
+      const before = new Set(view(current).models.map((m) => m.value));
+      return {
+        service,
+        added: service.models.filter((model) => !before.has(model.value)),
+      };
+    });
+  };
+
   return {
     async list() {
       return (await all(deps.tx.read())).map(view);
@@ -639,46 +697,11 @@ export function createModelServices(deps: {
       });
     },
 
-    update(name, input) {
-      return deps.tx.run(async ({ conn }) => {
-        // Lock the service's row before reading it: two updates adding models at once would otherwise both merge
-        // into the same list they read, and the later write would drop what the earlier one added.
-        await lockServiceRow(conn, name);
-        const current = await stored(conn, name);
-        const baseUrl =
-          input.baseUrl === undefined
-            ? undefined
-            : normalizeBaseUrl(input.baseUrl);
-        if (
-          baseUrl === null &&
-          !modelProviderOf(current.provider)?.defaultBaseUrl
-        )
-          throw invalid('This provider needs a base URL.');
-        await repo(conn).updateMany({
-          filter: { name },
-          values: {
-            ...(input.title === undefined ? {} : { title: input.title.trim() }),
-            ...(baseUrl === undefined ? {} : { baseUrl }),
-            ...(input.apiKey === undefined
-              ? {}
-              : sealed(name, text(input.apiKey))),
-            ...(input.models === undefined && input.addModels === undefined
-              ? {}
-              : {
-                  // Read inside the transaction, so a model added meanwhile is kept; the first of an id wins.
-                  models: cleanModels(providerName(current), [
-                    ...(input.models ?? modelsOf(current.models)),
-                    ...(input.addModels ?? []),
-                  ]),
-                }),
-            ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
-            updatedAt: deps.clock.now().toISOString(),
-          },
-        });
-        await ensureDefault(conn);
-        return view(await stored(conn, name));
-      });
+    async update(name, input) {
+      return (await updateAdding(name, input)).service;
     },
+
+    updateAdding,
 
     remove(name) {
       return deps.tx.run(async ({ conn }) => {

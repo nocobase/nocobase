@@ -481,8 +481,8 @@ describe('Agent management › Models › Chat Agents for newly checked models',
                   .filter((m) => failing.has(m))
                   .map((model) => ({
                     model,
-                    reason: null,
-                    message: 'unreachable',
+                    reason: 'UNEXPECTED',
+                    message: 'The agent could not be added. Try again.',
                   })),
               },
             }
@@ -672,7 +672,7 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     renderPage(<>{failed().description}</>);
     expect(
       screen.getByText(
-        'services.agents.failedModel(model=fresh-b,reason=unreachable)',
+        'services.agents.failedModel(model=fresh-b,reason=common.requestFailed)',
       ),
     ).toBeInTheDocument();
     expect(failed().action.label).toBe('services.agents.retry');
