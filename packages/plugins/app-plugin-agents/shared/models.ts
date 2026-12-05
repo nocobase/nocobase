@@ -1,3 +1,4 @@
+import type { I18nText } from './i18n.js';
 /**
  * The models online agents talk to, as the browser and the API exchange them: the model services this plugin keeps
  * (`agModelServices`), the providers a service can use, and the catalog of what the enabled services offer. Every
@@ -200,9 +201,25 @@ export function isOpenCodeUrl(baseUrl: string | null | undefined): boolean {
   }
 }
 
+/** The Chat Agent a chat model stands for in the chat panel's list (`GET agents/models?chatAgents=true`). */
+export interface ModelChatAgent {
+  readonly id: string;
+  /** Its name per locale, as the configuration writes it; `label` is the fallback. */
+  readonly nameText?: I18nText | null;
+  /** What it is good at; null when nobody wrote it. */
+  readonly description: string | null;
+  /** What it is good at per locale, as the configuration writes it; `description` is the fallback. */
+  readonly descriptionText?: I18nText | null;
+  /** Its thinking level; null for the provider's default. */
+  readonly effort: string | null;
+  readonly webSearch: boolean;
+}
+
 export interface ModelOption {
   /** Derived by the server; absent on older servers means unsupported. */
   readonly capabilities?: ModelCapabilities;
+  /** In the chat panel's list, the Chat Agent this model stands for; its label is the agent's name. */
+  readonly agent?: ModelChatAgent;
   /** The provider's model id. */
   readonly value: string;
   readonly label: string;
@@ -298,6 +315,10 @@ export interface ModelServiceView {
   /** What agents and model prices store to name it; made from the title when it is added, and never changed. */
   readonly name: string;
   readonly title: string;
+  /** The title per locale, when the configuration gives one per locale. */
+  readonly titleText?: I18nText | null;
+  /** `config` when the configuration defines it; `database` when it was stored before (read-only too). */
+  readonly source?: 'config' | 'database';
   readonly provider: ModelProviderName;
   readonly baseUrl: string | null;
   /** Whether an API key is set; the key itself is never answered. */

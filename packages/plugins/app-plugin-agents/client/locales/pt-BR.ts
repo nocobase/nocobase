@@ -22,16 +22,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     explanation:
       'Compreensão de requisitos, explicações e redação de propostas.',
   },
-  goodAtTemplates: {
-    fill: 'Preencher com modelo',
-    design: 'Design e revisão',
-    large: 'Implementação maior',
-    review: 'Revisão de código e CI',
-    routine: 'Implementação comum',
-    small: 'Pequenas alterações',
-    explanation: 'Explicações e propostas',
-    undo: 'Desfazer',
-  },
   actions: {
     back: 'Voltar',
     cancel: 'Cancelar',
@@ -118,7 +108,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     unavailableNow: 'Indisponível agora',
     title: 'Agentes',
     description:
-      'Adicione Agents a partir dos modelos que os ambientes de execução informam. O Lead Agent entrega cada etapa de uma tarefa ao Agent cuja descrição combina.',
+      'Chat Agents usam a chave de API de um provedor de modelos; Coding Agents usam ferramentas de programação em ambientes de execução.',
     fromRunners: 'Agentes de ambientes de execução',
     display: {
       search: 'Pesquisar modelos ou provedores',
@@ -188,73 +178,16 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Relatado por ambientes de execução {{count}} online: {{names}}.',
       noRunnerNow: 'Nenhum ambiente de execução que o tenha está online agora.',
       goodAtHint:
-        'O Lead Agent decide o que entregar a este Agent com estas palavras. Diga o que é adequado e o que não é.',
+        'Diga para que este agente serve e para que não serve: isso é lido ao escolher um agente.',
       goodAtRequired: 'Escreva em que ele é bom antes de ativá-lo.',
-      effortHint: 'O Lead Agent não pode alterá-lo quando entrega o trabalho.',
+      effortHint: 'O nível com que o agente executa o trabalho.',
       personalOnly:
-        'Só ambientes pessoais o têm: o Lead Agent entrega trabalho a ele apenas em tarefas iniciadas pelos donos desses ambientes.',
+        'Só ambientes pessoais o têm: ele só aceita trabalho iniciado pelos donos desses ambientes.',
       reportedBy_many:
         'Relatado por ambientes de execução {{count}} online: {{names}}.',
     },
     edit: {
-      button: 'Editar',
-      buttonFor: 'Editar {{name}}',
-      title: 'Editar {{name}}',
       enabled: 'Habilitado',
-      done: '{{name}} salvo',
-      model: 'Modelo',
-    },
-    available: {
-      open: 'Adicionar Agent',
-      title: 'Modelos disponíveis',
-      description:
-        'Somente as ferramentas marcadas no ambiente de execução são detectadas e aparecem aqui. As combinações recomendadas pela aplicação se criam e habilitam por conta própria assim que um ambiente de execução as relata; adicione um Agent a partir de qualquer outra.',
-      recommended: 'Habilitado automaticamente ao ser relatado',
-      added: 'Adicionado',
-      add: 'Adicionar',
-      status: {
-        available: 'Disponível',
-        needsSetup: 'Precisa de configuração',
-        versionTooOld: 'Versão muito antiga',
-        failed: 'Detecção falhou',
-      },
-      details: 'Detalhes da ferramenta',
-      setupCommand: 'Execute {{command}} no ambiente de execução.',
-      setupUnknown:
-        'Esta ferramenta precisa ser configurada, mas não sabemos o comando para isso.',
-      upgradeAdvice:
-        'Atualize a ferramenta e seu adaptador ACP no ambiente e atualize a detecção.',
-      minimumVersionUnknown:
-        'A versão mínima compatível da ferramenta é desconhecida. Consulte a documentação de compatibilidade.',
-      noDetail: 'A ferramenta não deu mais detalhes.',
-      showMore: 'Mostrar mais',
-      showLess: 'Mostrar menos',
-      groupSearchPlaceholder: 'Buscar os modelos desta ferramenta',
-      group_one: '{{tool}} · {{count}} modelo · {{runners}}',
-      group_other: '{{tool}} · {{count}} modelos · {{runners}}',
-      group_many: '{{tool}} · {{count}} modelos · {{runners}}',
-      runners_one: '{{count}} ambiente de execução',
-      runners_other: '{{count}} ambientes de execução',
-      runners_many: '{{count}} ambientes de execução',
-      noModels: 'Nenhum modelo aqui.',
-      selectedCount_one: '{{count}} selecionado',
-      selectedCount_other: '{{count}} selecionados',
-      selectedCount_many: '{{count}} selecionados',
-      addSelected: 'Adicionar {{count}}',
-      confirmTitle_one: 'Adicionar {{count}} Agent',
-      confirmTitle_other: 'Adicionar {{count}} Agents',
-      confirmTitle_many: 'Adicionar {{count}} agentes',
-      confirmAction_one: 'Adicionar {{count}}',
-      confirmAction_other: 'Adicionar {{count}}',
-      confirmAction_many: 'Adicionar {{count}}',
-      goodAtNeeded: 'Em que ele é bom?',
-      addedCount_one: '{{count}} Agent adicionado.',
-      addedCount_other: '{{count}} Agents adicionados.',
-      addedCount_many: '{{count}} agentes adicionados.',
-      addedPartial:
-        '{{succeeded}} adicionados, {{failed}} não puderam ser adicionados. O motivo está abaixo de cada um.',
-      addFailed:
-        '{{failed}} não puderam ser adicionados. O motivo está abaixo de cada um; tente novamente.',
     },
     chatRoles: {
       label: 'Quem pode conversar',
@@ -295,11 +228,115 @@ const ptBR: LocaleResource<typeof enUS> = {
       skillsUnavailable:
         'Você precisa de permissão de leitura para ver as habilidades.',
     },
+    kinds: {
+      all: 'Todos',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Filtrar por tipo',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Usa os serviços de modelos do aplicativo. Responde perguntas, consulta dados e, conforme suas permissões, executa ações de negócio, como configurar rascunhos de aprovação.',
+      codingHint:
+        'Usa Codex, Claude Code ou outra ferramenta de um ambiente de execução conectado. Lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
+    },
+    search: 'Buscar agentes',
+    pageDescription:
+      'Um Chat Agent se conecta pela chave de API de um provedor de modelos: responde perguntas, consulta dados e executa ações de negócio conforme as permissões. Um Coding Agent usa uma ferramenta de programação em um ambiente de execução: lê e escreve arquivos, executa comandos e testes no diretório do projeto.',
+    goodAtHint:
+      'Diga para que este agente serve e para que não serve: isso é lido ao escolher um agente.',
+    source: {
+      label: 'Origem',
+      gone: 'Serviço de modelos removido',
+      serviceUnavailable: '{{service}} · indisponível',
+      modelUnavailable: '{{service}} · modelo indisponível',
+      coding: '{{tool}} · {{where}}',
+      service: 'Provedor',
+      tool: 'Ferramenta de programação',
+      keySet: 'Chave de API definida',
+      keyMissing: 'Sem chave de API',
+      test: 'Testar conexão',
+      testOk: 'A conexão funciona',
+      testFailed: 'Falha na conexão: {{message}}',
+      runners: 'Ambientes de execução',
+      chatSubtitle:
+        'Usa a API de {{service}}; não precisa de ambiente de execução',
+      codingSubtitle: 'Fornecido por {{tool}} em ambientes de execução',
+    },
+    effortModelDefault: 'Padrão do modelo',
+    settings: {
+      name: 'Nome',
+      capabilities: 'Recursos',
+      webSearch: 'Pesquisa na web',
+      webSearchHint: 'Pode pesquisar na web ao responder',
+      webSearchUnsupported: 'Este modelo não pesquisa na web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Sempre ativado: executa scripts e trata arquivos em um ambiente isolado, com as habilidades padrão.',
+      permission: 'Permissões',
+      permissions: {
+        plan: 'Ler e planejar',
+        acceptEdits: 'Editar código',
+        bypass: 'Sem restrições',
+      },
+      permissionHints: {
+        plan: '“Ler e planejar”: lê o código e planeja; não altera arquivos.',
+        acceptEdits:
+          '“Editar código”: altera arquivos no diretório de trabalho; comandos seguem a política local do ambiente.',
+        bypass:
+          '“Sem restrições”: executa qualquer comando sem perguntar, dentro da política local do ambiente.',
+      },
+      actionsNote:
+        'As ações de negócio seguem as permissões de quem conversa em',
+      rolesLink: 'Papéis e permissões',
+      skillsNote: '; as habilidades são as',
+      skillsLink: 'habilidades padrão globais',
+      delete: 'Excluir',
+      deleteTitle: 'Excluir {{name}}?',
+      deleteDescription:
+        'Ele não poderá mais ser escolhido. As conversas continuam legíveis, mas não podem continuar. Você pode adicioná-lo de novo depois.',
+      deleted: '{{name}} excluído',
+    },
     teamDefault: {
       label: 'Agente padrão da equipe',
       none: 'Nenhuma',
       hint: 'Novas conversas usam este agente, a menos que a pessoa escolha seu próprio agente padrão. Apenas um agente ativo com o qual todos os membros possam conversar pode ser o padrão da equipe.',
       saved: 'Agente padrão da equipe salvo',
+    },
+    config: {
+      source: 'Definido em',
+      fromConfig: 'Configuração',
+      fromDatabase: 'Banco de dados (versão anterior)',
+      readOnlyHint: 'Definido em config.yml: altere lá e reinicie a aplicação.',
+      legacyHint:
+        'Salvo por uma versão anterior e somente leitura: exporte para config.yml para alterá-lo.',
+      whereToChange:
+        'Edite a seção agents de config.yml e reinicie a aplicação.',
+      copy: 'Copiar configuração',
+      copied: 'Copiado. Cole na seção agents de config.yml.',
+      copyFailed:
+        'Não foi possível copiar. Selecione o texto e copie manualmente.',
+      problemsTitle_one: 'A configuração tem {{count}} problema',
+      problemsTitle_other: 'A configuração tem {{count}} problemas',
+      problemsHint:
+        'Cada item abaixo é ignorado até ser corrigido em config.yml e a aplicação ser reiniciada.',
+      emptyTitle: 'Nenhum agente ainda',
+      emptyHint:
+        'Agentes e serviços de modelos são definidos na seção agents de config.yml. Comece por este exemplo, defina a variável da chave de API e reinicie a aplicação.',
+      export: 'Exportar como configuração',
+      exportHint:
+        'Os serviços de modelos e agentes em uso, como a seção agents de config.yml. As chaves de API não são exportadas: defina cada variável apiKeyEnv. Reinicie a aplicação depois de colar.',
+      exportFailed: 'Não foi possível exportar a configuração',
+    },
+    reported: {
+      open: 'Modelos informados',
+      title: 'Modelos informados pelos ambientes de execução',
+      description:
+        'Os modelos informados pelas ferramentas de código dos ambientes de execução conectados. Para usar um como Coding Agent, copie a configuração dele para a seção agents de config.yml e reinicie a aplicação.',
+      declared: 'Configurado',
+      none: 'Nenhum ambiente de execução informou um modelo ainda.',
+      runners_one: '{{count}} ambiente de execução',
+      runners_other: '{{count}} ambientes de execução',
     },
   },
   agentTypes: {
@@ -1553,15 +1590,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar os serviços do modelo',
     empty: {
       title: 'Nenhum serviço modelo ainda',
-      description:
-        'Depois de adicionar um serviço modelo, os Agents online poderão responder por meio dele.',
-      readOnly: 'Peça a um administrador para adicionar um serviço modelo.',
     },
     add: {
-      open: 'Adicionar serviço',
-      title: 'Adicionar um serviço de modelo',
       provider: 'Tipo de provedor',
-      created: '{{title}} adicionado.',
     },
     status: {
       on: 'Ligado',
@@ -1570,31 +1601,15 @@ const ptBR: LocaleResource<typeof enUS> = {
       noModels: 'Nenhum modelo em',
     },
     service: {
-      edit: 'Editar {{title}}',
       defaultHost: 'Padrão do provedor',
-      actions: 'Mais ações para {{title}}',
-      turnOn: 'Ligar',
-      turnOff: 'Desligue',
-      turnedOn: '{{title}} está ativado.',
-      turnedOff: '{{title}} está desligado.',
       name: 'Nome',
       enabled: 'Habilitado',
       enabledHint:
         'Os Agents online podem usar seus modelos somente enquanto ele estiver ativado.',
-      saved: '{{title}} salvo.',
-      delete: 'Excluir',
-      deleteTitle: 'Excluir {{title}}?',
-      deleteDescription:
-        'Os agentes que usam seus modelos param de responder até receberem outro, e seus preços de modelo são excluídos.',
-      deleted: '{{title}} excluído.',
     },
     connection: {
       apiKey: 'Chave API',
-      keyPlaceholder: 'Cole a chave API',
       baseUrl: 'URL base',
-      baseUrlHint: 'Vazio usa o padrão do provedor, {{url}}.',
-      baseUrlRequired: 'O endereço do API do provedor.',
-      baseUrlInvalid: 'A base URL começa com http:// ou https://.',
       test: 'Testar conexão',
       testing: 'Testando…',
       testOk: 'Conectado: {{model}} atendido.',
@@ -1643,6 +1658,17 @@ const ptBR: LocaleResource<typeof enUS> = {
         embedding: 'Incorporação {{count}}',
         rerank: '{{count}} reclassificação',
       },
+    },
+    readOnly: {
+      page: 'Os serviços de modelos são definidos na seção agents.modelServices de config.yml. Altere-os lá e reinicie a aplicação.',
+      config: 'Definido em config.yml: altere lá e reinicie a aplicação.',
+      legacy:
+        'Salvo por uma versão anterior e somente leitura: exporte para config.yml na página de agentes para alterá-lo.',
+      modelsHint:
+        'Marque os modelos a oferecer, copie a configuração e cole em config.yml.',
+      empty:
+        'Adicione um serviço em agents.modelServices no config.yml e reinicie a aplicação.',
+      view: 'Ver {{title}}',
     },
   },
   prices: {

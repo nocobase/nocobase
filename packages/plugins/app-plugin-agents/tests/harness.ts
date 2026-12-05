@@ -79,6 +79,14 @@ import type {
 import { createAdminRoutes, type AdminEnv } from '../server/routes/admin.js';
 import type { SkillPolicy, UsagePolicy } from '../server/tokens.js';
 import { createChatRoutes } from '../server/routes/chat.js';
+import { RunnerAgentCreateInputSchema } from '../server/routes/schemas.js';
+import { domainRouter } from '../server/kernel/http.js';
+import {
+  resolveAgentDefinitions,
+  type DefinitionsInput,
+} from '../server/core/agents/definitions.js';
+import { modelProviderOf } from '../server/online/provider-registry.js';
+import { AgentPatchSchema } from '../server/core/agents/index.js';
 import { createModelRoutes } from '../server/online/routes.js';
 import { createRunRoutes } from '../server/routes/run.js';
 import { createRunRequestRoutes } from '../server/routes/run-requests.js';
@@ -298,6 +306,9 @@ export async function createHarness(
   options: {
     readonly migrations?: readonly MigrationSource[];
     readonly modelServices?: boolean;
+    /** The `agents` configuration's services and agents (`docs/agents-config.md`), with `env` for `apiKeyEnv`. */
+    readonly config?: DefinitionsInput;
+    readonly env?: Readonly<Record<string, string>>;
     readonly uiRecovery?: OnlineAgentRecoveryConfig;
     readonly drive?: AppDriveConfig;
     readonly measureOnlineAgent?: (phase: string, durationMs: number) => void;
@@ -349,6 +360,14 @@ export async function createHarness(
   );
   const services = createAgents({
     modelServices: options.modelServices,
+    ...(options.config
+      ? {
+          definitions: resolveAgentDefinitions(options.config, {
+            provider: (type) => modelProviderOf(type),
+            env: (name) => options.env?.[name],
+          }),
+        }
+      : {}),
     limitForDisk: (disk) => drive.getUploadLimit(disk),
     measureOnlineAgent: options.measureOnlineAgent,
     uiRecovery: options.uiRecovery,
@@ -371,6 +390,7 @@ export async function createHarness(
     onError: () => undefined,
   });
 
+  if (options.config) await services.applyConfiguration();
   const runners = services;
   const finished: Run[] = [];
   const harness = {
@@ -572,6 +592,43 @@ export async function createHarness(
       () => options.usagePolicy,
     ),
   );
+
+  // Agents are defined in the configuration, so their HTTP writes answer READ_ONLY. The tests of what the agent
+  // service does with a change still reach it, through these test-only routes behind the same permission.
+  const legacy = domainRouter<AdminEnv>();
+  legacy.patch('/agents/:agentId', guard, async (context) => {
+    if (!(await context.get('caller').can('agents.agents', 'manage')))
+      throw new ProtocolError('FORBIDDEN', 'Managing agents is needed.');
+    const patch = AgentPatchSchema.safeParse(await context.req.json());
+    if (!patch.success)
+      throw new ProtocolError('INVALID_REQUEST', patch.error.message);
+    return context.json({
+      data: await services.agents.update(
+        context.req.param('agentId'),
+        context.get('caller').userId,
+        patch.data,
+      ),
+    });
+  });
+  legacy.post('/agents/runnerAgents', guard, async (context) => {
+    if (!(await context.get('caller').can('agents.agents', 'manage')))
+      throw new ProtocolError('FORBIDDEN', 'Managing agents is needed.');
+    const input = RunnerAgentCreateInputSchema.safeParse(
+      await context.req.json(),
+    );
+    if (!input.success)
+      throw new ProtocolError('INVALID_REQUEST', input.error.message);
+    return context.json(
+      {
+        data: await services.agents.createFromAvailable(
+          input.data,
+          context.get('caller').userId,
+        ),
+      },
+      201,
+    );
+  });
+  app.route('/test-legacy', legacy);
 
   const request: Harness['request'] = async (method, url, options = {}) => {
     const headers: Record<string, string> = {

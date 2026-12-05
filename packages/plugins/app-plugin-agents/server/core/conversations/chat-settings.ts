@@ -16,7 +16,7 @@ import {
   toRunnerPreference,
 } from '../../../shared/conversations.js';
 import type { Clock } from '../../kernel/clock.js';
-import { forbidden, invalid } from '../../kernel/errors.js';
+import { forbidden, invalid, readOnly } from '../../kernel/errors.js';
 import type { TxRunner } from '../../kernel/tx.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { AgentService } from '../agents/index.js';
@@ -82,6 +82,8 @@ export function createChatSettingsService(deps: {
   readonly clock: Clock;
   readonly agents: Pick<AgentService, 'mayInvoke'>;
   readonly nativeAvailable: () => Promise<boolean>;
+  /** The team default the configuration names (`agents.defaultAgent`): it stands over the stored one. */
+  readonly configuredDefault?: string;
 }): ChatSettingsService {
   const { tx, clock } = deps;
 
@@ -118,9 +120,15 @@ export function createChatSettingsService(deps: {
   }
 
   return {
-    settings: (conn) => readSettings(conn ?? tx.read()),
+    settings: async (conn) =>
+      deps.configuredDefault
+        ? { defaultAgentId: deps.configuredDefault }
+        : readSettings(conn ?? tx.read()),
 
     updateSettings: async (byUserId, patch) => {
+      // The configuration names the team default (`agents.defaultAgent`): it is changed there.
+      if (deps.configuredDefault && patch.defaultAgentId !== undefined)
+        throw readOnly('Team defaults');
       // Nothing to change: answer without writing. Writing the whole row back would restore a default another manager
       // replaced meanwhile, possibly one since limited to roles, because this path takes no agent lock.
       if (patch.defaultAgentId === undefined) return readSettings(tx.read());

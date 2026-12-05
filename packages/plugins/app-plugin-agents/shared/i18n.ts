@@ -8,4 +8,9 @@
 export interface I18nText {
   readonly key: string;
   readonly ns: string;
+  /**
+   * Text written per locale (`{ en-US: …, zh-CN: … }`), as the configuration gives an agent's name: shown for the
+   * reader's locale, else `en-US`, else `key`. With `values`, `ns` is empty and `key` is the fallback text.
+   */
+  readonly values?: Readonly<Record<string, string>>;
 }

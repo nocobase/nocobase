@@ -200,11 +200,20 @@ it('runs a conversation on a runner with nothing but authentication, authorizati
       agentId: null,
     }),
   ]);
-  const agent = await call('POST', '/agents/runnerAgents', {
+  // Agents are defined in the configuration: adding one over HTTP is refused, and the service adds it.
+  const refused = await call('POST', '/agents/runnerAgents', {
     user: 'admin',
     body: { tool: 'claude', model: 'claude-sonnet-5', description: 'Answers' },
   });
-  expect(agent.status).toBe(201);
+  expect(refused.status).toBe(400);
+  const agent = {
+    body: {
+      data: await agents.agents.createFromAvailable(
+        { tool: 'claude', model: 'claude-sonnet-5', description: 'Answers' },
+        'admin',
+      ),
+    },
+  };
   expect(agent.body.data).toMatchObject({
     name: 'Claude · Sonnet 5',
     status: 'enabled',

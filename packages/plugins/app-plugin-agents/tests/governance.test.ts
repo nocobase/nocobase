@@ -23,7 +23,7 @@ describe('agent governance', () => {
   });
 
   const patch = (id: string, body: object, user = 'alice', can = ADMIN) =>
-    h.request('PATCH', `/agents/${id}`, { user, can, body });
+    h.request('PATCH', `/test-legacy/agents/${id}`, { user, can, body });
 
   /** A disabled runner agent. */
   const discovered = (name = 'Coder') =>

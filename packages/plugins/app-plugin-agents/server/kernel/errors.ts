@@ -13,6 +13,17 @@ export function invalid(
   return new ProtocolError('INVALID_REQUEST', message, details);
 }
 
+/**
+ * Model services and agents are defined in the configuration (`docs/agents-config.md`): a request to change one is
+ * refused with `READ_ONLY`.
+ */
+export function readOnly(what: string): ProtocolError {
+  return invalid(
+    `${what} are defined in the application's configuration (config.yml): change them there and restart.`,
+    { reason: 'READ_ONLY' },
+  );
+}
+
 export type Missing =
   | 'Agent'
   | 'Run'

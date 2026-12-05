@@ -19,16 +19,6 @@ const koKR: LocaleResource<typeof enUS> = {
       '작은 변경, 기계적인 편집, 테스트를 저렴하고 빠르게. CI 실패 분석도 가능.',
     explanation: '요구 사항 이해, 설명, 제안 작성.',
   },
-  goodAtTemplates: {
-    fill: '템플릿으로 채우기',
-    design: '설계 및 리뷰',
-    large: '큰 구현',
-    review: '코드 리뷰 및 CI',
-    routine: '일반 구현',
-    small: '작은 변경',
-    explanation: '설명 및 제안',
-    undo: '실행 취소',
-  },
   actions: {
     back: '뒤로',
     cancel: '취소',
@@ -114,7 +104,7 @@ const koKR: LocaleResource<typeof enUS> = {
     unavailableNow: '지금 사용할 수 없음',
     title: 'Agent',
     description:
-      '실행 환경이 보고한 모델로 Agent를 추가합니다. Lead Agent는 작업의 각 단계를 설명이 맞는 Agent에게 맡깁니다.',
+      'Chat Agent는 모델 제공업체의 API 키로, Coding Agent는 실행 환경의 코딩 도구로 동작합니다.',
     fromRunners: '실행 환경의 Agent',
     display: {
       search: '모델 또는 제공자 검색',
@@ -180,64 +170,14 @@ const koKR: LocaleResource<typeof enUS> = {
       reportedBy_other: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       noRunnerNow: '이 모델이 있는 실행 환경이 지금 온라인이 아닙니다.',
       goodAtHint:
-        'Lead Agent는 이 문구로 이 Agent에게 무엇을 맡길지 결정합니다. 적합한 일과 적합하지 않은 일을 적으세요.',
+        '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
       goodAtRequired: '사용하기 전에 잘하는 일을 적으세요.',
-      effortHint: 'Lead Agent는 작업을 넘길 때 이를 바꿀 수 없습니다.',
+      effortHint: 'Agent가 작업할 때 쓰는 추론 강도입니다.',
       personalOnly:
-        '개인 실행 환경에만 있습니다. Lead Agent는 그 소유자가 시작한 작업만 맡깁니다.',
+        '개인 실행 환경에만 있습니다. 그 소유자가 시작한 작업만 맡습니다.',
     },
     edit: {
-      button: '편집',
-      buttonFor: '{{name}} 편집',
-      title: '{{name}} 편집',
       enabled: '사용',
-      done: '{{name}}을(를) 저장했습니다',
-      model: '모델',
-    },
-    available: {
-      open: 'Agent 추가',
-      title: '사용 가능한 모델',
-      description:
-        '실행 환경이 확인한 도구만 감지되어 여기에 표시됩니다. 애플리케이션이 권장하는 조합은 실행 환경이 보고하는 즉시 자동으로 만들어지고 사용 설정되며, 그 밖의 조합에서는 직접 Agent를 추가하세요.',
-      recommended: '보고되면 자동으로 사용 설정',
-      added: '추가됨',
-      add: '추가',
-      status: {
-        available: '사용 가능',
-        needsSetup: '설정 필요',
-        versionTooOld: '버전이 너무 낮음',
-        failed: '감지 실패',
-      },
-      details: '도구 상세',
-      setupCommand: '설정 필요: 실행 환경에서 {{command}}을(를) 실행하세요.',
-      setupUnknown: '이 도구는 설정이 필요하지만 설정 명령을 알 수 없습니다.',
-      upgradeAdvice:
-        '실행 환경에서 도구와 ACP 어댑터를 최신 릴리스로 업그레이드한 뒤 감지를 새로 고치세요.',
-      minimumVersionUnknown:
-        '지원되는 최소 도구 릴리스를 알 수 없습니다. 도구의 호환성 문서를 참고하세요.',
-      noDetail: '도구가 추가 정보를 제공하지 않았습니다.',
-      showMore: '더 보기',
-      showLess: '접기',
-      groupSearchPlaceholder: '이 도구의 모델 검색',
-      group_one: '{{tool}} · 모델 {{count}}개 · {{runners}}',
-      group_other: '{{tool}} · 모델 {{count}}개 · {{runners}}',
-      runners_one: '실행 환경 {{count}}개',
-      runners_other: '실행 환경 {{count}}개',
-      noModels: '여기에는 모델이 없습니다.',
-      selectedCount_one: '{{count}}개 선택됨',
-      selectedCount_other: '{{count}}개 선택됨',
-      addSelected: '{{count}}개 추가',
-      confirmTitle_one: 'Agent {{count}}개 추가',
-      confirmTitle_other: 'Agent {{count}}개 추가',
-      confirmAction_one: '{{count}}개 추가',
-      confirmAction_other: '{{count}}개 추가',
-      goodAtNeeded: '무엇을 잘하나요?',
-      addedCount_one: 'Agent {{count}}개를 추가했습니다.',
-      addedCount_other: 'Agent {{count}}개를 추가했습니다.',
-      addedPartial:
-        '{{succeeded}}개를 추가했고 {{failed}}개는 추가하지 못했습니다. 각 항목 아래의 이유를 확인하세요.',
-      addFailed:
-        '{{failed}}개를 추가하지 못했습니다. 각 항목 아래의 이유를 확인하고 다시 시도하세요.',
     },
     chatRoles: {
       label: '채팅할 수 있는 사용자',
@@ -277,11 +217,113 @@ const koKR: LocaleResource<typeof enUS> = {
       skillsNone: '팀 기본 스킬이 아직 없습니다.',
       skillsUnavailable: '스킬을 보려면 조회 권한이 필요합니다.',
     },
+    kinds: {
+      all: '전체',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: '유형으로 필터',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        '앱에 설정된 모델 서비스를 사용합니다. 질문에 답하고 데이터를 조회하며, 권한 범위에서 업무 작업(예: 결재 초안 구성)을 수행합니다.',
+      codingHint:
+        '연결된 실행 환경의 Codex, Claude Code 등 도구를 사용해 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
+    },
+    search: 'Agent 검색',
+    pageDescription:
+      'Chat Agent는 모델 제공업체의 API 키로 연결되어 질문에 답하고 데이터를 조회하며 권한 범위에서 업무 작업을 수행합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
+    goodAtHint:
+      '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
+    source: {
+      label: '출처',
+      gone: '모델 서비스가 삭제됨',
+      serviceUnavailable: '{{service}} · 사용 불가',
+      modelUnavailable: '{{service}} · 모델 사용 불가',
+      coding: '{{tool}} · {{where}}',
+      service: '제공업체',
+      tool: '코딩 도구',
+      keySet: 'API 키 설정됨',
+      keyMissing: 'API 키 없음',
+      test: '연결 테스트',
+      testOk: '연결 정상',
+      testFailed: '연결 실패: {{message}}',
+      runners: '실행 환경',
+      chatSubtitle: '{{service}} API로 연결, 실행 환경 불필요',
+      codingSubtitle: '실행 환경의 {{tool}}이(가) 제공',
+    },
+    effortModelDefault: '모델 기본값',
+    settings: {
+      name: '이름',
+      capabilities: '기능',
+      webSearch: '웹 검색',
+      webSearchHint: '답할 때 웹을 검색할 수 있음',
+      webSearchUnsupported: '이 모델은 웹 검색을 지원하지 않습니다',
+      sandbox: '샌드박스',
+      sandboxHint:
+        '항상 켜짐: 격리된 환경에서 스크립트를 실행하고 파일을 처리하며 기본 스킬을 사용할 수 있습니다.',
+      permission: '권한',
+      permissions: {
+        plan: '읽기 및 계획',
+        acceptEdits: '코드 수정 가능',
+        bypass: '제한 없음',
+      },
+      permissionHints: {
+        plan: '「읽기 및 계획」: 코드를 읽고 계획만 하며 파일은 바꾸지 않습니다.',
+        acceptEdits:
+          '「코드 수정 가능」: 작업 디렉터리의 파일을 바꿀 수 있고 명령은 실행 환경의 로컬 정책을 따릅니다.',
+        bypass:
+          '「제한 없음」: 실행 환경의 로컬 정책 안에서 묻지 않고 명령을 실행합니다.',
+      },
+      actionsNote: '업무 작업은 대화하는 사람의',
+      rolesLink: '「역할 및 권한」',
+      skillsNote: '권한을 따릅니다. 스킬은 전역',
+      skillsLink: '「기본 스킬」',
+      delete: '삭제',
+      deleteTitle: '{{name}}을(를) 삭제할까요?',
+      deleteDescription:
+        '삭제하면 더 이상 선택할 수 없습니다. 대화는 볼 수 있지만 이어갈 수 없습니다. 나중에 다시 추가할 수 있습니다.',
+      deleted: '{{name}} 삭제됨',
+    },
     teamDefault: {
       label: '팀 기본 에이전트',
       none: '없음',
       hint: '개인 기본값을 선택하지 않으면 이 에이전트와 새 대화를 시작합니다. 모든 구성원이 대화할 수 있는 활성 에이전트만 팀 기본값으로 지정할 수 있습니다.',
       saved: '팀 기본 에이전트를 저장했습니다',
+    },
+    config: {
+      source: '정의 위치',
+      fromConfig: '구성',
+      fromDatabase: '데이터베이스(이전)',
+      readOnlyHint:
+        'config.yml에서 정의됩니다. 그곳에서 변경한 뒤 애플리케이션을 다시 시작하세요.',
+      legacyHint:
+        '이전 버전이 저장한 항목으로 읽기 전용입니다. 변경하려면 config.yml로 내보내세요.',
+      whereToChange:
+        'config.yml의 agents 섹션을 편집한 뒤 애플리케이션을 다시 시작하세요.',
+      copy: '구성 복사',
+      copied: '복사했습니다. config.yml의 agents 섹션에 붙여 넣으세요.',
+      copyFailed: '복사하지 못했습니다. 텍스트를 선택해 직접 복사하세요.',
+      problemsTitle_one: '구성에 문제가 {{count}}개 있습니다',
+      problemsTitle_other: '구성에 문제가 {{count}}개 있습니다',
+      problemsHint:
+        '아래 각 항목은 config.yml에서 수정하고 애플리케이션을 다시 시작할 때까지 건너뜁니다.',
+      emptyTitle: '아직 에이전트가 없습니다',
+      emptyHint:
+        '에이전트와 모델 서비스는 config.yml의 agents 섹션에서 정의합니다. 이 예제에서 시작해 API 키 환경 변수를 설정한 뒤 애플리케이션을 다시 시작하세요.',
+      export: '구성으로 내보내기',
+      exportHint:
+        '사용 중인 모델 서비스와 에이전트를 config.yml의 agents 섹션으로 출력합니다. API 키는 내보내지 않으므로 각 apiKeyEnv 환경 변수를 설정하세요. 붙여 넣은 뒤 애플리케이션을 다시 시작하세요.',
+      exportFailed: '구성을 내보내지 못했습니다',
+    },
+    reported: {
+      open: '보고된 모델',
+      title: '실행 환경이 보고한 모델',
+      description:
+        '연결된 실행 환경의 코딩 도구가 보고한 모델입니다. Coding Agent로 사용하려면 해당 구성을 config.yml의 agents 섹션에 복사하고 애플리케이션을 다시 시작하세요.',
+      declared: '구성됨',
+      none: '아직 모델을 보고한 실행 환경이 없습니다.',
+      runners_one: '실행 환경 {{count}}개',
+      runners_other: '실행 환경 {{count}}개',
     },
   },
   agentTypes: {
@@ -1488,15 +1530,9 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: '모델 서비스를 불러올 수 없습니다',
     empty: {
       title: '아직 모델 서비스가 없습니다',
-      description:
-        '모델 서비스를 추가하면 온라인 Agent가 이를 통해 답할 수 있습니다.',
-      readOnly: '관리자에게 모델 서비스 추가를 요청하세요.',
     },
     add: {
-      open: '서비스 추가',
-      title: '모델 서비스 추가',
       provider: '제공자 유형',
-      created: '{{title}}을(를) 추가했습니다.',
     },
     status: {
       on: '켬',
@@ -1505,31 +1541,15 @@ const koKR: LocaleResource<typeof enUS> = {
       noModels: '켜진 모델 없음',
     },
     service: {
-      edit: '{{title}} 편집',
       defaultHost: '제공자 기본값',
-      actions: '{{title}} 추가 작업',
-      turnOn: '켜기',
-      turnOff: '끄기',
-      turnedOn: '{{title}}을(를) 켰습니다.',
-      turnedOff: '{{title}}을(를) 껐습니다.',
       name: '이름',
       enabled: '사용',
       enabledHint:
         '켜져 있는 동안에만 온라인 Agent가 이 서비스의 모델을 사용할 수 있습니다.',
-      saved: '{{title}}을(를) 저장했습니다.',
-      delete: '삭제',
-      deleteTitle: '{{title}}을(를) 삭제할까요?',
-      deleteDescription:
-        '이 서비스의 모델을 쓰는 Agent는 다른 모델을 받을 때까지 답하지 않으며, 모델 가격도 삭제됩니다.',
-      deleted: '{{title}}을(를) 삭제했습니다.',
     },
     connection: {
       apiKey: 'API 키',
-      keyPlaceholder: 'API 키 붙여 넣기',
       baseUrl: '기본 URL',
-      baseUrlHint: '비워 두면 제공자 기본값 {{url}}을(를) 사용합니다.',
-      baseUrlRequired: '제공자 API의 주소입니다.',
-      baseUrlInvalid: '기본 URL은 http:// 또는 https://로 시작합니다.',
       test: '연결 테스트',
       testing: '테스트하는 중…',
       testOk: '연결됨: {{model}}이(가) 응답했습니다.',
@@ -1577,6 +1597,18 @@ const koKR: LocaleResource<typeof enUS> = {
         embedding: '임베딩 {{count}}',
         rerank: '재순위 {{count}}',
       },
+    },
+    readOnly: {
+      page: '모델 서비스는 config.yml의 agents.modelServices 섹션에서 정의합니다. 그곳에서 변경한 뒤 애플리케이션을 다시 시작하세요.',
+      config:
+        'config.yml에서 정의됩니다. 그곳에서 변경한 뒤 애플리케이션을 다시 시작하세요.',
+      legacy:
+        '이전 버전이 저장한 항목으로 읽기 전용입니다. 변경하려면 에이전트 페이지에서 config.yml로 내보내세요.',
+      modelsHint:
+        '제공할 모델을 선택한 뒤 구성을 복사해 config.yml에 붙여 넣으세요.',
+      empty:
+        'config.yml의 agents.modelServices에 서비스를 추가한 뒤 애플리케이션을 다시 시작하세요.',
+      view: '{{title}} 보기',
     },
   },
   prices: {

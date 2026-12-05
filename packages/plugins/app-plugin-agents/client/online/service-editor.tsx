@@ -1,18 +1,23 @@
 /**
- * `ServiceDialog`: one model service in a dialog, added or edited in a single form saved at once: the provider type
- * (when adding), name, base URL, the write-only API key (`SecretInput`: empty keeps the saved key), a connection test,
- * the models (fetched from the provider or added by ID, each checked or not, each a chat, embedding or rerank model of
- * the kinds the provider serves, an embedding model with an optional vector size) and the on/off switch. A model's kind
- * is guessed from its id only as a default: it can be changed on any row, before the model is checked too, and each
- * row's Test checks the model as its kind, saying when it looks like a model of another kind instead. The form scrolls
- * between a fixed header and footer. Who only reads services sees the same form, unchangeable.
+ * `ServiceDialog`: one model service in a dialog, read-only: the configuration defines model services
+ * (`docs/agents-config.md`), and one an earlier version stored is only read until it is exported there. It shows the
+ * provider, name, base URL, whether a key is set, the models (each a chat, embedding or rerank model, an embedding
+ * model with its vector size) and whether the service is on. Who manages services may still test the connection and
+ * each model, fetch the models the provider lists, tick the ones to offer and copy the service as configuration to
+ * paste into config.yml (`serviceSnippet`). The form scrolls between a fixed header and footer.
  *
  * For an OpenCode base URL the form says which provider type serves which of its model families; the session
  * header is sent automatically.
  */
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { FlaskConicalIcon, PlusIcon, RefreshCwIcon } from 'lucide-react';
+import { copyText } from '@nocobase/app-client';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  CopyIcon,
+  FlaskConicalIcon,
+  PlusIcon,
+  RefreshCwIcon,
+} from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import {
@@ -25,7 +30,6 @@ import {
   type ModelServiceView,
 } from '../../shared/models.js';
 import { agentsKeys } from '../api/keys.js';
-import { SecretInput } from '../components/secret-input.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import { Checkbox } from '../components/ui/checkbox.js';
@@ -55,17 +59,17 @@ import {
 import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
+import { useText } from '../hooks/use-vocabulary.js';
 import { useNotify } from '../hooks/use-notify.js';
 import {
   baseUrlOf,
   modelRows,
-  newServiceTitle,
   providerIn,
+  serviceSnippet,
   setModelDimensions,
   setModelKind,
   testModelOf,
   toggleModel,
-  validBaseUrl,
 } from './model.js';
 import { useModelProviders } from './use-model-providers.js';
 
@@ -87,33 +91,31 @@ const SEARCH_FROM = 8;
 export function ServiceDialog({
   open,
   service,
-  services,
-  canManage,
+  canTest,
   onOpenChange,
 }: {
   readonly open: boolean;
-  /** The service edited; null adds one. */
   readonly service: ModelServiceView | null;
-  readonly services: readonly ModelServiceView[];
-  readonly canManage: boolean;
+  /** Who manages services: tests the connection and models, and composes a snippet. */
+  readonly canTest: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const text = useText();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className='flex max-h-[calc(100dvh-2rem)] flex-col sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>
-            {service ? service.title : t('services.add.title')}
+            {service ? text(service.titleText, service.title) : ''}
           </DialogTitle>
         </DialogHeader>
-        <ServiceForm
-          key={`${String(open)}:${service?.name ?? ''}`}
-          service={service}
-          services={services}
-          canManage={canManage}
-          onDone={() => onOpenChange(false)}
-        />
+        {service ? (
+          <ServiceForm
+            key={`${String(open)}:${service.name}`}
+            service={service}
+            canTest={canTest}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -121,30 +123,23 @@ export function ServiceDialog({
 
 function ServiceForm({
   service,
-  services,
-  canManage,
-  onDone,
+  canTest,
 }: {
-  readonly service: ModelServiceView | null;
-  readonly services: readonly ModelServiceView[];
-  readonly canManage: boolean;
-  readonly onDone: () => void;
+  readonly service: ModelServiceView;
+  readonly canTest: boolean;
 }): ReactElement {
   const { t } = useTranslation();
+  const text = useText();
   const api = useAgentsApi();
   const notify = useNotify();
-  const queryClient = useQueryClient();
   const providers = useModelProviders();
-  const [provider, setProvider] = useState<ModelProviderOption | null>(() =>
-    service ? providerIn(providers, service.provider) : null,
+  const provider: ModelProviderOption | null = providerIn(
+    providers,
+    service.provider,
   );
-  const [title, setTitle] = useState(service?.title ?? '');
-  const [url, setUrl] = useState(service?.baseUrl ?? '');
-  const [key, setKey] = useState('');
-  const [enabled, setEnabled] = useState(service?.enabled ?? true);
-  const [models, setModels] = useState<readonly ModelOption[]>(
-    service?.models ?? [],
-  );
+  const url = service.baseUrl ?? '';
+  // The models ticked here only make the snippet: nothing is saved.
+  const [models, setModels] = useState<readonly ModelOption[]>(service.models);
   const [search, setSearch] = useState('');
   // The kinds people chose for models the provider lists before they are checked; a checked model keeps its own.
   const [kindOf, setKindOf] = useState<Readonly<Record<string, ModelKind>>>({});
@@ -152,28 +147,22 @@ function ServiceForm({
   const [added, setAdded] = useState('');
   const id = (part: string) => `ag-service-${part}`;
 
-  // What is typed over the saved service: an empty key tries the saved one, or none when adding.
+  // The service as it is: its own key.
   const connection = (): ModelConnectionRequest => ({
-    ...(service ? { service: service.name } : {}),
+    service: service.name,
     ...(provider ? { provider: provider.name } : {}),
     baseUrl: baseUrlOf(url, provider),
-    ...(key.trim() ? { apiKey: key.trim() } : service ? {} : { apiKey: null }),
   });
   const listed = useQuery({
-    queryKey: agentsKeys.providerModels(service?.name ?? ''),
+    queryKey: agentsKeys.providerModels(service.name),
     queryFn: async () => {
       const answer = await api.providerModels(connection());
       if (!answer.ok) throw new Error(answer.message);
       return answer.items;
     },
-    enabled:
-      canManage &&
-      service !== null &&
-      (service.apiKeySet || !provider?.keyRequired),
+    enabled: canTest && (service.apiKeySet || !provider?.keyRequired),
     retry: false,
     staleTime: 5 * 60_000,
-    // A new service's list is not kept for the next one added.
-    gcTime: service ? undefined : 0,
   });
   // One model, checked as the kind it is given: a mismatch says which kind it answers as instead.
   const testModel = async (id: string, kind: ModelKind) => {
@@ -204,49 +193,6 @@ function ServiceForm({
         dimensions: model.dimensions,
       }),
   });
-  const save = useMutation({
-    mutationFn: (chosen: ModelProviderOption) => {
-      const fields = {
-        title: title.trim(),
-        baseUrl: baseUrlOf(url, chosen),
-        models: models.map(({ value, label, kind, dimensions }) => ({
-          value,
-          label,
-          kind,
-          dimensions,
-        })),
-        enabled,
-        ...(key.trim() ? { apiKey: key.trim() } : {}),
-      };
-      return service
-        ? api.updateService(service.name, fields)
-        : api.createService({ ...fields, provider: chosen.name });
-    },
-    onSuccess: async (saved) => {
-      // Its models are the catalog's: the default chat model and the agents' state follow from them.
-      await queryClient.invalidateQueries({ queryKey: agentsKeys.all });
-      notify.success(
-        t(service ? 'services.service.saved' : 'services.add.created', {
-          title: saved.title,
-        }),
-      );
-      onDone();
-    },
-    onError: (error) => notify.error(error),
-  });
-
-  const choose = (name: string | null) => {
-    const next = providers.find((option) => option.name === name);
-    if (!next) return;
-    if (
-      !title.trim() ||
-      (provider && title === newServiceTitle(provider, services))
-    )
-      setTitle(newServiceTitle(next, services));
-    if (!url.trim() || url === provider?.defaultBaseUrl)
-      setUrl(next.defaultBaseUrl ?? '');
-    setProvider(next);
-  };
   const addModel = () => {
     const value = added.trim();
     if (!value) return;
@@ -254,11 +200,12 @@ function ServiceForm({
     setAdded('');
   };
 
-  const urlInvalid =
-    !validBaseUrl(url) ||
-    (provider !== null && !provider.defaultBaseUrl && !url.trim());
-  const canSave =
-    canManage && provider !== null && Boolean(title.trim()) && !urlInvalid;
+  const copySnippet = () => {
+    void copyText(serviceSnippet(service, models)).then((copied) => {
+      if (copied) notify.success(t('agents.config.copied'));
+      else notify.error(new Error(t('agents.config.copyFailed')));
+    });
+  };
   const connectionModel = testModelOf(models);
   const kinds = provider?.kinds ?? ['chat'];
   const kindItems = kinds.map((kind) => ({
@@ -278,57 +225,41 @@ function ServiceForm({
   const shown = query
     ? rows.filter((row) => row.id.toLowerCase().includes(query))
     : rows;
-  const providerItems = providers.map((option) => ({
-    value: option.name,
-    label: option.title,
-  }));
 
   return (
-    <form
-      className='flex min-h-0 flex-1 flex-col gap-4'
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSave && provider && !save.isPending) save.mutate(provider);
-      }}
-    >
+    <div className='flex min-h-0 flex-1 flex-col gap-4'>
       <FieldGroup className='-mx-4 min-h-0 flex-1 gap-5 overflow-y-auto px-4'>
-        {service ? null : (
-          <Field>
-            <FieldLabel htmlFor={id('provider')}>
-              {t('services.add.provider')}
-            </FieldLabel>
-            <Select
-              items={providerItems}
-              value={provider?.name ?? null}
-              onValueChange={(value: string | null) => choose(value)}
-            >
-              <SelectTrigger id={id('provider')} className='w-full'>
-                <SelectValue placeholder={t('services.add.provider')} />
-              </SelectTrigger>
-              <SelectContent className='w-auto max-w-[min(var(--container-sm),var(--available-width))] min-w-(--anchor-width) [&_[data-slot=select-item]>:first-child]:whitespace-normal'>
-                {providerItems.map((item) => (
-                  <SelectItem key={item.value} value={item.value}>
-                    {item.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-
+        <p
+          role='note'
+          className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'
+          data-testid='service-read-only'
+        >
+          {service.source === 'config'
+            ? t('services.readOnly.config')
+            : t('services.readOnly.legacy')}
+        </p>
+        <Field>
+          <FieldLabel htmlFor={id('provider')}>
+            {t('services.add.provider')}
+          </FieldLabel>
+          <Input
+            id={id('provider')}
+            value={provider?.title ?? service.provider}
+            disabled
+          />
+        </Field>
         <Field>
           <FieldLabel htmlFor={id('title')}>
             {t('services.service.name')}
           </FieldLabel>
           <Input
             id={id('title')}
-            value={title}
-            disabled={!canManage}
-            onChange={(event) => setTitle(event.target.value)}
+            value={text(service.titleText, service.title)}
+            disabled
           />
         </Field>
 
-        <Field data-invalid={!validBaseUrl(url) || undefined}>
+        <Field>
           <FieldLabel htmlFor={id('url')}>
             {t('services.connection.baseUrl')}
           </FieldLabel>
@@ -336,43 +267,33 @@ function ServiceForm({
             id={id('url')}
             className='font-mono'
             value={url}
-            disabled={!canManage}
-            aria-invalid={!validBaseUrl(url) || undefined}
-            placeholder={provider?.defaultBaseUrl ?? 'https://'}
-            onChange={(event) => setUrl(event.target.value)}
+            disabled
+            placeholder={provider?.defaultBaseUrl ?? ''}
           />
-          <FieldDescription>
-            {!validBaseUrl(url)
-              ? t('services.connection.baseUrlInvalid')
-              : provider?.defaultBaseUrl
-                ? t('services.connection.baseUrlHint', {
-                    url: provider.defaultBaseUrl,
-                  })
-                : t('services.connection.baseUrlRequired')}
-          </FieldDescription>
         </Field>
 
         <Field>
           <FieldLabel htmlFor={id('key')}>
             {t('services.connection.apiKey')}
           </FieldLabel>
-          <SecretInput
+          <Input
             id={id('key')}
-            isSet={service?.apiKeySet ?? false}
-            placeholder={t('services.connection.keyPlaceholder')}
-            value={key}
-            disabled={!canManage}
-            onChange={(event) => setKey(event.target.value)}
+            value={
+              service.apiKeySet
+                ? t('agents.source.keySet')
+                : t('agents.source.keyMissing')
+            }
+            disabled
           />
         </Field>
 
-        {isOpenCodeUrl(url.trim()) ? (
+        {isOpenCodeUrl(url) ? (
           <p role='note' className='text-sm text-muted-foreground'>
             {t('services.connection.openCodeHint')}
           </p>
         ) : null}
 
-        {canManage ? (
+        {canTest ? (
           <div className='flex flex-wrap items-center gap-3'>
             <Button
               type='button'
@@ -420,10 +341,12 @@ function ServiceForm({
                 {t('services.models.title')}
               </h3>
               <p className='text-sm text-muted-foreground'>
-                {t('services.models.description')}
+                {canTest
+                  ? t('services.readOnly.modelsHint')
+                  : t('services.models.description')}
               </p>
             </div>
-            {canManage ? (
+            {canTest ? (
               <Button
                 type='button'
                 variant='outline'
@@ -487,7 +410,7 @@ function ServiceForm({
                         <Checkbox
                           checked={row.on}
                           aria-label={row.id}
-                          disabled={!canManage}
+                          disabled={!canTest}
                           onCheckedChange={(on: boolean) =>
                             setModels(
                               toggleModel(
@@ -517,7 +440,7 @@ function ServiceForm({
                           placeholder={t(
                             'services.models.dimensionsPlaceholder',
                           )}
-                          disabled={!canManage}
+                          disabled={!canTest}
                           value={model.dimensions ?? ''}
                           onChange={(event) =>
                             setModels(
@@ -530,7 +453,7 @@ function ServiceForm({
                           }
                         />
                       ) : null}
-                      {kinds.length > 1 && canManage ? (
+                      {kinds.length > 1 && canTest ? (
                         <Select
                           items={kindItems}
                           value={row.kind}
@@ -564,7 +487,7 @@ function ServiceForm({
                           {t(`services.models.kinds.${row.kind}`)}
                         </Badge>
                       )}
-                      {canManage ? (
+                      {canTest ? (
                         <Button
                           type='button'
                           variant='ghost'
@@ -596,7 +519,7 @@ function ServiceForm({
               })}
             </ul>
           )}
-          {canManage ? (
+          {canTest ? (
             <div className='flex gap-2'>
               <Input
                 className='font-mono'
@@ -632,27 +555,24 @@ function ServiceForm({
               {t('services.service.enabledHint')}
             </FieldDescription>
           </FieldContent>
-          <Switch
-            id={id('enabled')}
-            checked={enabled}
-            disabled={!canManage}
-            onCheckedChange={setEnabled}
-          />
+          <Switch id={id('enabled')} checked={service.enabled} disabled />
         </Field>
       </FieldGroup>
 
       <DialogFooter>
         <DialogClose render={<Button type='button' variant='outline' />}>
-          {t(canManage ? 'actions.cancel' : 'actions.close')}
+          {t('actions.close')}
         </DialogClose>
-        {canManage ? (
-          <Button type='submit' disabled={!canSave || save.isPending}>
-            {save.isPending ? <Spinner data-icon='inline-start' /> : null}
-            {t('actions.save')}
-          </Button>
-        ) : null}
+        <Button
+          type='button'
+          onClick={copySnippet}
+          data-testid='service-copy-config'
+        >
+          <CopyIcon data-icon='inline-start' />
+          {t('agents.config.copy')}
+        </Button>
       </DialogFooter>
-    </form>
+    </div>
   );
 }
 

@@ -82,7 +82,7 @@ describe('available models groups', () => {
     h = await createHarness();
     await h.registerRunner({ enabledTools: ['kilo'], tools: [kilo(3)] });
     const create = (model: string) =>
-      h.request('POST', '/agents/runnerAgents', {
+      h.request('POST', '/test-legacy/agents/runnerAgents', {
         user: 'admin',
         can: ['agents.agents/manage'],
         body: { tool: 'kilo', model, description: 'Test model' },
@@ -117,7 +117,7 @@ describe('available models groups', () => {
     }
     expect(
       (
-        await h.request('POST', '/agents/runnerAgents', {
+        await h.request('POST', '/test-legacy/agents/runnerAgents', {
           body: { tool: 'kilo', model: 'model-3', description: 'Test' },
         })
       ).status,

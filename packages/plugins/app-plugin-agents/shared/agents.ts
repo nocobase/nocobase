@@ -20,10 +20,36 @@ import {
 
 import type { I18nText } from './i18n.js';
 
-/** Where an agent comes from: discovered from what runners report, or kept by the application. */
-export const AGENT_SOURCES = ['runner', 'system'] as const;
+/**
+ * Where an agent comes from: discovered from what runners report (a Coding Agent), kept by the application, or added
+ * from a model service's chat model (`service`, a Chat Agent that answers through the service's API).
+ */
+export const AGENT_SOURCES = ['runner', 'system', 'service'] as const;
 
 export type AgentSource = (typeof AGENT_SOURCES)[number];
+
+/**
+ * What kind of agent it is, as people choose one: a Chat Agent answers through a model service's API and key, in the
+ * application, and cannot read or write code; a Coding Agent is a coding tool on a runner. The application's own
+ * agents count as Coding Agents: they run on runners.
+ */
+export type AgentKind = 'chat' | 'coding';
+
+export function agentKind(agent: { readonly source: AgentSource }): AgentKind {
+  return agent.source === 'service' ? 'chat' : 'coding';
+}
+
+/**
+ * What a Chat Agent answers with: a model service's chat model (`ModelRef`), its default thinking level (one of
+ * `REASONING_LEVELS`; null for the provider's default) and whether it may search the web. Fixed when it is added:
+ * another model is another Chat Agent.
+ */
+export interface ChatAgentModel {
+  readonly modelService: string;
+  readonly model: string;
+  readonly effort: string | null;
+  readonly webSearch: boolean;
+}
 
 /**
  * Whether an agent is offered work: `enabled` or `disabled`. Only enabled
@@ -104,6 +130,8 @@ export interface Agent {
   readonly avatar: string | null;
   readonly source: AgentSource;
   readonly status: AgentStatus;
+  /** For a Chat Agent (`source: 'service'`): its model service, model, thinking level and web search; null otherwise. */
+  readonly chat: ChatAgentModel | null;
   /** For an agent discovered from runners: its coding tool and its model, normalized. Null for the application's own. */
   readonly tool: AgentTool | null;
   readonly model: string | null;
@@ -135,6 +163,11 @@ export interface Agent {
   readonly revision: number;
   readonly createdAt: string;
   readonly updatedAt: string;
+  /**
+   * Where its definition comes from: `config` for one the configuration defines (`docs/agents-config.md`),
+   * `database` for one stored before. Both are read-only; absent on older servers.
+   */
+  readonly definedBy?: 'config' | 'database';
 }
 
 /**
@@ -149,6 +182,10 @@ export const AGENT_UNUSABLE_REASONS = [
   'notConfigured',
   'noRunner',
   'othersPersonal',
+  // A Chat Agent whose model service is gone, turned off or has no API key.
+  'serviceUnavailable',
+  // A Chat Agent whose model its service no longer offers.
+  'modelUnavailable',
 ] as const;
 
 export type AgentUnusableReason = (typeof AGENT_UNUSABLE_REASONS)[number];
@@ -185,6 +222,10 @@ export interface AgentView extends Agent {
   readonly suggestion: { readonly en: string; readonly zh: string } | null;
   /** Whether the caller may change it: good-at, effort, enabled. */
   readonly canEdit: boolean;
+  /** The key the configuration defines it under (`agents.agents.<key>`); absent for one stored before. */
+  readonly configKey?: string;
+  /** A Chat Agent's model service title, null when the service is gone; absent for other agents. */
+  readonly serviceTitle?: string | null;
 }
 
 /** An agent's name (`GET /api/agents/agentNames`): every agent there has been, for the runs that name it. */
@@ -218,11 +259,17 @@ export interface AvailableAgent {
  * whether it is enabled, with the revision the edit was made against. An agent is enabled only with a description.
  */
 export interface AgentPatch {
+  /** Its name; the generated one when it is cleared. */
+  readonly name?: string;
   readonly description?: string | null;
   readonly effort?: string | null;
   readonly enabled?: boolean;
   /** Who may chat with it: null (or an empty list) for everyone, else permission set keys. */
   readonly chatRoles?: readonly string[] | null;
+  /** A Chat Agent: whether it may search the web. */
+  readonly webSearch?: boolean;
+  /** A Coding Agent: how far its coding tool may go (`plan` reads only, `acceptEdits` edits, `bypass` unrestricted). */
+  readonly permissionMode?: 'plan' | 'acceptEdits' | 'bypass';
   readonly expectedRevision: number;
 }
 
@@ -359,6 +406,8 @@ export const AGENT_HISTORY_FIELDS = [
   'description',
   'status',
   'modelEntries',
+  'chat',
+  'toolPolicy',
   'instructions',
   'actions',
   'chatRoles',
@@ -486,4 +535,21 @@ export interface ChatRole {
   readonly key: string;
   /** Its title as written, or an i18n reference; null when it has none (show the key). */
   readonly title: string | I18nText | null;
+}
+
+/** `GET agents/configStatus`: what the configuration defines (`docs/agents-config.md`) and what is wrong in it. */
+export interface AgentsConfigStatus {
+  readonly problems: readonly {
+    readonly path: string;
+    readonly message: string;
+    readonly level: 'error' | 'warning';
+  }[];
+  readonly agentsConfigured: boolean;
+  readonly servicesConfigured: boolean;
+  readonly legacyDatabase: boolean;
+}
+
+/** `GET agents/configExport`: the services and agents in use as config.yml's `agents` section. */
+export interface AgentsConfigExport {
+  readonly yaml: string;
 }

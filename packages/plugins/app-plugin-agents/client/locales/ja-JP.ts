@@ -20,16 +20,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       '小さな変更、機械的な編集、テストを低コストで迅速に実行。CI 失敗の分析にも対応。',
     explanation: '要件の理解、解説、提案書の作成。',
   },
-  goodAtTemplates: {
-    fill: 'テンプレートから入力',
-    design: '設計とレビュー',
-    large: '大規模な実装',
-    review: 'コードレビューと CI',
-    routine: '通常の実装',
-    small: '小さな変更',
-    explanation: '解説と提案',
-    undo: '元に戻す',
-  },
   actions: {
     back: '戻る',
     cancel: 'キャンセル',
@@ -117,7 +107,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     unavailableNow: '現在利用不可',
     title: 'エージェント',
     description:
-      '実行環境が報告したモデルから Agent を追加します。Lead Agent はタスクの各ステップを、説明が最も合う Agent に任せます。',
+      'Chat Agent はモデルプロバイダーの API キーで、Coding Agent は実行環境上のコーディングツールで動きます。',
     fromRunners: '実行環境からのエージェント',
     display: {
       search: 'モデルまたはプロバイダーの検索',
@@ -185,65 +175,14 @@ const jaJP: LocaleResource<typeof enUS> = {
         'オンラインの {{count}} 実行環境によって報告されました: {{names}}。',
       noRunnerNow: '現在オンラインにこれ​​を持っている実行環境はいません。',
       goodAtHint:
-        'Lead Agentはこの言葉によってこのAgentに何を渡すかを決定します。何が合うのか、何が合わないのかを言います。',
+        '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
       goodAtRequired: '有効にする前に、何が得意かを書いてください。',
-      effortHint:
-        'Lead Agentは、作業を引き継ぐときに変更することはできません。',
+      effortHint: 'Agent が作業するときの推論の強さです。',
       personalOnly:
-        '個人用の実行環境にしかありません：Lead Agent は、その所有者が開始したタスクだけを任せます。',
+        '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
     },
     edit: {
-      button: '編集',
-      buttonFor: '{{name}}を編集',
-      title: '{{name}}を編集',
       enabled: '有効',
-      done: '{{name}} が保存されました',
-      model: 'モデル',
-    },
-    available: {
-      open: 'Agentを追加',
-      title: '利用可能なモデル',
-      description:
-        '実行環境でチェックされたツールのみが検出され、ここに表示されます。アプリケーションの推奨組み合わせは、実行環境が報告すると自動的に作成・有効化されます。その他のものはここから選んで追加してください。',
-      recommended: '報告されると自動的に有効化されます',
-      added: '追加済み',
-      add: '追加',
-      status: {
-        available: '利用可能',
-        needsSetup: '設定が必要',
-        versionTooOld: 'バージョンが古い',
-        failed: '検出失敗',
-      },
-      details: 'ツールの詳細',
-      setupCommand: '実行環境で {{command}} を実行してください。',
-      setupUnknown: 'このツールには設定が必要ですが、コマンドが分かりません。',
-      upgradeAdvice:
-        '実行環境でツールと ACP アダプターを最新版に更新し、検出を更新してください。',
-      minimumVersionUnknown:
-        '対応するツールの最小リリースは不明です。互換性のドキュメントを確認してください。',
-      noDetail: 'ツールから追加の詳細はありませんでした。',
-      showMore: 'もっと見る',
-      showLess: '閉じる',
-      groupSearchPlaceholder: 'このツールのモデルを検索',
-      group_one: '{{tool}} · {{count}} モデル · {{runners}}',
-      group_other: '{{tool}} · {{count}} モデル · {{runners}}',
-      runners_one: '{{count}} 台の実行環境',
-      runners_other: '{{count}} 台の実行環境',
-      noModels: 'ここにはモデルがありません。',
-      selectedCount_one: '{{count}} 件選択中',
-      selectedCount_other: '{{count}} 件選択中',
-      addSelected: '{{count}} 件を追加',
-      confirmTitle_one: '{{count}} 件のAgentを追加',
-      confirmTitle_other: '{{count}} 件のAgentsを追加',
-      confirmAction_one: '{{count}} 件を追加',
-      confirmAction_other: '{{count}} 件を追加',
-      goodAtNeeded: '得意なことは？',
-      addedCount_one: '{{count}} 件のAgentを追加しました。',
-      addedCount_other: '{{count}} 件のAgentsを追加しました。',
-      addedPartial:
-        '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。理由は各項目の下に表示されています。',
-      addFailed:
-        '{{failed}} 件を追加できませんでした。理由は各項目の下に表示されています。もう一度お試しください。',
     },
     chatRoles: {
       label: 'チャットできるユーザー',
@@ -284,11 +223,115 @@ const jaJP: LocaleResource<typeof enUS> = {
       skillsNone: 'チーム既定のスキルはまだありません。',
       skillsUnavailable: 'スキルを表示するには閲覧権限が必要です。',
     },
+    kinds: {
+      all: 'すべて',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: '種類で絞り込む',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'アプリに設定済みのモデルサービスを使います。質問への回答やデータの照会ができ、権限の範囲で業務操作（承認ドラフトの設定など）を行います。',
+      codingHint:
+        '接続済みの実行環境にある Codex、Claude Code などのツールを使い、プロジェクトディレクトリでファイルの読み書き、コマンドやテストの実行ができます。',
+    },
+    search: 'Agent を検索',
+    pageDescription:
+      'Chat Agent はモデルプロバイダーの API キーで接続し、質問への回答、データの照会、権限の範囲での業務操作ができます。Coding Agent は実行環境上のコーディングツールに接続し、プロジェクトディレクトリでファイルの読み書き、コマンドやテストの実行ができます。',
+    goodAtHint:
+      '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
+    source: {
+      label: '提供元',
+      gone: 'モデルサービスは削除されました',
+      serviceUnavailable: '{{service}} · 利用不可',
+      modelUnavailable: '{{service}} · モデル利用不可',
+      coding: '{{tool}} · {{where}}',
+      service: 'プロバイダー',
+      tool: 'コーディングツール',
+      keySet: 'API キー設定済み',
+      keyMissing: 'API キー未設定',
+      test: '接続テスト',
+      testOk: '接続できました',
+      testFailed: '接続に失敗しました：{{message}}',
+      runners: '実行環境',
+      chatSubtitle: '{{service}} API で接続、実行環境は不要',
+      codingSubtitle: '実行環境上の {{tool}} が提供',
+    },
+    effortModelDefault: 'モデルの既定',
+    settings: {
+      name: '名前',
+      capabilities: '機能',
+      webSearch: 'Web 検索',
+      webSearchHint: '回答時に Web を検索できます',
+      webSearchUnsupported: 'このモデルは Web 検索に対応していません',
+      sandbox: 'サンドボックス',
+      sandboxHint:
+        '常にオン：隔離された環境でスクリプトを実行し、ファイルを扱い、既定のスキルを使えます。',
+      permission: '権限',
+      permissions: {
+        plan: '読み取りと計画',
+        acceptEdits: 'コード変更可',
+        bypass: '制限なし',
+      },
+      permissionHints: {
+        plan: '「読み取りと計画」：コードを読んで計画するだけで、ファイルは変更しません。',
+        acceptEdits:
+          '「コード変更可」：作業ディレクトリのファイルを変更でき、コマンドは実行環境のローカルポリシーに従います。',
+        bypass:
+          '「制限なし」：実行環境のローカルポリシーの範囲内で、確認なしにコマンドを実行します。',
+      },
+      actionsNote: '業務操作は会話する人の',
+      rolesLink: '「ロールと権限」',
+      skillsNote: 'の権限に従います。スキルはグローバルの',
+      skillsLink: '「既定のスキル」',
+      delete: '削除',
+      deleteTitle: '{{name}} を削除しますか？',
+      deleteDescription:
+        '削除すると選べなくなります。会話は閲覧できますが続けられません。後で再度追加できます。',
+      deleted: '{{name}} を削除しました',
+    },
     teamDefault: {
       label: 'チームの既定のエージェント',
       none: 'なし',
       hint: '個人の既定値を選択していない場合、新しい会話はこのエージェントで始まります。有効で、全メンバーが会話できるエージェントのみ設定できます。',
       saved: 'チームの既定のエージェントを保存しました',
+    },
+    config: {
+      source: '定義元',
+      fromConfig: '設定ファイル',
+      fromDatabase: 'データベース（旧）',
+      readOnlyHint:
+        'config.yml で定義されています。そこで変更し、アプリケーションを再起動してください。',
+      legacyHint:
+        '以前のバージョンが保存したもので読み取り専用です。変更するには config.yml にエクスポートしてください。',
+      whereToChange:
+        'config.yml の agents セクションを編集し、アプリケーションを再起動してください。',
+      copy: '設定をコピー',
+      copied:
+        'コピーしました。config.yml の agents セクションに貼り付けてください。',
+      copyFailed:
+        'コピーできませんでした。テキストを選択して手動でコピーしてください。',
+      problemsTitle_one: '設定に {{count}} 件の問題があります',
+      problemsTitle_other: '設定に {{count}} 件の問題があります',
+      problemsHint:
+        '以下の各項目は、config.yml で修正してアプリケーションを再起動するまでスキップされます。',
+      emptyTitle: 'エージェントがまだありません',
+      emptyHint:
+        'エージェントとモデルサービスは config.yml の agents セクションで定義します。この例から始め、API キーの環境変数を設定してアプリケーションを再起動してください。',
+      export: '設定としてエクスポート',
+      exportHint:
+        '使用中のモデルサービスとエージェントを config.yml の agents セクションとして出力します。API キーはエクスポートされません。各 apiKeyEnv の環境変数を設定し、貼り付け後にアプリケーションを再起動してください。',
+      exportFailed: '設定をエクスポートできませんでした',
+    },
+    reported: {
+      open: '報告されたモデル',
+      title: '実行環境が報告したモデル',
+      description:
+        '接続された実行環境のコーディングツールが報告したモデルです。Coding Agent として使うには、その設定を config.yml の agents セクションにコピーしてアプリケーションを再起動してください。',
+      declared: '設定済み',
+      none: 'まだモデルを報告した実行環境はありません。',
+      runners_one: '{{count}} 台の実行環境',
+      runners_other: '{{count}} 台の実行環境',
     },
   },
   agentTypes: {
@@ -1515,15 +1558,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: 'モデルサービスをロードできませんでした',
     empty: {
       title: 'モデルサービスはまだありません',
-      description:
-        'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
-      readOnly: '管理者にモデル サービスの追加を依頼します。',
     },
     add: {
-      open: 'サービスの追加',
-      title: 'モデルサービスの追加',
       provider: 'プロバイダーの種類',
-      created: '{{title}} を追加しました。',
     },
     status: {
       on: 'オン',
@@ -1532,31 +1569,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       noModels: 'モデルなし',
     },
     service: {
-      edit: '{{title}}を編集',
       defaultHost: 'プロバイダーのデフォルト',
-      actions: '{{title}} のその他のアクション',
-      turnOn: 'オンにする',
-      turnOff: 'オフにする',
-      turnedOn: '{{title}} がオンです。',
-      turnedOff: '{{title}} がオフです。',
       name: '名前',
       enabled: '有効',
       enabledHint:
         'オンラインAgentsは、そのモデルがオンになっている間のみ使用できます。',
-      saved: '{{title}} が保存されました。',
-      delete: '削除',
-      deleteTitle: '{{title}}を削除しますか？',
-      deleteDescription:
-        'そのモデルを使用するエージェントは、別のモデルが与えられるまで応答を停止し、そのモデルの価格は削除されます。',
-      deleted: '{{title}}を削除しました。',
     },
     connection: {
       apiKey: 'APIキー',
-      keyPlaceholder: 'APIキーを貼り付けます',
       baseUrl: 'ベース URL',
-      baseUrlHint: 'Empty はプロバイダーのデフォルトの {{url}} を使用します。',
-      baseUrlRequired: 'プロバイダーのアドレス API。',
-      baseUrlInvalid: 'ベースの URL は http:// または https://. で始まります',
       test: 'テスト接続',
       testing: 'テスト中…',
       testOk: '接続しました: {{model}} が応答しました。',
@@ -1605,6 +1626,18 @@ const jaJP: LocaleResource<typeof enUS> = {
         embedding: '{{count}}埋め込み',
         rerank: '{{count}} リランク',
       },
+    },
+    readOnly: {
+      page: 'モデルサービスは config.yml の agents.modelServices セクションで定義します。そこで変更し、アプリケーションを再起動してください。',
+      config:
+        'config.yml で定義されています。そこで変更し、アプリケーションを再起動してください。',
+      legacy:
+        '以前のバージョンが保存したもので読み取り専用です。変更するには、エージェントページから config.yml にエクスポートしてください。',
+      modelsHint:
+        '提供するモデルにチェックを入れ、設定をコピーして config.yml に貼り付けてください。',
+      empty:
+        'config.yml の agents.modelServices にサービスを追加し、アプリケーションを再起動してください。',
+      view: '{{title}} を表示',
     },
   },
   prices: {

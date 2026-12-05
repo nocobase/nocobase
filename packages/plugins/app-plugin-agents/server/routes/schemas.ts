@@ -66,6 +66,8 @@ import {
   type ModelAvailabilityStatus,
   type RunnerAgentCreateInput,
   type UserRef,
+  type AgentsConfigStatus,
+  type AgentsConfigExport,
 } from '../../shared/agents.js';
 import type { BriefPreview, RunBrief } from '../../shared/briefs.js';
 import {
@@ -509,11 +511,19 @@ export const MessageListQuerySchema: z.ZodType<
   ),
 });
 
-export const ModelCatalogQuery: z.ZodType<{ kind: ModelKind }> = z.object({
+export const ModelCatalogQuery: z.ZodType<{
+  kind: ModelKind;
+  chatAgents?: boolean | undefined;
+}> = z.object({
   kind: z
     .enum(MODEL_KINDS)
     .default('chat')
     .describe('The model capability: chat, embedding, or rerank.'),
+  chatAgents: queryBoolean
+    .optional()
+    .describe(
+      'Only the chat models that are enabled Chat Agents the caller may chat with, each named as its agent.',
+    ),
 });
 
 export const ClaimQuery: z.ZodType<{ wait?: boolean | undefined }> = z.object({
@@ -633,11 +643,18 @@ export const CommandFlagsInput: z.ZodType<Record<string, unknown>> = z.record(
 const dateTime = z.string().meta({ format: 'date-time' });
 
 const I18nTextSchema: z.ZodType<I18nText> = z
-  .object({ key: z.string(), ns: z.string() })
+  .object({
+    key: z.string(),
+    ns: z.string(),
+    values: z.record(z.string(), z.string()).optional().meta({
+      description:
+        'Text per locale, as the configuration gives it: the reader’s locale, else en-US, else `key`.',
+    }),
+  })
   .meta({
     ref: 'AgentsI18nText',
     description:
-      'Text translated where it is shown: an i18n key in a namespace.',
+      'Text translated where it is shown: an i18n key in a namespace, or text per locale (`values`).',
   });
 
 /** Fields of the tool policy an agent overrides (`DEFAULT_TOOL_POLICY` for the rest). */
@@ -687,8 +704,29 @@ const agentObject = z.object({
     .meta({ description: 'An image URL; null shows the bot icon.' }),
   source: z.enum(AGENT_SOURCES).meta({
     description:
-      '`runner`: one of the coding tools and models runners report; `system`: kept by the application.',
+      '`runner`: one of the coding tools and models runners report (a Coding Agent); `system`: kept by the application; `service`: a model service’s chat model (a Chat Agent).',
   }),
+  definedBy: z.enum(['config', 'database']).optional().meta({
+    description:
+      '`config` when the configuration defines it, `database` when it was stored before; both are read-only.',
+  }),
+  chat: z
+    .object({
+      modelService: z.string().meta({ description: 'Its model service.' }),
+      model: z.string().meta({ description: 'The service’s chat model.' }),
+      effort: z.string().nullable().meta({
+        description:
+          "Its default thinking level; null for the provider's default.",
+      }),
+      webSearch: z
+        .boolean()
+        .meta({ description: 'Whether it may search the web.' }),
+    })
+    .nullable()
+    .meta({
+      description:
+        'A Chat Agent: the model it answers with, fixed when it was added; null for any other agent.',
+    }),
   status: z.enum(AGENT_STATUSES).meta({
     description: 'Enabled or disabled; only `enabled` agents are offered work.',
   }),
@@ -775,6 +813,14 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
+    configKey: z.string().optional().meta({
+      description:
+        'The key the configuration defines it under (`agents.agents.<key>`); absent for one stored before.',
+    }),
+    serviceTitle: z.string().nullable().optional().meta({
+      description:
+        "A Chat Agent's model service title, null when the service is gone; absent for other agents.",
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
 
@@ -1576,6 +1622,20 @@ const modelKind = z.enum(MODEL_KINDS as [ModelKind, ...ModelKind[]]);
 const modelOption = z.object({
   value: z.string(),
   label: z.string(),
+  agent: z
+    .object({
+      id: z.string(),
+      nameText: I18nTextSchema.nullable().optional(),
+      description: z.string().nullable(),
+      descriptionText: I18nTextSchema.nullable().optional(),
+      effort: z.string().nullable(),
+      webSearch: z.boolean(),
+    })
+    .optional()
+    .meta({
+      description:
+        'With `chatAgents`, the Chat Agent the model stands for; `label` is then its name.',
+    }),
   kind: modelKind,
   dimensions: z.number().int().nullable(),
   capabilities: z.object({
@@ -1655,6 +1715,11 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     }),
     enabled: z.boolean(),
     models: z.array(modelOption),
+    titleText: I18nTextSchema.nullable().optional(),
+    source: z.enum(['config', 'database']).optional().meta({
+      description:
+        '`config` when the configuration defines it; `database` when it was stored before. Both are read-only.',
+    }),
   })
   .meta({ ref: 'AgentsModelService' });
 
@@ -2679,3 +2744,36 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
         'Opaque continuation for the next twenty runs; null at the end.',
       ),
   });
+
+/** `GET agents/configStatus`: what the configuration defines and what is wrong in it. */
+export const AgentsConfigStatusSchema: z.ZodType<AgentsConfigStatus> = z
+  .object({
+    problems: z.array(
+      z.object({
+        path: z.string().meta({
+          description: 'Where, such as `agents.agents.daily.chat`.',
+        }),
+        message: z.string(),
+        level: z.enum(['error', 'warning']).meta({
+          description:
+            '`error` leaves the item out; `warning` keeps it (a key not set, a role that does not exist).',
+        }),
+      }),
+    ),
+    agentsConfigured: z.boolean(),
+    servicesConfigured: z.boolean(),
+    legacyDatabase: z.boolean().meta({
+      description: 'Whether services and agents stored before are still read.',
+    }),
+  })
+  .meta({ ref: 'AgentsConfigStatus' });
+
+/** `GET agents/configExport`. */
+export const AgentsConfigExportSchema: z.ZodType<AgentsConfigExport> = z
+  .object({
+    yaml: z.string().meta({
+      description:
+        'The `agents` section of config.yml for the services and agents in use; keys as `apiKeyEnv` to set.',
+    }),
+  })
+  .meta({ ref: 'AgentsConfigExport' });

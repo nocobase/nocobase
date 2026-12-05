@@ -1,17 +1,17 @@
 # Agents
 
-Add an agent from the live available-model list, already enabled. Only the application’s recommended combinations are automatically added when runners report them. Runner agents are enabled or disabled. `docs/runner-agents.md` in the package and the README's "What it does" (Agents) are the reference.
+Agents are defined in config.yml's `agents.agents` section (`chat: { service, model }` for a Chat Agent, `coding: { tool, model }` for a Coding Agent) and are read-only in the UI and over HTTP; restart every instance after changing them. Services and agents an earlier version stored keep working, read-only, while `agents.legacyDatabase` is true. `docs/agents-config.md`, `docs/chat-agents.md` and `docs/runner-agents.md` in the package are the reference.
 
 ## Enabling agents
 
-- Someone who manages agents (`agents.agents` manage) adds one with `POST /api/agents/runnerAgents` (`agent create`), writing what it is good at — the project manager hands it work by this — and optionally its default reasoning effort. The page starts the description from the catalog's suggestion.
-- Every change names the agent's revision (`expectedRevision`); `REVISION_CONFLICT` means someone changed it since, so read it again. `GOOD_AT_REQUIRED`: enabling needs a description. `EFFORT_UNSUPPORTED`: the tool does not take that effort. `AGENT_MANAGED`: an App's own agent is changed through the App.
+- Name a Coding Agent in `agents.agents.<key>` with `coding: { tool, model }` and `description` (what it is good at — the project manager hands it work by this; required while it is enabled), optionally `effort`, `permissionMode` (`plan`, `acceptEdits` or `bypass`), `chatRoles` and `enabled`. At start it is written to `agAgents` (`definedBy: 'config'`), each change with a new revision in its history; one the configuration no longer names is disabled.
+- `PATCH /api/agents/:agentId` and `POST /api/agents/runnerAgents` answer 400 `READ_ONLY`. A problem in an entry (unknown tool or service, missing description, unsupported effort) skips it with a warning on start and on the Agent page (`GET /api/agents/configStatus`, `agent config-status`). `AGENT_MANAGED`: an App's own agent is changed through the App.
 - Disabling an agent withdraws its queued runs and announces `agent.removed` (`reason` `disabled`); the App lets go of the work it gave the agent. Work for an agent that is not enabled is refused with `AGENT_NOT_ENABLED`.
 - Anyone signed in reads the agents (`GET /api/agents`, `agent list-all`); `GET /api/agents/agentNames` names every agent there has been, for runs that name a removed one.
 
 ## Available models
 
-The page defaults to enabled agents, with “Show disabled” to include disabled agents. Available models are computed live, grouped by tool and searchable. “Added” means an enabled or disabled runner agent exists. Adding enables directly; adding the same combination again returns `AGENT_EXISTS`. Edit the existing agent to enable it again. The old discovery ignore/restore and cleanup routes and commands have been removed.
+The page defaults to enabled agents, with “Disabled” to show the disabled ones. The models runtimes report are computed live (`GET /api/agents/availableModels`); the Agent page's “Reported models” lists them by tool, marks those an agent already uses and copies any other as a `coding` snippet to paste into config.yml. While the configuration names no agent, the application’s recommended combinations are still added when reported.
 
 ## Where an agent can run
 
@@ -21,7 +21,7 @@ The page defaults to enabled agents, with “Show disabled” to include disable
 
 - `agents.ensureSystem(input)` keeps an agent of the App's own, such as a project manager: fixed id, name, description, instructions, business actions and the tools and models it runs with. Call it at boot; it creates the agent the first time and writes changes after.
 - `agents.setDefaults(provider)` gives every discovered agent the App's instructions and business actions; call `agents.applyDefaults()` after the provider changes so agents discovered earlier get them too. Without a provider, business actions marked `defaultOn` apply; with neither a catalog nor a gate of the App's own, they are the actions plugins register with `agentDefault`, and an agent acts only within the waking person's roles.
-- The system default chat agent is the App's to set (`PATCH /api/agents/chatSettings`); upgrading clears it along with every agent an earlier version kept.
+- The team default Agent is `agents.defaultAgent` (an `agents.agents` key). There is no system default chat model: a conversation started without a model uses the team default Agent's model, else the first enabled chat model.
 
 ## Upgrading from configured agents
 

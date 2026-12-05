@@ -470,10 +470,8 @@ describe('agents API document', () => {
     expect(cli('PATCH', '/api/agents/runs/current/conversation')).toMatchObject(
       { command: 'conversation title set', args: ['title'] },
     );
-    expect(cli('PATCH', '/api/agents/{agentId}')).toMatchObject({
-      command: 'agent update',
-      args: ['agentId'],
-    });
+    // Agents are defined in the configuration: changing one has no command.
+    expect(cli('PATCH', '/api/agents/{agentId}')).toBeFalsy();
     expect(cli('GET', '/api/agents')).toMatchObject({
       command: 'agent list-all',
     });

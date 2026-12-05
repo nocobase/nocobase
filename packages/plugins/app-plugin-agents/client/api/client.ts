@@ -10,25 +10,23 @@ import type { ApiClient } from '@nocobase/app-client';
 import type { RunStatus } from '@nocobase/agent-protocol';
 
 import type {
-  Agent,
   AgentActionOption,
   AgentReach,
   AgentChange,
   AgentName,
-  AgentPatch,
   ChatRole,
   AgentView,
+  AgentsConfigExport,
+  AgentsConfigStatus,
   AvailableModelGroupsPage,
   AvailableModelsPage,
   ModelAvailabilityStatus,
-  RunnerAgentCreateInput,
   UserRef,
 } from '../../shared/agents.js';
 import type { AgentTool } from '@nocobase/agent-protocol';
 import type { BriefPreview, RunBrief } from '../../shared/briefs.js';
 import type { PricesAnswer, PricesInput } from '../../shared/reports.js';
 import type {
-  CreateModelServiceRequest,
   ModelCatalog,
   ModelCheck,
   ModelConnectionCheckRequest,
@@ -38,7 +36,6 @@ import type {
   ModelProviderOption,
   ModelServiceView,
   ProviderModels,
-  UpdateModelServiceRequest,
 } from '../../shared/models.js';
 import type {
   RegistrationToken,
@@ -148,23 +145,6 @@ export class AgentsApi {
     return this.list('modelProviders');
   }
 
-  public createService(
-    input: CreateModelServiceRequest,
-  ): Promise<ModelServiceView> {
-    return this.send('services', 'POST', input);
-  }
-
-  public updateService(
-    name: string,
-    input: UpdateModelServiceRequest,
-  ): Promise<ModelServiceView> {
-    return this.send(`services/${id(name)}`, 'PATCH', input);
-  }
-
-  public deleteService(name: string): Promise<void> {
-    return this.send(`services/${id(name)}`, 'DELETE');
-  }
-
   /** The models a provider lists over a connection being edited or saved. */
   public providerModels(
     connection: ModelConnectionRequest,
@@ -205,6 +185,16 @@ export class AgentsApi {
     return this.list('');
   }
 
+  /** What is wrong in the configuration's `agents` section, and where agents and services come from. */
+  public configStatus(): Promise<AgentsConfigStatus> {
+    return this.get('configStatus');
+  }
+
+  /** The services and agents in use, as config.yml's `agents` section. */
+  public configExport(): Promise<AgentsConfigExport> {
+    return this.get('configExport');
+  }
+
   /** One row per tool a runner has selected, with its model count and aggregated availability. */
   public availableModelGroups(
     filter: {
@@ -234,11 +224,6 @@ export class AgentsApi {
     });
   }
 
-  /** Creates and enables an agent for a tool and model from the available models list. */
-  public createRunnerAgent(input: RunnerAgentCreateInput): Promise<Agent> {
-    return this.send('runnerAgents', 'POST', input);
-  }
-
   public agent(agentId: string): Promise<AgentView> {
     return this.get(id(agentId));
   }
@@ -248,17 +233,9 @@ export class AgentsApi {
     return this.list('agentNames');
   }
 
-  /**
-   * What the agent is good at, its default effort, whether it is enabled; against `patch.expectedRevision`, 409
-   * `REVISION_CONFLICT` when it changed since.
-   */
   /** The roles an agent's chat may be limited to. */
   public chatRoles(): Promise<ChatRole[]> {
     return this.list('chatRoles');
-  }
-
-  public updateAgent(agentId: string, patch: AgentPatch): Promise<Agent> {
-    return this.send(id(agentId), 'PATCH', patch);
   }
 
   /** The agent's history, newest first; with `afterRevision`, the changes made after it. */
