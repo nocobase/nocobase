@@ -424,6 +424,9 @@ const deDE: LocaleResource<typeof enUS> = {
           'Modelldienst {{title}} hinzugefügt: {{count}} Chat-Modelle gefunden.',
       },
       runtime: {
+        fixHint: 'Sobald das behoben ist, erscheinen die Modelle in der Liste.',
+        joinedNoneFix:
+          '{{name}} verbunden · beheben Sie {{needs}}, um die Modelle hinzuzufügen',
         signIn: 'Anmeldung nötig',
         intro:
           'Noch keine Laufzeitumgebung. Eine Laufzeitumgebung ist ein Computer oder Server mit installierten Coding-Tools, auf dem Coding Agents Dateien lesen und schreiben und Befehle ausführen.',

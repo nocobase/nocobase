@@ -415,6 +415,9 @@ const viVN: LocaleResource<typeof enUS> = {
           'Đã thêm dịch vụ mô hình {{title}}: tìm thấy {{count}} mô hình trò chuyện.',
       },
       runtime: {
+        fixHint:
+          'Sau khi xử lý xong, các mô hình sẽ xuất hiện trong danh sách.',
+        joinedNoneFix: '{{name}} đã tham gia · xử lý {{needs}} để thêm mô hình',
         signIn: 'Cần đăng nhập',
         intro:
           'Chưa có môi trường chạy. Môi trường chạy là máy tính hoặc máy chủ đã cài công cụ lập trình, nơi Coding Agent đọc, ghi tệp và chạy lệnh.',

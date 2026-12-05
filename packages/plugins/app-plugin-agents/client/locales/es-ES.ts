@@ -439,6 +439,9 @@ const esES: LocaleResource<typeof enUS> = {
           'Servicio de modelos {{title}} añadido: se encontraron {{count}} modelos de chat.',
       },
       runtime: {
+        fixHint: 'Cuando se resuelva, sus modelos aparecerán en la lista.',
+        joinedNoneFix:
+          '{{name}} se ha unido · resuelva {{needs}} para añadir sus modelos',
         signIn: 'Requiere iniciar sesión',
         intro:
           'Aún no hay entornos de ejecución. Un entorno de ejecución es un ordenador o servidor con herramientas de programación instaladas, donde los Coding Agents leen y escriben archivos y ejecutan comandos.',

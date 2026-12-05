@@ -43,7 +43,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-runtime-inline",
     "title": "An administrator connects a runtime from Add agent",
-    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the button reads Later and opens Unavailable now, and when none was found the drawer says to install them on the PATH and offers Choose other tools.",
+    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the summary names what to fix (sign in, upgrade or look at the failure) and the button reads Later and opens Unavailable now; when none was found the drawer says to install them on the PATH and offers Choose other tools, and Check again shows the tools once the runtime detects them.",
     "permission": true,
     "requires": ["runner"]
   },

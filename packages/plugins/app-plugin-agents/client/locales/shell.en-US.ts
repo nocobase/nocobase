@@ -177,6 +177,8 @@ const shellEnUS = {
         added: 'Model service {{title}} added: {{count}} chat models found.',
       },
       runtime: {
+        fixHint: 'Once fixed, its models appear in the list.',
+        joinedNoneFix: '{{name}} joined · fix {{needs}} to add their models',
         signIn: 'Needs sign-in',
         intro:
           'No runtime yet. A runtime is a computer or server with coding tools installed, where Coding Agents read and write files and run commands.',

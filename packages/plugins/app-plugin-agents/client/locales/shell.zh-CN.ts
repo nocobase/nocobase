@@ -164,6 +164,8 @@ const shellZhCN: typeof shellEnUS = {
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },
       runtime: {
+        fixHint: '处理好后，它的模型会出现在列表里。',
+        joinedNoneFix: '{{name}} 已加入 · 处理好 {{needs}} 后可以添加模型',
         signIn: '需要登录',
         intro:
           '还没有运行环境。运行环境是装了编码工具的电脑或服务器，Coding Agent 在那里读写文件、执行命令。',

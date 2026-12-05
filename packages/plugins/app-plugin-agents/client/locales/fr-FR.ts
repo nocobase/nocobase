@@ -441,6 +441,9 @@ const frFR: LocaleResource<typeof enUS> = {
           'Service de modèles {{title}} ajouté : {{count}} modèles de chat trouvés.',
       },
       runtime: {
+        fixHint: 'Une fois corrigé, ses modèles apparaissent dans la liste.',
+        joinedNoneFix:
+          '{{name}} a rejoint · corrigez {{needs}} pour ajouter leurs modèles',
         signIn: 'Connexion requise',
         intro:
           'Aucun environnement d’exécution pour l’instant. Un environnement d’exécution est un ordinateur ou un serveur doté d’outils de développement, où les Coding Agents lisent et écrivent des fichiers et exécutent des commandes.',

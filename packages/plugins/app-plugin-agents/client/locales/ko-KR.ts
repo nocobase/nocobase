@@ -410,6 +410,9 @@ const koKR: LocaleResource<typeof enUS> = {
           '모델 서비스 {{title}}을(를) 추가했습니다: 채팅 모델 {{count}}개를 찾았습니다.',
       },
       runtime: {
+        fixHint: '조치하면 모델이 목록에 표시됩니다.',
+        joinedNoneFix:
+          '{{name}} 연결됨 · {{needs}}을(를) 조치하면 모델을 추가할 수 있습니다',
         signIn: '로그인 필요',
         intro:
           '아직 실행 환경이 없습니다. 실행 환경은 코딩 도구가 설치된 컴퓨터나 서버로, Coding Agent가 그곳에서 파일을 읽고 쓰며 명령을 실행합니다.',

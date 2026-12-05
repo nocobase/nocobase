@@ -395,6 +395,8 @@ const zhTW: LocaleResource<typeof enUS> = {
         added: '已新增模型服務 {{title}}，找到 {{count}} 個對話模型',
       },
       runtime: {
+        fixHint: '處理好後，它的模型會出現在清單裡。',
+        joinedNoneFix: '{{name}} 已加入 · 處理好 {{needs}} 後可以新增模型',
         signIn: '需要登入',
         intro:
           '還沒有執行環境。執行環境是裝了編碼工具的電腦或伺服器，Coding Agent 在那裡讀寫檔案、執行指令。',

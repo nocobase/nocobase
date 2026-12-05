@@ -98,13 +98,29 @@ export function ToolFix({
   const notify = useNotify();
   const problem = toolProblem(group.status, group.statusReason) ?? 'failed';
   const title = TOOL_DISPLAY_NAMES[group.tool];
+  // Name the machines to run the command on: the online runtimes that report this tool.
+  const runners = useQuery({
+    queryKey: agentsKeys.runners,
+    queryFn: () => api.runners(),
+  });
+  const machines = (runners.data ?? [])
+    .filter(
+      (runner) =>
+        runner.status === 'online' &&
+        runner.tools.some((info) => info.kind === group.tool),
+    )
+    .map((runner) => runner.name);
   return (
     <div className='space-y-2'>
       <ProblemFix
         tool={group.tool}
         problem={problem}
         detail={group.statusDetail}
-        runOn={t('agents.add.fix.runOnRuntime')}
+        runOn={
+          machines.length
+            ? t('agents.add.runtime.runOn', { name: machines.join(', ') })
+            : t('agents.add.fix.runOnRuntime')
+        }
       />
       <RedetectTool
         tool={group.tool}
@@ -182,11 +198,14 @@ function ProblemFix({
  */
 export function RedetectTool({
   tool,
+  also = [],
   runnerId,
   onDone,
   variant = 'button',
 }: {
   readonly tool: AgentTool;
+  /** More tools whose report counts as new, such as every tool chosen for a runtime that found none of them. */
+  readonly also?: readonly AgentTool[];
   readonly runnerId?: string;
   readonly onDone: () => void | Promise<void>;
   readonly variant?: 'button' | 'link';
@@ -239,7 +258,10 @@ export function RedetectTool({
           ),
         ),
         before: new Map(
-          current.map((runner) => [runner.id, signatureOf(runner.tools, tool)]),
+          current.map((runner) => [
+            runner.id,
+            signatureOf(runner.tools, [tool, ...also]),
+          ]),
         ),
         names: current.map((runner) => runner.name).join(', '),
       });
@@ -268,7 +290,7 @@ export function RedetectTool({
       const id = [...waiting.before.keys()][index];
       return (
         query.data !== undefined &&
-        (signatureOf(query.data.runner.tools, tool) !==
+        (signatureOf(query.data.runner.tools, [tool, ...also]) !==
           waiting.before.get(id) ||
           query.data.beats >= 2)
       );
@@ -321,19 +343,24 @@ export function RedetectTool({
   );
 }
 
-/** What a runtime reports of one tool, to tell a new report from the one before. */
-function signatureOf(tools: readonly ToolInfo[], tool: AgentTool): string {
-  const info = tools.find((item) => item.kind === tool);
+/** What a runtime reports of some tools, to tell a new report from the one before. */
+function signatureOf(
+  tools: readonly ToolInfo[],
+  kinds: readonly AgentTool[],
+): string {
   return JSON.stringify(
-    info
-      ? [
-          info.version,
-          info.authenticated,
-          info.status,
-          info.statusReason,
-          info.models?.length,
-        ]
-      : null,
+    kinds.map((kind) => {
+      const info = tools.find((item) => item.kind === kind);
+      return info
+        ? [
+            info.version,
+            info.authenticated,
+            info.status,
+            info.statusReason,
+            info.models?.length,
+          ]
+        : null;
+    }),
   );
 }
 
@@ -713,9 +740,8 @@ function Connection({
     tools.some((tool) => tool.status === 'checking');
   const found = tools && !checking ? foundTools(token, tools, before) : null;
   const name = connected?.name ?? '';
-  const toolsText = (token.enabledTools ?? AGENT_TOOLS)
-    .map((tool) => t(`tools.${tool}`))
-    .join(', ');
+  const chosen = token.enabledTools ?? AGENT_TOOLS;
+  const toolsText = chosen.map((tool) => t(`tools.${tool}`)).join(', ');
 
   async function goToModels(): Promise<void> {
     if (!found) return;
@@ -743,7 +769,14 @@ function Connection({
                 .join(', '),
             },
           )
-        : t('agents.add.runtime.joinedNone', { name }),
+        : needs.every((tool) => tool.problem === 'signIn')
+          ? t('agents.add.runtime.joinedNone', { name })
+          : t('agents.add.runtime.joinedNoneFix', {
+              name,
+              needs: needs
+                .map((tool) => TOOL_DISPLAY_NAMES[tool.tool])
+                .join(', '),
+            }),
     });
   }
 
@@ -850,13 +883,12 @@ function Connection({
               >
                 {t('agents.add.runtime.chooseAgain')}
               </Button>
-              <Button
-                type='button'
-                size='sm'
-                onClick={() => void detail.refetch()}
-              >
-                {t('agents.add.fix.recheck')}
-              </Button>
+              <RedetectTool
+                tool={chosen[0]}
+                also={chosen.slice(1)}
+                runnerId={connected.id}
+                onDone={() => void detail.refetch()}
+              />
             </div>
           </div>
         ) : (
@@ -885,7 +917,9 @@ function Connection({
               <span className='min-w-0 flex-1 text-xs text-muted-foreground'>
                 {found.some((tool) => !tool.problem)
                   ? t('agents.add.runtime.readyHint')
-                  : t('agents.add.runtime.loginHint')}
+                  : found.every((tool) => tool.problem === 'signIn')
+                    ? t('agents.add.runtime.loginHint')
+                    : t('agents.add.runtime.fixHint')}
               </span>
               <Button
                 type='button'

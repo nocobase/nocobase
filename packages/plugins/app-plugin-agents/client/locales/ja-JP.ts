@@ -418,6 +418,9 @@ const jaJP: LocaleResource<typeof enUS> = {
           'モデルサービス {{title}} を追加しました：チャットモデルが {{count}} 件見つかりました。',
       },
       runtime: {
+        fixHint: '対応が済むと、そのモデルが一覧に表示されます。',
+        joinedNoneFix:
+          '{{name}} が参加しました · {{needs}} に対応するとモデルを追加できます',
         signIn: 'サインインが必要',
         intro:
           '実行環境がまだありません。実行環境とはコーディングツールをインストールしたコンピューターやサーバーで、Coding Agent はそこでファイルを読み書きし、コマンドを実行します。',

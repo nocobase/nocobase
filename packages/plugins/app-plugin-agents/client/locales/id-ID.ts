@@ -413,6 +413,9 @@ const idID: LocaleResource<typeof enUS> = {
           'Layanan model {{title}} ditambahkan: {{count}} model chat ditemukan.',
       },
       runtime: {
+        fixHint: 'Setelah diperbaiki, modelnya muncul di daftar.',
+        joinedNoneFix:
+          '{{name}} bergabung · perbaiki {{needs}} untuk menambahkan modelnya',
         signIn: 'Perlu masuk',
         intro:
           'Belum ada runtime. Runtime adalah komputer atau server dengan alat coding terpasang, tempat Coding Agent membaca dan menulis file serta menjalankan perintah.',

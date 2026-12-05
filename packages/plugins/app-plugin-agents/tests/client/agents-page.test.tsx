@@ -17,6 +17,7 @@ import { QueryClient } from '@tanstack/react-query';
 
 import { agentsKeys } from '../../client/api/keys.js';
 
+import type { RunnerSummary } from '../../shared/runners.js';
 import type {
   AgentView,
   AvailableModel,
@@ -1011,6 +1012,8 @@ describe('the Agent page', () => {
     );
     const fix = within(sheet).getByTestId('add-agent-unavailable-gemini');
     expect(fix.querySelector('[data-problem="signIn"]')).not.toBeNull();
+    // The sign-in command says which machine to run it on.
+    expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=dev-2)');
     fireEvent.click(await within(fix).findByTestId('add-agent-recheck-gemini'));
     await waitFor(() =>
       expect(
@@ -1104,6 +1107,108 @@ describe('the Agent page', () => {
     expect(
       within(result).getByTestId('add-agent-runtime-go'),
     ).toHaveTextContent('agents.add.runtime.later');
+  });
+
+  /** Generates the install command in the drawer and lets runtime `r9` connect with `tools`, as `tools()` answers. */
+  async function connectRuntime(
+    tools: () => RunnerSummary['tools'],
+    chosen: readonly string[] = [],
+  ) {
+    let registered = false;
+    availableGroups = [];
+    availableRows = {};
+    granted.add('agents.runners/manage');
+    const reported = () =>
+      runner('r9', { name: 'zhou-mbp', canManage: true, tools: tools() });
+    api.routes['agents/runners'] = () => (registered ? [reported()] : []);
+    api.routes['agents/runners/r9'] = () => reported();
+    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+      registered = true;
+      return {
+        id: 't1',
+        token: 'fgreg_secret',
+        trust: 'ownerOnly',
+        enabledTools: (request.json as { enabledTools: unknown }).enabledTools,
+        slots: 3,
+        toolSlots: null,
+        expiresAt: '2026-10-01T09:00:00.000Z',
+      };
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const form = await within(sheet).findByTestId('add-agent-runtime-form');
+    for (const tool of chosen)
+      fireEvent.click(within(form).getByTestId(`add-agent-tool-${tool}`));
+    fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));
+    return { sheet, form };
+  }
+
+  it('sums up a runtime whose only tool is too old as needing a fix, not a sign-in', async () => {
+    const { form } = await connectRuntime(
+      () => [
+        {
+          kind: 'codex',
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+      ],
+      ['claude'],
+    );
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    expect(result).toHaveTextContent('agents.add.runtime.fixHint');
+    expect(result).not.toHaveTextContent('agents.add.runtime.loginHint');
+    fireEvent.click(within(result).getByTestId('add-agent-runtime-go'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        title: 'agents.add.runtime.joinedNoneFix(name=zhou-mbp,needs=Codex)',
+      }),
+    );
+  });
+
+  it('detects again on a runtime that found none of the chosen tools until one appears with models', async () => {
+    let installed = false;
+    const { form } = await connectRuntime(() =>
+      installed
+        ? [
+            {
+              kind: 'claude',
+              version: '2.3.1',
+              authenticated: true,
+              status: 'ready',
+              models: [{ id: 'claude-opus-5-5' }],
+            },
+          ]
+        : [{ kind: 'claude', authenticated: false, status: 'notInstalled' }],
+    );
+    api.routes['PATCH agents/runners/r9'] = () => {
+      installed = true;
+      return runner('r9');
+    };
+    const none = await within(form).findByTestId(
+      'add-agent-runtime-none',
+      {},
+      { timeout: 8000 },
+    );
+    fireEvent.click(await within(none).findByTestId('add-agent-recheck-codex'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/runners/r9').map((call) => call.json),
+      ).toEqual([{ redetectTools: true }]),
+    );
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    expect(
+      within(result).getByTestId('add-agent-found-claude'),
+    ).toHaveTextContent('agents.add.runtime.newTool(count=1)');
   });
 
   it('opens an added agent’s settings from Added', async () => {

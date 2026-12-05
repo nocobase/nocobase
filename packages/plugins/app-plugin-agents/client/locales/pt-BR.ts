@@ -438,6 +438,9 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Serviço de modelos {{title}} adicionado: {{count}} modelos de chat encontrados.',
       },
       runtime: {
+        fixHint: 'Depois de corrigido, os modelos aparecem na lista.',
+        joinedNoneFix:
+          '{{name}} entrou · corrija {{needs}} para adicionar os modelos',
         signIn: 'Requer login',
         intro:
           'Ainda não há ambiente de execução. Um ambiente de execução é um computador ou servidor com ferramentas de programação instaladas, onde os Coding Agents leem e gravam arquivos e executam comandos.',
