@@ -187,9 +187,6 @@ const esES: LocaleResource<typeof enUS> = {
         'Reportado por entornos de ejecución {{count}} en línea: {{names}}.',
       noRunnerNow:
         'Ningún entorno de ejecución que lo tenga está en línea ahora.',
-      goodAtHint:
-        'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
-      goodAtRequired: 'Escriba en qué es bueno antes de habilitarlo.',
       effortHint: 'El nivel con el que el agente realiza el trabajo.',
       personalOnly:
         'Solo lo tienen entornos personales: solo acepta trabajo que inician sus propietarios.',
@@ -206,55 +203,20 @@ const esES: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Añadir Agent',
-      title: 'Modelos disponibles',
-      description:
-        'Solo las herramientas marcadas en el entorno de ejecución se detectan y aparecen aquí. Las combinaciones recomendadas por la aplicación se crean y habilitan solas en cuanto un entorno de ejecución las reporta; añada un Agent a partir de cualquier otra.',
-      recommended: 'Se habilita automáticamente al reportarse',
-      added: 'Añadido',
-      add: 'Añadir',
       status: {
         available: 'Disponible',
         needsSetup: 'Requiere configuración',
         versionTooOld: 'Versión demasiado antigua',
         failed: 'Detección fallida',
       },
-      details: 'Detalles de la herramienta',
-      setupCommand: 'Ejecute {{command}} en el entorno de ejecución.',
       setupUnknown:
         'Esta herramienta necesita configuración, pero no conocemos el comando para ello.',
       upgradeAdvice:
         'Actualiza la herramienta y su adaptador ACP a las últimas versiones en el entorno y vuelve a detectar.',
-      minimumVersionUnknown:
-        'Se desconoce la versión mínima compatible de la herramienta. Consulte su documentación de compatibilidad.',
       noDetail: 'La herramienta no dio más detalles.',
-      showMore: 'Mostrar más',
-      showLess: 'Mostrar menos',
-      groupSearchPlaceholder: 'Buscar los modelos de esta herramienta',
-      group_one: '{{tool}} · {{count}} modelo · {{runners}}',
-      group_other: '{{tool}} · {{count}} modelos · {{runners}}',
-      group_many: '{{tool}} · {{count}} modelos · {{runners}}',
       runners_one: '{{count}} entorno de ejecución',
       runners_other: '{{count}} entornos de ejecución',
       runners_many: '{{count}} entornos de ejecución',
-      noModels: 'No hay ningún modelo aquí.',
-      selectedCount_one: '{{count}} seleccionado',
-      selectedCount_other: '{{count}} seleccionados',
-      selectedCount_many: '{{count}} seleccionados',
-      addSelected: 'Añadir {{count}}',
-      confirmTitle_one: 'Añadir {{count}} Agent',
-      confirmTitle_other: 'Añadir {{count}} Agents',
-      confirmTitle_many: 'Añadir {{count}} agentes',
-      confirmAction_one: 'Añadir {{count}}',
-      confirmAction_other: 'Añadir {{count}}',
-      confirmAction_many: 'Añadir {{count}}',
-      goodAtNeeded: '¿En qué es bueno?',
-      addedCount_one: 'Se añadió {{count}} Agent.',
-      addedCount_other: 'Se añadieron {{count}} Agents.',
-      addedCount_many: 'Se añadieron {{count}} agentes.',
-      addedPartial:
-        'Se añadieron {{succeeded}}; {{failed}} no se pudieron añadir. El motivo está debajo de cada uno.',
-      addFailed:
-        '{{failed}} no se pudieron añadir. El motivo está debajo de cada uno; inténtelo de nuevo.',
     },
     chatRoles: {
       label: 'Quién puede chatear',

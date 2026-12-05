@@ -1,10 +1,11 @@
 /**
  * An agent's settings, in a sheet the Agent page opens from its row: one page, the same for both kinds. Its name,
- * what it is good at, its source (read-only: a Chat Agent's model service, model, API key state and a connection
- * test; a Coding Agent's tool, model and the runtimes it can run on now), its reasoning effort and who may chat with
- * it, then what only its kind has (web search for a Chat Agent, whose sandbox is always on; the three permission
- * levels for a Coding Agent), whether it is enabled, and Delete for a Chat Agent. Who does not manage agents reads the
- * same page, unchangeable. A Coding Agent needs a description to be enabled; the server refuses one without it too.
+ * what it is good at (optional, and shown and edited only here, not in the list), its source (read-only: a Chat
+ * Agent's model service, model, API key state and a connection test; a Coding Agent's tool, model and the runtimes it
+ * can run on now), its reasoning effort and who may chat with it, then what only its kind has (web search for a Chat
+ * Agent, whose sandbox is always on; the three permission levels for a Coding Agent), whether it is enabled, and
+ * Delete for a Chat Agent. Who does not manage agents reads the same page, unchangeable. Either kind may be enabled
+ * without saying what it is good at.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';

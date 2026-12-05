@@ -181,9 +181,6 @@ const idID: LocaleResource<typeof enUS> = {
       reportedBy_one: 'Dilaporkan oleh runner {{count}} online: {{names}}.',
       reportedBy_other: 'Dilaporkan oleh runner online {{count}}: {{names}}.',
       noRunnerNow: 'Tidak ada runner yang memilikinya yang online sekarang.',
-      goodAtHint:
-        'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
-      goodAtRequired: 'Tulis kelebihannya sebelum mengaktifkannya.',
       effortHint: 'Tingkat yang dipakai agen saat bekerja.',
       personalOnly:
         'Hanya runtime pribadi yang memilikinya: agen ini hanya menerima pekerjaan yang dimulai pemiliknya.',
@@ -198,49 +195,19 @@ const idID: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Tambahkan Agent',
-      title: 'Model yang tersedia',
-      description:
-        'Hanya alat yang dicentang di runtime yang akan dideteksi dan ditampilkan di sini. Kombinasi yang direkomendasikan aplikasi akan membuat dan mengaktifkan dirinya sendiri begitu runner melaporkannya; tambahkan Agent dari yang lainnya.',
-      recommended: 'Diaktifkan otomatis saat dilaporkan',
-      added: 'Ditambahkan',
-      add: 'Tambahkan',
       status: {
         available: 'Tersedia',
         needsSetup: 'Perlu disiapkan',
         versionTooOld: 'Versi terlalu lama',
         failed: 'Deteksi gagal',
       },
-      details: 'Detail alat',
-      setupCommand: 'Jalankan {{command}} di runtime.',
       setupUnknown:
         'Alat ini perlu disiapkan, tetapi kami tidak tahu perintahnya.',
       upgradeAdvice:
         'Perbarui alat dan adaptor ACP ke rilis terbaru di runtime, lalu segarkan deteksi.',
-      minimumVersionUnknown:
-        'Versi minimum alat yang didukung tidak diketahui. Lihat dokumentasi kompatibilitas alat.',
       noDetail: 'Alat ini tidak memberikan detail lebih lanjut.',
-      showMore: 'Tampilkan lebih banyak',
-      showLess: 'Tampilkan lebih sedikit',
-      groupSearchPlaceholder: 'Cari model alat ini',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} model · {{runners}}',
       runners_one: '{{count}} runner',
       runners_other: '{{count}} runner',
-      noModels: 'Tidak ada model di sini.',
-      selectedCount_one: '{{count}} dipilih',
-      selectedCount_other: '{{count}} dipilih',
-      addSelected: 'Tambahkan {{count}}',
-      confirmTitle_one: 'Tambahkan {{count}} Agent',
-      confirmTitle_other: 'Tambahkan {{count}} Agent',
-      confirmAction_one: 'Tambahkan {{count}}',
-      confirmAction_other: 'Tambahkan {{count}}',
-      goodAtNeeded: 'Apa keahliannya?',
-      addedCount_one: '{{count}} Agent ditambahkan.',
-      addedCount_other: '{{count}} Agent ditambahkan.',
-      addedPartial:
-        '{{succeeded}} ditambahkan, {{failed}} tidak dapat ditambahkan. Alasan ada di bawah masing-masing.',
-      addFailed:
-        '{{failed}} tidak dapat ditambahkan. Alasan ada di bawah masing-masing; coba lagi.',
     },
     chatRoles: {
       label: 'Siapa yang dapat mengobrol',

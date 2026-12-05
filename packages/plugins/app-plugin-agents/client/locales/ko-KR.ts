@@ -178,9 +178,6 @@ const koKR: LocaleResource<typeof enUS> = {
       reportedBy_one: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       reportedBy_other: '온라인 실행 환경 {{count}}개가 보고함: {{names}}.',
       noRunnerNow: '이 모델이 있는 실행 환경이 지금 온라인이 아닙니다.',
-      goodAtHint:
-        '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
-      goodAtRequired: '사용하기 전에 잘하는 일을 적으세요.',
       effortHint: 'Agent가 작업할 때 쓰는 추론 강도입니다.',
       personalOnly:
         '개인 실행 환경에만 있습니다. 그 소유자가 시작한 작업만 맡습니다.',
@@ -195,48 +192,18 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Agent 추가',
-      title: '사용 가능한 모델',
-      description:
-        '실행 환경이 확인한 도구만 감지되어 여기에 표시됩니다. 애플리케이션이 권장하는 조합은 실행 환경이 보고하는 즉시 자동으로 만들어지고 사용 설정되며, 그 밖의 조합에서는 직접 Agent를 추가하세요.',
-      recommended: '보고되면 자동으로 사용 설정',
-      added: '추가됨',
-      add: '추가',
       status: {
         available: '사용 가능',
         needsSetup: '설정 필요',
         versionTooOld: '버전이 너무 낮음',
         failed: '감지 실패',
       },
-      details: '도구 상세',
-      setupCommand: '설정 필요: 실행 환경에서 {{command}}을(를) 실행하세요.',
       setupUnknown: '이 도구는 설정이 필요하지만 설정 명령을 알 수 없습니다.',
       upgradeAdvice:
         '실행 환경에서 도구와 ACP 어댑터를 최신 릴리스로 업그레이드한 뒤 감지를 새로 고치세요.',
-      minimumVersionUnknown:
-        '지원되는 최소 도구 릴리스를 알 수 없습니다. 도구의 호환성 문서를 참고하세요.',
       noDetail: '도구가 추가 정보를 제공하지 않았습니다.',
-      showMore: '더 보기',
-      showLess: '접기',
-      groupSearchPlaceholder: '이 도구의 모델 검색',
-      group_one: '{{tool}} · 모델 {{count}}개 · {{runners}}',
-      group_other: '{{tool}} · 모델 {{count}}개 · {{runners}}',
       runners_one: '실행 환경 {{count}}개',
       runners_other: '실행 환경 {{count}}개',
-      noModels: '여기에는 모델이 없습니다.',
-      selectedCount_one: '{{count}}개 선택됨',
-      selectedCount_other: '{{count}}개 선택됨',
-      addSelected: '{{count}}개 추가',
-      confirmTitle_one: 'Agent {{count}}개 추가',
-      confirmTitle_other: 'Agent {{count}}개 추가',
-      confirmAction_one: '{{count}}개 추가',
-      confirmAction_other: '{{count}}개 추가',
-      goodAtNeeded: '무엇을 잘하나요?',
-      addedCount_one: 'Agent {{count}}개를 추가했습니다.',
-      addedCount_other: 'Agent {{count}}개를 추가했습니다.',
-      addedPartial:
-        '{{succeeded}}개를 추가했고 {{failed}}개는 추가하지 못했습니다. 각 항목 아래의 이유를 확인하세요.',
-      addFailed:
-        '{{failed}}개를 추가하지 못했습니다. 각 항목 아래의 이유를 확인하고 다시 시도하세요.',
     },
     chatRoles: {
       label: '채팅할 수 있는 사용자',

@@ -183,9 +183,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       reportedBy_other:
         'オンラインの {{count}} 実行環境によって報告されました: {{names}}。',
       noRunnerNow: '現在オンラインにこれ​​を持っている実行環境はいません。',
-      goodAtHint:
-        '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
-      goodAtRequired: '有効にする前に、何が得意かを書いてください。',
       effortHint: 'Agent が作業するときの推論の強さです。',
       personalOnly:
         '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
@@ -200,48 +197,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Agentを追加',
-      title: '利用可能なモデル',
-      description:
-        '実行環境でチェックされたツールのみが検出され、ここに表示されます。アプリケーションの推奨組み合わせは、実行環境が報告すると自動的に作成・有効化されます。その他のものはここから選んで追加してください。',
-      recommended: '報告されると自動的に有効化されます',
-      added: '追加済み',
-      add: '追加',
       status: {
         available: '利用可能',
         needsSetup: '設定が必要',
         versionTooOld: 'バージョンが古い',
         failed: '検出失敗',
       },
-      details: 'ツールの詳細',
-      setupCommand: '実行環境で {{command}} を実行してください。',
       setupUnknown: 'このツールには設定が必要ですが、コマンドが分かりません。',
       upgradeAdvice:
         '実行環境でツールと ACP アダプターを最新版に更新し、検出を更新してください。',
-      minimumVersionUnknown:
-        '対応するツールの最小リリースは不明です。互換性のドキュメントを確認してください。',
       noDetail: 'ツールから追加の詳細はありませんでした。',
-      showMore: 'もっと見る',
-      showLess: '閉じる',
-      groupSearchPlaceholder: 'このツールのモデルを検索',
-      group_one: '{{tool}} · {{count}} モデル · {{runners}}',
-      group_other: '{{tool}} · {{count}} モデル · {{runners}}',
       runners_one: '{{count}} 台の実行環境',
       runners_other: '{{count}} 台の実行環境',
-      noModels: 'ここにはモデルがありません。',
-      selectedCount_one: '{{count}} 件選択中',
-      selectedCount_other: '{{count}} 件選択中',
-      addSelected: '{{count}} 件を追加',
-      confirmTitle_one: '{{count}} 件のAgentを追加',
-      confirmTitle_other: '{{count}} 件のAgentsを追加',
-      confirmAction_one: '{{count}} 件を追加',
-      confirmAction_other: '{{count}} 件を追加',
-      goodAtNeeded: '得意なことは？',
-      addedCount_one: '{{count}} 件のAgentを追加しました。',
-      addedCount_other: '{{count}} 件のAgentsを追加しました。',
-      addedPartial:
-        '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。理由は各項目の下に表示されています。',
-      addFailed:
-        '{{failed}} 件を追加できませんでした。理由は各項目の下に表示されています。もう一度お試しください。',
     },
     chatRoles: {
       label: 'チャットできるユーザー',

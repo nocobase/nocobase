@@ -183,9 +183,6 @@ const pages = {
       reportedBy_one: 'Reported by {{count}} runtime online: {{names}}.',
       reportedBy_other: 'Reported by {{count}} runtimes online: {{names}}.',
       noRunnerNow: 'No runtime that has it is online now.',
-      goodAtHint:
-        'Say what this agent suits and what it does not: it is read when an agent is chosen.',
-      goodAtRequired: 'Write what it is good at before enabling it.',
       effortHint: 'The level the agent runs work at.',
       personalOnly:
         'Only personal runtimes have it: it takes only work their owners start.',
@@ -200,49 +197,19 @@ const pages = {
     },
     available: {
       open: 'Add agent',
-      title: 'Available models',
-      description:
-        'Only the tools a runtime has checked are ever detected and listed here. The application’s recommended combinations create and enable themselves as soon as a runtime reports them; add an agent from any other one.',
-      recommended: 'Enabled automatically when reported',
-      added: 'Added',
-      add: 'Add',
       status: {
         available: 'Available',
         needsSetup: 'Needs setup',
         versionTooOld: 'Version too low',
         failed: 'Detection failed',
       },
-      details: 'Tool details',
-      setupCommand: 'Needs setup: run {{command}} on the runtime.',
       setupUnknown:
         'This tool needs setting up, but we don’t know the command for it.',
       upgradeAdvice:
         'Upgrade the tool and its ACP adapter to the latest releases on the runtime, then refresh detection.',
-      minimumVersionUnknown:
-        'Minimum supported tool release: unknown. Consult the tool’s compatibility documentation.',
       noDetail: 'The tool gave no further detail.',
-      showMore: 'Show more',
-      showLess: 'Show less',
-      groupSearchPlaceholder: 'Search this tool’s models',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} models · {{runners}}',
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
-      noModels: 'No model here.',
-      selectedCount_one: '{{count}} selected',
-      selectedCount_other: '{{count}} selected',
-      addSelected: 'Add {{count}}',
-      confirmTitle_one: 'Add {{count}} agent',
-      confirmTitle_other: 'Add {{count}} agents',
-      confirmAction_one: 'Add {{count}}',
-      confirmAction_other: 'Add {{count}}',
-      goodAtNeeded: 'What is it good at?',
-      addedCount_one: 'Added {{count}} agent.',
-      addedCount_other: 'Added {{count}} agents.',
-      addedPartial:
-        'Added {{succeeded}}, {{failed}} could not be added. See the reason under each.',
-      addFailed:
-        '{{failed}} could not be added. See the reason under each; try again.',
     },
   },
   agentTypes: {

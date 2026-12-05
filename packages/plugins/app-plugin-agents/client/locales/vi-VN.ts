@@ -181,9 +181,6 @@ const viVN: LocaleResource<typeof enUS> = {
       reportedBy_other:
         'Báo cáo của các vận động viên {{count}} trực tuyến: {{names}}.',
       noRunnerNow: 'Hiện tại không có môi trường chạy nào có nó trực tuyến.',
-      goodAtHint:
-        'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
-      goodAtRequired: 'Viết ra nó giỏi về cái gì trước khi kích hoạt nó.',
       effortHint: 'Mức suy luận Agent dùng khi làm việc.',
       personalOnly:
         'Chỉ môi trường chạy cá nhân có nó: chỉ nhận việc do chủ sở hữu của chúng khởi động.',
@@ -198,49 +195,19 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Thêm agent',
-      title: 'Các mô hình khả dụng',
-      description:
-        'Chỉ những công cụ được chọn trên môi trường chạy mới được phát hiện và xuất hiện ở đây. Các tổ hợp được ứng dụng đề xuất sẽ tự tạo và tự bật ngay khi một runner báo cáo chúng; hãy thêm agent từ bất kỳ tổ hợp nào khác.',
-      recommended: 'Tự động bật khi được báo cáo',
-      added: 'Đã thêm',
-      add: 'Thêm',
       status: {
         available: 'Khả dụng',
         needsSetup: 'Cần thiết lập',
         versionTooOld: 'Phiên bản quá cũ',
         failed: 'Phát hiện thất bại',
       },
-      details: 'Chi tiết công cụ',
-      setupCommand: 'Chạy {{command}} trên môi trường chạy.',
       setupUnknown:
         'Công cụ này cần được thiết lập, nhưng chúng tôi không biết lệnh tương ứng.',
       upgradeAdvice:
         'Nâng cấp công cụ và bộ điều hợp ACP lên bản mới nhất trên môi trường, rồi làm mới việc phát hiện.',
-      minimumVersionUnknown:
-        'Chưa rõ phiên bản công cụ tối thiểu được hỗ trợ. Xem tài liệu tương thích của công cụ.',
       noDetail: 'Công cụ không cung cấp thêm chi tiết.',
-      showMore: 'Xem thêm',
-      showLess: 'Thu gọn',
-      groupSearchPlaceholder: 'Tìm mô hình của công cụ này',
-      group_one: '{{tool}} · {{count}} mô hình · {{runners}}',
-      group_other: '{{tool}} · {{count}} mô hình · {{runners}}',
       runners_one: '{{count}} runner',
       runners_other: '{{count}} runner',
-      noModels: 'Không có mô hình nào ở đây.',
-      selectedCount_one: 'Đã chọn {{count}}',
-      selectedCount_other: 'Đã chọn {{count}}',
-      addSelected: 'Thêm {{count}}',
-      confirmTitle_one: 'Thêm {{count}} agent',
-      confirmTitle_other: 'Thêm {{count}} agent',
-      confirmAction_one: 'Thêm {{count}}',
-      confirmAction_other: 'Thêm {{count}}',
-      goodAtNeeded: 'Giỏi về gì?',
-      addedCount_one: 'Đã thêm {{count}} agent.',
-      addedCount_other: 'Đã thêm {{count}} agent.',
-      addedPartial:
-        'Đã thêm {{succeeded}}, {{failed}} không thể thêm. Lý do ở dưới mỗi mục.',
-      addFailed:
-        '{{failed}} không thể thêm. Lý do ở dưới mỗi mục; hãy thử lại.',
     },
     chatRoles: {
       label: 'Ai có thể trò chuyện',

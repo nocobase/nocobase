@@ -187,9 +187,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       reportedBy_few: 'Сообщают {{count}} среды в сети: {{names}}.',
       reportedBy_many: 'Сообщают {{count}} сред в сети: {{names}}.',
       noRunnerNow: 'Сейчас нет в сети среды, где он есть.',
-      goodAtHint:
-        'Напишите, для чего агент подходит и для чего нет: это учитывается при выборе агента.',
-      goodAtRequired: 'Перед включением напишите, в чём он силён.',
       effortHint: 'Уровень, с которым агент выполняет работу.',
       personalOnly:
         'Он есть только в личных средах: берёт только работу, запущенную их владельцами.',
@@ -204,62 +201,21 @@ const ruRU: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Добавить Agent',
-      title: 'Доступные модели',
-      description:
-        'Здесь обнаруживаются и показываются только инструменты, проверенные средой выполнения. Рекомендуемые приложением сочетания создаются и включаются сами, как только о них сообщит среда; Agent можно добавить из любого другого.',
-      recommended: 'Включается автоматически при обнаружении',
-      added: 'Добавлен',
-      add: 'Добавить',
       status: {
         available: 'Доступен',
         needsSetup: 'Нужна настройка',
         versionTooOld: 'Слишком старая версия',
         failed: 'Ошибка обнаружения',
       },
-      details: 'Сведения об инструменте',
-      setupCommand:
-        'Нужна настройка: выполните {{command}} в среде выполнения.',
       setupUnknown:
         'Этот инструмент нужно настроить, но команда для этого неизвестна.',
       upgradeAdvice:
         'Обновите инструмент и его адаптер ACP до последних версий в среде выполнения, затем обновите обнаружение.',
-      minimumVersionUnknown:
-        'Минимальная поддерживаемая версия инструмента неизвестна. См. документацию инструмента о совместимости.',
       noDetail: 'Инструмент не дал подробностей.',
-      showMore: 'Показать больше',
-      showLess: 'Показать меньше',
-      groupSearchPlaceholder: 'Поиск моделей этого инструмента',
-      group_one: '{{tool}} · {{count}} модель · {{runners}}',
-      group_other: '{{tool}} · {{count}} модели · {{runners}}',
-      group_few: '{{tool}} · {{count}} модели · {{runners}}',
-      group_many: '{{tool}} · {{count}} моделей · {{runners}}',
       runners_one: '{{count}} среда выполнения',
       runners_other: '{{count}} среды выполнения',
       runners_few: '{{count}} среды выполнения',
       runners_many: '{{count}} сред выполнения',
-      noModels: 'Здесь нет моделей.',
-      selectedCount_one: 'Выбрано: {{count}}',
-      selectedCount_other: 'Выбрано: {{count}}',
-      selectedCount_few: 'Выбрано: {{count}}',
-      selectedCount_many: 'Выбрано: {{count}}',
-      addSelected: 'Добавить {{count}}',
-      confirmTitle_one: 'Добавить {{count}} Agent',
-      confirmTitle_other: 'Добавить {{count}} Agent',
-      confirmTitle_few: 'Добавить {{count}} Agent',
-      confirmTitle_many: 'Добавить {{count}} Agent',
-      confirmAction_one: 'Добавить {{count}}',
-      confirmAction_other: 'Добавить {{count}}',
-      confirmAction_few: 'Добавить {{count}}',
-      confirmAction_many: 'Добавить {{count}}',
-      goodAtNeeded: 'В чём он силён?',
-      addedCount_one: 'Добавлен {{count}} Agent.',
-      addedCount_other: 'Добавлено {{count}} Agent.',
-      addedCount_few: 'Добавлено {{count}} Agent.',
-      addedCount_many: 'Добавлено {{count}} Agent.',
-      addedPartial:
-        'Добавлено: {{succeeded}}, не удалось добавить: {{failed}}. Причина указана под каждым.',
-      addFailed:
-        'Не удалось добавить: {{failed}}. Причина указана под каждым; повторите попытку.',
     },
     chatRoles: {
       label: 'Кто может общаться',

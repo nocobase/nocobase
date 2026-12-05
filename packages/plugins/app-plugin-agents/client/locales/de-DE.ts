@@ -185,10 +185,6 @@ const deDE: LocaleResource<typeof enUS> = {
       reportedBy_one: 'Von {{count}}-Runner online gemeldet: {{names}}.',
       reportedBy_other: 'Von {{count}}-Runnern online gemeldet: {{names}}.',
       noRunnerNow: 'Kein Runner, der es hat, ist jetzt online.',
-      goodAtHint:
-        'Beschreiben Sie, wofür sich dieser Agent eignet und wofür nicht: Das wird bei der Auswahl eines Agents gelesen.',
-      goodAtRequired:
-        'Schreiben Sie, was es gut kann, bevor Sie es aktivieren.',
       effortHint: 'Die Stufe, mit der der Agent Arbeit ausführt.',
       personalOnly:
         'Nur persönliche Laufzeitumgebungen haben ihn: Er übernimmt nur Arbeit, die ihre Besitzer starten.',
@@ -203,49 +199,19 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Agent hinzufügen',
-      title: 'Verfügbare Modelle',
-      description:
-        'Nur die auf der Laufzeitumgebung ausgewählten Tools werden jemals erkannt und hier aufgeführt. Die von der Anwendung empfohlenen Kombinationen erstellen und aktivieren sich selbst, sobald ein Runner sie meldet; fügen Sie aus jeder anderen einen Agent hinzu.',
-      recommended: 'Wird beim Melden automatisch aktiviert',
-      added: 'Hinzugefügt',
-      add: 'Hinzufügen',
       status: {
         available: 'Verfügbar',
         needsSetup: 'Einrichtung erforderlich',
         versionTooOld: 'Version zu alt',
         failed: 'Erkennung fehlgeschlagen',
       },
-      details: 'Tool-Details',
-      setupCommand: 'Führen Sie {{command}} auf der Laufzeitumgebung aus.',
       setupUnknown:
         'Dieses Tool muss eingerichtet werden, aber wir kennen den Befehl dafür nicht.',
       upgradeAdvice:
         'Aktualisieren Sie das Tool und seinen ACP-Adapter auf der Laufzeitumgebung auf die neuesten Versionen und starten Sie die Erkennung erneut.',
-      minimumVersionUnknown:
-        'Die unterstützte Mindestversion des Tools ist unbekannt. Lesen Sie die Kompatibilitätsdokumentation.',
       noDetail: 'Das Tool hat keine weiteren Details angegeben.',
-      showMore: 'Mehr anzeigen',
-      showLess: 'Weniger anzeigen',
-      groupSearchPlaceholder: 'Modelle dieses Tools durchsuchen',
-      group_one: '{{tool}} · {{count}} Modell · {{runners}}',
-      group_other: '{{tool}} · {{count}} Modelle · {{runners}}',
       runners_one: '{{count}} Runtime',
       runners_other: '{{count}} Runtimes',
-      noModels: 'Kein Modell hier.',
-      selectedCount_one: '{{count}} ausgewählt',
-      selectedCount_other: '{{count}} ausgewählt',
-      addSelected: '{{count}} hinzufügen',
-      confirmTitle_one: '{{count}} Agent hinzufügen',
-      confirmTitle_other: '{{count}} Agents hinzufügen',
-      confirmAction_one: '{{count}} hinzufügen',
-      confirmAction_other: '{{count}} hinzufügen',
-      goodAtNeeded: 'Worin ist er gut?',
-      addedCount_one: '{{count}} Agent hinzugefügt.',
-      addedCount_other: '{{count}} Agents hinzugefügt.',
-      addedPartial:
-        '{{succeeded}} hinzugefügt, {{failed}} konnten nicht hinzugefügt werden. Grund jeweils darunter.',
-      addFailed:
-        '{{failed}} konnten nicht hinzugefügt werden. Grund jeweils darunter; bitte erneut versuchen.',
     },
     chatRoles: {
       label: 'Wer darf chatten?',
