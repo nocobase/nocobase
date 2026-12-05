@@ -7,7 +7,6 @@
 import { useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ReactElement } from 'react';
 import { useNavigate, useResolvedPath } from 'react-router';
 
 import type { ModelServiceView } from '../../shared/models.js';
@@ -97,7 +96,11 @@ export function useAddServiceAgents(): (
         title,
         description: (
           <span className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
-            <ModelIds ids={added} />
+            {added.map((model) => (
+              <span key={model} className='font-mono text-xs'>
+                {model}
+              </span>
+            ))}
             {view(t('services.agents.view'))}
           </span>
         ),
@@ -146,16 +149,4 @@ export function useAddServiceAgents(): (
 
   return async (service, models) =>
     report(service, await add(service.name, models), false);
-}
-
-function ModelIds({ ids }: { readonly ids: readonly string[] }): ReactElement {
-  return (
-    <>
-      {ids.map((id) => (
-        <span key={id} className='font-mono text-xs'>
-          {id}
-        </span>
-      ))}
-    </>
-  );
 }

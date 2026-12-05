@@ -8,7 +8,16 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ModelServiceView } from '../../shared/models.js';
-import { callsTo, clientMocks, resetApi } from './fake-client.js';
+import type { AgentView } from '../../shared/agents.js';
+import {
+  api,
+  callsTo,
+  clientMocks,
+  FakeApiError,
+  resetApi,
+  toasts,
+} from './fake-client.js';
+import { agent } from './fixtures.js';
 import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -433,5 +442,196 @@ describe('Agent management › Models', () => {
     expect(
       within(dialog).queryByRole('button', { name: 'actions.save' }),
     ).toBeNull();
+  });
+});
+
+describe('Agent management › Models › Chat Agents for newly checked models', () => {
+  const AGENTS = [...ALL, 'agents.agents/read', 'agents.agents/manage'];
+  let failing: Set<string>;
+
+  function serveAgents(
+    agents: readonly AgentView[],
+    permissions: readonly string[] = AGENTS,
+  ): void {
+    serve(permissions);
+    failing = new Set();
+    api.routes['agents'] = () => agents;
+    api.routes['POST agents/chatAgents'] = (request) => {
+      const { agents: added } = request.json as {
+        agents: { model: string }[];
+      };
+      if (added.some((item) => failing.has(item.model)))
+        throw new FakeApiError(400, 'MODEL_UNAVAILABLE');
+      return added.map((item) => agent(item.model));
+    };
+  }
+  const chatAgent = (model: string, status: AgentView['status'] = 'enabled') =>
+    agent(model, {
+      source: 'service',
+      status,
+      chat: { modelService: 'team', model, effort: null, webSearch: true },
+    });
+  const option = (dialog: HTMLElement) =>
+    within(dialog).queryByRole('checkbox', {
+      name: /^services\.agents\.option/,
+    });
+
+  async function openTeam(): Promise<HTMLElement> {
+    renderPage(<ModelsPage />);
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: 'services.service.edit(title=Team)',
+      }),
+    );
+    return screen.findByRole('dialog');
+  }
+  async function check(dialog: HTMLElement, id: string): Promise<void> {
+    await userEvent.type(
+      within(dialog).getByLabelText('services.models.addPlaceholder'),
+      `${id}{Enter}`,
+    );
+  }
+  const save = (dialog: HTMLElement) =>
+    userEvent.click(
+      within(dialog).getByRole('button', { name: 'actions.save' }),
+    );
+
+  beforeEach(() => {
+    state.services = [service()];
+  });
+
+  it('adds one for each newly checked chat model without an agent, embedding models aside, and says so', async () => {
+    serveAgents([chatAgent('mock-model')]);
+    const dialog = await openTeam();
+    // The model the service already offers has its agent and is not counted.
+    expect(
+      await within(dialog).findByText('services.agents.has'),
+    ).toBeInTheDocument();
+    expect(option(dialog)).toBeNull();
+    await check(dialog, 'fresh-a');
+    await check(dialog, 'fresh-b');
+    await check(dialog, 'text-embed-1');
+    expect(option(dialog)).toBeChecked();
+    expect(
+      within(dialog).getByText('services.agents.option(count=2)'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText('fresh-a, fresh-b')).toBeInTheDocument();
+    await save(dialog);
+    await waitFor(() =>
+      expect(sent('POST', 'agents/chatAgents')).toEqual([
+        {
+          modelService: 'team',
+          agents: [
+            {
+              model: 'fresh-a',
+              description: null,
+              effort: null,
+              chatRoles: null,
+              enabled: true,
+            },
+          ],
+        },
+        expect.objectContaining({
+          agents: [expect.objectContaining({ model: 'fresh-b' })],
+        }),
+      ]),
+    );
+    // The service is saved first, with every model.
+    expect(sent('PATCH', 'agents/services/team')).toHaveLength(1);
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'services.agents.saved(title=Team,count=2)',
+      }),
+    );
+  });
+
+  it('adds none once the option is unchecked', async () => {
+    serveAgents([]);
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    await userEvent.click(option(dialog)!);
+    await save(dialog);
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        title: 'services.service.saved(title=Team)',
+      }),
+    );
+    expect(sent('POST', 'agents/chatAgents')).toEqual([]);
+  });
+
+  it('offers none for a service saved off', async () => {
+    serveAgents([]);
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    expect(option(dialog)).not.toBeNull();
+    await userEvent.click(
+      within(dialog).getByRole('switch', { name: 'services.service.enabled' }),
+    );
+    expect(option(dialog)).toBeNull();
+  });
+
+  it('offers none to who manages model services but not agents', async () => {
+    serveAgents([], [...ALL, 'agents.agents/read']);
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    expect(option(dialog)).toBeNull();
+  });
+
+  it('counts no model whose agent is disabled, and leaves that agent disabled', async () => {
+    // The agent outlived its model being unchecked; checking the model again does not add or enable one.
+    serveAgents([chatAgent('mock-model'), chatAgent('old', 'disabled')]);
+    const dialog = await openTeam();
+    await check(dialog, 'old');
+    expect(
+      await within(dialog).findByText('services.agents.hasOff'),
+    ).toBeInTheDocument();
+    expect(option(dialog)).toBeNull();
+    await save(dialog);
+    await waitFor(() =>
+      expect(sent('PATCH', 'agents/services/team')).toHaveLength(1),
+    );
+    expect(sent('POST', 'agents/chatAgents')).toEqual([]);
+    expect(callsTo('PATCH', 'agents/old')).toEqual([]);
+  });
+
+  it('keeps the service saved when an agent cannot be added, and retries that one alone', async () => {
+    serveAgents([]);
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    await check(dialog, 'fresh-b');
+    failing.add('fresh-b');
+    await save(dialog);
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'warning',
+        duration: 0,
+        title: 'services.agents.saved(title=Team,count=1)',
+      }),
+    );
+    const failed = toasts.at(-1) as {
+      description: React.ReactElement;
+      action: { label: string; onClick: () => void };
+    };
+    renderPage(<>{failed.description}</>);
+    expect(
+      screen.getByText(
+        'services.agents.failedModel(model=fresh-b,reason=errors.MODEL_UNAVAILABLE)',
+      ),
+    ).toBeInTheDocument();
+    expect(failed.action.label).toBe('services.agents.retry');
+    failing.clear();
+    failed.action.onClick();
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'services.agents.added(count=1)',
+      }),
+    );
+    expect(
+      sent('POST', 'agents/chatAgents').map(
+        (body) => (body as { agents: { model: string }[] }).agents[0]!.model,
+      ),
+    ).toEqual(['fresh-a', 'fresh-b', 'fresh-b']);
   });
 });
