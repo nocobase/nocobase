@@ -31,7 +31,13 @@ function: Agent configuration and runs
   {
     "key": "agents.add-chat-agent",
     "title": "An administrator adds Chat Agents by checking models",
-    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model that already has an agent stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model whose agent is enabled stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-enable-disabled",
+    "title": "An administrator enables disabled agents again from Add agent",
+    "expected": "A Chat or Coding model whose agent is disabled stays in its source unchecked, marked Disabled and naming the existing agent; checking it with a new model makes the button read Add 1, enable 1. Afterwards the disabled agent is enabled with its name and Good at text unchanged, only the new model becomes a new agent, and the source reads All added once every model's agent is enabled.",
     "permission": true
   },
   {

@@ -306,6 +306,260 @@ test('manages agents from the row menu and shows only View to a reader', async (
   }
 });
 
+test('enables disabled agents again from Add agent, keeping their settings', async ({
+  page,
+}) => {
+  const app = applicationUrl!.replace(/\/$/, '');
+  const headers = { origin: new URL(app).origin };
+  const mutationHeaders = () => ({
+    ...headers,
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  });
+  const suffix = randomUUID().slice(0, 8);
+  const tag = `v13-${suffix}`;
+  const fixture = await createOnlineAgentModelFixture();
+  let service: string | undefined;
+  let codingId: string | undefined;
+  let runnerId: string | undefined;
+  const screenshot = async (name: string) => {
+    const directory = process.env.E2E_SCREENSHOT_DIR;
+    if (!directory) return;
+    await mkdir(directory, { recursive: true });
+    await page.screenshot({
+      path: path.join(directory, name),
+      animations: 'disabled',
+    });
+  };
+  const readAgent = async (id: string) => {
+    const response = await page.request.get(app + `/api/agents/${id}`, {
+      headers,
+    });
+    expect(response.status()).toBe(200);
+    return (await response.json()).data as {
+      name: string;
+      description: string | null;
+      status: string;
+      revision: number;
+    };
+  };
+  const disable = async (id: string, description: string) => {
+    const current = await readAgent(id);
+    const response = await page.request.patch(app + `/api/agents/${id}`, {
+      headers: mutationHeaders(),
+      data: {
+        description,
+        enabled: false,
+        expectedRevision: current.revision,
+      },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  };
+  try {
+    await page.goto(app + '/login');
+    await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    const post = (route: string, data: unknown) =>
+      page.request.post(app + '/api/' + route, {
+        headers: mutationHeaders(),
+        data,
+      });
+    // One model with a disabled agent, one with an enabled agent, one without any.
+    const [paused, kept, fresh] = ['a', 'b', 'c'].map(
+      (letter) => `${tag}-${letter}`,
+    ) as [string, string, string];
+    const serviceResponse = await post('agents/services', {
+      title: `Local model ${suffix}`,
+      provider: 'openai-compatible',
+      baseUrl: fixture.url,
+      apiKey: 'isolated-local-fixture-only',
+      enabled: true,
+      models: [paused, kept, fresh].map((value) => ({ value, kind: 'chat' })),
+    });
+    expect(serviceResponse.status()).toBe(201);
+    service = (await serviceResponse.json()).data.name as string;
+    const chatResponse = await post('agents/chatAgents', {
+      modelService: service,
+      agents: [{ model: paused }, { model: kept }],
+    });
+    expect(chatResponse.status()).toBe(201);
+    const [pausedAgent, keptAgent] = (await chatResponse.json()).data as {
+      id: string;
+      name: string;
+    }[];
+    await disable(pausedAgent!.id, 'Kept chat description');
+
+    const token = await post('agents/runners/registrationTokens', {
+      trust: 'team',
+    });
+    expect(token.status()).toBe(201);
+    const codingModel = `${tag}-coding`;
+    const registration = await post('agents/runners/register', {
+      registrationToken: (await token.json()).data.token,
+      name: 'Browser fixture runtime',
+      hostname: 'local-fixture',
+      os: 'linux',
+      arch: 'x64',
+      version: '0.0.1',
+      protocolVersion: 18,
+      features: ['input'],
+      tools: [
+        {
+          kind: 'claude',
+          authenticated: true,
+          modelsDetectionStatus: 'detected',
+          models: [{ id: codingModel }],
+        },
+      ],
+      slots: 1,
+    });
+    expect(registration.status()).toBe(200);
+    runnerId = (await registration.json()).data.runnerId as string;
+    const codingResponse = await post('agents/runnerAgents', {
+      tool: 'claude',
+      model: codingModel,
+    });
+    expect(codingResponse.status()).toBe(201);
+    const coding = (await codingResponse.json()).data as {
+      id: string;
+      name: string;
+    };
+    codingId = coding.id;
+    await disable(codingId, 'Kept coding description');
+
+    await page.goto(app + '/settings/agents');
+    const drawer = page.getByTestId('add-agent');
+    const submit = drawer.getByTestId('add-agent-submit');
+    const openDrawer = async (kind: 'chat' | 'coding') => {
+      await page.getByTestId('agents-available-open').click();
+      if (kind === 'coding')
+        await drawer.getByTestId('agents-add-coding').click();
+      await drawer.getByTestId('add-agent-search').fill(tag);
+    };
+
+    // A Chat model with a disabled agent can be checked; one with an enabled agent stays locked.
+    await openDrawer('chat');
+    const source = drawer.getByTestId(`add-agent-source-${service}`);
+    const pausedRow = source.getByTestId(
+      `add-agent-disabled-${pausedAgent!.id}`,
+    );
+    await expect(pausedRow).toContainText(
+      `Existing agent: ${pausedAgent!.name} (disabled)`,
+    );
+    await expect(pausedRow.getByRole('checkbox')).not.toBeChecked();
+    const lockedBox = source
+      .getByTestId(`add-agent-added-${keptAgent!.id}`)
+      .getByRole('checkbox');
+    await expect(lockedBox).toBeChecked();
+    await expect(lockedBox).toBeDisabled();
+    await expect(
+      source.getByTestId(`add-agent-source-${service}-header`),
+    ).not.toContainText('All added');
+    await screenshot('add-agent-chat-disabled.png');
+    await pausedRow.getByRole('checkbox').check();
+    await source
+      .getByTestId(`add-agent-model-${fresh}`)
+      .getByRole('checkbox')
+      .check();
+    await expect(pausedRow).toContainText(
+      `Will enable ${pausedAgent!.name}, keeping its settings`,
+    );
+    await expect(submit).toHaveText('Add 1, enable 1');
+    await expect(
+      drawer.getByText('2 selected: 1 new, enable 1 disabled', { exact: true }),
+    ).toBeVisible();
+    await screenshot('add-agent-chat-mixed.png');
+    await submit.click();
+    await expect(
+      page.getByText('Added 1 and enabled 1 agents.', { exact: true }),
+    ).toBeVisible();
+    await expect(drawer).toBeHidden();
+    // Enabled as it was, not created again.
+    expect(await readAgent(pausedAgent!.id)).toMatchObject({
+      name: pausedAgent!.name,
+      description: 'Kept chat description',
+      status: 'enabled',
+    });
+    // Both are now locked as enabled agents; nothing in the search is left to check.
+    await openDrawer('chat');
+    await expect(source.getByTestId(`add-agent-model-${fresh}`)).toHaveCount(0);
+    await expect(
+      source.getByRole('checkbox', { name: fresh, exact: true }),
+    ).toBeDisabled();
+    await expect(
+      source
+        .getByTestId(`add-agent-added-${pausedAgent!.id}`)
+        .getByRole('checkbox'),
+    ).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+
+    // A disabled Coding Agent alone: the drawer only enables it, on a desktop and on a phone.
+    const codingRow = drawer.getByTestId(`add-agent-disabled-${codingId}`);
+    await openDrawer('coding');
+    await codingRow.getByRole('checkbox').check();
+    await expect(submit).toHaveText('Enable 1');
+    await screenshot('add-agent-coding-enable.png');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openDrawer('coding');
+    await codingRow.getByRole('checkbox').check();
+    await expect(codingRow).toContainText(
+      `Will enable ${coding.name}, keeping its settings`,
+    );
+    await expect(submit).toHaveText('Enable 1');
+    await expect(submit).toBeInViewport();
+    await screenshot('add-agent-coding-enable-phone.png');
+    await submit.click();
+    await expect(
+      page.getByText('Enabled 1 agent.', { exact: true }),
+    ).toBeVisible();
+    expect(await readAgent(codingId)).toMatchObject({
+      name: coding.name,
+      description: 'Kept coding description',
+      status: 'enabled',
+    });
+  } finally {
+    if (service) {
+      const list = await page.request.get(app + '/api/agents', { headers });
+      if (list.ok())
+        for (const item of (await list.json()).data as {
+          id: string;
+          chat?: { modelService: string } | null;
+        }[])
+          if (item.chat?.modelService === service)
+            await page.request.delete(app + `/api/agents/${item.id}`, {
+              headers,
+            });
+      await page.request.delete(app + `/api/agents/services/${service}`, {
+        headers,
+      });
+    }
+    if (codingId) {
+      const url = app + `/api/agents/${codingId}`;
+      const agent = await page.request.get(url, { headers });
+      if (agent.ok())
+        await page.request.patch(url, {
+          headers,
+          data: {
+            enabled: false,
+            expectedRevision: (await agent.json()).data.revision,
+          },
+        });
+    }
+    if (runnerId) {
+      const url = app + `/api/agents/runners/${runnerId}`;
+      await page.request.post(url + '/revoke', { headers });
+      await page.request.delete(url, { headers });
+    }
+    await fixture.close();
+  }
+});
+
 test('streams through the installed chat, persists across reload and stops independently', async ({
   page,
 }) => {
