@@ -1,8 +1,9 @@
 /**
  * The Coding Agent side of "Add agent": the coding tools runtimes report as sources (`GET /api/agents/availableModels`,
- * grouped by tool). A tool a runtime has ready lists the models that have no agent yet, each with what the application
- * or the model catalog suggests it is good at; a tool that needs signing in, is too old or failed detection is
- * unavailable, with its command and a way to check again (`add-agent-coding.tsx`).
+ * grouped by tool), in the order the API lists them. A tool a runtime has ready lists its models, each with what the
+ * application or the model catalog suggests it is good at, and those with an agent as added; a tool that needs signing
+ * in, is too old or failed detection lists its models but cannot be used until fixed, with its command and a way to
+ * check again (`add-agent-coding.tsx`).
  */
 import type { AgentTool } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -26,16 +27,14 @@ import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { modelSuggestion } from '../../model-suggestion.js';
 import { RedetectTool, ToolFix } from './add-agent-coding.js';
-import type {
-  AddedAgent,
-  AddOutcome,
-  AvailableSource,
-  KindSources,
-  SourceEvents,
-  SourceModel,
-  UnavailableSource,
+import {
+  toolProblem,
+  type AddOutcome,
+  type KindSources,
+  type Source,
+  type SourceEvents,
+  type SourceModel,
 } from './add-agent-sources.js';
-import { stateOf } from './agent-state.js';
 
 /** The largest page the API answers; a tool with more models is read page by page until all are in. */
 const ROWS_PAGE_SIZE = 200;
@@ -105,72 +104,76 @@ export function useCodingSources({
   const rowsOf = (index: number): readonly AvailableModel[] =>
     rowQueries[index]?.data ?? [];
 
-  const available: AvailableSource[] = [];
-  const unavailable: UnavailableSource[] = [];
-  const added: AddedAgent[] = [];
   const byId = new Map(agents.map((agent) => [agent.id, agent]));
-  groups.forEach((group, index) => {
-    const rows = rowsOf(index);
-    for (const row of rows) {
-      const agent = row.agentId ? byId.get(row.agentId) : undefined;
-      if (agent)
-        added.push({
-          id: agent.id,
-          name: agent.name,
-          state: stateOf(agent),
-          modelId: row.model,
-          auto: row.recommended,
-        });
-    }
-    const runners = t('agents.available.runners', {
-      count: group.runnerCount,
-    });
-    if (group.status === 'available') {
-      available.push({
-        id: group.tool,
-        title: TOOL_DISPLAY_NAMES[group.tool],
-        subtitle: runners,
-        models: rows
-          .filter((row) => !row.agentId && row.availability === 'available')
-          .map((row): SourceModel => {
-            const name = rowName(row);
-            return {
-              key: keyOf(row.tool, row.model),
-              label: name.label,
-              id: name.id,
-              goodAt: modelSuggestion(row, i18n.language, t),
-              tags: [],
-            };
-          }),
-        actions: (
-          <RedetectTool
-            tool={group.tool}
-            variant='link'
-            onDone={async () => {
-              await queryClient.invalidateQueries({
-                queryKey: agentsKeys.availableModelsAll,
-              });
-              events.onReady(
-                group.tool,
-                t('agents.add.fix.detected', {
-                  title: TOOL_DISPLAY_NAMES[group.tool],
-                }),
-              );
-            }}
-          />
-        ),
-        pageLink: canRead,
+  const sources: Source[] = groups.map((group, index) => {
+    const ready = group.status === 'available';
+    const models = rowsOf(index)
+      // A model no runtime can run now is left out unless it has an agent; a tool that cannot be used lists them all.
+      .filter(
+        (row) => row.agentId || !ready || row.availability === 'available',
+      )
+      .map((row): SourceModel => {
+        const name = rowName(row);
+        const agent = row.agentId ? byId.get(row.agentId) : undefined;
+        return {
+          key: keyOf(row.tool, row.model),
+          label: name.label,
+          id: name.id,
+          goodAt: modelSuggestion(row, i18n.language, t),
+          tags: [],
+          ...(row.agentId
+            ? {
+                agent: {
+                  id: row.agentId,
+                  name:
+                    agent?.name ??
+                    agentNameOf(row.tool, row.model, row.displayModel),
+                  auto: row.recommended,
+                },
+              }
+            : {}),
+        };
       });
-      return;
-    }
-    unavailable.push({
+    const base = {
       id: group.tool,
       title: TOOL_DISPLAY_NAMES[group.tool],
-      subtitle: runners,
-      reason: t(`agents.available.status.${group.status}`),
-      models: rows.map((row) => rowName(row).label),
-      fix: <ToolFix group={group} events={events} />,
-    });
+      subtitle: t('agents.available.runners', { count: group.runnerCount }),
+      models,
+    };
+    if (!ready) {
+      const problem = toolProblem(group.status, group.statusReason) ?? 'failed';
+      return {
+        ...base,
+        problem: {
+          label: t(`agents.available.status.${group.status}`),
+          why: t(`agents.add.why.${problem}`),
+          fix: <ToolFix group={group} events={events} />,
+        },
+        pageLink: false,
+      };
+    }
+    return {
+      ...base,
+      problem: null,
+      actions: (
+        <RedetectTool
+          tool={group.tool}
+          variant='link'
+          onDone={async () => {
+            await queryClient.invalidateQueries({
+              queryKey: agentsKeys.availableModelsAll,
+            });
+            events.onReady(
+              group.tool,
+              t('agents.add.fix.detected', {
+                title: TOOL_DISPLAY_NAMES[group.tool],
+              }),
+            );
+          }}
+        />
+      ),
+      pageLink: canRead,
+    };
   });
 
   async function add(keys: readonly string[]): Promise<AddOutcome> {
@@ -222,9 +225,7 @@ export function useCodingSources({
       ((!groupsQuery.data && !groupsQuery.isError) || firstRowsLoading),
     error: groupsQuery.isError && !groupsQuery.data ? groupsQuery.error : null,
     retry: () => void groupsQuery.refetch(),
-    available,
-    unavailable,
-    added,
+    sources,
     canAddSource: canManage,
     groups,
     add,

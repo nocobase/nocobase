@@ -586,7 +586,8 @@ describe('the Agent page', () => {
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
-    // The first source with models to add starts open; added and embedding models are not offered.
+    // The first source with models to add starts open; embedding models are not offered, and an added model stays in
+    // its source, checked and locked, naming its agent.
     const source = await within(sheet).findByTestId(
       'add-agent-source-deepseek',
     );
@@ -595,9 +596,18 @@ describe('the Agent page', () => {
     expect(within(source).queryByTestId('add-agent-model-flash')).toBeNull();
     expect(within(source).queryByTestId('add-agent-model-embed')).toBeNull();
     expect(within(source).queryByTestId('add-agent-model-embed-2')).toBeNull();
+    const added = within(source).getByTestId('add-agent-added-flash');
+    expect(added).toHaveTextContent('agents.add.addedAs DeepSeek · flash');
+    expect(within(added).getByRole('checkbox')).toBeChecked();
+    expect(within(added).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
     expect(
-      within(sheet).getByTestId('add-agent-added-flash'),
-    ).toHaveTextContent('DeepSeek · flash');
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent(
+      'agents.add.addedCount(count=1) / agents.add.total(count=3)',
+    );
     expect(within(sheet).getByTestId('add-agent-submit')).toBeDisabled();
     fireEvent.click(
       within(within(source).getByTestId('add-agent-model-reasoner')).getByRole(
@@ -746,7 +756,7 @@ describe('the Agent page', () => {
     expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(false);
   });
 
-  it('lists a tool that needs sign-in and a service without a key under Unavailable, fixing the key in place', async () => {
+  it('keeps a tool that needs sign-in and a service without a key in their own sections, fixing the key in place', async () => {
     availableGroups.push({
       tool: 'gemini',
       modelCount: 1,
@@ -775,21 +785,43 @@ describe('the Agent page', () => {
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     let sheet = await openAdd('coding');
-    const unavailable = await within(sheet).findByTestId(
-      'add-agent-unavailable',
-    );
-    expect(sectionOpen(sheet, 'add-agent-unavailable')).toBe(false);
-    expect(within(sheet).queryByTestId('add-agent-source-gemini')).toBeNull();
-    fireEvent.click(within(sheet).getByTestId('add-agent-unavailable-header'));
+    // Listed after the tools with models to add, in its own order, closed, with its status in the header.
+    const gemini = await within(sheet).findByTestId('add-agent-source-gemini');
+    expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(false);
     expect(
-      within(unavailable).getByTestId('add-agent-unavailable-gemini'),
+      within(gemini).getByTestId('add-agent-source-gemini-header'),
     ).toHaveTextContent('agents.available.status.needsSetup');
-    expect(unavailable).toHaveTextContent('gemini');
+    fireEvent.click(
+      within(sheet).getByTestId('add-agent-source-gemini-header'),
+    );
+    expect(
+      within(gemini).getByTestId('add-agent-fix-gemini'),
+    ).toHaveTextContent('agents.add.why.signIn');
+    // Its models are listed but cannot be checked.
+    expect(
+      within(
+        within(gemini).getByTestId('add-agent-model-gemini-3-pro'),
+      ).getByRole('checkbox'),
+    ).toHaveAttribute('aria-disabled', 'true');
 
     fireEvent.click(within(sheet).getByTestId('agents-add-chat'));
     sheet = screen.getByTestId('add-agent');
-    await within(sheet).findByTestId('add-agent-unavailable-deepseek');
-    expect(within(sheet).queryByTestId('add-agent-source-deepseek')).toBeNull();
+    const service = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    // With nothing to add anywhere, the form that adds a service opens instead.
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(false);
+    fireEvent.click(
+      within(sheet).getByTestId('add-agent-source-deepseek-header'),
+    );
+    expect(
+      within(service).getByTestId('add-agent-fix-deepseek'),
+    ).toHaveTextContent('agents.add.why.keyMissing');
+    expect(
+      within(within(service).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    ).toHaveAttribute('aria-disabled', 'true');
     fireEvent.change(within(sheet).getByTestId('add-agent-fix-key-deepseek'), {
       target: { value: 'sk-wrong' },
     });
@@ -805,10 +837,16 @@ describe('the Agent page', () => {
         callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
       ).toEqual([{ apiKey: 'sk-wrong' }]),
     );
-    // Fixed, it moves to the sources and opens.
+    // Fixed, it stays open and its models can be checked.
     await waitFor(() =>
-      expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true),
+      expect(
+        within(
+          within(service).getByTestId('add-agent-model-reasoner'),
+        ).getByRole('checkbox'),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
     );
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(within(service).queryByTestId('add-agent-fix-deepseek')).toBeNull();
   });
 
   it('adds the first model service in place, saving nothing when the key fails', async () => {
@@ -945,8 +983,12 @@ describe('the Agent page', () => {
         ),
       ).toHaveLength(2),
     );
+    // A search finds added models too.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'model-151' },
+    });
     expect(
-      within(sheet).getByTestId('add-agent-added-sonnet'),
+      await within(sheet).findByTestId('add-agent-added-sonnet'),
     ).toBeInTheDocument();
     fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
       target: { value: 'deep-page' },
@@ -1022,9 +1064,9 @@ describe('the Agent page', () => {
     renderPage(<AgentsPage />);
     const sheet = await openAdd('coding');
     fireEvent.click(
-      await within(sheet).findByTestId('add-agent-unavailable-header'),
+      await within(sheet).findByTestId('add-agent-source-gemini-header'),
     );
-    const fix = within(sheet).getByTestId('add-agent-unavailable-gemini');
+    const fix = within(sheet).getByTestId('add-agent-fix-gemini');
     expect(fix.querySelector('[data-problem="signIn"]')).not.toBeNull();
     // The sign-in command says which machine to run it on.
     await waitFor(() =>
@@ -1040,8 +1082,10 @@ describe('the Agent page', () => {
       expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(true),
     );
     expect(
-      within(sheet).getByTestId('add-agent-model-gemini-3-pro'),
-    ).toBeInTheDocument();
+      within(
+        within(sheet).getByTestId('add-agent-model-gemini-3-pro'),
+      ).getByRole('checkbox'),
+    ).not.toHaveAttribute('aria-disabled', 'true');
     // An available tool offers detecting it again in its toolbar too.
     expect(
       await within(
@@ -1160,7 +1204,7 @@ describe('the Agent page', () => {
   }
 
   it('sums up a runtime whose only tool is too old as needing a fix, not a sign-in', async () => {
-    const { form } = await connectRuntime(
+    const { sheet, form } = await connectRuntime(
       () => [
         {
           kind: 'codex',
@@ -1179,11 +1223,28 @@ describe('the Agent page', () => {
     );
     expect(result).toHaveTextContent('agents.add.runtime.fixHint');
     expect(result).not.toHaveTextContent('agents.add.runtime.loginHint');
+    availableGroups = [
+      {
+        tool: 'codex',
+        modelCount: 0,
+        runnerCount: 1,
+        status: 'needsSetup',
+        statusReason: 'versionTooOld',
+        recommendedCount: 0,
+      },
+    ];
     fireEvent.click(within(result).getByTestId('add-agent-runtime-go'));
     await waitFor(() =>
       expect(toasts.at(-1)).toMatchObject({
         title: 'agents.add.runtime.joinedNoneFix(name=zhou-mbp,needs=Codex)',
       }),
+    );
+    // "Later" opens the tool's own section, its fix on top.
+    await waitFor(() =>
+      expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true),
+    );
+    expect(within(sheet).getByTestId('add-agent-fix-codex')).toHaveTextContent(
+      'agents.add.why.tooOld',
     );
   });
 
@@ -1272,16 +1333,16 @@ describe('the Agent page', () => {
     renderPage(<AgentsPage />);
     const sheet = await openAdd('coding');
     fireEvent.click(
-      await within(sheet).findByTestId('add-agent-unavailable-header'),
+      await within(sheet).findByTestId('add-agent-source-codex-header'),
     );
-    const fix = within(sheet).getByTestId('add-agent-unavailable-codex');
+    const fix = within(sheet).getByTestId('add-agent-fix-codex');
     await waitFor(() =>
       expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=alpha)'),
     );
     expect(fix).not.toHaveTextContent('beta');
   });
 
-  it('opens an added agent’s settings from Added', async () => {
+  it('opens an added agent’s settings from its model in the source', async () => {
     availableRows.claude!.push({
       ...availableRows.claude![0]!,
       model: 'claude-sonnet-5',
@@ -1293,8 +1354,8 @@ describe('the Agent page', () => {
     renderPage(<AgentsPage />);
     const sheet = await openAdd('coding');
     const row = await within(sheet).findByTestId('add-agent-added-sonnet');
-    expect(row).toHaveTextContent('agents.add.added.auto');
-    fireEvent.click(within(sheet).getByTestId('add-agent-added-header'));
+    expect(row).toHaveTextContent('agents.add.autoAdded');
+    expect(row).toHaveTextContent('agents.add.addedTag');
     fireEvent.click(
       within(row).getByRole('button', { name: 'Claude · Sonnet 5' }),
     );

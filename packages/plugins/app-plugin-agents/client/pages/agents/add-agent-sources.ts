@@ -1,14 +1,13 @@
 /**
- * What the "Add agent" drawer lists, without React: the sources a kind of agent comes from (model services for a Chat
- * Agent, coding tools for a Coding Agent), each with the models that have no agent yet, the sources that cannot be used
- * now, and the agents already added. The accordion's open state follows the rules below, so that only one section is
- * open at a time unless a search is shown.
+ * What the "Add agent" drawer lists, without React: every source a kind of agent comes from (each model service for a
+ * Chat Agent, each coding tool for a Coding Agent), in the order the Model services page or the tool list shows them,
+ * each with all its models. A model that already has an agent stays in its source, checked and locked; a source that
+ * cannot be used now says why and fixes it in place, its models listed but not checkable. The accordion's open state
+ * follows the rules below, so that only one source is open at a time unless a search is shown.
  */
 import type { ReactNode } from 'react';
 
-import type { AgentState } from './agent-state.js';
-
-/** One model a source offers that has no agent yet: checking it adds one. */
+/** One model a source offers. */
 export interface SourceModel {
   /** Unique across the drawer's sources of one kind. */
   readonly key: string;
@@ -18,38 +17,36 @@ export interface SourceModel {
   /** What it is good at, filled in when the agent is added; empty when nobody suggests anything. */
   readonly goodAt: string;
   readonly tags: readonly string[];
+  /** The agent it already has: listed checked and locked, linking to that agent. */
+  readonly agent?: {
+    readonly id: string;
+    readonly name: string;
+    /** Added by the application on its own when a runtime reported it. */
+    readonly auto: boolean;
+  };
 }
 
-/** A source with models to add: a model service that can answer, or a coding tool a runtime has ready. */
-export interface AvailableSource {
+/** Why a source cannot be used now, and what fixes it in place. */
+export interface SourceProblem {
+  /** The status in its header, such as "No API key". */
+  readonly label: string;
+  /** One sentence above the fix. */
+  readonly why: string;
+  readonly fix: ReactNode;
+}
+
+/** A model service or a coding tool, with its models. */
+export interface Source {
   readonly id: string;
   readonly title: string;
   readonly subtitle: string;
   readonly models: readonly SourceModel[];
+  /** Null when its models can be added. */
+  readonly problem: SourceProblem | null;
   /** What its toolbar offers besides selecting: testing a service's connection, detecting a tool again. */
   readonly actions?: ReactNode;
   /** Whether the viewer may open the Model services or Runtimes page it comes from. */
   readonly pageLink: boolean;
-}
-
-/** A source that cannot be used now, with why and what fixes it in place. */
-export interface UnavailableSource {
-  readonly id: string;
-  readonly title: string;
-  readonly subtitle: string;
-  readonly reason: string;
-  readonly models: readonly string[];
-  readonly fix: ReactNode;
-}
-
-/** An agent already added from one of the sources. */
-export interface AddedAgent {
-  readonly id: string;
-  readonly name: string;
-  readonly state: AgentState;
-  readonly modelId: string;
-  /** Added by the application on its own when a runtime reported it. */
-  readonly auto: boolean;
 }
 
 export interface KindSources {
@@ -57,9 +54,7 @@ export interface KindSources {
   readonly loading: boolean;
   readonly error: unknown;
   readonly retry: () => void;
-  readonly available: readonly AvailableSource[];
-  readonly unavailable: readonly UnavailableSource[];
-  readonly added: readonly AddedAgent[];
+  readonly sources: readonly Source[];
 }
 
 /** What the drawer is told when sources changed in place: which to open, flash and mark new, and what to say. */
@@ -85,9 +80,7 @@ export interface AddOutcome {
   readonly failed: ReadonlyMap<string, unknown>;
 }
 
-/** The section ids besides the sources. */
-export const UNAVAILABLE_ID = '__unavailable';
-export const ADDED_ID = '__added';
+/** The section that adds a source. */
 export const ADD_SOURCE_ID = '__add';
 
 /** A source shows this many models before "Show N more". */
@@ -97,20 +90,28 @@ export function matchesModel(model: SourceModel, query: string): boolean {
   const needle = query.trim().toLowerCase();
   return (
     !needle ||
-    `${model.label}\n${model.id}\n${model.key}`.toLowerCase().includes(needle)
+    `${model.label}\n${model.id}\n${model.key}\n${model.agent?.name ?? ''}`
+      .toLowerCase()
+      .includes(needle)
   );
+}
+
+/** The models of a source that can be checked: none while it cannot be used, else those without an agent. */
+export function addableModels(source: Source): readonly SourceModel[] {
+  return source.problem ? [] : source.models.filter((model) => !model.agent);
 }
 
 /** What opens when nothing was chosen: the first source with a model to add, else the form that adds a source. */
-export function defaultOpen(sources: readonly AvailableSource[]): string {
+export function defaultOpen(sources: readonly Source[]): string {
   return (
-    sources.find((source) => source.models.length > 0)?.id ?? ADD_SOURCE_ID
+    sources.find((source) => addableModels(source).length > 0)?.id ??
+    ADD_SOURCE_ID
   );
 }
 
-/** The sources a search shows open: every one with a matching model. */
+/** The sources a search shows open: every one with a matching model, added ones included. */
 export function matchingSources(
-  sources: readonly AvailableSource[],
+  sources: readonly Source[],
   query: string,
 ): string[] {
   return sources

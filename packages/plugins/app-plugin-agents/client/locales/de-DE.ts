@@ -296,13 +296,23 @@ const deDE: LocaleResource<typeof enUS> = {
       models: 'Modelle',
       search: '{{count}} hinzufügbare Modelle durchsuchen',
       clearSearch: 'Suche leeren',
-      noMatch: 'Kein hinzufügbares Modell passt zu „{{query}}“.',
+      noMatch: 'Kein Modell passt zu „{{query}}“.',
       connected: 'Verbunden',
       ready: 'Verfügbar',
       new: 'Neu',
       chosen: '{{count}} ausgewählt',
-      addable_one: '{{count}} hinzufügbar',
-      addable_other: '{{count}} hinzufügbar',
+      total_one: '{{count}} insgesamt',
+      total_other: '{{count}} insgesamt',
+      addedCount_one: '{{count}} hinzugefügt',
+      addedCount_other: '{{count}} hinzugefügt',
+      allAdded: 'Alle hinzugefügt',
+      allAddedService:
+        'Alle Modelle dieses Dienstes haben bereits einen Agenten',
+      allAddedTool: 'Alle Modelle dieses Tools haben bereits einen Agenten',
+      addedAs: 'Hinzugefügt als',
+      addedTag: 'Hinzugefügt',
+      autoAdded: 'Automatisch hinzugefügt',
+      lockedHint: 'Bereits hinzugefügt; kann hier nicht entfernt werden.',
       matches_one: '{{count}} Treffer',
       matches_other: '{{count}} Treffer',
       fromService: 'Modelle aus diesem Dienst',
@@ -312,23 +322,29 @@ const deDE: LocaleResource<typeof enUS> = {
       connectionFailed: 'Verbindung fehlgeschlagen: {{message}}',
       editService: 'In Modelldienste bearbeiten',
       viewRuntimes: 'Laufzeitumgebungen anzeigen',
-      selectAll: 'Alle auswählen',
+      selectAll: 'Alle hinzufügbaren auswählen',
       selectNone: 'Auswahl aufheben',
       goodAt: 'Stark in: {{text}}',
       tags: { webSearch: 'Websuche' },
       showMore: '{{count}} weitere anzeigen',
       orSearch: 'oder oben suchen',
       unavailable: {
-        title: 'Derzeit nicht verfügbar',
-        needsAction: 'Handlungsbedarf',
-        services_one: '{{count}} Dienst',
-        services_other: '{{count}} Dienste',
-        tools_one: '{{count}} Tool',
-        tools_other: '{{count}} Tools',
-        models_one: '{{count}} Modell',
-        models_other: '{{count}} Modelle',
         keyMissing: 'Kein API-Schlüssel',
         disabled: 'Ausgeschaltet',
+      },
+      why: {
+        keyMissing:
+          'Kein API-Schlüssel: verbinden Sie ihn, um die Modelle unten hinzuzufügen.',
+        disabled:
+          'Dieser Dienst ist ausgeschaltet: schalten Sie ihn ein, um die Modelle unten hinzuzufügen.',
+        signIn:
+          'Dieses Tool ist noch nicht angemeldet: melden Sie sich an, um die Modelle unten hinzuzufügen.',
+        setup:
+          'Dieses Tool ist noch nicht eingerichtet: richten Sie es ein, um die Modelle unten hinzuzufügen.',
+        tooOld:
+          'Die Version dieses Tools ist zu alt: aktualisieren Sie es, um die Modelle unten hinzuzufügen.',
+        failed:
+          'Dieses Tool konnte nicht geprüft werden: beheben Sie das Problem unten und prüfen Sie erneut.',
       },
       fix: {
         checkingOn: 'Erneute Erkennung auf {{names}} …',
@@ -340,7 +356,6 @@ const deDE: LocaleResource<typeof enUS> = {
         saveKey: 'Speichern und verbinden',
         connectFailed:
           'Verbindung fehlgeschlagen: {{message}}. Es wurde nichts gespeichert.',
-        disabledHint: 'Dieser Dienst ist ausgeschaltet.',
         enable: 'Einschalten',
         runOnRuntime:
           'Führen Sie dies auf der Laufzeitumgebung aus und prüfen Sie dann erneut:',
@@ -352,12 +367,6 @@ const deDE: LocaleResource<typeof enUS> = {
         enabled: '{{title}} ist eingeschaltet.',
       },
       askAdminFix: 'Bitten Sie einen Administrator, dies zu beheben.',
-      added: {
-        title: 'Hinzugefügt',
-        count_one: '{{count}} Modell hat bereits einen Agent',
-        count_other: '{{count}} Modelle haben bereits einen Agent',
-        auto: 'Automatisch hinzugefügt',
-      },
       addService: '+ Modelldienst hinzufügen',
       addServiceHint: 'Nicht das gewünschte Modell?',
       addRuntime: '+ Laufzeitumgebung hinzufügen',

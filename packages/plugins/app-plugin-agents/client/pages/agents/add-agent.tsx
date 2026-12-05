@@ -1,8 +1,9 @@
 /**
  * "Add agent": one drawer for both kinds. The type comes first (two cards: Chat Agent, Coding Agent); below it, an
- * accordion of where models come from — each model service or coding tool that has models to add, then the sources
- * unavailable now (fixed in place), the agents already added, and a form that adds a model service or connects a
- * runtime in place. Only one section is open at a time, except while searching, when every source with a match opens.
+ * accordion with one section per source — each model service or coding tool, in its own order — and a form that adds a
+ * model service or connects a runtime in place. A model that already has an agent stays in its source, checked and
+ * locked; a source that cannot be used now shows its fix on top of its models. Only one section is open at a time,
+ * except while searching, when every source with a match opens.
  * Checking models is all it takes: each becomes an agent named "source · model", with what it is good at filled in
  * from the suggestion when there is one, the default settings ("Add with default settings" lists them) and enabled at
  * once. Chat models come from `add-agent-chat.tsx`, coding tools from `add-agent-coding.tsx`.
@@ -26,7 +27,7 @@ import type { AgentView } from '../../../shared/agents.js';
 import { agentsKeys } from '../../api/keys.js';
 import { useChatPanel } from '../../chat/provider.js';
 import { AgLoadError } from '../../components/ag-states.js';
-import { AgTag, type Tone } from '../../components/ag-tag.js';
+import { AgTag } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
 import {
@@ -49,26 +50,17 @@ import { useChatSources } from './use-chat-sources.js';
 import { useCodingSources } from './use-coding-sources.js';
 import {
   ADD_SOURCE_ID,
-  ADDED_ID,
+  addableModels,
   defaultOpen,
   matchesModel,
   matchingSources,
   MODELS_SHOWN,
   toggleOpen,
-  UNAVAILABLE_ID,
-  type AvailableSource,
-  type KindSources,
+  type Source,
   type SourceEvents,
 } from './add-agent-sources.js';
 import { KindBadge } from './agent-kind.js';
 import type { AgentKindName } from './agent-kind-utils.js';
-import type { AgentState } from './agent-state.js';
-
-const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
-  enabled: 'green',
-  disabled: 'grey',
-  unreported: 'slate',
-};
 
 /** How long a section that just changed flashes. */
 const FLASH_MS = 1600;
@@ -178,17 +170,12 @@ function AddFlow({
   const current = kind === 'chat' ? chat : coding;
   const picked = selected[kind];
   const searching = query.trim() !== '';
-  // Newly added sources first.
+  // Newly added sources first; the rest keep their own order, whatever their state.
   const available = [
-    ...current.available.filter((source) => fresh.has(source.id)),
-    ...current.available.filter((source) => !fresh.has(source.id)),
+    ...current.sources.filter((source) => fresh.has(source.id)),
+    ...current.sources.filter((source) => !fresh.has(source.id)),
   ];
-  const empty =
-    !current.loading &&
-    !current.error &&
-    available.length === 0 &&
-    current.unavailable.length === 0 &&
-    current.added.length === 0;
+  const empty = !current.loading && !current.error && available.length === 0;
   const isOpen = (id: string): boolean =>
     (openIds ?? new Set([defaultOpen(available)])).has(id);
   const toggle = (id: string) =>
@@ -204,7 +191,7 @@ function AddFlow({
   const setPicked = (next: ReadonlySet<string>) =>
     setSelected((all) => ({ ...all, [kind]: next }));
   const total = available.reduce(
-    (count, source) => count + source.models.length,
+    (count, source) => count + addableModels(source).length,
     0,
   );
 
@@ -334,9 +321,12 @@ function AddFlow({
       </p>
     );
   else {
-    const shown = available.filter((source) =>
-      source.models.some((model) => matchesModel(model, query)),
-    );
+    // Every source is listed, one without models too; a search shows only those with a match.
+    const shown = searching
+      ? available.filter((source) =>
+          source.models.some((model) => matchesModel(model, query)),
+        )
+      : available;
     sections = (
       <>
         {searching && shown.length === 0 ? (
@@ -358,24 +348,12 @@ function AddFlow({
             onShowAll={() => setMore((all) => new Set(all).add(source.id))}
             picked={picked}
             onPick={setPicked}
+            onEdit={(id) => {
+              const agent = agents.find((candidate) => candidate.id === id);
+              if (agent) onEdit(agent);
+            }}
           />
         ))}
-        <UnavailableSection
-          kind={kind}
-          sources={current}
-          query={query}
-          open={isOpen(UNAVAILABLE_ID)}
-          onToggle={() => toggle(UNAVAILABLE_ID)}
-          flash={flash}
-        />
-        <AddedSection
-          sources={current}
-          agents={agents}
-          query={query}
-          open={isOpen(ADDED_ID)}
-          onToggle={() => toggle(ADDED_ID)}
-          onEdit={onEdit}
-        />
         {searching ? null : addSection}
       </>
     );
@@ -521,9 +499,10 @@ function SourceSection({
   onShowAll,
   picked,
   onPick,
+  onEdit,
 }: {
   readonly kind: AgentKindName;
-  readonly source: AvailableSource;
+  readonly source: Source;
   readonly query: string;
   readonly open: boolean;
   readonly onToggle: () => void;
@@ -533,90 +512,198 @@ function SourceSection({
   readonly onShowAll: () => void;
   readonly picked: ReadonlySet<string>;
   readonly onPick: (next: ReadonlySet<string>) => void;
+  /** Opens the agent a model was added as. */
+  readonly onEdit: (agentId: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const searching = query.trim() !== '';
   const models = source.models.filter((model) => matchesModel(model, query));
   const shown = showAll ? models : models.slice(0, MODELS_SHOWN);
-  const chosen = models.filter((model) => picked.has(model.key)).length;
-  const allOn = models.length > 0 && chosen === models.length;
+  const free = addableModels(source);
+  const freeShown = free.filter((model) => matchesModel(model, query));
+  const chosen = free.filter((model) => picked.has(model.key)).length;
+  const added = source.models.filter((model) => model.agent).length;
+  const allOn =
+    freeShown.length > 0 && freeShown.every((m) => picked.has(m.key));
+  // Muted when nothing in it can be checked: every model added, or the source cannot be used now.
+  const done = !source.problem && free.length === 0;
   const toggleModel = (key: string) => {
     const next = new Set(picked);
     if (next.has(key)) next.delete(key);
     else next.add(key);
     onPick(next);
   };
+  const total = t('agents.add.total', { count: source.models.length });
+  const counts = searching
+    ? t('agents.add.matches', { count: models.length })
+    : added > 0
+      ? `${t('agents.add.addedCount', { count: added })} / ${total}`
+      : total;
   return (
     <AccordionSection
       id={source.id}
       open={open}
       onToggle={onToggle}
       flash={flash}
+      muted={source.problem !== null || done}
       testId={`add-agent-source-${source.id}`}
       header={
         <>
-          <span className='shrink-0 font-medium'>{source.title}</span>
+          <span
+            className={cn(
+              'shrink-0',
+              source.problem || done ? 'font-normal' : 'font-medium',
+            )}
+          >
+            {source.title}
+          </span>
           {fresh ? <AgTag tone='blue'>{t('agents.add.new')}</AgTag> : null}
           <span className='hidden min-w-0 truncate text-xs text-muted-foreground sm:block'>
             {source.subtitle}
           </span>
           <span className='flex-1' />
           <span className='shrink-0 text-xs text-muted-foreground'>
-            {chosen > 0 ? (
+            {chosen > 0 && !searching ? (
               <b className='font-medium text-primary'>
                 {t('agents.add.chosen', { count: chosen })}
-                {' / '}
+                {' · '}
               </b>
             ) : null}
-            {searching
-              ? t('agents.add.matches', { count: models.length })
-              : t('agents.add.addable', { count: source.models.length })}
+            {counts}
           </span>
-          <AgTag tone='green' dot className='hidden sm:inline-flex'>
-            {t(kind === 'chat' ? 'agents.add.connected' : 'agents.add.ready')}
-          </AgTag>
+          {source.problem ? (
+            <AgTag tone='amber' dot className='shrink-0'>
+              {source.problem.label}
+            </AgTag>
+          ) : done ? (
+            <AgTag tone='grey' className='hidden shrink-0 sm:inline-flex'>
+              {t('agents.add.allAdded')}
+            </AgTag>
+          ) : (
+            <AgTag tone='green' dot className='hidden shrink-0 sm:inline-flex'>
+              {t(kind === 'chat' ? 'agents.add.connected' : 'agents.add.ready')}
+            </AgTag>
+          )}
         </>
       }
     >
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
-        <span className='hidden sm:inline'>
-          {t(
-            kind === 'chat' ? 'agents.add.fromService' : 'agents.add.fromTool',
-          )}
-        </span>
-        <span className='flex-1' />
-        {source.actions}
-        {source.pageLink ? (
-          <Link
-            to={`${SYSTEM_SETTINGS_ROUTE_PATH}/${kind === 'chat' ? 'models' : 'runtimes'}`}
-            className='inline-flex items-center gap-1 text-primary hover:underline'
-          >
+      {source.problem ? (
+        <div
+          className='space-y-2 border-b bg-amber-50/60 px-3 py-2.5 sm:pl-9 dark:bg-amber-950/20'
+          data-testid={`add-agent-fix-${source.id}`}
+        >
+          <p className='text-xs'>{source.problem.why}</p>
+          {source.problem.fix}
+        </div>
+      ) : (
+        <div className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
+          <span className='hidden sm:inline'>
             {t(
-              kind === 'chat'
-                ? 'agents.add.editService'
-                : 'agents.add.viewRuntimes',
+              done
+                ? kind === 'chat'
+                  ? 'agents.add.allAddedService'
+                  : 'agents.add.allAddedTool'
+                : kind === 'chat'
+                  ? 'agents.add.fromService'
+                  : 'agents.add.fromTool',
             )}
-            <ExternalLinkIcon className='size-3' />
-          </Link>
-        ) : null}
-        {models.length > 1 ? (
-          <button
-            type='button'
-            className='text-primary hover:underline'
-            onClick={() => {
-              const next = new Set(picked);
-              for (const model of models)
-                if (allOn) next.delete(model.key);
-                else next.add(model.key);
-              onPick(next);
-            }}
-            data-testid={`add-agent-select-all-${source.id}`}
-          >
-            {t(allOn ? 'agents.add.selectNone' : 'agents.add.selectAll')}
-          </button>
-        ) : null}
-      </div>
+          </span>
+          <span className='flex-1' />
+          {source.actions}
+          {source.pageLink ? (
+            <Link
+              to={`${SYSTEM_SETTINGS_ROUTE_PATH}/${kind === 'chat' ? 'models' : 'runtimes'}`}
+              className='inline-flex items-center gap-1 text-primary hover:underline'
+            >
+              {t(
+                kind === 'chat'
+                  ? 'agents.add.editService'
+                  : 'agents.add.viewRuntimes',
+              )}
+              <ExternalLinkIcon className='size-3' />
+            </Link>
+          ) : null}
+          {freeShown.length > 1 ? (
+            <button
+              type='button'
+              className='text-primary hover:underline'
+              onClick={() => {
+                const next = new Set(picked);
+                for (const model of freeShown)
+                  if (allOn) next.delete(model.key);
+                  else next.add(model.key);
+                onPick(next);
+              }}
+              data-testid={`add-agent-select-all-${source.id}`}
+            >
+              {t(allOn ? 'agents.add.selectNone' : 'agents.add.selectAll')}
+            </button>
+          ) : null}
+        </div>
+      )}
       {shown.map((model) => {
+        const modelId = model.key.split('\u0000')[1];
+        const name = (
+          <span className='block break-words text-sm'>
+            {model.label}{' '}
+            {model.id ? (
+              <span className='font-mono text-xs text-muted-foreground'>
+                {model.id}
+              </span>
+            ) : null}
+          </span>
+        );
+        if (model.agent) {
+          const agent = model.agent;
+          return (
+            <div
+              key={model.key}
+              className='flex items-start gap-2.5 border-t bg-muted/20 px-3 py-2.5 first:border-t-0 sm:pl-9'
+              title={t('agents.add.lockedHint')}
+              data-testid={`add-agent-added-${agent.id}`}
+            >
+              <Checkbox
+                className='mt-0.5'
+                checked
+                disabled
+                aria-label={model.label}
+              />
+              <span className='min-w-0 flex-1'>
+                {name}
+                <span className='mt-0.5 block text-xs text-muted-foreground'>
+                  {t('agents.add.addedAs')}{' '}
+                  <button
+                    type='button'
+                    className='text-primary hover:underline'
+                    onClick={() => onEdit(agent.id)}
+                  >
+                    {agent.name}
+                  </button>
+                </span>
+              </span>
+              {agent.auto ? (
+                <AgTag tone='grey'>{t('agents.add.autoAdded')}</AgTag>
+              ) : null}
+              <AgTag tone='grey'>{t('agents.add.addedTag')}</AgTag>
+            </div>
+          );
+        }
+        if (source.problem)
+          return (
+            <div
+              key={model.key}
+              className='flex items-start gap-2.5 border-t px-3 py-2.5 text-muted-foreground first:border-t-0 sm:pl-9'
+              data-testid={`add-agent-model-${modelId}`}
+            >
+              <Checkbox
+                className='mt-0.5'
+                checked={false}
+                disabled
+                aria-label={model.label}
+              />
+              <span className='min-w-0 flex-1'>{name}</span>
+            </div>
+          );
         const on = picked.has(model.key);
         return (
           <label
@@ -625,7 +712,7 @@ function SourceSection({
               'flex cursor-pointer items-start gap-2.5 border-t px-3 py-2.5 first:border-t-0 sm:pl-9',
               on ? 'bg-primary/5' : 'hover:bg-muted/40',
             )}
-            data-testid={`add-agent-model-${model.key.split('\u0000')[1]}`}
+            data-testid={`add-agent-model-${modelId}`}
           >
             <Checkbox
               className='mt-0.5'
@@ -634,14 +721,7 @@ function SourceSection({
               onCheckedChange={() => toggleModel(model.key)}
             />
             <span className='min-w-0 flex-1'>
-              <span className='block break-words text-sm'>
-                {model.label}{' '}
-                {model.id ? (
-                  <span className='font-mono text-xs text-muted-foreground'>
-                    {model.id}
-                  </span>
-                ) : null}
-              </span>
+              {name}
               {model.goodAt ? (
                 <span className='mt-0.5 block text-xs text-muted-foreground'>
                   {t('agents.add.goodAt', { text: model.goodAt })}
@@ -673,173 +753,6 @@ function SourceSection({
           </span>
         </div>
       ) : null}
-    </AccordionSection>
-  );
-}
-
-function UnavailableSection({
-  kind,
-  sources,
-  query,
-  open,
-  onToggle,
-  flash,
-}: {
-  readonly kind: AgentKindName;
-  readonly sources: KindSources;
-  readonly query: string;
-  readonly open: boolean;
-  readonly onToggle: () => void;
-  readonly flash: ReadonlySet<string>;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const needle = query.trim().toLowerCase();
-  const list = sources.unavailable
-    .map((source) => ({
-      source,
-      models: source.models.filter(
-        (model) => !needle || model.toLowerCase().includes(needle),
-      ),
-    }))
-    .filter(
-      ({ source, models }) =>
-        !needle ||
-        models.length > 0 ||
-        source.title.toLowerCase().includes(needle),
-    );
-  if (list.length === 0) return null;
-  const count = list.reduce((sum, item) => sum + item.models.length, 0);
-  return (
-    <AccordionSection
-      id={UNAVAILABLE_ID}
-      open={open}
-      onToggle={onToggle}
-      muted
-      flash={list.some(({ source }) => flash.has(source.id))}
-      testId='add-agent-unavailable'
-      header={
-        <>
-          <span className='shrink-0 font-medium'>
-            {t('agents.add.unavailable.title')}
-          </span>
-          <span className='hidden min-w-0 truncate text-xs sm:block'>
-            {list.map(({ source }) => source.title).join(', ')}
-          </span>
-          <span className='flex-1' />
-          <span className='hidden shrink-0 text-xs sm:inline'>
-            {t(
-              kind === 'chat'
-                ? 'agents.add.unavailable.services'
-                : 'agents.add.unavailable.tools',
-              { count: list.length },
-            )}
-            {count > 0
-              ? ` · ${t('agents.add.unavailable.models', { count })}`
-              : null}
-          </span>
-          <AgTag tone='amber' dot>
-            {t('agents.add.unavailable.needsAction')}
-          </AgTag>
-        </>
-      }
-    >
-      {list.map(({ source, models }) => (
-        <div
-          key={source.id}
-          className='space-y-2 border-t px-3 py-3 first:border-t-0 sm:pl-9'
-          data-testid={`add-agent-unavailable-${source.id}`}
-        >
-          <div className='flex flex-wrap items-center gap-2'>
-            <span className='text-sm font-medium'>{source.title}</span>
-            <span className='text-xs text-muted-foreground'>
-              {source.subtitle}
-            </span>
-            <span className='flex-1' />
-            <AgTag tone='amber'>{source.reason}</AgTag>
-          </div>
-          {models.length > 0 ? (
-            <p className='text-xs text-muted-foreground'>{models.join(', ')}</p>
-          ) : null}
-          {source.fix}
-        </div>
-      ))}
-    </AccordionSection>
-  );
-}
-
-function AddedSection({
-  sources,
-  agents,
-  query,
-  open,
-  onToggle,
-  onEdit,
-}: {
-  readonly sources: KindSources;
-  readonly agents: readonly AgentView[];
-  readonly query: string;
-  readonly open: boolean;
-  readonly onToggle: () => void;
-  readonly onEdit: (agent: AgentView) => void;
-}): ReactElement | null {
-  const { t } = useTranslation();
-  const needle = query.trim().toLowerCase();
-  const list = sources.added.filter(
-    (item) =>
-      !needle || `${item.name}\n${item.modelId}`.toLowerCase().includes(needle),
-  );
-  if (list.length === 0) return null;
-  return (
-    <AccordionSection
-      id={ADDED_ID}
-      open={open}
-      onToggle={onToggle}
-      muted
-      testId='add-agent-added'
-      header={
-        <>
-          <span className='shrink-0 font-medium'>
-            {t('agents.add.added.title')}
-          </span>
-          <span className='flex-1' />
-          <span className='shrink-0 text-xs'>
-            {t('agents.add.added.count', { count: list.length })}
-          </span>
-        </>
-      }
-    >
-      {list.map((item) => {
-        const agent = agents.find((candidate) => candidate.id === item.id);
-        return (
-          <div
-            key={item.id}
-            className='flex min-w-0 flex-wrap items-center gap-2 border-t px-3 py-2 text-sm first:border-t-0 sm:pl-9'
-            data-testid={`add-agent-added-${item.id}`}
-          >
-            <AgTag tone={STATE_TONE[item.state]} dot>
-              {t(`agents.state.${item.state}`)}
-            </AgTag>
-            {agent ? (
-              <button
-                type='button'
-                className='min-w-0 truncate text-primary hover:underline'
-                onClick={() => onEdit(agent)}
-              >
-                {item.name}
-              </button>
-            ) : (
-              <span className='min-w-0 truncate'>{item.name}</span>
-            )}
-            {item.auto ? (
-              <AgTag tone='grey'>{t('agents.add.added.auto')}</AgTag>
-            ) : null}
-            <span className='flex-1' />
-            <span className='font-mono text-xs text-muted-foreground'>
-              {item.modelId}
-            </span>
-          </div>
-        );
-      })}
     </AccordionSection>
   );
 }

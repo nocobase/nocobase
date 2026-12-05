@@ -1,8 +1,6 @@
 /**
- * The Chat Agent side of "Add agent": the model services as sources. A service that can answer lists its chat models,
- * those it offers and, for who manages model services, those its provider lists besides; a model added as a Chat Agent
- * is turned on in the service at the same time. A service without an API key or turned off is unavailable, fixed in
- * place (save a key once it connects, or turn it on). `ServiceForm` adds a service in place: a provider, an API key and
+ * The fixes and forms of the Chat Agent side of "Add agent" (`use-chat-sources.tsx` lists the services). A service
+ * without an API key or turned off is fixed in place: save a key once it connects, or turn it on. `ServiceForm` adds a service in place: a provider, an API key and
  * an optional base URL, saved only once the provider lists its models.
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -132,13 +130,9 @@ export function EnableService({
   });
   return (
     <div className='flex flex-wrap items-center gap-2'>
-      <span className='text-xs text-muted-foreground'>
-        {t('agents.add.fix.disabledHint')}
-      </span>
       <Button
         type='button'
         size='sm'
-        variant='outline'
         disabled={enable.isPending}
         onClick={() => enable.mutate()}
         data-testid={`add-agent-fix-enable-${service.name}`}

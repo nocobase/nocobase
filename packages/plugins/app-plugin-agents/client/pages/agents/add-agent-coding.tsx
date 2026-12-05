@@ -1,8 +1,7 @@
 /**
  * The Coding Agent side of "Add agent": the coding tools runtimes report as sources (`GET /api/agents/availableModels`,
- * grouped by tool). A tool a runtime has ready lists the models that have no agent yet, each with what the application
- * or the model catalog suggests it is good at; a tool that needs signing in, is too old or failed detection is
- * unavailable, with its command and a way to check again. `RuntimeForm` connects a runtime in place, as the Runtimes
+ * grouped by tool). A tool that needs signing in, is too old or failed detection shows its fix on top of its models:
+ * its command and a way to check again. `RuntimeForm` connects a runtime in place, as the Runtimes
  * page's "Add runtime" does (`runtimes/connect.tsx`): choose the tools, run the install command, then see what the
  * runtime found once it connects — asked every 3 seconds and at once when the server announces a runtime.
  */
@@ -71,7 +70,7 @@ import {
 import {
   problemLabel,
   toolProblem,
-  UNAVAILABLE_ID,
+  ADD_SOURCE_ID,
   type SourceEvents,
   type ToolProblem,
 } from './add-agent-sources.js';
@@ -144,7 +143,7 @@ export function ToolFix({
       <RedetectTool
         tool={group.tool}
         onDone={async () => {
-          // Read the tool again as the drawer lists it: once a runtime has it ready, it moves up among the sources.
+          // Read the tool again as the drawer lists it: once a runtime has it ready, its models can be checked.
           const answer = await queryClient.fetchQuery({
             queryKey: agentsKeys.availableModelGroups('', ''),
             queryFn: () => api.availableModelGroups({}),
@@ -772,7 +771,8 @@ function Connection({
     events.onRuntime({
       fresh: ready.filter((tool) => !tool.known).map((tool) => tool.tool),
       flash: found.map((tool) => tool.tool),
-      open: ready[0]?.tool ?? UNAVAILABLE_ID,
+      // With none ready, the first tool that needs a fix opens, its fix on top.
+      open: ready[0]?.tool ?? needs[0]?.tool ?? ADD_SOURCE_ID,
       message: ready.length
         ? t(
             needs.length
