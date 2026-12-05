@@ -904,7 +904,11 @@ function ConversationBody({
       {resendNotice ? (
         <p
           role='alert'
-          className={cn('px-3 py-2 text-sm text-destructive', inset)}
+          // Above the list, the notice takes the top space the list would otherwise start with.
+          className={cn(
+            'px-3 py-2 text-sm text-destructive',
+            inset && cn(inset, 'mt-3'),
+          )}
         >
           {t(`chat.resend.${resendNotice}`)}
         </p>
@@ -929,7 +933,9 @@ function ConversationBody({
         <div
           className={cn(
             'flex min-h-full min-w-0 flex-col',
-            page ? cn(PAGE_COLUMN, 'py-6') : 'px-4 pt-3',
+            page
+              ? cn(PAGE_COLUMN, 'py-6')
+              : cn('px-4', !resendNotice && 'pt-3'),
           )}
         >
           {empty ? (
