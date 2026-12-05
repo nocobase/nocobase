@@ -28,6 +28,7 @@ import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { modelSuggestion } from '../../model-suggestion.js';
 import { RedetectTool, ToolFix } from './add-agent-coding.js';
 import {
+  problemLabel,
   toolProblem,
   type AddOutcome,
   type KindSources,
@@ -145,7 +146,7 @@ export function useCodingSources({
       return {
         ...base,
         problem: {
-          label: t(`agents.available.status.${group.status}`),
+          label: problemLabel(t, problem),
           why: t(`agents.add.why.${problem}`),
           fix: <ToolFix group={group} events={events} />,
         },

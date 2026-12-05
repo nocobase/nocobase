@@ -25,13 +25,13 @@ function: Agent configuration and runs
   {
     "key": "agents.add-chat-agent",
     "title": "An administrator adds Chat Agents by checking models",
-    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; models that already have an agent are listed only under Added, where a name opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model that already has an agent stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
     "permission": true
   },
   {
     "key": "agents.add-fix-source",
     "title": "An administrator fixes an unavailable model service from Add agent",
-    "expected": "A model service without an API key is listed under Unavailable now instead of with the models to add; pasting a wrong key shows the connection error and saves nothing, and a working key moves the service up among the sources, opened, with its chat models ready to check.",
+    "expected": "A model service without an API key keeps its place among the services, marked No API key, with the key field above its chat models, which cannot be checked; pasting a wrong key shows the connection error and saves nothing, and a working key leaves the service open, marked Connected, with its chat models ready to check.",
     "permission": true
   },
   {
@@ -43,7 +43,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-runtime-inline",
     "title": "An administrator connects a runtime from Add agent",
-    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the summary names what to fix (sign in, upgrade or look at the failure) and the button reads Later and opens Unavailable now; when none was found the drawer says to install them on the PATH and offers Choose other tools, and Check again shows the tools once the runtime detects them.",
+    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the summary names what to fix (sign in, upgrade or look at the failure) and the button reads Later and opens that tool's own section with its fix on top; when none was found the drawer says to install them on the PATH and offers Choose other tools, and Check again shows the tools once the runtime detects them.",
     "permission": true,
     "requires": ["runner"]
   },
@@ -143,7 +143,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-redetect-tool",
     "title": "An administrator detects a coding tool again after signing it in",
-    "expected": "Under Unavailable now, Check again on a tool that needed sign-in names the runtimes it asks and, once they report it ready, moves the tool up among the sources, opened, with its models to check.",
+    "expected": "In the section of a tool that needs sign-in, Check again names the runtimes it asks and, once they report it ready, leaves the tool open, marked Available, with its models to check.",
     "permission": true,
     "requires": ["runner"]
   }

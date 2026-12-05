@@ -538,7 +538,9 @@ function SourceSection({
     ? t('agents.add.matches', { count: models.length })
     : added > 0
       ? `${t('agents.add.addedCount', { count: added })} / ${total}`
-      : total;
+      : source.models.length > 0
+        ? total
+        : '';
   return (
     <AccordionSection
       id={source.id}
@@ -662,8 +664,9 @@ function SourceSection({
               title={t('agents.add.lockedHint')}
               data-testid={`add-agent-added-${agent.id}`}
             >
+              {/* Locked: greyed out so it reads apart from a model checked to add. */}
               <Checkbox
-                className='mt-0.5'
+                className='mt-0.5 opacity-50 grayscale'
                 checked
                 disabled
                 aria-label={model.label}

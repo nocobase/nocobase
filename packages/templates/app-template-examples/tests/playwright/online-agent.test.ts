@@ -86,6 +86,20 @@ test('streams through the installed chat, persists across reload and stops indep
       page.getByRole('columnheader', { name: 'Good at' }),
     ).toHaveCount(0);
     await screenshot('online-agent-added.png');
+    // Added, the model stays in its service, checked and locked, naming its agent.
+    await page.getByTestId('agents-available-open').click();
+    await drawer.getByTestId('add-agent-search').fill('fixture-chat');
+    const added = drawer.getByTestId(`add-agent-added-${chatAgentIds[0]}`);
+    await expect(added).toContainText(
+      'Added as Browser smoke local model · fixture-chat',
+    );
+    await expect(added.getByRole('checkbox')).toBeChecked();
+    await expect(added.getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
     await page.goto(app + '/');
     await page.getByTestId('chat-header-button').click();
     const panel = page.getByTestId('chat-panel');

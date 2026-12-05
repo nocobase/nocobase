@@ -790,7 +790,7 @@ describe('the Agent page', () => {
     expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(false);
     expect(
       within(gemini).getByTestId('add-agent-source-gemini-header'),
-    ).toHaveTextContent('agents.available.status.needsSetup');
+    ).toHaveTextContent('agents.add.runtime.signIn');
     fireEvent.click(
       within(sheet).getByTestId('add-agent-source-gemini-header'),
     );
