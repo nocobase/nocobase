@@ -284,9 +284,9 @@ export function useCodingSources({
     const results = await Promise.all(
       keys.map(async (key): Promise<Result> => {
         const row = rows.get(key);
+        const tool = key.split('\u0000')[0] as AgentTool;
+        if (unread.has(tool)) return { key, error: unread.get(tool) };
         try {
-          const failedRead = unread.get(key.split('\u0000')[0] as AgentTool);
-          if (failedRead) throw failedRead;
           // Nothing is added or enabled for a model no runtime offers now.
           if (row?.availability !== 'available') throw new NotOfferedNow(key);
           // A model whose agent was disabled enables that agent again, its settings kept.
