@@ -1,0 +1,70 @@
+# Real directory servers for `pnpm test:integration` (scripts/test-integration.mjs), which starts them in a disposable
+# Compose project with random published ports and removes them afterwards. Both join Docker's default bridge network
+# rather than a network of their own, so starting them never allocates an address pool.
+services:
+  certs:
+    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
+    network_mode: none
+    entrypoint: ['/bin/sh', '/fixtures/make-certs.sh']
+    volumes:
+      - certs:/certs
+      - ./tests/fixtures/directories:/fixtures:ro
+
+  # A Samba Active Directory domain controller serving LDAP only: sAMAccountName, userPrincipalName, objectGUID,
+  # memberOf, LDAP_MATCHING_RULE_IN_CHAIN and userAccountControl behave as in Windows Active Directory. Like AD, it
+  # refuses simple binds over unencrypted LDAP.
+  samba:
+    image: smblds/smblds@sha256:3dd5612be21158f10648a9be72c00bdade799ee9b1e99ed989eac9d3a185f613
+    network_mode: bridge
+    hostname: dc1
+    environment:
+      REALM: CORP.EXAMPLE.TEST
+      DOMAIN: CORP
+      ADMINPASS: Adm1n-Test-Passw0rd
+      INSECURE_PASSWORDSETTINGS: 'true'
+    ports:
+      - '127.0.0.1::389'
+      - '127.0.0.1::636'
+    volumes:
+      - certs:/certs:ro
+      - ./tests/fixtures/directories/samba-tls.sh:/entrypoint.d/10-tls.sh:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          "LDAPTLS_REQCERT=never ldapsearch -x -H ldaps://localhost -s base -b '' namingContexts > /dev/null 2>&1",
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
+  # OpenLDAP with inetOrgPerson users, groupOfNames groups and StartTLS on 389.
+  openldap:
+    image: osixia/openldap:1.5.0@sha256:18742e9c449c9c1afe129d3f2f3ee15fb34cc43e5f940a20f3399728f41d7c28
+    network_mode: bridge
+    command: --copy-service
+    environment:
+      LDAP_ORGANISATION: Example
+      LDAP_DOMAIN: example.test
+      LDAP_ADMIN_PASSWORD: admin-test-password
+      LDAP_TLS_CRT_FILENAME: server.pem
+      LDAP_TLS_KEY_FILENAME: server.key
+      LDAP_TLS_CA_CRT_FILENAME: ca.pem
+      LDAP_TLS_DH_PARAM_FILENAME: dhparam.pem
+      LDAP_TLS_VERIFY_CLIENT: never
+    ports:
+      - '127.0.0.1::389'
+    volumes:
+      - certs:/container/service/slapd/assets/certs:ro
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'ldapsearch -x -H ldap://localhost -D cn=admin,dc=example,dc=test -w admin-test-password -s base -b dc=example,dc=test > /dev/null 2>&1',
+        ]
+      interval: 2s
+      timeout: 5s
+      retries: 90
+
+volumes:
+  certs:
