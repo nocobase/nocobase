@@ -69,7 +69,7 @@ https://docs.nocobase.com/ja-JP/getting-started/develop-your-first-app/ を読�
 <summary>またはターミナルから手動で作成する</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check

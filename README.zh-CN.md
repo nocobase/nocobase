@@ -69,7 +69,7 @@ https://github.com/user-attachments/assets/2899e714-40c2-4636-ab36-1b1333645ecc
 <summary>或通过终端命令行手动创建</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
