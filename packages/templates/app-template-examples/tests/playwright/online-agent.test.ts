@@ -922,14 +922,6 @@ test('keeps disabled agents that cannot run now out of reach in Add agent, but o
       name: string;
     };
     await disable(coding.id);
-    expect(
-      (
-        await page.request.post(
-          app + `/api/agents/runners/${offlineRunner}/revoke`,
-          { headers: mutationHeaders() },
-        )
-      ).ok(),
-    ).toBe(true);
 
     // A model service with a disabled agent, then turned off itself.
     const serviceResponse = await post('agents/services', {
@@ -964,8 +956,35 @@ test('keeps disabled agents that cannot run now out of reach in Add agent, but o
     await page.getByTestId('agents-available-open').click();
     await drawer.getByTestId('agents-add-coding').click();
     await drawer.getByTestId('add-agent-search').fill(tag);
-    // The tool is ready through the other runtime, yet the agent's own model is offered by none: not checkable.
+    // Checked while its runtime is there, then the only runtime offering it is revoked before Enable 1: adding reads
+    // the tool again, leaves the agent disabled and says why.
     const offlineRow = drawer.getByTestId(`add-agent-disabled-${coding.id}`);
+    const submit = drawer.getByTestId('add-agent-submit');
+    await offlineRow.getByRole('checkbox').check();
+    await expect(submit).toHaveText('Enable 1');
+    await screenshot('add-agent-coding-withdrawn-before-submit.png');
+    expect(
+      (
+        await page.request.post(
+          app + `/api/agents/runners/${offlineRunner}/revoke`,
+          { headers: mutationHeaders() },
+        )
+      ).ok(),
+    ).toBe(true);
+    await submit.click();
+    await expect(
+      page
+        .getByText(/No runtime offers it any more, so it was left as it was\./)
+        .first(),
+    ).toBeVisible();
+    const after = await page.request.get(app + `/api/agents/${coding.id}`, {
+      headers,
+    });
+    expect((await after.json()).data).toMatchObject({ status: 'disabled' });
+    await expect(drawer).toBeVisible();
+    await expect(submit).toBeDisabled();
+    await screenshot('add-agent-coding-withdrawn-after-submit.png');
+    // The tool is ready through the other runtime, yet the agent's own model is offered by none: not checkable.
     await expect(offlineRow).toContainText('Unavailable now');
     await expect(offlineRow.getByRole('checkbox')).toBeDisabled();
     await expect(
