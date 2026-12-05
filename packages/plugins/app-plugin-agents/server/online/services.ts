@@ -470,6 +470,21 @@ export function createModelServices(deps: {
       sort: (sort) => [sort.field('sort').asc(), sort.field('name').asc()],
     });
 
+  /**
+   * Locks the service's row until the transaction ends, changing nothing: an update of its name to itself, which every
+   * dialect turns into a row lock (SQLite, the whole database).
+   */
+  async function lockServiceRow(
+    conn: DatabaseConnection,
+    name: string,
+  ): Promise<void> {
+    await conn.query
+      .updateTable(SERVICES)
+      .set({ name })
+      .where('name', '=', name)
+      .execute();
+  }
+
   async function stored(
     conn: DatabaseConnection,
     name: string,
@@ -617,6 +632,9 @@ export function createModelServices(deps: {
 
     update(name, input) {
       return deps.tx.run(async ({ conn }) => {
+        // Lock the service's row before reading it: two updates adding models at once would otherwise both merge
+        // into the same list they read, and the later write would drop what the earlier one added.
+        await lockServiceRow(conn, name);
         const current = await stored(conn, name);
         const baseUrl =
           input.baseUrl === undefined
