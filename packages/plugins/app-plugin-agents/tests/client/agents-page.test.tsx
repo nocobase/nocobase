@@ -765,19 +765,25 @@ describe('the Agent page', () => {
       status: 'needsSetup',
       recommendedCount: 0,
     });
-    api.routes['agents/runners'] = () => [
-      runner('r1', {
-        name: 'dev-2',
-        tools: [
-          {
-            kind: 'gemini',
-            version: '1.4.0',
-            authenticated: false,
-            models: [{ id: 'gemini-3-pro', name: 'Gemini 3 Pro' }],
-          },
-        ],
-      }),
-    ];
+    // The runtime list carries no models; the runtime's own report does.
+    const reported = runner('r1', {
+      name: 'dev-2',
+      tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
+    });
+    api.routes['agents/runners'] = () => [reported];
+    api.routes['agents/runners/r1'] = () => ({
+      ...reported,
+      tools: [
+        {
+          kind: 'gemini',
+          version: '1.4.0',
+          authenticated: false,
+          status: 'needsLogin',
+          statusReason: 'notLoggedIn',
+          models: [{ id: 'gemini-3-pro', name: 'Gemini 3 Pro' }],
+        },
+      ],
+    });
     let keyWorks = false;
     api.routes['agents/services'] = () => [
       { ...deepseek, apiKeySet: keyWorks },

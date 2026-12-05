@@ -107,23 +107,43 @@ export function useCodingSources({
   const rowsOf = (index: number): readonly AvailableModel[] =>
     rowQueries[index]?.data ?? [];
   // The available-models list counts only what a signed-in, ready tool reports, so a tool that cannot be used now
-  // lists the models its runtimes reported for it, read from the same runtime list its fix reads.
-  const blocked = groups.some((group) => group.status !== 'available');
+  // lists the models its runtimes reported for it. The runtime list carries no models: each runtime that offers such a
+  // tool is read on its own, as the tool's fix reads it for the sign-in command.
+  const blocked = new Set(
+    groups
+      .filter((group) => group.status !== 'available')
+      .map((group) => group.tool),
+  );
   const runners = useQuery({
     queryKey: agentsKeys.runners,
     queryFn: () => api.runners(),
-    enabled: active && blocked,
+    enabled: active && blocked.size > 0,
+  });
+  const offering = (runners.data ?? []).filter((runner) =>
+    runner.tools.some(
+      (info) =>
+        blocked.has(info.kind) &&
+        (runner.enabledTools ?? [info.kind]).includes(info.kind),
+    ),
+  );
+  const reports = useQueries({
+    queries: offering.map((runner) => ({
+      queryKey: agentsKeys.runner(runner.id),
+      queryFn: () => api.runner(runner.id),
+      enabled: active,
+    })),
   });
   const reportedOf = (tool: AgentTool) => {
     const seen = new Map<string, string | undefined>();
-    for (const runner of runners.data ?? [])
-      if ((runner.enabledTools ?? [tool]).includes(tool))
-        for (const info of runner.tools)
-          if (info.kind === tool)
-            for (const model of info.models ?? []) {
-              const id = normalizeModel(tool, model.id);
-              if (id && !seen.has(id)) seen.set(id, model.name);
-            }
+    offering.forEach((runner, index) => {
+      if (!(runner.enabledTools ?? [tool]).includes(tool)) return;
+      for (const info of reports[index]?.data?.tools ?? [])
+        if (info.kind === tool)
+          for (const model of info.models ?? []) {
+            const id = normalizeModel(tool, model.id);
+            if (id && !seen.has(id)) seen.set(id, model.name);
+          }
+    });
     return seen;
   };
 
