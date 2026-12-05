@@ -47,7 +47,7 @@ test('internal hard links survive safe host extraction', async () => {
     const result = await deduplicateStaging(root);
     assert.equal(result.links, 1);
     const archive = path.join(root, 'probe.tgz');
-    tar.c({ cwd: root, file: archive, gzip: true, sync: true }, ['dist']);
+    await tar.c({ cwd: root, file: archive, gzip: true }, ['dist']);
     const catalog = new DeploymentCatalog({
       deploymentsDir: path.join(root, 'revisions'),
       volumesDir: path.join(root, 'volumes'),
@@ -74,10 +74,11 @@ test('internal hard links survive safe host extraction', async () => {
     const a = await stat(path.join(expanded, 'a.js')),
       b = await stat(path.join(expanded, 'b.js'));
     assert.equal(a.ino, b.ino);
-    assert.equal(a.mode & 0o777, 0o644);
+    const umask = process.umask();
+    assert.equal(a.mode & 0o777, 0o644 & ~umask);
     assert.equal(
       (await stat(path.join(expanded, 'executable.js'))).mode & 0o777,
-      0o755,
+      0o755 & ~umask,
     );
     assert.equal(
       await readFile(path.join(expanded, 'b.js'), 'utf8'),

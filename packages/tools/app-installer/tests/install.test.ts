@@ -352,6 +352,14 @@ describe('install', () => {
 
   it('cleans up after an interrupt during the migration', async () => {
     const world = createWorld({ hangOn: 'db apply' });
+    const migration = Promise.withResolvers<void>();
+    const run = world.run;
+    world.run = (command, args, options) => {
+      const result = run(command, args, options);
+      if ([command, ...args].join(' ').includes('db apply'))
+        migration.resolve();
+      return result;
+    };
     const pending = installer(world, [
       'install',
       '--archive',
@@ -360,7 +368,12 @@ describe('install', () => {
       '--port',
       PORT,
     ]);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await Promise.race([
+      migration.promise,
+      pending.then(() => {
+        throw new Error('Installer finished before migration started');
+      }),
+    ]);
     process.emit('SIGINT', 'SIGINT');
     const result = await pending;
 
