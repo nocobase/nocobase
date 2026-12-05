@@ -166,8 +166,10 @@ describe('SettingsShell', () => {
     expect(workspace?.children).toHaveLength(2);
     expect(workspace?.firstElementChild).toBe(content);
     expect(workspace?.lastElementChild).toBe(embedContainer);
+    expect(content).toHaveAttribute('id', 'nocobase-app-container');
     expect(content).toHaveStyle({
       flex: '1',
+      transform: 'translateZ(0)',
       minWidth: '0',
       minHeight: '0',
       overflow: 'hidden',
