@@ -1773,6 +1773,27 @@ const jaJP: LocaleResource<typeof enUS> = {
     saved: 'デフォルトのチャットモデルは{{model}}になりました。',
   },
   services: {
+    agents: {
+      option: '新しくチェックしたチャットモデルに Agent を追加（{{count}} 件）',
+      optionHint:
+        'モデルごとに Chat Agent を 1 つ作成します。あとで Agent 一覧で変更や無効化ができます。',
+      has: 'Agent あり',
+      hasOff: 'Agent あり（無効）',
+      saved_one: '{{title}} を保存し、{{count}} 件の Agent を追加しました',
+      saved_other: '{{title}} を保存し、{{count}} 件の Agent を追加しました',
+      added_one: '{{count}} 件の Agent を追加しました',
+      added_other: '{{count}} 件の Agent を追加しました',
+      failed_one: '{{count}} 件の Agent を追加できませんでした：',
+      failed_other: '{{count}} 件の Agent を追加できませんでした：',
+      failedModel: '{{model}}（{{reason}}）',
+      retry: '再試行',
+      view: '表示',
+      viewAgents: 'Agent を表示',
+      existing: 'Agent が既にあるため追加しませんでした：',
+      checking: 'Agent が既にあるモデルを確認しています…',
+      checkFailed:
+        'Agent が既にあるモデルを確認できませんでした。保存時にそれらはスキップされます。',
+    },
     list: 'モデルサービス',
     columns: {
       name: '名前',

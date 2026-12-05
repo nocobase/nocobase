@@ -1812,6 +1812,27 @@ const deDE: LocaleResource<typeof enUS> = {
     saved: 'Das Standard-Chat-Modell ist jetzt {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Agenten für neu ausgewählte Chatmodelle hinzufügen ({{count}})',
+      optionHint:
+        'Jedes Modell erhält einen eigenen Chat Agent, den Sie später in der Agentenliste ändern oder deaktivieren können.',
+      has: 'Hat einen Agenten',
+      hasOff: 'Hat einen Agenten (aus)',
+      saved_one: '{{title}} gespeichert, {{count}} Agent hinzugefügt.',
+      saved_other: '{{title}} gespeichert, {{count}} Agenten hinzugefügt.',
+      added_one: '{{count}} Agent hinzugefügt.',
+      added_other: '{{count}} Agenten hinzugefügt.',
+      failed_one: '{{count}} Agent konnte nicht hinzugefügt werden:',
+      failed_other: '{{count}} Agenten konnten nicht hinzugefügt werden:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Erneut versuchen',
+      view: 'Anzeigen',
+      viewAgents: 'Agenten anzeigen',
+      existing: 'Hatte bereits einen Agenten:',
+      checking: 'Prüfe, welche bereits einen Agenten haben…',
+      checkFailed:
+        'Konnte nicht prüfen, welche bereits einen Agenten haben; beim Speichern werden diese übersprungen.',
+    },
     list: 'Musterdienste',
     columns: {
       name: 'Name',

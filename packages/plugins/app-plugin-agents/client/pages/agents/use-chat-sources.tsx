@@ -10,7 +10,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import type { AgentView } from '../../../shared/agents.js';
+import { newChatAgent, type AgentView } from '../../../shared/agents.js';
 import type {
   ModelOption,
   ModelService,
@@ -294,13 +294,7 @@ export function useChatSources({
       try {
         const agentsAdded = await api.createChatAgents({
           modelService: name,
-          agents: fresh.map((model) => ({
-            model,
-            description: null,
-            effort: null,
-            chatRoles: null,
-            enabled: true,
-          })),
+          agents: fresh.map(newChatAgent),
         });
         created.push(...agentsAdded);
       } catch (error) {

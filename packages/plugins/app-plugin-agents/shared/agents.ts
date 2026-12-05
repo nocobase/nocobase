@@ -284,6 +284,22 @@ export interface ChatAgentCreateInput {
 }
 
 /**
+ * A new Chat Agent for a chat model, as adding one by checking its model makes it: no description or effort of its
+ * own, open to everyone, enabled.
+ */
+export function newChatAgent(
+  model: string,
+): ChatAgentCreateInput['agents'][number] {
+  return {
+    model,
+    description: null,
+    effort: null,
+    chatRoles: null,
+    enabled: true,
+  };
+}
+
+/**
  * Whether a tool's models can be created into agents right now, computed per model from the online runners currently
  * offering it (never an offline one, never another model's runner): `available` when at least one does; otherwise the
  * most actionable reason none does, read from their own reports (`ToolStatusReason`, bucketed: `notLoggedIn`,

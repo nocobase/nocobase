@@ -37,6 +37,7 @@ import type {
   ModelKind,
   ModelRef,
   ModelProviderOption,
+  ModelServiceSaved,
   ModelServiceView,
   ProviderModels,
   UpdateModelServiceRequest,
@@ -151,14 +152,14 @@ export class AgentsApi {
 
   public createService(
     input: CreateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send('services', 'POST', input);
   }
 
   public updateService(
     name: string,
     input: UpdateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send(`services/${id(name)}`, 'PATCH', input);
   }
 

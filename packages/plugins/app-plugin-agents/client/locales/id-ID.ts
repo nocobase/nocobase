@@ -1761,6 +1761,27 @@ const idID: LocaleResource<typeof enUS> = {
     saved: 'Model obrolan default sekarang adalah {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Tambahkan agen untuk model chat yang baru dicentang ({{count}})',
+      optionHint:
+        'Setiap model mendapat Chat Agent sendiri, yang nanti dapat Anda ubah atau nonaktifkan di daftar agen.',
+      has: 'Sudah punya agen',
+      hasOff: 'Sudah punya agen (nonaktif)',
+      saved_one: '{{title}} disimpan, {{count}} agen ditambahkan.',
+      saved_other: '{{title}} disimpan, {{count}} agen ditambahkan.',
+      added_one: '{{count}} agen ditambahkan.',
+      added_other: '{{count}} agen ditambahkan.',
+      failed_one: '{{count}} agen tidak dapat ditambahkan:',
+      failed_other: '{{count}} agen tidak dapat ditambahkan:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Coba lagi',
+      view: 'Lihat',
+      viewAgents: 'Lihat agen',
+      existing: 'Sudah punya agen:',
+      checking: 'Memeriksa model mana yang sudah punya agen…',
+      checkFailed:
+        'Tidak dapat memeriksa model mana yang sudah punya agen; saat menyimpan, model tersebut dilewati.',
+    },
     list: 'Layanan model',
     columns: {
       name: 'Nama',

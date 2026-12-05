@@ -1780,6 +1780,27 @@ const zhTW: LocaleResource<typeof enUS> = {
     saved: '預設聊天模型現在為 {{model}}。',
   },
   services: {
+    agents: {
+      option: '為新勾選的對話模型新增 Agent（{{count}} 個）',
+      optionHint:
+        '每個模型建立一個 Chat Agent，之後可以在 Agent 列表裡修改或停用。',
+      has: '已有 Agent',
+      hasOff: '已有 Agent（已停用）',
+      saved_one: '已儲存 {{title}}，已新增 {{count}} 個 Agent',
+      saved_other: '已儲存 {{title}}，已新增 {{count}} 個 Agent',
+      added_one: '已新增 {{count}} 個 Agent',
+      added_other: '已新增 {{count}} 個 Agent',
+      failed_one: '{{count}} 個 Agent 新增失敗：',
+      failed_other: '{{count}} 個 Agent 新增失敗：',
+      failedModel: '{{model}}（{{reason}}）',
+      retry: '重試',
+      view: '查看',
+      viewAgents: '查看 Agent',
+      existing: '已有 Agent，未重複新增：',
+      checking: '正在核對哪些模型已有 Agent…',
+      checkFailed:
+        '無法核對哪些模型已有 Agent；儲存時會略過已有 Agent 的模型。',
+    },
     list: '模特兒服務',
     columns: {
       name: '名稱',

@@ -298,8 +298,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       chosen: '{{count}} selecionado(s)',
       total_one: '{{count}} no total',
       total_other: '{{count}} no total',
+      total_many: '{{count}} no total',
       addedCount_one: '{{count}} adicionados',
       addedCount_other: '{{count}} adicionados',
+      addedCount_many: '{{count}} adicionados',
       allAdded: 'Todos adicionados',
       allAddedService: 'Todos os modelos deste serviço têm um agente ativado',
       allAddedTool: 'Todos os modelos desta ferramenta têm um agente ativado',
@@ -1817,6 +1819,31 @@ const ptBR: LocaleResource<typeof enUS> = {
     saved: 'O modelo de chat padrão agora é {{model}}.',
   },
   services: {
+    agents: {
+      option:
+        'Adicionar agentes para os modelos de chat recém-marcados ({{count}})',
+      optionHint:
+        'Cada modelo recebe seu próprio Chat Agent, que você pode alterar ou desativar depois na lista de agentes.',
+      has: 'Tem um agente',
+      hasOff: 'Tem um agente (desativado)',
+      saved_one: '{{title}} salvo, {{count}} agente adicionado.',
+      saved_other: '{{title}} salvo, {{count}} agentes adicionados.',
+      saved_many: '{{title}} salvo, {{count}} agentes adicionados.',
+      added_one: '{{count}} agente adicionado.',
+      added_other: '{{count}} agentes adicionados.',
+      added_many: '{{count}} agentes adicionados.',
+      failed_one: 'Não foi possível adicionar {{count}} agente:',
+      failed_other: 'Não foi possível adicionar {{count}} agentes:',
+      failed_many: 'Não foi possível adicionar {{count}} agentes:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Tentar novamente',
+      view: 'Ver',
+      viewAgents: 'Ver agentes',
+      existing: 'Já tinha um agente:',
+      checking: 'Verificando quais já têm um agente…',
+      checkFailed:
+        'Não foi possível verificar quais já têm um agente; ao salvar, eles são ignorados.',
+    },
     list: 'Serviços modelo',
     columns: {
       name: 'Nome',
