@@ -221,7 +221,11 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     );
     router.route(
       '/agents',
-      createModelRoutes(services, person, personOrScopedKey),
+      createModelRoutes(services, person, personOrScopedKey, {
+        logger: container.has(loggingToken)
+          ? container.resolve(loggingToken).getLogger('agents')
+          : undefined,
+      }),
     );
     router.route(
       '/agents',

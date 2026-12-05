@@ -4,14 +4,14 @@ Add an agent from the live available-model list, already enabled. Only the appli
 
 ## Enabling agents
 
-- Someone who manages agents (`agents.agents` manage) adds one with `POST /api/agents/runnerAgents` (`agent create`), writing what it is good at — the project manager hands it work by this — and optionally its default reasoning effort. The page starts the description from the catalog's suggestion.
-- Every change names the agent's revision (`expectedRevision`); `REVISION_CONFLICT` means someone changed it since, so read it again. `GOOD_AT_REQUIRED`: enabling needs a description. `EFFORT_UNSUPPORTED`: the tool does not take that effort. `AGENT_MANAGED`: an App's own agent is changed through the App.
+- Someone who manages agents (`agents.agents` manage) adds one with `POST /api/agents/runnerAgents` (`agent create`), optionally with what it is good at and its default reasoning effort. The Add agent drawer fills the description from the application's `modelDescriptions`, else the catalog's suggestion, and leaves it empty when neither knows the model.
+- Every change names the agent's revision (`expectedRevision`); `REVISION_CONFLICT` means someone changed it since, so read it again. What it is good at (`--good-at`) is optional. `EFFORT_UNSUPPORTED`: the tool does not take that effort. `AGENT_MANAGED`: an App's own agent is changed through the App.
 - Disabling an agent withdraws its queued runs and announces `agent.removed` (`reason` `disabled`); the App lets go of the work it gave the agent. Work for an agent that is not enabled is refused with `AGENT_NOT_ENABLED`.
 - Anyone signed in reads the agents (`GET /api/agents`, `agent list-all`); `GET /api/agents/agentNames` names every agent there has been, for runs that name a removed one.
 
 ## Available models
 
-The page defaults to enabled agents, with “Show disabled” to include disabled agents. Available models are computed live, grouped by tool and searchable. “Added” means an enabled or disabled runner agent exists. Adding enables directly; adding the same combination again returns `AGENT_EXISTS`. Edit the existing agent to enable it again. The old discovery ignore/restore and cleanup routes and commands have been removed.
+The agent list opens on Enabled. To re-enable an agent, open Disabled and choose Enable from its row menu. Available models are computed live, grouped by tool and searchable. “Added” means an enabled or disabled runner agent exists. Adding enables directly; adding the same combination again returns `AGENT_EXISTS`. The old discovery ignore/restore and cleanup routes and commands have been removed.
 
 ## Where an agent can run
 

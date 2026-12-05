@@ -5,6 +5,8 @@ import {
 import { OnlineAgentUIStreams } from './online/agent/transport/streams.js';
 import type { OnlineAgentRecoveryConfig } from './online/agent/types.js';
 import { OnlineAgentConfigurator } from './online/agent/configuration.js';
+import { registerChatAgentScope } from './online/agent/chat-agent-scope.js';
+import { usableChatAgents } from './core/agents/chat-agents.js';
 import { RunnerOnlineAgentAdapter } from './online/agent/runner/backend.js';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import { OnlineAgentService } from './online/agent/service.js';
@@ -429,6 +431,9 @@ export function createAgents(deps: AgentsDeps): Agents {
     ids,
     clock,
     people,
+    ...(modelServicesEnabled
+      ? { modelServices: () => modelServices.list() }
+      : {}),
     owned: {
       withdrawQueued: async (unit, agentId, byUserId) => {
         await runs.withdrawQueued(
@@ -577,6 +582,12 @@ export function createAgents(deps: AgentsDeps): Agents {
     people,
     settings: chat,
     nativeAvailable,
+    chatAgentsAvailable: async (audience) =>
+      usableChatAgents(
+        await agents.list(),
+        await modelServices.list(),
+        audience,
+      ).length > 0,
     nativeHistory: async (values) =>
       sessions.native.messages.public(
         await sessions.native.messages.validate(values),
@@ -597,6 +608,7 @@ export function createAgents(deps: AgentsDeps): Agents {
     onError: (error) => onError('OnlineAgent UI recovery failed.', error),
   });
   const configurator = new OnlineAgentConfigurator();
+  registerChatAgentScope(configurator, skills);
   const runnerOnlineAgent = new RunnerOnlineAgentAdapter({
     configurator,
     measure: deps.measureOnlineAgent,
@@ -704,19 +716,25 @@ export function createAgents(deps: AgentsDeps): Agents {
         userId,
         now: clock.now(),
       }),
-    views: async (conn, userId, options) =>
-      agentViews(
-        conn,
-        (await listAgents(conn)).filter((agent) => agent.source === 'runner'),
-        {
-          availability,
-          userId,
-          canEdit: options.canEdit,
-          now: clock.now(),
-          suggestion: agents.suggestion,
-          actionsOf: agentActions,
-        },
-      ),
+    views: async (conn, userId, options) => {
+      const shown = (await listAgents(conn)).filter(
+        (agent) =>
+          agent.source === 'runner' ||
+          (modelServicesEnabled && agent.source === 'service'),
+      );
+      return agentViews(conn, shown, {
+        availability,
+        userId,
+        canEdit: options.canEdit,
+        now: clock.now(),
+        suggestion: agents.suggestion,
+        actionsOf: agentActions,
+        // Only Chat Agents need the services, which cost a read.
+        modelServices: shown.some((agent) => agent.source === 'service')
+          ? await modelServices.list()
+          : [],
+      });
+    },
     eligibility,
     app,
     cli,

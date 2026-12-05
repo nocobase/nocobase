@@ -112,6 +112,7 @@ export interface AgentChatLocale {
     readonly unarchive: string;
     readonly you: string;
     readonly agentGone: string;
+    readonly chatAgentGone: string;
     readonly anyAgent: string;
     readonly loadFailed: string;
     readonly notFound: string;
@@ -660,6 +661,8 @@ const agentChatEnUS: AgentChatLocale = {
     unarchive: 'Unarchive',
     you: 'You',
     agentGone: 'Deleted agent',
+    chatAgentGone:
+      'This conversation’s agent is no longer available: you can read the conversation, but not continue it. Start a new one with another agent.',
     anyAgent: 'Agent',
     loadFailed: 'Could not load the conversation',
     notFound: 'This conversation cannot be opened',

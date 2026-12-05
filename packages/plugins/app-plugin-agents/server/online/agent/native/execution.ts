@@ -54,6 +54,7 @@ import type { ModelRef, ReasoningLevel } from '../../../../shared/models.js';
 import { conflict, invalid } from '../../../kernel/errors.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
+import { CHAT_AGENT_SCOPE } from '../chat-agent-scope.js';
 import type { OnlineAgentSessionManager } from '../contracts.js';
 import type { OnlineAgentCall } from '../persistence/types.js';
 import type {
@@ -62,9 +63,11 @@ import type {
 } from './types.js';
 
 function usageSource(
-  scopes: readonly string[],
+  selected: readonly string[],
   conversationSource: string,
 ): string {
+  // A Chat Agent's default skills are not a behavior of their own: its usage stays the panel's.
+  const scopes = selected.filter((scope) => scope !== CHAT_AGENT_SCOPE);
   // Application-defined native assistants share the built-in agent ID and select their behavior by scope.
   const source = scopes.length
     ? `agents.online:${scopes.map((scope) => scope.replaceAll('%', '%25').replaceAll('+', '%2B')).join('+')}`

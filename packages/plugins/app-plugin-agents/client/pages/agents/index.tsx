@@ -1,6 +1,6 @@
 /**
- * Route `/agents`: the agents people give work to, added from reported models or the application’s recommendations
- * (`runner-agents.tsx`).
+ * Route `/agents`: the Chat Agents (a model service's chat models) and the Coding Agents (coding tools runtimes report)
+ * in one list (`runner-agents.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -15,7 +15,7 @@ export default function AgentsPage(): ReactElement {
     <PageContainer>
       <PageHeader
         title={t('agents.title')}
-        description={t('agents.description')}
+        description={t('agents.pageDescription')}
       />
       <RunnerAgentsSection />
     </PageContainer>

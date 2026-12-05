@@ -82,6 +82,16 @@ export const packageSuites = [
     tests: ['tests/chat-roles-race.test.ts'],
   },
   {
+    // Adding models to one model service at the same moment locks its row before reading, so neither drops the other's.
+    paths: [
+      'packages/plugins/app-plugin-agents/server/online/services.ts',
+      'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-agents',
+    tests: ['tests/services-race.test.ts'],
+  },
+  {
     // Candidate pagination must preserve cursor order and avoid duplicate claims on PostgreSQL.
     paths: [
       'packages/plugins/app-plugin-agents/server/core/runs/claim.ts',

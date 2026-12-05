@@ -48,6 +48,7 @@ async function startScene(page: Page) {
   const fixture = await createOnlineAgentModelFixture({ scene: 'form' });
   const headers = { origin: new URL(app).origin };
   let serviceName: string | undefined;
+  let chatAgentIds: string[] = [];
   const errors: string[] = [];
   const businessWrites: string[] = [];
   const approvals: string[] = [];
@@ -63,6 +64,8 @@ async function startScene(page: Page) {
     });
   };
   const close = async () => {
+    for (const id of chatAgentIds)
+      await page.request.delete(app + '/api/agents/' + id, { headers });
     if (serviceName)
       await page.request.delete(`${app}/api/agents/services/${serviceName}`, {
         headers,
@@ -90,6 +93,15 @@ async function startScene(page: Page) {
     });
     expect(configured.status()).toBe(201);
     serviceName = (await configured.json()).data.name;
+    // The chat panel answers only through Chat Agents: add one for each chat model.
+    const chatAgents = await page.request.post(app + '/api/agents/chatAgents', {
+      headers,
+      data: { modelService: serviceName, agents: [{ model: 'fixture-chat' }] },
+    });
+    expect(chatAgents.status()).toBe(201);
+    chatAgentIds = (await chatAgents.json()).data.map(
+      (agent: { id: string }) => agent.id,
+    );
     page.on('request', (request) => {
       if (!['POST', 'PUT', 'PATCH', 'DELETE'].includes(request.method()))
         return;

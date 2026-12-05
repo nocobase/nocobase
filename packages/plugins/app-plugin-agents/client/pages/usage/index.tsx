@@ -293,7 +293,12 @@ function useRowText(groupBy: UsageGroupBy): (row: UsageRow) => string {
           ? t('usage.onlineTool')
           : t(`tools.${row.key}`, { defaultValue: row.key })
         : groupBy === 'type'
-          ? t(`agentTypes.${row.key}`, { defaultValue: row.key })
+          ? // The Chat and Coding labels the Agent list shows: an online run is a Chat Agent's, a runner's a Coding Agent's.
+            row.key === 'online'
+            ? t('agents.kinds.badgeChat')
+            : row.key === 'runner'
+              ? t('agents.kinds.badgeCoding')
+              : row.key
           : row.key);
 }
 

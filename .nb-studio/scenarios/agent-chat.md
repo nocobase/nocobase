@@ -11,6 +11,16 @@ function: Agent conversations
     "permission": true
   },
   {
+    "key": "agent-chat.pick-chat-agent",
+    "title": "A user starts a chat with a Chat Agent they choose",
+    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, and the reply in the new conversation comes from the chosen agent's provider and model."
+  },
+  {
+    "key": "agent-chat.chat-agent-gone",
+    "title": "A user reopens a conversation whose Chat Agent was disabled",
+    "expected": "The conversation opens with its transcript and a notice that its agent is no longer available, and the panel does not send a new message in it."
+  },
+  {
     "key": "agent-chat.open",
     "title": "A user opens and reads a long existing conversation",
     "expected": "In the side panel and the conversations workspace, at 1440px and 390px wide, the conversation shows the retained transcript for the selected thread; its scrollbar runs along the right edge of the panel or column from below the header to above the message box, messages keep about 16px of space from the scrollbar, the message box stays visible, and the page has no horizontal scrollbar.",

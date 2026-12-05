@@ -22,7 +22,6 @@ import {
   useChatAgents,
   useChatModels,
   useConversationModel,
-  shownThinking,
   useThinkingMemory,
   useChatPanel,
   useConversation,
@@ -226,8 +225,10 @@ function ConversationBody({
   const agents = useChatAgents(panel.open);
   const nativeConversation =
     conversation?.agent.id === 'online' && Boolean(conversation.execution);
+  // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
   const catalog = useChatModels(
     panel.open && (!conversation || nativeConversation),
+    { chatAgents: true },
   );
   const {
     configuration,
@@ -347,8 +348,33 @@ function ConversationBody({
     }));
   }, [store, target, chosenModel, chosenThinking, chosenSearch]);
 
-  // Leave default resolution on the server until a model is explicitly chosen.
-  const model = chosenModel;
+  // Without a choice, the first Chat Agent: the picker shows who a new chat goes to.
+  const firstChatModel: ModelRef | null = (() => {
+    const service = catalog.data?.find((item) =>
+      item.models.some((option) => option.kind === 'chat'),
+    );
+    const option = service?.models.find((item) => item.kind === 'chat');
+    return service && option
+      ? { modelService: service.name, model: option.value }
+      : null;
+  })();
+  const model = chosenModel ?? firstChatModel;
+  const chatAgentOf = (ref: ModelRef | null | undefined) =>
+    ref
+      ? catalog.data
+          ?.find((service) => service.name === ref.modelService)
+          ?.models.find((item) => item.value === ref.model)
+      : undefined;
+  // A chat-panel conversation answers only through a Chat Agent the caller may use (the server refuses otherwise,
+  // `CHAT_AGENT_UNAVAILABLE`); one an application's scope gave its models is not the panel's to judge.
+  const chatAgentGone = Boolean(
+    nativeConversation &&
+    conversation.source === 'panel' &&
+    configuration.isSuccess &&
+    !configuration.data?.model?.length &&
+    catalog.isSuccess &&
+    !chatAgentOf(configuration.data?.selectedModel),
+  );
   const hasChatModels = Boolean(
     catalog.data?.some((service) =>
       service.models.some((item) => item.kind === 'chat'),
@@ -368,24 +394,21 @@ function ConversationBody({
   const searchModel = nativeConversation
     ? configuration.data?.selectedModel
     : model;
-  const thinkingModel = searchModel ?? null;
   const searchSupported = Boolean(
     searchModel &&
     catalog.data
       ?.find((service) => service.name === searchModel.modelService)
       ?.models.find((item) => item.value === searchModel.model)?.capabilities
-      ?.webSearch,
+      ?.webSearch &&
+    chatAgentOf(searchModel)?.agent?.webSearch !== false,
   );
-  // The conversation's saved level wins; what is remembered per model only applies when switching to one.
-  const thinkingValue = nativeConversation
-    ? shownThinking(configuration.data?.thinking)
-    : chosenThinking;
   /**
    * A new conversation starts with the level remembered for its model; only without one does the Agent's own default
    * apply. A remembered value that is not a standard level reads as none.
    */
-  const newThinking = (selected: ModelRef): ReasoningLevel | undefined =>
-    thinkingMemory.remembered(selected) ?? undefined;
+  // A Chat Agent's thinking level is its own setting: a new chat leaves it to the agent.
+  const newThinking = (_selected: ModelRef): ReasoningLevel | undefined =>
+    undefined;
   const searchEnabled = nativeConversation
     ? configuration.data?.webSearch === true
     : chosenSearch && searchSupported;
@@ -413,7 +436,7 @@ function ConversationBody({
     ...(target?.id === 'online' && model ? { selectedModel: model } : {}),
     webSearch:
       target?.id === 'online' && searchSupported ? searchEnabled : undefined,
-    thinking: target?.id === 'online' && model ? chosenThinking : undefined,
+    thinking: undefined,
   });
 
   // Viewed: tell the server the agent's latest replies were read.
@@ -439,8 +462,12 @@ function ConversationBody({
     ownName ??
     t('chat.agentGone');
   // A new conversation with no agent to go to yet (none chosen, no default) is not a deleted agent.
+  // A new chat with a Chat Agent: named as the agent, and what it is good at below.
+  const newChatAgent =
+    !conversation && target?.id === 'online' ? chatAgentOf(model) : undefined;
   const currentName =
     ownName ??
+    newChatAgent?.label ??
     (target ? text.name(target) : null) ??
     (conversation ? t('chat.agentGone') : t('chat.anyAgent'));
 
@@ -774,42 +801,12 @@ function ConversationBody({
   const carriesFiles = (event: DragEvent<HTMLElement>): boolean =>
     addFilesRef.current !== null && event.dataTransfer.types.includes('Files');
 
-  const thinkingChoice = {
-    value: thinkingValue,
-    disabled:
-      running ||
-      resend.isPending ||
-      stopping ||
-      modelChangeBlocked ||
-      catalog.isFetching ||
-      !catalog.isSuccess ||
-      chatController.submissions.blocked(
-        conversationId,
-        `registry:${source}:${conversationId ?? 'new'}`,
-      ),
-    onChange: (level: ReasoningLevel) => {
-      // The mixed picker also lists Runner agents, but only Online models own thinking.
-      if (!thinkingModel || (!nativeConversation && target?.id !== 'online'))
-        return;
-      if (!nativeConversation) {
-        setChosenThinking(level);
-        thinkingMemory.remember(thinkingModel, level);
-        return;
-      }
-      // Remember the level only after the conversation has saved it.
-      selectModel.mutate(
-        { thinking: level },
-        { onSuccess: () => thinkingMemory.remember(thinkingModel, level) },
-      );
-    },
-  };
-
   const choice: ReactNode = conversation ? (
     nativeConversation ? (
       <ConversationModelChoice
         services={catalog.data ?? []}
         model={configuration.data?.selectedModel ?? null}
-        thinking={thinkingChoice}
+        thinking={undefined}
         allowedModels={configuration.data?.model}
         disabled={
           running ||
@@ -847,7 +844,7 @@ function ConversationBody({
       agent={target}
       services={catalog.data ?? []}
       model={model}
-      thinking={thinkingChoice}
+      thinking={undefined}
       modelsDisabled={
         catalog.isFetching || !catalog.isSuccess || !hasChatModels
       }
@@ -948,7 +945,7 @@ function ConversationBody({
                 {t('chat.emptyTitle', { name: currentName })}
               </p>
               <p className='text-sm text-muted-foreground'>
-                {t('chat.emptyDescription')}
+                {newChatAgent?.agent?.description || t('chat.emptyDescription')}
               </p>
               <AgentSlotOutlet
                 name='emptyState'
@@ -1136,7 +1133,8 @@ function ConversationBody({
               conversationId,
               `registry:${source}:${conversationId ?? 'new'}`,
             ) ||
-            Boolean(conversation && !conversation.execution)
+            Boolean(conversation && !conversation.execution) ||
+            chatAgentGone
           }
           running={running}
           stopping={stopping}
@@ -1205,7 +1203,10 @@ function ConversationBody({
           }
           notice={
             conversation ? (
-              <AgentNotice conversation={conversation} />
+              <AgentNotice
+                conversation={conversation}
+                chatAgentGone={chatAgentGone}
+              />
             ) : target === null && agents.isSuccess ? (
               (offered?.length ?? 0) > 0 ? (
                 <p

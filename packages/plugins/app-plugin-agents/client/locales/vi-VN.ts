@@ -115,9 +115,6 @@ const viVN: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Hiện không khả dụng',
     title: 'Tác nhân',
-    description:
-      'Thêm Agent từ các mô hình mà môi trường chạy báo cáo. Lead Agent giao từng bước của nhiệm vụ cho Agent có mô tả phù hợp.',
-    fromRunners: 'Đại lý từ môi trường chạy',
     display: {
       search: 'Tìm kiếm người mẫu hoặc nhà cung cấp',
       select: 'Chọn {{name}}',
@@ -135,12 +132,7 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải các Agents',
     loadMore: 'Tải thêm',
     emptyTitle: 'Chưa có Agents',
-    emptyDescription:
-      'Kết nối môi trường chạy có công cụ lập trình đã đăng nhập, rồi thêm Agent từ “Các mô hình khả dụng”.',
     noneInFilter: 'Không có Agent ở đây.',
-    howToAdd:
-      'Để thêm Agent, hãy cài công cụ lập trình trên một môi trường chạy và đăng nhập một mô hình bạn được dùng: khi môi trường chạy báo cáo nó, hãy thêm từ Mô hình khả dụng và ghi rõ nó giỏi việc gì. Agent chỉ có trên môi trường chạy cá nhân chỉ làm các nhiệm vụ do chủ sở hữu của chúng khởi động.',
-    goodAtMissing: 'Chưa viết',
     columns: {
       agent: 'Tác nhân',
       goodAt: 'Giỏi',
@@ -182,16 +174,11 @@ const viVN: LocaleResource<typeof enUS> = {
       reportedBy_other:
         'Báo cáo của các vận động viên {{count}} trực tuyến: {{names}}.',
       noRunnerNow: 'Hiện tại không có môi trường chạy nào có nó trực tuyến.',
-      goodAtHint:
-        'Lead Agent quyết định những gì sẽ giao cho Agent này bằng những lời này. Nói những gì nó phù hợp và những gì nó không.',
-      goodAtRequired: 'Viết ra nó giỏi về cái gì trước khi kích hoạt nó.',
-      effortHint: 'Lead Agent không thể thay đổi nó khi bàn giao công việc.',
+      effortHint: 'Mức suy luận Agent dùng khi làm việc.',
       personalOnly:
-        'Chỉ môi trường chạy cá nhân có nó: Lead Agent chỉ giao cho nó các nhiệm vụ do chủ sở hữu của chúng khởi động.',
+        'Chỉ môi trường chạy cá nhân có nó: chỉ nhận việc do chủ sở hữu của chúng khởi động.',
     },
     edit: {
-      button: 'Chỉnh sửa',
-      buttonFor: 'Chỉnh sửa {{name}}',
       title: 'Chỉnh sửa {{name}}',
       enabled: 'Đã bật',
       done: '{{name}} đã lưu',
@@ -199,49 +186,19 @@ const viVN: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Thêm agent',
-      title: 'Các mô hình khả dụng',
-      description:
-        'Chỉ những công cụ được chọn trên môi trường chạy mới được phát hiện và xuất hiện ở đây. Các tổ hợp được ứng dụng đề xuất sẽ tự tạo và tự bật ngay khi một runner báo cáo chúng; hãy thêm agent từ bất kỳ tổ hợp nào khác.',
-      recommended: 'Tự động bật khi được báo cáo',
-      added: 'Đã thêm',
-      add: 'Thêm',
       status: {
         available: 'Khả dụng',
         needsSetup: 'Cần thiết lập',
         versionTooOld: 'Phiên bản quá cũ',
         failed: 'Phát hiện thất bại',
       },
-      details: 'Chi tiết công cụ',
-      setupCommand: 'Chạy {{command}} trên môi trường chạy.',
       setupUnknown:
         'Công cụ này cần được thiết lập, nhưng chúng tôi không biết lệnh tương ứng.',
       upgradeAdvice:
         'Nâng cấp công cụ và bộ điều hợp ACP lên bản mới nhất trên môi trường, rồi làm mới việc phát hiện.',
-      minimumVersionUnknown:
-        'Chưa rõ phiên bản công cụ tối thiểu được hỗ trợ. Xem tài liệu tương thích của công cụ.',
       noDetail: 'Công cụ không cung cấp thêm chi tiết.',
-      showMore: 'Xem thêm',
-      showLess: 'Thu gọn',
-      groupSearchPlaceholder: 'Tìm mô hình của công cụ này',
-      group_one: '{{tool}} · {{count}} mô hình · {{runners}}',
-      group_other: '{{tool}} · {{count}} mô hình · {{runners}}',
       runners_one: '{{count}} runner',
       runners_other: '{{count}} runner',
-      noModels: 'Không có mô hình nào ở đây.',
-      selectedCount_one: 'Đã chọn {{count}}',
-      selectedCount_other: 'Đã chọn {{count}}',
-      addSelected: 'Thêm {{count}}',
-      confirmTitle_one: 'Thêm {{count}} agent',
-      confirmTitle_other: 'Thêm {{count}} agent',
-      confirmAction_one: 'Thêm {{count}}',
-      confirmAction_other: 'Thêm {{count}}',
-      goodAtNeeded: 'Giỏi về gì?',
-      addedCount_one: 'Đã thêm {{count}} agent.',
-      addedCount_other: 'Đã thêm {{count}} agent.',
-      addedPartial:
-        'Đã thêm {{succeeded}}, {{failed}} không thể thêm. Lý do ở dưới mỗi mục.',
-      addFailed:
-        '{{failed}} không thể thêm. Lý do ở dưới mỗi mục; hãy thử lại.',
     },
     chatRoles: {
       label: 'Ai có thể trò chuyện',
@@ -281,27 +238,332 @@ const viVN: LocaleResource<typeof enUS> = {
       skillsNone: 'Nhóm chưa có kỹ năng mặc định.',
       skillsUnavailable: 'Bạn cần quyền xem kỹ năng để xem danh sách này.',
     },
+    kinds: {
+      all: 'Tất cả',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Lọc theo loại',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Dùng dịch vụ mô hình đã cấu hình trong ứng dụng. Trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền, ví dụ cấu hình bản nháp phê duyệt.',
+      codingHint:
+        'Dùng Codex, Claude Code hoặc công cụ khác trên môi trường chạy đã kết nối. Đọc, ghi tệp, chạy lệnh và chạy kiểm thử trong thư mục dự án.',
+    },
+    search: 'Tìm Agent',
+    pageDescription:
+      'Chat Agent kết nối qua khóa API của nhà cung cấp mô hình: trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền. Coding Agent dùng công cụ lập trình trên môi trường chạy: đọc, ghi tệp, chạy lệnh và kiểm thử trong thư mục dự án.',
+    goodAtHint:
+      'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
+    source: {
+      label: 'Nguồn',
+      gone: 'Dịch vụ mô hình đã bị xóa',
+      serviceUnavailable: '{{service}} · không khả dụng',
+      modelUnavailable: '{{service}} · mô hình không khả dụng',
+      coding: '{{tool}} · {{where}}',
+      service: 'Nhà cung cấp',
+      tool: 'Công cụ lập trình',
+      keySet: 'Đã đặt khóa API',
+      keyMissing: 'Chưa có khóa API',
+      test: 'Kiểm tra kết nối',
+      testOk: 'Kết nối hoạt động',
+      testFailed: 'Kết nối thất bại: {{message}}',
+      readOnly:
+        'Không thể đổi nguồn: để dùng mô hình khác, hãy thêm Agent mới.',
+      runners: 'Môi trường chạy',
+      chatSubtitle: 'Dùng API {{service}}; không cần môi trường chạy',
+      codingSubtitle: 'Do {{tool}} trên môi trường chạy cung cấp',
+    },
+    effortModelDefault: 'Mặc định của mô hình',
+    add: {
+      title: 'Thêm Agent',
+      type: 'Loại',
+      models: 'Mô hình',
+      search: 'Tìm trong {{count}} mô hình có thể thêm',
+      clearSearch: 'Xóa tìm kiếm',
+      noMatch: 'Không có mô hình nào khớp với “{{query}}”.',
+      connected: 'Đã kết nối',
+      ready: 'Khả dụng',
+      new: 'Mới',
+      chosen: 'Đã chọn {{count}}',
+      total_one: 'Tổng {{count}}',
+      total_other: 'Tổng {{count}}',
+      addedCount_one: 'Đã thêm {{count}}',
+      addedCount_other: 'Đã thêm {{count}}',
+      allAdded: 'Đã thêm tất cả',
+      allAddedService: 'Mọi mô hình của dịch vụ này đều có agent đang bật',
+      allAddedTool: 'Mọi mô hình của công cụ này đều có agent đang bật',
+      addedAs: 'Đã thêm thành',
+      addedTag: 'Đã thêm',
+      addedCountDisabled: 'Đã thêm {{count}} ({{disabled}} đã tắt)',
+      disabledTag: 'Đã tắt',
+      existingAgent: 'Agent hiện có:',
+      existingDisabled: ' (đã tắt)',
+      willEnable: 'Sẽ bật lại:',
+      keepSettings: ', giữ nguyên cài đặt',
+      autoAdded: 'Được thêm tự động',
+      lockedHint: 'Đã thêm; không thể bỏ chọn ở đây.',
+      matches_one: '{{count}} kết quả khớp',
+      matches_other: '{{count}} kết quả khớp',
+      fromService: 'Mô hình từ dịch vụ này',
+      fromTool:
+        'Mô hình từ công cụ này, theo những gì môi trường chạy phát hiện',
+      testConnection: 'Kiểm tra kết nối',
+      connectionOk: 'Kết nối hoạt động.',
+      connectionFailed: 'Kết nối thất bại: {{message}}',
+      editService: 'Sửa trong Dịch vụ mô hình',
+      viewRuntimes: 'Xem môi trường chạy',
+      selectAll: 'Chọn tất cả có thể thêm',
+      selectNone: 'Bỏ chọn',
+      goodAt: 'Giỏi về: {{text}}',
+      tags: { webSearch: 'Tìm kiếm web' },
+      showMore: 'Hiện thêm {{count}}',
+      orSearch: 'hoặc tìm ở trên',
+      notOfferedNow:
+        'Không còn môi trường chạy nào cung cấp nó nên giữ nguyên.',
+      noMatchAsk:
+        'Không có mô hình nào khớp với “{{query}}”. Để dùng mô hình không có trong danh sách, hãy nhờ quản trị viên thêm nó trong Dịch vụ mô hình.',
+      noModels:
+        'Không lấy được mô hình: nhà cung cấp này có thể không liệt kê mô hình. Hãy thêm theo ID mô hình.',
+      byId: {
+        open: '+ Thêm theo ID mô hình',
+        openHint:
+          'Cho mô hình không có trong danh sách: mô hình mới, hoặc trên proxy hay triển khai riêng',
+        title: 'Thêm theo ID mô hình vào {{title}}',
+        placeholder: 'Ví dụ deepseek-r2-preview',
+        add: 'Thêm',
+        hint: 'ID mô hình trong API của nhà cung cấp, phân biệt chữ hoa thường. Khi được chọn, nó sẽ vào danh sách mô hình của dịch vụ này lúc thêm.',
+        empty: 'Hãy nhập ID mô hình.',
+        added: '{{title}} đã có mô hình này, đã thêm thành {{agent}}.',
+        listed: '{{title}} đã có mô hình này; nó đã được chọn trong danh sách.',
+        done: 'Đã thêm {{id}} vào {{title}} và chọn nó.',
+        tag: 'Thêm theo ID',
+        remove: 'Gỡ',
+        onSubmit: 'Vào danh sách mô hình của {{title}} kèm một Agent khi thêm',
+        off: 'Không chọn thì sẽ không thêm vào dịch vụ này',
+        noMatch:
+          'Không có mô hình nào khớp với “{{query}}”. Thêm theo ID mô hình:',
+        addTo: '+ Thêm {{id}} vào {{title}}',
+        count: ' ({{n}} theo ID)',
+      },
+      unavailable: {
+        keyMissing: 'Chưa có khóa API',
+        disabled: 'Đã tắt',
+      },
+      why: {
+        keyMissing: 'Thiếu khóa API: kết nối để thêm các mô hình bên dưới.',
+        disabled: 'Dịch vụ này đang tắt: bật để thêm các mô hình bên dưới.',
+        signIn:
+          'Công cụ này chưa đăng nhập: đăng nhập để thêm các mô hình bên dưới.',
+        setup:
+          'Công cụ này chưa được thiết lập: thiết lập để thêm các mô hình bên dưới.',
+        tooOld:
+          'Phiên bản công cụ này quá cũ: nâng cấp để thêm các mô hình bên dưới.',
+        failed:
+          'Không thể kiểm tra công cụ này: khắc phục sự cố bên dưới rồi kiểm tra lại.',
+      },
+      fix: {
+        checkingOn: 'Đang phát hiện lại trên {{names}}…',
+        detected: 'Đã phát hiện lại {{title}}.',
+        stillUnavailable: '{{title}} vẫn chưa dùng được: {{reason}}.',
+        askOwner: 'Hãy nhờ chủ sở hữu môi trường chạy phát hiện lại.',
+        keyPlaceholder: 'Dán khóa API của {{title}}',
+        saveKey: 'Lưu và kết nối',
+        connectFailed: 'Kết nối thất bại: {{message}}. Chưa có gì được lưu.',
+        enable: 'Bật',
+        runOnRuntime: 'Chạy lệnh này trên môi trường chạy, rồi kiểm tra lại:',
+        recheck: 'Kiểm tra lại',
+      },
+      fixed: {
+        ready: '{{title}} hiện đã dùng được.',
+        connected:
+          '{{title}} đã kết nối: tìm thấy {{count}} mô hình trò chuyện.',
+        enabled: '{{title}} đã được bật.',
+      },
+      askAdminFix: 'Hãy nhờ quản trị viên khắc phục.',
+      addService: '+ Thêm dịch vụ mô hình',
+      addServiceHint: 'Không có mô hình bạn muốn?',
+      addRuntime: '+ Thêm môi trường chạy',
+      addRuntimeHint: 'Dùng công cụ lập trình hoặc máy khác?',
+      firstStep: 'Bắt đầu từ đây',
+      askAdminService:
+        'Chưa có dịch vụ mô hình nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
+      askAdminRuntime:
+        'Chưa có môi trường chạy nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
+      serviceForm: {
+        addedById:
+          'Đã thêm dịch vụ mô hình {{title}} qua {{id}}, đã chọn bên dưới.',
+        byIdLabel:
+          'Nhà cung cấp không liệt kê mô hình? Kết nối bằng ID mô hình',
+        connectById: 'Kết nối bằng mô hình này',
+        byIdHint:
+          'Mô hình được hỏi một câu ngắn bằng khóa này; không lưu gì nếu nó không trả lời.',
+        addedNoModels:
+          'Đã thêm dịch vụ mô hình {{title}}: không lấy được mô hình. Có thể thêm theo ID.',
+        intro:
+          'Chưa có dịch vụ mô hình. Chat Agent trả lời thông qua API của một dịch vụ mô hình: chọn nhà cung cấp và dán khóa API, các mô hình trò chuyện của nó sẽ xuất hiện trong danh sách này khi kết nối xong.',
+        provider: 'Nhà cung cấp',
+        apiKey: 'Khóa API',
+        keyPlaceholder: 'Dán khóa API',
+        baseUrl: 'Base URL',
+        baseUrlHint:
+          'Để trống để dùng {{url}}. Dành cho proxy hoặc triển khai riêng.',
+        baseUrlRequired:
+          'Địa chỉ API của nhà cung cấp, bắt đầu bằng http:// hoặc https://.',
+        customUrl: 'Base URL tùy chỉnh (proxy hoặc triển khai riêng)',
+        connect: 'Kết nối và lấy mô hình',
+        connecting: 'Đang kết nối và lấy mô hình…',
+        savedAs:
+          'Đã lưu thành “{{title}}” và bật. Đổi tên và các thiết lập khác trong Dịch vụ mô hình.',
+        failed: 'Kết nối thất bại: {{message}}. Chưa có gì được lưu.',
+        added:
+          'Đã thêm dịch vụ mô hình {{title}}: tìm thấy {{count}} mô hình trò chuyện.',
+      },
+      runtime: {
+        fixHint:
+          'Sau khi xử lý xong, các mô hình sẽ xuất hiện trong danh sách.',
+        joinedNoneFix: '{{name}} đã tham gia · xử lý {{needs}} để thêm mô hình',
+        signIn: 'Cần đăng nhập',
+        intro:
+          'Chưa có môi trường chạy. Môi trường chạy là máy tính hoặc máy chủ đã cài công cụ lập trình, nơi Coding Agent đọc, ghi tệp và chạy lệnh.',
+        chooseTitle: 'Công cụ lập trình và phạm vi sử dụng',
+        slotsSummary: 'tối đa {{slots}} cùng lúc',
+        moreTools: 'Thêm {{count}}…',
+        change: 'Thay đổi',
+        installTitle: 'Cài đặt trên máy đó',
+        installLocked: 'Hiển thị khi lệnh đã được tạo',
+        installDone: 'Đã chạy lệnh cài đặt',
+        orRun: 'Hoặc chạy lệnh này trên máy đó:',
+        waitTitle: 'Đang chờ kết nối',
+        resultTitle: 'Kết quả kết nối',
+        waiting: 'Đang chờ môi trường chạy kết nối…',
+        checking: '{{name}} đã kết nối; đang kiểm tra công cụ lập trình…',
+        closeHint:
+          'Bạn có thể đóng cửa sổ này: khi môi trường chạy kết nối, nó sẽ xuất hiện trên trang Môi trường chạy, và các mô hình của nó sẽ có trong danh sách này vào lần mở tiếp theo.',
+        found_one: '{{name}} đã kết nối: tìm thấy {{count}} công cụ lập trình.',
+        found_other:
+          '{{name}} đã kết nối: tìm thấy {{count}} công cụ lập trình.',
+        newTool_one: 'Công cụ mới · {{count}} mô hình',
+        newTool_other: 'Công cụ mới · {{count}} mô hình',
+        known: 'Đã có trong danh sách · môi trường chạy {{from}} → {{to}}',
+        othersWork: 'Các môi trường chạy khác vẫn hoạt động',
+        runOn: 'Chạy lệnh này trên {{name}}:',
+        readyHint: 'Có thể thêm các mô hình của chúng ngay.',
+        loginHint:
+          'Sau khi đăng nhập, các mô hình của nó sẽ xuất hiện trong danh sách.',
+        goToModels: 'Chọn mô hình →',
+        later: 'Để sau',
+        noneFound:
+          '{{name}} đã kết nối, nhưng không tìm thấy công cụ nào trong {{tools}}.',
+        noneHint:
+          'Trên máy đó, hãy đảm bảo các công cụ đã được cài và chạy được trực tiếp trong terminal (có trong PATH), rồi kiểm tra lại. Hoặc quay lại và chọn công cụ khác.',
+        chooseAgain: 'Chọn công cụ khác',
+        joined: '{{name}} đã tham gia · {{ready}} có thể thêm',
+        joinedSome:
+          '{{name}} đã tham gia · {{ready}} có thể thêm, {{needs}} cần xử lý',
+        joinedNone:
+          '{{name}} đã tham gia · đăng nhập để thêm các mô hình của nó',
+      },
+      defaults: {
+        title: 'Thêm với thiết lập mặc định',
+        later: 'Có thể đổi sau trong thiết lập của Agent',
+        labels: {
+          name: 'Tên',
+          goodAt: 'Giỏi việc gì',
+          effort: 'Nỗ lực lý luận',
+          audience: 'Ai có thể trò chuyện',
+          webSearch: 'Tìm kiếm web',
+          permission: 'Quyền',
+          where: 'Chạy ở đâu',
+          state: 'Trạng thái',
+        },
+        chat: {
+          name: '“Dịch vụ · Mô hình”, ví dụ DeepSeek · DeepSeek V4 Pro',
+          goodAt: 'Nội dung gợi ý, hoặc để trống nếu không có',
+          effort: 'Mặc định của mô hình',
+          audience: 'Tất cả thành viên',
+          webSearch: 'Bật cho các mô hình có thể tìm kiếm web',
+          state: 'Bật ngay',
+        },
+        coding: {
+          name: '“Công cụ · Mô hình”, ví dụ Claude · Sonnet 5.5',
+          goodAt: 'Nội dung gợi ý, hoặc để trống nếu không có',
+          permission: 'Sửa mã',
+          effort: 'Mặc định của mô hình',
+          where: 'Bất kỳ môi trường chạy khả dụng nào',
+          audience: 'Tất cả thành viên',
+          state: 'Bật ngay',
+        },
+      },
+      hint: 'Đánh dấu mô hình: mỗi mô hình trở thành một Agent.',
+      hintNoService: 'Thêm dịch vụ mô hình trước',
+      hintNoRuntime: 'Kết nối môi trường chạy trước',
+      selected_one: 'Đã chọn {{count}}',
+      selected_other: 'Đã chọn {{count}}',
+      submit: 'Thêm',
+      submitCount_one: 'Thêm {{count}}',
+      submitCount_other: 'Thêm {{count}}',
+      done_one: 'Đã thêm {{count}} Agent.',
+      done_other: 'Đã thêm {{count}} Agent.',
+      goChat: 'Trò chuyện ngay',
+      partial: 'Đã thêm {{succeeded}}, không thể thêm {{failed}}.',
+      selectedEnable: 'Đã chọn {{count}}: bật lại {{enable}} agent đã tắt',
+      selectedMixed:
+        'Đã chọn {{count}}: tạo {{create}}, bật lại {{enable}} agent đã tắt',
+      submitEnable: 'Bật {{count}}',
+      submitMixed: 'Thêm {{create}}, bật {{enable}}',
+      doneEnable_one: 'Đã bật {{count}} agent.',
+      doneEnable_other: 'Đã bật {{count}} agent.',
+      doneMixed: 'Đã thêm {{create}} và bật {{enable}} agent.',
+    },
+    menu: {
+      label: 'Thao tác',
+      actionsFor: 'Thao tác cho {{name}}',
+      enable: 'Bật',
+      disable: 'Tắt',
+      enabled: 'Đã bật {{name}}',
+      disabled: 'Đã tắt {{name}}',
+      statusHint:
+        'Bạn cũng có thể bật hoặc tắt tác nhân này từ menu của tác nhân trong danh sách.',
+    },
+    settings: {
+      name: 'Tên',
+      capabilities: 'Khả năng',
+      webSearch: 'Tìm kiếm web',
+      webSearchHint: 'Có thể tìm kiếm web khi trả lời',
+      webSearchUnsupported: 'Mô hình này không hỗ trợ tìm kiếm web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Luôn bật: chạy script, xử lý tệp trong môi trường cách ly, dùng được kỹ năng mặc định.',
+      permission: 'Quyền',
+      permissions: {
+        plan: 'Đọc và lập kế hoạch',
+        acceptEdits: 'Sửa mã',
+        bypass: 'Không giới hạn',
+      },
+      permissionHints: {
+        plan: '“Đọc và lập kế hoạch”: chỉ đọc mã và lập kế hoạch; không sửa tệp.',
+        acceptEdits:
+          '“Sửa mã”: sửa tệp trong thư mục làm việc; lệnh tuân theo chính sách cục bộ của môi trường.',
+        bypass:
+          '“Không giới hạn”: chạy mọi lệnh không cần hỏi, trong phạm vi chính sách cục bộ của môi trường.',
+      },
+      actionsNote: 'Thao tác nghiệp vụ theo quyền của người trò chuyện trong',
+      rolesLink: 'Vai trò và quyền',
+      skillsNote: '; kỹ năng dùng',
+      skillsLink: 'kỹ năng mặc định toàn cục',
+      delete: 'Xóa',
+      deleteTitle: 'Xóa {{name}}?',
+      deleteDescription:
+        'Không thể hoàn tác thao tác này. Bạn có thể thêm lại mô hình trong Thêm tác nhân. Nếu chỉ muốn tạm ngừng sử dụng, hãy tắt tác nhân.',
+      deleted: 'Đã xóa {{name}}',
+    },
     teamDefault: {
       label: 'Tác tử mặc định của nhóm',
       none: 'Không có',
       hint: 'Cuộc trò chuyện mới sẽ dùng tác tử này trừ khi người dùng đã chọn tác tử mặc định riêng. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
       saved: 'Đã lưu tác tử mặc định của nhóm',
     },
-  },
-  agentTypes: {
-    label: 'Loại tác nhân',
-    question: 'Agent kiểu gì thế?',
-    online: 'Trực tuyến',
-    runner: 'Trình chạy',
-    onlineHint:
-      'Câu trả lời trong vài giây trên máy chủ thông qua dịch vụ mẫu. Không cần môi trường chạy; nó không thể chạm vào mã.',
-    runnerHint:
-      'Điều khiển công cụ mã hóa trong môi trường chạy và hoạt động trong thư mục đang hoạt động: mã, tệp, lệnh.',
-    immutable:
-      'Một Agent giữ nguyên loại của nó; tạo một Agent khác cho loại khác.',
-    onServer: 'Trên máy chủ',
-    filterAll: 'Tất cả các loại',
-    noneOfType: 'Không có Agent thuộc loại này.',
   },
   agentSkills: {
     title: 'Kỹ năng',
@@ -1302,6 +1564,8 @@ const viVN: LocaleResource<typeof enUS> = {
     unarchive: 'Bỏ lưu trữ',
     you: 'Bạn',
     agentGone: 'Agent đã bị xóa',
+    chatAgentGone:
+      'Agent của cuộc trò chuyện này không còn khả dụng: bạn có thể xem cuộc trò chuyện nhưng không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới với Agent khác.',
     anyAgent: 'Tác tử',
     loadFailed: 'Không thể tải cuộc trò chuyện',
     notFound: 'Không thể mở cuộc trò chuyện này',
@@ -1501,6 +1765,27 @@ const viVN: LocaleResource<typeof enUS> = {
     saved: 'Mô hình trò chuyện mặc định hiện là {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Thêm agent cho các mô hình chat mới chọn ({{count}})',
+      optionHint:
+        'Mỗi mô hình có một Chat Agent riêng, bạn có thể sửa hoặc tắt sau trong danh sách agent.',
+      has: 'Đã có agent',
+      hasOff: 'Đã có agent (đã tắt)',
+      saved_one: 'Đã lưu {{title}}, đã thêm {{count}} agent.',
+      saved_other: 'Đã lưu {{title}}, đã thêm {{count}} agent.',
+      added_one: 'Đã thêm {{count}} agent.',
+      added_other: 'Đã thêm {{count}} agent.',
+      failed_one: 'Không thể thêm {{count}} agent:',
+      failed_other: 'Không thể thêm {{count}} agent:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Thử lại',
+      view: 'Xem',
+      viewAgents: 'Xem agent',
+      existing: 'Đã có agent:',
+      checking: 'Đang kiểm tra mô hình nào đã có agent…',
+      checkFailed:
+        'Không thể kiểm tra mô hình nào đã có agent; khi lưu sẽ bỏ qua các mô hình đó.',
+    },
     list: 'Dịch vụ kiểu mẫu',
     columns: {
       name: 'Tên',

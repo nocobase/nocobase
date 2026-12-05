@@ -418,14 +418,14 @@ describe('ChatPanel', () => {
     // Before the first message the header names no agent: the picker chooses it.
     expect(screen.queryByTestId('chat-agent')).toBeNull();
     await userEvent.click(picker);
-    // Every enabled agent; one that cannot answer now says why and cannot be picked.
-    const release = await screen.findByRole('menuitem', {
-      name: /Release manager/u,
+    // A flat list of the agents that can answer now, by name: one that cannot is left out.
+    const coding = await screen.findByRole('menuitem', {
+      name: /Coding agent/u,
     });
-    expect(release).toHaveTextContent('No runtime online, cannot be chosen');
-    expect(release).toHaveTextContent('Personal runtimes only');
-    expect(release).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(screen.getByRole('menuitem', { name: /Coding agent/u }));
+    expect(
+      screen.queryByRole('menuitem', { name: /Release manager/u }),
+    ).toBeNull();
+    fireEvent.click(coding);
     await waitFor(() =>
       expect(screen.getByTestId('chat-agent-picker')).toHaveTextContent(
         'Coding agent',
