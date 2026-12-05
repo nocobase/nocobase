@@ -179,11 +179,9 @@ const idID: LocaleResource<typeof enUS> = {
     empty:
       'Belum ada ketentuan. Tambahkan satu untuk memilih siapa yang disertakan.',
     addCondition: 'Tambah ketentuan',
-    or: 'atau',
     anyCondition:
       'Siapa pun yang memenuhi salah satu kondisi akan disertakan; yang memenuhi beberapa kondisi dihitung sekali.',
-    moveUp: 'Pindahkan {{label}} ke atas',
-    moveDown: 'Pindahkan {{label}} ke bawah',
+    reorder: 'Ubah urutan {{label}}',
     remove: 'Hapus {{label}}',
     unknownType:
       'Jenis ketentuan “{{type}}” tidak tersedia di aplikasi ini. Hapus atau pasang plugin yang menyediakannya.',
