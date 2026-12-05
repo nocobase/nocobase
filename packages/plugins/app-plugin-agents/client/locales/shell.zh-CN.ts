@@ -55,11 +55,20 @@ const shellZhCN: typeof shellEnUS = {
     pageDescription:
       'Chat Agent 用模型服务直接回答，适合问答、查数据、按你的权限办理业务。Coding Agent 在运行环境里用 Codex、Claude Code 等编码工具，适合改代码、执行命令和跑测试。',
     goodAtHint: '写清适合做什么、不适合做什么，选择 Agent 时会参考这段话。',
+    unusable: {
+      modelUnavailable:
+        '模型服务「{{service}}」没有勾选 {{model}} 作为对话模型，请在模型服务里勾选。',
+      serviceOff: '模型服务「{{service}}」已停用，请在模型服务里启用。',
+      serviceNoKey: '模型服务「{{service}}」还没有设置 API 密钥。',
+      serviceGone: '模型服务已删除，请删除这个 Agent，或用其他模型添加 Agent。',
+    },
     source: {
       label: '来源',
       gone: '模型服务已删除',
       serviceUnavailable: '{{service}} · 不可用',
-      modelUnavailable: '{{service}} · 模型不可用',
+      serviceOff: '{{service}} · 已停用',
+      serviceNoKey: '{{service}} · 缺 API 密钥',
+      modelUnavailable: '{{service}} · 未勾选为对话模型',
       coding: '{{tool}} · {{where}}',
       service: '模型服务',
       tool: '编码工具',

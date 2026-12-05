@@ -251,11 +251,23 @@ const koKR: LocaleResource<typeof enUS> = {
       'Chat Agent는 모델 제공업체의 API 키로 연결되어 질문에 답하고 데이터를 조회하며 권한 범위에서 업무 작업을 수행합니다. Coding Agent는 실행 환경의 코딩 도구에 연결되어 프로젝트 디렉터리에서 파일을 읽고 쓰며 명령과 테스트를 실행합니다.',
     goodAtHint:
       '잘 맞는 일과 맞지 않는 일을 적어 주세요. Agent를 고를 때 참고합니다.',
+    unusable: {
+      modelUnavailable:
+        '모델 서비스 「{{service}}」에서 {{model}}이(가) 대화 모델로 선택되어 있지 않습니다. 모델 서비스에서 선택하세요.',
+      serviceOff:
+        '모델 서비스 「{{service}}」이(가) 비활성화되어 있습니다. 모델 서비스에서 활성화하세요.',
+      serviceNoKey:
+        '모델 서비스 「{{service}}」에 아직 API 키가 설정되지 않았습니다.',
+      serviceGone:
+        '모델 서비스가 삭제되었습니다. 이 Agent를 삭제하거나 다른 모델로 Agent를 추가하세요.',
+    },
     source: {
       label: '출처',
       gone: '모델 서비스가 삭제됨',
       serviceUnavailable: '{{service}} · 사용 불가',
-      modelUnavailable: '{{service}} · 모델 사용 불가',
+      serviceOff: '{{service}} · 비활성화됨',
+      serviceNoKey: '{{service}} · API 키 없음',
+      modelUnavailable: '{{service}} · 대화 모델로 선택되지 않음',
       coding: '{{tool}} · {{where}}',
       service: '제공업체',
       tool: '코딩 도구',

@@ -51,6 +51,7 @@ import {
   AGENT_SOURCES,
   AGENT_STATUSES,
   AGENT_UNUSABLE_REASONS,
+  CHAT_SERVICE_PROBLEMS,
   MODEL_AVAILABILITY_STATUSES,
   type Agent,
   type ChatRole,
@@ -808,6 +809,10 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
     serviceTitle: z.string().nullable().optional().meta({
       description:
         "A Chat Agent's model service title, null when the service is gone; absent for other agents.",
+    }),
+    serviceProblem: z.enum(CHAT_SERVICE_PROBLEMS).nullable().optional().meta({
+      description:
+        "Why a Chat Agent's model service cannot answer when `unusable` is `serviceUnavailable`: `gone` (deleted), `off` (turned off) or `noKey` (no API key); null otherwise, absent for other agents.",
     }),
   })
   .meta({ ref: 'AgentsAgentView' });

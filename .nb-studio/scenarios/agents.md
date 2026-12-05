@@ -72,6 +72,11 @@ function: Agent configuration and runs
     "permission": true
   },
   {
+    "key": "agents.unavailable-reason",
+    "title": "An administrator finds out why an agent is unavailable now",
+    "expected": "Hovering, focusing or tapping the agent's Unavailable now tag shows a tooltip naming the reason and where to fix it: its model not checked as a chat model in its model service, the service turned off, without an API key or deleted, or no runtime online for a Coding Agent; the Source column gives the same reason in short."
+  },
+  {
     "key": "agents.delete-chat-agent",
     "title": "An administrator deletes a Chat Agent",
     "expected": "After confirming Delete from the Chat Agent's row menu, the agent disappears from the list and the chat picker, and its earlier conversations remain readable. Coding Agents offer Disable in their menu.",

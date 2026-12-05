@@ -50,6 +50,7 @@ import {
   type ChatRolesValue,
 } from './agent-settings.js';
 import { GoodAtTemplates } from './good-at-templates.js';
+import { unusableReasonText } from './unusable-reason.js';
 
 export interface AgentDialogProps {
   readonly agent: AgentView | null;
@@ -438,10 +439,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
         message: error instanceof Error ? error.message : String(error),
       }),
   });
-  const unavailable =
-    agent.serviceTitle === null ||
-    agent.unusable === 'serviceUnavailable' ||
-    agent.unusable === 'modelUnavailable';
+  const unavailable = unusableReasonText(agent, sourceTitle(agent))?.short;
   const state = result
     ? result.ok
       ? { ok: true, text: t('agents.source.testOk') }
@@ -452,15 +450,7 @@ function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
           }),
         }
     : unavailable
-      ? {
-          ok: false,
-          text:
-            agent.serviceTitle === null
-              ? t('agents.source.gone')
-              : t(`agents.source.${agent.unusable}`, {
-                  service: sourceTitle(agent),
-                }),
-        }
+      ? { ok: false, text: t(unavailable.key, unavailable.values) }
       : { ok: true, text: t('agents.source.keySet') };
   return (
     <SourceBox

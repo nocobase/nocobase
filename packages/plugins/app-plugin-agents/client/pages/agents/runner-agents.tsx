@@ -44,6 +44,7 @@ import {
   type AgentKindName,
 } from './agent-kind-utils.js';
 import { ordered, stateOf, type AgentState } from './agent-state.js';
+import { UnavailableTag } from './unavailable-tag.js';
 
 const STATE_TONE: Readonly<Record<AgentState, Tone>> = {
   enabled: 'green',
@@ -287,20 +288,7 @@ function AgentRow({
             </AgTag>
           )}
           {agent.status === 'enabled' && agent.unusable && !quotaBlocked ? (
-            <AgTag
-              tone='red'
-              title={
-                agent.chat
-                  ? undefined
-                  : t(
-                      agent.unusable === 'othersPersonal'
-                        ? 'agents.where.personalOnly'
-                        : 'agents.where.noneOnline',
-                    )
-              }
-            >
-              {t('agents.unavailableNow')}
-            </AgTag>
+            <UnavailableTag agent={agent} />
           ) : null}
         </div>
       </TableCell>

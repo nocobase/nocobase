@@ -63,11 +63,22 @@ const shellEnUS = {
       'A Chat Agent answers directly through a model service: questions, looking up data and handling business within your permissions. A Coding Agent uses a coding tool such as Codex or Claude Code on a runtime: changing code, running commands and running tests.',
     goodAtHint:
       'Say what this agent suits and what it does not: it is read when an agent is chosen.',
+    unusable: {
+      modelUnavailable:
+        'Model service “{{service}}” does not have {{model}} checked as a chat model. Check it in Model services.',
+      serviceOff:
+        'Model service “{{service}}” is turned off. Turn it on in Model services.',
+      serviceNoKey: 'Model service “{{service}}” has no API key set yet.',
+      serviceGone:
+        'The model service was deleted. Delete this agent, or add one with another model.',
+    },
     source: {
       label: 'Source',
-      gone: 'Model service removed',
+      gone: 'Model service deleted',
       serviceUnavailable: '{{service}} · unavailable',
-      modelUnavailable: '{{service}} · model unavailable',
+      serviceOff: '{{service}} · turned off',
+      serviceNoKey: '{{service}} · no API key',
+      modelUnavailable: '{{service}} · model not checked as chat',
       coding: '{{tool}} · {{where}}',
       service: 'Model service',
       tool: 'Coding tool',

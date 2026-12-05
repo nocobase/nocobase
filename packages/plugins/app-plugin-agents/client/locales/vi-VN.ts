@@ -255,11 +255,22 @@ const viVN: LocaleResource<typeof enUS> = {
       'Chat Agent kết nối qua khóa API của nhà cung cấp mô hình: trả lời câu hỏi, tra cứu dữ liệu và thực hiện thao tác nghiệp vụ theo quyền. Coding Agent dùng công cụ lập trình trên môi trường chạy: đọc, ghi tệp, chạy lệnh và kiểm thử trong thư mục dự án.',
     goodAtHint:
       'Ghi rõ Agent này hợp với việc gì và không hợp với việc gì: đoạn này được tham khảo khi chọn Agent.',
+    unusable: {
+      modelUnavailable:
+        'Dịch vụ mô hình “{{service}}” chưa chọn {{model}} làm mô hình trò chuyện. Hãy chọn trong Dịch vụ mô hình.',
+      serviceOff:
+        'Dịch vụ mô hình “{{service}}” đã bị tắt. Hãy bật trong Dịch vụ mô hình.',
+      serviceNoKey: 'Dịch vụ mô hình “{{service}}” chưa có khóa API.',
+      serviceGone:
+        'Dịch vụ mô hình đã bị xóa. Hãy xóa Agent này hoặc thêm Agent với mô hình khác.',
+    },
     source: {
       label: 'Nguồn',
       gone: 'Dịch vụ mô hình đã bị xóa',
       serviceUnavailable: '{{service}} · không khả dụng',
-      modelUnavailable: '{{service}} · mô hình không khả dụng',
+      serviceOff: '{{service}} · đã tắt',
+      serviceNoKey: '{{service}} · chưa có khóa API',
+      modelUnavailable: '{{service}} · chưa chọn làm mô hình trò chuyện',
       coding: '{{tool}} · {{where}}',
       service: 'Nhà cung cấp',
       tool: 'Công cụ lập trình',

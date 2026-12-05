@@ -245,11 +245,20 @@ const zhTW: LocaleResource<typeof enUS> = {
     pageDescription:
       'Chat Agent 透過模型服務商的 API Key 接入，可回答問題、查詢資料，並依權限執行業務操作；Coding Agent 接入執行環境上的編碼工具，可在專案目錄裡讀寫檔案、執行命令和執行測試。',
     goodAtHint: '寫清適合做什麼、不適合做什麼，選擇 Agent 時會參考這段話。',
+    unusable: {
+      modelUnavailable:
+        '模型服務「{{service}}」沒有勾選 {{model}} 作為對話模型，請在模型服務裡勾選。',
+      serviceOff: '模型服務「{{service}}」已停用，請在模型服務裡啟用。',
+      serviceNoKey: '模型服務「{{service}}」還沒有設定 API 金鑰。',
+      serviceGone: '模型服務已刪除，請刪除這個 Agent，或用其他模型新增 Agent。',
+    },
     source: {
       label: '來源',
       gone: '模型服務已刪除',
       serviceUnavailable: '{{service}} · 不可用',
-      modelUnavailable: '{{service}} · 模型不可用',
+      serviceOff: '{{service}} · 已停用',
+      serviceNoKey: '{{service}} · 缺 API 金鑰',
+      modelUnavailable: '{{service}} · 未勾選為對話模型',
       coding: '{{tool}} · {{where}}',
       service: '服務商',
       tool: '編碼工具',

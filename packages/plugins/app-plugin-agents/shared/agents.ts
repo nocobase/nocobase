@@ -185,6 +185,14 @@ export const AGENT_UNUSABLE_REASONS = [
 
 export type AgentUnusableReason = (typeof AGENT_UNUSABLE_REASONS)[number];
 
+/**
+ * Why a Chat Agent's model service cannot answer (`unusable: 'serviceUnavailable'`): it was deleted (`gone`), is turned
+ * off (`off`) or has no API key (`noKey`).
+ */
+export const CHAT_SERVICE_PROBLEMS = ['gone', 'off', 'noKey'] as const;
+
+export type ChatServiceProblem = (typeof CHAT_SERVICE_PROBLEMS)[number];
+
 /** Where an agent can run now: the online runners that have its tool and model signed in and take its work. */
 export interface AgentRunners {
   /** Online shared runners: they take anyone's work. */
@@ -221,6 +229,8 @@ export interface AgentView extends Agent {
   readonly canDelete?: boolean;
   /** A Chat Agent's model service title, null when the service is gone; absent for other agents. */
   readonly serviceTitle?: string | null;
+  /** Why a Chat Agent's model service cannot answer, when `unusable` is `serviceUnavailable`; null otherwise, absent for other agents. */
+  readonly serviceProblem?: ChatServiceProblem | null;
 }
 
 /** An agent's name (`GET /api/agents/agentNames`): every agent there has been, for the runs that name it. */

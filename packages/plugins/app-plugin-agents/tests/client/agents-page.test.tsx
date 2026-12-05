@@ -425,6 +425,40 @@ describe('the Agent page', () => {
     const row = await screen.findByTestId('agent-sonnet');
     expect(within(row).getByText('agents.state.enabled')).toBeInTheDocument();
     expect(within(row).getByText('agents.unavailableNow')).toBeVisible();
+    // Why, in the tooltip, not a native title: keyboard focus shows it, as a tap does on a phone.
+    const tag = within(row).getByTestId('agent-unavailable-sonnet');
+    expect(row.querySelector('[title="agents.where.noneOnline"]')).toBeNull();
+    await userEvent.tab();
+    while (document.activeElement !== tag) await userEvent.tab();
+    expect(
+      await screen.findByTestId('agent-unavailable-reason'),
+    ).toHaveTextContent('agents.enable.noRunnerNow');
+  });
+
+  it('says in the Source column and the tooltip why a Chat Agent cannot answer', async () => {
+    agents[0] = {
+      ...agents[0]!,
+      source: 'service',
+      tool: null,
+      chat: {
+        modelService: 'acme',
+        model: 'fast',
+        effort: null,
+        webSearch: true,
+      },
+      serviceTitle: 'Acme AI',
+      serviceProblem: 'off',
+      unusable: 'serviceUnavailable',
+    };
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-sonnet');
+    expect(within(row).getByTestId('agent-source')).toHaveTextContent(
+      'agents.source.serviceOff(service=Acme AI)',
+    );
+    await userEvent.click(within(row).getByTestId('agent-unavailable-sonnet'));
+    expect(
+      await screen.findByTestId('agent-unavailable-reason'),
+    ).toHaveTextContent('agents.unusable.serviceOff(service=Acme AI)');
   });
 
   it('offers no change to who does not manage agents', async () => {

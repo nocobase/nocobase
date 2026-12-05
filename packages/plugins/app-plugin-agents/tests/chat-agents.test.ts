@@ -121,6 +121,55 @@ describe('Chat Agents', () => {
     expect(fast).toMatchObject({ canDelete: true, unusable: null });
   });
 
+  it('tells why a Chat Agent cannot answer: its model not a chat model, its service off, without a key or deleted', async () => {
+    await setUp();
+    await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });
+    const view = async (id = chatAgentId('acme-ai', 'fast')) =>
+      (
+        await h.request('GET', '/agents', { user: 'admin', can: MANAGE })
+      ).body.data.find((agent: { id: string }) => agent.id === id);
+    const services = h.services.models.services;
+    expect(await view()).toMatchObject({
+      unusable: null,
+      serviceProblem: null,
+    });
+    await services.update('acme-ai', {
+      models: [{ value: 'fast', kind: 'embedding' }, { value: 'deep' }],
+    });
+    expect(await view()).toMatchObject({
+      unusable: 'modelUnavailable',
+      serviceProblem: null,
+    });
+    await services.update('acme-ai', {
+      models: [{ value: 'fast' }],
+      enabled: false,
+    });
+    expect(await view()).toMatchObject({
+      unusable: 'serviceUnavailable',
+      serviceProblem: 'off',
+    });
+    await services.update('acme-ai', { enabled: true });
+    // A provider that needs a key, once its key is cleared.
+    const keyed = await services.create({
+      title: 'Keyed',
+      provider: 'openai',
+      apiKey: 'keyed-key',
+      models: [{ value: 'gpt-x', kind: 'chat' }],
+    });
+    await add({ modelService: keyed.name, agents: [{ model: 'gpt-x' }] });
+    await services.update(keyed.name, { apiKey: null });
+    expect(await view(chatAgentId(keyed.name, 'gpt-x'))).toMatchObject({
+      unusable: 'serviceUnavailable',
+      serviceProblem: 'noKey',
+    });
+    await services.remove('acme-ai');
+    expect(await view()).toMatchObject({
+      unusable: 'serviceUnavailable',
+      serviceProblem: 'gone',
+      serviceTitle: null,
+    });
+  });
+
   it('adds Chat Agents for the chat models a model service save makes it offer, only for who manages agents', async () => {
     await setUp();
     const SERVICES = ['agents.services/manage'];

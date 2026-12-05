@@ -265,11 +265,23 @@ const esES: LocaleResource<typeof enUS> = {
       'Un Chat Agent se conecta con la clave API de un proveedor de modelos: responde preguntas, consulta datos y realiza acciones de negocio según los permisos. Un Coding Agent usa una herramienta de programación en un entorno de ejecución: lee y escribe archivos, ejecuta comandos y pruebas en el directorio del proyecto.',
     goodAtHint:
       'Indica para qué sirve este agente y para qué no: se tiene en cuenta al elegir un agente.',
+    unusable: {
+      modelUnavailable:
+        'El servicio de modelos «{{service}}» no tiene {{model}} marcado como modelo de chat. Márcalo en Servicios de modelos.',
+      serviceOff:
+        'El servicio de modelos «{{service}}» está desactivado. Actívalo en Servicios de modelos.',
+      serviceNoKey:
+        'El servicio de modelos «{{service}}» aún no tiene una clave de API.',
+      serviceGone:
+        'El servicio de modelos se eliminó. Elimina este Agent o añade uno con otro modelo.',
+    },
     source: {
       label: 'Origen',
       gone: 'Servicio de modelos eliminado',
       serviceUnavailable: '{{service}} · no disponible',
-      modelUnavailable: '{{service}} · modelo no disponible',
+      serviceOff: '{{service}} · desactivado',
+      serviceNoKey: '{{service}} · sin clave de API',
+      modelUnavailable: '{{service}} · modelo no marcado como chat',
       coding: '{{tool}} · {{where}}',
       service: 'Proveedor',
       tool: 'Herramienta de programación',

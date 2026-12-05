@@ -255,11 +255,22 @@ const idID: LocaleResource<typeof enUS> = {
       'Chat Agent terhubung melalui kunci API penyedia model: menjawab pertanyaan, mencari data, dan menjalankan tindakan bisnis sesuai izin. Coding Agent memakai alat coding di runtime: membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
     goodAtHint:
       'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
+    unusable: {
+      modelUnavailable:
+        'Layanan model “{{service}}” belum mencentang {{model}} sebagai model chat. Centang di Layanan model.',
+      serviceOff:
+        'Layanan model “{{service}}” dinonaktifkan. Aktifkan di Layanan model.',
+      serviceNoKey: 'Layanan model “{{service}}” belum memiliki kunci API.',
+      serviceGone:
+        'Layanan model telah dihapus. Hapus Agent ini, atau tambahkan Agent dengan model lain.',
+    },
     source: {
       label: 'Sumber',
       gone: 'Layanan model dihapus',
       serviceUnavailable: '{{service}} · tidak tersedia',
-      modelUnavailable: '{{service}} · model tidak tersedia',
+      serviceOff: '{{service}} · dinonaktifkan',
+      serviceNoKey: '{{service}} · tanpa kunci API',
+      modelUnavailable: '{{service}} · model belum dicentang sebagai chat',
       coding: '{{tool}} · {{where}}',
       service: 'Penyedia',
       tool: 'Alat coding',

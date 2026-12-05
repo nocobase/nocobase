@@ -12,6 +12,7 @@ import {
   useWhere,
   type AgentKindName,
 } from './agent-kind-utils.js';
+import { unusableReasonText } from './unusable-reason.js';
 
 export function KindBadge({
   kind,
@@ -40,14 +41,10 @@ export function AgentSource({
   let text: string;
   let tone: 'ok' | 'warn' | 'off';
   if (agent.chat) {
-    if (agent.serviceTitle === null) {
-      text = t('agents.source.gone');
-      tone = 'warn';
-    } else if (
-      agent.unusable === 'serviceUnavailable' ||
-      agent.unusable === 'modelUnavailable'
-    ) {
-      text = t(`agents.source.${agent.unusable}`, { service: title });
+    // The same reason the "Unavailable now" tag's tooltip gives, in short.
+    const short = unusableReasonText(agent, title)?.short;
+    if (short) {
+      text = t(short.key, short.values);
       tone = 'warn';
     } else {
       text = title;

@@ -9,6 +9,7 @@ import {
   effortsFor,
   type Agent,
   type AgentUnusableReason,
+  type ChatServiceProblem,
   type AgentView,
   type AvailableAgent,
 } from '../../../shared/agents.js';
@@ -29,9 +30,28 @@ export function isReported(agent: Agent, now: Date): boolean {
   );
 }
 
+/** Why a Chat Agent's model service cannot answer: deleted, turned off or without an API key; null when it can. */
+export function chatServiceProblem(
+  agent: Agent,
+  services: readonly ModelServiceView[],
+): ChatServiceProblem | null {
+  const chat = agent.chat;
+  if (!chat) return null;
+  const service = services.find((item) => item.name === chat.modelService);
+  if (!service) return 'gone';
+  if (!service.enabled) return 'off';
+  if (
+    !service.apiKeySet &&
+    (modelProviderOf(service.provider)?.keyRequired ?? true)
+  )
+    return 'noKey';
+  return null;
+}
+
 /**
- * Why a Chat Agent cannot answer now: its model service is gone, off or has no API key (`serviceUnavailable`), or no
- * longer offers its model (`modelUnavailable`); null when it can.
+ * Why a Chat Agent cannot answer now: its model service is gone, off or has no API key (`serviceUnavailable`, which
+ * `chatServiceProblem` tells apart), or no longer offers its model as a chat model (`modelUnavailable`); null when it
+ * can.
  */
 export function chatUnusableReason(
   agent: Agent,
@@ -40,14 +60,8 @@ export function chatUnusableReason(
   if (agent.status === 'disabled') return 'disabled';
   const chat = agent.chat;
   if (!chat) return 'notConfigured';
-  const service = services.find((item) => item.name === chat.modelService);
-  if (
-    !service ||
-    !service.enabled ||
-    (!service.apiKeySet &&
-      (modelProviderOf(service.provider)?.keyRequired ?? true))
-  )
-    return 'serviceUnavailable';
+  if (chatServiceProblem(agent, services)) return 'serviceUnavailable';
+  const service = services.find((item) => item.name === chat.modelService)!;
   return service.models.some(
     (model) => model.value === chat.model && model.kind === 'chat',
   )
@@ -107,6 +121,7 @@ export async function agentViews(
         quota: [],
         personalOnly: false,
         unusable: chatUnusableReason(agent, options.modelServices ?? []),
+        serviceProblem: chatServiceProblem(agent, options.modelServices ?? []),
         busy: 0,
         suggestion: null,
         canEdit: options.canEdit,

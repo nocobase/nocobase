@@ -257,11 +257,23 @@ const jaJP: LocaleResource<typeof enUS> = {
       'Chat Agent はモデルプロバイダーの API キーで接続し、質問への回答、データの照会、権限の範囲での業務操作ができます。Coding Agent は実行環境上のコーディングツールに接続し、プロジェクトディレクトリでファイルの読み書き、コマンドやテストの実行ができます。',
     goodAtHint:
       '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
+    unusable: {
+      modelUnavailable:
+        'モデルサービス「{{service}}」で {{model}} がチャットモデルとして選択されていません。モデルサービスで選択してください。',
+      serviceOff:
+        'モデルサービス「{{service}}」は無効になっています。モデルサービスで有効にしてください。',
+      serviceNoKey:
+        'モデルサービス「{{service}}」には API キーがまだ設定されていません。',
+      serviceGone:
+        'モデルサービスは削除されました。この Agent を削除するか、別のモデルで Agent を追加してください。',
+    },
     source: {
       label: '提供元',
       gone: 'モデルサービスは削除されました',
       serviceUnavailable: '{{service}} · 利用不可',
-      modelUnavailable: '{{service}} · モデル利用不可',
+      serviceOff: '{{service}} · 無効',
+      serviceNoKey: '{{service}} · API キー未設定',
+      modelUnavailable: '{{service}} · チャットモデルとして未選択',
       coding: '{{tool}} · {{where}}',
       service: 'プロバイダー',
       tool: 'コーディングツール',
