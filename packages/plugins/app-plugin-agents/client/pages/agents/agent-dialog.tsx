@@ -4,29 +4,17 @@
  * Agent's model service, model, API key state and a connection test; a Coding Agent's tool, model and the runtimes it
  * can run on now), its reasoning effort and who may chat with it, then what only its kind has (web search for a Chat
  * Agent, whose sandbox is always on; the three permission levels for a Coding Agent), whether it is enabled, and
- * Delete for a Chat Agent. Who does not manage agents reads the same page, unchangeable. Either kind may be enabled
- * without saying what it is good at.
+ * the list menu shortcut for changing its status. Viewers can read those settings.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2Icon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
 import type { ModelCheck } from '../../../shared/models.js';
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Field,
@@ -132,7 +120,6 @@ function AgentForm({
     permissionOf(agent),
   );
   const [submitted, setSubmitted] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -165,17 +152,6 @@ function AgentForm({
       );
       notify.success(t('agents.edit.done', { name: saved.name }));
       void refresh();
-      onClose();
-    },
-    onError: (error) => notify.error(error),
-  });
-
-  const remove = useMutation({
-    mutationFn: () => api.deleteAgent(agent.id),
-    onSuccess: async () => {
-      notify.success(t('agents.settings.deleted', { name: agent.name }));
-      setDeleting(false);
-      await refresh();
       onClose();
     },
     onError: (error) => notify.error(error),
@@ -365,16 +341,24 @@ function AgentForm({
                 {t('agents.settings.skillsLink')}
               </Link>
             </p>
-            <Field orientation='horizontal'>
-              <Switch
-                id='agent-enabled'
-                checked={enabled}
-                disabled={readOnly}
-                onCheckedChange={(checked: boolean) => setEnabled(checked)}
-              />
-              <FieldLabel htmlFor='agent-enabled'>
-                {t('agents.edit.enabled')}
-              </FieldLabel>
+            <Field className='gap-2'>
+              <div className='flex items-center gap-2'>
+                <Switch
+                  id='agent-enabled'
+                  checked={enabled}
+                  disabled={readOnly}
+                  aria-describedby={readOnly ? undefined : 'agent-enabled-hint'}
+                  onCheckedChange={(checked: boolean) => setEnabled(checked)}
+                />
+                <FieldLabel htmlFor='agent-enabled'>
+                  {t('agents.edit.enabled')}
+                </FieldLabel>
+              </div>
+              {readOnly ? null : (
+                <FieldDescription id='agent-enabled-hint'>
+                  {t('agents.menu.statusHint')}
+                </FieldDescription>
+              )}
             </Field>
             {agent.personalOnly ? (
               <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
@@ -386,18 +370,6 @@ function AgentForm({
       </form>
       {readOnly ? null : (
         <div className='flex shrink-0 items-center justify-end gap-2 border-t p-4'>
-          {agent.canDelete ? (
-            <Button
-              variant='ghost'
-              type='button'
-              className='mr-auto text-destructive hover:text-destructive'
-              onClick={() => setDeleting(true)}
-              data-testid='agent-delete'
-            >
-              <Trash2Icon />
-              {t('agents.settings.delete')}
-            </Button>
-          ) : null}
           <Button variant='outline' type='button' onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -411,29 +383,6 @@ function AgentForm({
           </Button>
         </div>
       )}
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('agents.settings.deleteTitle', { name: agent.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('agents.settings.deleteDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={remove.isPending}
-              onClick={() => remove.mutate()}
-              data-testid='agent-delete-confirm'
-            >
-              {t('agents.settings.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import path from 'node:path';
 import { createOnlineAgentModelFixture } from '../fixtures/online-agent-model.js';
@@ -14,6 +15,295 @@ test.use({
   launchOptions: process.env.E2E_BROWSER_PATH
     ? { executablePath: process.env.E2E_BROWSER_PATH }
     : {},
+});
+
+test('manages agents from the row menu and shows only View to a reader', async ({
+  page,
+  browser,
+}) => {
+  const app = applicationUrl!.replace(/\/$/, '');
+  const headers = { origin: new URL(app).origin };
+  const mutationHeaders = () => ({
+    ...headers,
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  });
+  const suffix = randomUUID().slice(0, 8);
+  const serviceTitle = `Local model ${suffix}`;
+  const role = `agent-reader-${suffix}`;
+  const fixture = await createOnlineAgentModelFixture();
+  let service: string | undefined;
+  let chatId: string | undefined;
+  let codingId: string | undefined;
+  let runnerId: string | undefined;
+  let readerId: string | undefined;
+  let roleCreated = false;
+  const reader = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 1440, height: 1000 },
+  });
+  const screenshot = async (name: string, target = page) => {
+    const directory = process.env.E2E_SCREENSHOT_DIR;
+    if (!directory) return;
+    await mkdir(directory, { recursive: true });
+    await target.screenshot({
+      path: path.join(directory, name),
+      animations: 'disabled',
+    });
+  };
+  try {
+    await page.goto(app + '/login');
+    await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    const post = (route: string, data: unknown) =>
+      page.request.post(app + '/api/' + route, {
+        headers: mutationHeaders(),
+        data,
+      });
+    const serviceResponse = await post('agents/services', {
+      title: serviceTitle,
+      provider: 'openai-compatible',
+      baseUrl: fixture.url,
+      apiKey: 'isolated-local-fixture-only',
+      enabled: true,
+      models: [{ value: 'fixture-chat', kind: 'chat' }],
+    });
+    expect(serviceResponse.status()).toBe(201);
+    service = (await serviceResponse.json()).data.name;
+    const chatResponse = await post('agents/chatAgents', {
+      modelService: service,
+      agents: [{ model: 'fixture-chat' }],
+    });
+    expect(chatResponse.status()).toBe(201);
+    const [chat] = (await chatResponse.json()).data as {
+      id: string;
+      name: string;
+    }[];
+    chatId = chat!.id;
+    const chatName = chat!.name;
+    const token = await post('agents/runners/registrationTokens', {
+      trust: 'team',
+    });
+    expect(token.status()).toBe(201);
+    const model = `menu-model-${suffix}`;
+    const registration = await post('agents/runners/register', {
+      registrationToken: (await token.json()).data.token,
+      name: 'Browser fixture runtime',
+      hostname: 'local-fixture',
+      os: 'linux',
+      arch: 'x64',
+      version: '0.0.1',
+      protocolVersion: 18,
+      features: ['input'],
+      tools: [
+        {
+          kind: 'claude',
+          authenticated: true,
+          modelsDetectionStatus: 'detected',
+          models: [{ id: model }],
+        },
+      ],
+      slots: 1,
+    });
+    expect(registration.status()).toBe(200);
+    runnerId = (await registration.json()).data.runnerId as string;
+    const codingResponse = await post('agents/runnerAgents', {
+      tool: 'claude',
+      model,
+    });
+    expect(codingResponse.status()).toBe(201);
+    const coding = (await codingResponse.json()).data as {
+      id: string;
+      name: string;
+    };
+    codingId = coding.id;
+    const codingName = coding.name;
+
+    await page.goto(app + '/settings/agents');
+    const chatRow = page.getByTestId(`agent-${chatId}`);
+    const chatMenu = page.getByRole('menu');
+    const chatActions = page.getByRole('button', {
+      name: `Actions for ${chatName}`,
+      expanded: false,
+    });
+    await chatActions.click();
+    await expect(
+      chatMenu.getByRole('menuitem', { name: 'Delete' }),
+    ).toBeVisible();
+    await screenshot('agents-chat-menu.png');
+    await chatMenu.getByRole('menuitem', { name: 'Edit' }).click();
+    const edit = page.getByRole('dialog');
+    await expect(
+      edit.getByText(
+        'You can also enable or disable this agent from its list menu.',
+      ),
+    ).toBeVisible();
+    await expect(edit.getByRole('button', { name: 'Delete' })).toHaveCount(0);
+    await edit
+      .getByRole('switch', { name: 'Enabled', exact: true })
+      .scrollIntoViewIfNeeded();
+    await screenshot('agents-edit.png');
+    await edit.getByRole('button', { name: 'Cancel' }).click();
+    await expect(edit).toBeHidden();
+
+    const codingActions = page.getByRole('button', {
+      name: `Actions for ${codingName}`,
+      expanded: false,
+    });
+    await codingActions.click();
+    await expect(chatMenu.getByRole('menuitem')).toHaveText([
+      'Edit',
+      'Disable',
+    ]);
+    await screenshot('agents-coding-menu.png');
+    await chatMenu.getByRole('menuitem', { name: 'Disable' }).click();
+    await expect(
+      page.getByText(`Disabled ${codingName}`, { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByTestId(`agent-${codingId}`)).toBeHidden();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('agents-filter-disabled').click();
+    await expect(
+      page.getByTestId(`agent-${codingId}`).getByText(codingName),
+    ).toBeInViewport();
+    await expect(codingActions).toBeInViewport();
+    await codingActions.click();
+    await expect(chatMenu.getByRole('menuitem')).toHaveText(['Edit', 'Enable']);
+    await screenshot('agents-coding-menu-phone.png');
+    await chatMenu.getByRole('menuitem', { name: 'Enable' }).click();
+    await expect(
+      page.getByText(`Enabled ${codingName}`, { exact: true }),
+    ).toBeVisible();
+    await page.getByTestId('agents-filter-enabled').click();
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    const createdRole = await post('authorization/permissionSets', {
+      key: role,
+      title: 'Agent reader',
+      grants: [
+        {
+          resource: { type: 'settings', id: 'agents.agents' },
+          actions: [{ action: 'read' }],
+        },
+      ],
+    });
+    expect(createdRole.status(), await createdRole.text()).toBe(201);
+    roleCreated = true;
+    const registered = await reader.request.post(
+      app + '/api/auth/sign-up/email',
+      {
+        headers,
+        data: {
+          email: `${role}@example.test`,
+          name: 'Agent reader',
+          password: 'Synthetic-agent-reader-fixture',
+        },
+      },
+    );
+    expect(registered.status()).toBe(200);
+    readerId = (await registered.json()).user.id as string;
+    expect(
+      (
+        await post(`authorization/permissionSets/${role}/assignments`, {
+          id: randomUUID(),
+          subject: { type: 'user', id: readerId },
+        })
+      ).status(),
+    ).toBe(201);
+    const readPage = await reader.newPage();
+    await readPage.goto(app + '/settings/agents');
+    const view = readPage.getByRole('button', { name: `View ${chatName}` });
+    await expect(view).toBeVisible();
+    await expect(
+      readPage.getByRole('button', { name: 'Add agent', exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      readPage.getByRole('button', { name: /^Actions for / }),
+    ).toHaveCount(0);
+    await screenshot('agents-read-only.png', readPage);
+    await view.click();
+    await expect(readPage.getByTestId('agent-name')).toBeDisabled();
+    await expect(
+      readPage.getByRole('button', { name: 'Save', exact: true }),
+    ).toHaveCount(0);
+
+    const drawer = page.getByTestId('add-agent');
+    const source = drawer.getByTestId(`add-agent-source-${service}`);
+    const openDrawer = async () => {
+      await page.getByTestId('agents-available-open').click();
+      await drawer.getByTestId('add-agent-search').fill('fixture-chat');
+    };
+    await openDrawer();
+    const added = drawer
+      .getByTestId(`add-agent-added-${chatId}`)
+      .getByRole('checkbox');
+    await expect(added).toBeChecked();
+    await expect(added).toBeDisabled();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+
+    const deleteDialog = page.getByRole('alertdialog', {
+      name: `Delete ${chatName}?`,
+    });
+    await chatActions.click();
+    await chatMenu.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(deleteDialog.getByText(/add the model again/)).toBeVisible();
+    await screenshot('agents-delete.png');
+    await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(chatRow).toBeVisible();
+    await chatActions.click();
+    await chatMenu.getByRole('menuitem', { name: 'Delete' }).click();
+    await deleteDialog.getByRole('button', { name: 'Delete' }).click();
+    await expect(chatRow).toBeHidden();
+    chatId = undefined;
+    await openDrawer();
+    const addable = source
+      .getByTestId('add-agent-model-fixture-chat')
+      .getByRole('checkbox');
+    await expect(addable).toBeEnabled();
+    await addable.check();
+    await expect(drawer.getByTestId('add-agent-submit')).toHaveText('Add 1');
+    await screenshot('agents-model-addable-again.png');
+  } finally {
+    await reader.close();
+    if (roleCreated)
+      await page.request.delete(
+        app + `/api/authorization/permissionSets/${role}`,
+        { headers: mutationHeaders() },
+      );
+    if (readerId)
+      await page.request.delete(app + `/api/users/${readerId}?confirm=true`, {
+        headers: mutationHeaders(),
+      });
+    if (chatId)
+      await page.request.delete(app + `/api/agents/${chatId}`, { headers });
+    if (service)
+      await page.request.delete(app + `/api/agents/services/${service}`, {
+        headers,
+      });
+    if (codingId) {
+      const url = app + `/api/agents/${codingId}`;
+      const agent = await page.request.get(url, { headers });
+      if (agent.ok()) {
+        await page.request.patch(url, {
+          headers,
+          data: {
+            enabled: false,
+            expectedRevision: (await agent.json()).data.revision,
+          },
+        });
+      }
+    }
+    if (runnerId) {
+      const url = app + `/api/agents/runners/${runnerId}`;
+      await page.request.post(url + '/revoke', { headers });
+      await page.request.delete(url, { headers });
+    }
+    await fixture.close();
+  }
 });
 
 test('streams through the installed chat, persists across reload and stops independently', async ({

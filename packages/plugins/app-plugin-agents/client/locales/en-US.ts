@@ -188,8 +188,6 @@ const pages = {
         'Only personal runtimes have it: it takes only work their owners start.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Edit {{name}}',
       title: 'Edit {{name}}',
       enabled: 'Enabled',
       done: '{{name}} saved',

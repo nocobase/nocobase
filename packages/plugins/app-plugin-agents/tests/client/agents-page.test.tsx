@@ -11,6 +11,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
 import { QueryClient } from '@tanstack/react-query';
@@ -142,7 +143,10 @@ describe('the Agent page', () => {
                 ((!status || group.status === status) &&
                   (!q || group.tool.includes(q))),
             );
-          return { data, meta: { total: data.length, page: 1, pageSize: 18 } };
+          return {
+            data,
+            meta: { total: data.length, page: 1, pageSize: 18 },
+          };
         }
         const rows = matchingRows(tool);
         const page = Number(request.query.page ?? 1);
@@ -170,7 +174,20 @@ describe('the Agent page', () => {
         };
       },
     });
+    granted.add('agents.agents/manage');
   });
+
+  async function openMenu(id: string) {
+    await userEvent.click(await screen.findByTestId(`agent-actions-${id}`));
+    return screen.findByRole('menu');
+  }
+
+  async function editAgent(id: string) {
+    const menu = await openMenu(id);
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'actions.edit' }),
+    );
+  }
 
   it('lists the enabled agents, and the disabled ones under Disabled', async () => {
     renderPage(<AgentsPage />);
@@ -210,7 +227,7 @@ describe('the Agent page', () => {
 
   it('edits an enabled agent', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const dialog = await screen.findByTestId('agent-dialog');
     fireEvent.change(within(dialog).getByTestId('agent-good-at'), {
       target: { value: 'Updated description' },
@@ -236,7 +253,7 @@ describe('the Agent page', () => {
         'agent-model',
       ).textContent,
     ).toBe('claude-sonnet-5');
-    fireEvent.click(screen.getByTestId('agent-edit-kimi'));
+    await editAgent('kimi');
     const dialog = await screen.findByTestId('agent-dialog');
     expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
       'moonshotai/kimi-k2',
@@ -257,7 +274,7 @@ describe('the Agent page', () => {
 
   it('shows a Claude agent’s whole model id when editing it', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const dialog = await screen.findByTestId('agent-dialog');
     expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
       'claude-sonnet-5',
@@ -299,7 +316,7 @@ describe('the Agent page', () => {
     });
     const page = renderPage(<AgentsPage />, client);
     try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       const saved = {
         ...agents[0]!,
         description: 'Saved immediately',
@@ -319,7 +336,7 @@ describe('the Agent page', () => {
         expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
       );
       expect(client.isFetching({ queryKey: agentsKeys.agents })).toBe(1);
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       expect(await screen.findByTestId('agent-good-at')).toHaveValue(
         saved.description,
       );
@@ -358,7 +375,7 @@ describe('the Agent page', () => {
     });
     const page = renderPage(<AgentsPage />, client);
     try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       const draft = 'Draft kept across background changes';
       fireEvent.change(screen.getByTestId('agent-good-at'), {
         target: { value: draft },
@@ -387,7 +404,7 @@ describe('the Agent page', () => {
       await act(async () => {
         resolveStale(stale);
       });
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       expect(await screen.findByTestId('agent-good-at')).toHaveValue(draft);
       await act(async () => {
         finishStale([saved]);
@@ -411,11 +428,16 @@ describe('the Agent page', () => {
   });
 
   it('offers no change to who does not manage agents', async () => {
+    granted.delete('agents.agents/manage');
     agents = agents.map((each) => ({ ...each, canEdit: false }));
     renderPage(<AgentsPage />);
-    await screen.findByTestId('agent-sonnet');
-    expect(screen.queryByTestId('agent-edit-sonnet')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('agent-edit-kimi')).not.toBeInTheDocument();
+    await screen.findByTestId('agent-view-sonnet');
+    expect(
+      screen.queryByTestId('agent-actions-sonnet'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('agents-available-open'),
+    ).not.toBeInTheDocument();
   });
 
   it('shows a reader an agent’s settings on one page without a way to change them', async () => {
@@ -427,7 +449,6 @@ describe('the Agent page', () => {
       await within(sheet).findByTestId('agent-summary'),
     ).toBeInTheDocument();
     expect(within(sheet).queryByTestId('agent-dialog-save')).toBeNull();
-    expect(within(sheet).queryByTestId('agent-delete')).toBeNull();
     // Settings only: no business actions, skills or runs pages.
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
     expect(within(sheet).queryByTestId('agent-tab-runs')).toBeNull();
@@ -504,19 +525,22 @@ describe('the Agent page', () => {
     expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
   });
 
-  it('edits a Chat Agent on one settings page: read-only source, web search, and deletes it', async () => {
+  it('edits a Chat Agent on one settings page with read-only source and web search', async () => {
     agents = [...agents, chatAgent('flash')];
     api.routes['agents/chatRoles'] = () => [];
     api.routes['PATCH agents/flash'] = () => chatAgent('flash');
-    api.routes['DELETE agents/flash'] = () => undefined;
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-flash'));
+    await editAgent('flash');
     const sheet = await screen.findByTestId('agent-dialog');
     expect(within(sheet).getByTestId('agent-dialog-source')).toHaveTextContent(
       'DeepSeek',
     );
     expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
     expect(within(sheet).queryByTestId('agent-permission-plan')).toBeNull();
+    expect(within(sheet).getByText('agents.menu.statusHint')).toBeVisible();
+    expect(
+      within(sheet).queryByRole('button', { name: 'agents.settings.delete' }),
+    ).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-web-search'));
     fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
     await waitFor(() =>
@@ -531,21 +555,102 @@ describe('the Agent page', () => {
         ],
       ),
     );
-    fireEvent.click(await screen.findByTestId('agent-edit-flash'));
-    fireEvent.click(await screen.findByTestId('agent-delete'));
-    fireEvent.click(await screen.findByTestId('agent-delete-confirm'));
-    await waitFor(() =>
-      expect(callsTo('DELETE', 'agents/flash')).toHaveLength(1),
-    );
   });
 
-  it('sets a Coding Agent’s permission level, with no delete', async () => {
+  it.each(['sonnet', 'flash'])(
+    'changes %s status in the row menu using the current revision',
+    async (id) => {
+      agents = [...agents, chatAgent('flash')];
+      api.routes[`PATCH agents/${id}`] = (request) => {
+        const { enabled, expectedRevision } = request.json as {
+          enabled: boolean;
+          expectedRevision: number;
+        };
+        const current = agents.find((item) => item.id === id)!;
+        expect(expectedRevision).toBe(current.revision);
+        const saved: AgentView = {
+          ...current,
+          status: enabled ? 'enabled' : 'disabled',
+          revision: current.revision + 1,
+        };
+        agents = agents.map((item) => (item.id === id ? saved : item));
+        return saved;
+      };
+      renderPage(<AgentsPage />);
+      let menu = await openMenu(id);
+      if (id === 'sonnet') {
+        expect(
+          within(menu).queryByRole('menuitem', {
+            name: 'agents.settings.delete',
+          }),
+        ).toBeNull();
+      }
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.menu.disable' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId(`agent-${id}`)).toBeNull(),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(toasts.at(-1)?.title).toContain('agents.menu.disabled');
+      fireEvent.click(screen.getByTestId('agents-filter-disabled'));
+      menu = await openMenu(id);
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.menu.enable' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId(`agent-${id}`)).toBeNull(),
+      );
+      expect(toasts.at(-1)?.title).toContain('agents.menu.enabled');
+      fireEvent.click(screen.getByTestId('agents-filter-enabled'));
+      expect(await screen.findByTestId(`agent-${id}`)).toHaveAttribute(
+        'data-state',
+        'enabled',
+      );
+    },
+  );
+
+  it('deletes a Chat Agent only after confirmation and makes its model selectable again', async () => {
+    agents = [...agents, chatAgent('flash')];
+    granted.add('agents.services/read');
+    api.routes['agents/services'] = () => [deepseek];
+    api.routes['DELETE agents/flash'] = () => {
+      agents = agents.filter((item) => item.id !== 'flash');
+      return undefined;
+    };
+    renderPage(<AgentsPage />);
+    const confirmDelete = async () => {
+      const menu = await openMenu('flash');
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.settings.delete' }),
+      );
+      return screen.findByRole('alertdialog');
+    };
+    let confirmation = await confirmDelete();
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'actions.cancel' }),
+    );
+    expect(callsTo('DELETE', 'agents/flash')).toHaveLength(0);
+    confirmation = await confirmDelete();
+    await userEvent.click(
+      within(confirmation).getByRole('button', {
+        name: 'agents.settings.delete',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByTestId('agent-flash')).toBeNull());
+    expect(callsTo('DELETE', 'agents/flash')).toHaveLength(1);
+    const drawer = await openAdd();
+    const model = await within(drawer).findByTestId('add-agent-model-flash');
+    expect(within(model).getByRole('checkbox')).toBeEnabled();
+    expect(within(model).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('sets a Coding Agent’s permission level', async () => {
     api.routes['agents/chatRoles'] = () => [];
     api.routes['PATCH agents/sonnet'] = () => agents[0];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const sheet = await screen.findByTestId('agent-dialog');
-    expect(within(sheet).queryByTestId('agent-delete')).toBeNull();
     expect(within(sheet).queryByTestId('agent-web-search')).toBeNull();
     fireEvent.click(within(sheet).getByTestId('agent-permission-plan'));
     fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
@@ -1420,7 +1525,7 @@ describe('the Agent page', () => {
   it('saves a Coding Agent with what it is good at cleared, still enabled', async () => {
     api.routes['agents/chatRoles'] = () => [];
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const sheet = await screen.findByTestId('agent-dialog');
     fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
       target: { value: '' },

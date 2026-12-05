@@ -188,8 +188,6 @@ const jaJP: LocaleResource<typeof enUS> = {
         '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
     },
     edit: {
-      button: '編集',
-      buttonFor: '{{name}}を編集',
       title: '{{name}}を編集',
       enabled: '有効',
       done: '{{name}} が保存されました',
@@ -481,6 +479,16 @@ const jaJP: LocaleResource<typeof enUS> = {
       partial:
         '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。',
     },
+    menu: {
+      label: '操作',
+      actionsFor: '{{name}} の操作',
+      enable: '有効にする',
+      disable: '無効にする',
+      enabled: '{{name}} を有効にしました',
+      disabled: '{{name}} を無効にしました',
+      statusHint:
+        '一覧の行メニューからも、この Agent を有効または無効にできます。',
+    },
     settings: {
       name: '名前',
       capabilities: '機能',
@@ -510,7 +518,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       delete: '削除',
       deleteTitle: '{{name}} を削除しますか？',
       deleteDescription:
-        '削除すると選べなくなります。会話は閲覧できますが続けられません。後で再度追加できます。',
+        '削除すると元に戻せません。モデルは「Agent を追加」から再度追加できます。一時的に使わない場合は、無効にしてください。',
       deleted: '{{name}} を削除しました',
     },
     teamDefault: {

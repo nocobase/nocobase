@@ -267,6 +267,16 @@ const shellEnUS = {
       goChat: 'Chat now',
       partial: 'Added {{succeeded}}, {{failed}} could not be added.',
     },
+    menu: {
+      label: 'Actions',
+      actionsFor: 'Actions for {{name}}',
+      enable: 'Enable',
+      disable: 'Disable',
+      enabled: 'Enabled {{name}}',
+      disabled: 'Disabled {{name}}',
+      statusHint:
+        'You can also enable or disable this agent from its list menu.',
+    },
     settings: {
       name: 'Name',
       capabilities: 'Capabilities',
@@ -297,7 +307,7 @@ const shellEnUS = {
       delete: 'Delete',
       deleteTitle: 'Delete {{name}}?',
       deleteDescription:
-        'People can no longer pick it. Its conversations stay readable but cannot continue. You can add it again later.',
+        'This cannot be undone. You can add the model again from Add agent. If you only want to stop using it temporarily, disable it instead.',
       deleted: '{{name}} deleted',
     },
     teamDefault: {

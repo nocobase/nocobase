@@ -186,8 +186,6 @@ const viVN: LocaleResource<typeof enUS> = {
         'Chỉ môi trường chạy cá nhân có nó: chỉ nhận việc do chủ sở hữu của chúng khởi động.',
     },
     edit: {
-      button: 'Chỉnh sửa',
-      buttonFor: 'Chỉnh sửa {{name}}',
       title: 'Chỉnh sửa {{name}}',
       enabled: 'Đã bật',
       done: '{{name}} đã lưu',
@@ -475,6 +473,16 @@ const viVN: LocaleResource<typeof enUS> = {
       goChat: 'Trò chuyện ngay',
       partial: 'Đã thêm {{succeeded}}, không thể thêm {{failed}}.',
     },
+    menu: {
+      label: 'Thao tác',
+      actionsFor: 'Thao tác cho {{name}}',
+      enable: 'Bật',
+      disable: 'Tắt',
+      enabled: 'Đã bật {{name}}',
+      disabled: 'Đã tắt {{name}}',
+      statusHint:
+        'Bạn cũng có thể bật hoặc tắt tác nhân này từ menu của tác nhân trong danh sách.',
+    },
     settings: {
       name: 'Tên',
       capabilities: 'Khả năng',
@@ -504,7 +512,7 @@ const viVN: LocaleResource<typeof enUS> = {
       delete: 'Xóa',
       deleteTitle: 'Xóa {{name}}?',
       deleteDescription:
-        'Sau khi xóa sẽ không chọn được nữa. Các cuộc trò chuyện vẫn xem được nhưng không thể tiếp tục. Bạn có thể thêm lại sau.',
+        'Không thể hoàn tác thao tác này. Bạn có thể thêm lại mô hình trong Thêm tác nhân. Nếu chỉ muốn tạm ngừng sử dụng, hãy tắt tác nhân.',
       deleted: 'Đã xóa {{name}}',
     },
     teamDefault: {

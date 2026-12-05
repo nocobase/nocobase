@@ -193,8 +193,6 @@ const ptBR: LocaleResource<typeof enUS> = {
         'Relatado por ambientes de execução {{count}} online: {{names}}.',
     },
     edit: {
-      button: 'Editar',
-      buttonFor: 'Editar {{name}}',
       title: 'Editar {{name}}',
       enabled: 'Habilitado',
       done: '{{name}} salvo',
@@ -497,6 +495,16 @@ const ptBR: LocaleResource<typeof enUS> = {
       partial:
         '{{succeeded}} adicionado(s), {{failed}} não puderam ser adicionados.',
     },
+    menu: {
+      label: 'Ações',
+      actionsFor: 'Ações para {{name}}',
+      enable: 'Ativar',
+      disable: 'Desativar',
+      enabled: '{{name}} foi ativado',
+      disabled: '{{name}} foi desativado',
+      statusHint:
+        'Você também pode ativar ou desativar este agente no menu da lista.',
+    },
     settings: {
       name: 'Nome',
       capabilities: 'Recursos',
@@ -527,7 +535,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       delete: 'Excluir',
       deleteTitle: 'Excluir {{name}}?',
       deleteDescription:
-        'Ele não poderá mais ser escolhido. As conversas continuam legíveis, mas não podem continuar. Você pode adicioná-lo de novo depois.',
+        'Esta ação não pode ser desfeita. Você pode adicionar o modelo novamente em Adicionar agente. Se quiser deixar de usá-lo temporariamente, desative-o.',
       deleted: '{{name}} excluído',
     },
     teamDefault: {

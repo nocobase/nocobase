@@ -2,8 +2,7 @@
  * The agents, Chat Agents and Coding Agents in one table: a search box, the type filter (all, Chat Agent, Coding
  * Agent), the state filter (enabled or disabled) and "Add agent" (`add-agent.tsx`). A row shows the agent's name with
  * its kind badge and model id, its source (the model service, or the coding tool and where it can
- * run now), its default reasoning effort and its state; "Edit" opens its settings (`agent-dialog.tsx`), only read by
- * who does not manage agents.
+ * run now), its default reasoning effort and its state. Managers act from the row menu and viewers can open settings.
  */
 import { AgentQuotaHint, QuotaLabel } from '../../components/quota-status.js';
 
@@ -32,9 +31,11 @@ import {
   TableRow,
 } from '../../components/ui/table.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
+import { useSetting } from '../../hooks/use-access.js';
 import { useQuotaExpiry } from '../../hooks/use-quota-expiry.js';
 import { AddAgent } from './add-agent.js';
 import { AgentDialog } from './agent-dialog.js';
+import { AgentRowMenu } from './agent-row-menu.js';
 import { AgentSource, KindBadge } from './agent-kind.js';
 import {
   kindOf,
@@ -55,6 +56,7 @@ type KindFilter = 'all' | AgentKindName;
 export function RunnerAgentsSection(): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
+  const canManage = useSetting('agents.agents', 'manage');
   const [shown, setShown] = useState<'enabled' | 'disabled'>('enabled');
   const [kind, setKind] = useState<KindFilter>('all');
   const [query, setQuery] = useState('');
@@ -130,12 +132,14 @@ export function RunnerAgentsSection(): ReactElement {
               </TabsTrigger>
             </TabsList>
           </Tabs>
-          <Button
-            onClick={() => setAdding(true)}
-            data-testid='agents-available-open'
-          >
-            {t('agents.available.open')}
-          </Button>
+          {canManage ? (
+            <Button
+              onClick={() => setAdding(true)}
+              data-testid='agents-available-open'
+            >
+              {t('agents.available.open')}
+            </Button>
+          ) : null}
         </div>
       </div>
       {agents.isError && !agents.data ? (
@@ -157,12 +161,14 @@ export function RunnerAgentsSection(): ReactElement {
         <AgentTable agents={ordered(visible)} onEdit={setEditing} />
       )}
       <AgentDialog agent={editing} onClose={() => setEditing(null)} />
-      <AddAgent
-        open={adding}
-        onClose={() => setAdding(false)}
-        agents={agents.data ?? []}
-        onEdit={setEditing}
-      />
+      {canManage ? (
+        <AddAgent
+          open={adding}
+          onClose={() => setAdding(false)}
+          agents={agents.data ?? []}
+          onEdit={setEditing}
+        />
+      ) : null}
     </section>
   );
 }
@@ -177,15 +183,19 @@ function AgentTable({
   const { t } = useTranslation();
   return (
     <div className='min-w-0 max-w-full overflow-x-auto rounded-lg border'>
-      <Table className='min-w-[40rem]'>
+      <Table className='sm:min-w-[40rem]'>
         <TableHeader>
           <TableRow>
             <TableHead>{t('agents.columns.agent')}</TableHead>
-            <TableHead>{t('agents.source.label')}</TableHead>
-            <TableHead>{t('agents.columns.effort')}</TableHead>
+            <TableHead className='hidden sm:table-cell'>
+              {t('agents.source.label')}
+            </TableHead>
+            <TableHead className='hidden sm:table-cell'>
+              {t('agents.columns.effort')}
+            </TableHead>
             <TableHead>{t('agents.columns.state')}</TableHead>
             <TableHead>
-              <span className='sr-only'>{t('agents.edit.button')}</span>
+              <span className='sr-only'>{t('agents.menu.label')}</span>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -233,7 +243,7 @@ function AgentRow({
       data-kind={kind}
       className={quotaBlocked ? 'bg-destructive/5' : undefined}
     >
-      <TableCell>
+      <TableCell className='w-full max-w-0 sm:w-auto sm:max-w-none'>
         <div className='min-w-0 leading-tight'>
           <div className='flex min-w-0 items-center gap-2'>
             <span className='truncate font-medium'>{agent.name}</span>
@@ -250,7 +260,7 @@ function AgentRow({
           ) : null}
         </div>
       </TableCell>
-      <TableCell className='max-w-72'>
+      <TableCell className='hidden max-w-72 sm:table-cell'>
         {quotaBlocked ? (
           <div className='leading-tight'>
             <div>{agent.quota?.map((q) => q.runnerName).join(', ')}</div>
@@ -264,9 +274,11 @@ function AgentRow({
           <AgentSource agent={agent} />
         )}
       </TableCell>
-      <TableCell>{effortLabel(agent)}</TableCell>
+      <TableCell className='hidden sm:table-cell'>
+        {effortLabel(agent)}
+      </TableCell>
       <TableCell>
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-1 sm:flex-nowrap sm:gap-2'>
           {quotaBlocked ? (
             <QuotaLabel />
           ) : (
@@ -294,15 +306,7 @@ function AgentRow({
       </TableCell>
       <TableCell className='text-right'>
         {agent.canEdit ? (
-          <Button
-            variant='ghost'
-            size='sm'
-            onClick={() => onEdit(agent)}
-            aria-label={t('agents.edit.buttonFor', { name: agent.name })}
-            data-testid={`agent-edit-${agent.id}`}
-          >
-            {t('agents.edit.button')}
-          </Button>
+          <AgentRowMenu agent={agent} onEdit={() => onEdit(agent)} />
         ) : (
           <Button
             variant='ghost'

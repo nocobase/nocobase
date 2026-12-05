@@ -183,8 +183,6 @@ const koKR: LocaleResource<typeof enUS> = {
         '개인 실행 환경에만 있습니다. 그 소유자가 시작한 작업만 맡습니다.',
     },
     edit: {
-      button: '편집',
-      buttonFor: '{{name}} 편집',
       title: '{{name}} 편집',
       enabled: '사용',
       done: '{{name}}을(를) 저장했습니다',
@@ -470,6 +468,16 @@ const koKR: LocaleResource<typeof enUS> = {
       partial:
         '{{succeeded}}개를 추가했고, {{failed}}개는 추가하지 못했습니다.',
     },
+    menu: {
+      label: '작업',
+      actionsFor: '{{name}} 작업',
+      enable: '활성화',
+      disable: '비활성화',
+      enabled: '{{name}} 활성화됨',
+      disabled: '{{name}} 비활성화됨',
+      statusHint:
+        '목록의 행 메뉴에서도 이 에이전트를 활성화하거나 비활성화할 수 있습니다.',
+    },
     settings: {
       name: '이름',
       capabilities: '기능',
@@ -499,7 +507,7 @@ const koKR: LocaleResource<typeof enUS> = {
       delete: '삭제',
       deleteTitle: '{{name}}을(를) 삭제할까요?',
       deleteDescription:
-        '삭제하면 더 이상 선택할 수 없습니다. 대화는 볼 수 있지만 이어갈 수 없습니다. 나중에 다시 추가할 수 있습니다.',
+        '이 작업은 되돌릴 수 없습니다. 에이전트 추가에서 모델을 다시 추가할 수 있습니다. 잠시 사용하지 않으려면 에이전트를 비활성화하세요.',
       deleted: '{{name}} 삭제됨',
     },
     teamDefault: {

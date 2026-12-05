@@ -194,8 +194,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
     },
     edit: {
-      button: 'Modifier',
-      buttonFor: 'Modifier {{name}}',
       title: 'Modifier {{name}}',
       enabled: 'Activé',
       done: '{{name}} enregistré',
@@ -502,6 +500,16 @@ const frFR: LocaleResource<typeof enUS> = {
       goChat: 'Discuter maintenant',
       partial: '{{succeeded}} ajouté(s), {{failed}} n’ont pas pu être ajoutés.',
     },
+    menu: {
+      label: 'Actions',
+      actionsFor: 'Actions pour {{name}}',
+      enable: 'Activer',
+      disable: 'Désactiver',
+      enabled: '{{name}} a été activé',
+      disabled: '{{name}} a été désactivé',
+      statusHint:
+        'Vous pouvez aussi activer ou désactiver cet agent depuis son menu dans la liste.',
+    },
     settings: {
       name: 'Nom',
       capabilities: 'Capacités',
@@ -532,7 +540,7 @@ const frFR: LocaleResource<typeof enUS> = {
       delete: 'Supprimer',
       deleteTitle: 'Supprimer {{name}} ?',
       deleteDescription:
-        'Il ne pourra plus être choisi. Ses conversations restent lisibles mais ne peuvent pas continuer. Vous pourrez l’ajouter de nouveau plus tard.',
+        'Cette action est irréversible. Vous pouvez ajouter de nouveau ce modèle via Ajouter un agent. Si vous souhaitez simplement cesser de l’utiliser temporairement, désactivez-le.',
       deleted: '{{name}} supprimé',
     },
     teamDefault: {

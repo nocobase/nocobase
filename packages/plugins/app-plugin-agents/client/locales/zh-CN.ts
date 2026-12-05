@@ -184,8 +184,6 @@ const zhCN: AgentsResource = {
         '只有个人运行环境能跑：只接这些运行环境的主人自己发起的任务。',
     },
     edit: {
-      button: '编辑',
-      buttonFor: '编辑 {{name}}',
       title: '编辑 {{name}}',
       enabled: '启用',
       done: '{{name}} 已保存',

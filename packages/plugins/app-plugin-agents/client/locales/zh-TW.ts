@@ -181,8 +181,6 @@ const zhTW: LocaleResource<typeof enUS> = {
         '只有個人執行環境能跑：只接這些執行環境的擁有者自己發起的任務。',
     },
     edit: {
-      button: '編輯',
-      buttonFor: '編輯{{name}}',
       title: '編輯{{name}}',
       enabled: '已啟用',
       done: '{{name}} 已儲存',
@@ -447,6 +445,15 @@ const zhTW: LocaleResource<typeof enUS> = {
       goChat: '去對話',
       partial: '已新增 {{succeeded}} 個，{{failed}} 個沒有新增成功。',
     },
+    menu: {
+      label: '操作',
+      actionsFor: '{{name}} 的操作',
+      enable: '啟用',
+      disable: '停用',
+      enabled: '已啟用 {{name}}',
+      disabled: '已停用 {{name}}',
+      statusHint: '也可以在列表列的「⋯」選單中停用或啟用。',
+    },
     settings: {
       name: '名稱',
       capabilities: '能力',
@@ -474,7 +481,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       delete: '刪除',
       deleteTitle: '刪除 {{name}}？',
       deleteDescription:
-        '刪除後不能再選它；它的會話仍可查看，但不能繼續。之後可以重新新增。',
+        '刪除後無法復原。之後可以在「新增 Agent」中重新新增此模型。如果只是暫時不用，建議改為停用。',
       deleted: '已刪除 {{name}}',
     },
     teamDefault: {

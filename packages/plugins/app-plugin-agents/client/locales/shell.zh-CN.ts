@@ -248,6 +248,15 @@ const shellZhCN: typeof shellEnUS = {
       goChat: '去对话',
       partial: '已添加 {{succeeded}} 个，{{failed}} 个没有添加成功。',
     },
+    menu: {
+      label: '操作',
+      actionsFor: '{{name}} 的操作',
+      enable: '启用',
+      disable: '停用',
+      enabled: '已启用 {{name}}',
+      disabled: '已停用 {{name}}',
+      statusHint: '也可以在列表行的「⋯」菜单里停用或启用。',
+    },
     settings: {
       name: '名称',
       capabilities: '能力',
@@ -275,7 +284,7 @@ const shellZhCN: typeof shellEnUS = {
       delete: '删除',
       deleteTitle: '删除 {{name}}？',
       deleteDescription:
-        '删除后不能再选它；它的会话仍可查看，但不能继续。之后可以重新添加。',
+        '删除后不能恢复。之后可以在「添加 Agent」里重新添加该模型。只是暂时不用的话，建议改为停用。',
       deleted: '已删除 {{name}}',
     },
     teamDefault: {

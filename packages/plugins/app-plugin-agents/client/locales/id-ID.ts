@@ -186,8 +186,6 @@ const idID: LocaleResource<typeof enUS> = {
         'Hanya runtime pribadi yang memilikinya: agen ini hanya menerima pekerjaan yang dimulai pemiliknya.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Sunting {{name}}',
       title: 'Sunting {{name}}',
       enabled: 'Aktif',
       done: '{{name}} disimpan',
@@ -470,6 +468,16 @@ const idID: LocaleResource<typeof enUS> = {
       goChat: 'Chat sekarang',
       partial: '{{succeeded}} ditambahkan, {{failed}} gagal ditambahkan.',
     },
+    menu: {
+      label: 'Tindakan',
+      actionsFor: 'Tindakan untuk {{name}}',
+      enable: 'Aktifkan',
+      disable: 'Nonaktifkan',
+      enabled: '{{name}} diaktifkan',
+      disabled: '{{name}} dinonaktifkan',
+      statusHint:
+        'Anda juga dapat mengaktifkan atau menonaktifkan agen ini melalui menunya di daftar.',
+    },
     settings: {
       name: 'Nama',
       capabilities: 'Kemampuan',
@@ -499,7 +507,7 @@ const idID: LocaleResource<typeof enUS> = {
       delete: 'Hapus',
       deleteTitle: 'Hapus {{name}}?',
       deleteDescription:
-        'Agen ini tidak bisa dipilih lagi. Percakapannya tetap bisa dibaca tetapi tidak bisa dilanjutkan. Anda bisa menambahkannya lagi nanti.',
+        'Tindakan ini tidak dapat dibatalkan. Anda dapat menambahkan kembali model melalui Tambah agen. Jika hanya ingin berhenti menggunakannya sementara, nonaktifkan agen.',
       deleted: '{{name}} dihapus',
     },
     teamDefault: {

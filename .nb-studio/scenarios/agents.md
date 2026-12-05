@@ -19,7 +19,13 @@ function: Agent configuration and runs
   {
     "key": "agents.edit",
     "title": "An administrator updates an agent's settings",
-    "expected": "The agent's single settings page shows the saved name, what it is good at, reasoning effort, who may chat with it and its kind's own setting (web search, or a Coding Agent's permission level) when reopened, and its source cannot be changed.",
+    "expected": "Edit in the row menu opens settings with Cancel and Save. Reopening shows the saved name, Good at text, reasoning effort, audience, and the setting for its kind (web search or coding permissions). A viewer opens the same settings with View and sees them as read-only.",
+    "permission": true
+  },
+  {
+    "key": "agents.toggle-status",
+    "title": "An administrator changes an agent's status from the list",
+    "expected": "After choosing Disable or Enable in a Chat or Coding Agent's row menu, a banner names the agent and its new status, and the row appears under the matching status filter.",
     "permission": true
   },
   {
@@ -56,7 +62,13 @@ function: Agent configuration and runs
   {
     "key": "agents.delete-chat-agent",
     "title": "An administrator deletes a Chat Agent",
-    "expected": "The agent disappears from Agents and from the chat panel's agent list, and its earlier conversations still open but cannot continue.",
+    "expected": "After confirming Delete from the Chat Agent's row menu, the agent disappears from the list and the chat picker, and its earlier conversations remain readable. Coding Agents offer Disable in their menu.",
+    "permission": true
+  },
+  {
+    "key": "agents.readd-chat-model",
+    "title": "An administrator selects a deleted Chat Agent's model again",
+    "expected": "Add agent accepts the model selection again under its original service after the corresponding Chat Agent is deleted.",
     "permission": true
   },
   {
@@ -95,7 +107,7 @@ function: Agent configuration and runs
   {
     "key": "agents.settings-read-vs-manage",
     "title": "AI settings pages open read-only for viewers and editable for managers",
-    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills or Usage sees that page under System settings with its content but without create, edit, delete or set-default controls, and such a change sent directly is refused with 403. The matching Manage action adds those controls. A member without any of these grants sees none of the AI settings entries but can still open Chat and Personal settings › Agent.",
+    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills, or Usage sees that page under System settings in read-only mode. Agent rows offer View, and the matching Manage action adds the row menu and Add agent. Direct writes with View alone return 403. A member without any of these grants sees none of the AI settings entries and can still open Chat and Personal settings › Agent.",
     "permission": true
   },
   {

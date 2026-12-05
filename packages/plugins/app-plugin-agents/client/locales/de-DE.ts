@@ -190,8 +190,6 @@ const deDE: LocaleResource<typeof enUS> = {
         'Nur persönliche Laufzeitumgebungen haben ihn: Er übernimmt nur Arbeit, die ihre Besitzer starten.',
     },
     edit: {
-      button: 'Bearbeiten',
-      buttonFor: '{{name}} bearbeiten',
       title: '{{name}} bearbeiten',
       enabled: 'Aktiviert',
       done: '{{name}} gespeichert',
@@ -485,6 +483,16 @@ const deDE: LocaleResource<typeof enUS> = {
       partial:
         '{{succeeded}} hinzugefügt, {{failed}} konnten nicht hinzugefügt werden.',
     },
+    menu: {
+      label: 'Aktionen',
+      actionsFor: 'Aktionen für {{name}}',
+      enable: 'Aktivieren',
+      disable: 'Deaktivieren',
+      enabled: '{{name}} wurde aktiviert',
+      disabled: '{{name}} wurde deaktiviert',
+      statusHint:
+        'Sie können diesen Agenten auch über sein Menü in der Liste aktivieren oder deaktivieren.',
+    },
     settings: {
       name: 'Name',
       capabilities: 'Fähigkeiten',
@@ -515,7 +523,7 @@ const deDE: LocaleResource<typeof enUS> = {
       delete: 'Löschen',
       deleteTitle: '{{name}} löschen?',
       deleteDescription:
-        'Er kann nicht mehr gewählt werden. Seine Unterhaltungen bleiben lesbar, können aber nicht fortgesetzt werden. Sie können ihn später erneut hinzufügen.',
+        'Diese Aktion kann nicht rückgängig gemacht werden. Das Modell kann über „Agent hinzufügen“ erneut hinzugefügt werden. Wenn Sie den Agenten nur vorübergehend nicht nutzen möchten, deaktivieren Sie ihn.',
       deleted: '{{name}} gelöscht',
     },
     teamDefault: {
