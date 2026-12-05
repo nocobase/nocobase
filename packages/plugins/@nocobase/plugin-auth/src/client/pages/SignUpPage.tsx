@@ -53,7 +53,7 @@ export const useSignUpForms = (): {
 export const SignUpPage = () => {
   useViewport();
   const { t } = useAuthTranslation();
-  useCurrentDocumentTitle(t('Signup'));
+  useCurrentDocumentTitle(t('Sign up'));
   const signUpForms = useSignUpForms();
   const [searchParams] = useSearchParams();
   const name = searchParams.get('name');
