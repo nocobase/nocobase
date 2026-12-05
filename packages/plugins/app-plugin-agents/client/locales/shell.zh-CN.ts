@@ -153,7 +153,8 @@ const shellZhCN: typeof shellEnUS = {
         customUrl: '自定义 Base URL（代理或私有部署）',
         connect: '连接并获取模型',
         connecting: '正在连接并获取模型…',
-        savedAs: '保存为「{{title}}」，默认启用。名称和其余设置可在「模型服务」里改。',
+        savedAs:
+          '保存为「{{title}}」，默认启用。名称和其余设置可在「模型服务」里改。',
         failed: '连接失败：{{message}}。没有保存。',
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },

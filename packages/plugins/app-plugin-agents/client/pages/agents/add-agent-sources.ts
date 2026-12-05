@@ -99,7 +99,9 @@ export function matchesModel(model: SourceModel, query: string): boolean {
 
 /** What opens when nothing was chosen: the first source with a model to add, else the form that adds a source. */
 export function defaultOpen(sources: readonly AvailableSource[]): string {
-  return sources.find((source) => source.models.length > 0)?.id ?? ADD_SOURCE_ID;
+  return (
+    sources.find((source) => source.models.length > 0)?.id ?? ADD_SOURCE_ID
+  );
 }
 
 /** The sources a search shows open: every one with a matching model. */

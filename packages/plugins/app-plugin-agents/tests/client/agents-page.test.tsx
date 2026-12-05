@@ -13,7 +13,6 @@ import {
 } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 
 import { agentsKeys } from '../../client/api/keys.js';
@@ -27,7 +26,6 @@ import {
   api,
   callsTo,
   clientMocks,
-  FakeApiError,
   granted,
   resetApi,
   toasts,
@@ -572,7 +570,9 @@ describe('the Agent page', () => {
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
     // The first source with models to add starts open; added and embedding models are not offered.
-    const source = await within(sheet).findByTestId('add-agent-source-deepseek');
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
     await within(source).findByTestId('add-agent-model-v4-pro');
     expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
     expect(within(source).queryByTestId('add-agent-model-flash')).toBeNull();
@@ -592,8 +592,9 @@ describe('the Agent page', () => {
         'checkbox',
       ),
     );
-    expect(within(source).getByTestId('add-agent-source-deepseek-header'))
-      .toHaveTextContent('agents.add.chosen(count=2)');
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent('agents.add.chosen(count=2)');
     // The defaults appear once a model is checked.
     expect(within(sheet).getByTestId('add-agent-defaults')).toBeInTheDocument();
     fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
@@ -642,14 +643,14 @@ describe('the Agent page', () => {
     const opus = await within(source).findByTestId(
       'add-agent-model-claude-opus-5-5',
     );
-    expect(opus).toHaveTextContent('agents.add.goodAt(text=modelSuggestions.design)');
+    expect(opus).toHaveTextContent(
+      'agents.add.goodAt(text=modelSuggestions.design)',
+    );
     const preview = within(source).getByTestId(
       'add-agent-model-claude-next-preview',
     );
     expect(preview).not.toHaveTextContent('agents.add.goodAt');
-    fireEvent.click(
-      within(source).getByTestId('add-agent-select-all-claude'),
-    );
+    fireEvent.click(within(source).getByTestId('add-agent-select-all-claude'));
     fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
     await waitFor(() =>
       expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2),
@@ -699,9 +700,13 @@ describe('the Agent page', () => {
     const sheet = await openAdd('coding');
     const claude = await within(sheet).findByTestId('add-agent-source-claude');
     await within(claude).findByTestId('add-agent-model-claude-model-6');
-    expect(within(claude).queryByTestId('add-agent-model-claude-model-7')).toBeNull();
+    expect(
+      within(claude).queryByTestId('add-agent-model-claude-model-7'),
+    ).toBeNull();
     fireEvent.click(within(claude).getByTestId('add-agent-more-claude'));
-    expect(within(claude).getByTestId('add-agent-model-claude-model-8')).toBeInTheDocument();
+    expect(
+      within(claude).getByTestId('add-agent-model-claude-model-8'),
+    ).toBeInTheDocument();
     // Opening another source closes the first.
     fireEvent.click(within(sheet).getByTestId('add-agent-source-codex-header'));
     expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true);
@@ -860,7 +865,9 @@ describe('the Agent page', () => {
     const row = await within(sheet).findByTestId('add-agent-added-sonnet');
     expect(row).toHaveTextContent('agents.add.added.auto');
     fireEvent.click(within(sheet).getByTestId('add-agent-added-header'));
-    fireEvent.click(within(row).getByRole('button', { name: 'Claude · Sonnet 5' }));
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Claude · Sonnet 5' }),
+    );
     expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
       'Claude · Sonnet 5',
     );

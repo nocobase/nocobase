@@ -13,30 +13,17 @@ import {
   type ToolInfo,
 } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckIcon, CircleAlertIcon } from 'lucide-react';
 import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
+import type { AvailableModelGroup } from '../../../shared/agents.js';
+import { TOOL_LABELS, TOOL_SIGN_IN } from '../../../shared/model-catalog.js';
 import type {
-  AgentView,
-  AvailableModel,
-  AvailableModelGroup,
-} from '../../../shared/agents.js';
-import {
-  agentNameOf,
-  modelLabel,
-  normalizeModel,
-  providerQualified,
-  TOOL_LABELS,
-  TOOL_SIGN_IN,
-} from '../../../shared/model-catalog.js';
-import type { RegistrationToken, RunnerTrust } from '../../../shared/runners.js';
+  RegistrationToken,
+  RunnerTrust,
+} from '../../../shared/runners.js';
 import { RUNNERS_TOPIC } from '../../../shared/realtime.js';
 import { agentsKeys } from '../../api/keys.js';
 import { AgTag } from '../../components/ag-tag.js';
@@ -62,194 +49,23 @@ import { errorText } from '../../hooks/use-notify.js';
 import { useRealtimeTopic } from '../../hooks/use-realtime-topic.js';
 import { useServerUrl } from '../../hooks/use-server-url.js';
 import { useFormatters } from '../../lib/format.js';
-import { guessSystem, installCommand, INSTALL_SYSTEMS } from '../../lib/install.js';
-import { modelSuggestion } from '../../model-suggestion.js';
-import { stateOf } from './agent-state.js';
 import {
-  UNAVAILABLE_ID,
-  type AddedAgent,
-  type AddOutcome,
-  type AvailableSource,
-  type KindSources,
-  type SourceEvents,
-  type SourceModel,
-  type UnavailableSource,
-} from './add-agent-sources.js';
+  guessSystem,
+  installCommand,
+  INSTALL_SYSTEMS,
+} from '../../lib/install.js';
+import { UNAVAILABLE_ID, type SourceEvents } from './add-agent-sources.js';
 
 /** How often the form asks for runtimes while it waits, besides the realtime announcement. */
 const WAIT_POLL_MS = 3000;
-/** One page holds every model of a tool the drawer lists. */
-const ROWS_PAGE_SIZE = 200;
 /** The coding tools shown before "More". */
 const TOOLS_SHOWN = 6;
-
-const keyOf = (tool: AgentTool, model: string) => `${tool}\u0000${model}`;
 
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-function rowName(row: AvailableModel): { label: string; id: string } {
-  if (providerQualified(row.tool))
-    return {
-      label: modelLabel(row.tool, row.model),
-      id: normalizeModel(row.tool, row.model),
-    };
-  const label = agentNameOf(row.tool, row.model, row.displayModel).replace(
-    `${TOOL_LABELS[row.tool]} · `,
-    '',
-  );
-  return { label, id: label === row.model ? '' : row.model };
-}
-
-export function useCodingSources({
-  agents,
-  active,
-}: {
-  readonly agents: readonly AgentView[];
-  readonly active: boolean;
-}): KindSources & {
-  readonly canAddSource: boolean;
-  readonly groups: readonly AvailableModelGroup[];
-  readonly add: (keys: readonly string[]) => Promise<AddOutcome>;
-} {
-  const { t, i18n } = useTranslation();
-  const api = useAgentsApi();
-  const canManage = useSetting('agents.runners', 'manage');
-  const groupsQuery = useQuery({
-    queryKey: agentsKeys.availableModelGroups('', ''),
-    queryFn: () => api.availableModelGroups({}),
-    enabled: active,
-  });
-  const groups = groupsQuery.data?.data ?? [];
-  const rowQueries = useQueries({
-    queries: groups.map((group) => ({
-      queryKey: agentsKeys.availableModelRows(group.tool, '', ''),
-      queryFn: () =>
-        api.availableModelRows(group.tool, {
-          page: 1,
-          pageSize: ROWS_PAGE_SIZE,
-        }),
-      enabled: active && group.modelCount > 0,
-    })),
-  });
-  const rowsOf = (index: number): readonly AvailableModel[] =>
-    rowQueries[index]?.data?.data ?? [];
-  const recheck = () => {
-    void groupsQuery.refetch();
-    for (const query of rowQueries) void query.refetch();
-  };
-
-  const available: AvailableSource[] = [];
-  const unavailable: UnavailableSource[] = [];
-  const added: AddedAgent[] = [];
-  const byId = new Map(agents.map((agent) => [agent.id, agent]));
-  groups.forEach((group, index) => {
-    const rows = rowsOf(index);
-    for (const row of rows) {
-      const agent = row.agentId ? byId.get(row.agentId) : undefined;
-      if (agent)
-        added.push({
-          id: agent.id,
-          name: agent.name,
-          state: stateOf(agent),
-          modelId: row.model,
-          auto: row.recommended,
-        });
-    }
-    const runners = t('agents.available.runners', {
-      count: group.runnerCount,
-    });
-    if (group.status === 'available') {
-      available.push({
-        id: group.tool,
-        title: TOOL_LABELS[group.tool],
-        subtitle: runners,
-        models: rows
-          .filter((row) => !row.agentId && row.availability === 'available')
-          .map((row): SourceModel => {
-            const name = rowName(row);
-            return {
-              key: keyOf(row.tool, row.model),
-              label: name.label,
-              id: name.id,
-              goodAt: modelSuggestion(row, i18n.language, t),
-              tags: [],
-            };
-          }),
-      });
-      return;
-    }
-    unavailable.push({
-      id: group.tool,
-      title: TOOL_LABELS[group.tool],
-      subtitle: runners,
-      reason: t(`agents.available.status.${group.status}`),
-      models: rows.map((row) => rowName(row).label),
-      fix: <ToolFix group={group} onRecheck={recheck} />,
-    });
-  });
-
-  async function add(keys: readonly string[]): Promise<AddOutcome> {
-    const rows = new Map(
-      groups.flatMap((_group, index) =>
-        rowsOf(index).map((row) => [keyOf(row.tool, row.model), row] as const),
-      ),
-    );
-    type Result =
-      | { readonly key: string; readonly agent: { readonly id: string } }
-      | { readonly key: string; readonly error: unknown };
-    const results = await Promise.all(
-      keys.map(async (key): Promise<Result> => {
-        const row = rows.get(key);
-        try {
-          if (!row) throw new Error(key);
-          const goodAt = modelSuggestion(row, i18n.language, t).trim();
-          const agent = await api.createRunnerAgent({
-            tool: row.tool,
-            model: row.model,
-            ...(row.displayModel ? { displayModel: row.displayModel } : {}),
-            description: goodAt || null,
-            effort: null,
-          });
-          return { key, agent };
-        } catch (error) {
-          return { key, error };
-        }
-      }),
-    );
-    return {
-      created: results.flatMap((result) =>
-        'agent' in result ? [result.agent] : [],
-      ),
-      failed: new Map(
-        results.flatMap((result) =>
-          'error' in result ? [[result.key, result.error] as const] : [],
-        ),
-      ),
-    };
-  }
-
-  const firstRowsLoading = rowQueries.some(
-    (query) => query.isPending && query.fetchStatus !== 'idle',
-  );
-  return {
-    loading:
-      active &&
-      ((!groupsQuery.data && !groupsQuery.isError) || firstRowsLoading),
-    error:
-      groupsQuery.isError && !groupsQuery.data ? groupsQuery.error : null,
-    retry: () => void groupsQuery.refetch(),
-    available,
-    unavailable,
-    added,
-    canAddSource: canManage,
-    groups,
-    add,
-  };
-}
-
 /** What fixes a tool no runtime can run now: sign in, upgrade, or look at what failed; then check again. */
-function ToolFix({
+export function ToolFix({
   group,
   onRecheck,
 }: {
@@ -343,7 +159,10 @@ export function RuntimeForm({
   const shownTools = allTools ? AGENT_TOOLS : AGENT_TOOLS.slice(0, TOOLS_SHOWN);
   const scope = t(`runtimes.trust.${canShare ? trust : 'ownerOnly'}`);
   return (
-    <div className='space-y-2 px-3 py-3.5 sm:pl-9' data-testid='add-agent-runtime-form'>
+    <div
+      className='space-y-2 px-3 py-3.5 sm:pl-9'
+      data-testid='add-agent-runtime-form'
+    >
       {first ? (
         <p className='pb-1 text-xs text-muted-foreground'>
           {t('agents.add.runtime.intro')}
@@ -447,7 +266,9 @@ export function RuntimeForm({
             </FieldSet>
           ) : null}
           <Field data-invalid={slotsInvalid || undefined} className='max-w-52'>
-            <FieldLabel htmlFor='add-agent-slots'>{t('connect.slots')}</FieldLabel>
+            <FieldLabel htmlFor='add-agent-slots'>
+              {t('connect.slots')}
+            </FieldLabel>
             <Input
               id='add-agent-slots'
               inputMode='numeric'
@@ -495,7 +316,11 @@ export function RuntimeForm({
             title={t('agents.add.runtime.installTitle')}
             summary={t('agents.add.runtime.installLocked')}
           />
-          <Step n={3} state='locked' title={t('agents.add.runtime.waitTitle')} />
+          <Step
+            n={3}
+            state='locked'
+            title={t('agents.add.runtime.waitTitle')}
+          />
         </>
       )}
     </div>
@@ -776,10 +601,19 @@ function Connection({
               {t('agents.add.runtime.noneHint')}
             </p>
             <div className='flex flex-wrap justify-end gap-2'>
-              <Button type='button' size='sm' variant='outline' onClick={onChooseAgain}>
+              <Button
+                type='button'
+                size='sm'
+                variant='outline'
+                onClick={onChooseAgain}
+              >
                 {t('agents.add.runtime.chooseAgain')}
               </Button>
-              <Button type='button' size='sm' onClick={() => void detail.refetch()}>
+              <Button
+                type='button'
+                size='sm'
+                onClick={() => void detail.refetch()}
+              >
                 {t('agents.add.fix.recheck')}
               </Button>
             </div>
@@ -814,7 +648,9 @@ function Connection({
               <Button
                 type='button'
                 size='sm'
-                variant={found.some((tool) => tool.ready) ? 'default' : 'outline'}
+                variant={
+                  found.some((tool) => tool.ready) ? 'default' : 'outline'
+                }
                 onClick={() => void goToModels()}
                 data-testid='add-agent-runtime-go'
               >
@@ -842,7 +678,10 @@ function FoundRow({
   const { t } = useTranslation();
   const command = TOOL_SIGN_IN[tool.tool];
   return (
-    <div className='border-t px-3 py-2 text-sm' data-testid={`add-agent-found-${tool.tool}`}>
+    <div
+      className='border-t px-3 py-2 text-sm'
+      data-testid={`add-agent-found-${tool.tool}`}
+    >
       <div className='flex flex-wrap items-center gap-2'>
         {tool.ready ? (
           <CheckIcon className='size-4 text-[oklch(0.55_0.14_150)]' />
@@ -875,7 +714,9 @@ function FoundRow({
                 {t('agents.add.runtime.othersWork')}
               </span>
             ) : null}
-            <AgTag tone='amber'>{t('agents.available.status.needsSetup')}</AgTag>
+            <AgTag tone='amber'>
+              {t('agents.available.status.needsSetup')}
+            </AgTag>
           </>
         )}
       </div>

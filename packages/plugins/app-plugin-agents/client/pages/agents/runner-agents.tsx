@@ -260,7 +260,10 @@ function AgentRow({
         {agent.description ? (
           <span className='line-clamp-2'>{agent.description}</span>
         ) : (
-          <span className='text-muted-foreground' aria-label={t('agents.goodAtMissing')}>
+          <span
+            className='text-muted-foreground'
+            aria-label={t('agents.goodAtMissing')}
+          >
             —
           </span>
         )}

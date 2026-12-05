@@ -44,8 +44,10 @@ import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { AccordionSection, FLASH_KEYFRAMES } from './add-agent-accordion.js';
-import { ServiceForm, useChatSources } from './add-agent-chat.js';
-import { RuntimeForm, useCodingSources } from './add-agent-coding.js';
+import { ServiceForm } from './add-agent-chat.js';
+import { RuntimeForm } from './add-agent-coding.js';
+import { useChatSources } from './use-chat-sources.js';
+import { useCodingSources } from './use-coding-sources.js';
 import {
   ADD_SOURCE_ID,
   ADDED_ID,
@@ -188,11 +190,7 @@ function AddFlow({
     (openIds ?? new Set([defaultOpen(available)])).has(id);
   const toggle = (id: string) =>
     setOpenIds(
-      toggleOpen(
-        openIds ?? new Set([defaultOpen(available)]),
-        id,
-        searching,
-      ),
+      toggleOpen(openIds ?? new Set([defaultOpen(available)]), id, searching),
     );
   const search = (value: string) => {
     setQuery(value);
@@ -596,9 +594,7 @@ function SourceSection({
       <div className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
         <span className='hidden sm:inline'>
           {t(
-            kind === 'chat'
-              ? 'agents.add.fromService'
-              : 'agents.add.fromTool',
+            kind === 'chat' ? 'agents.add.fromService' : 'agents.add.fromTool',
           )}
         </span>
         <span className='flex-1' />
@@ -615,7 +611,11 @@ function SourceSection({
           to={`${SYSTEM_SETTINGS_ROUTE_PATH}/${kind === 'chat' ? 'models' : 'runtimes'}`}
           className='inline-flex items-center gap-1 text-primary hover:underline'
         >
-          {t(kind === 'chat' ? 'agents.add.editService' : 'agents.add.viewRuntimes')}
+          {t(
+            kind === 'chat'
+              ? 'agents.add.editService'
+              : 'agents.add.viewRuntimes',
+          )}
           <ExternalLinkIcon className='size-3' />
         </Link>
         {models.length > 1 ? (
@@ -720,7 +720,12 @@ function UnavailableSection({
         (model) => !needle || model.toLowerCase().includes(needle),
       ),
     }))
-    .filter(({ source, models }) => !needle || models.length > 0 || source.title.toLowerCase().includes(needle));
+    .filter(
+      ({ source, models }) =>
+        !needle ||
+        models.length > 0 ||
+        source.title.toLowerCase().includes(needle),
+    );
   if (list.length === 0) return null;
   const count = list.reduce((sum, item) => sum + item.models.length, 0);
   return (
@@ -799,8 +804,7 @@ function AddedSection({
   const needle = query.trim().toLowerCase();
   const list = sources.added.filter(
     (item) =>
-      !needle ||
-      `${item.name}\n${item.modelId}`.toLowerCase().includes(needle),
+      !needle || `${item.name}\n${item.modelId}`.toLowerCase().includes(needle),
   );
   if (list.length === 0) return null;
   return (
@@ -911,7 +915,9 @@ function Defaults({ kind }: { readonly kind: AgentKindName }): ReactElement {
           <dt className='text-muted-foreground'>
             {t(`agents.add.defaults.labels.${row}`)}
           </dt>
-          <dd className='mb-1 sm:mb-0'>{t(`agents.add.defaults.${kind}.${row}`)}</dd>
+          <dd className='mb-1 sm:mb-0'>
+            {t(`agents.add.defaults.${kind}.${row}`)}
+          </dd>
         </div>
       ))}
     </dl>

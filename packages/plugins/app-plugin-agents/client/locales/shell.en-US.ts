@@ -159,8 +159,10 @@ const shellEnUS = {
         apiKey: 'API key',
         keyPlaceholder: 'Paste the API key',
         baseUrl: 'Base URL',
-        baseUrlHint: 'Leave empty to use {{url}}. For a proxy or a private deployment.',
-        baseUrlRequired: 'The provider’s API address, starting with http:// or https://.',
+        baseUrlHint:
+          'Leave empty to use {{url}}. For a proxy or a private deployment.',
+        baseUrlRequired:
+          'The provider’s API address, starting with http:// or https://.',
         customUrl: 'Custom base URL (proxy or private deployment)',
         connect: 'Connect and fetch models',
         connecting: 'Connecting and fetching models…',
@@ -202,7 +204,8 @@ const shellEnUS = {
           'On that machine, make sure the tools are installed and run directly in a terminal (on the PATH), then check again. Or go back and choose other tools.',
         chooseAgain: 'Choose other tools',
         joined: '{{name}} joined · {{ready}} can be added',
-        joinedSome: '{{name}} joined · {{ready}} can be added, {{needs}} needs sign-in',
+        joinedSome:
+          '{{name}} joined · {{ready}} can be added, {{needs}} needs sign-in',
         joinedNone: '{{name}} joined · sign in to add its models',
       },
       defaults: {
