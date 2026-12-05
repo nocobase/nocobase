@@ -741,6 +741,9 @@ function ConversationBody({
     !busyFeedback &&
     !running;
   const page = variant === 'page';
+  // In the panel and the workspace the message list spans the column, so its scrollbar runs along the column's edge;
+  // everything beside it keeps the column's side padding on its own.
+  const inset = page ? undefined : 'mx-4';
   // The composer's insert, for the empty state's slot.
   const insertRef = useRef<((text: string) => void) | null>(null);
   const registerInsert = useCallback((insert: (text: string) => void) => {
@@ -870,7 +873,7 @@ function ConversationBody({
     <section
       className={cn(
         'relative flex h-full min-h-0 min-w-0 flex-col',
-        page ? 'gap-0' : 'gap-3 px-4 py-3',
+        page ? 'gap-0' : 'gap-3',
         className,
       )}
       aria-label={conversation?.title ?? t('chat.newConversation')}
@@ -899,7 +902,10 @@ function ConversationBody({
       }}
     >
       {resendNotice ? (
-        <p role='alert' className='px-3 py-2 text-sm text-destructive'>
+        <p
+          role='alert'
+          className={cn('px-3 py-2 text-sm text-destructive', inset)}
+        >
           {t(`chat.resend.${resendNotice}`)}
         </p>
       ) : null}
@@ -923,7 +929,7 @@ function ConversationBody({
         <div
           className={cn(
             'flex min-h-full min-w-0 flex-col',
-            page && cn(PAGE_COLUMN, 'py-6'),
+            page ? cn(PAGE_COLUMN, 'py-6') : 'px-4 pt-3',
           )}
         >
           {empty ? (
@@ -1027,7 +1033,10 @@ function ConversationBody({
         </div>
       </div>
       {stream?.error ? (
-        <div role='alert' className='px-3 py-2 text-sm text-muted-foreground'>
+        <div
+          role='alert'
+          className={cn('px-3 py-2 text-sm text-muted-foreground', inset)}
+        >
           {t('chat.connectionUnknown')}{' '}
           <Button
             variant='outline'
@@ -1054,7 +1063,11 @@ function ConversationBody({
           ) : null}
         </div>
       ) : null}
-      {busyFeedback ? null : feedbackNotice}
+      {busyFeedback ? null : inset && feedbackNotice ? (
+        <div className={inset}>{feedbackNotice}</div>
+      ) : (
+        feedbackNotice
+      )}
       {nativeMessages &&
       !resendDisabled &&
       (feedback === 'failed' || feedback === 'cancelled') &&
@@ -1066,7 +1079,7 @@ function ConversationBody({
       ) ? (
         <Button
           variant='ghost'
-          className='self-start'
+          className={cn('self-start', inset)}
           onClick={() => {
             const lastUser = messages.items
               .filter((message) => message.role === 'user')
@@ -1078,7 +1091,7 @@ function ConversationBody({
         </Button>
       ) : null}
       <TurnAnnouncer running={running} />
-      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : undefined}>
+      <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : 'px-4 pb-3'}>
         {nativeConversation && (configuration.error || selectModel.error) ? (
           <LoadError
             title={t(
