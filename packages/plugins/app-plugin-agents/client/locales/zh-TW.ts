@@ -447,7 +447,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           state: '立即啟用',
         },
         coding: {
-          name: '「工具 · 模型」，例如 Claude Code · Sonnet 5.5',
+          name: '「工具 · 模型」，例如 Claude · Sonnet 5.5',
           goodAt: '用建議文字，沒有就留空',
           permission: '可改程式碼',
           effort: '模型預設',

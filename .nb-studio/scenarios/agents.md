@@ -12,8 +12,8 @@ function: Agent configuration and runs
   },
   {
     "key": "agents.create",
-    "title": "An administrator adds Coding Agents from the available models",
-    "expected": "After choosing Coding Agent under Add agent and adding a reported model, the new agent appears in Agents with its coding tool and model.",
+    "title": "An administrator adds Coding Agents by checking models",
+    "expected": "After choosing Coding Agent under Add agent and checking two models of an available coding tool, Add 2 closes the drawer and both appear in Agents as enabled, named \"tool · model\", with the suggested good-at text or none.",
     "permission": true
   },
   {
@@ -24,8 +24,33 @@ function: Agent configuration and runs
   },
   {
     "key": "agents.add-chat-agent",
-    "title": "An administrator adds Chat Agents from a model provider's chat models",
-    "expected": "After choosing Chat Agent, a provider and two of its chat models and writing what each is good at, both appear in Agents as enabled Chat Agents, and models that already have an agent are marked Added.",
+    "title": "An administrator adds Chat Agents by checking models",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; models that already have an agent are listed only under Added, where a name opens that agent's settings.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-fix-source",
+    "title": "An administrator fixes an unavailable model service from Add agent",
+    "expected": "A model service without an API key is listed under Unavailable now instead of with the models to add; pasting a wrong key shows the connection error and saves nothing, and a working key moves the service up among the sources, opened, with its chat models ready to check.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-service-inline",
+    "title": "An administrator adds the first model service from Add agent",
+    "expected": "With no model service yet, choosing a provider, pasting an API key and connecting in the drawer, without opening another dialog, shows the new service marked New with its chat models, and the service also appears on the Model services page.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-runtime-inline",
+    "title": "An administrator connects a runtime from Add agent",
+    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, or needing sign-in with its command; Choose models then shows the tool's models ready to check.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agents.good-at-optional",
+    "title": "An administrator clears what an agent is good at",
+    "expected": "Saving a Coding Agent or Chat Agent with an empty good-at field keeps it enabled, and the Agents list shows a dash in its Good at column.",
     "permission": true
   },
   {

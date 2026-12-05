@@ -502,7 +502,7 @@ const frFR: LocaleResource<typeof enUS> = {
           state: 'Activé immédiatement',
         },
         coding: {
-          name: '« Outil · Modèle », par exemple Claude Code · Sonnet 5.5',
+          name: '« Outil · Modèle », par exemple Claude · Sonnet 5.5',
           goodAt: 'La suggestion, ou vide s’il n’y en a pas',
           permission: 'Modifier le code',
           effort: 'Valeur par défaut du modèle',

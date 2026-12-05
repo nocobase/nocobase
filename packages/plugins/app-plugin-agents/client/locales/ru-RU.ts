@@ -509,7 +509,7 @@ const ruRU: LocaleResource<typeof enUS> = {
           state: 'Сразу включён',
         },
         coding: {
-          name: '«Инструмент · Модель», например Claude Code · Sonnet 5.5',
+          name: '«Инструмент · Модель», например Claude · Sonnet 5.5',
           goodAt: 'Предложенный текст или пусто, если его нет',
           permission: 'Изменение кода',
           effort: 'По умолчанию модели',

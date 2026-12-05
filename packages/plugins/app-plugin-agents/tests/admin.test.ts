@@ -223,7 +223,9 @@ describe('admin API', () => {
     const bareId = await h.createAgent({
       source: 'runner',
       status: 'disabled',
-      modelEntries: [{ tool: 'claude', model: 'claude-opus-5-5', effort: null }],
+      modelEntries: [
+        { tool: 'claude', model: 'claude-opus-5-5', effort: null },
+      ],
     });
     const bare = await h.request('PATCH', `/agents/${bareId}`, {
       user: 'alice',

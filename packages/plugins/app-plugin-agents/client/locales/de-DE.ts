@@ -478,7 +478,7 @@ const deDE: LocaleResource<typeof enUS> = {
           state: 'Sofort aktiviert',
         },
         coding: {
-          name: '„Tool · Modell“, z. B. Claude Code · Sonnet 5.5',
+          name: '„Tool · Modell“, z. B. Claude · Sonnet 5.5',
           goodAt: 'Der Vorschlag oder leer, wenn es keinen gibt',
           permission: 'Code bearbeiten',
           effort: 'Modellstandard',

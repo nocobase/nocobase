@@ -216,7 +216,7 @@ const shellZhCN: typeof shellEnUS = {
           state: '立即启用',
         },
         coding: {
-          name: '「工具 · 模型」，例如 Claude Code · Sonnet 5.5',
+          name: '「工具 · 模型」，例如 Claude · Sonnet 5.5',
           goodAt: '用建议文字，没有就留空',
           permission: '可改代码',
           effort: '模型默认',

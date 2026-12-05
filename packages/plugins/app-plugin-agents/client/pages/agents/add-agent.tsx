@@ -745,15 +745,16 @@ function UnavailableSection({
             {list.map(({ source }) => source.title).join(', ')}
           </span>
           <span className='flex-1' />
-          <span className='shrink-0 text-xs'>
+          <span className='hidden shrink-0 text-xs sm:inline'>
             {t(
               kind === 'chat'
                 ? 'agents.add.unavailable.services'
                 : 'agents.add.unavailable.tools',
               { count: list.length },
             )}
-            {' · '}
-            {t('agents.add.unavailable.models', { count })}
+            {count > 0
+              ? ` · ${t('agents.add.unavailable.models', { count })}`
+              : null}
           </span>
           <AgTag tone='amber' dot>
             {t('agents.add.unavailable.needsAction')}
@@ -769,7 +770,7 @@ function UnavailableSection({
         >
           <div className='flex flex-wrap items-center gap-2'>
             <span className='text-sm font-medium'>{source.title}</span>
-            <span className='font-mono text-xs text-muted-foreground'>
+            <span className='text-xs text-muted-foreground'>
               {source.subtitle}
             </span>
             <span className='flex-1' />
@@ -900,7 +901,9 @@ function DefaultsHeader({
         …
       </span>
       <span className='flex-1' />
-      <span className='shrink-0 text-xs'>{t('agents.add.defaults.later')}</span>
+      <span className='hidden shrink-0 text-xs sm:inline'>
+        {t('agents.add.defaults.later')}
+      </span>
     </>
   );
 }

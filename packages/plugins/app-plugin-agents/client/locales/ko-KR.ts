@@ -463,7 +463,7 @@ const koKR: LocaleResource<typeof enUS> = {
           state: '바로 사용',
         },
         coding: {
-          name: '「도구 · 모델」, 예: Claude Code · Sonnet 5.5',
+          name: '「도구 · 모델」, 예: Claude · Sonnet 5.5',
           goodAt: '제안 내용, 없으면 비워 둠',
           permission: '코드 편집',
           effort: '모델 기본값',

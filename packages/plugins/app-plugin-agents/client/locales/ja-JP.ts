@@ -475,7 +475,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           state: 'すぐに有効',
         },
         coding: {
-          name: '「ツール · モデル」、例：Claude Code · Sonnet 5.5',
+          name: '「ツール · モデル」、例：Claude · Sonnet 5.5',
           goodAt: '提案された内容。ない場合は空欄',
           permission: 'コードを編集',
           effort: 'モデルの既定',

@@ -497,7 +497,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           state: 'Habilitado imediatamente',
         },
         coding: {
-          name: '“Ferramenta · Modelo”, como Claude Code · Sonnet 5.5',
+          name: '“Ferramenta · Modelo”, como Claude · Sonnet 5.5',
           goodAt: 'A sugestão, ou vazio quando não houver',
           permission: 'Editar código',
           effort: 'Padrão do modelo',

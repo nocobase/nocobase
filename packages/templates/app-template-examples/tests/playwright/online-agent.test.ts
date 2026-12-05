@@ -55,16 +55,34 @@ test('streams through the installed chat, persists across reload and stops indep
     });
     expect(service.status()).toBe(201);
     serviceName = (await service.json()).data.name;
-    // The chat panel answers only through Chat Agents: add one for each chat model.
-    const chatAgents = await page.request.post(app + '/api/agents/chatAgents', {
-      headers,
-      data: { modelService: serviceName, agents: [{ model: 'fixture-chat' }] },
-    });
-    expect(chatAgents.status()).toBe(201);
-    chatAgentIds = (await chatAgents.json()).data.map(
-      (agent: { id: string }) => agent.id,
+    // The chat panel answers only through Chat Agents: add one the way people do, by checking its model under
+    // Add agent. A search opens the service among whatever others the application has.
+    await page.goto(app + '/settings/agents');
+    await page.getByTestId('agents-available-open').click();
+    const drawer = page.getByTestId('add-agent');
+    await drawer.getByTestId('add-agent-search').fill('fixture-chat');
+    await drawer
+      .getByTestId('add-agent-model-fixture-chat')
+      .getByRole('checkbox')
+      .check();
+    await expect(drawer.getByTestId('add-agent-submit')).toHaveText('Add 1');
+    await drawer.getByTestId('add-agent-submit').click();
+    await expect(drawer).toBeHidden();
+    const listed = await page.request.get(app + '/api/agents', { headers });
+    chatAgentIds = (
+      (await listed.json()).data as {
+        id: string;
+        chat?: { modelService: string };
+      }[]
+    )
+      .filter((agent) => agent.chat?.modelService === serviceName)
+      .map((agent) => agent.id);
+    expect(chatAgentIds).toHaveLength(1);
+    await expect(page.getByTestId(`agent-${chatAgentIds[0]}`)).toContainText(
+      'Browser smoke local model · fixture-chat',
     );
-    await page.reload();
+    await screenshot('online-agent-added.png');
+    await page.goto(app + '/');
     await page.getByTestId('chat-header-button').click();
     const panel = page.getByTestId('chat-panel');
     await expect(panel).toBeVisible();

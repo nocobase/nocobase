@@ -467,7 +467,7 @@ const idID: LocaleResource<typeof enUS> = {
           state: 'Langsung aktif',
         },
         coding: {
-          name: '“Alat · Model”, misalnya Claude Code · Sonnet 5.5',
+          name: '“Alat · Model”, misalnya Claude · Sonnet 5.5',
           goodAt: 'Saran yang ada, atau kosong jika tidak ada',
           permission: 'Ubah kode',
           effort: 'Bawaan model',

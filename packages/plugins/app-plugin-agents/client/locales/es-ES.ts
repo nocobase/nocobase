@@ -498,7 +498,7 @@ const esES: LocaleResource<typeof enUS> = {
           state: 'Habilitado de inmediato',
         },
         coding: {
-          name: '“Herramienta · Modelo”, como Claude Code · Sonnet 5.5',
+          name: '“Herramienta · Modelo”, como Claude · Sonnet 5.5',
           goodAt: 'La sugerencia, o vacío si no hay ninguna',
           permission: 'Editar código',
           effort: 'Predeterminado del modelo',

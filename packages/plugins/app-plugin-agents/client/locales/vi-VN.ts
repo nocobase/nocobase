@@ -472,7 +472,7 @@ const viVN: LocaleResource<typeof enUS> = {
           state: 'Bật ngay',
         },
         coding: {
-          name: '“Công cụ · Mô hình”, ví dụ Claude Code · Sonnet 5.5',
+          name: '“Công cụ · Mô hình”, ví dụ Claude · Sonnet 5.5',
           goodAt: 'Nội dung gợi ý, hoặc để trống nếu không có',
           permission: 'Sửa mã',
           effort: 'Mặc định của mô hình',

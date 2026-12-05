@@ -230,7 +230,7 @@ const shellEnUS = {
           state: 'Enabled at once',
         },
         coding: {
-          name: '“Tool · Model”, such as Claude Code · Sonnet 5.5',
+          name: '“Tool · Model”, such as Claude · Sonnet 5.5',
           goodAt: 'The suggestion, or empty when there is none',
           permission: 'Edit code',
           effort: 'Model default',

@@ -19,7 +19,10 @@ import { useState, type ReactElement, type ReactNode } from 'react';
 import { cn } from 'cn';
 
 import type { AvailableModelGroup } from '../../../shared/agents.js';
-import { TOOL_LABELS, TOOL_SIGN_IN } from '../../../shared/model-catalog.js';
+import {
+  TOOL_DISPLAY_NAMES,
+  TOOL_SIGN_IN,
+} from '../../../shared/model-catalog.js';
 import type {
   RegistrationToken,
   RunnerTrust,
@@ -175,7 +178,7 @@ export function RuntimeForm({
         summary={
           step === 'choose'
             ? ''
-            : `${tools.map((tool) => TOOL_LABELS[tool]).join(', ')} · ${scope} · ${t('agents.add.runtime.slotsSummary', { slots })}`
+            : `${tools.map((tool) => TOOL_DISPLAY_NAMES[tool]).join(', ')} · ${scope} · ${t('agents.add.runtime.slotsSummary', { slots })}`
         }
         onEdit={
           step === 'choose'
@@ -498,8 +501,12 @@ function Connection({
               : 'agents.add.runtime.joined',
             {
               name,
-              ready: ready.map((tool) => TOOL_LABELS[tool.tool]).join(', '),
-              needs: needs.map((tool) => TOOL_LABELS[tool.tool]).join(', '),
+              ready: ready
+                .map((tool) => TOOL_DISPLAY_NAMES[tool.tool])
+                .join(', '),
+              needs: needs
+                .map((tool) => TOOL_DISPLAY_NAMES[tool.tool])
+                .join(', '),
             },
           )
         : t('agents.add.runtime.joinedNone', { name }),
@@ -688,7 +695,7 @@ function FoundRow({
         ) : (
           <CircleAlertIcon className='size-4 text-amber-600' />
         )}
-        <span className='font-medium'>{TOOL_LABELS[tool.tool]}</span>
+        <span className='font-medium'>{TOOL_DISPLAY_NAMES[tool.tool]}</span>
         <span className='font-mono text-xs text-muted-foreground'>
           {tool.version}
         </span>

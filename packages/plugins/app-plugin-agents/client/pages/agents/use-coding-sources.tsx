@@ -18,6 +18,7 @@ import {
   modelLabel,
   normalizeModel,
   providerQualified,
+  TOOL_DISPLAY_NAMES,
   TOOL_LABELS,
 } from '../../../shared/model-catalog.js';
 import { agentsKeys } from '../../api/keys.js';
@@ -113,7 +114,7 @@ export function useCodingSources({
     if (group.status === 'available') {
       available.push({
         id: group.tool,
-        title: TOOL_LABELS[group.tool],
+        title: TOOL_DISPLAY_NAMES[group.tool],
         subtitle: runners,
         models: rows
           .filter((row) => !row.agentId && row.availability === 'available')
@@ -132,7 +133,7 @@ export function useCodingSources({
     }
     unavailable.push({
       id: group.tool,
-      title: TOOL_LABELS[group.tool],
+      title: TOOL_DISPLAY_NAMES[group.tool],
       subtitle: runners,
       reason: t(`agents.available.status.${group.status}`),
       models: rows.map((row) => rowName(row).label),
