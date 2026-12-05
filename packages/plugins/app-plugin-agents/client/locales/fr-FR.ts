@@ -142,7 +142,6 @@ const frFR: LocaleResource<typeof enUS> = {
     noneInFilter: 'Aucun Agent ici.',
     howToAdd:
       'Pour ajouter un Agent, installez un outil de développement sur un environnement d’exécution et connectez-vous à un modèle que vous pouvez utiliser : une fois signalé par l’environnement, ajoutez-le depuis Modèles disponibles en décrivant ses points forts. Un Agent présent uniquement sur des environnements personnels ne travaille que sur les tâches lancées par leurs propriétaires.',
-    goodAtMissing: 'Pas encore écrit',
     columns: {
       agent: 'Agent',
       goodAt: 'Bon à',

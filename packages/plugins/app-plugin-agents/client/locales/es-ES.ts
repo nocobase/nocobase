@@ -142,7 +142,6 @@ const esES: LocaleResource<typeof enUS> = {
     noneInFilter: 'Ningún Agent aquí.',
     howToAdd:
       'Para añadir un Agent, instala una herramienta de programación en un entorno de ejecución e inicia sesión en un modelo que puedas usar: cuando el entorno lo informe, añádelo desde Modelos disponibles escribiendo en qué es bueno. Un Agent que solo tienen entornos personales trabaja solo en tareas que inician sus propietarios.',
-    goodAtMissing: 'Aún no escrito',
     columns: {
       agent: 'Agente',
       goodAt: 'Bueno en',

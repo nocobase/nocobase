@@ -81,6 +81,10 @@ test('streams through the installed chat, persists across reload and stops indep
     await expect(page.getByTestId(`agent-${chatAgentIds[0]}`)).toContainText(
       'Browser smoke local model · fixture-chat',
     );
+    // What an agent is good at is edited in its settings only: the list has no column for it.
+    await expect(
+      page.getByRole('columnheader', { name: 'Good at' }),
+    ).toHaveCount(0);
     await screenshot('online-agent-added.png');
     await page.goto(app + '/');
     await page.getByTestId('chat-header-button').click();

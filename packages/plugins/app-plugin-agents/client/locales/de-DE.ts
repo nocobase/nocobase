@@ -145,7 +145,6 @@ const deDE: LocaleResource<typeof enUS> = {
     noneInFilter: 'Kein Agent hier.',
     howToAdd:
       'Um einen Agent hinzuzufügen, installieren Sie ein Coding-Tool in einer Laufzeitumgebung und melden Sie sich bei einem Modell an, das Sie nutzen dürfen: Sobald die Laufzeitumgebung es meldet, fügen Sie es unter Verfügbare Modelle hinzu und beschreiben, worin es gut ist. Ein Agent, den nur persönliche Laufzeitumgebungen haben, arbeitet nur an Aufgaben, die ihre Besitzer starten.',
-    goodAtMissing: 'Noch nicht geschrieben',
     columns: {
       agent: 'Agent',
       goodAt: 'Gut darin',

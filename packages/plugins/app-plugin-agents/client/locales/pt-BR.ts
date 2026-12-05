@@ -142,7 +142,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     noneInFilter: 'Nenhum Agent aqui.',
     howToAdd:
       'Para adicionar um Agent, instale uma ferramenta de programação em um ambiente de execução e entre em um modelo que você pode usar: quando o ambiente o informar, adicione-o em Modelos disponíveis escrevendo em que ele é bom. Um Agent que só ambientes pessoais têm trabalha apenas em tarefas iniciadas pelos donos desses ambientes.',
-    goodAtMissing: 'Ainda não escrito',
     columns: {
       agent: 'Agente',
       goodAt: 'Bom em',

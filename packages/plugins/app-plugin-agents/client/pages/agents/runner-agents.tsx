@@ -1,7 +1,7 @@
 /**
  * The agents, Chat Agents and Coding Agents in one table: a search box, the type filter (all, Chat Agent, Coding
  * Agent), the state filter (enabled or disabled) and "Add agent" (`add-agent.tsx`). A row shows the agent's name with
- * its kind badge and model id, what it is good at, its source (the model service, or the coding tool and where it can
+ * its kind badge and model id, its source (the model service, or the coding tool and where it can
  * run now), its default reasoning effort and its state; "Edit" opens its settings (`agent-dialog.tsx`), only read by
  * who does not manage agents.
  */
@@ -71,12 +71,7 @@ export function RunnerAgentsSection(): ReactElement {
       agent.status === shown &&
       (kind === 'all' || kindOf(agent) === kind) &&
       (!needle ||
-        [
-          agent.name,
-          agent.description ?? '',
-          modelIdOf(agent) ?? '',
-          sourceTitle(agent),
-        ]
+        [agent.name, modelIdOf(agent) ?? '', sourceTitle(agent)]
           .join('\n')
           .toLowerCase()
           .includes(needle)),
@@ -182,11 +177,10 @@ function AgentTable({
   const { t } = useTranslation();
   return (
     <div className='min-w-0 max-w-full overflow-x-auto rounded-lg border'>
-      <Table className='min-w-[48rem]'>
+      <Table className='min-w-[40rem]'>
         <TableHeader>
           <TableRow>
             <TableHead>{t('agents.columns.agent')}</TableHead>
-            <TableHead>{t('agents.columns.goodAt')}</TableHead>
             <TableHead>{t('agents.source.label')}</TableHead>
             <TableHead>{t('agents.columns.effort')}</TableHead>
             <TableHead>{t('agents.columns.state')}</TableHead>
@@ -255,18 +249,6 @@ function AgentRow({
             </div>
           ) : null}
         </div>
-      </TableCell>
-      <TableCell className='max-w-80 whitespace-normal'>
-        {agent.description ? (
-          <span className='line-clamp-2'>{agent.description}</span>
-        ) : (
-          <span
-            className='text-muted-foreground'
-            aria-label={t('agents.goodAtMissing')}
-          >
-            —
-          </span>
-        )}
       </TableCell>
       <TableCell className='max-w-72'>
         {quotaBlocked ? (

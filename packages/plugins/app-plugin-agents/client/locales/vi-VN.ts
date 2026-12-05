@@ -140,7 +140,6 @@ const viVN: LocaleResource<typeof enUS> = {
     noneInFilter: 'Không có Agent ở đây.',
     howToAdd:
       'Để thêm Agent, hãy cài công cụ lập trình trên một môi trường chạy và đăng nhập một mô hình bạn được dùng: khi môi trường chạy báo cáo nó, hãy thêm từ Mô hình khả dụng và ghi rõ nó giỏi việc gì. Agent chỉ có trên môi trường chạy cá nhân chỉ làm các nhiệm vụ do chủ sở hữu của chúng khởi động.',
-    goodAtMissing: 'Chưa viết',
     columns: {
       agent: 'Tác nhân',
       goodAt: 'Giỏi',

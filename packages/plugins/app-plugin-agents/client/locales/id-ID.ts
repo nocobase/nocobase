@@ -141,7 +141,6 @@ const idID: LocaleResource<typeof enUS> = {
     noneInFilter: 'Tidak ada Agent di sini.',
     howToAdd:
       'Untuk menambahkan Agent, pasang alat pemrograman di lingkungan runtime dan masuk ke model yang boleh Anda gunakan: setelah lingkungan runtime melaporkannya, tambahkan dari Model yang tersedia dengan menuliskan keunggulannya. Agent yang hanya dimiliki lingkungan runtime pribadi hanya mengerjakan tugas yang dimulai pemiliknya.',
-    goodAtMissing: 'Belum ditulis',
     columns: {
       agent: 'Agen',
       goodAt: 'Pandai dalam',

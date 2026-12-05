@@ -141,7 +141,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     noneInFilter: 'ここにはAgentがいません。',
     howToAdd:
       'Agent を追加するには、実行環境にコーディングツールをインストールし、利用できるモデルにサインインします。実行環境が報告したら、得意なことを書いて「利用可能なモデル」から追加します。個人用の実行環境にしかない Agent は、その所有者が開始したタスクだけを担当します。',
-    goodAtMissing: 'まだ書かれていません',
     columns: {
       agent: 'エージェント',
       goodAt: '得意',

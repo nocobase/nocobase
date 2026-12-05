@@ -136,7 +136,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     noneInFilter: '這裡沒有Agent。',
     howToAdd:
       '要新增 Agent，請在執行環境上安裝程式設計工具並登入你可使用的模型：執行環境回報後，從「可用模型」寫下它擅長的事來新增。只有個人執行環境擁有的 Agent，只會處理其擁有者啟動的任務。',
-    goodAtMissing: '還沒寫',
     columns: {
       agent: '代理',
       goodAt: '擅長',

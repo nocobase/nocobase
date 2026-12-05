@@ -144,7 +144,6 @@ const pages = {
     noneInFilter: 'No agent here.',
     howToAdd:
       'To add an agent, install a coding tool on a runtime and sign in to a model you may use: once the runtime reports it, add it from Available models by writing what it is good at. An agent only personal runtimes have works only on issues their owners start.',
-    goodAtMissing: 'Not written yet',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',

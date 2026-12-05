@@ -190,6 +190,13 @@ describe('the Agent page', () => {
     ).toBeInTheDocument();
     expect(screen.queryByTestId('agent-chat-roles-cell')).toBeNull();
     expect(screen.queryByTestId('agents-team-default')).toBeNull();
+    // What an agent is good at is edited in its settings only: the list has no column for it.
+    expect(
+      screen.queryByRole('columnheader', { name: 'agents.columns.goodAt' }),
+    ).toBeNull();
+    expect(screen.getByTestId('agent-sonnet')).not.toHaveTextContent(
+      'Small changes',
+    );
     fireEvent.click(screen.getByTestId('agents-filter-disabled'));
     await waitFor(() =>
       expect(screen.getByTestId('agent-old')).toBeInTheDocument(),
@@ -481,8 +488,15 @@ describe('the Agent page', () => {
       expect(screen.queryByTestId('agent-flash')).not.toBeInTheDocument(),
     );
     fireEvent.click(screen.getByTestId('agents-kind-all'));
+    // The search matches what the list shows: a name, a model id or a source, not the hidden good-at text.
     fireEvent.change(screen.getByTestId('agents-search'), {
       target: { value: 'quick' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-flash')).not.toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByTestId('agents-search'), {
+      target: { value: 'deepseek' },
     });
     await waitFor(() =>
       expect(screen.queryByTestId('agent-sonnet')).not.toBeInTheDocument(),

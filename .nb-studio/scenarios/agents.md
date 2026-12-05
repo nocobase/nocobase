@@ -7,7 +7,7 @@ function: Agent configuration and runs
   {
     "key": "agents.list",
     "title": "An administrator opens the Agents list",
-    "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, what it is good at, its source and state, and the type and state filters and the search narrow the list.",
+    "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, source and state but no Good at column, and the type and state filters and the search narrow the list.",
     "permission": true
   },
   {
@@ -50,7 +50,7 @@ function: Agent configuration and runs
   {
     "key": "agents.good-at-optional",
     "title": "An administrator clears what an agent is good at",
-    "expected": "Saving a Coding Agent or Chat Agent with an empty good-at field keeps it enabled, and the Agents list shows a dash in its Good at column.",
+    "expected": "Saving a Coding Agent or Chat Agent with an empty good-at field keeps it enabled, and reopening its settings shows the Good at field empty.",
     "permission": true
   },
   {

@@ -138,7 +138,6 @@ const koKR: LocaleResource<typeof enUS> = {
     noneInFilter: '여기에는 Agent가 없습니다.',
     howToAdd:
       "Agent를 추가하려면 실행 환경에 코딩 도구를 설치하고 사용할 수 있는 모델에 로그인하세요. 실행 환경이 보고하면 '사용 가능한 모델'에서 잘하는 일을 적어 추가합니다. 개인 실행 환경에만 있는 Agent는 그 소유자가 시작한 작업만 수행합니다.",
-    goodAtMissing: '아직 작성되지 않음',
     columns: {
       agent: 'Agent',
       goodAt: '잘하는 일',

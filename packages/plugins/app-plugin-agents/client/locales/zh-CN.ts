@@ -140,7 +140,6 @@ const zhCN: AgentsResource = {
     noneInFilter: '这里没有 Agent。',
     howToAdd:
       '想加一个 Agent：在某个运行环境上装好工具、登录可用的模型，运行环境上报后，从「可用模型」写好「擅长什么」即可添加并启用。只有个人运行环境能跑的 Agent，只有运行环境的主人自己发起的任务能用。',
-    goodAtMissing: '还没写',
     columns: {
       agent: 'Agent',
       goodAt: '擅长什么',
