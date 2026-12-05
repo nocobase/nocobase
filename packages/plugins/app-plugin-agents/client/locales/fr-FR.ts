@@ -1831,6 +1831,24 @@ const frFR: LocaleResource<typeof enUS> = {
     saved: 'Le modèle de discussion par défaut est désormais {{model}}.',
   },
   services: {
+    agents: {
+      option:
+        'Ajouter des agents pour les modèles de chat nouvellement cochés ({{count}})',
+      optionHint:
+        'Chaque modèle reçoit son propre Chat Agent, que vous pourrez modifier ou désactiver plus tard dans la liste des agents.',
+      has: 'A un agent',
+      hasOff: 'A un agent (désactivé)',
+      saved_one: '{{title}} enregistré, {{count}} agent ajouté.',
+      saved_other: '{{title}} enregistré, {{count}} agents ajoutés.',
+      added_one: '{{count}} agent ajouté.',
+      added_other: '{{count}} agents ajoutés.',
+      failed_one: '{{count}} agent n’a pas pu être ajouté :',
+      failed_other: '{{count}} agents n’ont pas pu être ajoutés :',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Réessayer',
+      view: 'Voir',
+      viewAgents: 'Voir les agents',
+    },
     list: 'Services modèles',
     columns: {
       name: 'Nom',

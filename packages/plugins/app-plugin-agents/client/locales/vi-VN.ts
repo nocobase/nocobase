@@ -1763,6 +1763,23 @@ const viVN: LocaleResource<typeof enUS> = {
     saved: 'Mô hình trò chuyện mặc định hiện là {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Thêm agent cho các mô hình chat mới chọn ({{count}})',
+      optionHint:
+        'Mỗi mô hình có một Chat Agent riêng, bạn có thể sửa hoặc tắt sau trong danh sách agent.',
+      has: 'Đã có agent',
+      hasOff: 'Đã có agent (đã tắt)',
+      saved_one: 'Đã lưu {{title}}, đã thêm {{count}} agent.',
+      saved_other: 'Đã lưu {{title}}, đã thêm {{count}} agent.',
+      added_one: 'Đã thêm {{count}} agent.',
+      added_other: 'Đã thêm {{count}} agent.',
+      failed_one: 'Không thể thêm {{count}} agent:',
+      failed_other: 'Không thể thêm {{count}} agent:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Thử lại',
+      view: 'Xem',
+      viewAgents: 'Xem agent',
+    },
     list: 'Dịch vụ kiểu mẫu',
     columns: {
       name: 'Tên',

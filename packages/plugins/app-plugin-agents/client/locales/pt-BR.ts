@@ -1817,6 +1817,24 @@ const ptBR: LocaleResource<typeof enUS> = {
     saved: 'O modelo de chat padrão agora é {{model}}.',
   },
   services: {
+    agents: {
+      option:
+        'Adicionar agentes para os modelos de chat recém-marcados ({{count}})',
+      optionHint:
+        'Cada modelo recebe seu próprio Chat Agent, que você pode alterar ou desativar depois na lista de agentes.',
+      has: 'Tem um agente',
+      hasOff: 'Tem um agente (desativado)',
+      saved_one: '{{title}} salvo, {{count}} agente adicionado.',
+      saved_other: '{{title}} salvo, {{count}} agentes adicionados.',
+      added_one: '{{count}} agente adicionado.',
+      added_other: '{{count}} agentes adicionados.',
+      failed_one: 'Não foi possível adicionar {{count}} agente:',
+      failed_other: 'Não foi possível adicionar {{count}} agentes:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Tentar novamente',
+      view: 'Ver',
+      viewAgents: 'Ver agentes',
+    },
     list: 'Serviços modelo',
     columns: {
       name: 'Nome',

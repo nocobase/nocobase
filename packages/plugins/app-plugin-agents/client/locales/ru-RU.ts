@@ -1815,6 +1815,23 @@ const ruRU: LocaleResource<typeof enUS> = {
     saved: 'Модель чата по умолчанию теперь {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Добавить агентов для новых отмеченных чат-моделей ({{count}})',
+      optionHint:
+        'Каждая модель получает свой Chat Agent; позже его можно изменить или отключить в списке агентов.',
+      has: 'Есть агент',
+      hasOff: 'Есть агент (отключён)',
+      saved_one: '{{title}} сохранён, добавлено агентов: {{count}}.',
+      saved_other: '{{title}} сохранён, добавлено агентов: {{count}}.',
+      added_one: 'Добавлено агентов: {{count}}.',
+      added_other: 'Добавлено агентов: {{count}}.',
+      failed_one: 'Не удалось добавить агентов ({{count}}):',
+      failed_other: 'Не удалось добавить агентов ({{count}}):',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Повторить',
+      view: 'Открыть',
+      viewAgents: 'Открыть агентов',
+    },
     list: 'Сервисы моделей',
     columns: {
       name: 'Название',

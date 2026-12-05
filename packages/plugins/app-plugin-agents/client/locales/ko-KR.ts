@@ -1739,6 +1739,23 @@ const koKR: LocaleResource<typeof enUS> = {
     saved: '이제 기본 채팅 모델은 {{model}}입니다.',
   },
   services: {
+    agents: {
+      option: '새로 선택한 채팅 모델에 Agent 추가({{count}}개)',
+      optionHint:
+        '모델마다 Chat Agent를 하나씩 만듭니다. 나중에 Agent 목록에서 변경하거나 비활성화할 수 있습니다.',
+      has: 'Agent 있음',
+      hasOff: 'Agent 있음(비활성)',
+      saved_one: '{{title}} 저장됨, Agent {{count}}개 추가됨',
+      saved_other: '{{title}} 저장됨, Agent {{count}}개 추가됨',
+      added_one: 'Agent {{count}}개 추가됨',
+      added_other: 'Agent {{count}}개 추가됨',
+      failed_one: 'Agent {{count}}개를 추가하지 못했습니다:',
+      failed_other: 'Agent {{count}}개를 추가하지 못했습니다:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: '다시 시도',
+      view: '보기',
+      viewAgents: 'Agent 보기',
+    },
     list: '모델 서비스',
     columns: {
       name: '이름',

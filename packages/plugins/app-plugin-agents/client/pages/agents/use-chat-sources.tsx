@@ -22,6 +22,7 @@ import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { hostOf, serviceStatus } from '../../online/model.js';
 import { EnableService, SaveKey, TestConnection } from './add-agent-chat.js';
+import { newChatAgent } from './agent-settings.js';
 import type {
   AddOutcome,
   KindSources,
@@ -294,13 +295,7 @@ export function useChatSources({
       try {
         const agentsAdded = await api.createChatAgents({
           modelService: name,
-          agents: fresh.map((model) => ({
-            model,
-            description: null,
-            effort: null,
-            chatRoles: null,
-            enabled: true,
-          })),
+          agents: fresh.map(newChatAgent),
         });
         created.push(...agentsAdded);
       } catch (error) {

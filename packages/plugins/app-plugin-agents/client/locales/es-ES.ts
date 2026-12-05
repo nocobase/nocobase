@@ -1825,6 +1825,24 @@ const esES: LocaleResource<typeof enUS> = {
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
   },
   services: {
+    agents: {
+      option:
+        'Añadir agentes para los modelos de chat recién marcados ({{count}})',
+      optionHint:
+        'Cada modelo recibe su propio Chat Agent, que podrá cambiar o desactivar más tarde en la lista de agentes.',
+      has: 'Tiene un agente',
+      hasOff: 'Tiene un agente (desactivado)',
+      saved_one: '{{title}} guardado, {{count}} agente añadido.',
+      saved_other: '{{title}} guardado, {{count}} agentes añadidos.',
+      added_one: '{{count}} agente añadido.',
+      added_other: '{{count}} agentes añadidos.',
+      failed_one: 'No se pudo añadir {{count}} agente:',
+      failed_other: 'No se pudieron añadir {{count}} agentes:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Reintentar',
+      view: 'Ver',
+      viewAgents: 'Ver agentes',
+    },
     list: 'Servicios modelo',
     columns: {
       name: 'Nombre',

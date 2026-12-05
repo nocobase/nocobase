@@ -13,6 +13,23 @@ const servicesEnUS = {
     saved: 'The default chat model is now {{model}}.',
   },
   services: {
+    agents: {
+      option: 'Add agents for newly checked chat models ({{count}})',
+      optionHint:
+        'Each model gets a Chat Agent of its own, which you can change or turn off in the agent list later.',
+      has: 'Has an agent',
+      hasOff: 'Has an agent (off)',
+      saved_one: '{{title}} saved, {{count}} agent added.',
+      saved_other: '{{title}} saved, {{count}} agents added.',
+      added_one: '{{count}} agent added.',
+      added_other: '{{count}} agents added.',
+      failed_one: '{{count}} agent could not be added:',
+      failed_other: '{{count}} agents could not be added:',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Retry',
+      view: 'View',
+      viewAgents: 'View agents',
+    },
     list: 'Model services',
     columns: {
       name: 'Name',
