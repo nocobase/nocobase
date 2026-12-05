@@ -285,6 +285,79 @@ Rules live in the backend; handlers live in the process that registered them.
 
 The implementation is owned by `@nocobase/app-plugin-jobs-redis`, not this package. Its namespace remains the BullMQ prefix and its scope remains the queue name; registration and connection requirements are documented with the commercial plugin. Recovery can replay effects, so handlers still need idempotency.
 
+## Running CPU-heavy work in worker threads
+
+A handler runs on the main thread, so a long synchronous computation there delays every request until it ends. `createWorker(entry, options)` on the jobs service moves the work into a Node.js worker thread and returns what the existing interfaces already accept: `type: 'job'` returns a `JobClass<T>` for `registerJob` and `addJob`, and `type: 'schedule'` returns a `ScheduleJob<T>` for `ScheduleExecutor.addJob`. Each execution — every task attempt and every firing — starts one new `Worker` and settles only after that thread has exited. Creating the adapter starts nothing. Queueing, concurrency, retries, persistence and recovery stay with the executor and its backend, on Memory and Redis alike; there is no thread pool and no second queue, so `concurrency` also bounds the threads one executor runs at once.
+
+```ts
+import { jobExecutorServiceToken } from '@nocobase/app-server/jobs';
+
+interface ReportPayload {
+  readonly reportId: string;
+}
+
+const jobs = app.container.resolve(jobExecutorServiceToken);
+const entry = new URL('./report-worker.js', import.meta.url);
+
+// An ordinary task: register the returned class and submit instances of it.
+const ReportJob = jobs.createWorker<ReportPayload>(entry, {
+  type: 'job',
+  name: 'reports.build',
+});
+const executor = jobs.getJobExecutor('@acme/app-plugin-reports');
+executor.registerJob(ReportJob);
+await executor.setup();
+await executor.addJob(new ReportJob({ reportId: 'report-42' }));
+
+// A recurring job: add the returned job like any other.
+const schedule = jobs.getScheduleExecutor('@acme/app-plugin-reports');
+await schedule.addJob(
+  jobs.createWorker(entry, {
+    type: 'schedule',
+    name: 'daily-report',
+    options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
+    payload: { reportId: 'daily' },
+  }),
+);
+await schedule.setup();
+```
+
+The worker entry calls `runJobWorker` from `@nocobase/jobs/worker` once. The handler receives the task's `kind` (`'job'` or `'schedule'`), its `payload` and the execution context, plus a `signal` and, for ordinary tasks, `reportProgress`:
+
+```js
+// report-worker.js
+import { runJobWorker } from '@nocobase/jobs/worker';
+
+runJobWorker(async (task) => {
+  const rows = buildReport(task.payload.reportId); // synchronous CPU work
+  if (task.kind === 'job') await task.reportProgress(50);
+  task.signal.throwIfAborted();
+  writeReport(rows);
+});
+```
+
+- **Ordinary tasks.** The returned class extends `Job`, takes only its payload, and declares its own read-only `static jobName` equal to `name`. Create it once and use that class for both `registerJob` and `addJob`: every `createWorker` call returns a new class, and an executor rejects a second class under a registered name. The worker receives `payload`, `jobId`, `jobName`, `enqueuedAt`, `runAt` and `attempt`. `await task.reportProgress(percent)` resolves once the executor's `reportProgress` has stored the value and emitted `JobProgress`; a rejected report, such as a value outside 0 to 100, rejects in the worker.
+- **Schedule jobs.** The returned object keeps `name`, `options` and `payload`, so `addJob(job, registerOnly)` and rule comparison behave as for any schedule job. The worker receives `payload`, `jobId`, `jobName`, `scheduledAt`, `runAt` and `nextRunAt`. Schedule jobs have no progress, and a report from a schedule worker rejects.
+- **Entries.** `entry` is what `new Worker(entry, options)` accepts: an absolute path, a path relative to the process working directory starting with `./` or `../`, a `file:` URL, a `data:` URL, or code with `workerOptions: { eval: true }`. A path is resolved when each execution starts, so prefer an absolute path or `new URL('./x.js', import.meta.url)`. An entry needs no helper as long as it speaks the protocol below; code given with `eval: true` cannot import packages, so it uses the protocol directly.
+- **Worker options.** `workerOptions` is passed to `new Worker` unchanged — `workerData`, `env`, `execArgv`, `resourceLimits`, `stdout` and the rest keep their native meaning — and is kept separate from `name`, `options` and `payload`. A static object is reused by every execution, and Node clones its `workerData` into each thread. Values in a `transferList` are detached after one execution, so a static object with a `transferList` is rejected; pass a function instead, which runs for each execution, retry and firing, receives the task input above, and returns new options — for example a new `MessageChannel` whose port goes in both `workerData` and `transferList`.
+- **Results.** The execution succeeds when the worker reports `done`, and fails with the reported error when it reports `fail`. A failure to start, a task the thread cannot receive (such as a payload holding a function, which structured clone rejects), a malformed protocol message, an uncaught exception, an exit before a result, or a `workerOptions` function that throws fails the execution in the same way, so `attempts` retries it and events report `execute-failed`. Other messages the worker posts are ignored, so an entry may use its own messages freely.
+- **Shutdown and cancellation.** When the execution's signal aborts — `shutdown()` aborts every running one — the main thread sends `abort`, which aborts `task.signal` in the worker, and terminates the thread `abortTimeout` milliseconds later (default `5000`, `0` terminates at once). A CPU-bound loop cannot read that message, so it is terminated. An ordinary task whose worker stops for the abort — terminated, exited, or failing with `task.signal.reason`, an error named `JobInterruptedError`, or an `AbortError` whose `cause` is `task.signal.reason`, as Node APIs given `task.signal` throw — rejects with `JobInterruptedError`, so it is kept for recovery without spending an attempt, as for any job. A worker that still reports `done` completes its task, and any other failure after an abort stays an ordinary failure, including an `AbortError` from the work's own timeout signal. A schedule firing stopped this way fails with the signal's reason, or an error saying the worker was interrupted, and follows the backend's own shutdown behavior; the rule stays.
+
+### Worker protocol
+
+Every control message is a plain object with `protocol: 'nocobase.jobs.worker/1'` and a `type`; anything else is not part of the protocol. `runJobWorker` implements the worker side, and its types are exported from `@nocobase/jobs/worker`.
+
+| Direction     | `type`            | Fields                                             | Meaning                                                                         |
+| ------------- | ----------------- | -------------------------------------------------- | ------------------------------------------------------------------------------- |
+| main → worker | `run`             | `task`                                             | Sent once, first: the task input with `kind`, `payload` and the context fields  |
+| main → worker | `abort`           |                                                    | The execution's signal aborted; finish or stop                                  |
+| main → worker | `progress-result` | `id`, `error?`                                     | The report with that `id` was stored, or failed with `error`                    |
+| worker → main | `progress`        | `id`, `progress`                                   | Ordinary tasks only: a report, answered by `progress-result` with the same `id` |
+| worker → main | `done`            |                                                    | The work finished; the execution succeeds                                       |
+| worker → main | `fail`            | `error: { name, message, stack? }`, `interrupted?` | The work failed; `interrupted: true` after `abort` means it did not finish      |
+
+The first `done` or `fail` settles the execution; a tagged message missing its required fields (`error` with `name` and `message` for `fail`, an integer `id` and a numeric `progress` for `progress`) fails it instead. Reports received before the result are stored first, later messages are ignored, and the main thread then terminates the worker. An abort still terminates it after `abortTimeout` while a report is being stored, so a write that never returns cannot hold the thread or the shutdown. Because the thread is terminated, an entry need not close its port or clear its timers. Dates in `task` arrive as `Date` objects, and the payload is a structured clone. The protocol carries no host capabilities: a worker cannot call application services, the database or the request's user, so pass it what it needs in `payload` or `workerData` and keep writes that need services in the main thread. The `@nocobase/queue` worker adapter uses a protocol of its own, so an entry written for one cannot be given to the other.
+
 ## Testing
 
 Create a service directly in tests, on the memory adapter with a temporary directory, and shut it down afterwards:
