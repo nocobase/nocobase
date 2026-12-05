@@ -101,6 +101,14 @@ export interface AddOutcome {
   readonly failed: ReadonlyMap<string, unknown>;
 }
 
+/** A checked model no runtime offers any more, found when adding: it is left as it was. */
+export class NotOfferedNow extends Error {
+  public constructor(key: string) {
+    super(key);
+    this.name = 'NotOfferedNow';
+  }
+}
+
 /** The section that adds a source. */
 export const ADD_SOURCE_ID = '__add';
 

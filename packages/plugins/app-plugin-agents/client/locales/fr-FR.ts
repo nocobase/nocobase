@@ -331,6 +331,8 @@ const frFR: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Recherche web' },
       showMore: 'Afficher {{count}} de plus',
       orSearch: 'ou recherchez ci-dessus',
+      notOfferedNow:
+        'Plus aucun environnement d’exécution ne le propose, il est resté tel quel.',
       noMatchAsk:
         'Aucun modèle ne correspond à « {{query}} ». Pour un modèle absent de la liste, demandez à un administrateur de l’ajouter dans Services de modèles.',
       noModels:

@@ -28,6 +28,7 @@ import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { modelSuggestion } from '../../model-suggestion.js';
 import { RedetectTool, ToolFix } from './add-agent-coding.js';
 import {
+  NotOfferedNow,
   problemLabel,
   toolProblem,
   type AddOutcome,
@@ -57,6 +58,8 @@ async function allRows(
   }
 }
 const keyOf = (tool: AgentTool, model: string) => `${tool}\u0000${model}`;
+const rowsKey = (tool: AgentTool) =>
+  [...agentsKeys.availableModelRows(tool, '', ''), 'all'] as const;
 
 function rowName(
   row: Pick<AvailableModel, 'tool' | 'model' | 'displayModel'>,
@@ -99,7 +102,7 @@ export function useCodingSources({
   const groups = groupsQuery.data?.data ?? [];
   const rowQueries = useQueries({
     queries: groups.map((group) => ({
-      queryKey: [...agentsKeys.availableModelRows(group.tool, '', ''), 'all'],
+      queryKey: rowsKey(group.tool),
       queryFn: () => allRows(api, group.tool),
       enabled: active && group.modelCount > 0,
     })),
@@ -242,9 +245,33 @@ export function useCodingSources({
   });
 
   async function add(keys: readonly string[]): Promise<AddOutcome> {
+    // Read the chosen tools' models again rather than trust what the drawer opened with: a runtime may have gone
+    // since a model was checked, and enabling or adding an agent for it would leave one nothing can run. The fresh
+    // rows also replace the drawer's, so a model gone meanwhile shows as unavailable and drops out of the selection.
+    const tools = [
+      ...new Set(keys.map((key) => key.split('\u0000')[0] as AgentTool)),
+    ];
+    const read = await Promise.all(
+      tools.map(async (tool) => {
+        try {
+          const fresh = await allRows(api, tool);
+          queryClient.setQueryData(rowsKey(tool), fresh);
+          return fresh;
+        } catch (error) {
+          return { tool, error };
+        }
+      }),
+    );
+    const unread = new Map(
+      read.flatMap((item) =>
+        'error' in item ? [[item.tool, item.error] as const] : [],
+      ),
+    );
     const rows = new Map(
-      groups.flatMap((_group, index) =>
-        rowsOf(index).map((row) => [keyOf(row.tool, row.model), row] as const),
+      read.flatMap((item) =>
+        'error' in item
+          ? []
+          : item.map((row) => [keyOf(row.tool, row.model), row] as const),
       ),
     );
     type Result =
@@ -258,9 +285,10 @@ export function useCodingSources({
       keys.map(async (key): Promise<Result> => {
         const row = rows.get(key);
         try {
-          if (!row) throw new Error(key);
+          const failedRead = unread.get(key.split('\u0000')[0] as AgentTool);
+          if (failedRead) throw failedRead;
           // Nothing is added or enabled for a model no runtime offers now.
-          if (row.availability !== 'available') throw new Error(key);
+          if (row?.availability !== 'available') throw new NotOfferedNow(key);
           // A model whose agent was disabled enables that agent again, its settings kept.
           const existing = row.agentId ? byId.get(row.agentId) : undefined;
           if (existing?.status === 'disabled') {

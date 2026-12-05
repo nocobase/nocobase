@@ -117,6 +117,7 @@ const shellZhCN: typeof shellEnUS = {
       tags: { webSearch: '可联网' },
       showMore: '再显示 {{count}} 个',
       orSearch: '或在上方搜索',
+      notOfferedNow: '已经没有运行环境提供这个模型，保持原样。',
       noMatchAsk:
         '没有模型匹配「{{query}}」。要用列表里没有的模型，请联系管理员在「模型服务」里添加。',
       noModels:

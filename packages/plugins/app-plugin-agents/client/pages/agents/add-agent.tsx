@@ -56,6 +56,7 @@ import {
   addableModels,
   defaultOpen,
   enablesAgent,
+  NotOfferedNow,
   matchById,
   matchesModel,
   matchingSources,
@@ -179,13 +180,22 @@ function AddFlow({
     events,
   });
   const current = kind === 'chat' ? chat : coding;
-  const picked = selected[kind];
   const searching = query.trim() !== '';
   // Newly added sources first; the rest keep their own order, whatever their state.
   const available = [
     ...current.sources.filter((source) => fresh.has(source.id)),
     ...current.sources.filter((source) => !fresh.has(source.id)),
   ];
+  // Only what can still be checked counts: a model whose runtime went away, or whose source broke, since it was
+  // checked drops out of the selection, its count and what adding does.
+  const checkable = new Set(
+    available.flatMap((source) =>
+      addableModels(source).map((model) => model.key),
+    ),
+  );
+  const picked: ReadonlySet<string> = new Set(
+    [...selected[kind]].filter((key) => checkable.has(key)),
+  );
   const empty = !current.loading && !current.error && available.length === 0;
   const matching = searching ? matchingSources(available, query) : [];
   const isOpen = (id: string): boolean =>
@@ -316,7 +326,11 @@ function AddFlow({
         `${t('agents.add.partial', {
           succeeded: outcome.created.length + outcome.enabled.length,
           failed: outcome.failed.size,
-        })} ${errorText(t, reason, '')}`.trim(),
+        })} ${
+          reason instanceof NotOfferedNow
+            ? t('agents.add.notOfferedNow')
+            : errorText(t, reason, '')
+        }`.trim(),
       );
     } finally {
       setAdding(false);

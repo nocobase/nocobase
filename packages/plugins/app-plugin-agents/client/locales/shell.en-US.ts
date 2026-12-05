@@ -126,6 +126,7 @@ const shellEnUS = {
       tags: { webSearch: 'Web search' },
       showMore: 'Show {{count}} more',
       orSearch: 'or search above',
+      notOfferedNow: 'No runtime offers it any more, so it was left as it was.',
       noMatchAsk:
         'No model matches “{{query}}”. To use a model the list lacks, ask an administrator to add it under Model services.',
       noModels:

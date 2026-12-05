@@ -321,6 +321,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Web 検索' },
       showMore: 'さらに {{count}} 件表示',
       orSearch: 'または上で検索',
+      notOfferedNow:
+        'このモデルを提供するランタイムがなくなったため、変更していません。',
       noMatchAsk:
         '「{{query}}」に一致するモデルはありません。一覧にないモデルを使うには、管理者に「モデルサービス」で追加してもらってください。',
       noModels:

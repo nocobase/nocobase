@@ -319,6 +319,8 @@ const viVN: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Tìm kiếm web' },
       showMore: 'Hiện thêm {{count}}',
       orSearch: 'hoặc tìm ở trên',
+      notOfferedNow:
+        'Không còn môi trường chạy nào cung cấp nó nên giữ nguyên.',
       noMatchAsk:
         'Không có mô hình nào khớp với “{{query}}”. Để dùng mô hình không có trong danh sách, hãy nhờ quản trị viên thêm nó trong Dịch vụ mô hình.',
       noModels:

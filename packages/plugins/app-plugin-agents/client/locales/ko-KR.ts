@@ -314,6 +314,8 @@ const koKR: LocaleResource<typeof enUS> = {
       tags: { webSearch: '웹 검색' },
       showMore: '{{count}}개 더 보기',
       orSearch: '또는 위에서 검색',
+      notOfferedNow:
+        '이 모델을 제공하는 런타임이 더 이상 없어 그대로 두었습니다.',
       noMatchAsk:
         '“{{query}}”와 일치하는 모델이 없습니다. 목록에 없는 모델을 쓰려면 관리자에게 모델 서비스에서 추가해 달라고 요청하세요.',
       noModels:

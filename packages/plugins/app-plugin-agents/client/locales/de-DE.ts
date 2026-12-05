@@ -325,6 +325,8 @@ const deDE: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Websuche' },
       showMore: '{{count}} weitere anzeigen',
       orSearch: 'oder oben suchen',
+      notOfferedNow:
+        'Keine Laufzeitumgebung bietet es mehr an, daher blieb es unverändert.',
       noMatchAsk:
         'Kein Modell passt zu „{{query}}“. Für ein Modell, das in der Liste fehlt, bitten Sie einen Administrator, es unter Modelldienste hinzuzufügen.',
       noModels:

@@ -333,6 +333,8 @@ const esES: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Búsqueda web' },
       showMore: 'Mostrar {{count}} más',
       orSearch: 'o busca arriba',
+      notOfferedNow:
+        'Ningún entorno de ejecución lo ofrece ya, así que se dejó como estaba.',
       noMatchAsk:
         'Ningún modelo coincide con «{{query}}». Para usar un modelo que no está en la lista, pide a un administrador que lo añada en Servicios de modelos.',
       noModels:

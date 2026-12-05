@@ -307,6 +307,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       tags: { webSearch: '可聯網' },
       showMore: '再顯示 {{count}} 個',
       orSearch: '或在上方搜尋',
+      notOfferedNow: '已經沒有執行環境提供這個模型，保持原樣。',
       noMatchAsk:
         '沒有模型符合「{{query}}」。要用清單裡沒有的模型，請聯絡管理員在「模型服務」裡新增。',
       noModels: '沒有取得模型：這個服務商可能不提供模型清單，請按模型 ID 新增',

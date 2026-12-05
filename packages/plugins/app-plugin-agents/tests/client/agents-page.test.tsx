@@ -888,6 +888,54 @@ describe('the Agent page', () => {
     expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
   });
 
+  it('leaves a checked disabled Coding Agent disabled when its only runtime goes away before adding', async () => {
+    agents = [
+      ...agents,
+      agent('opus', {
+        name: 'Claude Code · Opus 5.5',
+        model: 'claude-opus-5-5',
+        status: 'disabled',
+        revision: 7,
+      }),
+    ];
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      agentId: 'opus',
+      status: 'disabled',
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const row = await within(source).findByTestId('add-agent-disabled-opus');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitEnable(count=1)',
+    );
+    // The drawer stays open while the only runtime offering the model is revoked.
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      availability: 'unavailable',
+      runners: { ready: 0, total: 0, names: [] },
+    };
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'error',
+        title: expect.stringContaining('agents.add.notOfferedNow'),
+      }),
+    );
+    expect(callsTo('PATCH', 'agents/opus')).toHaveLength(0);
+    // The row is read again: no longer checkable, and nothing is left to add.
+    await waitFor(() =>
+      expect(
+        within(within(sheet).getByTestId('add-agent-disabled-opus')).getByRole(
+          'checkbox',
+        ),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toBeDisabled();
+  });
+
   it('keeps a disabled Coding Agent whose model no runtime offers now out of reach, while another model of the tool is online', async () => {
     agents = [
       ...agents,

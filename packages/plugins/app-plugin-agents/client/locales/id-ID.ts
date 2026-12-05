@@ -318,6 +318,8 @@ const idID: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Pencarian web' },
       showMore: 'Tampilkan {{count}} lagi',
       orSearch: 'atau cari di atas',
+      notOfferedNow:
+        'Tidak ada lagi runtime yang menyediakannya, jadi dibiarkan seperti semula.',
       noMatchAsk:
         'Tidak ada model yang cocok dengan “{{query}}”. Untuk memakai model yang tidak ada di daftar, minta administrator menambahkannya di Layanan model.',
       noModels:

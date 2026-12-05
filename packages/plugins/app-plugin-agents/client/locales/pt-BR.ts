@@ -330,6 +330,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Pesquisa na web' },
       showMore: 'Mostrar mais {{count}}',
       orSearch: 'ou pesquise acima',
+      notOfferedNow:
+        'Nenhum ambiente de execução o oferece mais, então ficou como estava.',
       noMatchAsk:
         'Nenhum modelo corresponde a “{{query}}”. Para usar um modelo que não está na lista, peça a um administrador para adicioná-lo em Serviços de modelos.',
       noModels:
