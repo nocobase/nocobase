@@ -1,0 +1,15 @@
+// The plugin's public client surface. The default export is the registration factory an application lists in
+// its client/plugins.ts.
+export { default } from './plugin.js';
+export {
+  useLdapLogin,
+  useLdapSignInMethod,
+  type LdapLoginInput,
+  type LdapSignInMethod,
+} from './sign-in.js';
+export { LDAP_SETTINGS_ROUTE_ID } from './routes.js';
+export { AUTH_LDAP_NAMESPACE } from './namespace.js';
+export type {
+  LdapConnectionTestResult,
+  LdapSettingsView,
+} from '../shared/types.js';
