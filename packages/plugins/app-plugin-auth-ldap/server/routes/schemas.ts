@@ -1,0 +1,108 @@
+import { z } from 'zod';
+
+import type {
+  LdapConnectionTestResult,
+  LdapSettingsView,
+} from '../../shared/types.js';
+
+export const LdapSettingsSchema: z.ZodType<LdapSettingsView> = z
+  .object({
+    enabled: z.boolean(),
+    label: z
+      .string()
+      .nullable()
+      .meta({ description: 'The name of the method on the sign-in page.' }),
+    directoryType: z.enum(['activeDirectory', 'openldap']),
+    providerId: z.string().meta({
+      description:
+        'The `account.providerId` that links users to the directory.',
+    }),
+    urls: z.array(z.string()),
+    startTls: z.boolean(),
+    tls: z.object({
+      caConfigured: z.boolean(),
+      rejectUnauthorized: z.boolean(),
+      serverName: z.string().nullable(),
+    }),
+    connectTimeout: z.number().int(),
+    timeout: z.number().int(),
+    bindDn: z.string().nullable(),
+    bindPasswordConfigured: z.boolean().meta({
+      description: 'Whether a bind password is set; it is never returned.',
+    }),
+    userSearch: z.object({
+      base: z.string(),
+      filter: z.string(),
+      scope: z.enum(['sub', 'one']),
+    }),
+    userDnTemplate: z.string().nullable(),
+    attributes: z.object({
+      id: z.string(),
+      username: z.string(),
+      email: z.string(),
+      name: z.string(),
+      phone: z.string().nullable(),
+    }),
+    users: z.object({
+      autoCreate: z.boolean(),
+      linkExistingBy: z.array(z.enum(['username', 'email'])),
+      updateOnSignIn: z.boolean(),
+      defaultPermissionSets: z.array(z.string()),
+    }),
+    groups: z.object({
+      mode: z.enum(['memberOf', 'search', 'none']),
+      attribute: z.string(),
+      nested: z.boolean(),
+      searchBase: z.string().nullable(),
+      searchFilter: z.string(),
+      mappings: z.array(
+        z.object({ group: z.string(), permissionSets: z.array(z.string()) }),
+      ),
+    }),
+    issues: z.array(z.object({ path: z.string(), message: z.string() })),
+  })
+  .meta({
+    ref: 'AuthLdapSettings',
+    description:
+      'The effective LDAP settings with defaults applied, without the bind password.',
+  });
+
+const TEST_STAGES = [
+  'config',
+  'dns',
+  'connect',
+  'tls',
+  'bind',
+  'search',
+  'groups',
+] as const;
+
+export const LdapConnectionTestResultSchema: z.ZodType<LdapConnectionTestResult> =
+  z
+    .object({
+      ok: z.boolean(),
+      url: z
+        .string()
+        .nullable()
+        .meta({ description: 'The server URL the test reached.' }),
+      stages: z.array(
+        z.object({
+          stage: z.enum(TEST_STAGES),
+          status: z.enum(['ok', 'failed', 'skipped']),
+          message: z.string(),
+        }),
+      ),
+    })
+    .meta({
+      ref: 'AuthLdapConnectionTestResult',
+      description: 'Each step of the connection test, in order.',
+    });
+
+export const LdapConnectionTestInputSchema: z.ZodObject<{
+  username: z.ZodOptional<z.ZodString>;
+}> = z.strictObject({
+  username: z.string().trim().max(256).optional().meta({
+    description:
+      'A directory user name to look up with the user search filter. No password is sent and nobody signs in.',
+  }),
+});

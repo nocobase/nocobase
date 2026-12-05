@@ -1,0 +1,100 @@
+import type { AuthLdapResource } from './en-US.js';
+
+const zhCN: AuthLdapResource = {
+  method: {
+    title: 'LDAP / Active Directory',
+    description: '由 LDAP 服务器校验的目录用户名和密码',
+  },
+  login: {
+    label: '域账号',
+  },
+  errors: {
+    LDAP_SIGN_IN_DISABLED: '未启用目录账号登录。',
+    LDAP_UNAVAILABLE: '无法连接目录服务。请稍后重试或联系管理员。',
+    LDAP_USER_NOT_PROVISIONED:
+      '你的目录账号没有本应用的访问权限，请联系管理员。',
+    LDAP_ACCOUNT_CONFLICT: '已存在使用相同邮箱的账号，请联系管理员进行关联。',
+    LDAP_SIGN_IN_REFUSED: '本次登录被拒绝，请联系管理员。',
+  },
+  settings: {
+    title: 'LDAP / Active Directory',
+    description: '只读。修改配置中的 ldap 部分或 LDAP_* 环境变量后重启应用。',
+    enabled: '已启用',
+    disabled: '未启用',
+    issues: '需要修正的配置',
+    loadError: '无法加载 LDAP 设置。',
+    retry: '重试',
+    yes: '是',
+    no: '否',
+    none: '无',
+    loading: '加载中',
+    connection: {
+      title: '连接',
+      servers: '服务器',
+      encryption: '加密',
+      ldaps: 'LDAPS',
+      startTls: 'StartTLS',
+      unencrypted: '无（密码以明文传输）',
+      certificate: '服务器证书',
+      verified: '已校验',
+      verifiedWithCa: '按配置的 CA 校验',
+      notVerified: '不校验',
+      serviceAccount: '服务账号',
+      anonymous: '匿名',
+      passwordSet: '已设置密码',
+      passwordMissing: '未设置密码',
+      timeouts: '超时',
+      timeoutValue: '连接 {{connect}} 毫秒，操作 {{operation}} 毫秒',
+    },
+    users: {
+      title: '用户',
+      searchBase: '搜索起点',
+      filter: '搜索过滤器',
+      dnTemplate: '绑定 DN 模板',
+      idAttribute: '关联依据',
+      attributes: '属性',
+      autoCreate: '首次登录时创建用户',
+      linkExisting: '按以下字段关联已有用户',
+      updateOnSignIn: '登录时更新姓名和邮箱',
+      defaultPermissionSets: '新用户的权限集',
+    },
+    groups: {
+      title: '组与权限集',
+      mode: '组来源',
+      modes: {
+        memberOf: '组属性（{{attribute}}）',
+        search: '组搜索',
+        none: '不读取',
+      },
+      nested: '嵌套组',
+      mappings: '组映射',
+    },
+    test: {
+      title: '测试连接',
+      description:
+        '使用上方设置连接并登录服务账号。输入用户名可同时查找该用户。不会发送密码，也不会有人登录。',
+      username: '用户名（可选）',
+      run: '测试',
+      running: '正在测试…',
+      ok: '目录可以使用。',
+      failed: '测试未通过。',
+      error: '无法运行测试。',
+      stages: {
+        config: '配置',
+        dns: '主机名',
+        connect: '连接',
+        tls: 'TLS',
+        bind: '服务账号',
+        search: '搜索',
+        groups: '组',
+      },
+      status: {
+        ok: '通过',
+        failed: '失败',
+        skipped: '跳过',
+      },
+    },
+  },
+};
+
+export default zhCN;
