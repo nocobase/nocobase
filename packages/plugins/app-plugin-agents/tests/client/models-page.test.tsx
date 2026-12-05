@@ -447,22 +447,47 @@ describe('Agent management › Models', () => {
 
 describe('Agent management › Models › Chat Agents for newly checked models', () => {
   const AGENTS = [...ALL, 'agents.agents/read', 'agents.agents/manage'];
+  // Models whose agent the server cannot add when the service is saved.
   let failing: Set<string>;
 
+  /** The agents list answers `agents` (or what `list` returns); saving reports Chat Agents as the server does. */
   function serveAgents(
     agents: readonly AgentView[],
     permissions: readonly string[] = AGENTS,
+    list: () => unknown = () => agents,
   ): void {
     serve(permissions);
     failing = new Set();
-    api.routes['agents'] = () => agents;
-    api.routes['POST agents/chatAgents'] = (request) => {
-      const { agents: added } = request.json as {
-        agents: { model: string }[];
+    api.routes['agents'] = list;
+    api.routes['PATCH agents/services/team'] = (request) => {
+      const body = request.json as {
+        models: { value: string; kind: string }[];
+        addChatAgents?: boolean;
       };
-      if (added.some((item) => failing.has(item.model)))
-        throw new FakeApiError(400, 'MODEL_UNAVAILABLE');
-      return added.map((item) => agent(item.model));
+      const before = new Set(state.services[0]!.models.map((m) => m.value));
+      const fresh = body.models
+        .filter((m) => m.kind === 'chat' && !before.has(m.value))
+        .map((m) => m.value);
+      return {
+        ...state.services[0],
+        models: body.models,
+        ...(body.addChatAgents
+          ? {
+              chatAgents: {
+                status: 'done',
+                added: fresh.filter((m) => !failing.has(m)),
+                existing: [],
+                failed: fresh
+                  .filter((m) => failing.has(m))
+                  .map((model) => ({
+                    model,
+                    reason: null,
+                    message: 'unreachable',
+                  })),
+              },
+            }
+          : {}),
+      };
     };
   }
   const chatAgent = (model: string, status: AgentView['status'] = 'enabled') =>
@@ -495,12 +520,13 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     userEvent.click(
       within(dialog).getByRole('button', { name: 'actions.save' }),
     );
+  const saved = () => sent('PATCH', 'agents/services/team');
 
   beforeEach(() => {
     state.services = [service()];
   });
 
-  it('adds one for each newly checked chat model without an agent, embedding models aside, and says so', async () => {
+  it('asks the save to add one for each newly checked chat model without an agent, embedding models aside, and says so', async () => {
     serveAgents([chatAgent('mock-model')]);
     const dialog = await openTeam();
     // The model the service already offers has its agent and is not counted.
@@ -518,26 +544,12 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     expect(within(dialog).getByText('fresh-a, fresh-b')).toBeInTheDocument();
     await save(dialog);
     await waitFor(() =>
-      expect(sent('POST', 'agents/chatAgents')).toEqual([
-        {
-          modelService: 'team',
-          agents: [
-            {
-              model: 'fresh-a',
-              description: null,
-              effort: null,
-              chatRoles: null,
-              enabled: true,
-            },
-          ],
-        },
-        expect.objectContaining({
-          agents: [expect.objectContaining({ model: 'fresh-b' })],
-        }),
+      expect(saved()).toEqual([
+        expect.objectContaining({ addChatAgents: true }),
       ]),
     );
-    // The service is saved first, with every model.
-    expect(sent('PATCH', 'agents/services/team')).toHaveLength(1);
+    // The server adds them with the service: the page sends nothing more.
+    expect(sent('POST', 'agents/chatAgents')).toEqual([]);
     await waitFor(() =>
       expect(toasts.at(-1)).toMatchObject({
         type: 'success',
@@ -546,7 +558,7 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     );
   });
 
-  it('adds none once the option is unchecked', async () => {
+  it('asks for none once the option is unchecked', async () => {
     serveAgents([]);
     const dialog = await openTeam();
     await check(dialog, 'fresh-a');
@@ -557,7 +569,7 @@ describe('Agent management › Models › Chat Agents for newly checked models',
         title: 'services.service.saved(title=Team)',
       }),
     );
-    expect(sent('POST', 'agents/chatAgents')).toEqual([]);
+    expect(saved()[0]).not.toHaveProperty('addChatAgents');
   });
 
   it('offers none for a service saved off', async () => {
@@ -578,8 +590,8 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     expect(option(dialog)).toBeNull();
   });
 
-  it('counts no model whose agent is disabled, and leaves that agent disabled', async () => {
-    // The agent outlived its model being unchecked; checking the model again does not add or enable one.
+  it('counts no model whose agent is disabled', async () => {
+    // The agent outlived its model being unchecked; checking the model again does not count it.
     serveAgents([chatAgent('mock-model'), chatAgent('old', 'disabled')]);
     const dialog = await openTeam();
     await check(dialog, 'old');
@@ -588,14 +600,57 @@ describe('Agent management › Models › Chat Agents for newly checked models',
     ).toBeInTheDocument();
     expect(option(dialog)).toBeNull();
     await save(dialog);
-    await waitFor(() =>
-      expect(sent('PATCH', 'agents/services/team')).toHaveLength(1),
-    );
-    expect(sent('POST', 'agents/chatAgents')).toEqual([]);
-    expect(callsTo('PATCH', 'agents/old')).toEqual([]);
+    await waitFor(() => expect(saved()).toHaveLength(1));
+    expect(saved()[0]).not.toHaveProperty('addChatAgents');
   });
 
-  it('keeps the service saved when an agent cannot be added, and retries that one alone', async () => {
+  it('still asks while the agents are loading', async () => {
+    // Saved before a slow agents list answers: the newly checked model is offered and the save asks for it.
+    let answer: (agents: AgentView[]) => void = () => undefined;
+    serveAgents(
+      [],
+      AGENTS,
+      () => new Promise<AgentView[]>((resolve) => (answer = resolve)),
+    );
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    expect(option(dialog)).toBeChecked();
+    expect(
+      within(dialog).getByText('services.agents.checking'),
+    ).toBeInTheDocument();
+    await save(dialog);
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        expect.objectContaining({ addChatAgents: true }),
+      ]),
+    );
+    answer([]);
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        title: 'services.agents.saved(title=Team,count=1)',
+      }),
+    );
+  });
+
+  it('says when the agents could not be read, and still asks', async () => {
+    serveAgents([], AGENTS, () => {
+      throw new FakeApiError(500);
+    });
+    const dialog = await openTeam();
+    await check(dialog, 'fresh-a');
+    expect(
+      await within(dialog).findByText('services.agents.checkFailed'),
+    ).toBeInTheDocument();
+    expect(option(dialog)).toBeChecked();
+    await save(dialog);
+    await waitFor(() =>
+      expect(saved()).toEqual([
+        expect.objectContaining({ addChatAgents: true }),
+      ]),
+    );
+  });
+
+  it('keeps the service saved when an agent cannot be added, and a retry counts one written before its answer was lost', async () => {
     serveAgents([]);
     const dialog = await openTeam();
     await check(dialog, 'fresh-a');
@@ -609,19 +664,37 @@ describe('Agent management › Models › Chat Agents for newly checked models',
         title: 'services.agents.saved(title=Team,count=1)',
       }),
     );
-    const failed = toasts.at(-1) as {
-      description: React.ReactElement;
-      action: { label: string; onClick: () => void };
-    };
-    renderPage(<>{failed.description}</>);
+    const failed = () =>
+      toasts.at(-1) as unknown as {
+        description: React.ReactElement;
+        action: { label: string; onClick: () => void };
+      };
+    renderPage(<>{failed().description}</>);
     expect(
       screen.getByText(
-        'services.agents.failedModel(model=fresh-b,reason=errors.MODEL_UNAVAILABLE)',
+        'services.agents.failedModel(model=fresh-b,reason=unreachable)',
       ),
     ).toBeInTheDocument();
-    expect(failed.action.label).toBe('services.agents.retry');
-    failing.clear();
-    failed.action.onClick();
+    expect(failed().action.label).toBe('services.agents.retry');
+
+    // The retry's request fails on the way back: it stays to retry.
+    api.routes['POST agents/chatAgents'] = () => {
+      throw new FakeApiError(503);
+    };
+    failed().action.onClick();
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'warning',
+        title: 'services.agents.failed(count=1)',
+      }),
+    );
+    // It had been written: the server refuses a second one, and the retry counts it as added.
+    api.routes['POST agents/chatAgents'] = () => {
+      throw new FakeApiError(400, 'INVALID_REQUEST', {
+        error: { metadata: { reason: 'AGENT_EXISTS' } },
+      });
+    };
+    failed().action.onClick();
     await waitFor(() =>
       expect(toasts.at(-1)).toMatchObject({
         type: 'success',
@@ -632,6 +705,6 @@ describe('Agent management › Models › Chat Agents for newly checked models',
       sent('POST', 'agents/chatAgents').map(
         (body) => (body as { agents: { model: string }[] }).agents[0]!.model,
       ),
-    ).toEqual(['fresh-a', 'fresh-b', 'fresh-b']);
+    ).toEqual(['fresh-b', 'fresh-b']);
   });
 });
