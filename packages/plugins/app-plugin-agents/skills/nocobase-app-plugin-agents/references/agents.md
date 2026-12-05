@@ -11,7 +11,7 @@ Add an agent from the live available-model list, already enabled. Only the appli
 
 ## Available models
 
-The page defaults to enabled agents, with “Show disabled” to include disabled agents. Available models are computed live, grouped by tool and searchable. “Added” means an enabled or disabled runner agent exists. Adding enables directly; adding the same combination again returns `AGENT_EXISTS`. Edit the existing agent to enable it again. The old discovery ignore/restore and cleanup routes and commands have been removed.
+The agent list opens on Enabled. To re-enable an agent, open Disabled and choose Enable from its row menu. Available models are computed live, grouped by tool and searchable. “Added” means an enabled or disabled runner agent exists. Adding enables directly; adding the same combination again returns `AGENT_EXISTS`. The old discovery ignore/restore and cleanup routes and commands have been removed.
 
 ## Where an agent can run
 
