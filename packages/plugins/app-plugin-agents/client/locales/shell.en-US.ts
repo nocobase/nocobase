@@ -126,6 +126,30 @@ const shellEnUS = {
       tags: { webSearch: 'Web search' },
       showMore: 'Show {{count}} more',
       orSearch: 'or search above',
+      noMatchAsk:
+        'No model matches “{{query}}”. To use a model the list lacks, ask an administrator to add it under Model services.',
+      noModels:
+        'No models fetched: this provider may not list its models. Add them by model ID.',
+      byId: {
+        open: '+ Add by model ID',
+        openHint:
+          'For a model the list lacks: a new one, or one on a proxy or private deployment',
+        title: 'Add by model ID to {{title}}',
+        placeholder: 'Such as deepseek-r2-preview',
+        add: 'Add',
+        hint: 'The model ID in the provider’s API, case-sensitive. Once checked, it joins this service’s models when you add.',
+        empty: 'Enter a model ID.',
+        added: '{{title}} already has this model, added as {{agent}}.',
+        listed: '{{title}} already has this model; it is checked in the list.',
+        done: 'Added {{id}} to {{title}} and checked it.',
+        tag: 'Added by ID',
+        remove: 'Remove',
+        onSubmit: 'Joins the models of {{title}} with an agent when you add',
+        off: 'Not added to this service unless checked',
+        noMatch: 'No model matches “{{query}}”. Add it by model ID:',
+        addTo: '+ Add {{id}} to {{title}}',
+        count: ' ({{n}} by ID)',
+      },
       unavailable: {
         keyMissing: 'No API key',
         disabled: 'Turned off',
@@ -171,6 +195,8 @@ const shellEnUS = {
       askAdminRuntime:
         'No runtime you can use yet. Ask an administrator to add one.',
       serviceForm: {
+        addedNoModels:
+          'Model service {{title}} added: no models fetched. Add them by ID.',
         intro:
           'No model service yet. Choose a provider and enter its API key; once it connects, its chat models appear below.',
         provider: 'Provider',

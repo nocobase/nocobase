@@ -117,6 +117,29 @@ const shellZhCN: typeof shellEnUS = {
       tags: { webSearch: '可联网' },
       showMore: '再显示 {{count}} 个',
       orSearch: '或在上方搜索',
+      noMatchAsk:
+        '没有模型匹配「{{query}}」。要用列表里没有的模型，请联系管理员在「模型服务」里添加。',
+      noModels:
+        '没有获取到模型：这个服务商可能不提供模型列表，请按模型 ID 添加',
+      byId: {
+        open: '＋ 按模型 ID 添加',
+        openHint: '列表里没有的模型，例如新发布的、代理或私有部署上的',
+        title: '按模型 ID 添加到 {{title}}',
+        placeholder: '例如 deepseek-r2-preview',
+        add: '添加',
+        hint: '填服务商 API 里的模型 ID，区分大小写。添加后勾选，提交时加入这个服务的模型列表。',
+        empty: '请填写模型 ID。',
+        added: '{{title}} 已有这个模型，已添加为 {{agent}}。',
+        listed: '{{title}} 已有这个模型，已在列表里为你勾选。',
+        done: '已在 {{title}} 下加入 {{id}} 并勾选',
+        tag: '按 ID 添加',
+        remove: '移除',
+        onSubmit: '提交时加入 {{title}} 的模型并建 Agent',
+        off: '不勾选就不会加入这个服务',
+        noMatch: '没有模型匹配「{{query}}」。可以按模型 ID 添加：',
+        addTo: '＋ 添加 {{id}} 到 {{title}}',
+        count: '（{{n}} 个按 ID 添加）',
+      },
       unavailable: {
         keyMissing: '缺少 API 密钥',
         disabled: '已停用',
@@ -155,6 +178,8 @@ const shellZhCN: typeof shellEnUS = {
       askAdminService: '还没有可用的模型服务，请联系管理员添加。',
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
       serviceForm: {
+        addedNoModels:
+          '已添加模型服务 {{title}}，没有获取到模型，可以按 ID 添加',
         intro:
           '还没有模型服务。选服务商、填 API 密钥，连上后它的对话模型会出现在下面。',
         provider: '服务商',

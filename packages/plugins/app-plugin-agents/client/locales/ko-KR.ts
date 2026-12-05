@@ -314,6 +314,32 @@ const koKR: LocaleResource<typeof enUS> = {
       tags: { webSearch: '웹 검색' },
       showMore: '{{count}}개 더 보기',
       orSearch: '또는 위에서 검색',
+      noMatchAsk:
+        '“{{query}}”와 일치하는 모델이 없습니다. 목록에 없는 모델을 쓰려면 관리자에게 모델 서비스에서 추가해 달라고 요청하세요.',
+      noModels:
+        '모델을 가져오지 못했습니다. 이 공급자는 모델 목록을 제공하지 않을 수 있으니 모델 ID로 추가하세요',
+      byId: {
+        open: '+ 모델 ID로 추가',
+        openHint:
+          '목록에 없는 모델: 새로 출시된 모델, 프록시나 사설 배포의 모델 등',
+        title: '모델 ID로 {{title}}에 추가',
+        placeholder: '예: deepseek-r2-preview',
+        add: '추가',
+        hint: '공급자 API의 모델 ID를 입력합니다(대소문자 구분). 체크하면 추가할 때 이 서비스의 모델에 포함됩니다.',
+        empty: '모델 ID를 입력하세요.',
+        added:
+          '{{title}}에 이미 이 모델이 있으며 {{agent}}(으)로 추가되었습니다.',
+        listed: '{{title}}에 이미 이 모델이 있어 목록에서 체크했습니다.',
+        done: '{{title}}에 {{id}}을(를) 넣고 체크했습니다',
+        tag: 'ID로 추가',
+        remove: '제거',
+        onSubmit: '추가할 때 {{title}}의 모델에 포함되고 Agent가 생성됩니다',
+        off: '체크하지 않으면 이 서비스에 추가되지 않습니다',
+        noMatch:
+          '“{{query}}”와 일치하는 모델이 없습니다. 모델 ID로 추가할 수 있습니다:',
+        addTo: '+ {{id}}을(를) {{title}}에 추가',
+        count: ' (ID로 추가 {{n}}개)',
+      },
       unavailable: {
         keyMissing: 'API 키 없음',
         disabled: '꺼짐',
@@ -361,6 +387,8 @@ const koKR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         '아직 사용할 수 있는 실행 환경이 없습니다. 관리자에게 추가를 요청하세요.',
       serviceForm: {
+        addedNoModels:
+          '모델 서비스 {{title}}을(를) 추가했습니다. 모델을 가져오지 못했으니 ID로 추가할 수 있습니다',
         intro:
           '아직 모델 서비스가 없습니다. Chat Agent는 모델 서비스의 API를 통해 답합니다. 제공업체를 선택하고 API 키를 붙여넣으면, 연결된 뒤 해당 채팅 모델이 이 목록에 나타납니다.',
         provider: '제공업체',

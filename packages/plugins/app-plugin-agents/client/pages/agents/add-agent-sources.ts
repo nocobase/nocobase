@@ -18,6 +18,8 @@ export interface SourceModel {
   /** What it is good at, filled in when the agent is added; empty when nobody suggests anything. */
   readonly goodAt: string;
   readonly tags: readonly string[];
+  /** Added by its id in this drawer: not in the service's models until it is checked and added. */
+  readonly byId?: boolean;
   /**
    * No runtime offers it now, though its tool is ready elsewhere: listed for its agent, but not checkable, so a
    * disabled agent is not enabled where nothing can run it.
@@ -57,6 +59,14 @@ export interface Source {
   readonly actions?: ReactNode;
   /** Whether the viewer may open the Model services or Runtimes page it comes from. */
   readonly pageLink: boolean;
+  /**
+   * Adding a chat model by its id, for who manages model services: `add` lists it in this source and answers its key,
+   * `remove` takes back one added so. Absent where models cannot be added by id.
+   */
+  readonly byId?: {
+    readonly add: (id: string) => string;
+    readonly remove: (key: string) => void;
+  };
 }
 
 export interface KindSources {
@@ -117,6 +127,31 @@ export function addableModels(source: Source): readonly SourceModel[] {
     : source.models.filter(
         (model) => !model.agent?.enabled && !model.unavailable,
       );
+}
+
+/** A model's id, the part of its key after the source. */
+export function modelIdOf(model: SourceModel): string {
+  return model.key.split('\u0000')[1] ?? '';
+}
+
+/**
+ * What adding `id` to a source by hand does: nothing when it is empty; nothing but naming the agent when the model is
+ * listed with an enabled agent; checking the listed row when it is listed otherwise; else listing it as a new model.
+ * Ids are matched exactly, case included, as providers treat them.
+ */
+export type ByIdMatch =
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'added'; readonly agent: string }
+  | { readonly kind: 'listed'; readonly key: string }
+  | { readonly kind: 'new'; readonly id: string };
+
+export function matchById(source: Source, raw: string): ByIdMatch {
+  const id = raw.trim();
+  if (!id) return { kind: 'empty' };
+  const listed = source.models.find((model) => modelIdOf(model) === id);
+  if (!listed) return { kind: 'new', id };
+  if (listed.agent?.enabled) return { kind: 'added', agent: listed.agent.name };
+  return { kind: 'listed', key: listed.key };
 }
 
 /** Whether checking the model enables its disabled agent rather than adding one. */

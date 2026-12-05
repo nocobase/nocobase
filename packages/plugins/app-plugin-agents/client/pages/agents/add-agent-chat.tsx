@@ -205,7 +205,9 @@ export function ServiceForm({
       await queryClient.invalidateQueries({ queryKey: agentsKeys.services });
       events.onReady(
         saved.name,
-        t('agents.add.serviceForm.added', { title: saved.title, count }),
+        count === 0
+          ? t('agents.add.serviceForm.addedNoModels', { title: saved.title })
+          : t('agents.add.serviceForm.added', { title: saved.title, count }),
         { fresh: true },
       );
     },

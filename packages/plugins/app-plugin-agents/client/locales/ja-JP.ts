@@ -321,6 +321,31 @@ const jaJP: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Web 検索' },
       showMore: 'さらに {{count}} 件表示',
       orSearch: 'または上で検索',
+      noMatchAsk:
+        '「{{query}}」に一致するモデルはありません。一覧にないモデルを使うには、管理者に「モデルサービス」で追加してもらってください。',
+      noModels:
+        'モデルを取得できませんでした。このプロバイダーはモデル一覧を提供していない可能性があります。モデル ID で追加してください',
+      byId: {
+        open: '＋ モデル ID で追加',
+        openHint:
+          '一覧にないモデル（新しくリリースされたもの、プロキシやプライベートデプロイ上のものなど）',
+        title: 'モデル ID で {{title}} に追加',
+        placeholder: '例: deepseek-r2-preview',
+        add: '追加',
+        hint: 'プロバイダー API のモデル ID を入力します（大文字と小文字を区別）。チェックすると、追加時にこのサービスのモデルに加わります。',
+        empty: 'モデル ID を入力してください。',
+        added: '{{title}} にはこのモデルがあり、{{agent}} として追加済みです。',
+        listed: '{{title}} にはこのモデルがあります。一覧でチェックしました。',
+        done: '{{title}} に {{id}} を加えてチェックしました',
+        tag: 'ID で追加',
+        remove: '削除',
+        onSubmit: '追加時に {{title}} のモデルに加わり、Agent を作成します',
+        off: 'チェックしなければこのサービスには加わりません',
+        noMatch:
+          '「{{query}}」に一致するモデルはありません。モデル ID で追加できます:',
+        addTo: '＋ {{id}} を {{title}} に追加',
+        count: '（うち ID で追加 {{n}} 件）',
+      },
       unavailable: {
         keyMissing: 'API キー未設定',
         disabled: 'オフ',
@@ -370,6 +395,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         '利用できる実行環境がまだありません。管理者に追加を依頼してください。',
       serviceForm: {
+        addedNoModels:
+          'モデルサービス {{title}} を追加しました。モデルを取得できなかったので、ID で追加できます',
         intro:
           'モデルサービスがまだありません。Chat Agent はモデルサービスの API を通じて回答します。プロバイダーを選んで API キーを貼り付けると、接続後にそのチャットモデルがこの一覧に表示されます。',
         provider: 'プロバイダー',

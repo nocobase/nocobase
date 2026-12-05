@@ -307,6 +307,28 @@ const zhTW: LocaleResource<typeof enUS> = {
       tags: { webSearch: '可聯網' },
       showMore: '再顯示 {{count}} 個',
       orSearch: '或在上方搜尋',
+      noMatchAsk:
+        '沒有模型符合「{{query}}」。要用清單裡沒有的模型，請聯絡管理員在「模型服務」裡新增。',
+      noModels: '沒有取得模型：這個服務商可能不提供模型清單，請按模型 ID 新增',
+      byId: {
+        open: '＋ 按模型 ID 新增',
+        openHint: '清單裡沒有的模型，例如新發布的、代理或私有部署上的',
+        title: '按模型 ID 新增到 {{title}}',
+        placeholder: '例如 deepseek-r2-preview',
+        add: '新增',
+        hint: '填服務商 API 裡的模型 ID，區分大小寫。新增後勾選，提交時加入這個服務的模型清單。',
+        empty: '請填寫模型 ID。',
+        added: '{{title}} 已有這個模型，已新增為 {{agent}}。',
+        listed: '{{title}} 已有這個模型，已在清單裡為你勾選。',
+        done: '已在 {{title}} 下加入 {{id}} 並勾選',
+        tag: '按 ID 新增',
+        remove: '移除',
+        onSubmit: '提交時加入 {{title}} 的模型並建立 Agent',
+        off: '不勾選就不會加入這個服務',
+        noMatch: '沒有模型符合「{{query}}」。可以按模型 ID 新增：',
+        addTo: '＋ 新增 {{id}} 到 {{title}}',
+        count: '（{{n}} 個按 ID 新增）',
+      },
       unavailable: {
         keyMissing: '未設定 API Key',
         disabled: '已停用',
@@ -345,6 +367,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       askAdminService: '還沒有可用的模型服務，請聯絡管理員新增。',
       askAdminRuntime: '還沒有可用的執行環境，請聯絡管理員新增。',
       serviceForm: {
+        addedNoModels: '已新增模型服務 {{title}}，沒有取得模型，可以按 ID 新增',
         intro:
           '還沒有模型服務。Chat Agent 透過模型服務的 API 回答：選擇服務商、填入 API Key，連線後它的對話模型會出現在這個清單裡。',
         provider: '服務商',

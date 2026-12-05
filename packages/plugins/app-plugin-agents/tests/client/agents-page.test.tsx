@@ -1171,9 +1171,11 @@ describe('the Agent page', () => {
     expect(within(service).queryByTestId('add-agent-fix-deepseek')).toBeNull();
   });
 
-  it('marks a service without models as connected, not all added', async () => {
+  it('marks a service without models as connected, not all added, with adding by id open', async () => {
     api.routes['agents/services'] = () => [{ ...deepseek, models: [] }];
+    api.routes['POST agents/discoverModels'] = () => ({ ok: true, items: [] });
     granted.add('agents.services/read');
+    granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
     const header = await within(sheet).findByTestId(
@@ -1181,6 +1183,124 @@ describe('the Agent page', () => {
     );
     expect(header).toHaveTextContent('agents.add.connected');
     expect(header).not.toHaveTextContent('agents.add.allAdded');
+    const source = within(sheet).getByTestId('add-agent-source-deepseek');
+    expect(source).toHaveTextContent('agents.add.noModels');
+    // Typing an id is the only way here, so its input is open already.
+    expect(
+      within(source).getByTestId('add-agent-by-id-input-deepseek'),
+    ).toBeInTheDocument();
+  });
+
+  it('adds a chat model by its id, turning it on in the service only once checked and added', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/services'] = () => [
+      deepseek,
+      { ...deepseek, name: 'moonshot', title: 'Moonshot', models: [] },
+    ];
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: true,
+      items: [{ id: 'flash', kind: 'chat' }],
+    });
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    // Searching unmounts the section, so it is looked up again each time.
+    await within(sheet).findByTestId('add-agent-model-reasoner');
+    const source = () => within(sheet).getByTestId('add-agent-source-deepseek');
+    fireEvent.click(within(source()).getByTestId('add-agent-by-id-deepseek'));
+    const note = () =>
+      within(source()).getByTestId('add-agent-by-id-note-deepseek');
+    const typeId = (value: string) => {
+      fireEvent.change(
+        within(source()).getByTestId('add-agent-by-id-input-deepseek'),
+        { target: { value } },
+      );
+      fireEvent.submit(
+        within(source()).getByTestId('add-agent-by-id-form-deepseek'),
+      );
+    };
+    typeId('  ');
+    expect(note()).toHaveTextContent('agents.add.byId.empty');
+    // A model with an enabled agent is named, not added twice; a listed one is checked where it is.
+    typeId('flash');
+    expect(note()).toHaveTextContent(
+      'agents.add.byId.added(title=DeepSeek,agent=DeepSeek · flash)',
+    );
+    typeId('reasoner');
+    expect(note()).toHaveTextContent('agents.add.byId.listed(title=DeepSeek)');
+    expect(
+      within(
+        within(source()).getByTestId('add-agent-model-reasoner'),
+      ).getByRole('checkbox'),
+    ).toBeChecked();
+    // Ids are case-sensitive: "Reasoner" is another model, listed checked and marked as added by id.
+    typeId('Reasoner');
+    const typed = within(source()).getByTestId('add-agent-model-Reasoner');
+    expect(typed).toHaveTextContent('agents.add.byId.tag');
+    expect(within(typed).getByRole('checkbox')).toBeChecked();
+    expect(within(sheet).getByTestId('add-agent-hint')).toHaveTextContent(
+      'agents.add.selected(count=2)agents.add.byId.count(n=1)',
+    );
+    // Removed, it is gone and unchecked; a search that matches nothing adds the query to a service of choice.
+    fireEvent.click(within(source()).getByTestId('add-agent-remove-Reasoner'));
+    expect(
+      within(source()).queryByTestId('add-agent-model-Reasoner'),
+    ).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'r2-preview' },
+    });
+    const noMatch = within(sheet).getByTestId('add-agent-no-match');
+    expect(
+      within(noMatch).getByTestId('add-agent-no-match-moonshot'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(noMatch).getByTestId('add-agent-no-match-deepseek'));
+    expect(within(sheet).getByTestId('add-agent-search')).toHaveValue('');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(
+      within(
+        within(source()).getByTestId('add-agent-model-r2-preview'),
+      ).getByRole('checkbox'),
+    ).toBeChecked();
+    // Another id, left unchecked, does not join the service.
+    fireEvent.click(within(source()).getByTestId('add-agent-by-id-deepseek'));
+    typeId('unused');
+    fireEvent.click(
+      within(within(source()).getByTestId('add-agent-model-unused')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(
+      callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+    ).toEqual([
+      {
+        models: [
+          ...deepseek.models,
+          {
+            value: 'r2-preview',
+            label: 'r2-preview',
+            kind: 'chat',
+            dimensions: null,
+          },
+        ],
+      },
+    ]);
+    expect(
+      (
+        callsTo('POST', 'agents/chatAgents')[0]!.json as {
+          agents: { model: string }[];
+        }
+      ).agents.map((item) => item.model),
+    ).toEqual(['reasoner', 'r2-preview']);
   });
 
   it('opens a source whose models arrive after the search was typed', async () => {
@@ -1291,13 +1411,20 @@ describe('the Agent page', () => {
     // Testing the connection and the Model services page need rights this person lacks.
     expect(within(source).queryByTestId('add-agent-test-deepseek')).toBeNull();
     expect(within(source).queryByText('agents.add.editService')).toBeNull();
-    fireEvent.click(within(sheet).getByTestId('add-agent-add-source-header'));
-    expect(
-      within(sheet).getByText('agents.add.askAdminService'),
-    ).toBeInTheDocument();
-    expect(within(sheet).queryByTestId('add-agent-service-form')).toBeNull();
+    // Adding a service or a model by its id changes model services, which this person may not.
+    expect(within(sheet).queryByTestId('add-agent-add-source')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-by-id-deepseek')).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'r2-preview' },
+    });
+    expect(within(sheet).getByTestId('add-agent-no-match')).toHaveTextContent(
+      'agents.add.noMatchAsk(query=r2-preview)',
+    );
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: '' },
+    });
     fireEvent.click(
-      within(within(source).getByTestId('add-agent-model-reasoner')).getByRole(
+      within(within(sheet).getByTestId('add-agent-model-reasoner')).getByRole(
         'checkbox',
       ),
     );

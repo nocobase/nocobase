@@ -7,7 +7,8 @@
  * except while searching, when every source with a match opens.
  * Checking models is all it takes: each becomes an agent named "source · model", with what it is good at filled in
  * from the suggestion when there is one, the default settings ("Add with default settings" lists them) and enabled at
- * once. Chat models come from `add-agent-chat.tsx`, coding tools from `add-agent-coding.tsx`.
+ * once. Who manages model services may also add a chat model by its id, below a service's models or from a search that
+ * matched nothing; it joins the service only once it is checked and added. Chat models come from `add-agent-chat.tsx`, coding tools from `add-agent-coding.tsx`.
  */
 import { useToaster } from '@nocobase/app-client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
@@ -31,6 +32,7 @@ import { AgLoadError } from '../../components/ag-states.js';
 import { AgTag } from '../../components/ag-tag.js';
 import { Button } from '../../components/ui/button.js';
 import { Checkbox } from '../../components/ui/checkbox.js';
+import { Input } from '../../components/ui/input.js';
 import {
   InputGroup,
   InputGroupAddon,
@@ -54,8 +56,10 @@ import {
   addableModels,
   defaultOpen,
   enablesAgent,
+  matchById,
   matchesModel,
   matchingSources,
+  modelIdOf,
   MODELS_SHOWN,
   toggleOpen,
   type Source,
@@ -219,6 +223,54 @@ function AddFlow({
     0,
   );
   const creating = picked.size - enabling;
+  const typed = available.reduce(
+    (count, source) =>
+      count +
+      source.models.filter((model) => model.byId && picked.has(model.key))
+        .length,
+    0,
+  );
+
+  /**
+   * Adds `id` to a source by hand and checks it, or says why not: it is empty, or the model already has an enabled
+   * agent. A listed model is checked instead of being listed twice. Null once it is checked and shown.
+   */
+  const addById = (source: Source, raw: string): ByIdNote | null => {
+    const match = matchById(source, raw);
+    if (match.kind === 'empty')
+      return { error: true, text: t('agents.add.byId.empty') };
+    if (match.kind === 'added')
+      return {
+        error: true,
+        text: t('agents.add.byId.added', {
+          title: source.title,
+          agent: match.agent,
+        }),
+      };
+    const key =
+      match.kind === 'listed' ? match.key : source.byId!.add(match.id);
+    setSelected((all) => ({ ...all, [kind]: new Set(all[kind]).add(key) }));
+    setMore((all) => new Set(all).add(source.id));
+    if (match.kind === 'listed')
+      return {
+        error: false,
+        text: t('agents.add.byId.listed', { title: source.title }),
+      };
+    search('');
+    setOpenIds(new Set([source.id]));
+    notify.success(
+      t('agents.add.byId.done', { title: source.title, id: match.id }),
+    );
+    return null;
+  };
+  const removeById = (source: Source, key: string) => {
+    source.byId?.remove(key);
+    setSelected((all) => {
+      const next = new Set(all[kind]);
+      next.delete(key);
+      return { ...all, [kind]: next };
+    });
+  };
 
   async function submit(): Promise<void> {
     if (adding || picked.size === 0) return;
@@ -362,9 +414,16 @@ function AddFlow({
     sections = (
       <>
         {searching && shown.length === 0 ? (
-          <p className='px-3 py-3.5 text-sm text-muted-foreground'>
-            {t('agents.add.noMatch', { query: query.trim() })}
-          </p>
+          <NoMatch
+            query={query.trim()}
+            targets={
+              kind === 'chat'
+                ? available.filter((source) => source.byId && !source.problem)
+                : []
+            }
+            ask={kind === 'chat' && !current.canAddSource}
+            onAdd={(source) => addById(source, query)}
+          />
         ) : null}
         {shown.map((source) => (
           <SourceSection
@@ -384,9 +443,13 @@ function AddFlow({
               const agent = agents.find((candidate) => candidate.id === id);
               if (agent) onEdit(agent);
             }}
+            onAddById={(id) => addById(source, id)}
+            onRemoveById={(key) => removeById(source, key)}
           />
         ))}
-        {searching ? null : addSection}
+        {searching || (kind === 'chat' && !current.canAddSource && !empty)
+          ? null
+          : addSection}
       </>
     );
   }
@@ -489,7 +552,10 @@ function AddFlow({
         ) : null}
       </div>
       <div className='flex shrink-0 items-center gap-2 border-t p-4'>
-        <span className='mr-auto text-sm text-muted-foreground'>
+        <span
+          className='mr-auto text-sm text-muted-foreground'
+          data-testid='add-agent-hint'
+        >
           {picked.size > 0
             ? enabling === 0
               ? t('agents.add.selected', { count: picked.size })
@@ -510,6 +576,7 @@ function AddFlow({
                     : 'agents.add.hintNoRuntime',
                 )
               : t('agents.add.hint')}
+          {typed > 0 ? t('agents.add.byId.count', { n: typed }) : null}
         </span>
         <Button variant='outline' type='button' onClick={onClose}>
           {t('actions.cancel')}
@@ -550,6 +617,8 @@ function SourceSection({
   picked,
   onPick,
   onEdit,
+  onAddById,
+  onRemoveById,
 }: {
   readonly kind: AgentKindName;
   readonly source: Source;
@@ -564,6 +633,8 @@ function SourceSection({
   readonly onPick: (next: ReadonlySet<string>) => void;
   /** Opens the agent a model was added as. */
   readonly onEdit: (agentId: string) => void;
+  readonly onAddById: (id: string) => ByIdNote | null;
+  readonly onRemoveById: (key: string) => void;
 }): ReactElement {
   const { t } = useTranslation();
   const searching = query.trim() !== '';
@@ -657,15 +728,17 @@ function SourceSection({
         </div>
       ) : (
         <div className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
-          <span className='hidden sm:inline'>
+          <span className={cn(source.models.length > 0 && 'hidden sm:inline')}>
             {t(
-              done
-                ? kind === 'chat'
-                  ? 'agents.add.allAddedService'
-                  : 'agents.add.allAddedTool'
-                : kind === 'chat'
-                  ? 'agents.add.fromService'
-                  : 'agents.add.fromTool',
+              source.models.length === 0
+                ? 'agents.add.noModels'
+                : done
+                  ? kind === 'chat'
+                    ? 'agents.add.allAddedService'
+                    : 'agents.add.allAddedTool'
+                  : kind === 'chat'
+                    ? 'agents.add.fromService'
+                    : 'agents.add.fromTool',
             )}
           </span>
           <span className='flex-1' />
@@ -702,7 +775,7 @@ function SourceSection({
         </div>
       )}
       {shown.map((model) => {
-        const modelId = model.key.split('\u0000')[1];
+        const modelId = modelIdOf(model);
         const name = (
           <span className='block break-words text-sm'>
             {model.label}{' '}
@@ -793,6 +866,43 @@ function SourceSection({
             </div>
           );
         const on = picked.has(model.key);
+        if (model.byId)
+          return (
+            <div
+              key={model.key}
+              className={cn(
+                'flex items-start gap-2.5 border-t px-3 py-2.5 first:border-t-0 sm:pl-9',
+                on ? 'bg-primary/5' : 'hover:bg-muted/40',
+              )}
+              data-testid={`add-agent-model-${modelId}`}
+            >
+              <Checkbox
+                className='mt-0.5'
+                checked={on}
+                aria-label={model.label}
+                onCheckedChange={() => toggleModel(model.key)}
+              />
+              <span className='min-w-0 flex-1'>
+                <span className='block font-mono text-sm break-all'>
+                  {modelId}
+                </span>
+                <span className='mt-0.5 block text-xs text-muted-foreground'>
+                  {t(on ? 'agents.add.byId.onSubmit' : 'agents.add.byId.off', {
+                    title: source.title,
+                  })}
+                </span>
+              </span>
+              <AgTag tone='blue'>{t('agents.add.byId.tag')}</AgTag>
+              <button
+                type='button'
+                className='shrink-0 text-xs text-primary hover:underline'
+                onClick={() => onRemoveById(model.key)}
+                data-testid={`add-agent-remove-${modelId}`}
+              >
+                {t('agents.add.byId.remove')}
+              </button>
+            </div>
+          );
         const disabledAgent = model.agent;
         return (
           <label
@@ -859,6 +969,14 @@ function SourceSection({
           </label>
         );
       })}
+      {source.byId && !source.problem && !searching ? (
+        <AddById
+          title={source.title}
+          sourceId={source.id}
+          startOpen={source.models.length === 0}
+          onAdd={onAddById}
+        />
+      ) : null}
       {shown.length < models.length ? (
         <div className='border-t px-3 py-2 text-sm sm:pl-9'>
           <Button
@@ -877,6 +995,163 @@ function SourceSection({
         </div>
       ) : null}
     </AccordionSection>
+  );
+}
+
+/** What adding a model by its id says below the input: why it was not added, or that the listed one was checked. */
+interface ByIdNote {
+  readonly error: boolean;
+  readonly text: string;
+}
+
+/** "+ Add by model ID" below a service's models: an input that adds the id to the service and checks it. */
+function AddById({
+  title,
+  sourceId,
+  startOpen,
+  onAdd,
+}: {
+  readonly title: string;
+  readonly sourceId: string;
+  /** Open at once where the provider listed no models, as typing an id is then the only way. */
+  readonly startOpen: boolean;
+  readonly onAdd: (id: string) => ByIdNote | null;
+}): ReactElement {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(startOpen);
+  const [value, setValue] = useState('');
+  const [note, setNote] = useState<ByIdNote | null>(null);
+  if (!open)
+    return (
+      <div className='border-t px-3 py-2.5 text-sm sm:pl-9'>
+        <button
+          type='button'
+          className='text-primary hover:underline'
+          onClick={() => {
+            setOpen(true);
+            setValue('');
+            setNote(null);
+          }}
+          data-testid={`add-agent-by-id-${sourceId}`}
+        >
+          {t('agents.add.byId.open')}
+        </button>
+        <span className='ml-2 hidden text-xs text-muted-foreground sm:inline'>
+          {t('agents.add.byId.openHint')}
+        </span>
+      </div>
+    );
+  const submit = () => {
+    const answer = onAdd(value);
+    setNote(answer);
+    if (answer === null) {
+      setValue('');
+      setOpen(startOpen);
+    }
+  };
+  return (
+    <form
+      className='space-y-1.5 border-t px-3 py-2.5 sm:pl-9'
+      onSubmit={(event) => {
+        event.preventDefault();
+        submit();
+      }}
+      data-testid={`add-agent-by-id-form-${sourceId}`}
+    >
+      <label
+        className='block text-sm font-medium'
+        htmlFor={`add-agent-by-id-input-${sourceId}`}
+      >
+        {t('agents.add.byId.title', { title })}
+      </label>
+      <div className='flex gap-2'>
+        <Input
+          id={`add-agent-by-id-input-${sourceId}`}
+          className='h-8 min-w-0 flex-1 font-mono'
+          // Focus follows the click that opened it; a service without models opens it on its own and leaves focus be.
+          autoFocus={!startOpen}
+          value={value}
+          placeholder={t('agents.add.byId.placeholder')}
+          aria-invalid={note?.error || undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setNote(null);
+          }}
+          data-testid={`add-agent-by-id-input-${sourceId}`}
+        />
+        <Button type='submit' size='sm'>
+          {t('agents.add.byId.add')}
+        </Button>
+        {startOpen ? null : (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => setOpen(false)}
+          >
+            {t('actions.cancel')}
+          </Button>
+        )}
+      </div>
+      <p
+        className={cn(
+          'text-xs',
+          note?.error ? 'text-destructive' : 'text-muted-foreground',
+        )}
+        data-testid={`add-agent-by-id-note-${sourceId}`}
+      >
+        {note?.text ?? t('agents.add.byId.hint')}
+      </p>
+    </form>
+  );
+}
+
+/**
+ * A search that matched no model: who manages model services may add the query as a model id to any usable service,
+ * anyone else is told whom to ask.
+ */
+function NoMatch({
+  query,
+  targets,
+  ask,
+  onAdd,
+}: {
+  readonly query: string;
+  /** The services the query can be added to as a model id. */
+  readonly targets: readonly Source[];
+  /** Whether to say whom to ask for a model the list lacks: who cannot manage model services. */
+  readonly ask: boolean;
+  readonly onAdd: (source: Source) => void;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (targets.length === 0)
+    return (
+      <p
+        className='px-3 py-3.5 text-sm text-muted-foreground'
+        data-testid='add-agent-no-match'
+      >
+        {t(ask ? 'agents.add.noMatchAsk' : 'agents.add.noMatch', { query })}
+      </p>
+    );
+  return (
+    <div className='space-y-2 px-3 py-3.5' data-testid='add-agent-no-match'>
+      <p className='text-sm'>{t('agents.add.byId.noMatch', { query })}</p>
+      <div className='flex flex-wrap gap-2'>
+        {targets.map((source) => (
+          <Button
+            key={source.id}
+            type='button'
+            size='sm'
+            variant='outline'
+            className='h-auto max-w-full py-1 whitespace-normal'
+            onClick={() => onAdd(source)}
+            data-testid={`add-agent-no-match-${source.id}`}
+          >
+            {t('agents.add.byId.addTo', { id: query, title: source.title })}
+          </Button>
+        ))}
+      </div>
+    </div>
   );
 }
 

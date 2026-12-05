@@ -82,6 +82,35 @@ describe('Chat Agents', () => {
         .error.metadata,
     ).toMatchObject({ reason: 'SERVICE_UNAVAILABLE' });
 
+    // A model added by its id joins the service's models first: only who manages model services may, so managing
+    // agents alone neither changes the service nor adds an agent for a model it does not offer.
+    const preview = {
+      models: [
+        { value: 'fast', label: 'Fast' },
+        { value: 'deep', label: 'Deep' },
+        { value: 'vectors', kind: 'embedding' },
+        { value: 'preview-2', label: 'preview-2', kind: 'chat' },
+      ],
+    };
+    const patch = (can: string[]) =>
+      h.request('PATCH', '/agents/services/acme-ai', {
+        user: 'admin',
+        can,
+        body: preview,
+      });
+    expect((await patch(MANAGE)).status).toBe(403);
+    expect(
+      (await add({ modelService: 'acme-ai', agents: [{ model: 'preview-2' }] }))
+        .body.error.metadata,
+    ).toMatchObject({ reason: 'MODEL_UNAVAILABLE' });
+    expect((await patch([...MANAGE, 'agents.services/manage'])).status).toBe(
+      200,
+    );
+    expect(
+      (await add({ modelService: 'acme-ai', agents: [{ model: 'preview-2' }] }))
+        .body.data,
+    ).toEqual([expect.objectContaining({ name: 'Acme AI · preview-2' })]);
+
     const page = await h.request('GET', '/agents', {
       user: 'admin',
       can: MANAGE,

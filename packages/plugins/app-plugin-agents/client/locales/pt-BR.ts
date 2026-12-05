@@ -330,6 +330,31 @@ const ptBR: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Pesquisa na web' },
       showMore: 'Mostrar mais {{count}}',
       orSearch: 'ou pesquise acima',
+      noMatchAsk:
+        'Nenhum modelo corresponde a “{{query}}”. Para usar um modelo que não está na lista, peça a um administrador para adicioná-lo em Serviços de modelos.',
+      noModels:
+        'Nenhum modelo obtido: este provedor pode não listar seus modelos. Adicione-os pelo ID do modelo.',
+      byId: {
+        open: '+ Adicionar por ID do modelo',
+        openHint:
+          'Para um modelo que não está na lista: um novo, ou um em um proxy ou implantação privada',
+        title: 'Adicionar por ID do modelo a {{title}}',
+        placeholder: 'Por exemplo deepseek-r2-preview',
+        add: 'Adicionar',
+        hint: 'O ID do modelo na API do provedor, diferenciando maiúsculas e minúsculas. Marcado, entra nos modelos deste serviço ao adicionar.',
+        empty: 'Informe um ID de modelo.',
+        added: '{{title}} já tem este modelo, adicionado como {{agent}}.',
+        listed: '{{title}} já tem este modelo; ele está marcado na lista.',
+        done: '{{id}} adicionado a {{title}} e marcado.',
+        tag: 'Adicionado por ID',
+        remove: 'Remover',
+        onSubmit: 'Entra nos modelos de {{title}} com um agente ao adicionar',
+        off: 'Não é adicionado a este serviço se não for marcado',
+        noMatch:
+          'Nenhum modelo corresponde a “{{query}}”. Adicione-o pelo ID do modelo:',
+        addTo: '+ Adicionar {{id}} a {{title}}',
+        count: ' ({{n}} por ID)',
+      },
       unavailable: {
         keyMissing: 'Sem chave de API',
         disabled: 'Desligado',
@@ -379,6 +404,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Ainda não há ambiente de execução que você possa usar. Peça a um administrador para adicionar um.',
       serviceForm: {
+        addedNoModels:
+          'Serviço de modelos {{title}} adicionado: nenhum modelo obtido. Adicione-os por ID.',
         intro:
           'Ainda não há serviço de modelos. Um Chat Agent responde pela API de um serviço de modelos: escolha um provedor e cole a chave de API; os modelos de chat dele aparecem nesta lista assim que ele se conectar.',
         provider: 'Provedor',

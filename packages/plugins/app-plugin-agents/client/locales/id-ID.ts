@@ -318,6 +318,33 @@ const idID: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Pencarian web' },
       showMore: 'Tampilkan {{count}} lagi',
       orSearch: 'atau cari di atas',
+      noMatchAsk:
+        'Tidak ada model yang cocok dengan “{{query}}”. Untuk memakai model yang tidak ada di daftar, minta administrator menambahkannya di Layanan model.',
+      noModels:
+        'Tidak ada model yang diambil: penyedia ini mungkin tidak mencantumkan modelnya. Tambahkan berdasarkan ID model.',
+      byId: {
+        open: '+ Tambah berdasarkan ID model',
+        openHint:
+          'Untuk model yang tidak ada di daftar: model baru, atau di proxy atau deployment pribadi',
+        title: 'Tambah berdasarkan ID model ke {{title}}',
+        placeholder: 'Misalnya deepseek-r2-preview',
+        add: 'Tambah',
+        hint: 'ID model di API penyedia, peka huruf besar-kecil. Jika dicentang, model masuk ke daftar model layanan ini saat ditambahkan.',
+        empty: 'Masukkan ID model.',
+        added:
+          '{{title}} sudah punya model ini, ditambahkan sebagai {{agent}}.',
+        listed:
+          '{{title}} sudah punya model ini; model itu dicentang di daftar.',
+        done: '{{id}} ditambahkan ke {{title}} dan dicentang.',
+        tag: 'Ditambah berdasarkan ID',
+        remove: 'Hapus',
+        onSubmit: 'Masuk ke model {{title}} beserta agen saat ditambahkan',
+        off: 'Tidak ditambahkan ke layanan ini jika tidak dicentang',
+        noMatch:
+          'Tidak ada model yang cocok dengan “{{query}}”. Tambahkan berdasarkan ID model:',
+        addTo: '+ Tambah {{id}} ke {{title}}',
+        count: ' ({{n}} berdasarkan ID)',
+      },
       unavailable: {
         keyMissing: 'Tidak ada kunci API',
         disabled: 'Dimatikan',
@@ -363,6 +390,8 @@ const idID: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Belum ada runtime yang bisa Anda gunakan. Minta administrator untuk menambahkannya.',
       serviceForm: {
+        addedNoModels:
+          'Layanan model {{title}} ditambahkan: tidak ada model yang diambil. Tambahkan berdasarkan ID.',
         intro:
           'Belum ada layanan model. Chat Agent menjawab melalui API layanan model: pilih penyedia dan tempel kunci API-nya, lalu model chat-nya muncul di daftar ini setelah terhubung.',
         provider: 'Penyedia',

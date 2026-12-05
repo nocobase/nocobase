@@ -325,6 +325,33 @@ const deDE: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Websuche' },
       showMore: '{{count}} weitere anzeigen',
       orSearch: 'oder oben suchen',
+      noMatchAsk:
+        'Kein Modell passt zu „{{query}}“. Für ein Modell, das in der Liste fehlt, bitten Sie einen Administrator, es unter Modelldienste hinzuzufügen.',
+      noModels:
+        'Keine Modelle abgerufen: Dieser Anbieter listet seine Modelle eventuell nicht auf. Fügen Sie sie per Modell-ID hinzu.',
+      byId: {
+        open: '+ Per Modell-ID hinzufügen',
+        openHint:
+          'Für ein Modell, das in der Liste fehlt: ein neues oder eines auf einem Proxy oder einer privaten Bereitstellung',
+        title: 'Per Modell-ID zu {{title}} hinzufügen',
+        placeholder: 'Etwa deepseek-r2-preview',
+        add: 'Hinzufügen',
+        hint: 'Die Modell-ID aus der API des Anbieters, Groß- und Kleinschreibung beachten. Ausgewählt wird sie beim Hinzufügen zu den Modellen dieses Dienstes.',
+        empty: 'Geben Sie eine Modell-ID ein.',
+        added:
+          '{{title}} hat dieses Modell bereits, hinzugefügt als {{agent}}.',
+        listed:
+          '{{title}} hat dieses Modell bereits; es ist in der Liste ausgewählt.',
+        done: '{{id}} zu {{title}} hinzugefügt und ausgewählt.',
+        tag: 'Per ID hinzugefügt',
+        remove: 'Entfernen',
+        onSubmit:
+          'Kommt beim Hinzufügen zu den Modellen von {{title}}, mit einem Agent',
+        off: 'Ohne Auswahl wird es diesem Dienst nicht hinzugefügt',
+        noMatch: 'Kein Modell passt zu „{{query}}“. Per Modell-ID hinzufügen:',
+        addTo: '+ {{id}} zu {{title}} hinzufügen',
+        count: ' ({{n}} per ID)',
+      },
       unavailable: {
         keyMissing: 'Kein API-Schlüssel',
         disabled: 'Ausgeschaltet',
@@ -374,6 +401,8 @@ const deDE: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Noch keine nutzbare Laufzeitumgebung. Bitten Sie einen Administrator, eine hinzuzufügen.',
       serviceForm: {
+        addedNoModels:
+          'Modelldienst {{title}} hinzugefügt: keine Modelle abgerufen. Fügen Sie sie per ID hinzu.',
         intro:
           'Noch kein Modelldienst. Ein Chat Agent antwortet über die API eines Modelldienstes: Wählen Sie einen Anbieter und fügen Sie seinen API-Schlüssel ein; sobald die Verbindung steht, erscheinen seine Chat-Modelle in dieser Liste.',
         provider: 'Anbieter',

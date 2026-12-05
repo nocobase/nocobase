@@ -319,6 +319,31 @@ const viVN: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Tìm kiếm web' },
       showMore: 'Hiện thêm {{count}}',
       orSearch: 'hoặc tìm ở trên',
+      noMatchAsk:
+        'Không có mô hình nào khớp với “{{query}}”. Để dùng mô hình không có trong danh sách, hãy nhờ quản trị viên thêm nó trong Dịch vụ mô hình.',
+      noModels:
+        'Không lấy được mô hình: nhà cung cấp này có thể không liệt kê mô hình. Hãy thêm theo ID mô hình.',
+      byId: {
+        open: '+ Thêm theo ID mô hình',
+        openHint:
+          'Cho mô hình không có trong danh sách: mô hình mới, hoặc trên proxy hay triển khai riêng',
+        title: 'Thêm theo ID mô hình vào {{title}}',
+        placeholder: 'Ví dụ deepseek-r2-preview',
+        add: 'Thêm',
+        hint: 'ID mô hình trong API của nhà cung cấp, phân biệt chữ hoa thường. Khi được chọn, nó sẽ vào danh sách mô hình của dịch vụ này lúc thêm.',
+        empty: 'Hãy nhập ID mô hình.',
+        added: '{{title}} đã có mô hình này, đã thêm thành {{agent}}.',
+        listed: '{{title}} đã có mô hình này; nó đã được chọn trong danh sách.',
+        done: 'Đã thêm {{id}} vào {{title}} và chọn nó.',
+        tag: 'Thêm theo ID',
+        remove: 'Gỡ',
+        onSubmit: 'Vào danh sách mô hình của {{title}} kèm một Agent khi thêm',
+        off: 'Không chọn thì sẽ không thêm vào dịch vụ này',
+        noMatch:
+          'Không có mô hình nào khớp với “{{query}}”. Thêm theo ID mô hình:',
+        addTo: '+ Thêm {{id}} vào {{title}}',
+        count: ' ({{n}} theo ID)',
+      },
       unavailable: {
         keyMissing: 'Chưa có khóa API',
         disabled: 'Đã tắt',
@@ -364,6 +389,8 @@ const viVN: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Chưa có môi trường chạy nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
       serviceForm: {
+        addedNoModels:
+          'Đã thêm dịch vụ mô hình {{title}}: không lấy được mô hình. Có thể thêm theo ID.',
         intro:
           'Chưa có dịch vụ mô hình. Chat Agent trả lời thông qua API của một dịch vụ mô hình: chọn nhà cung cấp và dán khóa API, các mô hình trò chuyện của nó sẽ xuất hiện trong danh sách này khi kết nối xong.',
         provider: 'Nhà cung cấp',

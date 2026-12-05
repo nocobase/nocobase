@@ -331,6 +331,32 @@ const frFR: LocaleResource<typeof enUS> = {
       tags: { webSearch: 'Recherche web' },
       showMore: 'Afficher {{count}} de plus',
       orSearch: 'ou recherchez ci-dessus',
+      noMatchAsk:
+        'Aucun modèle ne correspond à « {{query}} ». Pour un modèle absent de la liste, demandez à un administrateur de l’ajouter dans Services de modèles.',
+      noModels:
+        'Aucun modèle récupéré : ce fournisseur ne liste peut-être pas ses modèles. Ajoutez-les par ID de modèle.',
+      byId: {
+        open: '+ Ajouter par ID de modèle',
+        openHint:
+          'Pour un modèle absent de la liste : un nouveau, ou un modèle sur un proxy ou un déploiement privé',
+        title: 'Ajouter par ID de modèle à {{title}}',
+        placeholder: 'Par exemple deepseek-r2-preview',
+        add: 'Ajouter',
+        hint: 'L’ID du modèle dans l’API du fournisseur, sensible à la casse. Coché, il rejoint les modèles de ce service lors de l’ajout.',
+        empty: 'Saisissez un ID de modèle.',
+        added: '{{title}} a déjà ce modèle, ajouté comme {{agent}}.',
+        listed: '{{title}} a déjà ce modèle ; il est coché dans la liste.',
+        done: '{{id}} ajouté à {{title}} et coché.',
+        tag: 'Ajouté par ID',
+        remove: 'Retirer',
+        onSubmit:
+          'Rejoint les modèles de {{title}} avec un agent lors de l’ajout',
+        off: 'Non ajouté à ce service s’il n’est pas coché',
+        noMatch:
+          'Aucun modèle ne correspond à « {{query}} ». Ajoutez-le par ID de modèle :',
+        addTo: '+ Ajouter {{id}} à {{title}}',
+        count: ' ({{n}} par ID)',
+      },
       unavailable: {
         keyMissing: 'Aucune clé API',
         disabled: 'Désactivé',
@@ -382,6 +408,8 @@ const frFR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Aucun environnement d’exécution utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
       serviceForm: {
+        addedNoModels:
+          'Service de modèles {{title}} ajouté : aucun modèle récupéré. Ajoutez-les par ID.',
         intro:
           'Aucun service de modèles pour l’instant. Un Chat Agent répond via l’API d’un service de modèles : choisissez un fournisseur et collez sa clé API ; ses modèles de chat apparaissent dans cette liste dès la connexion établie.',
         provider: 'Fournisseur',

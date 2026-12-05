@@ -2,11 +2,13 @@
  * The Chat Agent side of "Add agent": every model service as a source, in the order the Model services page lists
  * them. A service lists its chat models, those it offers and, for who manages model services, those its provider lists
  * besides; a model with a Chat Agent stays listed as added, its disabled agent enabled again when checked, and a model
- * added as a Chat Agent is turned on in the service at the same time. A service without an API key or turned off cannot be used until fixed in place
+ * added as a Chat Agent is turned on in the service at the same time. Who manages model services may also add a model
+ * by its id, one the provider does not list: it joins the service only once it is checked and added. A service without an API key or turned off cannot be used until fixed in place
  * (`add-agent-chat.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import type { AgentView } from '../../../shared/agents.js';
 import type {
@@ -91,6 +93,10 @@ export function useChatSources({
     : (catalog.data?.services ?? []);
   const usable = all.filter(usableOf);
   // Who manages model services also sees the chat models a provider lists but the service does not offer yet.
+  // Models added by their id in this drawer, by service; nothing changes in the service until one is added.
+  const [byId, setById] = useState<Readonly<Record<string, readonly string[]>>>(
+    {},
+  );
   const listed = useQueries({
     queries: all.map((service) => ({
       queryKey: agentsKeys.providerModels(service.name),
@@ -124,7 +130,19 @@ export function useChatSources({
         kind: 'chat',
         dimensions: null,
       }));
-    const models = [...options, ...gone].map((model): SourceModel => {
+    const listedIds = new Set([...known, ...gone.map((model) => model.value)]);
+    const typed = (byId[service.name] ?? []).filter((id) => !listedIds.has(id));
+    const models = [
+      ...options,
+      ...gone,
+      ...typed.map((value): ModelOption & { byId: true } => ({
+        value,
+        label: value,
+        kind: 'chat',
+        dimensions: null,
+        byId: true,
+      })),
+    ].map((model): SourceModel => {
       const agent = own.find((item) => item.chat!.model === model.value);
       return {
         key: keyOf(service.name, model.value),
@@ -134,6 +152,7 @@ export function useChatSources({
         tags: model.capabilities?.webSearch
           ? [t('agents.add.tags.webSearch')]
           : [],
+        ...('byId' in model ? { byId: true } : {}),
         ...(agent
           ? {
               agent: {
@@ -187,6 +206,28 @@ export function useChatSources({
           <TestConnection service={service.name} model={firstChat.value} />
         ) : null,
       pageLink: canRead,
+      ...(canManage
+        ? {
+            byId: {
+              add: (id: string) => {
+                setById((all) => ({
+                  ...all,
+                  [service.name]: [...(all[service.name] ?? []), id],
+                }));
+                return keyOf(service.name, id);
+              },
+              remove: (key: string) => {
+                const id = key.split('\u0000')[1];
+                setById((all) => ({
+                  ...all,
+                  [service.name]: (all[service.name] ?? []).filter(
+                    (item) => item !== id,
+                  ),
+                }));
+              },
+            },
+          }
+        : {}),
     };
   });
 
