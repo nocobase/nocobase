@@ -147,6 +147,7 @@ function AddFlow({
   // Remounting the add-source form clears it.
   const [formKey, setFormKey] = useState(0);
   const [adding, setAdding] = useState(false);
+
   const flashTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(flashTimer.current), []);
 
@@ -158,6 +159,11 @@ function AddFlow({
   const events: SourceEvents = {
     onReady: (id, message, options) => {
       if (options?.fresh) setFresh((current) => new Set(current).add(id));
+      // Listed in the service by its id and checked, even before the service is read again.
+      if (options?.byId) {
+        const key = chat.listById(id, options.byId);
+        setSelected((all) => ({ ...all, chat: new Set(all.chat).add(key) }));
+      }
       setQuery('');
       setOpenIds(new Set([id]));
       setFormKey((key) => key + 1);

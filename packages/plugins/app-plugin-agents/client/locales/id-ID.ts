@@ -392,6 +392,13 @@ const idID: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Belum ada runtime yang bisa Anda gunakan. Minta administrator untuk menambahkannya.',
       serviceForm: {
+        addedById:
+          'Layanan model {{title}} ditambahkan melalui {{id}}, dicentang di bawah.',
+        byIdLabel:
+          'Penyedia tidak mencantumkan modelnya? Hubungkan dengan ID model',
+        connectById: 'Hubungkan dengan model ini',
+        byIdHint:
+          'Model diberi pertanyaan singkat dengan kunci ini; tidak ada yang disimpan jika tidak menjawab.',
         addedNoModels:
           'Layanan model {{title}} ditambahkan: tidak ada model yang diambil. Tambahkan berdasarkan ID.',
         intro:

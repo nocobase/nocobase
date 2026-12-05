@@ -389,6 +389,11 @@ const koKR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         '아직 사용할 수 있는 실행 환경이 없습니다. 관리자에게 추가를 요청하세요.',
       serviceForm: {
+        addedById:
+          '모델 서비스 {{title}}을(를) {{id}}(으)로 연결해 추가하고 아래에서 체크했습니다',
+        byIdLabel: '공급자가 모델 목록을 제공하지 않나요? 모델 ID로 연결',
+        connectById: '이 모델로 연결',
+        byIdHint: '이 키로 모델에 짧은 질문을 보내고, 응답할 때만 저장합니다.',
         addedNoModels:
           '모델 서비스 {{title}}을(를) 추가했습니다. 모델을 가져오지 못했으니 ID로 추가할 수 있습니다',
         intro:

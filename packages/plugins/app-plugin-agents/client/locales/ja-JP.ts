@@ -397,6 +397,13 @@ const jaJP: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         '利用できる実行環境がまだありません。管理者に追加を依頼してください。',
       serviceForm: {
+        addedById:
+          'モデルサービス {{title}} を {{id}} で接続して追加し、下でチェックしました',
+        byIdLabel:
+          'プロバイダーがモデル一覧を提供しない場合は、モデル ID で接続',
+        connectById: 'このモデルで接続',
+        byIdHint:
+          'このキーでモデルに短い質問をし、応答があった場合だけ保存します。',
         addedNoModels:
           'モデルサービス {{title}} を追加しました。モデルを取得できなかったので、ID で追加できます',
         intro:

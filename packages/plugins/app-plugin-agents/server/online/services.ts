@@ -154,6 +154,9 @@ export const UpdateServiceSchema: z.ZodType<UpdateModelServiceRequest> =
       .optional()
       .describe('The provider API key.'),
     models: ModelsSchema.optional().describe('The models this service offers.'),
+    addModels: ModelsSchema.optional().describe(
+      'Models to add to those the service offers when the update is made, after `models` when both are given; one it already offers keeps its stored settings. Unlike sending the whole list, this keeps models someone else added meanwhile.',
+    ),
     enabled: z.boolean().optional().describe('Whether the service is enabled.'),
   });
 
@@ -632,9 +635,15 @@ export function createModelServices(deps: {
             ...(input.apiKey === undefined
               ? {}
               : sealed(name, text(input.apiKey))),
-            ...(input.models === undefined
+            ...(input.models === undefined && input.addModels === undefined
               ? {}
-              : { models: cleanModels(providerName(current), input.models) }),
+              : {
+                  // Read inside the transaction, so a model added meanwhile is kept; the first of an id wins.
+                  models: cleanModels(providerName(current), [
+                    ...(input.models ?? modelsOf(current.models)),
+                    ...(input.addModels ?? []),
+                  ]),
+                }),
             ...(input.enabled === undefined ? {} : { enabled: input.enabled }),
             updatedAt: deps.clock.now().toISOString(),
           },

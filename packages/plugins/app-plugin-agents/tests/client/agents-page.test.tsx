@@ -737,8 +737,8 @@ describe('the Agent page', () => {
       callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
     ).toEqual([
       {
-        models: [
-          ...deepseek.models,
+        // Only what is new: the server adds it to what the service offers then.
+        addModels: [
           { value: 'v4-pro', label: 'v4-pro', kind: 'chat', dimensions: null },
         ],
       },
@@ -1331,8 +1331,7 @@ describe('the Agent page', () => {
       callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
     ).toEqual([
       {
-        models: [
-          ...deepseek.models,
+        addModels: [
           {
             value: 'r2-preview',
             label: 'r2-preview',
@@ -1427,6 +1426,81 @@ describe('the Agent page', () => {
       apiKey: 'sk-wrong',
       models: [],
     });
+  });
+
+  it('connects a service that lists no models through a model id, saving nothing when the model does not answer', async () => {
+    let services: (typeof deepseek)[] = [];
+    let keyWorks = false;
+    api.routes['agents/services'] = () => services;
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    // The provider has no model list at all; its chat endpoint answers only with the right key.
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: false,
+      message: 'Listing unsupported',
+    });
+    api.routes['POST agents/checkConnection'] = () =>
+      keyWorks
+        ? { ok: true, message: null }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['POST agents/services'] = () => {
+      services = [{ ...deepseek, models: [] }];
+      return services[0];
+    };
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-key' },
+    });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('Listing unsupported');
+    fireEvent.change(within(form).getByTestId('add-agent-service-model-id'), {
+      target: { value: 'private-chat' },
+    });
+    fireEvent.click(
+      within(form).getByTestId('add-agent-service-connect-by-id'),
+    );
+    expect(
+      await within(form).findByTestId('add-agent-service-by-id-error'),
+    ).toHaveTextContent('401 Unauthorized');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(
+      within(form).getByTestId('add-agent-service-connect-by-id'),
+    );
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    const row = await within(source).findByTestId(
+      'add-agent-model-private-chat',
+    );
+    expect(within(row).getByRole('checkbox')).toBeChecked();
+    expect(row).toHaveTextContent('agents.add.byId.tag');
+    expect(callsTo('POST', 'agents/checkConnection')[0]!.json).toMatchObject({
+      provider: 'deepseek',
+      apiKey: 'sk-key',
+      model: 'private-chat',
+      kind: 'chat',
+    });
+    // Saved with no models: the checked id joins the service only when its agent is added.
+    expect(callsTo('POST', 'agents/services')[0]!.json).toMatchObject({
+      models: [],
+    });
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitCount(count=1)',
+    );
   });
 
   it('adds from the model catalog for who cannot read model services, without their management actions', async () => {

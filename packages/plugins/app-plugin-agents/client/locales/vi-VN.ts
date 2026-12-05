@@ -391,6 +391,13 @@ const viVN: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Chưa có môi trường chạy nào bạn có thể dùng. Hãy nhờ quản trị viên thêm.',
       serviceForm: {
+        addedById:
+          'Đã thêm dịch vụ mô hình {{title}} qua {{id}}, đã chọn bên dưới.',
+        byIdLabel:
+          'Nhà cung cấp không liệt kê mô hình? Kết nối bằng ID mô hình',
+        connectById: 'Kết nối bằng mô hình này',
+        byIdHint:
+          'Mô hình được hỏi một câu ngắn bằng khóa này; không lưu gì nếu nó không trả lời.',
         addedNoModels:
           'Đã thêm dịch vụ mô hình {{title}}: không lấy được mô hình. Có thể thêm theo ID.',
         intro:

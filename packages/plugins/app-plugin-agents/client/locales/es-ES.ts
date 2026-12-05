@@ -409,6 +409,13 @@ const esES: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Aún no hay ningún entorno de ejecución que puedas usar. Pide a un administrador que añada uno.',
       serviceForm: {
+        addedById:
+          'Servicio de modelos {{title}} añadido mediante {{id}}, marcado abajo.',
+        byIdLabel:
+          '¿El proveedor no lista sus modelos? Conecta con un ID de modelo',
+        connectById: 'Conectar con este modelo',
+        byIdHint:
+          'Se hace una pregunta corta al modelo con esta clave; no se guarda nada si no responde.',
         addedNoModels:
           'Servicio de modelos {{title}} añadido: no se obtuvieron modelos. Añádelos por ID.',
         intro:

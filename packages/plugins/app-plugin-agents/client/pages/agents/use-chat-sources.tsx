@@ -64,6 +64,8 @@ export function useChatSources({
   readonly canTest: boolean;
   readonly services: readonly ModelServiceView[];
   readonly add: (keys: readonly string[]) => Promise<AddOutcome>;
+  /** Lists a model in a service by its id, as "Add by model ID" does, and answers its key. */
+  readonly listById: (service: string, id: string) => string;
 } {
   const { t } = useTranslation();
   const api = useAgentsApi();
@@ -97,6 +99,13 @@ export function useChatSources({
   const [byId, setById] = useState<Readonly<Record<string, readonly string[]>>>(
     {},
   );
+  const listById = (service: string, id: string): string => {
+    setById((all) => ({
+      ...all,
+      [service]: [...(all[service] ?? []), id],
+    }));
+    return keyOf(service, id);
+  };
   const listed = useQueries({
     queries: all.map((service) => ({
       queryKey: agentsKeys.providerModels(service.name),
@@ -209,13 +218,7 @@ export function useChatSources({
       ...(canManage
         ? {
             byId: {
-              add: (id: string) => {
-                setById((all) => ({
-                  ...all,
-                  [service.name]: [...(all[service.name] ?? []), id],
-                }));
-                return keyOf(service.name, id);
-              },
+              add: (id: string) => listById(service.name, id),
               remove: (key: string) => {
                 const id = key.split('\u0000')[1];
                 setById((all) => ({
@@ -259,22 +262,16 @@ export function useChatSources({
         // The models become chat models the service offers, as the Model services page then shows.
         const offered = new Set(service.models.map((model) => model.value));
         const missing = models.filter((model) => !offered.has(model));
+        // Only the missing ones are sent, merged by the server into what the service offers then: another drawer
+        // may have added a model since this one opened, and sending the whole list would drop it.
         if (missing.length > 0)
           await api.updateService(name, {
-            models: [
-              ...service.models.map(({ value, label, kind, dimensions }) => ({
-                value,
-                label,
-                kind,
-                dimensions,
-              })),
-              ...missing.map((value) => ({
-                value,
-                label: value,
-                kind: 'chat' as const,
-                dimensions: null,
-              })),
-            ],
+            addModels: missing.map((value) => ({
+              value,
+              label: value,
+              kind: 'chat' as const,
+              dimensions: null,
+            })),
           });
       } catch (error) {
         for (const model of models) failed.set(keyOf(name, model), error);
@@ -323,5 +320,6 @@ export function useChatSources({
     canTest: canManage,
     services: list,
     add,
+    listById,
   };
 }

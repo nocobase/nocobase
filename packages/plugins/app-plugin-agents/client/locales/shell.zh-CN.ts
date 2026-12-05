@@ -179,6 +179,10 @@ const shellZhCN: typeof shellEnUS = {
       askAdminService: '还没有可用的模型服务，请联系管理员添加。',
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
       serviceForm: {
+        addedById: '已添加模型服务 {{title}}，通过 {{id}} 连接，已在下面勾选',
+        byIdLabel: '服务商不提供模型列表？用模型 ID 连接',
+        connectById: '用这个模型连接',
+        byIdHint: '用这个密钥向该模型发一个简短问题，回答成功才保存。',
         addedNoModels:
           '已添加模型服务 {{title}}，没有获取到模型，可以按 ID 添加',
         intro:

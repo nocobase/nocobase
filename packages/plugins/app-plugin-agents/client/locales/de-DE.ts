@@ -403,6 +403,13 @@ const deDE: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Noch keine nutzbare Laufzeitumgebung. Bitten Sie einen Administrator, eine hinzuzufügen.',
       serviceForm: {
+        addedById:
+          'Modelldienst {{title}} über {{id}} hinzugefügt; es ist unten ausgewählt.',
+        byIdLabel:
+          'Listet der Anbieter keine Modelle? Mit einer Modell-ID verbinden',
+        connectById: 'Mit diesem Modell verbinden',
+        byIdHint:
+          'Das Modell bekommt mit diesem Schlüssel eine kurze Frage; gespeichert wird nur, wenn es antwortet.',
         addedNoModels:
           'Modelldienst {{title}} hinzugefügt: keine Modelle abgerufen. Fügen Sie sie per ID hinzu.',
         intro:

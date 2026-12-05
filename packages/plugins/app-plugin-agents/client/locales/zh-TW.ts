@@ -368,6 +368,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       askAdminService: '還沒有可用的模型服務，請聯絡管理員新增。',
       askAdminRuntime: '還沒有可用的執行環境，請聯絡管理員新增。',
       serviceForm: {
+        addedById: '已新增模型服務 {{title}}，透過 {{id}} 連線，已在下方勾選',
+        byIdLabel: '服務商不提供模型清單？用模型 ID 連線',
+        connectById: '用這個模型連線',
+        byIdHint: '用這個金鑰向該模型發一個簡短問題，回答成功才儲存。',
         addedNoModels: '已新增模型服務 {{title}}，沒有取得模型，可以按 ID 新增',
         intro:
           '還沒有模型服務。Chat Agent 透過模型服務的 API 回答：選擇服務商、填入 API Key，連線後它的對話模型會出現在這個清單裡。',

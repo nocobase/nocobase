@@ -36,6 +36,9 @@ import type { SourceEvents } from './add-agent-sources.js';
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
+/** The provider would not list its models with the connection given: maybe the key, maybe no list to give. */
+class ListingFailed extends Error {}
+
 /** A service without an API key: paste one, kept only once the provider answers with it. */
 export function SaveKey({
   service,
@@ -150,7 +153,9 @@ export function EnableService({
 
 /**
  * Adds a model service in place: choose a provider, paste its API key (and a base URL where it needs one, or to use a
- * proxy), and "Connect and fetch models". Nothing is saved unless the provider lists its models with that key.
+ * proxy), and "Connect and fetch models". Nothing is saved unless the provider lists its models with that key. A
+ * provider that does not list its models can instead be connected through one model id: saved only once that model
+ * answers with the key, and the model is then listed checked, to be added like any other.
  */
 export function ServiceForm({
   first,
@@ -183,7 +188,7 @@ export function ServiceForm({
         baseUrl,
         apiKey: key.trim() || null,
       });
-      if (!answer.ok) throw new Error(answer.message);
+      if (!answer.ok) throw new ListingFailed(answer.message);
       const saved = await api.createService({
         title: newServiceTitle(chosen, services),
         provider: chosen.name,
@@ -212,11 +217,50 @@ export function ServiceForm({
       );
     },
   });
+  const [modelId, setModelId] = useState('');
+  const connectById = useMutation({
+    mutationFn: async (chosen: ModelProviderOption) => {
+      const baseUrl = baseUrlOf(url, chosen);
+      const id = modelId.trim();
+      const check = await api.checkConnection({
+        provider: chosen.name,
+        baseUrl,
+        apiKey: key.trim() || null,
+        model: id,
+        kind: 'chat',
+        dimensions: null,
+      });
+      if (!check.ok) throw new Error(check.message ?? '');
+      const saved = await api.createService({
+        title: newServiceTitle(chosen, services),
+        provider: chosen.name,
+        baseUrl,
+        ...(key.trim() ? { apiKey: key.trim() } : {}),
+        models: [],
+        enabled: true,
+      });
+      queryClient.setQueryData(agentsKeys.providerModels(saved.name), []);
+      return { saved, id };
+    },
+    onSuccess: async ({ saved, id }) => {
+      await queryClient.invalidateQueries({ queryKey: agentsKeys.services });
+      events.onReady(
+        saved.name,
+        t('agents.add.serviceForm.addedById', { title: saved.title, id }),
+        { fresh: true, byId: id },
+      );
+    },
+  });
+  const busy = connect.isPending || connectById.isPending;
+  const reset = () => {
+    connect.reset();
+    connectById.reset();
+  };
   const canConnect =
     provider !== null &&
     !urlInvalid &&
     (!provider.keyRequired || key.trim() !== '') &&
-    !connect.isPending;
+    !busy;
   return (
     <form
       className='space-y-4 px-3 py-3.5 sm:pl-9'
@@ -254,7 +298,7 @@ export function ServiceForm({
                 )}
                 onClick={() => {
                   setProviderName(option.name);
-                  connect.reset();
+                  reset();
                 }}
                 data-testid={`add-agent-provider-${option.name}`}
               >
@@ -280,7 +324,7 @@ export function ServiceForm({
           aria-invalid={connect.isError || undefined}
           onChange={(event) => {
             setKey(event.target.value);
-            connect.reset();
+            reset();
           }}
           data-testid='add-agent-service-key'
         />
@@ -292,6 +336,56 @@ export function ServiceForm({
           </FieldError>
         ) : null}
       </Field>
+      {connect.error instanceof ListingFailed ? (
+        <Field data-invalid={connectById.isError || undefined}>
+          <FieldLabel htmlFor='add-agent-service-model-id'>
+            {t('agents.add.serviceForm.byIdLabel')}
+          </FieldLabel>
+          <div className='flex flex-wrap gap-2'>
+            <Input
+              id='add-agent-service-model-id'
+              className='h-8 min-w-0 flex-1 font-mono'
+              value={modelId}
+              placeholder={t('agents.add.byId.placeholder')}
+              aria-invalid={connectById.isError || undefined}
+              onChange={(event) => {
+                setModelId(event.target.value);
+                connectById.reset();
+              }}
+              data-testid='add-agent-service-model-id'
+            />
+            <Button
+              type='button'
+              size='sm'
+              disabled={!canConnect || modelId.trim() === ''}
+              onClick={() => {
+                if (provider) connectById.mutate(provider);
+              }}
+              data-testid='add-agent-service-connect-by-id'
+            >
+              {connectById.isPending ? (
+                <Spinner data-icon='inline-start' />
+              ) : null}
+              {t('agents.add.serviceForm.connectById')}
+            </Button>
+          </div>
+          {connectById.isError ? (
+            <FieldError data-testid='add-agent-service-by-id-error'>
+              {t('agents.add.serviceForm.failed', {
+                message: errorText(
+                  t,
+                  connectById.error,
+                  messageOf(connectById.error),
+                ),
+              })}
+            </FieldError>
+          ) : (
+            <FieldDescription>
+              {t('agents.add.serviceForm.byIdHint')}
+            </FieldDescription>
+          )}
+        </Field>
+      ) : null}
       {needsUrl ? null : customUrl ? (
         <UrlField
           url={url}

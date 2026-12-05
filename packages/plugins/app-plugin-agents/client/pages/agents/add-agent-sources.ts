@@ -79,11 +79,14 @@ export interface KindSources {
 
 /** What the drawer is told when sources changed in place: which to open, flash and mark new, and what to say. */
 export interface SourceEvents {
-  /** A source was fixed or added: open it and flash it; `fresh` marks it new. */
+  /**
+   * A source was fixed or added: open it and flash it; `fresh` marks it new, and `byId` lists that model in it by its
+   * id, checked, as a service connected through a model id rather than its provider's list.
+   */
   readonly onReady: (
     id: string,
     message: string,
-    options?: { readonly fresh?: boolean },
+    options?: { readonly fresh?: boolean; readonly byId?: string },
   ) => void;
   /** A runtime connected and its tools were looked at: mark the new tools, flash every tool it has, open one. */
   readonly onRuntime: (result: {

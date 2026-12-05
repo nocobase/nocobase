@@ -196,6 +196,12 @@ const shellEnUS = {
       askAdminRuntime:
         'No runtime you can use yet. Ask an administrator to add one.',
       serviceForm: {
+        addedById:
+          'Model service {{title}} added through {{id}}, which is checked below.',
+        byIdLabel: 'Provider does not list its models? Connect with a model ID',
+        connectById: 'Connect with this model',
+        byIdHint:
+          'The model is asked a short question with this key; nothing is saved unless it answers.',
         addedNoModels:
           'Model service {{title}} added: no models fetched. Add them by ID.',
         intro:

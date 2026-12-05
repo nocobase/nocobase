@@ -345,6 +345,11 @@ export interface UpdateModelServiceRequest {
   readonly baseUrl?: string | null;
   readonly apiKey?: string | null;
   readonly models?: readonly ModelInput[];
+  /**
+   * Models to add to what the service offers, read when the update is made: one it already offers is kept as it is.
+   * Adding this way, rather than sending the whole list, keeps what someone else added meanwhile.
+   */
+  readonly addModels?: readonly ModelInput[];
   readonly enabled?: boolean;
 }
 

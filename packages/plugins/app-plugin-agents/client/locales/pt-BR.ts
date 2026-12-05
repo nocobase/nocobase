@@ -406,6 +406,13 @@ const ptBR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Ainda não há ambiente de execução que você possa usar. Peça a um administrador para adicionar um.',
       serviceForm: {
+        addedById:
+          'Serviço de modelos {{title}} adicionado por meio de {{id}}, marcado abaixo.',
+        byIdLabel:
+          'O provedor não lista seus modelos? Conecte com um ID de modelo',
+        connectById: 'Conectar com este modelo',
+        byIdHint:
+          'O modelo recebe uma pergunta curta com esta chave; nada é salvo se ele não responder.',
         addedNoModels:
           'Serviço de modelos {{title}} adicionado: nenhum modelo obtido. Adicione-os por ID.',
         intro:

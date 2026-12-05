@@ -410,6 +410,13 @@ const frFR: LocaleResource<typeof enUS> = {
       askAdminRuntime:
         'Aucun environnement d’exécution utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
       serviceForm: {
+        addedById:
+          'Service de modèles {{title}} ajouté via {{id}}, coché ci-dessous.',
+        byIdLabel:
+          'Le fournisseur ne liste pas ses modèles ? Se connecter avec un ID de modèle',
+        connectById: 'Se connecter avec ce modèle',
+        byIdHint:
+          'Une courte question est posée au modèle avec cette clé ; rien n’est enregistré s’il ne répond pas.',
         addedNoModels:
           'Service de modèles {{title}} ajouté : aucun modèle récupéré. Ajoutez-les par ID.',
         intro:
