@@ -381,6 +381,12 @@ const frFR: LocaleResource<typeof enUS> = {
         disabled: 'Désactivé',
       },
       fix: {
+        checkingOn: 'Nouvelle détection sur {{names}}…',
+        detected: '{{title}} a été détecté à nouveau.',
+        stillUnavailable:
+          "{{title}} n'est toujours pas utilisable : {{reason}}.",
+        askOwner:
+          "Demandez au propriétaire de l'environnement d'exécution de relancer la détection.",
         keyPlaceholder: 'Collez la clé API de {{title}}',
         saveKey: 'Enregistrer et connecter',
         connectFailed:
@@ -392,6 +398,7 @@ const frFR: LocaleResource<typeof enUS> = {
         recheck: 'Vérifier à nouveau',
       },
       fixed: {
+        ready: '{{title}} est maintenant disponible.',
         connected:
           '{{title}} est connecté : {{count}} modèles de chat trouvés.',
         enabled: '{{title}} est activé.',
@@ -434,6 +441,7 @@ const frFR: LocaleResource<typeof enUS> = {
           'Service de modèles {{title}} ajouté : {{count}} modèles de chat trouvés.',
       },
       runtime: {
+        signIn: 'Connexion requise',
         intro:
           'Aucun environnement d’exécution pour l’instant. Un environnement d’exécution est un ordinateur ou un serveur doté d’outils de développement, où les Coding Agents lisent et écrivent des fichiers et exécutent des commandes.',
         chooseTitle: 'Outils de développement et portée d’utilisation',
@@ -476,7 +484,7 @@ const frFR: LocaleResource<typeof enUS> = {
         chooseAgain: 'Choisir d’autres outils',
         joined: '{{name}} a rejoint · {{ready}} peuvent être ajoutés',
         joinedSome:
-          '{{name}} a rejoint · {{ready}} peuvent être ajoutés, {{needs}} nécessite une connexion',
+          '{{name}} a rejoint · {{ready}} peut être ajouté, {{needs}} demande une action',
         joinedNone:
           '{{name}} a rejoint · connectez-vous pour ajouter ses modèles',
       },

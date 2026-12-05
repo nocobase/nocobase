@@ -361,6 +361,10 @@ const jaJP: LocaleResource<typeof enUS> = {
         disabled: 'オフ',
       },
       fix: {
+        checkingOn: '{{names}} で再検出しています…',
+        detected: '{{title}} を再検出しました。',
+        stillUnavailable: '{{title}} はまだ使えません：{{reason}}。',
+        askOwner: '実行環境の所有者に再検出を依頼してください。',
         keyPlaceholder: '{{title}} の API キーを貼り付け',
         saveKey: '保存して接続',
         connectFailed:
@@ -372,6 +376,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         recheck: '再チェック',
       },
       fixed: {
+        ready: '{{title}} が使えるようになりました。',
         connected:
           '{{title}} に接続しました：チャットモデルが {{count}} 件見つかりました。',
         enabled: '{{title}} をオンにしました。',
@@ -413,6 +418,7 @@ const jaJP: LocaleResource<typeof enUS> = {
           'モデルサービス {{title}} を追加しました：チャットモデルが {{count}} 件見つかりました。',
       },
       runtime: {
+        signIn: 'サインインが必要',
         intro:
           '実行環境がまだありません。実行環境とはコーディングツールをインストールしたコンピューターやサーバーで、Coding Agent はそこでファイルを読み書きし、コマンドを実行します。',
         chooseTitle: 'コーディングツールと利用範囲',
@@ -450,7 +456,7 @@ const jaJP: LocaleResource<typeof enUS> = {
         chooseAgain: '別のツールを選ぶ',
         joined: '{{name}} が参加 · {{ready}} を追加可能',
         joinedSome:
-          '{{name}} が参加 · {{ready}} を追加可能、{{needs}} はサインインが必要',
+          '{{name}} が参加しました · {{ready}} を追加できます、{{needs}} は対応が必要です',
         joinedNone: '{{name}} が参加 · サインインするとモデルを追加できます',
       },
       defaults: {

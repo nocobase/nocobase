@@ -360,6 +360,10 @@ const viVN: LocaleResource<typeof enUS> = {
         disabled: 'Đã tắt',
       },
       fix: {
+        checkingOn: 'Đang phát hiện lại trên {{names}}…',
+        detected: 'Đã phát hiện lại {{title}}.',
+        stillUnavailable: '{{title}} vẫn chưa dùng được: {{reason}}.',
+        askOwner: 'Hãy nhờ chủ sở hữu môi trường chạy phát hiện lại.',
         keyPlaceholder: 'Dán khóa API của {{title}}',
         saveKey: 'Lưu và kết nối',
         connectFailed: 'Kết nối thất bại: {{message}}. Chưa có gì được lưu.',
@@ -369,6 +373,7 @@ const viVN: LocaleResource<typeof enUS> = {
         recheck: 'Kiểm tra lại',
       },
       fixed: {
+        ready: '{{title}} hiện đã dùng được.',
         connected:
           '{{title}} đã kết nối: tìm thấy {{count}} mô hình trò chuyện.',
         enabled: '{{title}} đã được bật.',
@@ -410,6 +415,7 @@ const viVN: LocaleResource<typeof enUS> = {
           'Đã thêm dịch vụ mô hình {{title}}: tìm thấy {{count}} mô hình trò chuyện.',
       },
       runtime: {
+        signIn: 'Cần đăng nhập',
         intro:
           'Chưa có môi trường chạy. Môi trường chạy là máy tính hoặc máy chủ đã cài công cụ lập trình, nơi Coding Agent đọc, ghi tệp và chạy lệnh.',
         chooseTitle: 'Công cụ lập trình và phạm vi sử dụng',
@@ -446,7 +452,7 @@ const viVN: LocaleResource<typeof enUS> = {
         chooseAgain: 'Chọn công cụ khác',
         joined: '{{name}} đã tham gia · {{ready}} có thể thêm',
         joinedSome:
-          '{{name}} đã tham gia · {{ready}} có thể thêm, {{needs}} cần đăng nhập',
+          '{{name}} đã tham gia · {{ready}} có thể thêm, {{needs}} cần xử lý',
         joinedNone:
           '{{name}} đã tham gia · đăng nhập để thêm các mô hình của nó',
       },

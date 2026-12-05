@@ -124,6 +124,10 @@ const shellEnUS = {
         disabled: 'Turned off',
       },
       fix: {
+        checkingOn: 'Checking again on {{names}}…',
+        detected: '{{title}} was checked again.',
+        stillUnavailable: '{{title}} still cannot be used: {{reason}}.',
+        askOwner: 'Ask the owner of the runtime to check again.',
         keyPlaceholder: 'Paste the API key of {{title}}',
         saveKey: 'Save and connect',
         connectFailed: 'Connection failed: {{message}}. Nothing was saved.',
@@ -133,6 +137,7 @@ const shellEnUS = {
         recheck: 'Check again',
       },
       fixed: {
+        ready: '{{title}} is available now.',
         connected: '{{title}} is connected: {{count}} chat models found.',
         enabled: '{{title}} is turned on.',
       },
@@ -172,6 +177,7 @@ const shellEnUS = {
         added: 'Model service {{title}} added: {{count}} chat models found.',
       },
       runtime: {
+        signIn: 'Needs sign-in',
         intro:
           'No runtime yet. A runtime is a computer or server with coding tools installed, where Coding Agents read and write files and run commands.',
         chooseTitle: 'Coding tools and usage scope',
@@ -205,7 +211,7 @@ const shellEnUS = {
         chooseAgain: 'Choose other tools',
         joined: '{{name}} joined · {{ready}} can be added',
         joinedSome:
-          '{{name}} joined · {{ready}} can be added, {{needs}} needs sign-in',
+          '{{name}} joined · {{ready}} can be added, {{needs}} needs attention',
         joinedNone: '{{name}} joined · sign in to add its models',
       },
       defaults: {

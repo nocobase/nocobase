@@ -360,6 +360,10 @@ const idID: LocaleResource<typeof enUS> = {
         disabled: 'Dimatikan',
       },
       fix: {
+        checkingOn: 'Mendeteksi ulang di {{names}}…',
+        detected: '{{title}} telah dideteksi ulang.',
+        stillUnavailable: '{{title}} masih belum bisa dipakai: {{reason}}.',
+        askOwner: 'Minta pemilik runtime untuk mendeteksi ulang.',
         keyPlaceholder: 'Tempel kunci API {{title}}',
         saveKey: 'Simpan dan hubungkan',
         connectFailed: 'Koneksi gagal: {{message}}. Tidak ada yang disimpan.',
@@ -369,6 +373,7 @@ const idID: LocaleResource<typeof enUS> = {
         recheck: 'Periksa lagi',
       },
       fixed: {
+        ready: '{{title}} sekarang tersedia.',
         connected: '{{title}} terhubung: {{count}} model chat ditemukan.',
         enabled: '{{title}} sudah dinyalakan.',
       },
@@ -408,6 +413,7 @@ const idID: LocaleResource<typeof enUS> = {
           'Layanan model {{title}} ditambahkan: {{count}} model chat ditemukan.',
       },
       runtime: {
+        signIn: 'Perlu masuk',
         intro:
           'Belum ada runtime. Runtime adalah komputer atau server dengan alat coding terpasang, tempat Coding Agent membaca dan menulis file serta menjalankan perintah.',
         chooseTitle: 'Alat coding dan cakupan penggunaan',
@@ -442,7 +448,7 @@ const idID: LocaleResource<typeof enUS> = {
         chooseAgain: 'Pilih alat lain',
         joined: '{{name}} bergabung · {{ready}} bisa ditambahkan',
         joinedSome:
-          '{{name}} bergabung · {{ready}} bisa ditambahkan, {{needs}} perlu masuk',
+          '{{name}} bergabung · {{ready}} dapat ditambahkan, {{needs}} perlu ditindaklanjuti',
         joinedNone: '{{name}} bergabung · masuk untuk menambahkan modelnya',
       },
       defaults: {

@@ -26,7 +26,7 @@ import {
 import { Input } from '../../components/ui/input.js';
 import { Spinner } from '../../components/ui/spinner.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { errorText } from '../../hooks/use-notify.js';
+import { errorText, useNotify } from '../../hooks/use-notify.js';
 import {
   baseUrlOf,
   newServiceTitle,
@@ -372,5 +372,42 @@ function UrlField({
             : t('agents.add.serviceForm.baseUrlHint', { url: placeholder })}
       </FieldDescription>
     </Field>
+  );
+}
+
+/** Tries a service's first chat model and says whether it answered; managing model services needs it. */
+export function TestConnection({
+  service,
+  model,
+}: {
+  readonly service: string;
+  readonly model: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const notify = useNotify();
+  const test = useMutation({
+    mutationFn: () =>
+      api.checkConnection({ service, model, kind: 'chat', dimensions: null }),
+    onSuccess: (check) => {
+      if (check.ok) notify.success(t('agents.add.connectionOk'));
+      else
+        notify.error(
+          undefined,
+          t('agents.add.connectionFailed', { message: check.message ?? '' }),
+        );
+    },
+    onError: (error) => notify.error(error),
+  });
+  return (
+    <button
+      type='button'
+      className='text-primary hover:underline disabled:opacity-50'
+      disabled={test.isPending}
+      onClick={() => test.mutate()}
+      data-testid={`add-agent-test-${service}`}
+    >
+      {t('agents.add.testConnection')}
+    </button>
   );
 }

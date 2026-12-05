@@ -26,11 +26,12 @@ import {
   api,
   callsTo,
   clientMocks,
+  FakeApiError,
   granted,
   resetApi,
   toasts,
 } from './fake-client.js';
-import { agent } from './fixtures.js';
+import { agent, runner } from './fixtures.js';
 import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -566,6 +567,7 @@ describe('the Agent page', () => {
       (request.json as { agents: { model: string }[] }).agents.map((item) =>
         chatAgent(item.model),
       );
+    granted.add('agents.services/read');
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
@@ -754,6 +756,7 @@ describe('the Agent page', () => {
         ? { ok: true, items: [{ id: 'reasoner', kind: 'chat' }] }
         : { ok: false, message: '401 Unauthorized' };
     api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    granted.add('agents.services/read');
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     let sheet = await openAdd('coding');
@@ -814,6 +817,7 @@ describe('the Agent page', () => {
       services = [{ ...deepseek, models: [] }];
       return services[0];
     };
+    granted.add('agents.services/read');
     granted.add('agents.services/manage');
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
@@ -841,14 +845,265 @@ describe('the Agent page', () => {
     });
   });
 
-  it('asks who cannot add a model service to contact an administrator', async () => {
-    api.routes['agents/services'] = () => [];
+  it('adds from the model catalog for who cannot read model services, without their management actions', async () => {
+    api.routes['agents/services'] = () => {
+      throw new FakeApiError(403, 'FORBIDDEN');
+    };
+    api.routes['agents/models'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        provider: 'deepseek',
+        models: [
+          {
+            value: 'reasoner',
+            label: 'reasoner',
+            kind: 'chat',
+            dimensions: null,
+          },
+        ],
+      },
+    ];
+    api.routes['POST agents/chatAgents'] = () => [chatAgent('reasoner')];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    await within(source).findByTestId('add-agent-model-reasoner');
+    expect(callsTo('GET', 'agents/services')).toHaveLength(0);
+    // Testing the connection and the Model services page need rights this person lacks.
+    expect(within(source).queryByTestId('add-agent-test-deepseek')).toBeNull();
+    expect(within(source).queryByText('agents.add.editService')).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('add-agent-add-source-header'));
+    expect(
+      within(sheet).getByText('agents.add.askAdminService'),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByTestId('add-agent-service-form')).toBeNull();
+    fireEvent.click(
+      within(within(source).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+  });
+
+  it('keeps the add-service form reachable when the services cannot be read', async () => {
+    granted.add('agents.services/read');
+    api.routes['agents/services'] = () => {
+      throw new FakeApiError(500, 'BOOM');
+    };
     renderPage(<AgentsPage />);
     const sheet = await openAdd();
     expect(
-      await within(sheet).findByText('agents.add.askAdminService'),
+      await within(sheet).findByText('agents.loadFailed'),
     ).toBeInTheDocument();
-    expect(within(sheet).queryByTestId('add-agent-service-form')).toBeNull();
+    expect(
+      within(sheet).getByTestId('add-agent-add-source'),
+    ).toBeInTheDocument();
+  });
+
+  it('searches and adds a Coding Agent from past a tool’s first page of models', async () => {
+    availableRows.claude = Array.from({ length: 201 }, (_, index) => ({
+      ...availableRows.claude![0]!,
+      model: index === 200 ? 'claude-deep-page' : `claude-model-${index + 1}`,
+      suggestion: null,
+    }));
+    availableRows.claude[150] = {
+      ...availableRows.claude[150]!,
+      agentId: 'sonnet',
+      status: 'enabled',
+    };
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 201 };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    await within(sheet).findByTestId('add-agent-source-claude');
+    // Read page by page: the first holds 200 models.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', 'agents/availableModels').filter(
+          (call) => call.query.tool === 'claude',
+        ),
+      ).toHaveLength(2),
+    );
+    expect(
+      within(sheet).getByTestId('add-agent-added-sonnet'),
+    ).toBeInTheDocument();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'deep-page' },
+    });
+    fireEvent.click(
+      within(
+        await within(sheet).findByTestId('add-agent-model-claude-deep-page'),
+      ).getByRole('checkbox'),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(
+        callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
+      ).toEqual([
+        expect.objectContaining({ tool: 'claude', model: 'claude-deep-page' }),
+      ]),
+    );
+  });
+
+  it('asks the runtimes that report a tool to detect it again, and opens it once it is ready', async () => {
+    let signedIn = false;
+    availableGroups.push({
+      tool: 'gemini',
+      modelCount: 1,
+      runnerCount: 1,
+      status: 'needsSetup',
+      statusReason: 'notLoggedIn',
+      recommendedCount: 0,
+    });
+    availableRows.gemini = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'gemini',
+        model: 'gemini-3-pro',
+        suggestion: null,
+        availability: 'needsSetup',
+      },
+    ];
+    const dev = runner('r1', {
+      name: 'dev-2',
+      canManage: true,
+      tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
+    });
+    api.routes['agents/runners'] = () => [dev];
+    api.routes['PATCH agents/runners/r1'] = () => {
+      signedIn = true;
+      return dev;
+    };
+    api.routes['agents/runners/r1'] = () =>
+      signedIn
+        ? {
+            ...dev,
+            tools: [
+              {
+                kind: 'gemini',
+                version: '1.4.0',
+                authenticated: true,
+                status: 'ready',
+              },
+            ],
+          }
+        : dev;
+    const routes = api.routes['agents/availableModels']!;
+    api.routes['agents/availableModels'] = (request) => {
+      if (signedIn) {
+        availableGroups[1] = { ...availableGroups[1]!, status: 'available' };
+        availableRows.gemini = [
+          { ...availableRows.gemini![0]!, availability: 'available' },
+        ];
+      }
+      return routes(request);
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-unavailable-header'),
+    );
+    const fix = within(sheet).getByTestId('add-agent-unavailable-gemini');
+    expect(fix.querySelector('[data-problem="signIn"]')).not.toBeNull();
+    fireEvent.click(await within(fix).findByTestId('add-agent-recheck-gemini'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/runners/r1').map((call) => call.json),
+      ).toEqual([{ redetectTools: true }]),
+    );
+    await waitFor(() =>
+      expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(true),
+    );
+    expect(
+      within(sheet).getByTestId('add-agent-model-gemini-3-pro'),
+    ).toBeInTheDocument();
+    // An available tool offers detecting it again in its toolbar too.
+    expect(
+      await within(
+        within(sheet).getByTestId('add-agent-source-gemini'),
+      ).findByTestId('add-agent-recheck-gemini'),
+    ).toBeInTheDocument();
+  });
+
+  it('tells each tool a new runtime found apart: sign-in, too old, or failed detection', async () => {
+    const fresh = runner('r9', {
+      name: 'zhou-mbp',
+      canManage: true,
+      tools: [
+        {
+          kind: 'claude',
+          version: '2.3.1',
+          authenticated: false,
+          status: 'needsLogin',
+          statusReason: 'notLoggedIn',
+        },
+        {
+          kind: 'codex',
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+        {
+          kind: 'gemini',
+          version: '1.4.0',
+          authenticated: false,
+          status: 'failed',
+          statusReason: 'timeout',
+          statusDetail: 'Handshake timed out after 30 s',
+        },
+      ],
+    });
+    let registered = false;
+    availableGroups = [];
+    availableRows = {};
+    granted.add('agents.runners/manage');
+    api.routes['agents/runners'] = () => (registered ? [fresh] : []);
+    api.routes['agents/runners/r9'] = () => fresh;
+    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+      registered = true;
+      return {
+        id: 't1',
+        token: 'fgreg_secret',
+        trust: 'ownerOnly',
+        enabledTools: (request.json as { enabledTools: unknown }).enabledTools,
+        slots: 3,
+        toolSlots: null,
+        expiresAt: '2026-10-01T09:00:00.000Z',
+      };
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const form = await within(sheet).findByTestId('add-agent-runtime-form');
+    fireEvent.click(
+      within(form).getByText('agents.add.runtime.moreTools(count=14)'),
+    );
+    fireEvent.click(within(form).getByTestId('add-agent-tool-gemini'));
+    fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    const row = (tool: string) =>
+      within(result).getByTestId(`add-agent-found-${tool}`);
+    expect(row('claude')).toHaveAttribute('data-problem', 'signIn');
+    expect(row('claude')).toHaveTextContent('claude');
+    expect(row('codex')).toHaveAttribute('data-problem', 'tooOld');
+    expect(row('codex')).toHaveTextContent('agents.available.upgradeAdvice');
+    expect(row('codex')).not.toHaveTextContent('agents.add.runtime.runOn');
+    expect(row('gemini')).toHaveAttribute('data-problem', 'failed');
+    expect(row('gemini')).toHaveTextContent('Handshake timed out after 30 s');
+    expect(row('gemini')).toHaveTextContent('agents.available.status.failed');
+    expect(
+      within(result).getByTestId('add-agent-runtime-go'),
+    ).toHaveTextContent('agents.add.runtime.later');
   });
 
   it('opens an added agent’s settings from Added', async () => {

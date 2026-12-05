@@ -26,6 +26,10 @@ export interface AvailableSource {
   readonly title: string;
   readonly subtitle: string;
   readonly models: readonly SourceModel[];
+  /** What its toolbar offers besides selecting: testing a service's connection, detecting a tool again. */
+  readonly actions?: ReactNode;
+  /** Whether the viewer may open the Model services or Runtimes page it comes from. */
+  readonly pageLink: boolean;
 }
 
 /** A source that cannot be used now, with why and what fixes it in place. */
@@ -130,4 +134,46 @@ export function toggleOpen(
     return next;
   }
   return open.has(id) ? new Set() : new Set([id]);
+}
+
+/** What keeps a coding tool from being used, as its fix differs: sign in, set it up, upgrade it, or look at why it failed. */
+export type ToolProblem = 'signIn' | 'setup' | 'tooOld' | 'failed';
+
+/**
+ * A tool's problem from a runtime's own report (`ToolInfo.status`, `statusReason`) or a tool group's
+ * (`AvailableModelGroup.status`, `statusReason`); null when it is ready. Only a missing sign-in gets the sign-in
+ * command: a tool without a provider or model configured needs setting up, and an older or failing one is not fixed by
+ * signing in.
+ */
+export function toolProblem(
+  status: string | undefined,
+  reason: string | undefined,
+  authenticated?: boolean,
+): ToolProblem | null {
+  if (reason === 'versionTooOld' || status === 'versionTooOld') return 'tooOld';
+  if (status === 'ready' || status === 'available') return null;
+  if (status === undefined) return authenticated ? null : 'signIn';
+  if (reason === 'notConfigured') return 'setup';
+  if (
+    (status === 'needsLogin' || status === 'needsSetup') &&
+    (!reason || reason === 'notLoggedIn')
+  )
+    return 'signIn';
+  return 'failed';
+}
+
+/** The label of a tool's problem. */
+export function problemLabel(
+  t: (key: string) => string,
+  problem: ToolProblem,
+): string {
+  return t(
+    problem === 'signIn'
+      ? 'agents.add.runtime.signIn'
+      : problem === 'tooOld'
+        ? 'agents.available.status.versionTooOld'
+        : problem === 'setup'
+          ? 'agents.available.status.needsSetup'
+          : 'agents.available.status.failed',
+  );
 }

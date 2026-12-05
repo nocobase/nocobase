@@ -13,9 +13,20 @@ import {
   type ToolInfo,
 } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueries,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { CheckIcon, CircleAlertIcon } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
 import { cn } from 'cn';
 
 import type { AvailableModelGroup } from '../../../shared/agents.js';
@@ -48,7 +59,7 @@ import { Spinner } from '../../components/ui/spinner.js';
 import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
-import { errorText } from '../../hooks/use-notify.js';
+import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { useRealtimeTopic } from '../../hooks/use-realtime-topic.js';
 import { useServerUrl } from '../../hooks/use-server-url.js';
 import { useFormatters } from '../../lib/format.js';
@@ -57,7 +68,13 @@ import {
   installCommand,
   INSTALL_SYSTEMS,
 } from '../../lib/install.js';
-import { UNAVAILABLE_ID, type SourceEvents } from './add-agent-sources.js';
+import {
+  problemLabel,
+  toolProblem,
+  UNAVAILABLE_ID,
+  type SourceEvents,
+  type ToolProblem,
+} from './add-agent-sources.js';
 
 /** How often the form asks for runtimes while it waits, besides the realtime announcement. */
 const WAIT_POLL_MS = 3000;
@@ -67,46 +84,256 @@ const TOOLS_SHOWN = 6;
 const messageOf = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
-/** What fixes a tool no runtime can run now: sign in, upgrade, or look at what failed; then check again. */
+/** What fixes a tool no runtime can run now: sign in, set it up, upgrade, or look at why it failed; then detect again. */
 export function ToolFix({
   group,
-  onRecheck,
+  events,
 }: {
   readonly group: AvailableModelGroup;
-  readonly onRecheck: () => void;
+  readonly events: SourceEvents;
 }): ReactElement {
   const { t } = useTranslation();
-  const command = TOOL_SIGN_IN[group.tool];
-  const recheck = (
+  const api = useAgentsApi();
+  const queryClient = useQueryClient();
+  const notify = useNotify();
+  const problem = toolProblem(group.status, group.statusReason) ?? 'failed';
+  const title = TOOL_DISPLAY_NAMES[group.tool];
+  return (
+    <div className='space-y-2'>
+      <ProblemFix
+        tool={group.tool}
+        problem={problem}
+        detail={group.statusDetail}
+        runOn={t('agents.add.fix.runOnRuntime')}
+      />
+      <RedetectTool
+        tool={group.tool}
+        onDone={async () => {
+          // Read the tool again as the drawer lists it: once a runtime has it ready, it moves up among the sources.
+          const answer = await queryClient.fetchQuery({
+            queryKey: agentsKeys.availableModelGroups('', ''),
+            queryFn: () => api.availableModelGroups({}),
+            staleTime: 0,
+          });
+          await queryClient.invalidateQueries({
+            queryKey: agentsKeys.availableModelsAll,
+          });
+          const now = answer.data.find((item) => item.tool === group.tool);
+          if (now?.status === 'available')
+            events.onReady(group.tool, t('agents.add.fixed.ready', { title }));
+          else
+            notify.error(
+              undefined,
+              t('agents.add.fix.stillUnavailable', {
+                title,
+                reason: t(
+                  `agents.available.status.${now?.status ?? group.status}`,
+                ),
+              }),
+            );
+        }}
+      />
+    </div>
+  );
+}
+
+/** The fix for one problem: the sign-in command, upgrade advice, or what the tool said. */
+function ProblemFix({
+  tool,
+  problem,
+  detail,
+  runOn,
+}: {
+  readonly tool: AgentTool;
+  readonly problem: ToolProblem;
+  readonly detail: string | undefined;
+  readonly runOn: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const command = TOOL_SIGN_IN[tool];
+  if (problem === 'signIn')
+    return command ? (
+      <div className='space-y-2' data-problem='signIn'>
+        <p className='text-xs text-muted-foreground'>{runOn}</p>
+        <CommandLine command={command} />
+      </div>
+    ) : (
+      <p className='text-xs text-muted-foreground' data-problem='signIn'>
+        {t('agents.available.setupUnknown')}
+      </p>
+    );
+  return (
+    <p
+      className='text-xs break-words whitespace-pre-wrap text-muted-foreground'
+      data-problem={problem}
+    >
+      {problem === 'tooOld'
+        ? t('agents.available.upgradeAdvice')
+        : (detail ?? t('agents.available.noDetail'))}
+    </p>
+  );
+}
+
+/**
+ * Asks the runtimes that report `tool` (or only `runnerId`), among those the viewer may manage the tools of, to detect
+ * their coding tools again, as the runtime sheet does (`redetectTools`), and waits for their next report: a runtime
+ * detects on the heartbeat that takes the request and reports what it found on a later one, so a report is new once
+ * its tool changed or two heartbeats came after the request. Then `onDone`.
+ */
+export function RedetectTool({
+  tool,
+  runnerId,
+  onDone,
+  variant = 'button',
+}: {
+  readonly tool: AgentTool;
+  readonly runnerId?: string;
+  readonly onDone: () => void | Promise<void>;
+  readonly variant?: 'button' | 'link';
+}): ReactElement | null {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const notify = useNotify();
+  const runners = useQuery({
+    queryKey: agentsKeys.runners,
+    queryFn: () => api.runners(),
+  });
+  const targets = (runners.data ?? []).filter(
+    (runner) =>
+      (runnerId
+        ? runner.id === runnerId
+        : runner.tools.some((info) => info.kind === tool) ||
+          !!runner.enabledTools?.includes(tool)) &&
+      runner.status === 'online' &&
+      (runner.canManageTools || runner.canManage),
+  );
+  const [waiting, setWaiting] = useState<{
+    readonly since: number;
+    readonly before: ReadonlyMap<string, string>;
+    readonly names: string;
+  } | null>(null);
+  const seen = useRef(new Map<string, Set<string>>());
+  const done = useRef(false);
+  const request = useMutation({
+    mutationFn: async () => {
+      // Each runtime as it stands before the request, read the same way as the reports after it, and heartbeats
+      // counted against its own last report rather than this browser's clock.
+      const current = await Promise.all(
+        targets.map((runner) => api.runner(runner.id)),
+      );
+      await Promise.all(
+        targets.map((runner) =>
+          api.updateRunner(runner.id, { redetectTools: true }),
+        ),
+      );
+      return current;
+    },
+    onSuccess: (current) => {
+      seen.current = new Map(current.map((runner) => [runner.id, new Set()]));
+      done.current = false;
+      setWaiting({
+        since: Math.max(
+          0,
+          ...current.map((runner) =>
+            runner.lastSeenAt ? Date.parse(runner.lastSeenAt) : 0,
+          ),
+        ),
+        before: new Map(
+          current.map((runner) => [runner.id, signatureOf(runner.tools, tool)]),
+        ),
+        names: current.map((runner) => runner.name).join(', '),
+      });
+    },
+    onError: (error) => notify.error(error),
+  });
+  const since = waiting?.since ?? 0;
+  const reports = useQueries({
+    queries: [...(waiting?.before.keys() ?? [])].map((id) => ({
+      queryKey: [...agentsKeys.runner(id), 'redetect', waiting?.since],
+      queryFn: async () => {
+        const runner = await api.runner(id);
+        const beats = seen.current.get(id) ?? new Set<string>();
+        if (runner.lastSeenAt && Date.parse(runner.lastSeenAt) > since)
+          beats.add(runner.lastSeenAt);
+        return { runner, beats: beats.size };
+      },
+      refetchInterval: WAIT_POLL_MS,
+      gcTime: 0,
+    })),
+  });
+  const reported =
+    waiting !== null &&
+    reports.length > 0 &&
+    reports.every((query, index) => {
+      const id = [...waiting.before.keys()][index];
+      return (
+        query.data !== undefined &&
+        (signatureOf(query.data.runner.tools, tool) !==
+          waiting.before.get(id) ||
+          query.data.beats >= 2)
+      );
+    });
+  useEffect(() => {
+    if (!reported || done.current) return;
+    done.current = true;
+    setWaiting(null);
+    void onDone();
+  }, [reported, onDone]);
+  if (!runners.data) return null;
+  if (targets.length === 0)
+    return (
+      <p className='text-xs text-muted-foreground'>
+        {t('agents.add.fix.askOwner')}
+      </p>
+    );
+  if (waiting)
+    return (
+      <p
+        role='status'
+        className='flex items-center gap-2 text-xs text-muted-foreground'
+        data-testid={`add-agent-redetecting-${tool}`}
+      >
+        <Spinner />
+        {t('agents.add.fix.checkingOn', { names: waiting.names })}
+      </p>
+    );
+  return variant === 'link' ? (
+    <button
+      type='button'
+      className='text-primary hover:underline disabled:opacity-50'
+      disabled={request.isPending}
+      onClick={() => request.mutate()}
+      data-testid={`add-agent-recheck-${tool}`}
+    >
+      {t('agents.add.fix.recheck')}
+    </button>
+  ) : (
     <Button
       type='button'
       size='sm'
       variant='outline'
-      onClick={onRecheck}
-      data-testid={`add-agent-recheck-${group.tool}`}
+      disabled={request.isPending}
+      onClick={() => request.mutate()}
+      data-testid={`add-agent-recheck-${tool}`}
     >
       {t('agents.add.fix.recheck')}
     </Button>
   );
-  if (group.status === 'needsSetup' && command)
-    return (
-      <div className='space-y-2'>
-        <p className='text-xs text-muted-foreground'>
-          {t('agents.add.fix.runOnRuntime')}
-        </p>
-        <CommandLine command={command} />
-        {recheck}
-      </div>
-    );
-  return (
-    <div className='flex flex-wrap items-center gap-2'>
-      <span className='text-xs text-muted-foreground'>
-        {group.status === 'versionTooOld'
-          ? t('agents.available.upgradeAdvice')
-          : (group.statusDetail ?? t('agents.available.noDetail'))}
-      </span>
-      {recheck}
-    </div>
+}
+
+/** What a runtime reports of one tool, to tell a new report from the one before. */
+function signatureOf(tools: readonly ToolInfo[], tool: AgentTool): string {
+  const info = tools.find((item) => item.kind === tool);
+  return JSON.stringify(
+    info
+      ? [
+          info.version,
+          info.authenticated,
+          info.status,
+          info.statusReason,
+          info.models?.length,
+        ]
+      : null,
   );
 }
 
@@ -397,7 +624,9 @@ function Step({
 interface Found {
   readonly tool: AgentTool;
   readonly version: string;
-  readonly ready: boolean;
+  /** Null when it is ready. */
+  readonly problem: ToolProblem | null;
+  readonly detail: string | undefined;
   /** Already a source before the runtime connected. */
   readonly known: AvailableModelGroup | undefined;
   readonly models: number;
@@ -416,7 +645,12 @@ function foundTools(
       {
         tool,
         version: info.version ?? '',
-        ready: info.status ? info.status === 'ready' : info.authenticated,
+        problem: toolProblem(
+          info.status,
+          info.statusReason,
+          info.authenticated,
+        ),
+        detail: info.statusDetail,
         known: before.groups.get(tool),
         models: info.models?.length ?? 0,
       },
@@ -488,8 +722,8 @@ function Connection({
     await queryClient.invalidateQueries({
       queryKey: agentsKeys.availableModelsAll,
     });
-    const ready = found.filter((tool) => tool.ready);
-    const needs = found.filter((tool) => !tool.ready);
+    const ready = found.filter((tool) => !tool.problem);
+    const needs = found.filter((tool) => tool.problem);
     events.onRuntime({
       fresh: ready.filter((tool) => !tool.known).map((tool) => tool.tool),
       flash: found.map((tool) => tool.tool),
@@ -629,7 +863,7 @@ function Connection({
           <div
             className={cn(
               'overflow-hidden rounded-lg border',
-              found.some((tool) => !tool.ready)
+              found.some((tool) => tool.problem)
                 ? 'border-amber-300'
                 : 'border-[oklch(0.85_0.08_150)]',
             )}
@@ -643,12 +877,13 @@ function Connection({
                 key={tool.tool}
                 tool={tool}
                 name={name}
-                onRecheck={() => void detail.refetch()}
+                runnerId={connected.id}
+                onRechecked={() => void detail.refetch()}
               />
             ))}
             <div className='flex flex-wrap items-center gap-2 border-t bg-muted/30 px-3 py-2'>
               <span className='min-w-0 flex-1 text-xs text-muted-foreground'>
-                {found.some((tool) => tool.ready)
+                {found.some((tool) => !tool.problem)
                   ? t('agents.add.runtime.readyHint')
                   : t('agents.add.runtime.loginHint')}
               </span>
@@ -656,12 +891,12 @@ function Connection({
                 type='button'
                 size='sm'
                 variant={
-                  found.some((tool) => tool.ready) ? 'default' : 'outline'
+                  found.some((tool) => !tool.problem) ? 'default' : 'outline'
                 }
                 onClick={() => void goToModels()}
                 data-testid='add-agent-runtime-go'
               >
-                {found.some((tool) => tool.ready)
+                {found.some((tool) => !tool.problem)
                   ? t('agents.add.runtime.goToModels')
                   : t('agents.add.runtime.later')}
               </Button>
@@ -676,31 +911,42 @@ function Connection({
 function FoundRow({
   tool,
   name,
-  onRecheck,
+  runnerId,
+  onRechecked,
 }: {
   readonly tool: Found;
   readonly name: string;
-  readonly onRecheck: () => void;
+  readonly runnerId: string;
+  readonly onRechecked: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const command = TOOL_SIGN_IN[tool.tool];
   return (
     <div
       className='border-t px-3 py-2 text-sm'
       data-testid={`add-agent-found-${tool.tool}`}
+      data-problem={tool.problem ?? undefined}
     >
       <div className='flex flex-wrap items-center gap-2'>
-        {tool.ready ? (
-          <CheckIcon className='size-4 text-[oklch(0.55_0.14_150)]' />
-        ) : (
+        {tool.problem ? (
           <CircleAlertIcon className='size-4 text-amber-600' />
+        ) : (
+          <CheckIcon className='size-4 text-[oklch(0.55_0.14_150)]' />
         )}
         <span className='font-medium'>{TOOL_DISPLAY_NAMES[tool.tool]}</span>
         <span className='font-mono text-xs text-muted-foreground'>
           {tool.version}
         </span>
         <span className='flex-1' />
-        {tool.ready ? (
+        {tool.problem ? (
+          <>
+            {tool.known?.status === 'available' ? (
+              <span className='text-xs text-muted-foreground'>
+                {t('agents.add.runtime.othersWork')}
+              </span>
+            ) : null}
+            <AgTag tone='amber'>{problemLabel(t, tool.problem)}</AgTag>
+          </>
+        ) : (
           <>
             <span className='text-xs text-muted-foreground'>
               {tool.known
@@ -714,32 +960,23 @@ function FoundRow({
               <AgTag tone='blue'>{t('agents.add.new')}</AgTag>
             )}
           </>
-        ) : (
-          <>
-            {tool.known?.status === 'available' ? (
-              <span className='text-xs text-muted-foreground'>
-                {t('agents.add.runtime.othersWork')}
-              </span>
-            ) : null}
-            <AgTag tone='amber'>
-              {t('agents.available.status.needsSetup')}
-            </AgTag>
-          </>
         )}
       </div>
-      {tool.ready ? null : (
+      {tool.problem ? (
         <div className='mt-2 space-y-2 sm:pl-6'>
-          <p className='text-xs text-muted-foreground'>
-            {command
-              ? t('agents.add.runtime.runOn', { name })
-              : t('agents.available.setupUnknown')}
-          </p>
-          {command ? <CommandLine command={command} /> : null}
-          <Button type='button' size='sm' variant='outline' onClick={onRecheck}>
-            {t('agents.add.fix.recheck')}
-          </Button>
+          <ProblemFix
+            tool={tool.tool}
+            problem={tool.problem}
+            detail={tool.detail}
+            runOn={t('agents.add.runtime.runOn', { name })}
+          />
+          <RedetectTool
+            tool={tool.tool}
+            runnerId={runnerId}
+            onDone={onRechecked}
+          />
         </div>
-      )}
+      ) : null}
     </div>
   );
 }

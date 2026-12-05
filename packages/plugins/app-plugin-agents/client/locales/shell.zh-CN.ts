@@ -115,6 +115,10 @@ const shellZhCN: typeof shellEnUS = {
         disabled: '已停用',
       },
       fix: {
+        checkingOn: '正在 {{names}} 上重新检测…',
+        detected: '{{title}} 已重新检测。',
+        stillUnavailable: '{{title}} 仍不可用：{{reason}}。',
+        askOwner: '请运行环境的所有者重新检测。',
         keyPlaceholder: '粘贴 {{title}} 的 API 密钥',
         saveKey: '保存并连接',
         connectFailed: '连接失败：{{message}}。没有保存。',
@@ -124,6 +128,7 @@ const shellZhCN: typeof shellEnUS = {
         recheck: '重新检测',
       },
       fixed: {
+        ready: '{{title}} 现在可用。',
         connected: '{{title}} 已连接，找到 {{count}} 个对话模型。',
         enabled: '{{title}} 已启用。',
       },
@@ -159,6 +164,7 @@ const shellZhCN: typeof shellEnUS = {
         added: '已添加模型服务 {{title}}，找到 {{count}} 个对话模型',
       },
       runtime: {
+        signIn: '需要登录',
         intro:
           '还没有运行环境。运行环境是装了编码工具的电脑或服务器，Coding Agent 在那里读写文件、执行命令。',
         chooseTitle: '选择编码工具和使用范围',
@@ -191,7 +197,7 @@ const shellZhCN: typeof shellEnUS = {
           '在那台机器上确认工具已安装、能在终端里直接运行（在 PATH 中），然后重新检测。也可以回到第 1 步改选别的工具。',
         chooseAgain: '改选工具',
         joined: '{{name}} 已加入 · {{ready}} 可以添加',
-        joinedSome: '{{name}} 已加入 · {{ready}} 可以添加，{{needs}} 需要登录',
+        joinedSome: '{{name}} 已加入 · {{ready}} 可以添加，{{needs}} 需处理',
         joinedNone: '{{name}} 已加入 · 登录后可以添加模型',
       },
       defaults: {

@@ -6,7 +6,7 @@
  */
 import type { AgentTool } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import type {
   AgentView,
@@ -25,19 +25,37 @@ import { agentsKeys } from '../../api/keys.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { modelSuggestion } from '../../model-suggestion.js';
-import { ToolFix } from './add-agent-coding.js';
+import { RedetectTool, ToolFix } from './add-agent-coding.js';
 import type {
   AddedAgent,
   AddOutcome,
   AvailableSource,
   KindSources,
+  SourceEvents,
   SourceModel,
   UnavailableSource,
 } from './add-agent-sources.js';
 import { stateOf } from './agent-state.js';
 
-/** One page holds every model of a tool the drawer lists. */
+/** The largest page the API answers; a tool with more models is read page by page until all are in. */
 const ROWS_PAGE_SIZE = 200;
+
+/** Every model of a tool, all pages of them, so a search and "Added" see past the first page. */
+async function allRows(
+  api: ReturnType<typeof useAgentsApi>,
+  tool: AgentTool,
+): Promise<AvailableModel[]> {
+  const rows: AvailableModel[] = [];
+  for (let page = 1; ; page += 1) {
+    const answer = await api.availableModelRows(tool, {
+      page,
+      pageSize: ROWS_PAGE_SIZE,
+    });
+    rows.push(...answer.data);
+    if (answer.data.length === 0 || page * ROWS_PAGE_SIZE >= answer.meta.total)
+      return rows;
+  }
+}
 const keyOf = (tool: AgentTool, model: string) => `${tool}\u0000${model}`;
 
 function rowName(row: AvailableModel): { label: string; id: string } {
@@ -56,9 +74,11 @@ function rowName(row: AvailableModel): { label: string; id: string } {
 export function useCodingSources({
   agents,
   active,
+  events,
 }: {
   readonly agents: readonly AgentView[];
   readonly active: boolean;
+  readonly events: SourceEvents;
 }): KindSources & {
   readonly canAddSource: boolean;
   readonly groups: readonly AvailableModelGroup[];
@@ -66,7 +86,9 @@ export function useCodingSources({
 } {
   const { t, i18n } = useTranslation();
   const api = useAgentsApi();
+  const queryClient = useQueryClient();
   const canManage = useSetting('agents.runners', 'manage');
+  const canRead = useSetting('agents.runners', 'read');
   const groupsQuery = useQuery({
     queryKey: agentsKeys.availableModelGroups('', ''),
     queryFn: () => api.availableModelGroups({}),
@@ -75,21 +97,13 @@ export function useCodingSources({
   const groups = groupsQuery.data?.data ?? [];
   const rowQueries = useQueries({
     queries: groups.map((group) => ({
-      queryKey: agentsKeys.availableModelRows(group.tool, '', ''),
-      queryFn: () =>
-        api.availableModelRows(group.tool, {
-          page: 1,
-          pageSize: ROWS_PAGE_SIZE,
-        }),
+      queryKey: [...agentsKeys.availableModelRows(group.tool, '', ''), 'all'],
+      queryFn: () => allRows(api, group.tool),
       enabled: active && group.modelCount > 0,
     })),
   });
   const rowsOf = (index: number): readonly AvailableModel[] =>
-    rowQueries[index]?.data?.data ?? [];
-  const recheck = () => {
-    void groupsQuery.refetch();
-    for (const query of rowQueries) void query.refetch();
-  };
+    rowQueries[index]?.data ?? [];
 
   const available: AvailableSource[] = [];
   const unavailable: UnavailableSource[] = [];
@@ -128,6 +142,24 @@ export function useCodingSources({
               tags: [],
             };
           }),
+        actions: (
+          <RedetectTool
+            tool={group.tool}
+            variant='link'
+            onDone={async () => {
+              await queryClient.invalidateQueries({
+                queryKey: agentsKeys.availableModelsAll,
+              });
+              events.onReady(
+                group.tool,
+                t('agents.add.fix.detected', {
+                  title: TOOL_DISPLAY_NAMES[group.tool],
+                }),
+              );
+            }}
+          />
+        ),
+        pageLink: canRead,
       });
       return;
     }
@@ -137,7 +169,7 @@ export function useCodingSources({
       subtitle: runners,
       reason: t(`agents.available.status.${group.status}`),
       models: rows.map((row) => rowName(row).label),
-      fix: <ToolFix group={group} onRecheck={recheck} />,
+      fix: <ToolFix group={group} events={events} />,
     });
   });
 

@@ -380,6 +380,11 @@ const ptBR: LocaleResource<typeof enUS> = {
         disabled: 'Desligado',
       },
       fix: {
+        checkingOn: 'Detectando novamente em {{names}}…',
+        detected: '{{title}} foi detectado novamente.',
+        stillUnavailable: '{{title}} ainda não pode ser usado: {{reason}}.',
+        askOwner:
+          'Peça ao dono do ambiente de execução para detectar novamente.',
         keyPlaceholder: 'Cole a chave de API de {{title}}',
         saveKey: 'Salvar e conectar',
         connectFailed: 'Falha na conexão: {{message}}. Nada foi salvo.',
@@ -390,6 +395,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         recheck: 'Verificar novamente',
       },
       fixed: {
+        ready: '{{title}} agora está disponível.',
         connected:
           '{{title}} está conectado: {{count}} modelos de chat encontrados.',
         enabled: '{{title}} está ligado.',
@@ -432,6 +438,7 @@ const ptBR: LocaleResource<typeof enUS> = {
           'Serviço de modelos {{title}} adicionado: {{count}} modelos de chat encontrados.',
       },
       runtime: {
+        signIn: 'Requer login',
         intro:
           'Ainda não há ambiente de execução. Um ambiente de execução é um computador ou servidor com ferramentas de programação instaladas, onde os Coding Agents leem e gravam arquivos e executam comandos.',
         chooseTitle: 'Ferramentas de programação e escopo de uso',
@@ -472,7 +479,7 @@ const ptBR: LocaleResource<typeof enUS> = {
         chooseAgain: 'Escolher outras ferramentas',
         joined: '{{name}} entrou · {{ready}} podem ser adicionados',
         joinedSome:
-          '{{name}} entrou · {{ready}} podem ser adicionados, {{needs}} requer login',
+          '{{name}} entrou · {{ready}} pode ser adicionado, {{needs}} precisa de atenção',
         joinedNone: '{{name}} entrou · faça login para adicionar os modelos',
       },
       defaults: {

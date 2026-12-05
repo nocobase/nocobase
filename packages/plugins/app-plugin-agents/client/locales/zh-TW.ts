@@ -346,6 +346,10 @@ const zhTW: LocaleResource<typeof enUS> = {
         disabled: '已停用',
       },
       fix: {
+        checkingOn: '正在 {{names}} 上重新偵測…',
+        detected: '{{title}} 已重新偵測。',
+        stillUnavailable: '{{title}} 仍無法使用：{{reason}}。',
+        askOwner: '請執行環境的擁有者重新偵測。',
         keyPlaceholder: '貼上 {{title}} 的 API Key',
         saveKey: '儲存並連線',
         connectFailed: '連線失敗：{{message}}。沒有儲存。',
@@ -355,6 +359,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         recheck: '重新偵測',
       },
       fixed: {
+        ready: '{{title}} 現在可用。',
         connected: '{{title}} 已連線，找到 {{count}} 個對話模型。',
         enabled: '{{title}} 已啟用。',
       },
@@ -390,6 +395,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         added: '已新增模型服務 {{title}}，找到 {{count}} 個對話模型',
       },
       runtime: {
+        signIn: '需要登入',
         intro:
           '還沒有執行環境。執行環境是裝了編碼工具的電腦或伺服器，Coding Agent 在那裡讀寫檔案、執行指令。',
         chooseTitle: '選擇編碼工具和使用範圍',
@@ -422,7 +428,7 @@ const zhTW: LocaleResource<typeof enUS> = {
           '在那台機器上確認工具已安裝、能在終端機裡直接執行（在 PATH 中），然後重新偵測。也可以回到第 1 步改選別的工具。',
         chooseAgain: '改選工具',
         joined: '{{name}} 已加入 · {{ready}} 可以新增',
-        joinedSome: '{{name}} 已加入 · {{ready}} 可以新增，{{needs}} 需要登入',
+        joinedSome: '{{name}} 已加入 · {{ready}} 可以新增，{{needs}} 需處理',
         joinedNone: '{{name}} 已加入 · 登入後可以新增模型',
       },
       defaults: {

@@ -366,6 +366,11 @@ const deDE: LocaleResource<typeof enUS> = {
         disabled: 'Ausgeschaltet',
       },
       fix: {
+        checkingOn: 'Erneute Erkennung auf {{names}} …',
+        detected: '{{title}} wurde erneut erkannt.',
+        stillUnavailable: '{{title}} ist noch nicht nutzbar: {{reason}}.',
+        askOwner:
+          'Bitten Sie den Eigentümer der Laufzeitumgebung, erneut zu erkennen.',
         keyPlaceholder: 'API-Schlüssel von {{title}} einfügen',
         saveKey: 'Speichern und verbinden',
         connectFailed:
@@ -377,6 +382,7 @@ const deDE: LocaleResource<typeof enUS> = {
         recheck: 'Erneut prüfen',
       },
       fixed: {
+        ready: '{{title}} ist jetzt verfügbar.',
         connected: '{{title}} ist verbunden: {{count}} Chat-Modelle gefunden.',
         enabled: '{{title}} ist eingeschaltet.',
       },
@@ -418,6 +424,7 @@ const deDE: LocaleResource<typeof enUS> = {
           'Modelldienst {{title}} hinzugefügt: {{count}} Chat-Modelle gefunden.',
       },
       runtime: {
+        signIn: 'Anmeldung nötig',
         intro:
           'Noch keine Laufzeitumgebung. Eine Laufzeitumgebung ist ein Computer oder Server mit installierten Coding-Tools, auf dem Coding Agents Dateien lesen und schreiben und Befehle ausführen.',
         chooseTitle: 'Coding-Tools und Nutzungsbereich',
@@ -452,7 +459,7 @@ const deDE: LocaleResource<typeof enUS> = {
         chooseAgain: 'Andere Tools wählen',
         joined: '{{name}} beigetreten · {{ready}} hinzufügbar',
         joinedSome:
-          '{{name}} beigetreten · {{ready}} hinzufügbar, {{needs}} erfordert Anmeldung',
+          '{{name}} verbunden · {{ready}} kann hinzugefügt werden, {{needs}} braucht Aufmerksamkeit',
         joinedNone:
           '{{name}} beigetreten · melden Sie sich an, um seine Modelle hinzuzufügen',
       },

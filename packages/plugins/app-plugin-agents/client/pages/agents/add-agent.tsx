@@ -41,7 +41,6 @@ import {
   SheetTitle,
 } from '../../components/ui/sheet.js';
 import { Spinner } from '../../components/ui/spinner.js';
-import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { errorText, useNotify } from '../../hooks/use-notify.js';
 import { AccordionSection, FLASH_KEYFRAMES } from './add-agent-accordion.js';
 import { ServiceForm } from './add-agent-chat.js';
@@ -171,7 +170,11 @@ function AddFlow({
     },
   };
   const chat = useChatSources({ agents, active: kind === 'chat', events });
-  const coding = useCodingSources({ agents, active: kind === 'coding' });
+  const coding = useCodingSources({
+    agents,
+    active: kind === 'coding',
+    events,
+  });
   const current = kind === 'chat' ? chat : coding;
   const picked = selected[kind];
   const searching = query.trim() !== '';
@@ -249,16 +252,76 @@ function AddFlow({
     }
   }
 
+  const addSection = (
+    <AccordionSection
+      id={ADD_SOURCE_ID}
+      open={isOpen(ADD_SOURCE_ID)}
+      onToggle={() => toggle(ADD_SOURCE_ID)}
+      testId='add-agent-add-source'
+      header={
+        <>
+          <span className='shrink-0 font-medium text-primary'>
+            {t(
+              kind === 'chat'
+                ? 'agents.add.addService'
+                : 'agents.add.addRuntime',
+            )}
+          </span>
+          <span className='hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block'>
+            {empty
+              ? ''
+              : t(
+                  kind === 'chat'
+                    ? 'agents.add.addServiceHint'
+                    : 'agents.add.addRuntimeHint',
+                )}
+          </span>
+          {empty ? (
+            <AgTag tone='amber' className='ml-auto'>
+              {t('agents.add.firstStep')}
+            </AgTag>
+          ) : null}
+        </>
+      }
+    >
+      {!current.canAddSource ? (
+        <p className='px-3 py-3.5 text-sm text-muted-foreground sm:pl-9'>
+          {t(
+            kind === 'chat'
+              ? 'agents.add.askAdminService'
+              : 'agents.add.askAdminRuntime',
+          )}
+        </p>
+      ) : kind === 'chat' ? (
+        <ServiceForm
+          key={formKey}
+          first={empty}
+          services={chat.services}
+          events={events}
+        />
+      ) : (
+        <RuntimeForm
+          key={formKey}
+          first={empty}
+          groups={coding.groups}
+          events={events}
+        />
+      )}
+    </AccordionSection>
+  );
   let sections: ReactNode;
   if (current.error)
     sections = (
-      <div className='p-3'>
-        <AgLoadError
-          title={t('agents.loadFailed')}
-          error={current.error}
-          onRetry={current.retry}
-        />
-      </div>
+      <>
+        <div className='p-3'>
+          <AgLoadError
+            title={t('agents.loadFailed')}
+            error={current.error}
+            onRetry={current.retry}
+          />
+        </div>
+        {addSection}
+      </>
     );
   else if (current.loading)
     sections = (
@@ -313,63 +376,7 @@ function AddFlow({
           onToggle={() => toggle(ADDED_ID)}
           onEdit={onEdit}
         />
-        {searching ? null : (
-          <AccordionSection
-            id={ADD_SOURCE_ID}
-            open={isOpen(ADD_SOURCE_ID)}
-            onToggle={() => toggle(ADD_SOURCE_ID)}
-            testId='add-agent-add-source'
-            header={
-              <>
-                <span className='shrink-0 font-medium text-primary'>
-                  {t(
-                    kind === 'chat'
-                      ? 'agents.add.addService'
-                      : 'agents.add.addRuntime',
-                  )}
-                </span>
-                <span className='hidden min-w-0 flex-1 truncate text-xs text-muted-foreground sm:block'>
-                  {empty
-                    ? ''
-                    : t(
-                        kind === 'chat'
-                          ? 'agents.add.addServiceHint'
-                          : 'agents.add.addRuntimeHint',
-                      )}
-                </span>
-                {empty ? (
-                  <AgTag tone='amber' className='ml-auto'>
-                    {t('agents.add.firstStep')}
-                  </AgTag>
-                ) : null}
-              </>
-            }
-          >
-            {!current.canAddSource ? (
-              <p className='px-3 py-3.5 text-sm text-muted-foreground sm:pl-9'>
-                {t(
-                  kind === 'chat'
-                    ? 'agents.add.askAdminService'
-                    : 'agents.add.askAdminRuntime',
-                )}
-              </p>
-            ) : kind === 'chat' ? (
-              <ServiceForm
-                key={formKey}
-                first={empty}
-                services={chat.services}
-                events={events}
-              />
-            ) : (
-              <RuntimeForm
-                key={formKey}
-                first={empty}
-                groups={coding.groups}
-                events={events}
-              />
-            )}
-          </AccordionSection>
-        )}
+        {searching ? null : addSection}
       </>
     );
   }
@@ -528,8 +535,6 @@ function SourceSection({
   readonly onPick: (next: ReadonlySet<string>) => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const api = useAgentsApi();
-  const notify = useNotify();
   const searching = query.trim() !== '';
   const models = source.models.filter((model) => matchesModel(model, query));
   const shown = showAll ? models : models.slice(0, MODELS_SHOWN);
@@ -540,24 +545,6 @@ function SourceSection({
     if (next.has(key)) next.delete(key);
     else next.add(key);
     onPick(next);
-  };
-  const testConnection = async () => {
-    try {
-      const check = await api.checkConnection({
-        service: source.id,
-        model: source.models[0]?.key.split('\u0000')[1] ?? '',
-        kind: 'chat',
-        dimensions: null,
-      });
-      if (check.ok) notify.success(t('agents.add.connectionOk'));
-      else
-        notify.error(
-          undefined,
-          t('agents.add.connectionFailed', { message: check.message ?? '' }),
-        );
-    } catch (error) {
-      notify.error(error);
-    }
   };
   return (
     <AccordionSection
@@ -598,26 +585,20 @@ function SourceSection({
           )}
         </span>
         <span className='flex-1' />
-        {kind === 'chat' ? (
-          <button
-            type='button'
-            className='text-primary hover:underline'
-            onClick={() => void testConnection()}
+        {source.actions}
+        {source.pageLink ? (
+          <Link
+            to={`${SYSTEM_SETTINGS_ROUTE_PATH}/${kind === 'chat' ? 'models' : 'runtimes'}`}
+            className='inline-flex items-center gap-1 text-primary hover:underline'
           >
-            {t('agents.add.testConnection')}
-          </button>
+            {t(
+              kind === 'chat'
+                ? 'agents.add.editService'
+                : 'agents.add.viewRuntimes',
+            )}
+            <ExternalLinkIcon className='size-3' />
+          </Link>
         ) : null}
-        <Link
-          to={`${SYSTEM_SETTINGS_ROUTE_PATH}/${kind === 'chat' ? 'models' : 'runtimes'}`}
-          className='inline-flex items-center gap-1 text-primary hover:underline'
-        >
-          {t(
-            kind === 'chat'
-              ? 'agents.add.editService'
-              : 'agents.add.viewRuntimes',
-          )}
-          <ExternalLinkIcon className='size-3' />
-        </Link>
         {models.length > 1 ? (
           <button
             type='button'

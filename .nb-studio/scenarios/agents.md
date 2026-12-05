@@ -25,7 +25,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-chat-agent",
     "title": "An administrator adds Chat Agents by checking models",
-    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; models that already have an agent are listed only under Added, where a name opens that agent's settings.",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; models that already have an agent are listed only under Added, where a name opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
     "permission": true
   },
   {
@@ -43,7 +43,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-runtime-inline",
     "title": "An administrator connects a runtime from Add agent",
-    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, or needing sign-in with its command; Choose models then shows the tool's models ready to check.",
+    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the button reads Later and opens Unavailable now, and when none was found the drawer says to install them on the PATH and offers Choose other tools.",
     "permission": true,
     "requires": ["runner"]
   },
@@ -139,6 +139,13 @@ function: Agent configuration and runs
     "title": "A member sees the usage of their own runs and only Usage viewers see everyone's",
     "expected": "Without Usage · View, a member sees usage only for runs they started or own and no Prices tab. An identity holding Usage · View sees every run's usage and the prices, but cannot change prices without Usage · Manage.",
     "permission": true
+  },
+  {
+    "key": "agents.add-redetect-tool",
+    "title": "An administrator detects a coding tool again after signing it in",
+    "expected": "Under Unavailable now, Check again on a tool that needed sign-in names the runtimes it asks and, once they report it ready, moves the tool up among the sources, opened, with its models to check.",
+    "permission": true,
+    "requires": ["runner"]
   }
 ]
 ```

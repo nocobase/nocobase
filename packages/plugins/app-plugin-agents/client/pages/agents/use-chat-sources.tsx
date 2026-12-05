@@ -10,6 +10,7 @@ import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { AgentView } from '../../../shared/agents.js';
 import type {
   ModelOption,
+  ModelService,
   ModelServiceView,
   ProviderModel,
 } from '../../../shared/models.js';
@@ -17,7 +18,7 @@ import { agentsKeys } from '../../api/keys.js';
 import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { hostOf, serviceStatus } from '../../online/model.js';
-import { EnableService, SaveKey } from './add-agent-chat.js';
+import { EnableService, SaveKey, TestConnection } from './add-agent-chat.js';
 import type {
   AddedAgent,
   AddOutcome,
@@ -33,7 +34,7 @@ const keyOf = (service: string, model: string) => `${service}\u0000${model}`;
 
 /** The chat models a service could add: those it offers, then those its provider lists that it does not offer. */
 function chatModelsOf(
-  service: ModelServiceView,
+  service: Pick<ModelService, 'models'>,
   listed: readonly ProviderModel[] | undefined,
 ): ModelOption[] {
   const offered = service.models.filter((model) => model.kind === 'chat');
@@ -59,22 +60,35 @@ export function useChatSources({
   readonly events: SourceEvents;
 }): KindSources & {
   readonly canAddSource: boolean;
+  /** Testing a service's connection needs managing model services. */
+  readonly canTest: boolean;
   readonly services: readonly ModelServiceView[];
   readonly add: (keys: readonly string[]) => Promise<AddOutcome>;
 } {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const queryClient = useQueryClient();
+  const canRead = useSetting('agents.services', 'read');
   const canManage = useSetting('agents.services', 'manage');
+  // Who reads model services sees every service, those that cannot answer included; anyone else adds from the
+  // model catalog every signed-in person reads: the enabled services and the chat models they offer.
   const services = useQuery({
     queryKey: agentsKeys.services,
     queryFn: () => api.services(),
-    enabled: active,
+    enabled: active && canRead,
   });
+  const catalog = useQuery({
+    queryKey: agentsKeys.models,
+    queryFn: () => api.models(),
+    enabled: active && !canRead,
+  });
+  const source = canRead ? services : catalog;
   const list = services.data ?? [];
-  const usable = list.filter((service) =>
-    ['on', 'noModels'].includes(serviceStatus(service)),
-  );
+  const usable: readonly ModelService[] = canRead
+    ? list.filter((service) =>
+        ['on', 'noModels'].includes(serviceStatus(service)),
+      )
+    : (catalog.data?.services ?? []);
   // Who manages model services also sees the chat models a provider lists but the service does not offer yet.
   const listed = useQueries({
     queries: usable.map((service) => ({
@@ -97,7 +111,8 @@ export function useChatSources({
   const available: AvailableSource[] = usable.map((service, index) => ({
     id: service.name,
     title: service.title,
-    subtitle: hostOf(service) ?? '',
+    subtitle:
+      'baseUrl' in service ? (hostOf(service as ModelServiceView) ?? '') : '',
     models: chatModelsOf(service, listed[index]?.data)
       .filter((model) => !taken.has(keyOf(service.name, model.value)))
       .map((model): SourceModel => ({
@@ -109,6 +124,15 @@ export function useChatSources({
           ? [t('agents.add.tags.webSearch')]
           : [],
       })),
+
+    actions:
+      canManage && service.models.some((model) => model.kind === 'chat') ? (
+        <TestConnection
+          service={service.name}
+          model={service.models.find((model) => model.kind === 'chat')!.value}
+        />
+      ) : null,
+    pageLink: canRead,
   }));
   const unavailable: UnavailableSource[] = list
     .filter((service) => ['off', 'noKey'].includes(serviceStatus(service)))
@@ -158,7 +182,7 @@ export function useChatSources({
     const created: { readonly id: string }[] = [];
     const failed = new Map<string, unknown>();
     for (const [name, models] of byService) {
-      const service = list.find((item) => item.name === name);
+      const service = usable.find((item) => item.name === name);
       try {
         if (!service) throw new Error(name);
         // The models become chat models the service offers, as the Model services page then shows.
@@ -201,13 +225,14 @@ export function useChatSources({
   }
 
   return {
-    loading: active && !services.data && !services.isError,
-    error: services.isError && !services.data ? services.error : null,
-    retry: () => void services.refetch(),
+    loading: active && !source.data && !source.isError,
+    error: source.isError && !source.data ? source.error : null,
+    retry: () => void source.refetch(),
     available,
     unavailable,
     added,
     canAddSource: canManage,
+    canTest: canManage,
     services: list,
     add,
   };

@@ -390,6 +390,11 @@ const ruRU: LocaleResource<typeof enUS> = {
         disabled: 'Выключен',
       },
       fix: {
+        checkingOn: 'Повторное обнаружение на {{names}}…',
+        detected: '{{title}} обнаружен заново.',
+        stillUnavailable: '{{title}} пока нельзя использовать: {{reason}}.',
+        askOwner:
+          'Попросите владельца среды выполнения запустить обнаружение снова.',
         keyPlaceholder: 'Вставьте API-ключ {{title}}',
         saveKey: 'Сохранить и подключить',
         connectFailed: 'Ошибка подключения: {{message}}. Ничего не сохранено.',
@@ -400,6 +405,7 @@ const ruRU: LocaleResource<typeof enUS> = {
         recheck: 'Проверить снова',
       },
       fixed: {
+        ready: '{{title}} теперь доступен.',
         connected: '{{title}} подключён: найдено чат-моделей: {{count}}.',
         enabled: '{{title}} включён.',
       },
@@ -442,6 +448,7 @@ const ruRU: LocaleResource<typeof enUS> = {
           'Сервис моделей {{title}} добавлен: найдено чат-моделей: {{count}}.',
       },
       runtime: {
+        signIn: 'Нужен вход',
         intro:
           'Сред выполнения пока нет. Среда выполнения — это компьютер или сервер с установленными инструментами разработки, где Coding Agent читают и записывают файлы и выполняют команды.',
         chooseTitle: 'Инструменты разработки и область использования',
@@ -484,7 +491,7 @@ const ruRU: LocaleResource<typeof enUS> = {
         chooseAgain: 'Выбрать другие инструменты',
         joined: '{{name}} подключилась · можно добавить: {{ready}}',
         joinedSome:
-          '{{name}} подключилась · можно добавить: {{ready}}, требует входа: {{needs}}',
+          '{{name}} подключена · {{ready}} можно добавить, {{needs}} требует внимания',
         joinedNone: '{{name}} подключилась · войдите, чтобы добавить её модели',
       },
       defaults: {

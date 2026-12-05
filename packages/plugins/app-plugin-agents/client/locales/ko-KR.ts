@@ -355,6 +355,11 @@ const koKR: LocaleResource<typeof enUS> = {
         disabled: '꺼짐',
       },
       fix: {
+        checkingOn: '{{names}}에서 다시 감지하는 중…',
+        detected: '{{title}}을(를) 다시 감지했습니다.',
+        stillUnavailable:
+          '{{title}}은(는) 아직 사용할 수 없습니다: {{reason}}.',
+        askOwner: '실행 환경 소유자에게 다시 감지를 요청하세요.',
         keyPlaceholder: '{{title}}의 API 키 붙여넣기',
         saveKey: '저장하고 연결',
         connectFailed: '연결 실패: {{message}}. 아무것도 저장되지 않았습니다.',
@@ -364,6 +369,7 @@ const koKR: LocaleResource<typeof enUS> = {
         recheck: '다시 확인',
       },
       fixed: {
+        ready: '{{title}}을(를) 이제 사용할 수 있습니다.',
         connected: '{{title}}에 연결됨: 채팅 모델 {{count}}개를 찾았습니다.',
         enabled: '{{title}}을(를) 켰습니다.',
       },
@@ -404,6 +410,7 @@ const koKR: LocaleResource<typeof enUS> = {
           '모델 서비스 {{title}}을(를) 추가했습니다: 채팅 모델 {{count}}개를 찾았습니다.',
       },
       runtime: {
+        signIn: '로그인 필요',
         intro:
           '아직 실행 환경이 없습니다. 실행 환경은 코딩 도구가 설치된 컴퓨터나 서버로, Coding Agent가 그곳에서 파일을 읽고 쓰며 명령을 실행합니다.',
         chooseTitle: '코딩 도구와 사용 범위',
@@ -438,7 +445,7 @@ const koKR: LocaleResource<typeof enUS> = {
         chooseAgain: '다른 도구 선택',
         joined: '{{name}} 참여 · {{ready}} 추가 가능',
         joinedSome:
-          '{{name}} 참여 · {{ready}} 추가 가능, {{needs}} 로그인 필요',
+          '{{name}} 연결됨 · {{ready}} 추가 가능, {{needs}} 조치 필요',
         joinedNone: '{{name}} 참여 · 로그인하면 모델을 추가할 수 있습니다',
       },
       defaults: {
