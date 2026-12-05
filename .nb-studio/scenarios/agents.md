@@ -31,7 +31,13 @@ function: Agent configuration and runs
   {
     "key": "agents.add-chat-agent",
     "title": "An administrator adds Chat Agents by checking models",
-    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model whose agent is enabled stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and reads \"ask an administrator\" under Add model service.",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model whose agent is enabled stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and no Add model service or Add by model ID.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-chat-by-id",
+    "title": "An administrator adds a Chat Agent for a model the service does not list",
+    "expected": "Under a connected service, Add by model ID with a new case-sensitive ID lists it checked and marked Added by ID, and the footer counts it as added by ID; an empty ID asks for one, an ID whose agent is enabled names that agent, and a listed ID checks its row instead. A search that matches nothing offers Add <ID> to <service> for each connected service. After Add 1 the model appears on the Model services page under that service and as an enabled Chat Agent, while an unchecked or removed ID changes nothing. A service whose provider lists no models shows the ID input open. A member without model service management sees no ID entry and is told to ask an administrator when the search matches nothing.",
     "permission": true
   },
   {

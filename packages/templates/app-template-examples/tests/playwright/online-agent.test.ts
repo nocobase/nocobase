@@ -560,6 +560,280 @@ test('enables disabled agents again from Add agent, keeping their settings', asy
   }
 });
 
+test('adds a chat model by its id from Add agent, and only for who manages model services', async ({
+  page,
+  browser,
+}) => {
+  const app = applicationUrl!.replace(/\/$/, '');
+  const headers = { origin: new URL(app).origin };
+  const mutationHeaders = () => ({
+    ...headers,
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  });
+  const suffix = randomUUID().slice(0, 8);
+  const tag = `v14-${suffix}`;
+  const title = `Local model ${suffix}`;
+  const role = `agent-manager-${suffix}`;
+  const fixture = await createOnlineAgentModelFixture();
+  let service: string | undefined;
+  let memberId: string | undefined;
+  let roleCreated = false;
+  const member = await browser.newContext({
+    locale: 'en-US',
+    viewport: { width: 1440, height: 1000 },
+  });
+  const screenshot = async (name: string, target = page) => {
+    const directory = process.env.E2E_SCREENSHOT_DIR;
+    if (!directory) return;
+    await mkdir(directory, { recursive: true });
+    await target.screenshot({
+      path: path.join(directory, name),
+      animations: 'disabled',
+    });
+  };
+  const serviceModels = async () => {
+    const response = await page.request.get(app + '/api/agents/services', {
+      headers,
+    });
+    expect(response.status()).toBe(200);
+    const found = (
+      (await response.json()).data as {
+        name: string;
+        models: { value: string }[];
+      }[]
+    ).find((item) => item.name === service);
+    return found!.models.map((model) => model.value);
+  };
+  try {
+    await page.goto(app + '/login');
+    await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    const post = (route: string, data: unknown) =>
+      page.request.post(app + '/api/' + route, {
+        headers: mutationHeaders(),
+        data,
+      });
+    // One listed model already has an enabled agent.
+    const listed = `${tag}-listed`;
+    const serviceResponse = await post('agents/services', {
+      title,
+      provider: 'openai-compatible',
+      baseUrl: fixture.url,
+      apiKey: 'isolated-local-fixture-only',
+      enabled: true,
+      models: [{ value: listed, kind: 'chat' }],
+    });
+    expect(serviceResponse.status()).toBe(201);
+    service = (await serviceResponse.json()).data.name as string;
+    const chatResponse = await post('agents/chatAgents', {
+      modelService: service,
+      agents: [{ model: listed }],
+    });
+    expect(chatResponse.status()).toBe(201);
+    const listedAgent = (await chatResponse.json()).data[0] as {
+      name: string;
+    };
+
+    await page.goto(app + '/settings/agents');
+    const drawer = page.getByTestId('add-agent');
+    const submit = drawer.getByTestId('add-agent-submit');
+    const hint = drawer.getByTestId('add-agent-hint');
+    const source = drawer.getByTestId(`add-agent-source-${service}`);
+    const header = drawer.getByTestId(`add-agent-source-${service}-header`);
+    const input = drawer.getByTestId(`add-agent-by-id-input-${service}`);
+    const note = drawer.getByTestId(`add-agent-by-id-note-${service}`);
+    const openSource = async () => {
+      await page.getByTestId('agents-available-open').click();
+      // The models the provider lists arrive later and may open the service by default: wait for them first.
+      await expect(
+        source.getByTestId('add-agent-model-fixture-chat'),
+      ).toBeAttached();
+      if ((await header.getAttribute('aria-expanded')) !== 'true')
+        await header.click();
+      await expect(header).toHaveAttribute('aria-expanded', 'true');
+    };
+
+    // Below the service's models: an empty id, an id with an enabled agent, then a new one.
+    await openSource();
+    await source.getByTestId(`add-agent-by-id-${service}`).click();
+    await expect(input).toBeFocused();
+    await drawer
+      .getByTestId(`add-agent-by-id-form-${service}`)
+      .getByRole('button', { name: 'Add', exact: true })
+      .click();
+    await expect(note).toHaveText('Enter a model ID.');
+    await input.fill(listed);
+    await input.press('Enter');
+    await expect(note).toHaveText(
+      `${title} already has this model, added as ${listedAgent.name}.`,
+    );
+    await screenshot('add-agent-by-id-duplicate.png');
+    const typed = `${tag}-Preview`;
+    await input.fill(typed);
+    await input.press('Enter');
+    const typedRow = source.getByTestId(`add-agent-model-${typed}`);
+    await expect(typedRow.getByRole('checkbox')).toBeChecked();
+    await expect(typedRow).toContainText('Added by ID');
+    await expect(typedRow).toContainText(
+      `Joins the models of ${title} with an agent when you add`,
+    );
+    await expect(hint).toHaveText('1 selected (1 by ID)');
+    await expect(submit).toHaveText('Add 1');
+    await screenshot('add-agent-by-id.png');
+
+    // A search that matches nothing adds the query to this service; removed, it changes nothing.
+    const dropped = `${tag}-dropped`;
+    await drawer.getByTestId('add-agent-search').fill(dropped);
+    const noMatch = drawer.getByTestId('add-agent-no-match');
+    await expect(noMatch).toContainText(
+      `No model matches “${dropped}”. Add it by model ID:`,
+    );
+    await screenshot('add-agent-by-id-no-match.png');
+    await noMatch.getByTestId(`add-agent-no-match-${service}`).click();
+    await expect(drawer.getByTestId('add-agent-search')).toHaveValue('');
+    const droppedRow = source.getByTestId(`add-agent-model-${dropped}`);
+    await expect(droppedRow.getByRole('checkbox')).toBeChecked();
+    await expect(submit).toHaveText('Add 2');
+    await droppedRow.getByTestId(`add-agent-remove-${dropped}`).click();
+    await expect(droppedRow).toHaveCount(0);
+    await expect(submit).toHaveText('Add 1');
+    await submit.click();
+    await expect(
+      page.getByText('Added 1 agent.', { exact: true }),
+    ).toBeVisible();
+    await expect(drawer).toBeHidden();
+    expect(await serviceModels()).toEqual([listed, typed]);
+    await expect(
+      page.getByText(`${title} · ${typed}`, { exact: true }),
+    ).toBeVisible();
+
+    // On a phone the same entry fits, and its added model is locked afterwards.
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openSource();
+    await expect(
+      source
+        .getByTestId(/^add-agent-added-/)
+        .filter({ hasText: typed })
+        .getByRole('checkbox'),
+    ).toBeDisabled();
+    await source.getByTestId(`add-agent-by-id-${service}`).click();
+    const phone = `${tag}-phone`;
+    await input.fill(phone);
+    await input.press('Enter');
+    const phoneRow = source.getByTestId(`add-agent-model-${phone}`);
+    await expect(phoneRow.getByRole('checkbox')).toBeChecked();
+    await expect(submit).toBeInViewport();
+    await phoneRow.evaluate((row) => row.scrollIntoView({ block: 'center' }));
+    await screenshot('add-agent-by-id-phone.png');
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+    // Closed without adding: the service is unchanged.
+    expect(await serviceModels()).toEqual([listed, typed]);
+    await page.setViewportSize({ width: 1440, height: 1000 });
+
+    // Who manages agents but not model services can neither add by id in the drawer nor change the service directly.
+    const createdRole = await post('authorization/permissionSets', {
+      key: role,
+      title: 'Agent manager',
+      grants: [
+        {
+          resource: { type: 'settings', id: 'agents.agents' },
+          actions: [{ action: 'read' }, { action: 'manage' }],
+        },
+      ],
+    });
+    expect(createdRole.status(), await createdRole.text()).toBe(201);
+    roleCreated = true;
+    const registered = await member.request.post(
+      app + '/api/auth/sign-up/email',
+      {
+        headers,
+        data: {
+          email: `${role}@example.test`,
+          name: 'Agent manager',
+          password: 'Synthetic-agent-manager-fixture',
+        },
+      },
+    );
+    expect(registered.status()).toBe(200);
+    memberId = (await registered.json()).user.id as string;
+    expect(
+      (
+        await post(`authorization/permissionSets/${role}/assignments`, {
+          id: randomUUID(),
+          subject: { type: 'user', id: memberId },
+        })
+      ).status(),
+    ).toBe(201);
+    const memberPage = await member.newPage();
+    await memberPage.goto(app + '/settings/agents');
+    await memberPage.getByTestId('agents-available-open').click();
+    const memberDrawer = memberPage.getByTestId('add-agent');
+    await expect(
+      memberDrawer.getByTestId(`add-agent-source-${service}`),
+    ).toBeVisible();
+    await expect(
+      memberDrawer.getByTestId(`add-agent-by-id-${service}`),
+    ).toHaveCount(0);
+    await expect(memberDrawer.getByTestId('add-agent-add-source')).toHaveCount(
+      0,
+    );
+    const missing = `${tag}-missing`;
+    await memberDrawer.getByTestId('add-agent-search').fill(missing);
+    await expect(memberDrawer.getByTestId('add-agent-no-match')).toHaveText(
+      `No model matches “${missing}”. To use a model the list lacks, ask an administrator to add it under Model services.`,
+    );
+    await screenshot('add-agent-by-id-member.png', memberPage);
+    const refused = await member.request.patch(
+      app + `/api/agents/services/${service}`,
+      {
+        headers: mutationHeaders(),
+        data: { models: [{ value: missing, kind: 'chat' }] },
+      },
+    );
+    expect(refused.status()).toBe(403);
+    const unlisted = await member.request.post(app + '/api/agents/chatAgents', {
+      headers: mutationHeaders(),
+      data: { modelService: service, agents: [{ model: missing }] },
+    });
+    expect(unlisted.status()).toBe(400);
+    expect((await unlisted.json()).error.metadata).toMatchObject({
+      reason: 'MODEL_UNAVAILABLE',
+    });
+  } finally {
+    await member.close();
+    if (roleCreated)
+      await page.request.delete(
+        app + `/api/authorization/permissionSets/${role}`,
+        { headers: mutationHeaders() },
+      );
+    if (memberId)
+      await page.request.delete(app + `/api/users/${memberId}?confirm=true`, {
+        headers: mutationHeaders(),
+      });
+    if (service) {
+      const list = await page.request.get(app + '/api/agents', { headers });
+      if (list.ok())
+        for (const item of (await list.json()).data as {
+          id: string;
+          chat?: { modelService: string } | null;
+        }[])
+          if (item.chat?.modelService === service)
+            await page.request.delete(app + `/api/agents/${item.id}`, {
+              headers,
+            });
+      await page.request.delete(app + `/api/agents/services/${service}`, {
+        headers,
+      });
+    }
+    await fixture.close();
+  }
+});
+
 test('keeps disabled agents that cannot run now out of reach in Add agent, but open to view', async ({
   page,
 }) => {
