@@ -120,6 +120,8 @@ const agentChatZhCN: AgentChatLocale = {
     unarchive: '取消归档',
     you: '我',
     agentGone: '已删除的 Agent',
+    chatAgentGone:
+      '这个会话的 Agent 已不可用：可以查看会话，但不能继续。请换一个 Agent 开始新会话。',
     anyAgent: 'Agent',
     loadFailed: '无法加载这条对话',
     notFound: '这条对话无法打开',

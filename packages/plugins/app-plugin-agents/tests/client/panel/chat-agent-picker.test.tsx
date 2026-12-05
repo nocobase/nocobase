@@ -204,3 +204,30 @@ it('lists the Chat Agents by name with no thinking level to choose: the agent se
   await user.keyboard('{Escape}');
   expect(configPatches()).toEqual([]);
 });
+
+it('keeps a chat whose Chat Agent is gone readable, says so and takes no new message', async () => {
+  // A chat-panel chat with no models of an application's scope: its Chat Agent decides whether it may continue.
+  config = {
+    ...config,
+    model: [],
+    selectedModel: { modelService: 'local', model: 'gone' },
+  };
+  mount();
+  expect(await screen.findByTestId('chat-agent-gone')).toHaveTextContent(
+    'This conversation’s agent is no longer available: you can read the conversation, but not continue it. Start a new one with another agent.',
+  );
+  await userEvent
+    .setup()
+    .type(await screen.findByRole('textbox'), 'Still there?');
+  expect(screen.getByTestId('chat-send')).toBeDisabled();
+});
+
+it('takes new messages while the chat’s Chat Agent can answer', async () => {
+  config = { ...config, model: [] };
+  mount();
+  await userEvent
+    .setup()
+    .type(await screen.findByRole('textbox'), 'Still there?');
+  await waitFor(() => expect(screen.getByTestId('chat-send')).toBeEnabled());
+  expect(screen.queryByTestId('chat-agent-gone')).toBeNull();
+});

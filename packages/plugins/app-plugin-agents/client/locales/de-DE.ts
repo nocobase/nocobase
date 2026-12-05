@@ -1609,6 +1609,8 @@ const deDE: LocaleResource<typeof enUS> = {
     unarchive: 'Aus dem Archiv holen',
     you: 'Sie',
     agentGone: 'Gelöschter Agent',
+    chatAgentGone:
+      'Der Agent dieser Unterhaltung ist nicht mehr verfügbar: Sie können die Unterhaltung lesen, aber nicht fortsetzen. Beginnen Sie eine neue mit einem anderen Agent.',
     anyAgent: 'Agent',
     loadFailed: 'Die Unterhaltung konnte nicht geladen werden',
     notFound: 'Diese Unterhaltung kann nicht geöffnet werden',

@@ -1583,6 +1583,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     unarchive: '取消封存',
     you: '我',
     agentGone: '已刪除的 Agent',
+    chatAgentGone:
+      '這個會話的 Agent 已無法使用：可以查看會話，但不能繼續。請換一個 Agent 開始新會話。',
     anyAgent: '代理',
     loadFailed: '無法載入這則對話',
     notFound: '這則對話無法開啟',

@@ -1573,6 +1573,8 @@ const jaJP: LocaleResource<typeof enUS> = {
     unarchive: 'アーカイブを解除',
     you: 'あなた',
     agentGone: '削除された Agent',
+    chatAgentGone:
+      'この会話の Agent は利用できなくなりました。会話は閲覧できますが、続けることはできません。別の Agent で新しい会話を始めてください。',
     anyAgent: 'エージェント',
     loadFailed: '会話を読み込めませんでした',
     notFound: 'この会話は開けません',

@@ -1537,6 +1537,8 @@ const koKR: LocaleResource<typeof enUS> = {
     unarchive: '보관 해제',
     you: '나',
     agentGone: '삭제된 Agent',
+    chatAgentGone:
+      '이 대화의 Agent를 더 이상 사용할 수 없습니다. 대화는 볼 수 있지만 이어갈 수 없습니다. 다른 Agent로 새 대화를 시작하세요.',
     anyAgent: '에이전트',
     loadFailed: '대화를 불러올 수 없습니다',
     notFound: '이 대화를 열 수 없습니다',

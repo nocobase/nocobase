@@ -1625,6 +1625,8 @@ const frFR: LocaleResource<typeof enUS> = {
     unarchive: 'Désarchiver',
     you: 'Vous',
     agentGone: 'Agent supprimé',
+    chatAgentGone:
+      'L’Agent de cette conversation n’est plus disponible : vous pouvez la lire, mais pas la poursuivre. Commencez-en une nouvelle avec un autre Agent.',
     anyAgent: 'Agent',
     loadFailed: 'Impossible de charger la conversation',
     notFound: 'Impossible d’ouvrir cette conversation',

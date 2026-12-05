@@ -1615,6 +1615,8 @@ const ptBR: LocaleResource<typeof enUS> = {
     unarchive: 'Desarquivar',
     you: 'Você',
     agentGone: 'Agent excluído',
+    chatAgentGone:
+      'O Agent desta conversa não está mais disponível: você pode lê-la, mas não continuá-la. Comece uma nova com outro Agent.',
     anyAgent: 'Agente',
     loadFailed: 'Não foi possível carregar a conversa',
     notFound: 'Não é possível abrir esta conversa',

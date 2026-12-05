@@ -365,6 +365,16 @@ function ConversationBody({
           ?.find((service) => service.name === ref.modelService)
           ?.models.find((item) => item.value === ref.model)
       : undefined;
+  // A chat-panel conversation answers only through a Chat Agent the caller may use (the server refuses otherwise,
+  // `CHAT_AGENT_UNAVAILABLE`); one an application's scope gave its models is not the panel's to judge.
+  const chatAgentGone = Boolean(
+    nativeConversation &&
+    conversation.source === 'panel' &&
+    configuration.isSuccess &&
+    !configuration.data?.model?.length &&
+    catalog.isSuccess &&
+    !chatAgentOf(configuration.data?.selectedModel),
+  );
   const hasChatModels = Boolean(
     catalog.data?.some((service) =>
       service.models.some((item) => item.kind === 'chat'),
@@ -1123,7 +1133,8 @@ function ConversationBody({
               conversationId,
               `registry:${source}:${conversationId ?? 'new'}`,
             ) ||
-            Boolean(conversation && !conversation.execution)
+            Boolean(conversation && !conversation.execution) ||
+            chatAgentGone
           }
           running={running}
           stopping={stopping}
@@ -1192,7 +1203,10 @@ function ConversationBody({
           }
           notice={
             conversation ? (
-              <AgentNotice conversation={conversation} />
+              <AgentNotice
+                conversation={conversation}
+                chatAgentGone={chatAgentGone}
+              />
             ) : target === null && agents.isSuccess ? (
               (offered?.length ?? 0) > 0 ? (
                 <p

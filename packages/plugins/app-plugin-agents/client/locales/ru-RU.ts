@@ -1615,6 +1615,8 @@ const ruRU: LocaleResource<typeof enUS> = {
     unarchive: 'Из архива',
     you: 'Вы',
     agentGone: 'Удалённый Agent',
+    chatAgentGone:
+      'Agent этой беседы больше недоступен: беседу можно прочитать, но нельзя продолжить. Начните новую с другим Agent.',
     anyAgent: 'Агент',
     loadFailed: 'Не удалось загрузить разговор',
     notFound: 'Этот разговор нельзя открыть',

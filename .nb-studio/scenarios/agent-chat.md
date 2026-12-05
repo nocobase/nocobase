@@ -18,7 +18,7 @@ function: Agent conversations
   {
     "key": "agent-chat.chat-agent-gone",
     "title": "A user reopens a conversation whose Chat Agent was disabled",
-    "expected": "The conversation opens with its transcript, and sending a new message is refused with a notice that its agent is no longer available."
+    "expected": "The conversation opens with its transcript and a notice that its agent is no longer available, and the panel does not send a new message in it."
   },
   {
     "key": "agent-chat.open",

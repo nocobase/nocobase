@@ -1564,6 +1564,8 @@ const viVN: LocaleResource<typeof enUS> = {
     unarchive: 'Bỏ lưu trữ',
     you: 'Bạn',
     agentGone: 'Agent đã bị xóa',
+    chatAgentGone:
+      'Agent của cuộc trò chuyện này không còn khả dụng: bạn có thể xem cuộc trò chuyện nhưng không thể tiếp tục. Hãy bắt đầu cuộc trò chuyện mới với Agent khác.',
     anyAgent: 'Tác tử',
     loadFailed: 'Không thể tải cuộc trò chuyện',
     notFound: 'Không thể mở cuộc trò chuyện này',

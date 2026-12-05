@@ -1562,6 +1562,8 @@ const idID: LocaleResource<typeof enUS> = {
     unarchive: 'Batalkan arsip',
     you: 'Anda',
     agentGone: 'Agent yang dihapus',
+    chatAgentGone:
+      'Agent percakapan ini tidak lagi tersedia: Anda dapat membaca percakapan, tetapi tidak dapat melanjutkannya. Mulai percakapan baru dengan Agent lain.',
     anyAgent: 'Agen',
     loadFailed: 'Tidak dapat memuat percakapan',
     notFound: 'Percakapan ini tidak dapat dibuka',
