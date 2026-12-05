@@ -119,21 +119,8 @@ export function matchingSources(
     .map((source) => source.id);
 }
 
-/**
- * The sections open after `id` is clicked: without a search, only it (or none when it was open); during a search,
- * each section opens and closes on its own.
- */
-export function toggleOpen(
-  open: ReadonlySet<string>,
-  id: string,
-  searching: boolean,
-): Set<string> {
-  if (searching) {
-    const next = new Set(open);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    return next;
-  }
+/** The sections open after `id` is clicked outside a search: only it, or none when it was open. */
+export function toggleOpen(open: ReadonlySet<string>, id: string): Set<string> {
   return open.has(id) ? new Set() : new Set([id]);
 }
 

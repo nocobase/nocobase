@@ -58,7 +58,9 @@ async function allRows(
 }
 const keyOf = (tool: AgentTool, model: string) => `${tool}\u0000${model}`;
 
-function rowName(row: AvailableModel): { label: string; id: string } {
+function rowName(
+  row: Pick<AvailableModel, 'tool' | 'model' | 'displayModel'>,
+): { label: string; id: string } {
   if (providerQualified(row.tool))
     return {
       label: modelLabel(row.tool, row.model),
@@ -104,6 +106,26 @@ export function useCodingSources({
   });
   const rowsOf = (index: number): readonly AvailableModel[] =>
     rowQueries[index]?.data ?? [];
+  // The available-models list counts only what a signed-in, ready tool reports, so a tool that cannot be used now
+  // lists the models its runtimes reported for it, read from the same runtime list its fix reads.
+  const blocked = groups.some((group) => group.status !== 'available');
+  const runners = useQuery({
+    queryKey: agentsKeys.runners,
+    queryFn: () => api.runners(),
+    enabled: active && blocked,
+  });
+  const reportedOf = (tool: AgentTool) => {
+    const seen = new Map<string, string | undefined>();
+    for (const runner of runners.data ?? [])
+      if ((runner.enabledTools ?? [tool]).includes(tool))
+        for (const info of runner.tools)
+          if (info.kind === tool)
+            for (const model of info.models ?? []) {
+              const id = normalizeModel(tool, model.id);
+              if (id && !seen.has(id)) seen.set(id, model.name);
+            }
+    return seen;
+  };
 
   const byId = new Map(agents.map((agent) => [agent.id, agent]));
   const sources: Source[] = groups.map((group, index) => {
@@ -135,6 +157,22 @@ export function useCodingSources({
             : {}),
         };
       });
+    if (!ready) {
+      const listed = new Set(
+        rowsOf(index).map((row) => normalizeModel(row.tool, row.model)),
+      );
+      for (const [model, displayModel] of reportedOf(group.tool))
+        if (!listed.has(model)) {
+          const name = rowName({ tool: group.tool, model, displayModel });
+          models.push({
+            key: keyOf(group.tool, model),
+            label: name.label,
+            id: name.id,
+            goodAt: '',
+            tags: [],
+          });
+        }
+    }
     const base = {
       id: group.tool,
       title: TOOL_DISPLAY_NAMES[group.tool],

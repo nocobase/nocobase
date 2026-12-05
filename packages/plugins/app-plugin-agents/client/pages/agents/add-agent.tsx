@@ -125,6 +125,11 @@ function AddFlow({
   const [query, setQuery] = useState('');
   // Null follows the default: the first source with a model to add, else the form that adds one.
   const [openIds, setOpenIds] = useState<ReadonlySet<string> | null>(null);
+  // While searching, every source with a match is open except those closed since the query last changed; matches are
+  // worked out on each render, so models that arrive after typing open their source too.
+  const [closedInSearch, setClosedInSearch] = useState<ReadonlySet<string>>(
+    new Set(),
+  );
   const [defaultsOpen, setDefaultsOpen] = useState(false);
   const [more, setMore] = useState<ReadonlySet<string>>(new Set());
   const [selected, setSelected] = useState<
@@ -176,17 +181,25 @@ function AddFlow({
     ...current.sources.filter((source) => !fresh.has(source.id)),
   ];
   const empty = !current.loading && !current.error && available.length === 0;
+  const matching = searching ? matchingSources(available, query) : [];
   const isOpen = (id: string): boolean =>
-    (openIds ?? new Set([defaultOpen(available)])).has(id);
-  const toggle = (id: string) =>
-    setOpenIds(
-      toggleOpen(openIds ?? new Set([defaultOpen(available)]), id, searching),
-    );
+    searching
+      ? matching.includes(id) && !closedInSearch.has(id)
+      : (openIds ?? new Set([defaultOpen(available)])).has(id);
+  const toggle = (id: string) => {
+    if (!searching) {
+      setOpenIds(toggleOpen(openIds ?? new Set([defaultOpen(available)]), id));
+      return;
+    }
+    const next = new Set(closedInSearch);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    setClosedInSearch(next);
+  };
   const search = (value: string) => {
     setQuery(value);
-    setOpenIds(
-      value.trim() ? new Set(matchingSources(available, value)) : null,
-    );
+    setClosedInSearch(new Set());
+    if (!value.trim()) setOpenIds(null);
   };
   const setPicked = (next: ReadonlySet<string>) =>
     setSelected((all) => ({ ...all, [kind]: next }));
@@ -526,7 +539,7 @@ function SourceSection({
   const allOn =
     freeShown.length > 0 && freeShown.every((m) => picked.has(m.key));
   // Muted when nothing in it can be checked: every model added, or the source cannot be used now.
-  const done = !source.problem && free.length === 0;
+  const done = !source.problem && source.models.length > 0 && free.length === 0;
   const toggleModel = (key: string) => {
     const next = new Set(picked);
     if (next.has(key)) next.delete(key);
@@ -553,7 +566,7 @@ function SourceSection({
         <>
           <span
             className={cn(
-              'shrink-0',
+              'min-w-0 break-words',
               source.problem || done ? 'font-normal' : 'font-medium',
             )}
           >
@@ -578,11 +591,11 @@ function SourceSection({
               {source.problem.label}
             </AgTag>
           ) : done ? (
-            <AgTag tone='grey' className='hidden shrink-0 sm:inline-flex'>
+            <AgTag tone='grey' className='shrink-0'>
               {t('agents.add.allAdded')}
             </AgTag>
           ) : (
-            <AgTag tone='green' dot className='hidden shrink-0 sm:inline-flex'>
+            <AgTag tone='green' dot className='shrink-0'>
               {t(kind === 'chat' ? 'agents.add.connected' : 'agents.add.ready')}
             </AgTag>
           )}

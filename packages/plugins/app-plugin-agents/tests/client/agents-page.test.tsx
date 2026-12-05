@@ -757,20 +757,26 @@ describe('the Agent page', () => {
   });
 
   it('keeps a tool that needs sign-in and a service without a key in their own sections, fixing the key in place', async () => {
+    // As the server answers: a tool that is not signed in counts no models, so they come from the runtime's report.
     availableGroups.push({
       tool: 'gemini',
-      modelCount: 1,
+      modelCount: 0,
       runnerCount: 1,
       status: 'needsSetup',
       recommendedCount: 0,
     });
-    availableRows.gemini = [
-      {
-        ...availableRows.claude![0]!,
-        tool: 'gemini',
-        model: 'gemini-3-pro',
-        availability: 'needsSetup',
-      },
+    api.routes['agents/runners'] = () => [
+      runner('r1', {
+        name: 'dev-2',
+        tools: [
+          {
+            kind: 'gemini',
+            version: '1.4.0',
+            authenticated: false,
+            models: [{ id: 'gemini-3-pro', name: 'Gemini 3 Pro' }],
+          },
+        ],
+      }),
     ];
     let keyWorks = false;
     api.routes['agents/services'] = () => [
@@ -847,6 +853,47 @@ describe('the Agent page', () => {
     );
     expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
     expect(within(service).queryByTestId('add-agent-fix-deepseek')).toBeNull();
+  });
+
+  it('marks a service without models as connected, not all added', async () => {
+    api.routes['agents/services'] = () => [{ ...deepseek, models: [] }];
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const header = await within(sheet).findByTestId(
+      'add-agent-source-deepseek-header',
+    );
+    expect(header).toHaveTextContent('agents.add.connected');
+    expect(header).not.toHaveTextContent('agents.add.allAdded');
+  });
+
+  it('opens a source whose models arrive after the search was typed', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.routes['agents/services'] = () => [
+      {
+        ...deepseek,
+        models: deepseek.models.filter((m) => m.value === 'embed'),
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    await within(sheet).findByTestId('add-agent-source-deepseek');
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'v4' },
+    });
+    expect(within(sheet).queryByTestId('add-agent-source-deepseek')).toBeNull();
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/discoverModels')).toHaveLength(1),
+    );
+    answer({ ok: true, items: [{ id: 'v4-pro', kind: 'chat' }] });
+    await within(sheet).findByTestId('add-agent-model-v4-pro');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
   });
 
   it('adds the first model service in place, saving nothing when the key fails', async () => {
