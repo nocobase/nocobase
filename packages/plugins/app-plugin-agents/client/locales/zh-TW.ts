@@ -111,9 +111,6 @@ const zhTW: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: '目前無法使用',
     title: '代理',
-    description:
-      'Chat Agent 透過模型服務商的 API Key 接入；Coding Agent 接入執行環境上的編碼工具。',
-    fromRunners: '執行環境代理',
     display: {
       search: '搜尋型號或供應商',
       select: '選擇{{name}}',
@@ -131,11 +128,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadFailed: '無法載入Agents',
     loadMore: '載入更多',
     emptyTitle: '還沒有Agents',
-    emptyDescription:
-      '連接已登入編碼工具的執行環境，再從「可用模型」新增Agent。',
     noneInFilter: '這裡沒有Agent。',
-    howToAdd:
-      '要新增 Agent，請在執行環境上安裝程式設計工具並登入你可使用的模型：執行環境回報後，從「可用模型」寫下它擅長的事來新增。只有個人執行環境擁有的 Agent，只會處理其擁有者啟動的任務。',
     columns: {
       agent: '代理',
       goodAt: '擅長',
@@ -504,20 +497,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       hint: '成員沒有選擇自己的預設 Agent 時，新會話交給它。只有已啟用、所有成員都能對話的 Agent 可以作為團隊預設。',
       saved: '已儲存團隊預設 Agent',
     },
-  },
-  agentTypes: {
-    label: '代理型別',
-    question: '什麼樣的Agent？',
-    online: '線上',
-    runner: '執行環境',
-    onlineHint:
-      '透過模型服務在伺服器上幾秒鐘內做出答覆。無需執行環境；它不能觸及程式碼。',
-    runnerHint:
-      '在執行環境驅動編碼工具並在工作目錄中工作：程式碼、檔案、命令。',
-    immutable: 'Agent保持其型別；為另一種型別建立另一個Agent。',
-    onServer: '在伺服器上',
-    filterAll: '所有型別',
-    noneOfType: '沒有此類Agent。',
   },
   agentSkills: {
     title: '技能',

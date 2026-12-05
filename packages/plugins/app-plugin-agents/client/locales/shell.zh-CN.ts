@@ -47,13 +47,13 @@ const shellZhCN: typeof shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        '使用应用已配置的模型服务，可回答问题、查询数据，并按权限执行业务操作，例如配置审批草稿。',
+        '直接调用模型服务回答。适合问答、查数据，并在你的权限内办理业务。不需要运行环境。',
       codingHint:
-        '使用已连接运行环境中的 Codex、Claude Code 等工具，可在项目目录里读写文件、执行命令和运行测试。',
+        '在运行环境里用 Codex、Claude Code 等编码工具干活，能读写项目文件、执行命令和跑测试。需要先连接运行环境。',
     },
     search: '搜索 Agent',
     pageDescription:
-      'Chat Agent 通过模型服务商的 API Key 接入，可回答问题、查询数据，并按权限执行业务操作；Coding Agent 接入运行环境上的编码工具，可在项目目录里读写文件、执行命令和运行测试。',
+      'Chat Agent 用模型服务直接回答，适合问答、查数据、按你的权限办理业务。Coding Agent 在运行环境里用 Codex、Claude Code 等编码工具，适合改代码、执行命令和跑测试。',
     goodAtHint: '写清适合做什么、不适合做什么，选择 Agent 时会参考这段话。',
     source: {
       label: '来源',
@@ -61,17 +61,17 @@ const shellZhCN: typeof shellEnUS = {
       serviceUnavailable: '{{service}} · 不可用',
       modelUnavailable: '{{service}} · 模型不可用',
       coding: '{{tool}} · {{where}}',
-      service: '服务商',
+      service: '模型服务',
       tool: '编码工具',
-      keySet: 'API Key 已设置',
-      keyMissing: '未设置 API Key',
+      keySet: 'API 密钥已设置',
+      keyMissing: '未设置 API 密钥',
       test: '测试连接',
       testOk: '连接正常',
       testFailed: '连接失败：{{message}}',
       readOnly: '来源不能更改；要用别的模型，请添加一个新的 Agent。',
       runners: '运行环境',
-      chatSubtitle: '通过 {{service}} API 接入，不需要运行环境',
-      codingSubtitle: '由运行环境上的 {{tool}} 提供',
+      chatSubtitle: '模型来自 {{service}}，不需要运行环境',
+      codingSubtitle: '模型来自运行环境上的 {{tool}}',
     },
     effortModelDefault: '模型默认',
     add: {
@@ -156,7 +156,7 @@ const shellZhCN: typeof shellEnUS = {
       askAdminRuntime: '还没有可用的运行环境，请联系管理员添加。',
       serviceForm: {
         intro:
-          '还没有模型服务。Chat Agent 通过模型服务的 API 回答：选服务商、填 API 密钥，连上后它的对话模型会出现在这个列表里。',
+          '还没有模型服务。选服务商、填 API 密钥，连上后它的对话模型会出现在下面。',
         provider: '服务商',
         apiKey: 'API 密钥',
         keyPlaceholder: '粘贴 API 密钥',
@@ -176,7 +176,7 @@ const shellZhCN: typeof shellEnUS = {
         joinedNoneFix: '{{name}} 已加入 · 处理好 {{needs}} 后可以添加模型',
         signIn: '需要登录',
         intro:
-          '还没有运行环境。运行环境是装了编码工具的电脑或服务器，Coding Agent 在那里读写文件、执行命令。',
+          '还没有运行环境。运行环境是装了编码工具的电脑或服务器，Coding Agent 在那里改代码、执行命令。',
         chooseTitle: '选择编码工具和使用范围',
         slotsSummary: '最多同时运行 {{slots}} 个',
         moreTools: '更多 {{count}} 个…',

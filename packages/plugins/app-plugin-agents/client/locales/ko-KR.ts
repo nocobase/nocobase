@@ -113,9 +113,6 @@ const koKR: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: '지금 사용할 수 없음',
     title: 'Agent',
-    description:
-      'Chat Agent는 모델 제공업체의 API 키로, Coding Agent는 실행 환경의 코딩 도구로 동작합니다.',
-    fromRunners: '실행 환경의 Agent',
     display: {
       search: '모델 또는 제공자 검색',
       select: '{{name}} 선택',
@@ -133,11 +130,7 @@ const koKR: LocaleResource<typeof enUS> = {
     loadFailed: 'Agent를 불러올 수 없습니다',
     loadMore: '더 보기',
     emptyTitle: '아직 Agent가 없습니다',
-    emptyDescription:
-      "코딩 도구에 로그인된 실행 환경을 연결한 뒤 '사용 가능한 모델'에서 Agent를 추가하세요.",
     noneInFilter: '여기에는 Agent가 없습니다.',
-    howToAdd:
-      "Agent를 추가하려면 실행 환경에 코딩 도구를 설치하고 사용할 수 있는 모델에 로그인하세요. 실행 환경이 보고하면 '사용 가능한 모델'에서 잘하는 일을 적어 추가합니다. 개인 실행 환경에만 있는 Agent는 그 소유자가 시작한 작업만 수행합니다.",
     columns: {
       agent: 'Agent',
       goodAt: '잘하는 일',
@@ -530,21 +523,6 @@ const koKR: LocaleResource<typeof enUS> = {
       hint: '개인 기본값을 선택하지 않으면 이 에이전트와 새 대화를 시작합니다. 모든 구성원이 대화할 수 있는 활성 에이전트만 팀 기본값으로 지정할 수 있습니다.',
       saved: '팀 기본 에이전트를 저장했습니다',
     },
-  },
-  agentTypes: {
-    label: 'Agent 유형',
-    question: '어떤 Agent인가요?',
-    online: '온라인',
-    runner: 'Runner',
-    onlineHint:
-      '서버에서 모델 서비스를 통해 몇 초 만에 답합니다. 실행 환경이 필요 없으며 코드는 다루지 않습니다.',
-    runnerHint:
-      '실행 환경에서 코딩 도구를 구동하며 작업 디렉터리에서 코드, 파일, 명령을 다룹니다.',
-    immutable:
-      'Agent 유형은 바꿀 수 없습니다. 다른 유형이 필요하면 새 Agent를 만드세요.',
-    onServer: '서버에서',
-    filterAll: '모든 유형',
-    noneOfType: '이 유형의 Agent가 없습니다.',
   },
   agentSkills: {
     title: '스킬',

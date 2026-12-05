@@ -116,9 +116,6 @@ const idID: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Tidak tersedia saat ini',
     title: 'Agen',
-    description:
-      'Chat Agent memakai kunci API penyedia model; Coding Agent memakai alat coding di runtime.',
-    fromRunners: 'Agen dari runner',
     display: {
       search: 'Model atau penyedia pencarian',
       select: 'Pilih {{name}}',
@@ -136,11 +133,7 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat Agent',
     loadMore: 'Muat lebih banyak',
     emptyTitle: 'Belum ada Agent',
-    emptyDescription:
-      'Hubungkan runner dengan alat pengkodean yang sudah masuk ke akun, lalu tambahkan Agent melalui “Model yang tersedia”.',
     noneInFilter: 'Tidak ada Agent di sini.',
-    howToAdd:
-      'Untuk menambahkan Agent, pasang alat pemrograman di lingkungan runtime dan masuk ke model yang boleh Anda gunakan: setelah lingkungan runtime melaporkannya, tambahkan dari Model yang tersedia dengan menuliskan keunggulannya. Agent yang hanya dimiliki lingkungan runtime pribadi hanya mengerjakan tugas yang dimulai pemiliknya.',
     columns: {
       agent: 'Agen',
       goodAt: 'Pandai dalam',
@@ -530,21 +523,6 @@ const idID: LocaleResource<typeof enUS> = {
       hint: 'Percakapan baru dimulai dengan agen ini kecuali pengguna memilih agen bawaannya sendiri. Hanya agen aktif yang dapat diajak mengobrol oleh semua anggota yang dapat menjadi agen bawaan tim.',
       saved: 'Agen bawaan tim disimpan',
     },
-  },
-  agentTypes: {
-    label: 'Tipe agen',
-    question: 'Agent macam apa?',
-    online: 'Daring',
-    runner: 'Runner',
-    onlineHint:
-      'Jawaban dalam hitungan detik di server melalui layanan model. Tidak diperlukan lingkungan runtime; itu tidak dapat menyentuh kode.',
-    runnerHint:
-      'Menggerakan alat pengkodean saat runtime dan bekerja di direktori kerja: kode, file, perintah.',
-    immutable:
-      'Seorang Agent menjaga tipenya; buat Agent lain untuk jenis lainnya.',
-    onServer: 'Di server',
-    filterAll: 'Semua tipe',
-    noneOfType: 'Tidak ada Agent jenis ini.',
   },
   agentSkills: {
     title: 'Keterampilan',

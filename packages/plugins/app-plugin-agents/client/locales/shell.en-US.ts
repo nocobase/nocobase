@@ -54,13 +54,13 @@ const shellEnUS = {
       badgeChat: 'Chat',
       badgeCoding: 'Coding',
       chatHint:
-        "Uses the application's model services. Answers questions, looks up data and, within your permissions, takes business actions such as configuring approval drafts.",
+        'Answers directly through a model service. Suited to questions, looking up data and handling business within your permissions. Needs no runtime.',
       codingHint:
-        'Uses Codex, Claude Code or another tool on a connected runtime. Reads and writes files, runs commands and runs tests in the project directory.',
+        'Works with a coding tool such as Codex or Claude Code on a runtime: reads and writes project files, runs commands and runs tests. Needs a connected runtime first.',
     },
     search: 'Search agents',
     pageDescription:
-      "A Chat Agent connects through a model provider's API key; it answers questions, looks up data and takes business actions within permissions. A Coding Agent connects to a coding tool on a runtime; it reads and writes files, runs commands and runs tests in the project directory.",
+      'A Chat Agent answers directly through a model service: questions, looking up data and handling business within your permissions. A Coding Agent uses a coding tool such as Codex or Claude Code on a runtime: changing code, running commands and running tests.',
     goodAtHint:
       'Say what this agent suits and what it does not: it is read when an agent is chosen.',
     source: {
@@ -69,7 +69,7 @@ const shellEnUS = {
       serviceUnavailable: '{{service}} · unavailable',
       modelUnavailable: '{{service}} · model unavailable',
       coding: '{{tool}} · {{where}}',
-      service: 'Provider',
+      service: 'Model service',
       tool: 'Coding tool',
       keySet: 'API key set',
       keyMissing: 'No API key',
@@ -79,8 +79,8 @@ const shellEnUS = {
       readOnly:
         'The source cannot change: to use another model, add a new agent.',
       runners: 'Runtimes',
-      chatSubtitle: 'Uses the {{service}} API; needs no runtime',
-      codingSubtitle: 'Provided by {{tool}} on runtimes',
+      chatSubtitle: 'Models from {{service}}; needs no runtime',
+      codingSubtitle: 'Models from {{tool}} on runtimes',
     },
     effortModelDefault: 'Model default',
     add: {
@@ -172,7 +172,7 @@ const shellEnUS = {
         'No runtime you can use yet. Ask an administrator to add one.',
       serviceForm: {
         intro:
-          'No model service yet. A Chat Agent answers through a model service’s API: choose a provider and paste its API key, and its chat models appear in this list once it connects.',
+          'No model service yet. Choose a provider and enter its API key; once it connects, its chat models appear below.',
         provider: 'Provider',
         apiKey: 'API key',
         keyPlaceholder: 'Paste the API key',
@@ -194,7 +194,7 @@ const shellEnUS = {
         joinedNoneFix: '{{name}} joined · fix {{needs}} to add their models',
         signIn: 'Needs sign-in',
         intro:
-          'No runtime yet. A runtime is a computer or server with coding tools installed, where Coding Agents read and write files and run commands.',
+          'No runtime yet. A runtime is a computer or server with coding tools installed, where Coding Agents change code and run commands.',
         chooseTitle: 'Coding tools and usage scope',
         slotsSummary: 'up to {{slots}} at once',
         moreTools: '{{count}} more…',

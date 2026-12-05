@@ -121,9 +121,6 @@ const pages = {
   agents: {
     unavailableNow: 'Unavailable now',
     title: 'Agents',
-    description:
-      "Chat Agents use a model provider's API key; Coding Agents use coding tools on runtimes.",
-    fromRunners: 'Agents from runtimes',
     display: {
       search: 'Search models or providers',
       select: 'Select {{name}}',
@@ -139,11 +136,7 @@ const pages = {
     loadFailed: 'Could not load the agents',
     loadMore: 'Load more',
     emptyTitle: 'No agents yet',
-    emptyDescription:
-      'Connect a runtime with a coding tool signed in, then add an agent from Available models.',
     noneInFilter: 'No agent here.',
-    howToAdd:
-      'To add an agent, install a coding tool on a runtime and sign in to a model you may use: once the runtime reports it, add it from Available models by writing what it is good at. An agent only personal runtimes have works only on issues their owners start.',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',
@@ -209,21 +202,6 @@ const pages = {
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
     },
-  },
-  agentTypes: {
-    label: 'Agent type',
-    question: 'What kind of agent?',
-    online: 'Online',
-    runner: 'Runtime',
-    onlineHint:
-      'Answers in seconds on the server through a model service. No runtime needed; it cannot touch code.',
-    runnerHint:
-      'Drives a coding tool on a runtime and works in a working directory: code, files, commands.',
-    immutable:
-      'An agent keeps its type; create another agent for the other kind.',
-    onServer: 'On the server',
-    filterAll: 'All types',
-    noneOfType: 'No agent of this type.',
   },
   agentSkills: {
     title: 'Skills',

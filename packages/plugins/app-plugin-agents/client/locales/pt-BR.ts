@@ -117,9 +117,6 @@ const ptBR: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Indisponível agora',
     title: 'Agentes',
-    description:
-      'Chat Agents usam a chave de API de um provedor de modelos; Coding Agents usam ferramentas de programação em ambientes de execução.',
-    fromRunners: 'Agentes de ambientes de execução',
     display: {
       search: 'Pesquisar modelos ou provedores',
       select: 'Selecione {{name}}',
@@ -137,11 +134,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     loadFailed: 'Não foi possível carregar os Agents',
     loadMore: 'Carregar mais',
     emptyTitle: 'Nenhum Agent ainda',
-    emptyDescription:
-      'Conecte um ambiente de execução com uma ferramenta de codificação autenticada e adicione um Agent em “Modelos disponíveis”.',
     noneInFilter: 'Nenhum Agent aqui.',
-    howToAdd:
-      'Para adicionar um Agent, instale uma ferramenta de programação em um ambiente de execução e entre em um modelo que você pode usar: quando o ambiente o informar, adicione-o em Modelos disponíveis escrevendo em que ele é bom. Um Agent que só ambientes pessoais têm trabalha apenas em tarefas iniciadas pelos donos desses ambientes.',
     columns: {
       agent: 'Agente',
       goodAt: 'Bom em',
@@ -559,20 +552,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       hint: 'Novas conversas usam este agente, a menos que a pessoa escolha seu próprio agente padrão. Apenas um agente ativo com o qual todos os membros possam conversar pode ser o padrão da equipe.',
       saved: 'Agente padrão da equipe salvo',
     },
-  },
-  agentTypes: {
-    label: 'Tipo de agente',
-    question: 'Que tipo de Agent?',
-    online: 'On-line',
-    runner: 'Executor',
-    onlineHint:
-      'Respostas em segundos no servidor através de um serviço modelo. Não é necessário ambiente de execução; não pode tocar no código.',
-    runnerHint:
-      'Aciona uma ferramenta de codificação em ambiente de execução e funciona em um diretório de trabalho: código, arquivos, comandos.',
-    immutable: 'Um Agent mantém seu tipo; crie outro Agent para o outro tipo.',
-    onServer: 'No servidor',
-    filterAll: 'Todos os tipos',
-    noneOfType: 'Nenhum Agent deste tipo.',
   },
   agentSkills: {
     title: 'Habilidades',

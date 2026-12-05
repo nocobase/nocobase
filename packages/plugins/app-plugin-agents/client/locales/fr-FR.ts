@@ -117,9 +117,6 @@ const frFR: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Indisponible actuellement',
     title: 'Agents',
-    description:
-      'Les Chat Agents utilisent la clé API d’un fournisseur de modèles ; les Coding Agents utilisent des outils de développement sur des environnements d’exécution.',
-    fromRunners: 'Agents des environnements d’exécution',
     display: {
       search: 'Rechercher des modèles ou des fournisseurs',
       select: 'Sélectionnez {{name}}',
@@ -137,11 +134,7 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: 'Impossible de charger les Agents',
     loadMore: 'Charger plus',
     emptyTitle: "Aucun Agent pour l'instant",
-    emptyDescription:
-      'Connectez un environnement d’exécution disposant d’un outil de codage avec une session ouverte, puis ajoutez un Agent depuis « Modèles disponibles ».',
     noneInFilter: 'Aucun Agent ici.',
-    howToAdd:
-      'Pour ajouter un Agent, installez un outil de développement sur un environnement d’exécution et connectez-vous à un modèle que vous pouvez utiliser : une fois signalé par l’environnement, ajoutez-le depuis Modèles disponibles en décrivant ses points forts. Un Agent présent uniquement sur des environnements personnels ne travaille que sur les tâches lancées par leurs propriétaires.',
     columns: {
       agent: 'Agent',
       goodAt: 'Bon à',
@@ -564,21 +557,6 @@ const frFR: LocaleResource<typeof enUS> = {
       hint: 'Les nouvelles conversations lui sont adressées, sauf si la personne a choisi son propre agent par défaut. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
       saved: 'Agent par défaut de l’équipe enregistré',
     },
-  },
-  agentTypes: {
-    label: "Type d'agent",
-    question: "Quel genre d'Agent?",
-    online: 'En ligne',
-    runner: 'Exécuteur',
-    onlineHint:
-      "Réponses en quelques secondes sur le serveur via un service de modèle. Aucun runtime n'est nécessaire ; il ne peut pas toucher au code.",
-    runnerHint:
-      'Pilote un outil de codage sur un runtime et travaille dans un répertoire de travail : code, fichiers, commandes.',
-    immutable:
-      "Un Agent garde son type ; créer un autre Agent pour l'autre type.",
-    onServer: 'Sur le serveur',
-    filterAll: 'Tous types',
-    noneOfType: 'Aucun Agent de ce type.',
   },
   agentSkills: {
     title: 'Compétences',

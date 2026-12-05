@@ -115,9 +115,6 @@ const viVN: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Hiện không khả dụng',
     title: 'Tác nhân',
-    description:
-      'Chat Agent dùng khóa API của nhà cung cấp mô hình; Coding Agent dùng công cụ lập trình trên môi trường chạy.',
-    fromRunners: 'Đại lý từ môi trường chạy',
     display: {
       search: 'Tìm kiếm người mẫu hoặc nhà cung cấp',
       select: 'Chọn {{name}}',
@@ -135,11 +132,7 @@ const viVN: LocaleResource<typeof enUS> = {
     loadFailed: 'Không thể tải các Agents',
     loadMore: 'Tải thêm',
     emptyTitle: 'Chưa có Agents',
-    emptyDescription:
-      'Kết nối môi trường chạy có công cụ lập trình đã đăng nhập, rồi thêm Agent từ “Các mô hình khả dụng”.',
     noneInFilter: 'Không có Agent ở đây.',
-    howToAdd:
-      'Để thêm Agent, hãy cài công cụ lập trình trên một môi trường chạy và đăng nhập một mô hình bạn được dùng: khi môi trường chạy báo cáo nó, hãy thêm từ Mô hình khả dụng và ghi rõ nó giỏi việc gì. Agent chỉ có trên môi trường chạy cá nhân chỉ làm các nhiệm vụ do chủ sở hữu của chúng khởi động.',
     columns: {
       agent: 'Tác nhân',
       goodAt: 'Giỏi',
@@ -535,21 +528,6 @@ const viVN: LocaleResource<typeof enUS> = {
       hint: 'Cuộc trò chuyện mới sẽ dùng tác tử này trừ khi người dùng đã chọn tác tử mặc định riêng. Chỉ tác tử đang bật mà mọi thành viên đều có quyền trò chuyện mới có thể làm mặc định của nhóm.',
       saved: 'Đã lưu tác tử mặc định của nhóm',
     },
-  },
-  agentTypes: {
-    label: 'Loại tác nhân',
-    question: 'Agent kiểu gì thế?',
-    online: 'Trực tuyến',
-    runner: 'Trình chạy',
-    onlineHint:
-      'Câu trả lời trong vài giây trên máy chủ thông qua dịch vụ mẫu. Không cần môi trường chạy; nó không thể chạm vào mã.',
-    runnerHint:
-      'Điều khiển công cụ mã hóa trong môi trường chạy và hoạt động trong thư mục đang hoạt động: mã, tệp, lệnh.',
-    immutable:
-      'Một Agent giữ nguyên loại của nó; tạo một Agent khác cho loại khác.',
-    onServer: 'Trên máy chủ',
-    filterAll: 'Tất cả các loại',
-    noneOfType: 'Không có Agent thuộc loại này.',
   },
   agentSkills: {
     title: 'Kỹ năng',

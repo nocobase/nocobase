@@ -117,9 +117,6 @@ const zhCN: AgentsResource = {
   agents: {
     unavailableNow: '当前不可用',
     title: 'Agent',
-    description:
-      'Chat Agent 通过模型服务商的 API Key 接入；Coding Agent 接入运行环境上的编码工具。',
-    fromRunners: '来自运行环境的 Agent',
     display: {
       search: '搜索模型或服务商',
       select: '选择 {{name}}',
@@ -135,11 +132,7 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载 Agent',
     loadMore: '加载更多',
     emptyTitle: '还没有 Agent',
-    emptyDescription:
-      '连接一台登录了编码工具的运行环境，再从「可用模型」添加 Agent。',
     noneInFilter: '这里没有 Agent。',
-    howToAdd:
-      '想加一个 Agent：在某个运行环境上装好工具、登录可用的模型，运行环境上报后，从「可用模型」写好「擅长什么」即可添加并启用。只有个人运行环境能跑的 Agent，只有运行环境的主人自己发起的任务能用。',
     columns: {
       agent: 'Agent',
       goodAt: '擅长什么',
@@ -204,19 +197,6 @@ const zhCN: AgentsResource = {
       runners_one: '{{count}} 个运行环境',
       runners_other: '{{count}} 个运行环境',
     },
-  },
-  agentTypes: {
-    label: 'Agent 类型',
-    question: '要创建哪种 Agent？',
-    online: '在线',
-    runner: 'Runner',
-    onlineHint: '在服务端通过模型服务秒级回答。不需要运行环境，不能改代码。',
-    runnerHint:
-      '在运行环境中驱动编码工具，在工作目录里干活：代码、文件、命令。',
-    immutable: 'Agent 的类型创建后不能更改；需要另一种时请另建一个 Agent。',
-    onServer: '在服务端运行',
-    filterAll: '全部类型',
-    noneOfType: '没有这种类型的 Agent。',
   },
   agentSkills: {
     title: '技能',

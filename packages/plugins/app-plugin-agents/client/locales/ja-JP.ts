@@ -116,9 +116,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: '現在利用不可',
     title: 'エージェント',
-    description:
-      'Chat Agent はモデルプロバイダーの API キーで、Coding Agent は実行環境上のコーディングツールで動きます。',
-    fromRunners: '実行環境からのエージェント',
     display: {
       search: 'モデルまたはプロバイダーの検索',
       select: '{{name}}を選択してください',
@@ -136,11 +133,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: 'Agentsをロードできませんでした',
     loadMore: 'もっと読み込む',
     emptyTitle: 'まだAgentsがいません',
-    emptyDescription:
-      'コーディングツールにサインイン済みの実行環境を接続し、「利用可能なモデル」からAgentを追加してください。',
     noneInFilter: 'ここにはAgentがいません。',
-    howToAdd:
-      'Agent を追加するには、実行環境にコーディングツールをインストールし、利用できるモデルにサインインします。実行環境が報告したら、得意なことを書いて「利用可能なモデル」から追加します。個人用の実行環境にしかない Agent は、その所有者が開始したタスクだけを担当します。',
     columns: {
       agent: 'エージェント',
       goodAt: '得意',
@@ -543,21 +536,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       hint: '個人の既定値を選択していない場合、新しい会話はこのエージェントで始まります。有効で、全メンバーが会話できるエージェントのみ設定できます。',
       saved: 'チームの既定のエージェントを保存しました',
     },
-  },
-  agentTypes: {
-    label: 'エージェントの種類',
-    question: 'Agentは何ですか？',
-    online: 'オンライン',
-    runner: '実行環境',
-    onlineHint:
-      'モデル サービスを通じてサーバー上で数秒で応答します。実行環境は必要ありません。コードには触れられません。',
-    runnerHint:
-      '実行環境上でコーディング ツールを駆動し、作業ディレクトリ内で動作します: コード、ファイル、コマンド。',
-    immutable:
-      'Agentはそのタイプを保持します。他の種類の別のAgentを作成します。',
-    onServer: 'サーバー上',
-    filterAll: '全種類',
-    noneOfType: 'このタイプのAgentは存在しません。',
   },
   agentSkills: {
     title: 'スキル',

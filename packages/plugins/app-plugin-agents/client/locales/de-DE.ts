@@ -120,9 +120,6 @@ const deDE: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Derzeit nicht verfügbar',
     title: 'Agenten',
-    description:
-      'Chat Agents nutzen den API-Schlüssel eines Modellanbieters; Coding Agents nutzen Coding-Tools auf Laufzeitumgebungen.',
-    fromRunners: 'Agenten von Runnern',
     display: {
       search: 'Suchmodelle oder Anbieter',
       select: 'Wählen Sie {{name}}',
@@ -140,11 +137,7 @@ const deDE: LocaleResource<typeof enUS> = {
     loadFailed: 'Die Agents konnten nicht geladen werden',
     loadMore: 'Mehr laden',
     emptyTitle: 'Noch keine Agents',
-    emptyDescription:
-      'Verbinden Sie einen Runner mit einem angemeldeten Codierungstool und fügen Sie dann unter „Verfügbare Modelle“ einen Agent hinzu.',
     noneInFilter: 'Kein Agent hier.',
-    howToAdd:
-      'Um einen Agent hinzuzufügen, installieren Sie ein Coding-Tool in einer Laufzeitumgebung und melden Sie sich bei einem Modell an, das Sie nutzen dürfen: Sobald die Laufzeitumgebung es meldet, fügen Sie es unter Verfügbare Modelle hinzu und beschreiben, worin es gut ist. Ein Agent, den nur persönliche Laufzeitumgebungen haben, arbeitet nur an Aufgaben, die ihre Besitzer starten.',
     columns: {
       agent: 'Agent',
       goodAt: 'Gut darin',
@@ -547,21 +540,6 @@ const deDE: LocaleResource<typeof enUS> = {
       hint: 'Neue Gespräche beginnen mit diesem Agenten, sofern kein persönlicher Standard festgelegt wurde. Als Teamstandard sind nur aktive Agenten zulässig, mit denen alle Mitglieder chatten dürfen.',
       saved: 'Standardagent des Teams gespeichert',
     },
-  },
-  agentTypes: {
-    label: 'Agententyp',
-    question: 'Was für ein Agent?',
-    online: 'Online',
-    runner: 'Runner',
-    onlineHint:
-      'Antworten in Sekundenschnelle auf dem Server durch einen Modelldienst. Keine Laufzeitumgebung erforderlich; Es kann keinen Code berühren.',
-    runnerHint:
-      'Treibt ein Codierungstool zur Laufzeitumgebung an und arbeitet in einem Arbeitsverzeichnis: Code, Dateien, Befehle.',
-    immutable:
-      'Ein Agent behält seinen Typ; Erstellen Sie einen anderen Agent für die andere Art.',
-    onServer: 'Auf dem Server',
-    filterAll: 'Alle Typen',
-    noneOfType: 'Kein Agent dieser Art.',
   },
   agentSkills: {
     title: 'Skills',
