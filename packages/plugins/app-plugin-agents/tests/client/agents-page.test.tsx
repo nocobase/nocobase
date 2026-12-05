@@ -1013,7 +1013,9 @@ describe('the Agent page', () => {
     const fix = within(sheet).getByTestId('add-agent-unavailable-gemini');
     expect(fix.querySelector('[data-problem="signIn"]')).not.toBeNull();
     // The sign-in command says which machine to run it on.
-    expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=dev-2)');
+    await waitFor(() =>
+      expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=dev-2)'),
+    );
     fireEvent.click(await within(fix).findByTestId('add-agent-recheck-gemini'));
     await waitFor(() =>
       expect(
@@ -1209,6 +1211,60 @@ describe('the Agent page', () => {
     expect(
       within(result).getByTestId('add-agent-found-claude'),
     ).toHaveTextContent('agents.add.runtime.newTool(count=1)');
+  });
+
+  it('names only the machines that need signing in when another has the same tool too old', async () => {
+    availableGroups.push({
+      tool: 'codex',
+      modelCount: 1,
+      runnerCount: 2,
+      status: 'needsSetup',
+      statusReason: 'notLoggedIn',
+      recommendedCount: 0,
+    });
+    availableRows.codex = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'codex',
+        model: 'gpt-6-luna',
+        suggestion: null,
+        availability: 'needsSetup',
+      },
+    ];
+    const listed = [
+      { kind: 'codex' as const, version: '0.98.0', authenticated: false },
+    ];
+    const alpha = runner('ra', { name: 'alpha', tools: listed });
+    const beta = runner('rb', { name: 'beta', tools: listed });
+    api.routes['agents/runners'] = () => [alpha, beta];
+    api.routes['agents/runners/ra'] = () => ({
+      ...alpha,
+      tools: [
+        { ...listed[0]!, status: 'needsLogin', statusReason: 'notLoggedIn' },
+      ],
+    });
+    api.routes['agents/runners/rb'] = () => ({
+      ...beta,
+      tools: [
+        {
+          ...listed[0]!,
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+      ],
+    });
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-unavailable-header'),
+    );
+    const fix = within(sheet).getByTestId('add-agent-unavailable-codex');
+    await waitFor(() =>
+      expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=alpha)'),
+    );
+    expect(fix).not.toHaveTextContent('beta');
   });
 
   it('opens an added agent’s settings from Added', async () => {

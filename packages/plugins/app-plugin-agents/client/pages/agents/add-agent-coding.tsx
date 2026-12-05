@@ -98,17 +98,36 @@ export function ToolFix({
   const notify = useNotify();
   const problem = toolProblem(group.status, group.statusReason) ?? 'failed';
   const title = TOOL_DISPLAY_NAMES[group.tool];
-  // Name the machines to run the command on: the online runtimes that report this tool.
+  // Name only the machines the command applies to: online runtimes that offer this tool and, by their own report, have
+  // the same problem with it. Another runtime may have it too old or failing, which signing in does not fix.
   const runners = useQuery({
     queryKey: agentsKeys.runners,
     queryFn: () => api.runners(),
   });
-  const machines = (runners.data ?? [])
-    .filter(
-      (runner) =>
-        runner.status === 'online' &&
-        runner.tools.some((info) => info.kind === group.tool),
-    )
+  const candidates = (runners.data ?? []).filter(
+    (runner) =>
+      runner.status === 'online' &&
+      (runner.enabledTools ?? [group.tool]).includes(group.tool) &&
+      runner.tools.some((info) => info.kind === group.tool),
+  );
+  const reports = useQueries({
+    queries: candidates.map((runner) => ({
+      queryKey: agentsKeys.runner(runner.id),
+      queryFn: () => api.runner(runner.id),
+      enabled: problem === 'signIn',
+    })),
+  });
+  const machines = candidates
+    .filter((_runner, index) => {
+      const info = reports[index]?.data?.tools.find(
+        (item) => item.kind === group.tool,
+      );
+      return (
+        info !== undefined &&
+        toolProblem(info.status, info.statusReason, info.authenticated) ===
+          problem
+      );
+    })
     .map((runner) => runner.name);
   return (
     <div className='space-y-2'>
