@@ -1,3 +1,5 @@
+import type { WorkerOptions } from 'node:worker_threads';
+
 import type { QueueImplementation } from './runtime.js';
 
 /** The adapters installed in the application; backend packages augment this map. */
@@ -119,6 +121,11 @@ export interface QueueService {
   manager(queue: string, configKey?: string): QueueManager;
   producer(queue: string, configKey?: string): QueueProducer;
   consumer(queue: string, configKey?: string): QueueConsumer;
+  /** Creates a handler that runs each invocation in its own Node.js Worker. */
+  createWorker<T = unknown>(
+    entry: string | URL,
+    options?: QueueWorkerOptions<T>,
+  ): ConsumeHandler<T>;
   setup(): Promise<void>;
   /** Stops consuming and releases every queue. Safe to call more than once. */
   shutdown(): Promise<void>;
@@ -226,6 +233,12 @@ export type ConsumeHandler<T = unknown> = (
   message: T,
   signal: AbortSignal,
 ) => Promise<void>;
+
+export interface QueueWorkerOptions<T = unknown> {
+  /** Native Worker options, or a factory called for each invocation to supply fresh transferable resources. */
+  readonly workerOptions?:
+    WorkerOptions | ((channel: Channel, message: T) => WorkerOptions);
+}
 
 /** Resolves once every call of the registration already started has settled. */
 export type UnregisterHandler = () => Promise<void>;

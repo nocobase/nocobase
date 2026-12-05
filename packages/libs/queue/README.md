@@ -144,7 +144,61 @@ The final OSS API has neither `registerBackend()` nor `redisQueueIdentity`. Migr
 
 Unregistering keeps the handler out of new snapshots and resolves once its calls already in a snapshot have settled. Never await a handler's own unregistration inside the handler: it waits for itself. When the last handler leaves, this instance stops taking the queue's jobs, and a job taken in that moment returns to waiting; registering again resumes. Other instances keep consuming a shared queue, and jobs published while a plugin is shutting down may be completed by the handlers still registered.
 
-One queue has one worker per service, whatever the number of handlers, and `concurrency` is its parallelism. Instances sharing a queue compete for its jobs rather than each running every job.
+One queue has one backend consumer per service, and `concurrency` counts the messages it can dispatch at once. Instances sharing a queue compete for its jobs rather than each running every job.
+
+### Running CPU-intensive handlers in Worker threads
+
+`queue.createWorker<T>(entry, options?)` returns a `ConsumeHandler<T>`. Register it with `consume()` like any other handler. Each matching handler starts its own Node.js Worker when a message is dispatched, including on retry. A queue with concurrency 4 and two matching Worker handlers can run eight Worker threads at once. Both Memory and Redis use the queue's existing retry, cancellation and shutdown behavior.
+
+```ts
+import { queueServiceToken } from '@nocobase/app-server/queue';
+import { withChannel } from '@nocobase/queue';
+
+const queue = app.container.resolve(queueServiceToken);
+const handler = queue.createWorker<{ text: string }>(
+  new URL('./report-worker.mjs', import.meta.url),
+  { workerOptions: { workerData: { outputDirectory } } },
+);
+const unregister = queue
+  .consumer('reports')
+  .consume(withChannel('compress', handler));
+
+// After queue setup:
+await queue.producer('reports').publish('compress', { text: largeReport });
+// When removing the registration, await unregister() to join in-flight handlers.
+```
+
+In `report-worker.mjs`, receive the task on `parentPort`. Report completion after the computation and its required side effects finish.
+
+```js
+import { createHash } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parentPort, workerData } from 'node:worker_threads';
+import { brotliCompressSync } from 'node:zlib';
+
+parentPort.once('message', async ({ channel, message }) => {
+  try {
+    if (channel !== 'compress') throw new Error('Unexpected report channel.');
+    const compressed = brotliCompressSync(message.text);
+    const digest = createHash('sha256').update(message.text).digest('hex');
+    const filename = path.join(workerData.outputDirectory, `${digest}.br`);
+    await writeFile(filename, compressed);
+    parentPort.postMessage({ type: 'nocobase:queue:completed' });
+  } catch (error) {
+    parentPort.postMessage({
+      type: 'nocobase:queue:failed',
+      message: error instanceof Error ? error.message : String(error),
+    });
+  }
+});
+```
+
+- **Entry and options** follow the [Node.js Worker constructor](https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#new-workerfilename-options). Use an absolute path, a path beginning with `./` or `../` relative to the process working directory, a `file:` URL object, a JavaScript `data:` URL object, or source text with `workerOptions: { eval: true }`. Relative file URLs such as `new URL('./report-worker.mjs', import.meta.url)` resolve next to the registering module. Select trusted server-owned entries and options.
+- **Native data and transfers** go to the Worker unchanged. Reuse a plain options object for cloneable configuration. Use a synchronous `workerOptions(channel, message)` factory for every invocation that needs new one-use values. For example, allocate `const data = new ArrayBuffer(1024)` inside the factory and return `{ workerData: data, transferList: [data] }`. Node detaches the buffer on transfer. The same rule applies to transferred message ports. The handler owns the Worker, so use the default stdio options for inherited output and closed input.
+- **Task input** is one `{ channel, message }` posted to `parentPort`, separately from native `workerData`. The message has already gone through the queue's JSON serialization.
+- **Task result** is the first reserved reply on `parentPort`. Post `{ type: 'nocobase:queue:completed' }` for success or `{ type: 'nocobase:queue:failed', message: 'Reason' }` for failure. Other messages are ignored. Startup errors, uncaught exceptions and any exit before a result report fail the handler. The result carries no return value.
+- **Cancellation and cleanup** use the handler's abort signal to terminate the Worker, including during CPU-bound JavaScript. The Worker can stop at any point during cancellation, so its cleanup code may be interrupted. The handler waits for thread exit before it settles, including after a result. A manager cancellation fails the message without retry. Shutdown first gives the message its usual time to finish, then stops the Worker and returns the interrupted message to waiting.
 
 ## Managing a queue
 
@@ -174,6 +228,6 @@ Keep the Redis connection target, namespace, logical queue names and BullMQ vers
 
 ## Testing
 
-`pnpm test` runs Memory, public message/handler behavior and generic implementation registration/failure tests. `tests/contract/queue-contract.ts` accepts a `register` hook for backend suites. Redis integration tests belong to the commercial package; source-contract reuse is separate from packed-install acceptance.
+`pnpm test` runs Memory, real Worker entry and lifecycle tests, public message/handler behavior and generic implementation registration/failure tests. `tests/contract/queue-contract.ts` accepts a `register` hook for backend suites. Redis integration tests belong to the commercial package; source-contract reuse is separate from packed-install acceptance.
 
 In an application's tests, point `persistence.path` at a temporary directory, or select a `memory` key that does, so state files stay out of the working tree.
