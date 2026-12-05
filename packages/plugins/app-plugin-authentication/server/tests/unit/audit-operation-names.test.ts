@@ -58,3 +58,11 @@ it.each([
     expect(names()).toEqual(['登录', '使用邮箱登录', '使用用户名登录']);
   },
 );
+
+it('records an LDAP sign-in as a sign-in attempt', () => {
+  expect(authAuditOptions('/sign-in/ldap')).toMatchObject({
+    action: 'auth:signIn',
+    authenticationAttempt: true,
+    operationName: { ns: namespace, key: historicalKey },
+  });
+});
