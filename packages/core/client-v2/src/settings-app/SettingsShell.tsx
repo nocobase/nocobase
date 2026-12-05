@@ -62,6 +62,8 @@ const workspaceStyle: React.CSSProperties = {
 
 const contentStyle: React.CSSProperties = {
   flex: 1,
+  // Keep fixed-position dialogs and drawers inside the content column when an embedded panel opens.
+  transform: 'translateZ(0)',
   minWidth: 0,
   minHeight: 0,
   overflow: 'hidden',
@@ -175,7 +177,9 @@ export const SettingsShell: FC = ({ children }) => {
           </div>
         </Layout.Header>
         <div style={workspaceStyle}>
-          <Layout.Content style={contentStyle}>{children}</Layout.Content>
+          <Layout.Content id="nocobase-app-container" style={contentStyle}>
+            {children}
+          </Layout.Content>
           <div id="nocobase-embed-container" style={embedContainerStyle} />
         </div>
       </Layout>
