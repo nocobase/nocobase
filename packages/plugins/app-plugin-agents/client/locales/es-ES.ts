@@ -1842,6 +1842,10 @@ const esES: LocaleResource<typeof enUS> = {
       retry: 'Reintentar',
       view: 'Ver',
       viewAgents: 'Ver agentes',
+      existing: 'Ya tenía un agente:',
+      checking: 'Comprobando cuáles ya tienen un agente…',
+      checkFailed:
+        'No se pudo comprobar cuáles ya tienen un agente; al guardar se omiten.',
     },
     list: 'Servicios modelo',
     columns: {

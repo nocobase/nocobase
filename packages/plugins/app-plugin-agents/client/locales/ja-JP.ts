@@ -1789,6 +1789,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       retry: '再試行',
       view: '表示',
       viewAgents: 'Agent を表示',
+      existing: 'Agent が既にあるため追加しませんでした：',
+      checking: 'Agent が既にあるモデルを確認しています…',
+      checkFailed:
+        'Agent が既にあるモデルを確認できませんでした。保存時にそれらはスキップされます。',
     },
     list: 'モデルサービス',
     columns: {

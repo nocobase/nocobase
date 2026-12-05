@@ -29,6 +29,10 @@ const servicesEnUS = {
       retry: 'Retry',
       view: 'View',
       viewAgents: 'View agents',
+      existing: 'Already had an agent:',
+      checking: 'Checking which of them already have an agent…',
+      checkFailed:
+        'Could not check which of them already have an agent; saving skips those that do.',
     },
     list: 'Model services',
     columns: {

@@ -17,17 +17,25 @@ import {
 import type { Hono, MiddlewareHandler } from 'hono';
 
 import type { SettingsAction } from '../../shared/access.js';
+import { newChatAgent } from '../../shared/agents.js';
+import type {
+  ModelOption,
+  ModelServiceSaved,
+  ModelServiceView,
+  ServiceChatAgents,
+} from '../../shared/models.js';
 import type { Agents } from '../composition.js';
 import { chatAgentModels, usableChatAgents } from '../core/agents/index.js';
-import { forbidden } from '../kernel/errors.js';
+import { forbidden, ProtocolError } from '../kernel/errors.js';
 import { domainRouter } from '../kernel/http.js';
-import type { AdminEnv } from '../routes/admin.js';
+import type { AdminCaller, AdminEnv } from '../routes/admin.js';
 import { tags } from '../routes/openapi.js';
 import {
   ModelCatalogQuery,
   ModelCatalogServiceSchema,
   ModelCheckSchema,
   ModelProviderSchema,
+  ModelServiceSavedSchema,
   ModelServiceViewSchema,
   ProviderModelsSchema,
   ServiceParams,
@@ -64,6 +72,58 @@ export function createModelRoutes(
       await next();
     };
   const serviceParam = apiValidator('param', ServiceParams);
+
+  /**
+   * A Chat Agent, with the defaults of adding one by checking its model, for each chat model `saved` offers that
+   * `before` did not: one at a time, so one that fails leaves the others added. A model that has an agent already,
+   * enabled or disabled, is left as it is; a removed one is added again.
+   */
+  const addChatAgents = async (
+    caller: AdminCaller,
+    before: readonly ModelOption[],
+    saved: ModelServiceView,
+  ): Promise<ModelServiceSaved> => {
+    const answer = (
+      status: ServiceChatAgents['status'],
+      result: Omit<ServiceChatAgents, 'status'> = {
+        added: [],
+        existing: [],
+        failed: [],
+      },
+    ): ModelServiceSaved => ({ ...saved, chatAgents: { status, ...result } });
+    if (!saved.enabled) return answer('serviceOff');
+    if (!(await caller.can('agents.agents', 'manage')))
+      return answer('forbidden');
+    const offered = new Set(before.map((model) => model.value));
+    const added: string[] = [];
+    const existing: string[] = [];
+    const failed: { model: string; reason: string | null; message: string }[] =
+      [];
+    for (const model of saved.models) {
+      if (model.kind !== 'chat' || offered.has(model.value)) continue;
+      try {
+        await agents.agents.createChatAgents(
+          { modelService: saved.name, agents: [newChatAgent(model.value)] },
+          caller.userId,
+        );
+        added.push(model.value);
+      } catch (error) {
+        const reason =
+          error instanceof ProtocolError &&
+          typeof error.details?.reason === 'string'
+            ? error.details.reason
+            : null;
+        if (reason === 'AGENT_EXISTS') existing.push(model.value);
+        else
+          failed.push({
+            model: model.value,
+            reason,
+            message: error instanceof Error ? error.message : String(error),
+          });
+      }
+    }
+    return answer('done', { added, existing, failed });
+  };
   const invalidConnection = apiErrorResponse(
     400,
     'The connection is incomplete: no provider, or a base URL the provider needs is missing or not a URL (`INVALID_ARGUMENT`).',
@@ -199,19 +259,26 @@ export function createModelRoutes(
         examples: ['service create --title OpenAI --provider openai'],
       }),
       description:
-        'Needs `agents.services` manage. The key is stored encrypted and never answered.',
+        'Needs `agents.services` manage. The key is stored encrypted and never answered. With `addChatAgents`, a Chat Agent is added for each of its chat models (`chatAgents`).',
       responses: {
-        201: dataResponse(ModelServiceViewSchema, 'Created.'),
+        201: dataResponse(ModelServiceSavedSchema, 'Created.'),
         400: invalidConnection,
         ...apiErrorResponses,
       },
     }),
     apiValidator('json', CreateServiceSchema),
-    async (context) =>
-      context.json(
-        { data: await online.services.create(context.req.valid('json')) },
+    async (context) => {
+      const { addChatAgents: withAgents, ...input } = context.req.valid('json');
+      const saved = await online.services.create(input);
+      return context.json(
+        {
+          data: withAgents
+            ? await addChatAgents(context.get('caller'), [], saved)
+            : saved,
+        },
         201,
-      ),
+      );
+    },
   );
   // The models a provider lists over a connection being edited or saved.
   router.post(
@@ -278,9 +345,9 @@ export function createModelRoutes(
         flags: { serviceName: { name: 'service' } },
       }),
       description:
-        'Needs `agents.services` manage. An omitted key keeps the stored one; `null` removes it.',
+        'Needs `agents.services` manage. An omitted key keeps the stored one; `null` removes it. With `addChatAgents`, a Chat Agent is added for each chat model the update makes it offer (`chatAgents`).',
       responses: {
-        200: dataResponse(ModelServiceViewSchema),
+        200: dataResponse(ModelServiceSavedSchema),
         400: invalidConnection,
         404: noService,
         ...apiErrorResponses,
@@ -288,13 +355,22 @@ export function createModelRoutes(
     }),
     serviceParam,
     apiValidator('json', UpdateServiceSchema),
-    async (context) =>
-      context.json({
-        data: await online.services.update(
-          context.req.valid('param').serviceName,
-          context.req.valid('json'),
-        ),
-      }),
+    async (context) => {
+      const name = context.req.valid('param').serviceName;
+      const { addChatAgents: withAgents, ...input } = context.req.valid('json');
+      // What it offered before, read only when asked to add agents: the models the update adds are the new ones.
+      const before = withAgents
+        ? ((await online.services.list()).find(
+            (service) => service.name === name,
+          )?.models ?? [])
+        : [];
+      const saved = await online.services.update(name, input);
+      return context.json({
+        data: withAgents
+          ? await addChatAgents(context.get('caller'), before, saved)
+          : saved,
+      });
+    },
   );
   router.delete(
     '/services/:serviceName',

@@ -1779,6 +1779,10 @@ const viVN: LocaleResource<typeof enUS> = {
       retry: 'Thử lại',
       view: 'Xem',
       viewAgents: 'Xem agent',
+      existing: 'Đã có agent:',
+      checking: 'Đang kiểm tra mô hình nào đã có agent…',
+      checkFailed:
+        'Không thể kiểm tra mô hình nào đã có agent; khi lưu sẽ bỏ qua các mô hình đó.',
     },
     list: 'Dịch vụ kiểu mẫu',
     columns: {

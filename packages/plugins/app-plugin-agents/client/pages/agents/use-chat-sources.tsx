@@ -10,7 +10,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
-import type { AgentView } from '../../../shared/agents.js';
+import { newChatAgent, type AgentView } from '../../../shared/agents.js';
 import type {
   ModelOption,
   ModelService,
@@ -22,7 +22,6 @@ import { useSetting } from '../../hooks/use-access.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { hostOf, serviceStatus } from '../../online/model.js';
 import { EnableService, SaveKey, TestConnection } from './add-agent-chat.js';
-import { newChatAgent } from './agent-settings.js';
 import type {
   AddOutcome,
   KindSources,

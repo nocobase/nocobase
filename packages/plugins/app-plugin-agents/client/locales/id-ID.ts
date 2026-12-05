@@ -1777,6 +1777,10 @@ const idID: LocaleResource<typeof enUS> = {
       retry: 'Coba lagi',
       view: 'Lihat',
       viewAgents: 'Lihat agen',
+      existing: 'Sudah punya agen:',
+      checking: 'Memeriksa model mana yang sudah punya agen…',
+      checkFailed:
+        'Tidak dapat memeriksa model mana yang sudah punya agen; saat menyimpan, model tersebut dilewati.',
     },
     list: 'Layanan model',
     columns: {

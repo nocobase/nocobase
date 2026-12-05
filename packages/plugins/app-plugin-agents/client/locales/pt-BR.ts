@@ -1834,6 +1834,10 @@ const ptBR: LocaleResource<typeof enUS> = {
       retry: 'Tentar novamente',
       view: 'Ver',
       viewAgents: 'Ver agentes',
+      existing: 'Já tinha um agente:',
+      checking: 'Verificando quais já têm um agente…',
+      checkFailed:
+        'Não foi possível verificar quais já têm um agente; ao salvar, eles são ignorados.',
     },
     list: 'Serviços modelo',
     columns: {

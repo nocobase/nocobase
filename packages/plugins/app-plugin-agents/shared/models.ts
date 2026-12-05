@@ -8,8 +8,8 @@
  * | GET    | `agents/models`                      | a session                | `?kind=` (chat by default)    | `ModelService[]` (catalog) |
  * | POST   | `agents/checkModel`                  | `agents.agents` read     | `ModelRef`                    | `ModelCheck`               |
  * | GET    | `agents/services`                    | `agents.services` read   |                               | `ModelServiceView[]`       |
- * | POST   | `agents/services`                    | `agents.services` manage | `CreateModelServiceRequest`   | `ModelServiceView` (201)   |
- * | PATCH  | `agents/services/:serviceName`       | `agents.services` manage | `UpdateModelServiceRequest`   | `ModelServiceView`         |
+ * | POST   | `agents/services`                    | `agents.services` manage | `CreateModelServiceRequest`   | `ModelServiceSaved` (201)  |
+ * | PATCH  | `agents/services/:serviceName`       | `agents.services` manage | `UpdateModelServiceRequest`   | `ModelServiceSaved`        |
  * | DELETE | `agents/services/:serviceName`       | `agents.services` manage |                               | 204                        |
  * | POST   | `agents/discoverModels`              | `agents.services` manage | `ModelConnectionRequest`      | `ProviderModels`           |
  * | POST   | `agents/checkConnection`             | `agents.services` manage | `ModelConnectionCheckRequest` | `ModelCheck`               |
@@ -337,6 +337,8 @@ export interface CreateModelServiceRequest {
   readonly models?: readonly ModelInput[];
   /** True when absent. */
   readonly enabled?: boolean;
+  /** Add a Chat Agent for each chat model the service offers once saved (`ServiceChatAgents`). */
+  readonly addChatAgents?: boolean;
 }
 
 /** `PATCH agents/services/:serviceName`: what is absent stays; `apiKey` null clears the key. */
@@ -351,6 +353,32 @@ export interface UpdateModelServiceRequest {
    */
   readonly addModels?: readonly ModelInput[];
   readonly enabled?: boolean;
+  /** Add a Chat Agent for each chat model the update makes the service offer (`ServiceChatAgents`). */
+  readonly addChatAgents?: boolean;
+}
+
+/**
+ * What saving a service with `addChatAgents` did about Chat Agents: for each chat model the save made it offer (all of
+ * them when it is added), an agent with the defaults of adding one by checking its model. `forbidden` adds none for a
+ * caller without `agents.agents` manage, `serviceOff` none for a service saved off; the service is saved either way.
+ */
+export interface ServiceChatAgents {
+  readonly status: 'done' | 'forbidden' | 'serviceOff';
+  /** The models an agent was added for. */
+  readonly added: readonly string[];
+  /** The models that had an agent already, enabled or disabled: left as they are. */
+  readonly existing: readonly string[];
+  /** The models whose agent could not be added, and why. */
+  readonly failed: readonly {
+    readonly model: string;
+    readonly reason: string | null;
+    readonly message: string;
+  }[];
+}
+
+/** A saved service, with what saving it did about Chat Agents when asked to (`addChatAgents`). */
+export interface ModelServiceSaved extends ModelServiceView {
+  readonly chatAgents?: ServiceChatAgents;
 }
 
 /**

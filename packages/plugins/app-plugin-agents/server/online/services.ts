@@ -110,6 +110,13 @@ const ProviderSchema = z
     'The provider type: a built-in one or one another plugin registered (`GET /api/agents/modelProviders`).',
   );
 
+const AddChatAgentsSchema = z
+  .boolean()
+  .optional()
+  .describe(
+    'Add a Chat Agent for each chat model this save makes the service offer, unless it has one already, enabled or not. Needs `agents.agents` manage and a service saved on; otherwise the service is saved without agents. The answer reports each model in `chatAgents`.',
+  );
+
 export const CreateServiceSchema: z.ZodType<CreateModelServiceRequest> =
   z.strictObject({
     title: z.string().trim().min(1).max(100).describe('The display title.'),
@@ -129,6 +136,7 @@ export const CreateServiceSchema: z.ZodType<CreateModelServiceRequest> =
       .describe('The provider API key.'),
     models: ModelsSchema.optional().describe('The models this service offers.'),
     enabled: z.boolean().optional().describe('Whether the service is enabled.'),
+    addChatAgents: AddChatAgentsSchema,
   });
 
 export const UpdateServiceSchema: z.ZodType<UpdateModelServiceRequest> =
@@ -158,6 +166,7 @@ export const UpdateServiceSchema: z.ZodType<UpdateModelServiceRequest> =
       'Models to add to those the service offers when the update is made, after `models` when both are given; one it already offers keeps its stored settings. Unlike sending the whole list, this keeps models someone else added meanwhile.',
     ),
     enabled: z.boolean().optional().describe('Whether the service is enabled.'),
+    addChatAgents: AddChatAgentsSchema,
   });
 
 export const ModelRefSchema: z.ZodType<ModelRef> = z.strictObject({

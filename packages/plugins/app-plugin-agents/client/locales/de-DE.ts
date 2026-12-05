@@ -1828,6 +1828,10 @@ const deDE: LocaleResource<typeof enUS> = {
       retry: 'Erneut versuchen',
       view: 'Anzeigen',
       viewAgents: 'Agenten anzeigen',
+      existing: 'Hatte bereits einen Agenten:',
+      checking: 'Prüfe, welche bereits einen Agenten haben…',
+      checkFailed:
+        'Konnte nicht prüfen, welche bereits einen Agenten haben; beim Speichern werden diese übersprungen.',
     },
     list: 'Musterdienste',
     columns: {

@@ -1,34 +1,48 @@
 /**
- * Saving a model service with chat models newly checked: a Chat Agent for each, added once the service is saved, as
- * "Add agent" adds one for a checked model. The toast says which were added, with a link to the agent list, or which
- * could not be and why, with a retry that adds those alone; the service stays saved either way. Adding needs
- * `agents.agents` manage, which `POST agents/chatAgents` checks itself.
+ * What saving a model service did about Chat Agents (`addChatAgents`, `ServiceChatAgents`), as a toast: the agents
+ * added, with a link to the agent list, or the models whose agent could not be added and why, with a retry that adds
+ * those alone. The service is saved either way. A retry goes through `POST agents/chatAgents`, which needs
+ * `agents.agents` manage itself; a model that has an agent by then (its earlier request was written but its answer
+ * lost) counts as added, its agent left as it is.
  */
-import { useToaster } from '@nocobase/app-client';
+import { ApiClientError, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useResolvedPath } from 'react-router';
 
-import type { ModelServiceView } from '../../shared/models.js';
+import { newChatAgent } from '../../shared/agents.js';
+import type {
+  ModelServiceView,
+  ServiceChatAgents,
+} from '../../shared/models.js';
 import { agentsKeys } from '../api/keys.js';
 import { Button } from '../components/ui/button.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
 import { errorText } from '../hooks/use-notify.js';
-import { newChatAgent } from '../pages/agents/agent-settings.js';
 
-interface Added {
+interface Outcome {
   readonly added: readonly string[];
+  readonly existing: readonly string[];
   readonly failed: readonly {
     readonly model: string;
-    readonly error: unknown;
+    readonly reason: string;
   }[];
 }
 
-/** Adds the Chat Agents of a saved service and reports them, with the service's own saved message. */
-export function useAddServiceAgents(): (
+/** The reason of a refused request's details (`metadata.reason`), such as `AGENT_EXISTS`. */
+function detailReason(error: unknown): string | null {
+  if (!(error instanceof ApiClientError)) return null;
+  const reason = (
+    error.payload as { error?: { metadata?: { reason?: unknown } } } | undefined
+  )?.error?.metadata?.reason;
+  return typeof reason === 'string' ? reason : null;
+}
+
+/** Reports the Chat Agents a saved service added, with the service's own saved message. */
+export function useServiceAgentsReport(): (
   service: Pick<ModelServiceView, 'name' | 'title'>,
-  models: readonly string[],
-) => Promise<void> {
+  chatAgents: ServiceChatAgents,
+) => void {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const toaster = useToaster();
@@ -37,9 +51,12 @@ export function useAddServiceAgents(): (
   // The agent list beside this page, in either mount.
   const agentsPage = useResolvedPath('../agents', { relative: 'path' });
 
-  const add = async (service: string, models: readonly string[]) => {
+  const retry = async (
+    service: string,
+    models: readonly string[],
+  ): Promise<Outcome> => {
     const added: string[] = [];
-    const failed: { model: string; error: unknown }[] = [];
+    const failed: { model: string; reason: string }[] = [];
     // One model at a time: one that fails leaves the others added, and says which it was.
     for (const model of models) {
       try {
@@ -49,19 +66,24 @@ export function useAddServiceAgents(): (
         });
         added.push(model);
       } catch (error) {
-        failed.push({ model, error });
+        if (detailReason(error) === 'AGENT_EXISTS') added.push(model);
+        else
+          failed.push({
+            model,
+            reason: errorText(t, error, t('common.requestFailed')),
+          });
       }
     }
     if (added.length > 0) {
       await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
       void queryClient.invalidateQueries({ queryKey: ['agents', 'chat'] });
     }
-    return { added, failed };
+    return { added, existing: [], failed };
   };
 
   const report = (
     service: Pick<ModelServiceView, 'name' | 'title'>,
-    { added, failed }: Added,
+    { added, existing, failed }: Outcome,
     retried: boolean,
   ) => {
     const id = `ag-service-agents:${service.name}`;
@@ -78,30 +100,39 @@ export function useAddServiceAgents(): (
         {label}
       </Button>
     );
-    const title =
-      added.length === 0
-        ? retried
-          ? t('services.agents.failed', { count: failed.length })
-          : t('services.service.saved', { title: service.title })
-        : retried
-          ? t('services.agents.added', { count: added.length })
-          : t('services.agents.saved', {
-              title: service.title,
-              count: added.length,
-            });
+    const ids = (models: readonly string[]) =>
+      models.map((model) => (
+        <span key={model} className='font-mono text-xs'>
+          {model}
+        </span>
+      ));
+    const title = retried
+      ? added.length > 0
+        ? t('services.agents.added', { count: added.length })
+        : t('services.agents.failed', { count: failed.length })
+      : t('services.agents.saved', {
+          title: service.title,
+          count: added.length,
+        });
+    const already =
+      existing.length > 0 ? (
+        <span className='flex flex-wrap items-center gap-x-2 gap-y-0.5 text-muted-foreground'>
+          {t('services.agents.existing')}
+          {ids(existing)}
+        </span>
+      ) : null;
     if (failed.length === 0) {
       toaster.show({
         id,
         type: 'success',
         title,
         description: (
-          <span className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
-            {added.map((model) => (
-              <span key={model} className='font-mono text-xs'>
-                {model}
-              </span>
-            ))}
-            {view(t('services.agents.view'))}
+          <span className='flex flex-col gap-1'>
+            <span className='flex flex-wrap items-center gap-x-2 gap-y-0.5'>
+              {ids(added)}
+              {view(t('services.agents.view'))}
+            </span>
+            {already}
           </span>
         ),
       });
@@ -115,18 +146,16 @@ export function useAddServiceAgents(): (
       duration: 0,
       description: (
         <span className='flex flex-col gap-1'>
-          {added.length > 0 || !retried ? (
+          {already}
+          {!retried || added.length > 0 ? (
             <span className='text-destructive'>
               {t('services.agents.failed', { count: failed.length })}
             </span>
           ) : null}
           <span className='flex flex-col text-destructive'>
-            {failed.map(({ model, error }) => (
+            {failed.map(({ model, reason }) => (
               <span key={model} className='break-words'>
-                {t('services.agents.failedModel', {
-                  model,
-                  reason: errorText(t, error, t('common.requestFailed')),
-                })}
+                {t('services.agents.failedModel', { model, reason })}
               </span>
             ))}
           </span>
@@ -138,7 +167,7 @@ export function useAddServiceAgents(): (
         onClick: () => {
           if (retrying) return;
           retrying = true;
-          void add(
+          void retry(
             service.name,
             failed.map(({ model }) => model),
           ).then((next) => report(service, next, true));
@@ -147,6 +176,21 @@ export function useAddServiceAgents(): (
     });
   };
 
-  return async (service, models) =>
-    report(service, await add(service.name, models), false);
+  return (service, chatAgents) => {
+    if (chatAgents.added.length > 0) {
+      void queryClient.invalidateQueries({ queryKey: ['agents', 'chat'] });
+    }
+    report(
+      service,
+      {
+        added: chatAgents.added,
+        existing: chatAgents.existing,
+        failed: chatAgents.failed.map(({ model, message }) => ({
+          model,
+          reason: message,
+        })),
+      },
+      false,
+    );
+  };
 }

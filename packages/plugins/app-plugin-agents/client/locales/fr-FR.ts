@@ -1848,6 +1848,10 @@ const frFR: LocaleResource<typeof enUS> = {
       retry: 'Réessayer',
       view: 'Voir',
       viewAgents: 'Voir les agents',
+      existing: 'Avait déjà un agent :',
+      checking: 'Vérification des modèles qui ont déjà un agent…',
+      checkFailed:
+        'Impossible de vérifier quels modèles ont déjà un agent ; l’enregistrement les ignore.',
     },
     list: 'Services modèles',
     columns: {

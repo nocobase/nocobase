@@ -1755,6 +1755,10 @@ const koKR: LocaleResource<typeof enUS> = {
       retry: '다시 시도',
       view: '보기',
       viewAgents: 'Agent 보기',
+      existing: '이미 Agent가 있어 추가하지 않음:',
+      checking: '이미 Agent가 있는 모델을 확인하는 중…',
+      checkFailed:
+        '이미 Agent가 있는 모델을 확인하지 못했습니다. 저장할 때 해당 모델은 건너뜁니다.',
     },
     list: '모델 서비스',
     columns: {

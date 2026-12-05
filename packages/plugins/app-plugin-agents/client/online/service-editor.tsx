@@ -70,7 +70,7 @@ import {
   toggleModel,
   validBaseUrl,
 } from './model.js';
-import { useAddServiceAgents } from './service-agents.js';
+import { useServiceAgentsReport } from './service-agents.js';
 import { useModelProviders } from './use-model-providers.js';
 
 const messageOf = (error: unknown): string =>
@@ -163,7 +163,7 @@ function ServiceForm({
     queryFn: () => api.agents(),
     enabled: canReadAgents && service !== null,
   });
-  const addServiceAgents = useAddServiceAgents();
+  const reportAgents = useServiceAgentsReport();
 
   // What is typed over the saved service: an empty key tries the saved one, or none when adding.
   const connection = (): ModelConnectionRequest => ({
@@ -218,12 +218,13 @@ function ServiceForm({
       }),
   });
   const save = useMutation({
-    // `agents`: the chat models to add a Chat Agent for once the service is saved, as the form shows them then.
+    // `addChatAgents`: the server adds a Chat Agent for each chat model the save makes the service offer.
     mutationFn: ({
       chosen,
+      addChatAgents,
     }: {
       readonly chosen: ModelProviderOption;
-      readonly agents: readonly string[];
+      readonly addChatAgents: boolean;
     }) => {
       const fields = {
         title: title.trim(),
@@ -236,17 +237,18 @@ function ServiceForm({
         })),
         enabled,
         ...(key.trim() ? { apiKey: key.trim() } : {}),
+        ...(addChatAgents ? { addChatAgents } : {}),
       };
       return service
         ? api.updateService(service.name, fields)
         : api.createService({ ...fields, provider: chosen.name });
     },
-    onSuccess: async (saved, { agents }) => {
+    onSuccess: async (saved) => {
       // Its models are the catalog's: the default chat model and the agents' state follow from them.
       await queryClient.invalidateQueries({ queryKey: agentsKeys.all });
-      // The service is saved whatever happens to its agents; the toast says which were added.
-      if (agents.length > 0) {
-        await addServiceAgents(saved, agents);
+      // The service is saved whatever happened to its agents; the toast says which were added.
+      if (saved.chatAgents?.status === 'done') {
+        reportAgents(saved, saved.chatAgents);
         onDone();
         return;
       }
@@ -294,14 +296,18 @@ function ServiceForm({
   // Which models already have a Chat Agent of this service; a service being added has none.
   const modelAgents = modelAgentsOf(agentList.data ?? [], service?.name ?? '');
   // The chat models checked in this save that a Chat Agent may be added for: only while the service is saved on, for
-  // who manages agents, once the existing agents are known.
+  // who manages agents. Until the existing agents are known, or when they cannot be read, every newly checked chat
+  // model is listed and saving still asks: the server skips one that has an agent.
+  const agentsKnown = service === null || agentList.data !== undefined;
   const toAdd =
-    canManage &&
-    canAddAgents &&
-    enabled &&
-    (service === null || agentList.data !== undefined)
+    canManage && canAddAgents && enabled
       ? chatModelsToAdd(models, service?.models ?? [], modelAgents)
       : [];
+  const agentsNote = agentsKnown
+    ? null
+    : agentList.isError
+      ? t('services.agents.checkFailed')
+      : t('services.agents.checking');
   const rows = modelRows(models, listed.data ?? []).map((row) =>
     row.on ? row : { ...row, kind: kindOf[row.id] ?? row.kind },
   );
@@ -327,7 +333,7 @@ function ServiceForm({
         if (canSave && provider && !save.isPending)
           save.mutate({
             chosen: provider,
-            agents: addAgents ? toAdd : [],
+            addChatAgents: addAgents && toAdd.length > 0,
           });
       }}
     >
@@ -693,6 +699,9 @@ function ServiceForm({
                 {' · '}
                 {t('services.agents.optionHint')}
               </FieldDescription>
+              {agentsNote ? (
+                <FieldDescription role='status'>{agentsNote}</FieldDescription>
+              ) : null}
             </FieldContent>
           </Field>
         ) : null}

@@ -30,6 +30,10 @@ const servicesZhCN: ServicesLocale = {
       retry: '重试',
       view: '查看',
       viewAgents: '查看 Agent',
+      existing: '已有 Agent，未重复添加：',
+      checking: '正在核对哪些模型已有 Agent…',
+      checkFailed:
+        '无法核对哪些模型已有 Agent；保存时会跳过已有 Agent 的模型。',
     },
     list: '模型服务',
     columns: {

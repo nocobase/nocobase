@@ -99,6 +99,7 @@ import {
   type ModelKind,
   type ModelService,
   type ModelProviderOption,
+  type ModelServiceSaved,
   type ModelServiceView,
   type ProviderModels,
 } from '../../shared/models.js';
@@ -1702,6 +1703,45 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     models: z.array(modelOption),
   })
   .meta({ ref: 'AgentsModelService' });
+
+export const ModelServiceSavedSchema: z.ZodType<ModelServiceSaved> = z
+  .intersection(
+    ModelServiceViewSchema,
+    z.object({
+      chatAgents: z
+        .object({
+          status: z.enum(['done', 'forbidden', 'serviceOff']).meta({
+            description:
+              '`done` when agents were added; `forbidden` adds none without `agents.agents` manage, `serviceOff` none for a service saved off.',
+          }),
+          added: z.array(z.string()).meta({
+            description: 'The models a Chat Agent was added for.',
+          }),
+          existing: z.array(z.string()).meta({
+            description:
+              'The models that had a Chat Agent already, enabled or disabled: left as they are.',
+          }),
+          failed: z
+            .array(
+              z.object({
+                model: z.string(),
+                reason: z.string().nullable(),
+                message: z.string(),
+              }),
+            )
+            .meta({
+              description:
+                'The models whose agent could not be added, and why.',
+            }),
+        })
+        .optional()
+        .meta({
+          description:
+            'What saving did about Chat Agents, when asked with `addChatAgents`.',
+        }),
+    }),
+  )
+  .meta({ ref: 'AgentsModelServiceSaved' });
 
 export const ProviderModelsSchema: z.ZodType<ProviderModels> =
   z.discriminatedUnion('ok', [

@@ -1796,6 +1796,10 @@ const zhTW: LocaleResource<typeof enUS> = {
       retry: '重試',
       view: '查看',
       viewAgents: '查看 Agent',
+      existing: '已有 Agent，未重複新增：',
+      checking: '正在核對哪些模型已有 Agent…',
+      checkFailed:
+        '無法核對哪些模型已有 Agent；儲存時會略過已有 Agent 的模型。',
     },
     list: '模特兒服務',
     columns: {
