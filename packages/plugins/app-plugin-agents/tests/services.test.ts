@@ -314,6 +314,44 @@ describe('model services', () => {
     ).rejects.toMatchObject({ code: 'INVALID_REQUEST' });
   });
 
+  it('adds models to what a service offers when updated, keeping what another update added meanwhile', async () => {
+    h = await createHarness();
+    await h.services.models.services.create(local());
+    // Two people each add a model from what they last read: neither drops the other's.
+    for (const value of ['review-a', 'review-b'])
+      expect(
+        (
+          await h.request('PATCH', '/agents/services/local', {
+            ...ADMIN,
+            body: { addModels: [{ value, kind: 'chat' }] },
+          })
+        ).status,
+      ).toBe(200);
+    // One already offered keeps its stored label.
+    const again = await h.request('PATCH', '/agents/services/local', {
+      ...ADMIN,
+      body: { addModels: [{ value: 'review-a', label: 'Changed' }] },
+    });
+    expect(
+      (again.body.data.models as { value: string; label: string }[]).map(
+        (model) => [model.value, model.label],
+      ),
+    ).toEqual([
+      ['mock-model', 'mock-model'],
+      ['review-a', 'review-a'],
+      ['review-b', 'review-b'],
+    ]);
+    expect(
+      (
+        await h.request('PATCH', '/agents/services/local', {
+          user: 'admin',
+          can: ['agents.services/read'],
+          body: { addModels: [{ value: 'review-c' }] },
+        })
+      ).status,
+    ).toBe(403);
+  });
+
   it('refuses a model’s thinking levels and ignores ones an earlier build saved', async () => {
     h = await createHarness();
     await h.services.models.services.create(local());

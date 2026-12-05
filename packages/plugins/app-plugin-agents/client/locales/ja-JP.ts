@@ -116,9 +116,6 @@ const jaJP: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: '現在利用不可',
     title: 'エージェント',
-    description:
-      'Chat Agent はモデルプロバイダーの API キーで、Coding Agent は実行環境上のコーディングツールで動きます。',
-    fromRunners: '実行環境からのエージェント',
     display: {
       search: 'モデルまたはプロバイダーの検索',
       select: '{{name}}を選択してください',
@@ -136,12 +133,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     loadFailed: 'Agentsをロードできませんでした',
     loadMore: 'もっと読み込む',
     emptyTitle: 'まだAgentsがいません',
-    emptyDescription:
-      'コーディングツールにサインイン済みの実行環境を接続し、「利用可能なモデル」からAgentを追加してください。',
     noneInFilter: 'ここにはAgentがいません。',
-    howToAdd:
-      'Agent を追加するには、実行環境にコーディングツールをインストールし、利用できるモデルにサインインします。実行環境が報告したら、得意なことを書いて「利用可能なモデル」から追加します。個人用の実行環境にしかない Agent は、その所有者が開始したタスクだけを担当します。',
-    goodAtMissing: 'まだ書かれていません',
     columns: {
       agent: 'エージェント',
       goodAt: '得意',
@@ -184,16 +176,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       reportedBy_other:
         'オンラインの {{count}} 実行環境によって報告されました: {{names}}。',
       noRunnerNow: '現在オンラインにこれ​​を持っている実行環境はいません。',
-      goodAtHint:
-        '向いていること・向いていないことを書いてください。Agent を選ぶときに参照されます。',
-      goodAtRequired: '有効にする前に、何が得意かを書いてください。',
       effortHint: 'Agent が作業するときの推論の強さです。',
       personalOnly:
         '個人用の実行環境にしかありません：その所有者が開始した作業だけを引き受けます。',
     },
     edit: {
-      button: '編集',
-      buttonFor: '{{name}}を編集',
       title: '{{name}}を編集',
       enabled: '有効',
       done: '{{name}} が保存されました',
@@ -201,48 +188,18 @@ const jaJP: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Agentを追加',
-      title: '利用可能なモデル',
-      description:
-        '実行環境でチェックされたツールのみが検出され、ここに表示されます。アプリケーションの推奨組み合わせは、実行環境が報告すると自動的に作成・有効化されます。その他のものはここから選んで追加してください。',
-      recommended: '報告されると自動的に有効化されます',
-      added: '追加済み',
-      add: '追加',
       status: {
         available: '利用可能',
         needsSetup: '設定が必要',
         versionTooOld: 'バージョンが古い',
         failed: '検出失敗',
       },
-      details: 'ツールの詳細',
-      setupCommand: '実行環境で {{command}} を実行してください。',
       setupUnknown: 'このツールには設定が必要ですが、コマンドが分かりません。',
       upgradeAdvice:
         '実行環境でツールと ACP アダプターを最新版に更新し、検出を更新してください。',
-      minimumVersionUnknown:
-        '対応するツールの最小リリースは不明です。互換性のドキュメントを確認してください。',
       noDetail: 'ツールから追加の詳細はありませんでした。',
-      showMore: 'もっと見る',
-      showLess: '閉じる',
-      groupSearchPlaceholder: 'このツールのモデルを検索',
-      group_one: '{{tool}} · {{count}} モデル · {{runners}}',
-      group_other: '{{tool}} · {{count}} モデル · {{runners}}',
       runners_one: '{{count}} 台の実行環境',
       runners_other: '{{count}} 台の実行環境',
-      noModels: 'ここにはモデルがありません。',
-      selectedCount_one: '{{count}} 件選択中',
-      selectedCount_other: '{{count}} 件選択中',
-      addSelected: '{{count}} 件を追加',
-      confirmTitle_one: '{{count}} 件のAgentを追加',
-      confirmTitle_other: '{{count}} 件のAgentsを追加',
-      confirmAction_one: '{{count}} 件を追加',
-      confirmAction_other: '{{count}} 件を追加',
-      goodAtNeeded: '得意なことは？',
-      addedCount_one: '{{count}} 件のAgentを追加しました。',
-      addedCount_other: '{{count}} 件のAgentsを追加しました。',
-      addedPartial:
-        '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。理由は各項目の下に表示されています。',
-      addFailed:
-        '{{failed}} 件を追加できませんでした。理由は各項目の下に表示されています。もう一度お試しください。',
     },
     chatRoles: {
       label: 'チャットできるユーザー',
@@ -322,34 +279,260 @@ const jaJP: LocaleResource<typeof enUS> = {
     effortModelDefault: 'モデルの既定',
     add: {
       title: 'Agent を追加',
-      chatTitle: 'Chat Agent を追加',
-      steps: {
-        type: '種類を選択',
-        models: 'モデルを選択',
-        goodAt: '得意なこと',
+      type: '種類',
+      models: 'モデル',
+      search: '追加できる {{count}} 件のモデルを検索',
+      clearSearch: '検索をクリア',
+      noMatch: '「{{query}}」に一致するモデルはありません。',
+      connected: '接続済み',
+      ready: '利用可能',
+      new: '新規',
+      chosen: '{{count}} 件選択中',
+      total_one: '全 {{count}} 件',
+      total_other: '全 {{count}} 件',
+      addedCount_one: '追加済み {{count}}',
+      addedCount_other: '追加済み {{count}}',
+      allAdded: 'すべて追加済み',
+      allAddedService:
+        'このサービスのモデルにはすべて有効なエージェントがあります',
+      allAddedTool: 'このツールのモデルにはすべて有効なエージェントがあります',
+      addedAs: '追加済み：',
+      addedTag: '追加済み',
+      addedCountDisabled: '追加済み {{count}}（停止中 {{disabled}}）',
+      disabledTag: '停止中',
+      existingAgent: '既存の Agent：',
+      existingDisabled: '（停止中）',
+      willEnable: '有効にします：',
+      keepSettings: '（設定はそのまま）',
+      autoAdded: '自動で追加',
+      lockedHint: '追加済みのため、ここでは解除できません',
+      matches_one: '{{count}} 件一致',
+      matches_other: '{{count}} 件一致',
+      fromService: 'このサービスのモデル',
+      fromTool: 'このツールのモデル（実行環境が検出したもの）',
+      testConnection: '接続テスト',
+      connectionOk: '接続できました。',
+      connectionFailed: '接続に失敗しました：{{message}}',
+      editService: '「モデルサービス」で編集',
+      viewRuntimes: '実行環境を表示',
+      selectAll: '追加できるものをすべて選択',
+      selectNone: '選択を解除',
+      goodAt: '得意なこと：{{text}}',
+      tags: { webSearch: 'Web 検索' },
+      showMore: 'さらに {{count}} 件表示',
+      orSearch: 'または上で検索',
+      notOfferedNow:
+        'このモデルを提供するランタイムがなくなったため、変更していません。',
+      noMatchAsk:
+        '「{{query}}」に一致するモデルはありません。一覧にないモデルを使うには、管理者に「モデルサービス」で追加してもらってください。',
+      noModels:
+        'モデルを取得できませんでした。このプロバイダーはモデル一覧を提供していない可能性があります。モデル ID で追加してください',
+      byId: {
+        open: '＋ モデル ID で追加',
+        openHint:
+          '一覧にないモデル（新しくリリースされたもの、プロキシやプライベートデプロイ上のものなど）',
+        title: 'モデル ID で {{title}} に追加',
+        placeholder: '例: deepseek-r2-preview',
+        add: '追加',
+        hint: 'プロバイダー API のモデル ID を入力します（大文字と小文字を区別）。チェックすると、追加時にこのサービスのモデルに加わります。',
+        empty: 'モデル ID を入力してください。',
+        added: '{{title}} にはこのモデルがあり、{{agent}} として追加済みです。',
+        listed: '{{title}} にはこのモデルがあります。一覧でチェックしました。',
+        done: '{{title}} に {{id}} を加えてチェックしました',
+        tag: 'ID で追加',
+        remove: '削除',
+        onSubmit: '追加時に {{title}} のモデルに加わり、Agent を作成します',
+        off: 'チェックしなければこのサービスには加わりません',
+        noMatch:
+          '「{{query}}」に一致するモデルはありません。モデル ID で追加できます:',
+        addTo: '＋ {{id}} を {{title}} に追加',
+        count: '（うち ID で追加 {{n}} 件）',
       },
-      typeQuestion: 'どの種類の Agent を追加しますか？',
-      service: 'モデルプロバイダー',
-      serviceHint:
-        'プロバイダーと API キーは「モデルサービス」で管理します。ここで直接追加することもできます。',
-      newService: 'プロバイダーを追加',
-      noServices: 'モデルプロバイダーがまだありません。先に追加してください。',
-      models: 'チャットモデル',
-      noModels: 'このプロバイダーには有効なチャットモデルがありません。',
-      added: '追加済み',
+      unavailable: {
+        keyMissing: 'API キー未設定',
+        disabled: 'オフ',
+      },
+      why: {
+        keyMissing:
+          'API キーがありません。接続すると下のモデルを追加できます。',
+        disabled:
+          'このサービスはオフです。オンにすると下のモデルを追加できます。',
+        signIn:
+          'このツールはまだサインインしていません。サインインすると下のモデルを追加できます。',
+        setup:
+          'このツールはまだ設定されていません。設定すると下のモデルを追加できます。',
+        tooOld:
+          'このツールのバージョンが古すぎます。アップグレードすると下のモデルを追加できます。',
+        failed:
+          'このツールを確認できませんでした。下の問題を直してから再確認してください。',
+      },
+      fix: {
+        checkingOn: '{{names}} で再検出しています…',
+        detected: '{{title}} を再検出しました。',
+        stillUnavailable: '{{title}} はまだ使えません：{{reason}}。',
+        askOwner: '実行環境の所有者に再検出を依頼してください。',
+        keyPlaceholder: '{{title}} の API キーを貼り付け',
+        saveKey: '保存して接続',
+        connectFailed:
+          '接続に失敗しました：{{message}}。何も保存されていません。',
+        enable: 'オンにする',
+        runOnRuntime:
+          '実行環境で次のコマンドを実行し、再チェックしてください：',
+        recheck: '再チェック',
+      },
+      fixed: {
+        ready: '{{title}} が使えるようになりました。',
+        connected:
+          '{{title}} に接続しました：チャットモデルが {{count}} 件見つかりました。',
+        enabled: '{{title}} をオンにしました。',
+      },
+      askAdminFix: '管理者に対応を依頼してください。',
+      addService: '+ モデルサービスを追加',
+      addServiceHint: '使いたいモデルがありませんか？',
+      addRuntime: '+ 実行環境を追加',
+      addRuntimeHint: '別のコーディングツールやマシンを使いますか？',
+      firstStep: 'まずはここから',
+      askAdminService:
+        '利用できるモデルサービスがまだありません。管理者に追加を依頼してください。',
+      askAdminRuntime:
+        '利用できる実行環境がまだありません。管理者に追加を依頼してください。',
+      serviceForm: {
+        addedById:
+          'モデルサービス {{title}} を {{id}} で接続して追加し、下でチェックしました',
+        byIdLabel:
+          'プロバイダーがモデル一覧を提供しない場合は、モデル ID で接続',
+        connectById: 'このモデルで接続',
+        byIdHint:
+          'このキーでモデルに短い質問をし、応答があった場合だけ保存します。',
+        addedNoModels:
+          'モデルサービス {{title}} を追加しました。モデルを取得できなかったので、ID で追加できます',
+        intro:
+          'モデルサービスがまだありません。Chat Agent はモデルサービスの API を通じて回答します。プロバイダーを選んで API キーを貼り付けると、接続後にそのチャットモデルがこの一覧に表示されます。',
+        provider: 'プロバイダー',
+        apiKey: 'API キー',
+        keyPlaceholder: 'API キーを貼り付け',
+        baseUrl: 'Base URL',
+        baseUrlHint:
+          '空欄の場合は {{url}} を使用します。プロキシやプライベートデプロイ向けです。',
+        baseUrlRequired:
+          'プロバイダーの API アドレス。http:// または https:// で始まります。',
+        customUrl: 'カスタム Base URL（プロキシまたはプライベートデプロイ）',
+        connect: '接続してモデルを取得',
+        connecting: '接続してモデルを取得しています…',
+        savedAs:
+          '「{{title}}」として保存し、オンにしました。名前などの設定は「モデルサービス」で変更できます。',
+        failed: '接続に失敗しました：{{message}}。何も保存されていません。',
+        added:
+          'モデルサービス {{title}} を追加しました：チャットモデルが {{count}} 件見つかりました。',
+      },
+      runtime: {
+        fixHint: '対応が済むと、そのモデルが一覧に表示されます。',
+        joinedNoneFix:
+          '{{name}} が参加しました · {{needs}} に対応するとモデルを追加できます',
+        signIn: 'サインインが必要',
+        intro:
+          '実行環境がまだありません。実行環境とはコーディングツールをインストールしたコンピューターやサーバーで、Coding Agent はそこでファイルを読み書きし、コマンドを実行します。',
+        chooseTitle: 'コーディングツールと利用範囲',
+        slotsSummary: '最大 {{slots}} 件を同時実行',
+        moreTools: 'ほか {{count}} 件…',
+        change: '変更',
+        installTitle: 'そのマシンにインストール',
+        installLocked: 'コマンドの生成後に表示されます',
+        installDone: 'インストールコマンドを実行済み',
+        orRun: 'または、そのマシンで次を実行：',
+        waitTitle: '接続を待機中',
+        resultTitle: '接続結果',
+        waiting: '実行環境の接続を待っています…',
+        checking:
+          '{{name}} に接続しました。コーディングツールを確認しています…',
+        closeHint:
+          'このウィンドウは閉じてもかまいません。実行環境が接続すると「実行環境」ページに表示され、次にここを開いたときにはそのモデルがこの一覧に表示されます。',
+        found_one:
+          '{{name}} に接続しました：コーディングツールが {{count}} 件見つかりました。',
+        found_other:
+          '{{name}} に接続しました：コーディングツールが {{count}} 件見つかりました。',
+        newTool_one: '新しいツール · {{count}} 件のモデル',
+        newTool_other: '新しいツール · {{count}} 件のモデル',
+        known: '一覧に表示済み · 実行環境 {{from}} → {{to}}',
+        othersWork: 'ほかの実行環境は引き続き利用できます',
+        runOn: '{{name}} で次を実行：',
+        readyHint: 'これらのモデルは今すぐ追加できます。',
+        loginHint: 'サインインすると、そのモデルが一覧に表示されます。',
+        goToModels: 'モデルを選ぶ →',
+        later: '後で',
+        noneFound:
+          '{{name}} に接続しましたが、{{tools}} はいずれも見つかりませんでした。',
+        noneHint:
+          'そのマシンでツールがインストールされ、ターミナルから直接実行できる（PATH にある）ことを確認してから、再チェックしてください。または戻って別のツールを選んでください。',
+        chooseAgain: '別のツールを選ぶ',
+        joined: '{{name}} が参加 · {{ready}} を追加可能',
+        joinedSome:
+          '{{name}} が参加しました · {{ready}} を追加できます、{{needs}} は対応が必要です',
+        joinedNone: '{{name}} が参加 · サインインするとモデルを追加できます',
+      },
+      defaults: {
+        title: '既定の設定で追加',
+        later: '後から Agent の設定で変更できます',
+        labels: {
+          name: '名前',
+          goodAt: '得意なこと',
+          effort: '推論努力',
+          audience: 'チャットできるユーザー',
+          webSearch: 'Web 検索',
+          permission: '権限',
+          where: '実行場所',
+          state: 'ステータス',
+        },
+        chat: {
+          name: '「サービス · モデル」、例：DeepSeek · DeepSeek V4 Pro',
+          goodAt: '提案された内容。ない場合は空欄',
+          effort: 'モデルの既定',
+          audience: 'すべてのメンバー',
+          webSearch: 'Web 検索できるモデルではオン',
+          state: 'すぐに有効',
+        },
+        coding: {
+          name: '「ツール · モデル」、例：Claude · Sonnet 5.5',
+          goodAt: '提案された内容。ない場合は空欄',
+          permission: 'コードを編集',
+          effort: 'モデルの既定',
+          where: '利用可能な任意の実行環境',
+          audience: 'すべてのメンバー',
+          state: 'すぐに有効',
+        },
+      },
+      hint: 'モデルにチェックを入れると、それぞれが Agent になります。',
+      hintNoService: '先にモデルサービスを追加してください',
+      hintNoRuntime: '先に実行環境を接続してください',
       selected_one: '{{count}} 件選択中',
       selected_other: '{{count}} 件選択中',
-      next: '次へ',
-      back: '戻る',
       submit: '追加',
-      enableNow: '追加後すぐに有効にする',
+      submitCount_one: '{{count}} 件を追加',
+      submitCount_other: '{{count}} 件を追加',
       done_one: '{{count}} 件の Agent を追加しました。',
       done_other: '{{count}} 件の Agent を追加しました。',
-      serviceState: {
-        ok: '接続済み',
-        disabled: '無効',
-        keyMissing: 'API キー未設定',
-      },
+      goChat: 'チャットする',
+      partial:
+        '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。',
+      selectedEnable: '{{count}} 件選択中：停止中の {{enable}} 件を有効化',
+      selectedMixed:
+        '{{count}} 件選択中：新規 {{create}} 件、停止中の {{enable}} 件を有効化',
+      submitEnable: '{{count}} 件を有効化',
+      submitMixed: '{{create}} 件を追加、{{enable}} 件を有効化',
+      doneEnable_one: '{{count}} 件の Agent を有効にしました。',
+      doneEnable_other: '{{count}} 件の Agent を有効にしました。',
+      doneMixed:
+        '{{create}} 件を追加し、{{enable}} 件の Agent を有効にしました。',
+    },
+    menu: {
+      label: '操作',
+      actionsFor: '{{name}} の操作',
+      enable: '有効にする',
+      disable: '無効にする',
+      enabled: '{{name}} を有効にしました',
+      disabled: '{{name}} を無効にしました',
+      statusHint:
+        '一覧の行メニューからも、この Agent を有効または無効にできます。',
     },
     settings: {
       name: '名前',
@@ -380,7 +563,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       delete: '削除',
       deleteTitle: '{{name}} を削除しますか？',
       deleteDescription:
-        '削除すると選べなくなります。会話は閲覧できますが続けられません。後で再度追加できます。',
+        '削除すると元に戻せません。モデルは「Agent を追加」から再度追加できます。一時的に使わない場合は、無効にしてください。',
       deleted: '{{name}} を削除しました',
     },
     teamDefault: {
@@ -389,21 +572,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       hint: '個人の既定値を選択していない場合、新しい会話はこのエージェントで始まります。有効で、全メンバーが会話できるエージェントのみ設定できます。',
       saved: 'チームの既定のエージェントを保存しました',
     },
-  },
-  agentTypes: {
-    label: 'エージェントの種類',
-    question: 'Agentは何ですか？',
-    online: 'オンライン',
-    runner: '実行環境',
-    onlineHint:
-      'モデル サービスを通じてサーバー上で数秒で応答します。実行環境は必要ありません。コードには触れられません。',
-    runnerHint:
-      '実行環境上でコーディング ツールを駆動し、作業ディレクトリ内で動作します: コード、ファイル、コマンド。',
-    immutable:
-      'Agentはそのタイプを保持します。他の種類の別のAgentを作成します。',
-    onServer: 'サーバー上',
-    filterAll: '全種類',
-    noneOfType: 'このタイプのAgentは存在しません。',
   },
   agentSkills: {
     title: 'スキル',
@@ -1605,6 +1773,27 @@ const jaJP: LocaleResource<typeof enUS> = {
     saved: 'デフォルトのチャットモデルは{{model}}になりました。',
   },
   services: {
+    agents: {
+      option: '新しくチェックしたチャットモデルに Agent を追加（{{count}} 件）',
+      optionHint:
+        'モデルごとに Chat Agent を 1 つ作成します。あとで Agent 一覧で変更や無効化ができます。',
+      has: 'Agent あり',
+      hasOff: 'Agent あり（無効）',
+      saved_one: '{{title}} を保存し、{{count}} 件の Agent を追加しました',
+      saved_other: '{{title}} を保存し、{{count}} 件の Agent を追加しました',
+      added_one: '{{count}} 件の Agent を追加しました',
+      added_other: '{{count}} 件の Agent を追加しました',
+      failed_one: '{{count}} 件の Agent を追加できませんでした：',
+      failed_other: '{{count}} 件の Agent を追加できませんでした：',
+      failedModel: '{{model}}（{{reason}}）',
+      retry: '再試行',
+      view: '表示',
+      viewAgents: 'Agent を表示',
+      existing: 'Agent が既にあるため追加しませんでした：',
+      checking: 'Agent が既にあるモデルを確認しています…',
+      checkFailed:
+        'Agent が既にあるモデルを確認できませんでした。保存時にそれらはスキップされます。',
+    },
     list: 'モデルサービス',
     columns: {
       name: '名前',

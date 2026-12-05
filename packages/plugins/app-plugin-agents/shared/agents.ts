@@ -251,7 +251,7 @@ export interface AvailableAgent {
 
 /**
  * What changing an agent takes (`PATCH /api/agents/:agentId`): what it is good at, its default reasoning effort and
- * whether it is enabled, with the revision the edit was made against. An agent is enabled only with a description.
+ * whether it is enabled, with the revision the edit was made against. What it is good at is optional.
  */
 export interface AgentPatch {
   /** Its name; the generated one when it is cleared. */
@@ -281,6 +281,22 @@ export interface ChatAgentCreateInput {
     readonly chatRoles?: readonly string[] | null;
     readonly enabled?: boolean;
   }[];
+}
+
+/**
+ * A new Chat Agent for a chat model, as adding one by checking its model makes it: no description or effort of its
+ * own, open to everyone, enabled.
+ */
+export function newChatAgent(
+  model: string,
+): ChatAgentCreateInput['agents'][number] {
+  return {
+    model,
+    description: null,
+    effort: null,
+    chatRoles: null,
+    enabled: true,
+  };
 }
 
 /**
@@ -357,8 +373,8 @@ export interface RunnerAgentCreateInput {
   readonly model: string;
   /** As the tool names it (`AvailableModel.displayModel`), for the agent's name; `model` itself when absent. */
   readonly displayModel?: string;
-  /** What it is good at: required, as enabling any agent needs one. */
-  readonly description: string;
+  /** What it is good at; optional, empty or absent for none. */
+  readonly description?: string | null;
   /** Its default reasoning effort, one of its tool's; the tool's default (`medium` when it takes one) when absent. */
   readonly effort?: string | null;
 }

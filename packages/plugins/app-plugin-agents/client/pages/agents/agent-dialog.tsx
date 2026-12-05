@@ -1,36 +1,24 @@
 /**
  * An agent's settings, in a sheet the Agent page opens from its row: one page, the same for both kinds. Its name,
- * what it is good at, its source (read-only: a Chat Agent's model service, model, API key state and a connection
- * test; a Coding Agent's tool, model and the runtimes it can run on now), its reasoning effort and who may chat with
- * it, then what only its kind has (web search for a Chat Agent, whose sandbox is always on; the three permission
- * levels for a Coding Agent), whether it is enabled, and Delete for a Chat Agent. Who does not manage agents reads the
- * same page, unchangeable. A Coding Agent needs a description to be enabled; the server refuses one without it too.
+ * what it is good at (optional, and shown and edited only here, not in the list), its source (read-only: a Chat
+ * Agent's model service, model, API key state and a connection test; a Coding Agent's tool, model and the runtimes it
+ * can run on now), its reasoning effort and who may chat with it, then what only its kind has (web search for a Chat
+ * Agent, whose sandbox is always on; the three permission levels for a Coding Agent), whether it is enabled, and
+ * the list menu shortcut for changing its status. Viewers can read those settings.
  */
 import { useTranslation } from '@nocobase/i18n/client';
 import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Trash2Icon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
 import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
 import type { ModelCheck } from '../../../shared/models.js';
 import { agentsKeys } from '../../api/keys.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../../components/ui/alert-dialog.js';
 import { Button } from '../../components/ui/button.js';
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../../components/ui/field.js';
@@ -132,7 +120,6 @@ function AgentForm({
     permissionOf(agent),
   );
   const [submitted, setSubmitted] = useState(false);
-  const [deleting, setDeleting] = useState(false);
 
   const refresh = async () => {
     await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
@@ -170,19 +157,6 @@ function AgentForm({
     onError: (error) => notify.error(error),
   });
 
-  const remove = useMutation({
-    mutationFn: () => api.deleteAgent(agent.id),
-    onSuccess: async () => {
-      notify.success(t('agents.settings.deleted', { name: agent.name }));
-      setDeleting(false);
-      await refresh();
-      onClose();
-    },
-    onError: (error) => notify.error(error),
-  });
-
-  // A Coding Agent takes work by what it is good at; a Chat Agent is picked by people and needs none.
-  const missing = kind === 'coding' && enabled && goodAt.trim() === '';
   const rolesMissing = chatRolesMissing(roles);
   const subtitle =
     kind === 'chat'
@@ -205,7 +179,7 @@ function AgentForm({
           event.preventDefault();
           if (readOnly) return;
           setSubmitted(true);
-          if (missing || rolesMissing) return;
+          if (rolesMissing) return;
           save.mutate(agent);
         }}
       >
@@ -231,7 +205,7 @@ function AgentForm({
                 data-testid='agent-name'
               />
             </Field>
-            <Field data-invalid={submitted && missing ? true : undefined}>
+            <Field>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <FieldLabel htmlFor='agent-good-at'>
                   {t('agents.columns.goodAt')}
@@ -249,13 +223,9 @@ function AgentForm({
                 rows={3}
                 value={goodAt}
                 onChange={(event) => setGoodAt(event.target.value)}
-                aria-invalid={submitted && missing ? true : undefined}
                 data-testid='agent-good-at'
               />
               <FieldDescription>{t('agents.goodAtHint')}</FieldDescription>
-              {submitted && missing ? (
-                <FieldError>{t('agents.enable.goodAtRequired')}</FieldError>
-              ) : null}
             </Field>
             <Field>
               <FieldLabel>{t('agents.source.label')}</FieldLabel>
@@ -371,16 +341,24 @@ function AgentForm({
                 {t('agents.settings.skillsLink')}
               </Link>
             </p>
-            <Field orientation='horizontal'>
-              <Switch
-                id='agent-enabled'
-                checked={enabled}
-                disabled={readOnly}
-                onCheckedChange={(checked: boolean) => setEnabled(checked)}
-              />
-              <FieldLabel htmlFor='agent-enabled'>
-                {t('agents.edit.enabled')}
-              </FieldLabel>
+            <Field className='gap-2'>
+              <div className='flex items-center gap-2'>
+                <Switch
+                  id='agent-enabled'
+                  checked={enabled}
+                  disabled={readOnly}
+                  aria-describedby={readOnly ? undefined : 'agent-enabled-hint'}
+                  onCheckedChange={(checked: boolean) => setEnabled(checked)}
+                />
+                <FieldLabel htmlFor='agent-enabled'>
+                  {t('agents.edit.enabled')}
+                </FieldLabel>
+              </div>
+              {readOnly ? null : (
+                <FieldDescription id='agent-enabled-hint'>
+                  {t('agents.menu.statusHint')}
+                </FieldDescription>
+              )}
             </Field>
             {agent.personalOnly ? (
               <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
@@ -392,18 +370,6 @@ function AgentForm({
       </form>
       {readOnly ? null : (
         <div className='flex shrink-0 items-center justify-end gap-2 border-t p-4'>
-          {agent.canDelete ? (
-            <Button
-              variant='ghost'
-              type='button'
-              className='mr-auto text-destructive hover:text-destructive'
-              onClick={() => setDeleting(true)}
-              data-testid='agent-delete'
-            >
-              <Trash2Icon />
-              {t('agents.settings.delete')}
-            </Button>
-          ) : null}
           <Button variant='outline' type='button' onClick={onClose}>
             {t('actions.cancel')}
           </Button>
@@ -417,29 +383,6 @@ function AgentForm({
           </Button>
         </div>
       )}
-      <AlertDialog open={deleting} onOpenChange={setDeleting}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {t('agents.settings.deleteTitle', { name: agent.name })}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {t('agents.settings.deleteDescription')}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-            <AlertDialogAction
-              variant='destructive'
-              disabled={remove.isPending}
-              onClick={() => remove.mutate()}
-              data-testid='agent-delete-confirm'
-            >
-              {t('agents.settings.delete')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </>
   );
 }

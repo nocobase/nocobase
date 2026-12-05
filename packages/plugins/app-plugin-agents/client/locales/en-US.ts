@@ -121,9 +121,6 @@ const pages = {
   agents: {
     unavailableNow: 'Unavailable now',
     title: 'Agents',
-    description:
-      "Chat Agents use a model provider's API key; Coding Agents use coding tools on runtimes.",
-    fromRunners: 'Agents from runtimes',
     display: {
       search: 'Search models or providers',
       select: 'Select {{name}}',
@@ -139,12 +136,7 @@ const pages = {
     loadFailed: 'Could not load the agents',
     loadMore: 'Load more',
     emptyTitle: 'No agents yet',
-    emptyDescription:
-      'Connect a runtime with a coding tool signed in, then add an agent from Available models.',
     noneInFilter: 'No agent here.',
-    howToAdd:
-      'To add an agent, install a coding tool on a runtime and sign in to a model you may use: once the runtime reports it, add it from Available models by writing what it is good at. An agent only personal runtimes have works only on issues their owners start.',
-    goodAtMissing: 'Not written yet',
     columns: {
       agent: 'Agent',
       goodAt: 'Good at',
@@ -184,16 +176,11 @@ const pages = {
       reportedBy_one: 'Reported by {{count}} runtime online: {{names}}.',
       reportedBy_other: 'Reported by {{count}} runtimes online: {{names}}.',
       noRunnerNow: 'No runtime that has it is online now.',
-      goodAtHint:
-        'Say what this agent suits and what it does not: it is read when an agent is chosen.',
-      goodAtRequired: 'Write what it is good at before enabling it.',
       effortHint: 'The level the agent runs work at.',
       personalOnly:
         'Only personal runtimes have it: it takes only work their owners start.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Edit {{name}}',
       title: 'Edit {{name}}',
       enabled: 'Enabled',
       done: '{{name}} saved',
@@ -201,65 +188,20 @@ const pages = {
     },
     available: {
       open: 'Add agent',
-      title: 'Available models',
-      description:
-        'Only the tools a runtime has checked are ever detected and listed here. The application’s recommended combinations create and enable themselves as soon as a runtime reports them; add an agent from any other one.',
-      recommended: 'Enabled automatically when reported',
-      added: 'Added',
-      add: 'Add',
       status: {
         available: 'Available',
         needsSetup: 'Needs setup',
         versionTooOld: 'Version too low',
         failed: 'Detection failed',
       },
-      details: 'Tool details',
-      setupCommand: 'Needs setup: run {{command}} on the runtime.',
       setupUnknown:
         'This tool needs setting up, but we don’t know the command for it.',
       upgradeAdvice:
         'Upgrade the tool and its ACP adapter to the latest releases on the runtime, then refresh detection.',
-      minimumVersionUnknown:
-        'Minimum supported tool release: unknown. Consult the tool’s compatibility documentation.',
       noDetail: 'The tool gave no further detail.',
-      showMore: 'Show more',
-      showLess: 'Show less',
-      groupSearchPlaceholder: 'Search this tool’s models',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} models · {{runners}}',
       runners_one: '{{count}} runtime',
       runners_other: '{{count}} runtimes',
-      noModels: 'No model here.',
-      selectedCount_one: '{{count}} selected',
-      selectedCount_other: '{{count}} selected',
-      addSelected: 'Add {{count}}',
-      confirmTitle_one: 'Add {{count}} agent',
-      confirmTitle_other: 'Add {{count}} agents',
-      confirmAction_one: 'Add {{count}}',
-      confirmAction_other: 'Add {{count}}',
-      goodAtNeeded: 'What is it good at?',
-      addedCount_one: 'Added {{count}} agent.',
-      addedCount_other: 'Added {{count}} agents.',
-      addedPartial:
-        'Added {{succeeded}}, {{failed}} could not be added. See the reason under each.',
-      addFailed:
-        '{{failed}} could not be added. See the reason under each; try again.',
     },
-  },
-  agentTypes: {
-    label: 'Agent type',
-    question: 'What kind of agent?',
-    online: 'Online',
-    runner: 'Runtime',
-    onlineHint:
-      'Answers in seconds on the server through a model service. No runtime needed; it cannot touch code.',
-    runnerHint:
-      'Drives a coding tool on a runtime and works in a working directory: code, files, commands.',
-    immutable:
-      'An agent keeps its type; create another agent for the other kind.',
-    onServer: 'On the server',
-    filterAll: 'All types',
-    noneOfType: 'No agent of this type.',
   },
   agentSkills: {
     title: 'Skills',

@@ -82,6 +82,35 @@ describe('Chat Agents', () => {
         .error.metadata,
     ).toMatchObject({ reason: 'SERVICE_UNAVAILABLE' });
 
+    // A model added by its id joins the service's models first: only who manages model services may, so managing
+    // agents alone neither changes the service nor adds an agent for a model it does not offer.
+    const preview = {
+      models: [
+        { value: 'fast', label: 'Fast' },
+        { value: 'deep', label: 'Deep' },
+        { value: 'vectors', kind: 'embedding' },
+        { value: 'preview-2', label: 'preview-2', kind: 'chat' },
+      ],
+    };
+    const patch = (can: string[]) =>
+      h.request('PATCH', '/agents/services/acme-ai', {
+        user: 'admin',
+        can,
+        body: preview,
+      });
+    expect((await patch(MANAGE)).status).toBe(403);
+    expect(
+      (await add({ modelService: 'acme-ai', agents: [{ model: 'preview-2' }] }))
+        .body.error.metadata,
+    ).toMatchObject({ reason: 'MODEL_UNAVAILABLE' });
+    expect((await patch([...MANAGE, 'agents.services/manage'])).status).toBe(
+      200,
+    );
+    expect(
+      (await add({ modelService: 'acme-ai', agents: [{ model: 'preview-2' }] }))
+        .body.data,
+    ).toEqual([expect.objectContaining({ name: 'Acme AI · preview-2' })]);
+
     const page = await h.request('GET', '/agents', {
       user: 'admin',
       can: MANAGE,
@@ -90,6 +119,135 @@ describe('Chat Agents', () => {
       (agent: { id: string }) => agent.id === chatAgentId('acme-ai', 'fast'),
     );
     expect(fast).toMatchObject({ canDelete: true, unusable: null });
+  });
+
+  it('adds Chat Agents for the chat models a model service save makes it offer, only for who manages agents', async () => {
+    await setUp();
+    const SERVICES = ['agents.services/manage'];
+    await add({
+      modelService: 'acme-ai',
+      agents: [{ model: 'fast' }, { model: 'deep', enabled: false }],
+    });
+    const models = (...extra: { value: string; kind?: string }[]) => [
+      { value: 'fast', label: 'Fast' },
+      { value: 'deep', label: 'Deep' },
+      { value: 'vectors', kind: 'embedding' },
+      ...extra,
+    ];
+    const save = (body: Record<string, unknown>, can: string[]) =>
+      h.request('PATCH', '/agents/services/acme-ai', {
+        user: 'admin',
+        can,
+        body: { addChatAgents: true, ...body },
+      });
+    const agentOf = (model: string) =>
+      h.services.agents.get(chatAgentId('acme-ai', model)).catch(() => null);
+
+    // Without managing agents the service is saved alone.
+    const alone = await save(
+      { models: models({ value: 'quiet', kind: 'chat' }) },
+      SERVICES,
+    );
+    expect(alone.status).toBe(200);
+    expect(alone.body.data.chatAgents).toEqual({
+      status: 'forbidden',
+      added: [],
+      existing: [],
+      failed: [],
+    });
+    expect(
+      alone.body.data.models.map((m: { value: string }) => m.value),
+    ).toContain('quiet');
+    expect(await agentOf('quiet')).toBeNull();
+
+    // Only the chat models this save adds count: not those offered before, not an embedding model.
+    const saved = await save(
+      {
+        models: models(
+          { value: 'quiet', kind: 'chat' },
+          { value: 'fresh', kind: 'chat' },
+          { value: 'more-vectors', kind: 'embedding' },
+        ),
+      },
+      [...SERVICES, ...MANAGE],
+    );
+    expect(saved.body.data.chatAgents).toEqual({
+      status: 'done',
+      added: ['fresh'],
+      existing: [],
+      failed: [],
+    });
+    expect(await agentOf('fresh')).toMatchObject({
+      status: 'enabled',
+      description: null,
+      chatRoles: null,
+    });
+    expect(await agentOf('deep')).toMatchObject({ status: 'disabled' });
+
+    // A model checked again keeps its disabled agent as it is.
+    await save({ models: models() }, SERVICES);
+    const again = await save(
+      {
+        models: [
+          { value: 'fast', label: 'Fast' },
+          { value: 'deep', label: 'Deep' },
+        ],
+      },
+      [...SERVICES, ...MANAGE],
+    );
+    expect(again.body.data.chatAgents).toMatchObject({
+      added: [],
+      existing: [],
+    });
+    await save({ models: [{ value: 'fast', label: 'Fast' }] }, SERVICES);
+    expect(
+      (
+        await save(
+          {
+            models: [
+              { value: 'fast', label: 'Fast' },
+              { value: 'deep', label: 'Deep' },
+            ],
+          },
+          [...SERVICES, ...MANAGE],
+        )
+      ).body.data.chatAgents,
+    ).toMatchObject({ added: [], existing: ['deep'] });
+    expect(await agentOf('deep')).toMatchObject({ status: 'disabled' });
+
+    // A service saved off adds none; one added with agents gets one per chat model.
+    expect(
+      (
+        await save(
+          {
+            enabled: false,
+            models: models({ value: 'off-model', kind: 'chat' }),
+          },
+          [...SERVICES, ...MANAGE],
+        )
+      ).body.data.chatAgents,
+    ).toMatchObject({ status: 'serviceOff', added: [] });
+    const created = await h.request('POST', '/agents/services', {
+      user: 'admin',
+      can: [...SERVICES, ...MANAGE],
+      body: {
+        title: 'Beta AI',
+        provider: 'openai-compatible',
+        baseUrl: 'http://beta.invalid/v1',
+        apiKey: 'beta-key',
+        models: [
+          { value: 'one', kind: 'chat' },
+          { value: 'two', kind: 'chat' },
+          { value: 'beta-vectors', kind: 'embedding' },
+        ],
+        addChatAgents: true,
+      },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body.data).toMatchObject({
+      name: 'beta-ai',
+      chatAgents: { status: 'done', added: ['one', 'two'], failed: [] },
+    });
   });
 
   it('edits only what a Chat Agent has, removes it, and adds it again', async () => {

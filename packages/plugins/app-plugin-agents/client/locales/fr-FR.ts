@@ -117,9 +117,6 @@ const frFR: LocaleResource<typeof enUS> = {
   agents: {
     unavailableNow: 'Indisponible actuellement',
     title: 'Agents',
-    description:
-      'Les Chat Agents utilisent la clé API d’un fournisseur de modèles ; les Coding Agents utilisent des outils de développement sur des environnements d’exécution.',
-    fromRunners: 'Agents des environnements d’exécution',
     display: {
       search: 'Rechercher des modèles ou des fournisseurs',
       select: 'Sélectionnez {{name}}',
@@ -137,12 +134,7 @@ const frFR: LocaleResource<typeof enUS> = {
     loadFailed: 'Impossible de charger les Agents',
     loadMore: 'Charger plus',
     emptyTitle: "Aucun Agent pour l'instant",
-    emptyDescription:
-      'Connectez un environnement d’exécution disposant d’un outil de codage avec une session ouverte, puis ajoutez un Agent depuis « Modèles disponibles ».',
     noneInFilter: 'Aucun Agent ici.',
-    howToAdd:
-      'Pour ajouter un Agent, installez un outil de développement sur un environnement d’exécution et connectez-vous à un modèle que vous pouvez utiliser : une fois signalé par l’environnement, ajoutez-le depuis Modèles disponibles en décrivant ses points forts. Un Agent présent uniquement sur des environnements personnels ne travaille que sur les tâches lancées par leurs propriétaires.',
-    goodAtMissing: 'Pas encore écrit',
     columns: {
       agent: 'Agent',
       goodAt: 'Bon à',
@@ -188,9 +180,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
       noRunnerNow:
         "Aucun environnement d’exécution qui l'a n'est en ligne actuellement.",
-      goodAtHint:
-        'Indiquez à quoi convient cet agent et à quoi il ne convient pas : ce texte est lu lors du choix d’un agent.',
-      goodAtRequired: "Écrivez ce pour quoi il est bon avant de l'activer.",
       effortHint: 'Le niveau auquel l’agent exécute le travail.',
       personalOnly:
         'Seuls des environnements personnels l’ont : il ne prend que le travail lancé par leurs propriétaires.',
@@ -198,8 +187,6 @@ const frFR: LocaleResource<typeof enUS> = {
         'Rapporté par les environnements d’exécution de {{count}} en ligne : {{names}}.',
     },
     edit: {
-      button: 'Modifier',
-      buttonFor: 'Modifier {{name}}',
       title: 'Modifier {{name}}',
       enabled: 'Activé',
       done: '{{name}} enregistré',
@@ -207,55 +194,20 @@ const frFR: LocaleResource<typeof enUS> = {
     },
     available: {
       open: 'Ajouter un Agent',
-      title: 'Modèles disponibles',
-      description:
-        'Seuls les outils cochés sur l’environnement d’exécution sont détectés et apparaissent ici. Les combinaisons recommandées par l’application se créent et s’activent d’elles-mêmes dès qu’un environnement d’exécution les signale ; ajoutez-en un Agent à partir de n’importe quelle autre.',
-      recommended: 'Activé automatiquement dès le signalement',
-      added: 'Ajouté',
-      add: 'Ajouter',
       status: {
         available: 'Disponible',
         needsSetup: 'Configuration requise',
         versionTooOld: 'Version trop ancienne',
         failed: 'Détection échouée',
       },
-      details: 'Détails de l’outil',
-      setupCommand: 'Exécutez {{command}} sur l’environnement d’exécution.',
       setupUnknown:
         'Cet outil doit être configuré, mais nous ne connaissons pas la commande correspondante.',
       upgradeAdvice:
         'Mettez à jour l’outil et son adaptateur ACP dans l’environnement, puis relancez la détection.',
-      minimumVersionUnknown:
-        'La version minimale compatible de l’outil est inconnue. Consultez sa documentation de compatibilité.',
       noDetail: 'L’outil n’a donné aucun détail supplémentaire.',
-      showMore: 'Afficher plus',
-      showLess: 'Afficher moins',
-      groupSearchPlaceholder: 'Rechercher les modèles de cet outil',
-      group_one: '{{tool}} · {{count}} modèle · {{runners}}',
-      group_other: '{{tool}} · {{count}} modèles · {{runners}}',
-      group_many: '{{tool}} · {{count}} modèles · {{runners}}',
       runners_one: '{{count}} environnement d’exécution',
       runners_other: '{{count}} environnements d’exécution',
       runners_many: '{{count}} environnements d’exécution',
-      noModels: 'Aucun modèle ici.',
-      selectedCount_one: '{{count}} sélectionné',
-      selectedCount_other: '{{count}} sélectionnés',
-      selectedCount_many: '{{count}} sélectionnés',
-      addSelected: 'Ajouter {{count}}',
-      confirmTitle_one: 'Ajouter {{count}} Agent',
-      confirmTitle_other: 'Ajouter {{count}} Agents',
-      confirmTitle_many: 'Ajouter {{count}} agents',
-      confirmAction_one: 'Ajouter {{count}}',
-      confirmAction_other: 'Ajouter {{count}}',
-      confirmAction_many: 'Ajouter {{count}}',
-      goodAtNeeded: 'En quoi est-il bon ?',
-      addedCount_one: '{{count}} Agent ajouté.',
-      addedCount_other: '{{count}} Agents ajoutés.',
-      addedCount_many: '{{count}} agents ajoutés.',
-      addedPartial:
-        '{{succeeded}} ajoutés, {{failed}} n’ont pas pu être ajoutés. Raison sous chacun.',
-      addFailed:
-        '{{failed}} n’ont pas pu être ajoutés. Raison sous chacun ; réessayez.',
     },
     chatRoles: {
       label: 'Qui peut discuter',
@@ -336,36 +288,274 @@ const frFR: LocaleResource<typeof enUS> = {
     effortModelDefault: 'Valeur par défaut du modèle',
     add: {
       title: 'Ajouter un agent',
-      chatTitle: 'Ajouter un Chat Agent',
-      steps: {
-        type: 'Choisir le type',
-        models: 'Choisir les modèles',
-        goodAt: 'Points forts',
+      type: 'Type',
+      models: 'Modèles',
+      search: 'Rechercher parmi {{count}} modèles à ajouter',
+      clearSearch: 'Effacer la recherche',
+      noMatch: 'Aucun modèle ne correspond à « {{query}} ».',
+      connected: 'Connecté',
+      ready: 'Disponible',
+      new: 'Nouveau',
+      chosen: '{{count}} sélectionné(s)',
+      total_one: '{{count}} au total',
+      total_other: '{{count}} au total',
+      total_many: '{{count}} au total',
+      addedCount_one: '{{count}} ajoutés',
+      addedCount_other: '{{count}} ajoutés',
+      addedCount_many: '{{count}} ajoutés',
+      allAdded: 'Tous ajoutés',
+      allAddedService: 'Tous les modèles de ce service ont un agent activé',
+      allAddedTool: 'Tous les modèles de cet outil ont un agent activé',
+      addedAs: 'Ajouté comme',
+      addedTag: 'Ajouté',
+      addedCountDisabled: '{{count}} ajoutés ({{disabled}} désactivés)',
+      disabledTag: 'Désactivé',
+      existingAgent: 'Agent existant :',
+      existingDisabled: ' (désactivé)',
+      willEnable: 'Sera activé :',
+      keepSettings: ', réglages conservés',
+      autoAdded: 'Ajouté automatiquement',
+      lockedHint: 'Déjà ajouté ; impossible de le retirer ici.',
+      matches_one: '{{count}} résultat',
+      matches_other: '{{count}} résultats',
+      matches_many: '{{count}} résultats',
+      fromService: 'Modèles de ce service',
+      fromTool:
+        'Modèles de cet outil, tels que les environnements d’exécution les détectent',
+      testConnection: 'Tester la connexion',
+      connectionOk: 'La connexion fonctionne.',
+      connectionFailed: 'Échec de la connexion : {{message}}',
+      editService: 'Modifier dans Services de modèles',
+      viewRuntimes: 'Voir les environnements d’exécution',
+      selectAll: 'Sélectionner tous ceux à ajouter',
+      selectNone: 'Effacer la sélection',
+      goodAt: 'Points forts : {{text}}',
+      tags: { webSearch: 'Recherche web' },
+      showMore: 'Afficher {{count}} de plus',
+      orSearch: 'ou recherchez ci-dessus',
+      notOfferedNow:
+        'Plus aucun environnement d’exécution ne le propose, il est resté tel quel.',
+      noMatchAsk:
+        'Aucun modèle ne correspond à « {{query}} ». Pour un modèle absent de la liste, demandez à un administrateur de l’ajouter dans Services de modèles.',
+      noModels:
+        'Aucun modèle récupéré : ce fournisseur ne liste peut-être pas ses modèles. Ajoutez-les par ID de modèle.',
+      byId: {
+        open: '+ Ajouter par ID de modèle',
+        openHint:
+          'Pour un modèle absent de la liste : un nouveau, ou un modèle sur un proxy ou un déploiement privé',
+        title: 'Ajouter par ID de modèle à {{title}}',
+        placeholder: 'Par exemple deepseek-r2-preview',
+        add: 'Ajouter',
+        hint: 'L’ID du modèle dans l’API du fournisseur, sensible à la casse. Coché, il rejoint les modèles de ce service lors de l’ajout.',
+        empty: 'Saisissez un ID de modèle.',
+        added: '{{title}} a déjà ce modèle, ajouté comme {{agent}}.',
+        listed: '{{title}} a déjà ce modèle ; il est coché dans la liste.',
+        done: '{{id}} ajouté à {{title}} et coché.',
+        tag: 'Ajouté par ID',
+        remove: 'Retirer',
+        onSubmit:
+          'Rejoint les modèles de {{title}} avec un agent lors de l’ajout',
+        off: 'Non ajouté à ce service s’il n’est pas coché',
+        noMatch:
+          'Aucun modèle ne correspond à « {{query}} ». Ajoutez-le par ID de modèle :',
+        addTo: '+ Ajouter {{id}} à {{title}}',
+        count: ' ({{n}} par ID)',
       },
-      typeQuestion: 'Quel type d’agent ?',
-      service: 'Fournisseur de modèles',
-      serviceHint:
-        'Les fournisseurs et les clés API se gèrent dans Services de modèles ; vous pouvez aussi en ajouter un ici.',
-      newService: 'Nouveau fournisseur',
-      noServices: 'Aucun fournisseur de modèles : ajoutez-en un d’abord.',
-      models: 'Modèles de chat',
-      noModels: 'Ce fournisseur n’a aucun modèle de chat activé.',
-      added: 'Ajouté',
-      selected_one: '{{count}} sélectionné(s)',
-      selected_other: '{{count}} sélectionné(s)',
-      selected_many: '{{count}} sélectionné(s)',
-      next: 'Suivant',
-      back: 'Retour',
-      submit: 'Ajouter',
-      enableNow: 'Activer après l’ajout',
-      done_one: '{{count}} agent(s) ajouté(s).',
-      done_other: '{{count}} agent(s) ajouté(s).',
-      done_many: '{{count}} agent(s) ajouté(s).',
-      serviceState: {
-        ok: 'Connecté',
-        disabled: 'Désactivé',
+      unavailable: {
         keyMissing: 'Aucune clé API',
+        disabled: 'Désactivé',
       },
+      why: {
+        keyMissing:
+          'Clé API manquante : connectez-le pour ajouter les modèles ci-dessous.',
+        disabled:
+          'Ce service est désactivé : activez-le pour ajouter les modèles ci-dessous.',
+        signIn:
+          'Cet outil n’est pas encore connecté : connectez-vous pour ajouter les modèles ci-dessous.',
+        setup:
+          'Cet outil n’est pas encore configuré : configurez-le pour ajouter les modèles ci-dessous.',
+        tooOld:
+          'La version de cet outil est trop ancienne : mettez-le à jour pour ajouter les modèles ci-dessous.',
+        failed:
+          'Impossible de vérifier cet outil : corrigez le problème ci-dessous, puis vérifiez à nouveau.',
+      },
+      fix: {
+        checkingOn: 'Nouvelle détection sur {{names}}…',
+        detected: '{{title}} a été détecté à nouveau.',
+        stillUnavailable:
+          "{{title}} n'est toujours pas utilisable : {{reason}}.",
+        askOwner:
+          "Demandez au propriétaire de l'environnement d'exécution de relancer la détection.",
+        keyPlaceholder: 'Collez la clé API de {{title}}',
+        saveKey: 'Enregistrer et connecter',
+        connectFailed:
+          'Échec de la connexion : {{message}}. Rien n’a été enregistré.',
+        enable: 'Activer',
+        runOnRuntime:
+          'Exécutez ceci sur l’environnement d’exécution, puis vérifiez à nouveau :',
+        recheck: 'Vérifier à nouveau',
+      },
+      fixed: {
+        ready: '{{title}} est maintenant disponible.',
+        connected:
+          '{{title}} est connecté : {{count}} modèles de chat trouvés.',
+        enabled: '{{title}} est activé.',
+      },
+      askAdminFix: 'Demandez à un administrateur de corriger cela.',
+      addService: '+ Ajouter un service de modèles',
+      addServiceHint: 'Pas le modèle souhaité ?',
+      addRuntime: '+ Ajouter un environnement d’exécution',
+      addRuntimeHint: 'Un autre outil de développement ou une autre machine ?',
+      firstStep: 'Commencez ici',
+      askAdminService:
+        'Aucun service de modèles utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
+      askAdminRuntime:
+        'Aucun environnement d’exécution utilisable pour l’instant. Demandez à un administrateur d’en ajouter un.',
+      serviceForm: {
+        addedById:
+          'Service de modèles {{title}} ajouté via {{id}}, coché ci-dessous.',
+        byIdLabel:
+          'Le fournisseur ne liste pas ses modèles ? Se connecter avec un ID de modèle',
+        connectById: 'Se connecter avec ce modèle',
+        byIdHint:
+          'Une courte question est posée au modèle avec cette clé ; rien n’est enregistré s’il ne répond pas.',
+        addedNoModels:
+          'Service de modèles {{title}} ajouté : aucun modèle récupéré. Ajoutez-les par ID.',
+        intro:
+          'Aucun service de modèles pour l’instant. Un Chat Agent répond via l’API d’un service de modèles : choisissez un fournisseur et collez sa clé API ; ses modèles de chat apparaissent dans cette liste dès la connexion établie.',
+        provider: 'Fournisseur',
+        apiKey: 'Clé API',
+        keyPlaceholder: 'Collez la clé API',
+        baseUrl: 'Base URL',
+        baseUrlHint:
+          'Laissez vide pour utiliser {{url}}. Pour un proxy ou un déploiement privé.',
+        baseUrlRequired:
+          'L’adresse de l’API du fournisseur, commençant par http:// ou https://.',
+        customUrl: 'Base URL personnalisée (proxy ou déploiement privé)',
+        connect: 'Se connecter et récupérer les modèles',
+        connecting: 'Connexion et récupération des modèles…',
+        savedAs:
+          'Enregistré sous « {{title}} », activé. Modifiez son nom et ses autres paramètres dans Services de modèles.',
+        failed: 'Échec de la connexion : {{message}}. Rien n’a été enregistré.',
+        added:
+          'Service de modèles {{title}} ajouté : {{count}} modèles de chat trouvés.',
+      },
+      runtime: {
+        fixHint: 'Une fois corrigé, ses modèles apparaissent dans la liste.',
+        joinedNoneFix:
+          '{{name}} a rejoint · corrigez {{needs}} pour ajouter leurs modèles',
+        signIn: 'Connexion requise',
+        intro:
+          'Aucun environnement d’exécution pour l’instant. Un environnement d’exécution est un ordinateur ou un serveur doté d’outils de développement, où les Coding Agents lisent et écrivent des fichiers et exécutent des commandes.',
+        chooseTitle: 'Outils de développement et portée d’utilisation',
+        slotsSummary: 'jusqu’à {{slots}} à la fois',
+        moreTools: '{{count}} de plus…',
+        change: 'Modifier',
+        installTitle: 'Installer sur cette machine',
+        installLocked: 'Affiché une fois la commande générée',
+        installDone: 'Commande d’installation exécutée',
+        orRun: 'Ou exécutez ceci sur cette machine :',
+        waitTitle: 'En attente de la connexion',
+        resultTitle: 'Résultat de la connexion',
+        waiting: 'En attente de la connexion de l’environnement d’exécution…',
+        checking:
+          '{{name}} est connecté ; vérification de ses outils de développement…',
+        closeHint:
+          'Vous pouvez fermer cette fenêtre : une fois connecté, l’environnement d’exécution apparaît sur la page Environnements d’exécution, et ses modèles figureront dans cette liste à la prochaine ouverture.',
+        found_one:
+          '{{name}} est connecté : {{count}} outil de développement trouvé.',
+        found_other:
+          '{{name}} est connecté : {{count}} outils de développement trouvés.',
+        found_many:
+          '{{name}} est connecté : {{count}} outils de développement trouvés.',
+        newTool_one: 'Nouvel outil · {{count}} modèle',
+        newTool_other: 'Nouvel outil · {{count}} modèles',
+        newTool_many: 'Nouvel outil · {{count}} modèles',
+        known: 'Déjà listé · environnements d’exécution {{from}} → {{to}}',
+        othersWork:
+          'Les autres environnements d’exécution fonctionnent toujours',
+        runOn: 'Exécutez ceci sur {{name}} :',
+        readyHint: 'Leurs modèles peuvent être ajoutés dès maintenant.',
+        loginHint:
+          'Une fois la connexion faite, ses modèles apparaissent dans la liste.',
+        goToModels: 'Choisir les modèles →',
+        later: 'Plus tard',
+        noneFound:
+          '{{name}} est connecté, mais aucun de ces outils n’a été trouvé : {{tools}}.',
+        noneHint:
+          'Sur cette machine, vérifiez que les outils sont installés et se lancent directement dans un terminal (dans le PATH), puis vérifiez à nouveau. Ou revenez en arrière et choisissez d’autres outils.',
+        chooseAgain: 'Choisir d’autres outils',
+        joined: '{{name}} a rejoint · {{ready}} peuvent être ajoutés',
+        joinedSome:
+          '{{name}} a rejoint · {{ready}} peut être ajouté, {{needs}} demande une action',
+        joinedNone:
+          '{{name}} a rejoint · connectez-vous pour ajouter ses modèles',
+      },
+      defaults: {
+        title: 'Ajouter avec les paramètres par défaut',
+        later: 'Modifiables ensuite dans les paramètres de l’agent',
+        labels: {
+          name: 'Nom',
+          goodAt: 'Points forts',
+          effort: 'Effort de raisonnement',
+          audience: 'Qui peut discuter',
+          webSearch: 'Recherche web',
+          permission: 'Autorisations',
+          where: 'Où il s’exécute',
+          state: 'Statut',
+        },
+        chat: {
+          name: '« Service · Modèle », par exemple DeepSeek · DeepSeek V4 Pro',
+          goodAt: 'La suggestion, ou vide s’il n’y en a pas',
+          effort: 'Valeur par défaut du modèle',
+          audience: 'Tous les membres',
+          webSearch: 'Activée pour les modèles capables de chercher sur le web',
+          state: 'Activé immédiatement',
+        },
+        coding: {
+          name: '« Outil · Modèle », par exemple Claude · Sonnet 5.5',
+          goodAt: 'La suggestion, ou vide s’il n’y en a pas',
+          permission: 'Modifier le code',
+          effort: 'Valeur par défaut du modèle',
+          where: 'Tout environnement d’exécution disponible',
+          audience: 'Tous les membres',
+          state: 'Activé immédiatement',
+        },
+      },
+      hint: 'Cochez des modèles : chacun devient un agent.',
+      hintNoService: 'Ajoutez d’abord un service de modèles',
+      hintNoRuntime: 'Connectez d’abord un environnement d’exécution',
+      selected_one: '{{count}} sélectionné',
+      selected_other: '{{count}} sélectionnés',
+      selected_many: '{{count}} sélectionnés',
+      submit: 'Ajouter',
+      submitCount_one: 'Ajouter {{count}}',
+      submitCount_other: 'Ajouter {{count}}',
+      submitCount_many: 'Ajouter {{count}}',
+      done_one: '{{count}} agent ajouté.',
+      done_other: '{{count}} agents ajoutés.',
+      done_many: '{{count}} agents ajoutés.',
+      goChat: 'Discuter maintenant',
+      partial: '{{succeeded}} ajouté(s), {{failed}} n’ont pas pu être ajoutés.',
+      selectedEnable: '{{count}} sélectionnés : activer {{enable}} désactivés',
+      selectedMixed:
+        '{{count}} sélectionnés : {{create}} nouveaux, activer {{enable}} désactivés',
+      submitEnable: 'Activer {{count}}',
+      submitMixed: 'Ajouter {{create}}, activer {{enable}}',
+      doneEnable_one: '{{count}} agent activé.',
+      doneEnable_other: '{{count}} agents activés.',
+      doneEnable_many: '{{count}} agents activés.',
+      doneMixed: '{{create}} ajoutés et {{enable}} agents activés.',
+    },
+    menu: {
+      label: 'Actions',
+      actionsFor: 'Actions pour {{name}}',
+      enable: 'Activer',
+      disable: 'Désactiver',
+      enabled: '{{name}} a été activé',
+      disabled: '{{name}} a été désactivé',
+      statusHint:
+        'Vous pouvez aussi activer ou désactiver cet agent depuis son menu dans la liste.',
     },
     settings: {
       name: 'Nom',
@@ -397,7 +587,7 @@ const frFR: LocaleResource<typeof enUS> = {
       delete: 'Supprimer',
       deleteTitle: 'Supprimer {{name}} ?',
       deleteDescription:
-        'Il ne pourra plus être choisi. Ses conversations restent lisibles mais ne peuvent pas continuer. Vous pourrez l’ajouter de nouveau plus tard.',
+        'Cette action est irréversible. Vous pouvez ajouter de nouveau ce modèle via Ajouter un agent. Si vous souhaitez simplement cesser de l’utiliser temporairement, désactivez-le.',
       deleted: '{{name}} supprimé',
     },
     teamDefault: {
@@ -406,21 +596,6 @@ const frFR: LocaleResource<typeof enUS> = {
       hint: 'Les nouvelles conversations lui sont adressées, sauf si la personne a choisi son propre agent par défaut. L’agent par défaut de l’équipe doit être activé et accessible à tous les membres.',
       saved: 'Agent par défaut de l’équipe enregistré',
     },
-  },
-  agentTypes: {
-    label: "Type d'agent",
-    question: "Quel genre d'Agent?",
-    online: 'En ligne',
-    runner: 'Exécuteur',
-    onlineHint:
-      "Réponses en quelques secondes sur le serveur via un service de modèle. Aucun runtime n'est nécessaire ; il ne peut pas toucher au code.",
-    runnerHint:
-      'Pilote un outil de codage sur un runtime et travaille dans un répertoire de travail : code, fichiers, commandes.',
-    immutable:
-      "Un Agent garde son type ; créer un autre Agent pour l'autre type.",
-    onServer: 'Sur le serveur',
-    filterAll: 'Tous types',
-    noneOfType: 'Aucun Agent de ce type.',
   },
   agentSkills: {
     title: 'Compétences',
@@ -1658,6 +1833,31 @@ const frFR: LocaleResource<typeof enUS> = {
     saved: 'Le modèle de discussion par défaut est désormais {{model}}.',
   },
   services: {
+    agents: {
+      option:
+        'Ajouter des agents pour les modèles de chat nouvellement cochés ({{count}})',
+      optionHint:
+        'Chaque modèle reçoit son propre Chat Agent, que vous pourrez modifier ou désactiver plus tard dans la liste des agents.',
+      has: 'A un agent',
+      hasOff: 'A un agent (désactivé)',
+      saved_one: '{{title}} enregistré, {{count}} agent ajouté.',
+      saved_other: '{{title}} enregistré, {{count}} agents ajoutés.',
+      saved_many: '{{title}} enregistré, {{count}} agents ajoutés.',
+      added_one: '{{count}} agent ajouté.',
+      added_other: '{{count}} agents ajoutés.',
+      added_many: '{{count}} agents ajoutés.',
+      failed_one: '{{count}} agent n’a pas pu être ajouté :',
+      failed_other: '{{count}} agents n’ont pas pu être ajoutés :',
+      failed_many: '{{count}} agents n’ont pas pu être ajoutés :',
+      failedModel: '{{model}} ({{reason}})',
+      retry: 'Réessayer',
+      view: 'Voir',
+      viewAgents: 'Voir les agents',
+      existing: 'Avait déjà un agent :',
+      checking: 'Vérification des modèles qui ont déjà un agent…',
+      checkFailed:
+        'Impossible de vérifier quels modèles ont déjà un agent ; l’enregistrement les ignore.',
+    },
     list: 'Services modèles',
     columns: {
       name: 'Nom',

@@ -55,9 +55,12 @@ import {
 import { Spinner } from '../components/ui/spinner.js';
 import { Switch } from '../components/ui/switch.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
+import { useSetting } from '../hooks/use-access.js';
 import { useNotify } from '../hooks/use-notify.js';
 import {
   baseUrlOf,
+  chatModelsToAdd,
+  modelAgentsOf,
   modelRows,
   newServiceTitle,
   providerIn,
@@ -67,6 +70,7 @@ import {
   toggleModel,
   validBaseUrl,
 } from './model.js';
+import { useServiceAgentsReport } from './service-agents.js';
 import { useModelProviders } from './use-model-providers.js';
 
 const messageOf = (error: unknown): string =>
@@ -150,7 +154,16 @@ function ServiceForm({
   const [kindOf, setKindOf] = useState<Readonly<Record<string, ModelKind>>>({});
   const [tests, setTests] = useState<Readonly<Record<string, ModelTest>>>({});
   const [added, setAdded] = useState('');
+  const [addAgents, setAddAgents] = useState(true);
   const id = (part: string) => `ag-service-${part}`;
+  const canAddAgents = useSetting('agents.agents', 'manage');
+  const canReadAgents = useSetting('agents.agents', 'read') || canAddAgents;
+  const agentList = useQuery({
+    queryKey: agentsKeys.agents,
+    queryFn: () => api.agents(),
+    enabled: canReadAgents && service !== null,
+  });
+  const reportAgents = useServiceAgentsReport();
 
   // What is typed over the saved service: an empty key tries the saved one, or none when adding.
   const connection = (): ModelConnectionRequest => ({
@@ -205,7 +218,14 @@ function ServiceForm({
       }),
   });
   const save = useMutation({
-    mutationFn: (chosen: ModelProviderOption) => {
+    // `addChatAgents`: the server adds a Chat Agent for each chat model the save makes the service offer.
+    mutationFn: ({
+      chosen,
+      addChatAgents,
+    }: {
+      readonly chosen: ModelProviderOption;
+      readonly addChatAgents: boolean;
+    }) => {
       const fields = {
         title: title.trim(),
         baseUrl: baseUrlOf(url, chosen),
@@ -217,6 +237,7 @@ function ServiceForm({
         })),
         enabled,
         ...(key.trim() ? { apiKey: key.trim() } : {}),
+        ...(addChatAgents ? { addChatAgents } : {}),
       };
       return service
         ? api.updateService(service.name, fields)
@@ -225,6 +246,12 @@ function ServiceForm({
     onSuccess: async (saved) => {
       // Its models are the catalog's: the default chat model and the agents' state follow from them.
       await queryClient.invalidateQueries({ queryKey: agentsKeys.all });
+      // The service is saved whatever happened to its agents; the toast says which were added.
+      if (saved.chatAgents?.status === 'done') {
+        reportAgents(saved, saved.chatAgents);
+        onDone();
+        return;
+      }
       notify.success(
         t(service ? 'services.service.saved' : 'services.add.created', {
           title: saved.title,
@@ -266,6 +293,21 @@ function ServiceForm({
     label: t(`services.models.kinds.${kind}`),
   }));
   const offered = new Map(models.map((model) => [model.value, model]));
+  // Which models already have a Chat Agent of this service; a service being added has none.
+  const modelAgents = modelAgentsOf(agentList.data ?? [], service?.name ?? '');
+  // The chat models checked in this save that a Chat Agent may be added for: only while the service is saved on, for
+  // who manages agents. Until the existing agents are known, or when they cannot be read, every newly checked chat
+  // model is listed and saving still asks: the server skips one that has an agent.
+  const agentsKnown = service === null || agentList.data !== undefined;
+  const toAdd =
+    canManage && canAddAgents && enabled
+      ? chatModelsToAdd(models, service?.models ?? [], modelAgents)
+      : [];
+  const agentsNote = agentsKnown
+    ? null
+    : agentList.isError
+      ? t('services.agents.checkFailed')
+      : t('services.agents.checking');
   const rows = modelRows(models, listed.data ?? []).map((row) =>
     row.on ? row : { ...row, kind: kindOf[row.id] ?? row.kind },
   );
@@ -288,7 +330,11 @@ function ServiceForm({
       className='flex min-h-0 flex-1 flex-col gap-4'
       onSubmit={(event) => {
         event.preventDefault();
-        if (canSave && provider && !save.isPending) save.mutate(provider);
+        if (canSave && provider && !save.isPending)
+          save.mutate({
+            chosen: provider,
+            addChatAgents: addAgents && toAdd.length > 0,
+          });
       }}
     >
       <FieldGroup className='-mx-4 min-h-0 flex-1 gap-5 overflow-y-auto px-4'>
@@ -503,6 +549,15 @@ function ServiceForm({
                         <span className='truncate font-mono text-sm'>
                           {row.id}
                         </span>
+                        {modelAgents.has(row.id) ? (
+                          <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
+                            {t(
+                              modelAgents.get(row.id) === 'off'
+                                ? 'services.agents.hasOff'
+                                : 'services.agents.has',
+                            )}
+                          </span>
+                        ) : null}
                       </label>
                       {model && model.kind === 'embedding' ? (
                         <Input
@@ -622,6 +677,34 @@ function ServiceForm({
             </div>
           ) : null}
         </section>
+
+        {toAdd.length > 0 ? (
+          <Field
+            orientation='horizontal'
+            className='rounded-lg border border-primary/30 bg-primary/5 p-3'
+          >
+            <Checkbox
+              id={id('add-agents')}
+              checked={addAgents}
+              onCheckedChange={(on: boolean) => setAddAgents(on)}
+            />
+            <FieldContent>
+              <FieldLabel htmlFor={id('add-agents')}>
+                {t('services.agents.option', { count: toAdd.length })}
+              </FieldLabel>
+              <FieldDescription>
+                <span className='font-mono text-xs break-all text-foreground/80'>
+                  {toAdd.join(', ')}
+                </span>
+                {' · '}
+                {t('services.agents.optionHint')}
+              </FieldDescription>
+              {agentsNote ? (
+                <FieldDescription role='status'>{agentsNote}</FieldDescription>
+              ) : null}
+            </FieldContent>
+          </Field>
+        ) : null}
 
         <Field orientation='horizontal'>
           <FieldContent>
