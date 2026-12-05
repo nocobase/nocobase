@@ -560,6 +560,169 @@ test('enables disabled agents again from Add agent, keeping their settings', asy
   }
 });
 
+test('keeps disabled agents that cannot run now out of reach in Add agent, but open to view', async ({
+  page,
+}) => {
+  const app = applicationUrl!.replace(/\/$/, '');
+  const headers = { origin: new URL(app).origin };
+  const mutationHeaders = () => ({
+    ...headers,
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  });
+  const tag = `off-${randomUUID().slice(0, 8)}`;
+  const fixture = await createOnlineAgentModelFixture();
+  let service: string | undefined;
+  let chatId: string | undefined;
+  const runnerIds: string[] = [];
+  const screenshot = async (name: string) => {
+    const directory = process.env.E2E_SCREENSHOT_DIR;
+    if (!directory) return;
+    await mkdir(directory, { recursive: true });
+    await page.screenshot({
+      path: path.join(directory, name),
+      animations: 'disabled',
+    });
+  };
+  const disable = async (id: string) => {
+    const url = app + `/api/agents/${id}`;
+    const current = (await (await page.request.get(url, { headers })).json())
+      .data as { revision: number };
+    const response = await page.request.patch(url, {
+      headers: mutationHeaders(),
+      data: { enabled: false, expectedRevision: current.revision },
+    });
+    expect(response.status(), await response.text()).toBe(200);
+  };
+  try {
+    await page.goto(app + '/login');
+    await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    const post = (route: string, data: unknown) =>
+      page.request.post(app + '/api/' + route, {
+        headers: mutationHeaders(),
+        data,
+      });
+    // Two runtimes offer different models of the same tool; the one offering the agent's model goes away.
+    const register = async (model: string) => {
+      const token = await post('agents/runners/registrationTokens', {
+        trust: 'team',
+      });
+      expect(token.status()).toBe(201);
+      const registration = await post('agents/runners/register', {
+        registrationToken: (await token.json()).data.token,
+        name: `Runtime ${model}`,
+        hostname: model,
+        os: 'linux',
+        arch: 'x64',
+        version: '0.0.1',
+        protocolVersion: 18,
+        features: ['input'],
+        tools: [
+          {
+            kind: 'claude',
+            authenticated: true,
+            modelsDetectionStatus: 'detected',
+            models: [{ id: model }],
+          },
+        ],
+        slots: 1,
+      });
+      expect(registration.status()).toBe(200);
+      const id = (await registration.json()).data.runnerId as string;
+      runnerIds.push(id);
+      return id;
+    };
+    const offlineRunner = await register(`${tag}-gone`);
+    await register(`${tag}-online`);
+    const codingResponse = await post('agents/runnerAgents', {
+      tool: 'claude',
+      model: `${tag}-gone`,
+    });
+    expect(codingResponse.status()).toBe(201);
+    const coding = (await codingResponse.json()).data as {
+      id: string;
+      name: string;
+    };
+    await disable(coding.id);
+    expect(
+      (
+        await page.request.post(
+          app + `/api/agents/runners/${offlineRunner}/revoke`,
+          { headers: mutationHeaders() },
+        )
+      ).ok(),
+    ).toBe(true);
+
+    // A model service with a disabled agent, then turned off itself.
+    const serviceResponse = await post('agents/services', {
+      title: `Turned off ${tag}`,
+      provider: 'openai-compatible',
+      baseUrl: fixture.url,
+      apiKey: 'isolated-local-fixture-only',
+      enabled: true,
+      models: [{ value: `${tag}-chat`, kind: 'chat' }],
+    });
+    expect(serviceResponse.status()).toBe(201);
+    service = (await serviceResponse.json()).data.name as string;
+    const chatResponse = await post('agents/chatAgents', {
+      modelService: service,
+      agents: [{ model: `${tag}-chat` }],
+    });
+    expect(chatResponse.status()).toBe(201);
+    const [chat] = (await chatResponse.json()).data as {
+      id: string;
+      name: string;
+    }[];
+    chatId = chat!.id;
+    await disable(chatId);
+    const off = await page.request.patch(
+      app + `/api/agents/services/${service}`,
+      { headers: mutationHeaders(), data: { enabled: false } },
+    );
+    expect(off.status(), await off.text()).toBe(200);
+
+    await page.goto(app + '/settings/agents');
+    const drawer = page.getByTestId('add-agent');
+    await page.getByTestId('agents-available-open').click();
+    await drawer.getByTestId('agents-add-coding').click();
+    await drawer.getByTestId('add-agent-search').fill(tag);
+    // The tool is ready through the other runtime, yet the agent's own model is offered by none: not checkable.
+    const offlineRow = drawer.getByTestId(`add-agent-disabled-${coding.id}`);
+    await expect(offlineRow).toContainText('Unavailable now');
+    await expect(offlineRow.getByRole('checkbox')).toBeDisabled();
+    await expect(
+      drawer.getByTestId(`add-agent-model-${tag}-online`).getByRole('checkbox'),
+    ).toBeEnabled();
+    await screenshot('add-agent-coding-offline-model.png');
+
+    // In a model service that is turned off, the disabled agent still opens to be looked at.
+    await drawer.getByTestId('agents-add-chat').click();
+    await drawer.getByTestId('add-agent-search').fill(tag);
+    const chatRow = drawer.getByTestId(`add-agent-disabled-${chatId}`);
+    await expect(chatRow.getByRole('checkbox')).toBeDisabled();
+    await screenshot('add-agent-chat-unusable-source.png');
+    await chatRow.getByRole('button', { name: chat!.name }).click();
+    await expect(page.getByTestId('agent-dialog')).toContainText(chat!.name);
+  } finally {
+    if (chatId)
+      await page.request.delete(app + `/api/agents/${chatId}`, { headers });
+    if (service)
+      await page.request.delete(app + `/api/agents/services/${service}`, {
+        headers,
+      });
+    for (const id of runnerIds) {
+      const url = app + `/api/agents/runners/${id}`;
+      await page.request.post(url + '/revoke', { headers });
+      await page.request.delete(url, { headers });
+    }
+    await fixture.close();
+  }
+});
+
 test('streams through the installed chat, persists across reload and stops independently', async ({
   page,
 }) => {

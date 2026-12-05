@@ -37,7 +37,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-enable-disabled",
     "title": "An administrator enables disabled agents again from Add agent",
-    "expected": "A Chat or Coding model whose agent is disabled stays in its source unchecked, marked Disabled and naming the existing agent; checking it with a new model makes the button read Add 1, enable 1. Afterwards the disabled agent is enabled with its name and Good at text unchanged, only the new model becomes a new agent, and the source reads All added once every model's agent is enabled.",
+    "expected": "A Chat or Coding model whose agent is disabled stays in its source unchecked, marked Disabled and naming the existing agent; checking it with a new model makes the button read Add 1, enable 1. Afterwards the disabled agent is enabled with its name and Good at text unchanged, only the new model becomes a new agent, and the source reads All added once every model's agent is enabled. A disabled agent whose source cannot be used now, or whose model no runtime offers now, cannot be checked, but its name still opens its settings.",
     "permission": true
   },
   {
