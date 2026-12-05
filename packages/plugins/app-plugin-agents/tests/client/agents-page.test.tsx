@@ -1,7 +1,7 @@
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
- * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several
- * models added through the available models drawer's two-step select-then-confirm flow (`available-models-drawer.tsx`).
+ * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; Chat Agents
+ * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
 import {
   act,
@@ -28,6 +28,7 @@ import {
   callsTo,
   clientMocks,
   FakeApiError,
+  granted,
   resetApi,
   toasts,
 } from './fake-client.js';
@@ -47,24 +48,6 @@ const { useNotify } = await import('../../client/hooks/use-notify.js');
 let agents: AgentView[] = [];
 let availableGroups: AvailableModelGroup[] = [];
 let availableRows: Record<string, AvailableModel[]> = {};
-
-/** "Add agent", then Coding Agent: the available models drawer. */
-async function openCodingAdd() {
-  fireEvent.click(await screen.findByTestId('agents-available-open'));
-  fireEvent.click(await screen.findByTestId('agents-add-coding'));
-}
-
-async function chooseTemplate(container: HTMLElement, template: string) {
-  const user = userEvent.setup();
-  await user.click(
-    within(container).getByRole('button', { name: 'goodAtTemplates.fill' }),
-  );
-  await user.click(
-    await screen.findByRole('menuitem', {
-      name: `goodAtTemplates.${template}`,
-    }),
-  );
-}
 
 describe('the Agent page', () => {
   it('错误提示保留真实 API 请求 ID，本地错误不带请求 ID', async () => {
@@ -408,217 +391,6 @@ describe('the Agent page', () => {
     }
   });
 
-  it('adds one model from the available models drawer through the confirm step, starting from the suggestion', async () => {
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    // The claude group has one model, at or under the default-expand threshold, so it opens without a click.
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    const goodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-opus-5-5',
-    );
-    expect(goodAt).toHaveValue('modelSuggestions.design');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
-      ).toEqual([
-        {
-          tool: 'claude',
-          model: 'claude-opus-5-5',
-          description: 'modelSuggestions.design',
-        },
-      ]),
-    );
-  });
-
-  it('prefills an out-of-catalog model and replaces or undoes its draft without saving', async () => {
-    availableRows.claude = [
-      {
-        ...availableRows.claude![0]!,
-        model: 'claude-haiku-5-5',
-        suggestion: null,
-      },
-    ];
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-haiku-5-5',
-      ),
-    );
-    const input = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-haiku-5-5',
-    );
-    expect(input).toHaveValue('modelSuggestions.small');
-    await chooseTemplate(drawer, 'routine');
-    expect(input).toHaveValue('modelSuggestions.routine');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
-    fireEvent.click(
-      within(drawer).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue('modelSuggestions.small');
-    await chooseTemplate(drawer, 'review');
-    expect(input).toHaveValue('modelSuggestions.review');
-    fireEvent.change(input, { target: { value: 'Edited template' } });
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')[0]?.json).toMatchObject({
-        model: 'claude-haiku-5-5',
-        description: 'Edited template',
-      }),
-    );
-  });
-
-  it('restores the exact pre-replacement text and keeps only one undo step while editing', async () => {
-    const original = '  Original description\n原文  ';
-    agents[0] = { ...agents[0]!, description: original };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const input = within(dialog).getByTestId('agent-good-at');
-    expect(input).toHaveValue(original);
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.change(input, { target: { value: 'Edited after selection' } });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue(original);
-    expect(callsTo('PATCH', 'agents/sonnet')).toHaveLength(0);
-    await chooseTemplate(dialog, 'routine');
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue('modelSuggestions.routine');
-    expect(
-      within(dialog).queryByRole('button', { name: 'goodAtTemplates.undo' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
-    await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
-        description: 'modelSuggestions.routine',
-      }),
-    );
-  });
-
-  it('keeps an existing empty description empty and lets a template fill it immediately', async () => {
-    agents[0] = { ...agents[0]!, description: null };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-    await chooseTemplate(dialog, 'explanation');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.explanation',
-    );
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-  });
-
-  it('fills and undoes a template using the keyboard without opening another dialog', async () => {
-    const user = userEvent.setup();
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const trigger = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.fill',
-    });
-    trigger.focus();
-    await user.keyboard('{ArrowDown}');
-    await screen.findByRole('menuitem', { name: 'goodAtTemplates.design' });
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.design',
-    );
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    const undo = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.undo',
-    });
-    undo.focus();
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'Small changes',
-    );
-    expect(trigger).toHaveFocus();
-  });
-
-  it('shows a group’s setup guidance even when it already has a model with an agent', async () => {
-    availableGroups = [
-      {
-        tool: 'goose',
-        modelCount: 1,
-        runnerCount: 1,
-        status: 'needsSetup',
-        statusDetail: 'No provider configured; run `goose configure`.',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.goose = [
-      {
-        tool: 'goose',
-        model: 'already-added',
-        agentId: 'goose-already-added',
-        status: 'enabled',
-        recommended: false,
-        suggestion: null,
-        availability: 'needsSetup',
-        runners: { ready: 0, total: 1, names: [] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-needsSetup'),
-    );
-    expect(
-      within(drawer).getByTestId('available-models-filter-available'),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      within(drawer).getByTestId('available-models-filter-needsSetup'),
-    ).toHaveAttribute('aria-pressed', 'true');
-    // One model is at or under the default-expand threshold, so the group opens without a click.
-    expect(
-      await within(drawer).findByText('goose configure', { selector: 'code' }),
-    ).toBeInTheDocument();
-    expect(
-      await within(drawer).findByTestId('available-model-goose-already-added'),
-    ).toBeInTheDocument();
-  });
-
-  it('uses catalog names and secondary ids without repeating a matching group status', async () => {
-    availableRows.claude![0] = {
-      ...availableRows.claude![0]!,
-      displayModel: 'claude-opus-5-5',
-    };
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const row = await screen.findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    expect(within(row).getByText('Claude · Opus 5.5')).toBeInTheDocument();
-    expect(within(row).getByText('claude-opus-5-5')).toBeInTheDocument();
-    expect(
-      within(row).queryByText('agents.available.status.available'),
-    ).toBeNull();
-  });
-
   it('marks an enabled historical agent with no fitting runtime as currently unavailable', async () => {
     agents[0] = {
       ...agents[0]!,
@@ -629,572 +401,6 @@ describe('the Agent page', () => {
     const row = await screen.findByTestId('agent-sonnet');
     expect(within(row).getByText('agents.state.enabled')).toBeInTheDocument();
     expect(within(row).getByText('agents.unavailableNow')).toBeVisible();
-  });
-
-  it('filters mixed model states and counts through single, multiple, all and within-group searches', async () => {
-    const base = availableRows.claude![0]!;
-    availableRows.claude = [
-      ...Array.from({ length: 11 }, (_, index) => ({
-        ...base,
-        model: 'online-' + index,
-      })),
-      {
-        ...base,
-        model: 'historical-model',
-        agentId: 'historical-agent',
-        status: 'enabled',
-        availability: 'failed',
-        runners: { ready: 0, total: 1, names: [] },
-      },
-    ];
-    availableGroups[0] = { ...availableGroups[0]!, modelCount: 12 };
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const group = () =>
-      within(drawer).getByTestId('available-models-group-claude');
-    const count = async (n: number): Promise<void> => {
-      await waitFor(() =>
-        expect(group()).toHaveTextContent('count=' + n + ','),
-      );
-    };
-    const filter = (name: string): void =>
-      fireEvent.click(
-        within(drawer).getByTestId('available-models-filter-' + name),
-      );
-    // A ready sibling must not hide the historical model when only failure is selected.
-    filter('failed');
-    filter('available');
-    const historical = await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    await count(1);
-    expect(
-      within(historical).getByText('agents.available.status.failed'),
-    ).toBeInTheDocument();
-    expect(
-      within(drawer).queryByTestId('available-model-claude-online-0'),
-    ).toBeNull();
-    filter('available');
-    await count(12);
-    // The bigger group collapses by default; expand it to verify both actual rows and their different badges.
-    if (group().getAttribute('aria-expanded') === 'false')
-      fireEvent.click(group());
-    await within(drawer).findByTestId('available-model-claude-online-0');
-    await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    expect(
-      within(drawer).getAllByTestId(/^available-model-claude-/u),
-    ).toHaveLength(12);
-    const search = () =>
-      within(drawer).getByTestId('available-models-group-search-claude');
-    fireEvent.change(search(), { target: { value: 'historical' } });
-    await count(1);
-    await waitFor(() =>
-      expect(
-        within(drawer).getAllByTestId(/^available-model-claude-/u),
-      ).toHaveLength(1),
-    );
-    fireEvent.change(search(), { target: { value: 'online' } });
-    await count(11);
-    await waitFor(() =>
-      expect(
-        within(drawer).queryByTestId('available-model-claude-historical-model'),
-      ).toBeNull(),
-    );
-    fireEvent.change(search(), { target: { value: '' } });
-    await count(12);
-    // Clear both choices: this means no status restriction, not an empty result.
-    filter('available');
-    filter('failed');
-    await count(12);
-    await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    fireEvent.change(search(), { target: { value: 'historical' } });
-    await count(1);
-    await waitFor(() =>
-      expect(
-        within(drawer).getAllByTestId(/^available-model-claude-/u),
-      ).toHaveLength(1),
-    );
-    filter('available');
-    await count(0);
-    expect(search()).toHaveValue('historical');
-    expect(
-      within(drawer).getByText('agents.available.noModels'),
-    ).toBeInTheDocument();
-  });
-
-  it('retains no-model setup guidance with no status filter and avoids a row request', async () => {
-    availableGroups = [
-      {
-        tool: 'goose',
-        modelCount: 0,
-        runnerCount: 1,
-        status: 'needsSetup',
-        statusDetail: 'Configure a provider.',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows = {};
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-available'),
-    );
-    await within(drawer).findByTestId('available-models-group-goose');
-    expect(
-      await within(drawer).findByText('goose configure', { selector: 'code' }),
-    ).toBeInTheDocument();
-    expect(
-      callsTo('GET', 'agents/availableModels').filter(
-        (call) => call.query?.tool === 'goose',
-      ),
-    ).toHaveLength(0);
-  });
-
-  it('keeps merged status pagination complete when one status runs out of pages sooner', async () => {
-    const base = availableRows.claude![0]!;
-    availableRows.claude = [
-      ...Array.from({ length: 51 }, (_, index) => ({
-        ...base,
-        model: 'online-' + index,
-      })),
-      { ...base, model: 'historical-model', availability: 'failed' },
-    ];
-    availableGroups[0] = { ...availableGroups[0]!, modelCount: 52 };
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-failed'),
-    );
-    const group = await within(drawer).findByTestId(
-      'available-models-group-claude',
-    );
-    await waitFor(() => expect(group).toHaveTextContent('count=52,'));
-    fireEvent.click(group);
-    const more = await within(drawer).findByRole('button', {
-      name: 'agents.loadMore',
-    });
-    fireEvent.click(more);
-    await waitFor(() =>
-      expect(
-        within(drawer).queryByRole('button', { name: 'agents.loadMore' }),
-      ).toBeNull(),
-    );
-    const queries = callsTo('GET', 'agents/availableModels').filter(
-      (call) => call.query?.tool === 'claude',
-    );
-    expect(
-      queries.some(
-        (call) => call.query?.page === 2 && call.query.status === 'available',
-      ),
-    ).toBe(true);
-    expect(
-      queries.some(
-        (call) => call.query?.page === 2 && call.query.status === 'failed',
-      ),
-    ).toBe(true);
-    expect(group).toHaveTextContent('count=52,');
-  });
-
-  it('selects several models across the group, edits one good-at, and adds them at once from the confirm step', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'unknown-model',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-unknown-model',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    // Unknown families stay empty until the admin writes a description or chooses a template.
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-unknown-model',
-    );
-    expect(fableGoodAt).toHaveValue('');
-    expect(fableGoodAt).toHaveAttribute('aria-invalid', 'true');
-    expect(
-      within(drawer).getByText('agents.enable.goodAtRequired'),
-    ).toBeVisible();
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeDisabled();
-    fireEvent.change(fableGoodAt, { target: { value: '   ' } });
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeDisabled();
-    fireEvent.change(fableGoodAt, { target: { value: 'Fable good at' } });
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeEnabled();
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2),
-    );
-    const bodies = callsTo('POST', 'agents/runnerAgents').map(
-      (call) => call.json as { model: string; description: string },
-    );
-    expect(new Set(bodies.map((body) => body.model))).toEqual(
-      new Set(['claude-opus-5-5', 'unknown-model']),
-    );
-    expect(
-      bodies.find((body) => body.model === 'unknown-model')?.description,
-    ).toBe('Fable good at');
-  });
-
-  it('keeps a failed row’s typed text and real error on screen instead of closing when every add fails', async () => {
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    api.routes['POST agents/runnerAgents'] = () => {
-      throw new FakeApiError(409, 'AGENT_NAME_TAKEN');
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    // The drawer stays open at the confirm step, with the typed text and the real reason still showing, instead of
-    // being discarded by a close that assumed the failure meant the agent already existed.
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('available-model-error-claude-claude-opus-5-5'),
-      ).toHaveTextContent('errors.AGENT_NAME_TAKEN'),
-    );
-    expect(
-      await within(drawer).findByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('modelSuggestions.design');
-    expect(screen.queryByTestId('available-models-drawer')).toBeInTheDocument();
-  });
-
-  it('owns delayed submissions across both steps, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    const input = within(drawer).getByTestId(
-      'available-model-good-at-claude-claude-opus-5-5',
-    );
-    fireEvent.change(input, {
-      target: { value: 'Preserved custom description' },
-    });
-    let reject!: (reason: unknown) => void;
-    api.routes['POST agents/runnerAgents'] = () =>
-      new Promise((_resolve, fail) => {
-        reject = fail;
-      });
-    const submit = within(drawer).getByTestId(
-      'available-models-confirm-submit',
-    );
-    const form = submit.getAttribute('form')!;
-    fireEvent.submit(document.getElementById(form)!);
-    fireEvent.submit(document.getElementById(form)!);
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(1),
-    );
-    expect(submit).toBeDisabled();
-    const back = within(drawer).getByRole('button', { name: 'actions.back' });
-    expect(back).toBeDisabled();
-    fireEvent.click(back);
-    fireEvent.keyDown(drawer, { key: 'Escape' });
-    expect(drawer).toBeInTheDocument();
-    expect(drawer).toHaveAttribute('aria-busy', 'true');
-    expect(
-      within(drawer).queryByRole('button', { name: 'actions.close' }),
-    ).not.toBeInTheDocument();
-    await act(async () => {
-      reject(new FakeApiError(409, 'AGENT_NAME_TAKEN'));
-    });
-    await waitFor(() => expect(submit).toBeEnabled());
-    fireEvent.click(back);
-    fireEvent.click(
-      await within(drawer).findByTestId('available-models-add-selected'),
-    );
-    expect(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('Preserved custom description');
-    expect(
-      within(drawer).getByTestId(
-        'available-model-error-claude-claude-opus-5-5',
-      ),
-    ).toHaveTextContent('errors.AGENT_NAME_TAKEN');
-    api.routes['POST agents/runnerAgents'] = () => {
-      agents = [...agents, agent('created', { name: 'Added from retry' })];
-      return { id: 'created' };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    expect(await screen.findByTestId('agent-created')).toHaveTextContent(
-      'Added from retry',
-    );
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2);
-    await openCodingAdd();
-    expect(
-      await screen.findByTestId('available-models-add-selected'),
-    ).toBeDisabled();
-  });
-
-  it('discards cancelled selections and drafts when closing and entering the flow again', async () => {
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    fireEvent.change(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-      { target: { value: 'Cancelled draft' } },
-    );
-    fireEvent.click(
-      within(drawer).getByRole('button', { name: 'actions.back' }),
-    );
-    fireEvent.click(
-      within(drawer).getAllByRole('button', { name: 'actions.close' }).at(-1)!,
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    await openCodingAdd();
-    const reopened = await screen.findByTestId('available-models-drawer');
-    expect(
-      within(reopened).getByTestId('available-models-add-selected'),
-    ).toBeDisabled();
-    fireEvent.click(
-      await within(reopened).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    expect(
-      within(reopened).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('modelSuggestions.design');
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
-  });
-
-  it('drops only the models that were added after a partial failure, keeping the failed one selected with its own error', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'claude-fable-5-1',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-claude-fable-5-1',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-fable-5-1',
-    );
-    fireEvent.change(fableGoodAt, { target: { value: 'Fable good at' } });
-    // Opus succeeds; Fable fails with a real, specific reason.
-    api.routes['POST agents/runnerAgents'] = (request) => {
-      const body = request.json as { model: string; description: string };
-      if (body.model === 'claude-fable-5-1')
-        throw new FakeApiError(400, 'GOOD_AT_REQUIRED');
-      return {
-        id: `claude-${body.model}`,
-        name: `Created · ${body.model}`,
-        status: 'enabled',
-        description: body.description,
-      };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    // Opus is gone from the confirm step (it succeeded); Fable remains, with its typed text and its own real error.
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-model-good-at-claude-claude-opus-5-5'),
-      ).not.toBeInTheDocument(),
-    );
-    expect(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-fable-5-1',
-      ),
-    ).toHaveValue('Fable good at');
-    expect(
-      within(drawer).getByTestId(
-        'available-model-error-claude-claude-fable-5-1',
-      ),
-    ).toHaveTextContent('errors.GOOD_AT_REQUIRED');
-    // Retrying submits only what remains (Fable), and it now succeeds.
-    api.routes['POST agents/runnerAgents'] = (request) => {
-      const body = request.json as { model: string; description: string };
-      return {
-        id: `claude-${body.model}`,
-        name: `Created · ${body.model}`,
-        status: 'enabled',
-        description: body.description,
-      };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    const bodies = callsTo('POST', 'agents/runnerAgents').map(
-      (call) => (call.json as { model: string }).model,
-    );
-    expect(bodies.filter((model) => model === 'claude-fable-5-1')).toHaveLength(
-      2,
-    );
-    expect(bodies.filter((model) => model === 'claude-opus-5-5')).toHaveLength(
-      1,
-    );
-  });
-
-  it('keeps the selection and typed good-at text when going back from the confirm step', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'claude-fable-5-1',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-claude-fable-5-1',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-fable-5-1',
-    );
-    fireEvent.change(fableGoodAt, { target: { value: 'Draft text' } });
-    fireEvent.click(within(drawer).getByText('actions.back'));
-    // Both checkboxes are still checked after going back to the selection step.
-    expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-opus-5-5',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-fable-5-1',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    expect(
-      await within(drawer).findByTestId(
-        'available-model-good-at-claude-claude-fable-5-1',
-      ),
-    ).toHaveValue('Draft text');
   });
 
   it('offers no change to who does not manage agents', async () => {
@@ -1284,63 +490,6 @@ describe('the Agent page', () => {
     expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
   });
 
-  it('adds Chat Agents in three steps: type, a provider’s chat models, then what each is good at', async () => {
-    agents = [...agents, chatAgent('flash')];
-    api.routes['agents/services'] = () => [deepseek];
-    api.routes['agents/chatRoles'] = () => [];
-    api.routes['POST agents/chatAgents'] = () => [];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    fireEvent.click(await screen.findByTestId('agents-add-chat'));
-    const sheet = await screen.findByTestId('add-agent');
-    const flash = await within(sheet).findByTestId('add-agent-model-flash');
-    // Already a Chat Agent; embedding models are not offered.
-    expect(flash).toHaveTextContent('agents.add.added');
-    expect(within(flash).getByRole('checkbox')).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
-    expect(within(sheet).queryByTestId('add-agent-model-embed')).toBeNull();
-    expect(within(sheet).getByTestId('add-agent-next')).toBeDisabled();
-    fireEvent.click(
-      within(within(sheet).getByTestId('add-agent-model-reasoner')).getByRole(
-        'checkbox',
-      ),
-    );
-    fireEvent.click(within(sheet).getByTestId('add-agent-next'));
-    fireEvent.change(
-      await within(sheet).findByTestId('add-agent-good-at-reasoner'),
-      { target: { value: 'Multi-step reasoning' } },
-    );
-    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
-    await waitFor(() =>
-      expect(
-        callsTo('POST', 'agents/chatAgents').map((call) => call.json),
-      ).toEqual([
-        {
-          modelService: 'deepseek',
-          agents: [
-            {
-              model: 'reasoner',
-              description: 'Multi-step reasoning',
-              effort: null,
-              chatRoles: null,
-              enabled: true,
-            },
-          ],
-        },
-      ]),
-    );
-  });
-
-  it('opens the available models drawer for a Coding Agent', async () => {
-    renderPage(<AgentsPage />);
-    await openCodingAdd();
-    expect(
-      await screen.findByTestId('available-models-drawer'),
-    ).toBeInTheDocument();
-  });
-
   it('edits a Chat Agent on one settings page: read-only source, web search, and deletes it', async () => {
     agents = [...agents, chatAgent('flash')];
     api.routes['agents/chatRoles'] = () => [];
@@ -1390,6 +539,348 @@ describe('the Agent page', () => {
       expect(
         callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
       ).toEqual([expect.objectContaining({ permissionMode: 'plan' })]),
+    );
+  });
+  /** "Add agent", on the type given. */
+  async function openAdd(kind: 'chat' | 'coding' = 'chat') {
+    fireEvent.click(await screen.findByTestId('agents-available-open'));
+    const sheet = await screen.findByTestId('add-agent');
+    if (kind === 'coding')
+      fireEvent.click(within(sheet).getByTestId('agents-add-coding'));
+    return sheet;
+  }
+  const sectionOpen = (sheet: HTMLElement, testId: string) =>
+    within(sheet).getByTestId(testId).hasAttribute('data-open');
+
+  it('adds Chat Agents by checking models across a service, turning the models on in the service', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/services'] = () => [deepseek];
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: true,
+      items: [
+        { id: 'flash', kind: 'chat' },
+        { id: 'v4-pro', kind: 'chat' },
+        { id: 'embed-2', kind: 'embedding' },
+      ],
+    });
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    // The first source with models to add starts open; added and embedding models are not offered.
+    const source = await within(sheet).findByTestId('add-agent-source-deepseek');
+    await within(source).findByTestId('add-agent-model-v4-pro');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(within(source).queryByTestId('add-agent-model-flash')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-model-embed')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-model-embed-2')).toBeNull();
+    expect(
+      within(sheet).getByTestId('add-agent-added-flash'),
+    ).toHaveTextContent('DeepSeek · flash');
+    expect(within(sheet).getByTestId('add-agent-submit')).toBeDisabled();
+    fireEvent.click(
+      within(within(source).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(
+      within(within(source).getByTestId('add-agent-model-v4-pro')).getByRole(
+        'checkbox',
+      ),
+    );
+    expect(within(source).getByTestId('add-agent-source-deepseek-header'))
+      .toHaveTextContent('agents.add.chosen(count=2)');
+    // The defaults appear once a model is checked.
+    expect(within(sheet).getByTestId('add-agent-defaults')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(
+      callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+    ).toEqual([
+      {
+        models: [
+          ...deepseek.models,
+          { value: 'v4-pro', label: 'v4-pro', kind: 'chat', dimensions: null },
+        ],
+      },
+    ]);
+    expect(callsTo('POST', 'agents/chatAgents')[0]!.json).toEqual({
+      modelService: 'deepseek',
+      agents: ['reasoner', 'v4-pro'].map((model) => ({
+        model,
+        description: null,
+        effort: null,
+        chatRoles: null,
+        enabled: true,
+      })),
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId('add-agent')).not.toBeInTheDocument(),
+    );
+    expect(toasts.at(-1)).toMatchObject({
+      type: 'success',
+      title: 'agents.add.done(count=2)',
+    });
+  });
+
+  it('adds Coding Agents with the suggested good-at, or none, at the model default effort', async () => {
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-next-preview',
+      suggestion: null,
+    });
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 2 };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const opus = await within(source).findByTestId(
+      'add-agent-model-claude-opus-5-5',
+    );
+    expect(opus).toHaveTextContent('agents.add.goodAt(text=modelSuggestions.design)');
+    const preview = within(source).getByTestId(
+      'add-agent-model-claude-next-preview',
+    );
+    expect(preview).not.toHaveTextContent('agents.add.goodAt');
+    fireEvent.click(
+      within(source).getByTestId('add-agent-select-all-claude'),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2),
+    );
+    expect(
+      callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
+    ).toEqual([
+      {
+        tool: 'claude',
+        model: 'claude-opus-5-5',
+        description: 'modelSuggestions.design',
+        effort: null,
+      },
+      {
+        tool: 'claude',
+        model: 'claude-next-preview',
+        description: null,
+        effort: null,
+      },
+    ]);
+  });
+
+  it('keeps one section open, opens every match while searching, and shows six models before more', async () => {
+    availableRows.claude = Array.from({ length: 8 }, (_, index) => ({
+      ...availableRows.claude![0]!,
+      model: `claude-model-${index + 1}`,
+      suggestion: null,
+    }));
+    availableGroups = [
+      { ...availableGroups[0]!, modelCount: 8 },
+      {
+        tool: 'codex',
+        modelCount: 1,
+        runnerCount: 2,
+        status: 'available',
+        recommendedCount: 0,
+      },
+    ];
+    availableRows.codex = [
+      {
+        ...availableRows.claude[0]!,
+        tool: 'codex',
+        model: 'gpt-6-luna-model-9',
+      },
+    ];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const claude = await within(sheet).findByTestId('add-agent-source-claude');
+    await within(claude).findByTestId('add-agent-model-claude-model-6');
+    expect(within(claude).queryByTestId('add-agent-model-claude-model-7')).toBeNull();
+    fireEvent.click(within(claude).getByTestId('add-agent-more-claude'));
+    expect(within(claude).getByTestId('add-agent-model-claude-model-8')).toBeInTheDocument();
+    // Opening another source closes the first.
+    fireEvent.click(within(sheet).getByTestId('add-agent-source-codex-header'));
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(false);
+    // A search opens every source with a match and hides the others.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'model' },
+    });
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true);
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'luna' },
+    });
+    expect(within(sheet).queryByTestId('add-agent-source-claude')).toBeNull();
+    // Clearing it goes back to the default.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: '' },
+    });
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(false);
+  });
+
+  it('lists a tool that needs sign-in and a service without a key under Unavailable, fixing the key in place', async () => {
+    availableGroups.push({
+      tool: 'gemini',
+      modelCount: 1,
+      runnerCount: 1,
+      status: 'needsSetup',
+      recommendedCount: 0,
+    });
+    availableRows.gemini = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'gemini',
+        model: 'gemini-3-pro',
+        availability: 'needsSetup',
+      },
+    ];
+    let keyWorks = false;
+    api.routes['agents/services'] = () => [
+      { ...deepseek, apiKeySet: keyWorks },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      keyWorks
+        ? { ok: true, items: [{ id: 'reasoner', kind: 'chat' }] }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    let sheet = await openAdd('coding');
+    const unavailable = await within(sheet).findByTestId(
+      'add-agent-unavailable',
+    );
+    expect(sectionOpen(sheet, 'add-agent-unavailable')).toBe(false);
+    expect(within(sheet).queryByTestId('add-agent-source-gemini')).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('add-agent-unavailable-header'));
+    expect(
+      within(unavailable).getByTestId('add-agent-unavailable-gemini'),
+    ).toHaveTextContent('agents.available.status.needsSetup');
+    expect(unavailable).toHaveTextContent('gemini');
+
+    fireEvent.click(within(sheet).getByTestId('agents-add-chat'));
+    sheet = screen.getByTestId('add-agent');
+    await within(sheet).findByTestId('add-agent-unavailable-deepseek');
+    expect(within(sheet).queryByTestId('add-agent-source-deepseek')).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('add-agent-fix-key-deepseek'), {
+      target: { value: 'sk-wrong' },
+    });
+    fireEvent.click(within(sheet).getByTestId('add-agent-fix-save-deepseek'));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      '401 Unauthorized',
+    );
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(within(sheet).getByTestId('add-agent-fix-save-deepseek'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+      ).toEqual([{ apiKey: 'sk-wrong' }]),
+    );
+    // Fixed, it moves to the sources and opens.
+    await waitFor(() =>
+      expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true),
+    );
+  });
+
+  it('adds the first model service in place, saving nothing when the key fails', async () => {
+    let services: (typeof deepseek)[] = [];
+    let keyWorks = false;
+    api.routes['agents/services'] = () => services;
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      keyWorks
+        ? { ok: true, items: [{ id: 'deepseek-v4-pro', kind: 'chat' }] }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['POST agents/services'] = () => {
+      services = [{ ...deepseek, models: [] }];
+      return services[0];
+    };
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    expect(sectionOpen(sheet, 'add-agent-add-source')).toBe(true);
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-wrong' },
+    });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('401 Unauthorized');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    await within(source).findByTestId('add-agent-model-deepseek-v4-pro');
+    expect(source).toHaveTextContent('agents.add.new');
+    expect(callsTo('POST', 'agents/services')[0]!.json).toMatchObject({
+      provider: 'deepseek',
+      apiKey: 'sk-wrong',
+      models: [],
+    });
+  });
+
+  it('asks who cannot add a model service to contact an administrator', async () => {
+    api.routes['agents/services'] = () => [];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    expect(
+      await within(sheet).findByText('agents.add.askAdminService'),
+    ).toBeInTheDocument();
+    expect(within(sheet).queryByTestId('add-agent-service-form')).toBeNull();
+  });
+
+  it('opens an added agent’s settings from Added', async () => {
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-sonnet-5',
+      agentId: 'sonnet',
+      status: 'enabled',
+      recommended: true,
+    });
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const row = await within(sheet).findByTestId('add-agent-added-sonnet');
+    expect(row).toHaveTextContent('agents.add.added.auto');
+    fireEvent.click(within(sheet).getByTestId('add-agent-added-header'));
+    fireEvent.click(within(row).getByRole('button', { name: 'Claude · Sonnet 5' }));
+    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+      'Claude · Sonnet 5',
+    );
+  });
+
+  it('saves a Coding Agent with what it is good at cleared, still enabled', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    const sheet = await screen.findByTestId('agent-dialog');
+    fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
+      target: { value: '' },
+    });
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
+      ).toEqual([
+        expect.objectContaining({ description: null, enabled: true }),
+      ]),
     );
   });
 });

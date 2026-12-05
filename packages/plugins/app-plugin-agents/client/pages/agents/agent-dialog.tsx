@@ -30,7 +30,6 @@ import { Button } from '../../components/ui/button.js';
 import {
   Field,
   FieldDescription,
-  FieldError,
   FieldGroup,
   FieldLabel,
 } from '../../components/ui/field.js';
@@ -181,8 +180,6 @@ function AgentForm({
     onError: (error) => notify.error(error),
   });
 
-  // A Coding Agent takes work by what it is good at; a Chat Agent is picked by people and needs none.
-  const missing = kind === 'coding' && enabled && goodAt.trim() === '';
   const rolesMissing = chatRolesMissing(roles);
   const subtitle =
     kind === 'chat'
@@ -205,7 +202,7 @@ function AgentForm({
           event.preventDefault();
           if (readOnly) return;
           setSubmitted(true);
-          if (missing || rolesMissing) return;
+          if (rolesMissing) return;
           save.mutate(agent);
         }}
       >
@@ -231,7 +228,7 @@ function AgentForm({
                 data-testid='agent-name'
               />
             </Field>
-            <Field data-invalid={submitted && missing ? true : undefined}>
+            <Field>
               <div className='flex flex-wrap items-center justify-between gap-2'>
                 <FieldLabel htmlFor='agent-good-at'>
                   {t('agents.columns.goodAt')}
@@ -249,13 +246,9 @@ function AgentForm({
                 rows={3}
                 value={goodAt}
                 onChange={(event) => setGoodAt(event.target.value)}
-                aria-invalid={submitted && missing ? true : undefined}
                 data-testid='agent-good-at'
               />
               <FieldDescription>{t('agents.goodAtHint')}</FieldDescription>
-              {submitted && missing ? (
-                <FieldError>{t('agents.enable.goodAtRequired')}</FieldError>
-              ) : null}
             </Field>
             <Field>
               <FieldLabel>{t('agents.source.label')}</FieldLabel>
