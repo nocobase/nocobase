@@ -75,7 +75,8 @@
     "format": "prettier . --write",
     "format:check": "prettier . --check",
     "check": "pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
-    "fix": "pnpm lint:fix && pnpm format"
+    "fix": "pnpm lint:fix && pnpm format",
+    "test:integration": "node ./scripts/test-integration.mjs"
   },
   "dependencies": {
     "better-auth": "catalog:",
