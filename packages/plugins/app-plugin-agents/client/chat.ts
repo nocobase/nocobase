@@ -117,6 +117,11 @@ export {
 } from './chat/use-chat.js';
 export { ChatApi } from './chat/api.js';
 export {
+  modelFailureReasons,
+  type ModelFailureReason,
+  type ModelFailureDetails,
+} from '../shared/model-failure.js';
+export {
   useConversationModel,
   type ConversationModel,
   type ConversationModelChange,
@@ -127,6 +132,7 @@ export {
   useRetryCarries,
   useRetryRun,
   useRunToolActivity,
+  useSavedToolOutput,
   type ConversationSourceOption,
 } from './chat/ui-hooks.js';
 export {

@@ -1021,10 +1021,37 @@ const viVN: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Xem thêm', less: 'Thu gọn' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Xem toàn bộ đầu ra',
+        hideFull: 'Ẩn toàn bộ đầu ra',
+        truncated: 'Đầu ra vượt quá 64 KB và đã bị cắt bớt.',
+        unavailable: 'Không thể đọc đầu ra đã lưu.',
+        loading: 'Đang tải đầu ra đã lưu…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
     queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
+    failure: {
+      ...withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
+      details: 'Chi tiết',
+      detailsUnavailable: 'Không thể đọc chi tiết lỗi mô hình.',
+      detailsLoading: 'Đang tải chi tiết…',
+      providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',
+      providerStatus: 'Trạng thái HTTP của nhà cung cấp: {{status}}',
+      model: {
+        rateLimit: 'Dịch vụ mô hình nhận quá nhiều yêu cầu. Hãy thử lại sau.',
+        authentication:
+          'Xác thực dịch vụ mô hình thất bại. Hãy nhờ quản trị viên kiểm tra cấu hình.',
+        timeout: 'Yêu cầu đã hết thời gian chờ. Hãy thử lại.',
+        contextOverflow:
+          'Cuộc trò chuyện vượt quá giới hạn ngữ cảnh của mô hình. Hãy bắt đầu cuộc trò chuyện mới.',
+        unavailable:
+          'Dịch vụ mô hình tạm thời không khả dụng. Hãy thử lại sau.',
+      },
+    },
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
     thinking: {
       levels: {
@@ -1257,6 +1284,9 @@ const viVN: LocaleResource<typeof enUS> = {
     contextFailed:
       'Không thể đọc ngữ cảnh đã chọn hoặc gửi tin nhắn. Hãy kiểm tra trang hiện tại và thử lại.',
     approval: {
+      denyReason: 'Lý do (không bắt buộc)',
+      confirmDeny: 'Xác nhận từ chối',
+      cancelDeny: 'Hủy',
       request: 'Công cụ này cần bạn phê duyệt trước khi chạy.',
       approve: 'Phê duyệt',
       deny: 'Từ chối',

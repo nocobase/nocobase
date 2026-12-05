@@ -258,6 +258,36 @@ function: Agent conversations
     "title": "A user picks an existing conversation from the Agent panel right after loading a page",
     "expected": "The panel's conversation list shows the user's own conversations, and choosing one shows its title and transcript in the panel.",
     "permission": true
+  },
+  {
+    "key": "agent-chat.deny-native",
+    "title": "A user denies a native agent tool request",
+    "expected": "The transcript shows the denial and any optional reason after the conversation is reopened.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.runner-offline",
+    "title": "A user finds out why a Runner reply was interrupted",
+    "expected": "The failure card explains that the Runner went offline.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.model-failure",
+    "title": "A user diagnoses a failed model reply",
+    "expected": "The failure card shows a category and what to do next, with provider error codes available only to model service administrators in their own conversations.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.native-interruption",
+    "title": "A user sees that a native Agent reply stopped unexpectedly",
+    "expected": "The failure card reports that the reply stopped without showing model advice, internal error details, or actions unavailable for that reply."
+  },
+  {
+    "key": "agent-chat.full-tool-output",
+    "title": "A user reads past a long tool output preview",
+    "expected": "The full saved output replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",
+    "permission": true,
+    "requires": ["runner"]
   }
 ]
 ```

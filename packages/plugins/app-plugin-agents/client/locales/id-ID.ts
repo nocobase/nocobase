@@ -1023,10 +1023,38 @@ const idID: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'id-ID'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'id-ID'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Lihat keluaran lengkap',
+        hideFull: 'Sembunyikan keluaran lengkap',
+        truncated: 'Keluaran melebihi 64 KB dan telah dipotong.',
+        unavailable: 'Keluaran tersimpan tidak dapat dibaca.',
+        loading: 'Memuat keluaran tersimpan…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'id-ID'),
     queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'id-ID'),
+    failure: {
+      ...withPluralForms(panelEnUS.chat.failure, 'id-ID'),
+      details: 'Rincian',
+      detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
+      detailsLoading: 'Memuat rincian…',
+      providerCode: 'Kode kesalahan penyedia: {{code}}',
+      providerStatus: 'Status HTTP penyedia: {{status}}',
+      model: {
+        rateLimit:
+          'Layanan model menerima terlalu banyak permintaan. Coba lagi nanti.',
+        authentication:
+          'Autentikasi layanan model gagal. Minta administrator memeriksa konfigurasi.',
+        timeout: 'Waktu permintaan habis. Coba lagi.',
+        contextOverflow:
+          'Percakapan melampaui batas konteks model. Mulai percakapan baru.',
+        unavailable:
+          'Layanan model untuk sementara tidak tersedia. Coba lagi nanti.',
+      },
+    },
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
     thinking: {
       levels: {
@@ -1259,6 +1287,9 @@ const idID: LocaleResource<typeof enUS> = {
     contextFailed:
       'Tidak dapat membaca konteks terpilih atau mengirim pesan. Periksa halaman saat ini dan coba lagi.',
     approval: {
+      denyReason: 'Alasan (opsional)',
+      confirmDeny: 'Konfirmasi penolakan',
+      cancelDeny: 'Batal',
       request: 'Alat ini memerlukan persetujuan Anda sebelum dijalankan.',
       approve: 'Setujui',
       deny: 'Tolak',
