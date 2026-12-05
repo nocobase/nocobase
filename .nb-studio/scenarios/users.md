@@ -76,6 +76,12 @@ function: 用户管理
     "permission": true
   },
   {
+    "key": "users.invite-without-email",
+    "title": "An administrator gets a link to share when invitation email is unavailable",
+    "expected": "With no invitation mailer or email channel configured, the default output of `user invitation create` shows “Email not sent: no email channel configured” and the full link the inviter can open or share manually.",
+    "permission": true
+  },
+  {
     "key": "users.resend-invite",
     "title": "An administrator resends a pending invitation",
     "expected": "The intended test recipient receives a fresh invitation email.",

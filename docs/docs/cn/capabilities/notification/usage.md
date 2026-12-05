@@ -16,6 +16,10 @@ description: '介绍站内信、邮件、飞书和钉钉通知，演示站内信
 
 应用决定何时通知、收件人、内容和点击后的业务页面；通知能力负责消息投递、投递记录和重试历史。还可以按需要扩展其他通知服务。
 
+## 用户邀请邮件
+
+用户邀请邮件依次选择 `users.invitations.mailer`、显式指定的旧版 `users.invitations.emailChannel`、`mailers.default` 和旧版 `system-email` 渠道。可在 `mailers` 下配置共享邮件服务，或在 `notification.channels.system-email` 中配置并启用回退渠道。模板的 `config.example.yml` 提供了这两种配置示例。未配置邮件服务或可用回退渠道时，邀请仍会创建。`user invitation create` 的默认输出会显示「Email not sent: no email channel configured」及完整邀请链接，供有权限的邀请人手动转发。
+
 ## 示例：发送站内信通知
 
 需要在应用内向用户发送业务提醒时，可以使用站内信。本例向操作人发送运输订单进度通知，并在消息中提供订单详情入口。
