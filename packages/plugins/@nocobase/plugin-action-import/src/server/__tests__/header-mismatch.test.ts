@@ -10,7 +10,7 @@
 import { createMockServer, MockServer } from '@nocobase/test';
 import * as XLSX from 'xlsx';
 
-describe('Excel import header diagnostics', () => {
+describe('Excel import diagnostics', () => {
   let app: MockServer;
   const columns = ['Name', 'Email', 'City', 'Postcode'].map((title) => ({
     defaultTitle: title,
@@ -21,7 +21,10 @@ describe('Excel import header diagnostics', () => {
     app = await createMockServer({ plugins: ['error-handler', 'action-import'] });
     app.db.collection({
       name: 'addresses',
-      fields: columns.map(({ dataIndex }) => ({ name: dataIndex[0], type: 'string' })),
+      fields: [
+        ...columns.map(({ dataIndex }) => ({ name: dataIndex[0], type: 'string' })),
+        { name: 'metadata', type: 'json', interface: 'json' },
+      ],
     });
     await app.db.sync();
   });
@@ -95,6 +98,14 @@ describe('Excel import header diagnostics', () => {
     expect(res.body.errors[0].message).toBe(
       'Excel row 2 is missing template columns: Name, Email, City, Postcode. Please download the Excel template again.',
     );
+  });
+
+  it('translates field parsing errors and retains the row, field and parser message', async () => {
+    const res = await upload([['Metadata'], ['{broken']], 'zh-CN', [
+      { defaultTitle: 'Metadata', dataIndex: ['metadata'] },
+    ]);
+    expect(res.status).toBe(400);
+    expect(res.body.errors[0].message).toMatch(/^第 1 行的字段 metadata 解析失败：.+/);
   });
 
   it('still imports reordered exact headers after a partial match', async () => {
