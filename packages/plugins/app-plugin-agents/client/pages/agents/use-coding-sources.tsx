@@ -1,9 +1,9 @@
 /**
  * The Coding Agent side of "Add agent": the coding tools runtimes report as sources (`GET /api/agents/availableModels`,
  * grouped by tool), in the order the API lists them. A tool a runtime has ready lists its models, each with what the
- * application or the model catalog suggests it is good at, and those with an agent as added; a tool that needs signing
- * in, is too old or failed detection lists its models but cannot be used until fixed, with its command and a way to
- * check again (`add-agent-coding.tsx`).
+ * application or the model catalog suggests it is good at, and those with an agent as added, a disabled one enabled
+ * again when checked; a tool that needs signing in, is too old or failed detection lists its models but cannot be used
+ * until fixed, with its command and a way to check again (`add-agent-coding.tsx`).
  */
 import type { AgentTool } from '@nocobase/agent-protocol';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -172,6 +172,8 @@ export function useCodingSources({
                     agent?.name ??
                     agentNameOf(row.tool, row.model, row.displayModel),
                   auto: row.recommended,
+                  // Only one disabled by hand can be enabled here, which takes its revision from the list.
+                  enabled: !(agent && agent.status === 'disabled'),
                 },
               }
             : {}),
@@ -242,13 +244,26 @@ export function useCodingSources({
       ),
     );
     type Result =
-      | { readonly key: string; readonly agent: { readonly id: string } }
+      | {
+          readonly key: string;
+          readonly agent: { readonly id: string };
+          readonly enabled: boolean;
+        }
       | { readonly key: string; readonly error: unknown };
     const results = await Promise.all(
       keys.map(async (key): Promise<Result> => {
         const row = rows.get(key);
         try {
           if (!row) throw new Error(key);
+          // A model whose agent was disabled enables that agent again, its settings kept.
+          const existing = row.agentId ? byId.get(row.agentId) : undefined;
+          if (existing?.status === 'disabled') {
+            await api.updateAgent(existing.id, {
+              enabled: true,
+              expectedRevision: existing.revision,
+            });
+            return { key, agent: { id: existing.id }, enabled: true };
+          }
           const goodAt = modelSuggestion(row, i18n.language, t).trim();
           const agent = await api.createRunnerAgent({
             tool: row.tool,
@@ -257,16 +272,19 @@ export function useCodingSources({
             description: goodAt || null,
             effort: null,
           });
-          return { key, agent };
+          return { key, agent, enabled: false };
         } catch (error) {
           return { key, error };
         }
       }),
     );
+    const done = (enabled: boolean) =>
+      results.flatMap((result) =>
+        'agent' in result && result.enabled === enabled ? [result.agent] : [],
+      );
     return {
-      created: results.flatMap((result) =>
-        'agent' in result ? [result.agent] : [],
-      ),
+      created: done(false),
+      enabled: done(true),
       failed: new Map(
         results.flatMap((result) =>
           'error' in result ? [[result.key, result.error] as const] : [],

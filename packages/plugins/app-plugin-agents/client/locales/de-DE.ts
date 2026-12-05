@@ -305,10 +305,16 @@ const deDE: LocaleResource<typeof enUS> = {
       addedCount_other: '{{count}} hinzugefügt',
       allAdded: 'Alle hinzugefügt',
       allAddedService:
-        'Alle Modelle dieses Dienstes haben bereits einen Agenten',
-      allAddedTool: 'Alle Modelle dieses Tools haben bereits einen Agenten',
+        'Alle Modelle dieses Dienstes haben einen aktivierten Agenten',
+      allAddedTool: 'Alle Modelle dieses Tools haben einen aktivierten Agenten',
       addedAs: 'Hinzugefügt als',
       addedTag: 'Hinzugefügt',
+      addedCountDisabled: '{{count}} hinzugefügt ({{disabled}} deaktiviert)',
+      disabledTag: 'Deaktiviert',
+      existingAgent: 'Vorhandener Agent:',
+      existingDisabled: ' (deaktiviert)',
+      willEnable: 'Wird aktiviert:',
+      keepSettings: ', Einstellungen bleiben erhalten',
       autoAdded: 'Automatisch hinzugefügt',
       lockedHint: 'Bereits hinzugefügt; kann hier nicht entfernt werden.',
       matches_one: '{{count}} Treffer',
@@ -482,6 +488,15 @@ const deDE: LocaleResource<typeof enUS> = {
       goChat: 'Jetzt chatten',
       partial:
         '{{succeeded}} hinzugefügt, {{failed}} konnten nicht hinzugefügt werden.',
+      selectedEnable:
+        '{{count}} ausgewählt: {{enable}} deaktivierte aktivieren',
+      selectedMixed:
+        '{{count}} ausgewählt: {{create}} neu, {{enable}} deaktivierte aktivieren',
+      submitEnable: '{{count}} aktivieren',
+      submitMixed: '{{create}} hinzufügen, {{enable}} aktivieren',
+      doneEnable_one: '{{count}} Agent aktiviert.',
+      doneEnable_other: '{{count}} Agents aktiviert.',
+      doneMixed: '{{create}} hinzugefügt und {{enable}} Agents aktiviert.',
     },
     menu: {
       label: 'Aktionen',

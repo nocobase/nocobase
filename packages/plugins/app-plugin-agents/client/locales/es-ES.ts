@@ -309,10 +309,18 @@ const esES: LocaleResource<typeof enUS> = {
       addedCount_one: '{{count}} añadidos',
       addedCount_other: '{{count}} añadidos',
       allAdded: 'Todos añadidos',
-      allAddedService: 'Todos los modelos de este servicio ya tienen un agente',
-      allAddedTool: 'Todos los modelos de esta herramienta ya tienen un agente',
+      allAddedService:
+        'Todos los modelos de este servicio tienen un agente activado',
+      allAddedTool:
+        'Todos los modelos de esta herramienta tienen un agente activado',
       addedAs: 'Añadido como',
       addedTag: 'Añadido',
+      addedCountDisabled: '{{count}} añadidos ({{disabled}} desactivados)',
+      disabledTag: 'Desactivado',
+      existingAgent: 'Agente existente:',
+      existingDisabled: ' (desactivado)',
+      willEnable: 'Se activará:',
+      keepSettings: ', con su configuración',
       autoAdded: 'Añadido automáticamente',
       lockedHint: 'Ya añadido; no se puede quitar aquí.',
       matches_one: '{{count}} coincidencia',
@@ -494,6 +502,16 @@ const esES: LocaleResource<typeof enUS> = {
       done_many: 'Se añadieron {{count}} agentes.',
       goChat: 'Chatear ahora',
       partial: 'Se añadieron {{succeeded}}; {{failed}} no se pudieron añadir.',
+      selectedEnable:
+        '{{count}} seleccionados: activar {{enable}} desactivados',
+      selectedMixed:
+        '{{count}} seleccionados: {{create}} nuevos, activar {{enable}} desactivados',
+      submitEnable: 'Activar {{count}}',
+      submitMixed: 'Añadir {{create}}, activar {{enable}}',
+      doneEnable_one: 'Se activó {{count}} agente.',
+      doneEnable_other: 'Se activaron {{count}} agentes.',
+      doneEnable_many: 'Se activaron {{count}} agentes.',
+      doneMixed: 'Se añadieron {{create}} y se activaron {{enable}} agentes.',
     },
     menu: {
       label: 'Acciones',

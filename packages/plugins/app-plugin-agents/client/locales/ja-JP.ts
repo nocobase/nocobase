@@ -300,10 +300,17 @@ const jaJP: LocaleResource<typeof enUS> = {
       addedCount_one: '追加済み {{count}}',
       addedCount_other: '追加済み {{count}}',
       allAdded: 'すべて追加済み',
-      allAddedService: 'このサービスのモデルにはすべてエージェントがあります',
-      allAddedTool: 'このツールのモデルにはすべてエージェントがあります',
+      allAddedService:
+        'このサービスのモデルにはすべて有効なエージェントがあります',
+      allAddedTool: 'このツールのモデルにはすべて有効なエージェントがあります',
       addedAs: '追加済み：',
       addedTag: '追加済み',
+      addedCountDisabled: '追加済み {{count}}（停止中 {{disabled}}）',
+      disabledTag: '停止中',
+      existingAgent: '既存の Agent：',
+      existingDisabled: '（停止中）',
+      willEnable: '有効にします：',
+      keepSettings: '（設定はそのまま）',
       autoAdded: '自動で追加',
       lockedHint: '追加済みのため、ここでは解除できません',
       matches_one: '{{count}} 件一致',
@@ -478,6 +485,15 @@ const jaJP: LocaleResource<typeof enUS> = {
       goChat: 'チャットする',
       partial:
         '{{succeeded}} 件を追加しました。{{failed}} 件は追加できませんでした。',
+      selectedEnable: '{{count}} 件選択中：停止中の {{enable}} 件を有効化',
+      selectedMixed:
+        '{{count}} 件選択中：新規 {{create}} 件、停止中の {{enable}} 件を有効化',
+      submitEnable: '{{count}} 件を有効化',
+      submitMixed: '{{create}} 件を追加、{{enable}} 件を有効化',
+      doneEnable_one: '{{count}} 件の Agent を有効にしました。',
+      doneEnable_other: '{{count}} 件の Agent を有効にしました。',
+      doneMixed:
+        '{{create}} 件を追加し、{{enable}} 件の Agent を有効にしました。',
     },
     menu: {
       label: '操作',

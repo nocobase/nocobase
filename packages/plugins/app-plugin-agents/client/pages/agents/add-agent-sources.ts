@@ -1,8 +1,9 @@
 /**
  * What the "Add agent" drawer lists, without React: every source a kind of agent comes from (each model service for a
  * Chat Agent, each coding tool for a Coding Agent), in the order the Model services page or the tool list shows them,
- * each with all its models. A model that already has an agent stays in its source, checked and locked; a source that
- * cannot be used now says why and fixes it in place, its models listed but not checkable. The accordion's open state
+ * each with all its models. A model whose agent is enabled stays in its source, checked and locked; one whose agent was
+ * disabled can be checked to enable that agent again, its settings kept, instead of adding another. A source that cannot
+ * be used now says why and fixes it in place, its models listed but not checkable. The accordion's open state
  * follows the rules below, so that only one source is open at a time unless a search is shown.
  */
 import type { ReactNode } from 'react';
@@ -17,12 +18,16 @@ export interface SourceModel {
   /** What it is good at, filled in when the agent is added; empty when nobody suggests anything. */
   readonly goodAt: string;
   readonly tags: readonly string[];
-  /** The agent it already has: listed checked and locked, linking to that agent. */
+  /**
+   * The agent it already has, linked to. Enabled, it is listed checked and locked; disabled, it can be checked, and
+   * adding enables that agent rather than creating one.
+   */
   readonly agent?: {
     readonly id: string;
     readonly name: string;
     /** Added by the application on its own when a runtime reported it. */
     readonly auto: boolean;
+    readonly enabled: boolean;
   };
 }
 
@@ -74,9 +79,10 @@ export interface SourceEvents {
   }) => void;
 }
 
-/** The outcome of adding the checked models: the agents created, and the keys of the models that failed. */
+/** The outcome of adding the checked models: the agents created or enabled again, and the keys of the models that failed. */
 export interface AddOutcome {
   readonly created: readonly { readonly id: string }[];
+  readonly enabled: readonly { readonly id: string }[];
   readonly failed: ReadonlyMap<string, unknown>;
 }
 
@@ -96,9 +102,16 @@ export function matchesModel(model: SourceModel, query: string): boolean {
   );
 }
 
-/** The models of a source that can be checked: none while it cannot be used, else those without an agent. */
+/** The models of a source that can be checked: none while it cannot be used, else those without an enabled agent. */
 export function addableModels(source: Source): readonly SourceModel[] {
-  return source.problem ? [] : source.models.filter((model) => !model.agent);
+  return source.problem
+    ? []
+    : source.models.filter((model) => !model.agent?.enabled);
+}
+
+/** Whether checking the model enables its disabled agent rather than adding one. */
+export function enablesAgent(model: SourceModel): boolean {
+  return model.agent !== undefined && !model.agent.enabled;
 }
 
 /** What opens when nothing was chosen: the first source with a model to add, else the form that adds a source. */

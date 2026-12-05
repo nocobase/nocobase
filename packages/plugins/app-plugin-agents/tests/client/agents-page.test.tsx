@@ -762,6 +762,132 @@ describe('the Agent page', () => {
     });
   });
 
+  it('enables a disabled Chat Agent with its settings kept while adding a new one', async () => {
+    agents = [
+      ...agents,
+      chatAgent('flash'),
+      chatAgent('reasoner', {
+        status: 'disabled',
+        description: 'Long answers',
+        revision: 4,
+      }),
+    ];
+    const service = {
+      ...deepseek,
+      models: [
+        ...deepseek.models,
+        { value: 'v4', label: 'v4', kind: 'chat', dimensions: null },
+      ],
+    };
+    api.routes['agents/services'] = () => [service];
+    api.routes['PATCH agents/reasoner'] = () =>
+      chatAgent('reasoner', { revision: 5 });
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    // The enabled agent's model stays locked; the disabled one's can be checked, unchecked at first.
+    const disabled = await within(source).findByTestId(
+      'add-agent-disabled-reasoner',
+    );
+    expect(disabled).toHaveTextContent(
+      'agents.add.existingAgent DeepSeek · reasoneragents.add.existingDisabled',
+    );
+    expect(disabled).toHaveTextContent('agents.add.disabledTag');
+    expect(within(disabled).getByRole('checkbox')).not.toBeChecked();
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent(
+      'agents.add.addedCountDisabled(count=2,disabled=1) / agents.add.total(count=3)',
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    // Selecting every addable model includes the disabled one.
+    fireEvent.click(
+      within(source).getByTestId('add-agent-select-all-deepseek'),
+    );
+    expect(within(disabled).getByRole('checkbox')).toBeChecked();
+    expect(disabled).toHaveTextContent(
+      'agents.add.willEnable DeepSeek · reasoneragents.add.keepSettings',
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitMixed(create=1,enable=1)',
+    );
+    expect(sheet).toHaveTextContent(
+      'agents.add.selectedMixed(count=2,create=1,enable=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'agents.add.doneMixed(create=1,enable=1)',
+      }),
+    );
+    // The disabled agent is enabled as it was, not created again; only the new model becomes an agent.
+    expect(
+      callsTo('PATCH', 'agents/reasoner').map((call) => call.json),
+    ).toEqual([{ enabled: true, expectedRevision: 4 }]);
+    expect(callsTo('POST', 'agents/chatAgents')[0]!.json).toMatchObject({
+      modelService: 'deepseek',
+      agents: [expect.objectContaining({ model: 'v4' })],
+    });
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+  });
+
+  it('enables a disabled Coding Agent instead of adding another, and counts only enabled ones as all added', async () => {
+    agents = [
+      ...agents,
+      agent('opus', {
+        name: 'Claude Code · Opus 5.5',
+        model: 'claude-opus-5-5',
+        status: 'disabled',
+        description: 'My own words',
+        revision: 7,
+      }),
+    ];
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      agentId: 'opus',
+      status: 'disabled',
+    };
+    api.routes['PATCH agents/opus'] = () =>
+      agent('opus', { status: 'enabled', revision: 8 });
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const row = await within(source).findByTestId('add-agent-disabled-opus');
+    // A source whose only model has a disabled agent still has a model to add: it opens, not marked all added.
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(
+      within(source).getByTestId('add-agent-source-claude-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitEnable(count=1)',
+    );
+    expect(sheet).toHaveTextContent(
+      'agents.add.selectedEnable(count=1,enable=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'agents.add.doneEnable(count=1)',
+      }),
+    );
+    expect(callsTo('PATCH', 'agents/opus').map((call) => call.json)).toEqual([
+      { enabled: true, expectedRevision: 7 },
+    ]);
+    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
+  });
+
   it('adds Coding Agents with the suggested good-at, or none, at the model default effort', async () => {
     availableRows.claude!.push({
       ...availableRows.claude![0]!,

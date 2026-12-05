@@ -1,8 +1,8 @@
 /**
  * The Chat Agent side of "Add agent": every model service as a source, in the order the Model services page lists
  * them. A service lists its chat models, those it offers and, for who manages model services, those its provider lists
- * besides; a model with a Chat Agent stays listed as added, and a model added as a Chat Agent is turned on in the
- * service at the same time. A service without an API key or turned off cannot be used until fixed in place
+ * besides; a model with a Chat Agent stays listed as added, its disabled agent enabled again when checked, and a model
+ * added as a Chat Agent is turned on in the service at the same time. A service without an API key or turned off cannot be used until fixed in place
  * (`add-agent-chat.tsx`).
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -135,7 +135,14 @@ export function useChatSources({
           ? [t('agents.add.tags.webSearch')]
           : [],
         ...(agent
-          ? { agent: { id: agent.id, name: agent.name, auto: false } }
+          ? {
+              agent: {
+                id: agent.id,
+                name: agent.name,
+                auto: false,
+                enabled: agent.status !== 'disabled',
+              },
+            }
           : {}),
       };
     });
@@ -190,9 +197,22 @@ export function useChatSources({
       byService.set(service, [...(byService.get(service) ?? []), model]);
     }
     const created: { readonly id: string }[] = [];
+    const enabled: { readonly id: string }[] = [];
     const failed = new Map<string, unknown>();
     for (const [name, models] of byService) {
       const service = usable.find((item) => item.name === name);
+      // A model whose agent was disabled enables that agent again, its settings kept; the rest become new agents.
+      const disabled = new Map(
+        chatAgents
+          .filter(
+            (agent) =>
+              agent.chat!.modelService === name &&
+              agent.status === 'disabled' &&
+              models.includes(agent.chat!.model),
+          )
+          .map((agent) => [agent.chat!.model, agent] as const),
+      );
+      const fresh = models.filter((model) => !disabled.has(model));
       try {
         if (!service) throw new Error(name);
         // The models become chat models the service offers, as the Model services page then shows.
@@ -215,9 +235,28 @@ export function useChatSources({
               })),
             ],
           });
+      } catch (error) {
+        for (const model of models) failed.set(keyOf(name, model), error);
+        continue;
+      }
+      await Promise.all(
+        [...disabled].map(async ([model, agent]) => {
+          try {
+            await api.updateAgent(agent.id, {
+              enabled: true,
+              expectedRevision: agent.revision,
+            });
+            enabled.push({ id: agent.id });
+          } catch (error) {
+            failed.set(keyOf(name, model), error);
+          }
+        }),
+      );
+      if (fresh.length === 0) continue;
+      try {
         const agentsAdded = await api.createChatAgents({
           modelService: name,
-          agents: models.map((model) => ({
+          agents: fresh.map((model) => ({
             model,
             description: null,
             effort: null,
@@ -227,11 +266,11 @@ export function useChatSources({
         });
         created.push(...agentsAdded);
       } catch (error) {
-        for (const model of models) failed.set(keyOf(name, model), error);
+        for (const model of fresh) failed.set(keyOf(name, model), error);
       }
     }
     await queryClient.invalidateQueries({ queryKey: agentsKeys.services });
-    return { created, failed };
+    return { created, enabled, failed };
   }
 
   return {

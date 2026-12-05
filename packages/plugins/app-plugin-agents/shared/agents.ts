@@ -251,7 +251,7 @@ export interface AvailableAgent {
 
 /**
  * What changing an agent takes (`PATCH /api/agents/:agentId`): what it is good at, its default reasoning effort and
- * whether it is enabled, with the revision the edit was made against. An agent is enabled only with a description.
+ * whether it is enabled, with the revision the edit was made against. What it is good at is optional.
  */
 export interface AgentPatch {
   /** Its name; the generated one when it is cleared. */

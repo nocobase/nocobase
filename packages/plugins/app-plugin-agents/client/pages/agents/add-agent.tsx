@@ -1,8 +1,9 @@
 /**
  * "Add agent": one drawer for both kinds. The type comes first (two cards: Chat Agent, Coding Agent); below it, an
  * accordion with one section per source — each model service or coding tool, in its own order — and a form that adds a
- * model service or connects a runtime in place. A model that already has an agent stays in its source, checked and
- * locked; a source that cannot be used now shows its fix on top of its models. Only one section is open at a time,
+ * model service or connects a runtime in place. A model whose agent is enabled stays in its source, checked and locked;
+ * one whose agent was disabled can be checked, and adding enables that agent again with its settings kept instead of
+ * creating another. A source that cannot be used now shows its fix on top of its models. Only one section is open at a time,
  * except while searching, when every source with a match opens.
  * Checking models is all it takes: each becomes an agent named "source · model", with what it is good at filled in
  * from the suggestion when there is one, the default settings ("Add with default settings" lists them) and enabled at
@@ -52,6 +53,7 @@ import {
   ADD_SOURCE_ID,
   addableModels,
   defaultOpen,
+  enablesAgent,
   matchesModel,
   matchingSources,
   MODELS_SHOWN,
@@ -207,6 +209,16 @@ function AddFlow({
     (count, source) => count + addableModels(source).length,
     0,
   );
+  // What the checked models do: enable a disabled agent again, or add a new one.
+  const enabling = available.reduce(
+    (count, source) =>
+      count +
+      addableModels(source).filter(
+        (model) => picked.has(model.key) && enablesAgent(model),
+      ).length,
+    0,
+  );
+  const creating = picked.size - enabling;
 
   async function submit(): Promise<void> {
     if (adding || picked.size === 0) return;
@@ -219,10 +231,17 @@ function AddFlow({
         queryKey: agentsKeys.availableModelsAll,
       });
       if (outcome.failed.size === 0) {
-        const first = outcome.created[0];
+        const first = outcome.created[0] ?? outcome.enabled[0];
+        const made = outcome.created.length;
+        const back = outcome.enabled.length;
         toaster.show({
           type: 'success',
-          title: t('agents.add.done', { count: outcome.created.length }),
+          title:
+            back === 0
+              ? t('agents.add.done', { count: made })
+              : made === 0
+                ? t('agents.add.doneEnable', { count: back })
+                : t('agents.add.doneMixed', { create: made, enable: back }),
           ...(panel.available && first
             ? {
                 action: {
@@ -243,7 +262,7 @@ function AddFlow({
       notify.error(
         undefined,
         `${t('agents.add.partial', {
-          succeeded: outcome.created.length,
+          succeeded: outcome.created.length + outcome.enabled.length,
           failed: outcome.failed.size,
         })} ${errorText(t, reason, '')}`.trim(),
       );
@@ -472,7 +491,18 @@ function AddFlow({
       <div className='flex shrink-0 items-center gap-2 border-t p-4'>
         <span className='mr-auto text-sm text-muted-foreground'>
           {picked.size > 0
-            ? t('agents.add.selected', { count: picked.size })
+            ? enabling === 0
+              ? t('agents.add.selected', { count: picked.size })
+              : creating === 0
+                ? t('agents.add.selectedEnable', {
+                    count: picked.size,
+                    enable: enabling,
+                  })
+                : t('agents.add.selectedMixed', {
+                    count: picked.size,
+                    create: creating,
+                    enable: enabling,
+                  })
             : empty
               ? t(
                   kind === 'chat'
@@ -491,9 +521,16 @@ function AddFlow({
           data-testid='add-agent-submit'
         >
           {adding ? <Spinner data-icon='inline-start' /> : null}
-          {picked.size > 0
-            ? t('agents.add.submitCount', { count: picked.size })
-            : t('agents.add.submit')}
+          {picked.size === 0
+            ? t('agents.add.submit')
+            : enabling === 0
+              ? t('agents.add.submitCount', { count: creating })
+              : creating === 0
+                ? t('agents.add.submitEnable', { count: enabling })
+                : t('agents.add.submitMixed', {
+                    create: creating,
+                    enable: enabling,
+                  })}
         </Button>
       </div>
     </>
@@ -536,9 +573,10 @@ function SourceSection({
   const freeShown = free.filter((model) => matchesModel(model, query));
   const chosen = free.filter((model) => picked.has(model.key)).length;
   const added = source.models.filter((model) => model.agent).length;
+  const disabled = source.models.filter(enablesAgent).length;
   const allOn =
     freeShown.length > 0 && freeShown.every((m) => picked.has(m.key));
-  // Muted when nothing in it can be checked: every model added, or the source cannot be used now.
+  // Muted when nothing in it can be checked: every model has an enabled agent, or the source cannot be used now.
   const done = !source.problem && source.models.length > 0 && free.length === 0;
   const toggleModel = (key: string) => {
     const next = new Set(picked);
@@ -550,7 +588,11 @@ function SourceSection({
   const counts = searching
     ? t('agents.add.matches', { count: models.length })
     : added > 0
-      ? `${t('agents.add.addedCount', { count: added })} / ${total}`
+      ? `${
+          disabled > 0
+            ? t('agents.add.addedCountDisabled', { count: added, disabled })
+            : t('agents.add.addedCount', { count: added })
+        } / ${total}`
       : source.models.length > 0
         ? total
         : '';
@@ -668,7 +710,7 @@ function SourceSection({
             ) : null}
           </span>
         );
-        if (model.agent) {
+        if (model.agent?.enabled) {
           const agent = model.agent;
           return (
             <div
@@ -717,10 +759,22 @@ function SourceSection({
                 disabled
                 aria-label={model.label}
               />
-              <span className='min-w-0 flex-1'>{name}</span>
+              <span className='min-w-0 flex-1'>
+                {name}
+                {model.agent ? (
+                  <span className='mt-0.5 block text-xs'>
+                    {t('agents.add.existingAgent')} {model.agent.name}
+                    {t('agents.add.existingDisabled')}
+                  </span>
+                ) : null}
+              </span>
+              {model.agent ? (
+                <AgTag tone='grey'>{t('agents.add.disabledTag')}</AgTag>
+              ) : null}
             </div>
           );
         const on = picked.has(model.key);
+        const disabledAgent = model.agent;
         return (
           <label
             key={model.key}
@@ -728,7 +782,11 @@ function SourceSection({
               'flex cursor-pointer items-start gap-2.5 border-t px-3 py-2.5 first:border-t-0 sm:pl-9',
               on ? 'bg-primary/5' : 'hover:bg-muted/40',
             )}
-            data-testid={`add-agent-model-${modelId}`}
+            data-testid={
+              disabledAgent
+                ? `add-agent-disabled-${disabledAgent.id}`
+                : `add-agent-model-${modelId}`
+            }
           >
             <Checkbox
               className='mt-0.5'
@@ -738,7 +796,34 @@ function SourceSection({
             />
             <span className='min-w-0 flex-1'>
               {name}
-              {model.goodAt ? (
+              {disabledAgent ? (
+                <span
+                  className={cn(
+                    'mt-0.5 block text-xs',
+                    on
+                      ? 'text-emerald-600 dark:text-emerald-400'
+                      : 'text-muted-foreground',
+                  )}
+                >
+                  {t(on ? 'agents.add.willEnable' : 'agents.add.existingAgent')}{' '}
+                  <button
+                    type='button'
+                    className='text-primary hover:underline'
+                    onClick={(event) => {
+                      // A link inside the row's label: open the agent, do not toggle the model.
+                      event.preventDefault();
+                      onEdit(disabledAgent.id);
+                    }}
+                  >
+                    {disabledAgent.name}
+                  </button>
+                  {t(
+                    on
+                      ? 'agents.add.keepSettings'
+                      : 'agents.add.existingDisabled',
+                  )}
+                </span>
+              ) : model.goodAt ? (
                 <span className='mt-0.5 block text-xs text-muted-foreground'>
                   {t('agents.add.goodAt', { text: model.goodAt })}
                 </span>
@@ -749,6 +834,9 @@ function SourceSection({
                 {tag}
               </AgTag>
             ))}
+            {disabledAgent ? (
+              <AgTag tone='grey'>{t('agents.add.disabledTag')}</AgTag>
+            ) : null}
           </label>
         );
       })}
