@@ -22,8 +22,8 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.open",
-    "title": "A user opens an existing conversation",
-    "expected": "The conversation shows the retained transcript for the selected thread.",
+    "title": "A user opens and reads a long existing conversation",
+    "expected": "In the side panel and the conversations workspace, at 1440px and 390px wide, the conversation shows the retained transcript for the selected thread; its scrollbar runs along the right edge of the panel or column from below the header to above the message box, messages keep about 16px of space from the scrollbar, the message box stays visible, and the page has no horizontal scrollbar.",
     "permission": true
   },
   {

@@ -166,10 +166,8 @@ const zhTW: LocaleResource<typeof enUS> = {
     conditionLabel: '條件 {{position}}：{{title}}',
     empty: '尚無條件。新增一條條件來選擇包含哪些人。',
     addCondition: '新增條件',
-    or: '或',
     anyCondition: '符合任一條件的使用者都會入選，重複的使用者只計一次。',
-    moveUp: '上移{{label}}',
-    moveDown: '下移{{label}}',
+    reorder: '調整{{label}}順序',
     remove: '刪除{{label}}',
     unknownType:
       '此應用程式中沒有「{{type}}」這種條件類型。請刪除它，或安裝提供它的外掛。',
