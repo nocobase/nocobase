@@ -19,6 +19,11 @@ export interface SourceModel {
   readonly goodAt: string;
   readonly tags: readonly string[];
   /**
+   * No runtime offers it now, though its tool is ready elsewhere: listed for its agent, but not checkable, so a
+   * disabled agent is not enabled where nothing can run it.
+   */
+  readonly unavailable?: boolean;
+  /**
    * The agent it already has, linked to. Enabled, it is listed checked and locked; disabled, it can be checked, and
    * adding enables that agent rather than creating one.
    */
@@ -102,11 +107,16 @@ export function matchesModel(model: SourceModel, query: string): boolean {
   );
 }
 
-/** The models of a source that can be checked: none while it cannot be used, else those without an enabled agent. */
+/**
+ * The models of a source that can be checked: none while it cannot be used, else those without an enabled agent that a
+ * runtime offers now.
+ */
 export function addableModels(source: Source): readonly SourceModel[] {
   return source.problem
     ? []
-    : source.models.filter((model) => !model.agent?.enabled);
+    : source.models.filter(
+        (model) => !model.agent?.enabled && !model.unavailable,
+      );
 }
 
 /** Whether checking the model enables its disabled agent rather than adding one. */

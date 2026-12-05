@@ -888,6 +888,85 @@ describe('the Agent page', () => {
     expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
   });
 
+  it('keeps a disabled Coding Agent whose model no runtime offers now out of reach, while another model of the tool is online', async () => {
+    agents = [
+      ...agents,
+      agent('offline', {
+        name: 'Claude Code · Offline',
+        model: 'claude-offline',
+        status: 'disabled',
+        revision: 3,
+      }),
+    ];
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-offline',
+      agentId: 'offline',
+      status: 'disabled',
+      availability: 'failed',
+      runners: { ready: 0, total: 1, names: [] },
+    });
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 2 };
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['POST agents/runnerAgents'] = () => agent('opus-new');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const offline = await within(source).findByTestId(
+      'add-agent-disabled-offline',
+    );
+    // Listed with its agent, marked unavailable now, but cannot be checked.
+    expect(offline).toHaveTextContent('agents.unavailableNow');
+    expect(within(offline).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // It is neither counted as addable nor taken by Select all addable, and the tool is not all added.
+    expect(within(sheet).getByTestId('add-agent-search')).toHaveAttribute(
+      'placeholder',
+      'agents.add.search(count=1)',
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-claude-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    fireEvent.click(
+      within(
+        within(source).getByTestId('add-agent-model-claude-opus-5-5'),
+      ).getByRole('checkbox'),
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitCount(count=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(1),
+    );
+    expect(callsTo('PATCH', 'agents/offline')).toHaveLength(0);
+  });
+
+  it('opens a disabled agent from a source that cannot be used now', async () => {
+    agents = [...agents, chatAgent('flash', { status: 'disabled' })];
+    api.routes['agents/services'] = () => [{ ...deepseek, apiKeySet: false }];
+    api.routes['agents/chatRoles'] = () => [];
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-source-deepseek-header'),
+    );
+    const row = await within(sheet).findByTestId('add-agent-disabled-flash');
+    expect(within(row).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'DeepSeek · flash' }),
+    );
+    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+      'DeepSeek · flash',
+    );
+  });
+
   it('adds Coding Agents with the suggested good-at, or none, at the model default effort', async () => {
     availableRows.claude!.push({
       ...availableRows.claude![0]!,

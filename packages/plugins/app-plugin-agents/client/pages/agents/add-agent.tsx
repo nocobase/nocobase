@@ -576,8 +576,11 @@ function SourceSection({
   const disabled = source.models.filter(enablesAgent).length;
   const allOn =
     freeShown.length > 0 && freeShown.every((m) => picked.has(m.key));
-  // Muted when nothing in it can be checked: every model has an enabled agent, or the source cannot be used now.
-  const done = !source.problem && source.models.length > 0 && free.length === 0;
+  // Muted when every model has an enabled agent, or the source cannot be used now.
+  const done =
+    !source.problem &&
+    source.models.length > 0 &&
+    source.models.every((model) => model.agent?.enabled);
   const toggleModel = (key: string) => {
     const next = new Set(picked);
     if (next.has(key)) next.delete(key);
@@ -746,12 +749,18 @@ function SourceSection({
             </div>
           );
         }
-        if (source.problem)
+        // Not checkable: its source cannot be used now, or no runtime offers this model now. A disabled agent still
+        // opens from here, so its settings can be looked at before fixing.
+        if (source.problem || model.unavailable)
           return (
             <div
               key={model.key}
               className='flex items-start gap-2.5 border-t px-3 py-2.5 text-muted-foreground first:border-t-0 sm:pl-9'
-              data-testid={`add-agent-model-${modelId}`}
+              data-testid={
+                model.agent
+                  ? `add-agent-disabled-${model.agent.id}`
+                  : `add-agent-model-${modelId}`
+              }
             >
               <Checkbox
                 className='mt-0.5'
@@ -763,11 +772,21 @@ function SourceSection({
                 {name}
                 {model.agent ? (
                   <span className='mt-0.5 block text-xs'>
-                    {t('agents.add.existingAgent')} {model.agent.name}
+                    {t('agents.add.existingAgent')}{' '}
+                    <button
+                      type='button'
+                      className='text-primary hover:underline'
+                      onClick={() => onEdit(model.agent!.id)}
+                    >
+                      {model.agent.name}
+                    </button>
                     {t('agents.add.existingDisabled')}
                   </span>
                 ) : null}
               </span>
+              {model.unavailable ? (
+                <AgTag tone='grey'>{t('agents.unavailableNow')}</AgTag>
+              ) : null}
               {model.agent ? (
                 <AgTag tone='grey'>{t('agents.add.disabledTag')}</AgTag>
               ) : null}

@@ -164,6 +164,10 @@ export function useCodingSources({
           id: name.id,
           goodAt: modelSuggestion(row, i18n.language, t),
           tags: [],
+          // Judged by the model itself: another model of the same tool may be online while this one is not.
+          ...(ready && row.availability !== 'available'
+            ? { unavailable: true }
+            : {}),
           ...(row.agentId
             ? {
                 agent: {
@@ -255,6 +259,8 @@ export function useCodingSources({
         const row = rows.get(key);
         try {
           if (!row) throw new Error(key);
+          // Nothing is added or enabled for a model no runtime offers now.
+          if (row.availability !== 'available') throw new Error(key);
           // A model whose agent was disabled enables that agent again, its settings kept.
           const existing = row.agentId ? byId.get(row.agentId) : undefined;
           if (existing?.status === 'disabled') {
