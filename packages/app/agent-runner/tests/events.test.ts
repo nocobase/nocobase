@@ -1,8 +1,12 @@
-import { readFileSync, statSync } from 'node:fs';
+import { readFileSync, statSync, writeFileSync } from 'node:fs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ApiClient } from '../src/lib/http.ts';
-import { HEADERS } from '../src/protocol/index.ts';
+import {
+  EventsRequestSchema,
+  HEADERS,
+  createRedactor,
+} from '../src/protocol/index.ts';
 import { EventSpool, spoolPaths } from '../src/core/events.ts';
 import { FakeServer, waitFor } from './fake-server.ts';
 import { removeDir, tempDir } from './helpers.ts';
@@ -121,6 +125,49 @@ describe('event spool', () => {
     ]);
     const third = EventSpool.open({ runsDir, runId, client, firstSeq: 1 });
     expect(third.size).toBe(0);
+  });
+
+  it('delivers long ACP tool labels, including buffered events from older runners', async () => {
+    const runId = claimed();
+    const at = new Date().toISOString();
+    const prefix = 'x'.repeat(199);
+    const command = prefix + '🧪';
+    const secret = 'fixture-secret';
+    const splitPair = 'x'.repeat(198) + '🧪tail';
+    const meta = { toolUseId: 'call-1' };
+    const input = { command };
+    const legacy = { seq: 1, at, type: 'toolUse', tool: command, input, meta };
+    writeFileSync(
+      spoolPaths(runsDir, runId).spool,
+      JSON.stringify(legacy) + '\n',
+    );
+    const spool = EventSpool.open({
+      runsDir,
+      runId,
+      client,
+      firstSeq: 1,
+      redactor: createRedactor([secret]),
+    });
+    spool.push({ type: 'permission', tool: prefix + 'x', input });
+    spool.push({ type: 'toolResult', tool: command, output: 'ok', meta });
+    spool.push({
+      type: 'toolUse',
+      tool: splitPair,
+      input: { command: splitPair },
+    });
+    spool.push({ type: 'toolUse', tool: 'x'.repeat(190) + secret });
+    spool.push({ type: 'text', content: 'next' });
+    expect(await spool.drain(2000)).toBe(true);
+    const events = server.events(runId);
+    EventsRequestSchema.parse({ events });
+    expect(events).toMatchObject([
+      { seq: 1, tool: prefix + '…', input, meta },
+      { seq: 2, tool: prefix + 'x', input },
+      { seq: 3, tool: prefix + '…', output: 'ok', meta },
+      { seq: 4, tool: 'x'.repeat(198) + '…', input: { command: splitPair } },
+      { seq: 5, tool: 'x'.repeat(190) + '[REDACTED]' },
+      { seq: 6, content: 'next' },
+    ]);
   });
 
   it('stops on a non-retryable answer and reports it', async () => {

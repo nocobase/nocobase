@@ -168,6 +168,7 @@ export class FakeServer {
   ]);
   /** While set, `events` answers 503. */
   eventsDown = false;
+  rejectEvent?: (event: RunEvent) => boolean;
   /** Answer events with the run's unhandled input, as the application does once some arrived. */
   inputsOnEvents = false;
   onCancelAck?: (run: FakeRun) => void;
@@ -963,6 +964,8 @@ export class FakeServer {
       }
       if (!active(run)) return error(c, 400, 'RUN_NOT_ACTIVE');
       const body = (await c.req.json()) as { events: RunEvent[] };
+      if (this.rejectEvent && body.events.some(this.rejectEvent))
+        return error(c, 400, 'INVALID_INPUT');
       if (body.events.length > 200) return error(c, 400, 'TOO_MANY_EVENTS');
       let accepted = 0;
       for (const event of body.events)
