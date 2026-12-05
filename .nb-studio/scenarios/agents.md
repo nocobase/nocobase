@@ -37,7 +37,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-chat-by-id",
     "title": "An administrator adds a Chat Agent for a model the service does not list",
-    "expected": "Under a connected service, Add by model ID with a new case-sensitive ID lists it checked and marked Added by ID, and the footer counts it as added by ID; an empty ID asks for one, an ID whose agent is enabled names that agent, and a listed ID checks its row instead. A search that matches nothing offers Add <ID> to <service> for each connected service. After Add 1 the model appears on the Model services page under that service and as an enabled Chat Agent, while an unchecked or removed ID changes nothing. A service whose provider lists no models shows the ID input open. A member without model service management sees no ID entry and is told to ask an administrator when the search matches nothing.",
+    "expected": "Under a connected service, Add by model ID with a new case-sensitive ID lists it checked and marked Added by ID, and the footer counts it as added by ID; an empty ID asks for one, an ID whose agent is enabled names that agent, and a listed ID checks its row instead. A search that matches nothing offers Add <ID> to <service> for each connected service. After Add 1 the model appears on the Model services page under that service and as an enabled Chat Agent, while an unchecked or removed ID changes nothing. A service whose provider lists no models shows the ID input open. When two people add different IDs to the same service from their own drawers, the service keeps both models. A member without model service management sees no ID entry and is told to ask an administrator when the search matches nothing.",
     "permission": true
   },
   {
@@ -55,7 +55,7 @@ function: Agent configuration and runs
   {
     "key": "agents.add-service-inline",
     "title": "An administrator adds the first model service from Add agent",
-    "expected": "With no model service yet, choosing a provider, pasting an API key and connecting in the drawer, without opening another dialog, shows the new service marked New with its chat models, and the service also appears on the Model services page.",
+    "expected": "With no model service yet, choosing a provider, pasting an API key and connecting in the drawer, without opening another dialog, shows the new service marked New with its chat models, and the service also appears on the Model services page. A provider that offers no model list is connected by entering a model ID that answers with the key, which then appears checked under the new service; with a wrong key the drawer shows the connection error and no service is saved.",
     "permission": true
   },
   {

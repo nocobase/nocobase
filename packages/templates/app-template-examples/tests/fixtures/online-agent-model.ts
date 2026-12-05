@@ -7,7 +7,14 @@ import {
 
 /** A real, local OpenAI-compatible HTTP endpoint; no provider credentials or external traffic. */
 export async function createOnlineAgentModelFixture(
-  options: { initialText?: string; scene?: 'chat' | 'form' | 'reasoning' } = {},
+  options: {
+    initialText?: string;
+    scene?: 'chat' | 'form' | 'reasoning';
+    /** Answer 404 to the model list, as a provider that offers only its chat endpoint does. */
+    noModelList?: boolean;
+    /** Answer 401 to any other bearer key. */
+    apiKey?: string;
+  } = {},
 ) {
   const requests: {
     messages: unknown[];
@@ -48,6 +55,25 @@ export async function createOnlineAgentModelFixture(
     response.end('data: [DONE]\n\n');
   };
   const server = createServer(async (request, response) => {
+    if (
+      options.apiKey &&
+      request.headers.authorization !== `Bearer ${options.apiKey}`
+    ) {
+      response.writeHead(401, { 'content-type': 'application/json' });
+      response.end(JSON.stringify({ error: { message: 'Invalid API key' } }));
+      return;
+    }
+    if (
+      options.noModelList &&
+      request.method === 'GET' &&
+      request.url === '/v1/models'
+    ) {
+      response.writeHead(404, { 'content-type': 'application/json' });
+      response.end(
+        JSON.stringify({ error: { message: 'Listing unsupported' } }),
+      );
+      return;
+    }
     if (request.method === 'GET' && request.url === '/v1/models') {
       response.setHeader('content-type', 'application/json');
       response.end(

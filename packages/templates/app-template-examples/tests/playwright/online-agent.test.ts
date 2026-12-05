@@ -652,9 +652,16 @@ test('adds a chat model by its id from Add agent, and only for who manages model
       await expect(
         source.getByTestId('add-agent-model-fixture-chat'),
       ).toBeAttached();
-      if ((await header.getAttribute('aria-expanded')) !== 'true')
-        await header.click();
-      await expect(header).toHaveAttribute('aria-expanded', 'true');
+      // Clicked until open: once clicked, it no longer follows a default that moves as models arrive, so it is
+      // clicked at least once even when that default has it open already.
+      await header.click();
+      await expect(async () => {
+        if ((await header.getAttribute('aria-expanded')) !== 'true')
+          await header.click();
+        await expect(header).toHaveAttribute('aria-expanded', 'true', {
+          timeout: 1000,
+        });
+      }).toPass();
     };
 
     // Below the service's models: an empty id, an id with an enabled agent, then a new one.
@@ -831,6 +838,188 @@ test('adds a chat model by its id from Add agent, and only for who manages model
       });
     }
     await fixture.close();
+  }
+});
+
+test('keeps the models two drawers add to one service, and connects a provider without a model list by a model id', async ({
+  page,
+}) => {
+  const app = applicationUrl!.replace(/\/$/, '');
+  const headers = { origin: new URL(app).origin };
+  const mutationHeaders = () => ({
+    ...headers,
+    'Idempotency-Key': `${Date.now()}.${randomUUID()}`,
+  });
+  const tag = `r6-${randomUUID().slice(0, 8)}`;
+  const fixture = await createOnlineAgentModelFixture();
+  const unlisted = await createOnlineAgentModelFixture({
+    noModelList: true,
+    apiKey: 'isolated-right-key',
+  });
+  const services: string[] = [];
+  const phone = await page.context().newPage();
+  const screenshot = async (name: string, target = page) => {
+    const directory = process.env.E2E_SCREENSHOT_DIR;
+    if (!directory) return;
+    await mkdir(directory, { recursive: true });
+    await target.screenshot({
+      path: path.join(directory, name),
+      animations: 'disabled',
+    });
+  };
+  const listServices = async () => {
+    const response = await page.request.get(app + '/api/agents/services', {
+      headers,
+    });
+    expect(response.status()).toBe(200);
+    return (await response.json()).data as {
+      name: string;
+      baseUrl: string | null;
+      models: { value: string }[];
+    }[];
+  };
+  const modelsOf = async (name: string) =>
+    (await listServices())
+      .find((item) => item.name === name)!
+      .models.map((model) => model.value);
+  try {
+    await page.goto(app + '/login');
+    await page.getByLabel('Username or email').fill(process.env.E2E_USERNAME!);
+    await page
+      .getByLabel('Password', { exact: true })
+      .fill(process.env.E2E_PASSWORD!);
+    await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+    const created = await page.request.post(app + '/api/agents/services', {
+      headers: mutationHeaders(),
+      data: {
+        title: `Shared ${tag}`,
+        provider: 'openai-compatible',
+        baseUrl: fixture.url,
+        apiKey: 'isolated-local-fixture-only',
+        enabled: true,
+        models: [],
+      },
+    });
+    expect(created.status()).toBe(201);
+    const service = (await created.json()).data.name as string;
+    services.push(service);
+
+    // Two drawers open on the same service, one on a desktop and one on a phone, each add their own model by id.
+    await phone.setViewportSize({ width: 390, height: 844 });
+    const prepare = async (target: typeof page, id: string) => {
+      await target.goto(app + '/settings/agents');
+      await target.getByTestId('agents-available-open').click();
+      const drawer = target.getByTestId('add-agent');
+      const header = drawer.getByTestId(`add-agent-source-${service}-header`);
+      await expect(
+        drawer
+          .getByTestId(`add-agent-source-${service}`)
+          .getByTestId('add-agent-model-fixture-chat'),
+      ).toBeAttached();
+      // Clicked until open: once clicked, it no longer follows a default that moves as models arrive, so it is
+      // clicked at least once even when that default has it open already.
+      await header.click();
+      await expect(async () => {
+        if ((await header.getAttribute('aria-expanded')) !== 'true')
+          await header.click();
+        await expect(header).toHaveAttribute('aria-expanded', 'true', {
+          timeout: 1000,
+        });
+      }).toPass();
+      await drawer.getByTestId(`add-agent-by-id-${service}`).click();
+      const input = drawer.getByTestId(`add-agent-by-id-input-${service}`);
+      await input.fill(id);
+      await input.press('Enter');
+      await expect(
+        drawer.getByTestId(`add-agent-model-${id}`).getByRole('checkbox'),
+      ).toBeChecked();
+      return drawer;
+    };
+    const first = `${tag}-A`;
+    const second = `${tag}-B`;
+    const desktopDrawer = await prepare(page, first);
+    const phoneDrawer = await prepare(phone, second);
+    await desktopDrawer.getByTestId('add-agent-submit').click();
+    await expect(desktopDrawer).toBeHidden();
+    expect(await modelsOf(service)).toEqual([first]);
+    await phoneDrawer.getByTestId('add-agent-submit').click();
+    await expect(phoneDrawer).toBeHidden();
+    expect(await modelsOf(service)).toEqual([first, second]);
+    await phone.close();
+
+    // A provider whose chat endpoint works but which has no model list: a wrong key saves nothing.
+    const before = new Set((await listServices()).map((item) => item.name));
+    await page.reload();
+    await page.getByTestId('agents-available-open').click();
+    const drawer = page.getByTestId('add-agent');
+    const addSource = drawer.getByTestId('add-agent-add-source-header');
+    await expect(addSource).toBeVisible();
+    // Clicked until open: once clicked, it no longer follows a default that moves as models arrive, so it is
+    // clicked at least once even when that default has it open already.
+    await addSource.click();
+    await expect(async () => {
+      if ((await addSource.getAttribute('aria-expanded')) !== 'true')
+        await addSource.click();
+      await expect(addSource).toHaveAttribute('aria-expanded', 'true', {
+        timeout: 1000,
+      });
+    }).toPass();
+    const form = drawer.getByTestId('add-agent-service-form');
+    await form.getByTestId('add-agent-provider-openai-compatible').click();
+    await form.getByLabel(/^Base URL/).fill(unlisted.url);
+    const key = form.getByTestId('add-agent-service-key');
+    const connect = form.getByTestId('add-agent-service-connect');
+    const modelId = form.getByTestId('add-agent-service-model-id');
+    const connectById = form.getByTestId('add-agent-service-connect-by-id');
+    await key.fill('isolated-wrong-key');
+    await connect.click();
+    await expect(form.getByTestId('add-agent-service-error')).toBeVisible();
+    await modelId.fill(`${tag}-private`);
+    await connectById.click();
+    await expect(
+      form.getByTestId('add-agent-service-by-id-error'),
+    ).toContainText('Nothing was saved.');
+    expect((await listServices()).length).toBe(before.size);
+    await screenshot('add-agent-unlisted-wrong-key.png');
+
+    // The right key: listing still fails, the model answers, and the service is saved with that id checked.
+    await key.fill('isolated-right-key');
+    await connect.click();
+    await expect(form.getByTestId('add-agent-service-error')).toBeVisible();
+    await modelId.fill(`${tag}-private`);
+    await connectById.click();
+    const row = drawer.getByTestId(`add-agent-model-${tag}-private`);
+    await expect(row.getByRole('checkbox')).toBeChecked();
+    await expect(row).toContainText('Added by ID');
+    const added = (await listServices()).find((item) => !before.has(item.name));
+    expect(added).toBeDefined();
+    services.push(added!.name);
+    expect(added!.models).toEqual([]);
+    await screenshot('add-agent-unlisted-connected.png');
+    // The connection toast still sits over the footer: add from the keyboard.
+    await drawer.getByTestId('add-agent-submit').focus();
+    await page.keyboard.press('Enter');
+    await expect(drawer).toBeHidden();
+    expect(await modelsOf(added!.name)).toEqual([`${tag}-private`]);
+  } finally {
+    if (!phone.isClosed()) await phone.close();
+    const list = await page.request.get(app + '/api/agents', { headers });
+    if (list.ok())
+      for (const item of (await list.json()).data as {
+        id: string;
+        chat?: { modelService: string } | null;
+      }[])
+        if (item.chat && services.includes(item.chat.modelService))
+          await page.request.delete(app + `/api/agents/${item.id}`, {
+            headers,
+          });
+    for (const name of services)
+      await page.request.delete(app + `/api/agents/services/${name}`, {
+        headers,
+      });
+    await fixture.close();
+    await unlisted.close();
   }
 });
 

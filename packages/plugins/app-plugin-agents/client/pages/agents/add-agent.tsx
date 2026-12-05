@@ -991,6 +991,8 @@ function SourceSection({
       })}
       {source.byId && !source.problem && !searching ? (
         <AddById
+          // Starts again once models arrive, as the input stops being the only way in.
+          key={source.models.length === 0 ? 'empty' : 'listed'}
           title={source.title}
           sourceId={source.id}
           startOpen={source.models.length === 0}
