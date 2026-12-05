@@ -1,0 +1,5 @@
+{
+  "name": "@nocobase/app-plugin-auth-ldap-fixture-app",
+  "private": true,
+  "type": "module"
+}

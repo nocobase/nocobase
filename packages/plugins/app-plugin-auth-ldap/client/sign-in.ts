@@ -1,0 +1,116 @@
+import { useClientApplication } from '@nocobase/app-client';
+import {
+  useAuthentication,
+  useAuthenticationErrorResolver,
+  type AuthenticationActionError,
+  type AuthenticationActionState,
+} from '@nocobase/app-plugin-authentication/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { useCallback, useState } from 'react';
+
+import enUS from './locales/en-US.js';
+import { AUTH_LDAP_NAMESPACE } from './namespace.js';
+
+declare module '@nocobase/app-client' {
+  /** The `ldap` fields `defineLdapConfig` publishes; keep in step with `LDAP_PUBLIC_PATHS` on the server. */
+  interface PublicAppConfig {
+    ldap: { enabled?: boolean; label?: string };
+  }
+}
+
+export interface LdapLoginInput {
+  /** The directory user name: `name`, `name@domain` or, for Active Directory, `DOMAIN\name`. */
+  readonly username: string;
+  readonly password: string;
+  /** `false` ends the session when the browser closes. */
+  readonly rememberMe?: boolean;
+}
+
+export interface LdapSignInMethod {
+  /** Whether the server has LDAP sign-in on; the sign-in page shows the method only then. */
+  readonly available: boolean;
+  /** The method's name on the sign-in page: the configured `ldap.label`, or a translated default. */
+  readonly label: string;
+}
+
+/** Whether the sign-in page should offer LDAP sign-in, and what to call it, from the `ldap` fields the server publishes. */
+export function useLdapSignInMethod(): LdapSignInMethod {
+  const config = useClientApplication().config.public;
+  const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
+  const enabled = config.has('ldap.enabled')
+    ? config.get('ldap.enabled')
+    : undefined;
+  const label = config.has('ldap.label') ? config.get('ldap.label') : undefined;
+  return {
+    available: enabled === true,
+    label:
+      label?.trim() || t('login.label', { defaultValue: enUS.login.label }),
+  };
+}
+
+type LdapErrorCode = keyof typeof enUS.errors;
+const LDAP_CODES = new Set<string>(Object.keys(enUS.errors));
+
+function errorCode(error: unknown): string | undefined {
+  if (typeof error !== 'object' || error === null) return undefined;
+  const body: unknown = Reflect.get(error, 'error') ?? error;
+  const code: unknown =
+    typeof body === 'object' && body !== null
+      ? Reflect.get(body, 'code')
+      : undefined;
+  return typeof code === 'string' ? code : undefined;
+}
+
+/**
+ * Signs in with a directory account through `POST /api/auth/sign-in/ldap`, then refreshes the session, the way
+ * `usePasswordLogin` does for local accounts. Errors arrive as a message in the person's language: the directory's
+ * own answers from this plugin, and everything else (a disabled account, too many attempts, no network) from the
+ * authentication plugin.
+ */
+export function useLdapLogin(): AuthenticationActionState<LdapLoginInput> {
+  const { client, refresh } = useAuthentication();
+  const resolveAuthenticationError = useAuthenticationErrorResolver();
+  const { t } = useTranslation(AUTH_LDAP_NAMESPACE);
+  const [state, setState] = useState<{
+    error?: AuthenticationActionError;
+    pending: boolean;
+  }>({ pending: false });
+  const resolveError = useCallback(
+    (error: unknown): AuthenticationActionError | undefined => {
+      const code = errorCode(error);
+      if (code && LDAP_CODES.has(code))
+        return {
+          code,
+          message: t(`errors.${code}`, {
+            defaultValue: enUS.errors[code as LdapErrorCode],
+          }),
+        };
+      return resolveAuthenticationError(error);
+    },
+    [resolveAuthenticationError, t],
+  );
+  return {
+    error: state.error,
+    isPending: state.pending,
+    submit: async (input) => {
+      setState({ pending: true });
+      try {
+        await client.$fetch('/sign-in/ldap', {
+          method: 'POST',
+          body: {
+            username: input.username,
+            password: input.password,
+            ...(input.rememberMe === undefined
+              ? {}
+              : { rememberMe: input.rememberMe }),
+          },
+          throw: true,
+        });
+        await refresh();
+        setState({ pending: false });
+      } catch (error) {
+        setState({ pending: false, error: resolveError(error) });
+      }
+    },
+  };
+}
