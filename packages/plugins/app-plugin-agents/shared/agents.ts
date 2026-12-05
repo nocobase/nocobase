@@ -357,8 +357,8 @@ export interface RunnerAgentCreateInput {
   readonly model: string;
   /** As the tool names it (`AvailableModel.displayModel`), for the agent's name; `model` itself when absent. */
   readonly displayModel?: string;
-  /** What it is good at: required, as enabling any agent needs one. */
-  readonly description: string;
+  /** What it is good at; optional, empty or absent for none. */
+  readonly description?: string | null;
   /** Its default reasoning effort, one of its tool's; the tool's default (`medium` when it takes one) when absent. */
   readonly effort?: string | null;
 }

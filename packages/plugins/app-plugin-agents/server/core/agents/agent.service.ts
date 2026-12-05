@@ -248,8 +248,8 @@ export interface AgentService {
   /**
    * Changes what an agent discovered from runners is good at, its default effort or whether it is enabled, as
    * `byUserId`, when it is still at `patch.expectedRevision`: 409 `REVISION_CONFLICT` with the current
-   * `metadata.revision` otherwise. Enabling needs a description (400 `GOOD_AT_REQUIRED`). The application's own agents
-   * are changed through the application (400 `AGENT_MANAGED`). A patch that changes nothing changes no revision.
+   * `metadata.revision` otherwise. What it is good at is optional, whether it is enabled or not. The application's own
+   * agents are changed through the application (400 `AGENT_MANAGED`). A patch that changes nothing changes no revision.
    */
   update(
     id: string,
@@ -287,7 +287,7 @@ export interface AgentService {
   /**
    * Creates and enables an agent for a tool and model nobody has kept one for yet, from the available models list
    * (`GET /api/agents/availableModels`): 400 `AGENT_EXISTS` when one already exists (enabled or disabled),
-   * `GOOD_AT_REQUIRED` without a description, `EFFORT_UNSUPPORTED` for an effort its tool does not take.
+   * `EFFORT_UNSUPPORTED` for an effort its tool does not take. What it is good at is optional.
    */
   createFromAvailable(
     input: RunnerAgentCreateInput,
@@ -552,12 +552,6 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           : patch.enabled
             ? 'enabled'
             : 'disabled';
-      // A Chat Agent is picked by people, not handed work by the project manager: it needs no description.
-      if (!isChat && status === 'enabled' && !description)
-        throw invalid(
-          'Write what the agent is good at before enabling it: the project manager hands it work by this.',
-          { reason: 'GOOD_AT_REQUIRED' },
-        );
       // An empty name goes back to the default, read before the transaction: the services are read on their own.
       const defaultName =
         patch.name !== undefined && !patch.name.trim()
@@ -824,12 +818,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     async createFromAvailable(input, byUserId) {
       const tool = input.tool;
       const model = input.model;
-      const description = input.description.trim();
-      if (!description)
-        throw invalid(
-          'Write what the agent is good at before enabling it: the project manager hands it work by this.',
-          { reason: 'GOOD_AT_REQUIRED' },
-        );
+      const description = input.description?.trim() || null;
       const efforts = effortsFor({ tool });
       const effort =
         input.effort === undefined

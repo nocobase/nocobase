@@ -574,7 +574,7 @@ export function createAdminRoutes(
         201: dataResponse(AgentSchema),
         400: apiErrorResponse(
           400,
-          'An agent for this tool and model already exists (`AGENT_EXISTS`), no description was given (`GOOD_AT_REQUIRED`), or the effort is not one its tool takes (`EFFORT_UNSUPPORTED`).',
+          'An agent for this tool and model already exists (`AGENT_EXISTS`), or the effort is not one its tool takes (`EFFORT_UNSUPPORTED`).',
         ),
         ...apiErrorResponses,
       },
@@ -2262,7 +2262,7 @@ export function createAdminRoutes(
         200: dataResponse(AgentSchema),
         400: apiErrorResponse(
           400,
-          'Enabling without a description (`GOOD_AT_REQUIRED`), an effort its tool does not take (`EFFORT_UNSUPPORTED`), or an application’s own agent (`AGENT_MANAGED`).',
+          'An effort its tool does not take (`EFFORT_UNSUPPORTED`), or an application’s own agent (`AGENT_MANAGED`).',
         ),
         404: noAgent,
         409: apiErrorResponse(

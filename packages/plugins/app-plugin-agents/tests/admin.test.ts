@@ -212,21 +212,35 @@ describe('admin API', () => {
     ).toEqual([]);
   });
 
-  it('enables an agent once it says what it is good at, and changes its effort', async () => {
+  it('enables an agent with or without what it is good at, and changes its effort', async () => {
     h = await createHarness();
     const id = await h.createAgent({
       source: 'runner',
       status: 'disabled',
       modelEntries: [{ tool: 'codex', model: 'gpt-6-astra', effort: 'medium' }],
     });
-    const bare = await h.request('PATCH', `/agents/${id}`, {
+    // What it is good at is optional: an agent without it is enabled, and clearing it keeps it enabled.
+    const bareId = await h.createAgent({
+      source: 'runner',
+      status: 'disabled',
+      modelEntries: [{ tool: 'claude', model: 'claude-opus-5-5', effort: null }],
+    });
+    const bare = await h.request('PATCH', `/agents/${bareId}`, {
       user: 'alice',
       can: ADMIN,
       body: { enabled: true, expectedRevision: 1 },
     });
-    expect(bare.status).toBe(400);
-    expect(bare.body.error.metadata).toMatchObject({
-      reason: 'GOOD_AT_REQUIRED',
+    expect(bare.status).toBe(200);
+    expect(bare.body.data).toMatchObject({ status: 'enabled' });
+    const cleared = await h.request('PATCH', `/agents/${bareId}`, {
+      user: 'alice',
+      can: ADMIN,
+      body: { description: '', expectedRevision: 2 },
+    });
+    expect(cleared.status).toBe(200);
+    expect(cleared.body.data).toMatchObject({
+      status: 'enabled',
+      description: null,
     });
     // Neither Codex nor Claude Code takes `minimal`.
     const effort = await h.request('PATCH', `/agents/${id}`, {

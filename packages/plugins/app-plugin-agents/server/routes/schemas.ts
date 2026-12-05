@@ -921,9 +921,9 @@ export const RunnerAgentCreateInputSchema: z.ZodType<RunnerAgentCreateInput> =
       description:
         'As the tool names it (`AvailableModel.displayModel`), for the agent’s name; `model` itself when absent.',
     }),
-    description: z.string().min(1).max(10_000).meta({
+    description: z.string().max(10_000).nullable().optional().meta({
       description:
-        'What it is good at: the project manager hands it work by this.',
+        'What it is good at, shown to people choosing an agent; optional, empty or absent for none.',
     }),
     effort: z.string().trim().max(32).nullable().optional().meta({
       description:
