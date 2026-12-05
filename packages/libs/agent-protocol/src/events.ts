@@ -24,6 +24,8 @@ export type RunEventType = (typeof RUN_EVENT_TYPES)[number];
 
 /** At most this many events in one `EventsRequest`. */
 export const MAX_EVENTS_PER_BATCH = 200;
+/** Maximum UTF-16 length of a tool label on a run event. */
+export const MAX_EVENT_TOOL_LENGTH = 200;
 /** `content` and `output` are cut to this many bytes, and `truncated` set. */
 export const MAX_EVENT_CONTENT_BYTES = 65_536;
 
@@ -67,7 +69,7 @@ export const RunEventSchema: z.ZodType<RunEvent> = z
     seq: z.number().int().positive(),
     at: z.string().min(1),
     type: z.enum(RUN_EVENT_TYPES),
-    tool: z.string().max(200).optional(),
+    tool: z.string().max(MAX_EVENT_TOOL_LENGTH).optional(),
     content: z.string().optional(),
     input: z.unknown().optional(),
     output: z.string().optional(),

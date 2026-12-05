@@ -1079,6 +1079,31 @@ describe('runner end to end', () => {
     },
   );
 
+  it('stops an active tool and reports failure when the server permanently rejects its events', async () => {
+    const run = server.enqueue({
+      prompt: {
+        system: '',
+        session: 'fresh',
+        turn: 'say ready\nwait-input\nhang',
+      },
+    });
+    const id = run.payload.run.id;
+    await daemon();
+    await waitFor(() =>
+      server.events(id).some((event) => event.content === 'ready'),
+    );
+    const pid = await waitFor(() => server.workerPid(id));
+    server.rejectEvent = (event) => event.type === 'input';
+    server.addInput(id, 'continue');
+    await waitFor(() => run.status === 'failed', 15_000, 'event rejection');
+    expect(run.fail).toMatchObject({
+      reason: 'unknown',
+      detail: expect.stringContaining('INVALID_INPUT'),
+    });
+    expect(run.complete).toBeUndefined();
+    await waitFor(() => !groupAlive(pid), 15_000, 'worker and tool stopped');
+  });
+
   it('fails with idleTimeout when the tool goes quiet', async () => {
     const run = server.enqueue({
       prompt: { system: '', session: 'fresh', turn: 'say working\nhang' },

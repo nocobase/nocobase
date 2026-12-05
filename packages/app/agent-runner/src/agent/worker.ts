@@ -149,6 +149,7 @@ type Ending =
   | { kind: 'upgrade' }
   | { kind: 'cancel' }
   | { kind: 'lost'; code: string }
+  | { kind: 'eventsRejected'; code: string }
   | { kind: 'shutdown' }
   | { kind: 'idle' };
 
@@ -443,6 +444,7 @@ export class RunWorker {
       onFatal: (error) => {
         if (LOST_CODES.has(error.reason))
           this.end({ kind: 'lost', code: error.reason });
+        else this.end({ kind: 'eventsRejected', code: error.reason });
       },
       onResponse: (body) => this.answered(body),
     });
@@ -1450,6 +1452,11 @@ export class RunWorker {
           'The runner stopped while the run was in progress.',
         );
         return 'stopped';
+      case 'eventsRejected':
+        return this.finishFailed(
+          'unknown',
+          `The server rejected the run's events (${ending.code}).`,
+        );
       case 'idle':
         return this.finishFailed(
           'idleTimeout',

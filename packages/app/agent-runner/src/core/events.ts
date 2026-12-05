@@ -19,6 +19,7 @@ import { safeName } from '../lib/home.ts';
 import { backoff, delay, ApiError, type ApiClient } from '../lib/http.ts';
 import {
   MAX_EVENT_CONTENT_BYTES,
+  MAX_EVENT_TOOL_LENGTH,
   MAX_EVENTS_PER_BATCH,
   RUNNER_ROUTES,
   routePath,
@@ -31,6 +32,7 @@ export interface SpooledEvent {
   readonly seq: number;
   readonly at: string;
   readonly type: string;
+  readonly tool?: string;
   readonly content?: string;
   readonly output?: string;
   readonly input?: unknown;
@@ -49,6 +51,21 @@ export function spoolPaths(
 ): { spool: string; ack: string } {
   const base = path.join(runsDir, safeName(runId));
   return { spool: `${base}.events.ndjson`, ack: `${base}.events.ack` };
+}
+
+/** ACP titles can contain the entire command. Keep the input intact and bound only the display label. */
+function withBoundedToolLabel<E extends { readonly tool?: string }>(
+  event: E,
+  redactor?: Redactor,
+): E {
+  if (event.tool === undefined) return event;
+  const label = redactor?.text(event.tool) ?? event.tool;
+  if (label.length <= MAX_EVENT_TOOL_LENGTH)
+    return label === event.tool ? event : { ...event, tool: label };
+  const prefix = label
+    .slice(0, MAX_EVENT_TOOL_LENGTH - 1)
+    .replace(/[\uD800-\uDBFF]$/u, '');
+  return { ...event, tool: prefix + '…' };
 }
 
 function truncate(value: string | undefined): {
@@ -127,7 +144,8 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
           continue;
         }
         last = Math.max(last, event.seq);
-        if (event.seq > acked) pending.push(event);
+        if (event.seq > acked)
+          pending.push(withBoundedToolLabel(event, options.redactor));
       }
     }
     return new EventSpool<E>(
@@ -152,7 +170,10 @@ export class EventSpool<E extends SpooledEvent = RunEvent> {
 
   /** Numbers the event, writes it to the spool, and queues it for sending. */
   push(original: SpoolEvent<E>): E {
-    const event = this.redact(original);
+    const event = withBoundedToolLabel(
+      this.redact(original),
+      this.options.redactor,
+    );
     const content = truncate(event.content);
     const output = truncate(event.output);
     const truncated = content.truncated || output.truncated;
