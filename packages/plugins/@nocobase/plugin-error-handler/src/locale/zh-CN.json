@@ -1,7 +1,9 @@
 {
+  "Invalid SQL column or table reference": "SQL 引用的列或表无效",
+  "Invalid SQL syntax": "SQL 语法错误",
   "The filter query parameter must be valid JSON.": "查询参数 filter 必须是有效的 JSON。",
   "Validation error": "{{field}} 字段规则验证失败",
-  "notNull Violation": "{{field}} cannot be null",
+  "notNull Violation": "{{field}} 字段不能为空",
   "notNull violation": "{{field}} 字段不能为空",
   "unique violation": "{{field}} 字段值已存在"
 }

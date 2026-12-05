@@ -159,7 +159,7 @@ describe('create with exception', () => {
 
       const response = await app.agent().post('/enrollments:create').set('X-Locale', 'zh-CN').send({});
       expect(response.status).toBe(400);
-      expect(response.body.errors).toEqual([{ message: '参保明细: 人员编号 cannot be null' }]);
+      expect(response.body.errors).toEqual([{ message: '参保明细: 人员编号 字段不能为空' }]);
     },
   );
 
@@ -206,7 +206,7 @@ describe('create with exception', () => {
       expect(duplicate.body.errors).toEqual([{ message: `${title}: 人员编号 字段值已存在` }]);
       const missing = await create(null);
       expect(missing.status).toBe(400);
-      expect(missing.body.errors).toEqual([{ message: `${title}: 人员编号 cannot be null` }]);
+      expect(missing.body.errors).toEqual([{ message: `${title}: 人员编号 字段不能为空` }]);
     }
   });
 
@@ -310,5 +310,9 @@ describe('create with exception', () => {
 
     expect(response.statusCode).toEqual(400);
     expect(response.body.errors[0].message).toBe('Invalid SQL column or table reference');
+
+    const localized = await app.agent().post('/invalid-sql:trigger').set('X-Locale', 'zh-CN');
+    expect(localized.statusCode).toBe(400);
+    expect(localized.body.errors[0].message).toBe('SQL 引用的列或表无效');
   });
 });

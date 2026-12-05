@@ -1,4 +1,6 @@
 {
+  "Invalid SQL column or table reference": "Invalid SQL column or table reference",
+  "Invalid SQL syntax": "Invalid SQL syntax",
   "The filter query parameter must be valid JSON.": "The filter query parameter must be valid JSON.",
   "Validation error": "{{field}} validation error",
   "notNull Violation": "{{field}} cannot be null",
