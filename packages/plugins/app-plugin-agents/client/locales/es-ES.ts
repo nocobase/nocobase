@@ -299,8 +299,10 @@ const esES: LocaleResource<typeof enUS> = {
       chosen: '{{count}} seleccionados',
       total_one: '{{count}} en total',
       total_other: '{{count}} en total',
+      total_many: '{{count}} en total',
       addedCount_one: '{{count}} añadidos',
       addedCount_other: '{{count}} añadidos',
+      addedCount_many: '{{count}} añadidos',
       allAdded: 'Todos añadidos',
       allAddedService:
         'Todos los modelos de este servicio tienen un agente activado',
