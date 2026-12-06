@@ -1079,9 +1079,6 @@ const deDE: LocaleResource<typeof enUS> = {
       choose: 'Denkstufe: {{level}}',
       useDefault: 'Standard des Anbieters verwenden',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Die Ausführung ist fehlgeschlagen. Prüfen Sie die gespeicherte Unterhaltung, bevor Sie es erneut versuchen.',
     fileInputFailures: {
       imageCapability:
         'Für dieses Modell ist keine Bildeingabe konfiguriert. Wechseln Sie zu einem Modell mit bestätigter Bildunterstützung.',
@@ -1283,7 +1280,6 @@ const deDE: LocaleResource<typeof enUS> = {
     copyMessage: 'Kopieren',
     refreshReply: 'Neu generieren',
     copyFailed: 'Die Nachricht konnte nicht kopiert werden.',
-    resendConfirm: 'Erneut senden',
     resend: {
       rejected:
         'Die Nachricht wurde nicht erneut gesendet. Ihre Bearbeitung wurde beibehalten.',
@@ -1308,15 +1304,6 @@ const deDE: LocaleResource<typeof enUS> = {
       waiting: 'Warten auf den Agent…',
       thinking: 'Denkt nach…',
       stopping: 'Stopp angefordert. Warten, bis der Agent fertig ist…',
-      completed: 'Abgeschlossen.',
-      cancelled:
-        'Abgebrochen. Prüfen Sie möglicherweise bereits ausgeführte Aktionen, bevor Sie sie wiederholen.',
-      failed:
-        'Die Antwort ist fehlgeschlagen. Prüfen Sie den Verlauf, bevor Sie entscheiden, ob Sie erneut senden.',
-      unknown:
-        'Das Ergebnis oder sein gespeicherter Verlauf ist nicht bestätigt. Aktualisieren Sie den Verlauf, bevor Sie entscheiden, ob Sie erneut senden.',
-      effectReview:
-        'Einige Aktionen wurden möglicherweise ausgeführt. Prüfen Sie ihre Ergebnisse, bevor Sie sie wiederholen.',
     },
     historicalReadOnly:
       'Diese frühere Unterhaltung ist schreibgeschützt. Beginnen Sie einen neuen Chat, um fortzufahren.',

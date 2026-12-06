@@ -1079,9 +1079,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       choose: 'Nível de raciocínio: {{level}}',
       useDefault: 'Usar o padrão do provedor',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'A execução falhou. Revise a conversa salva antes de tentar de novo.',
     fileInputFailures: {
       imageCapability:
         'A entrada de imagens não está configurada para este modelo. Mude para um modelo com suporte a imagens verificado.',
@@ -1283,7 +1280,6 @@ const ptBR: LocaleResource<typeof enUS> = {
     copyMessage: 'Copiar',
     refreshReply: 'Gerar novamente',
     copyFailed: 'Não foi possível copiar a mensagem.',
-    resendConfirm: 'Reenviar',
     resend: {
       rejected: 'A mensagem não foi reenviada. Sua edição foi mantida.',
       unknown:
@@ -1307,15 +1303,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       waiting: 'Aguardando o Agent…',
       thinking: 'Pensando…',
       stopping: 'Interrupção solicitada. Aguardando o Agent terminar…',
-      completed: 'Concluído.',
-      cancelled:
-        'Cancelado. Verifique as ações que podem ter sido concluídas antes de repeti-las.',
-      failed:
-        'A resposta falhou. Verifique o histórico antes de decidir se deve enviar novamente.',
-      unknown:
-        'O resultado ou o histórico salvo não foi confirmado. Atualize o histórico antes de decidir se deve enviar novamente.',
-      effectReview:
-        'Algumas ações podem ter sido concluídas. Verifique os resultados delas antes de repeti-las.',
     },
     historicalReadOnly:
       'Esta conversa do histórico é somente leitura. Inicie um novo chat para continuar.',

@@ -59,7 +59,11 @@ import {
   stepOf,
   type ToolDisplay,
 } from './process-steps.js';
-import { RunFailureCard } from './run-failure-card.js';
+import {
+  ReplyStatusCard,
+  RunFailureCard,
+  type ReplyStatus,
+} from './run-failure-card.js';
 import { ApprovalReceipt, ToolCard } from './tool-card.js';
 import { WebSearchCard } from './web-search-card.js';
 import { replaceable } from '../ui-slots.js';
@@ -221,15 +225,18 @@ export interface MessageItemProps {
    */
   readonly history?: boolean;
   /**
-   * For a failed run's notice: whether its reply had begun, and how to send the person's message again (absent when
-   * that is not possible now).
+   * For a failed run's notice: how to send the person's message again (absent when that is not possible now).
    */
   readonly failure?: {
-    readonly started: boolean;
     readonly onRetry?: () => Promise<void>;
     /** The run may have had the message already, so only sending it again continues: the card says so. */
     readonly sendAgain?: boolean;
   };
+  /**
+   * What the person can do next when this reply ended without finishing (it failed or was cancelled); given only to
+   * the conversation's latest turn, so earlier cards keep their words without buttons.
+   */
+  readonly statusActions?: (status: ReplyStatus) => ReactNode;
 }
 
 type Part = AppUIMessage['parts'][number];
@@ -255,6 +262,7 @@ export function DefaultMessageItem({
   working = false,
   history = false,
   failure,
+  statusActions,
 }: MessageItemProps): ReactElement | null {
   const { t } = useChatTranslation();
   const extensions = useContext(ChatExtensionsContext);
@@ -418,6 +426,38 @@ export function DefaultMessageItem({
       }
       return <MessageAttachments key={key} attachments={files} />;
     }
+    if (
+      part.type === 'data-notice' &&
+      part.id === 'execution-status' &&
+      (part.data.type === 'failed' || part.data.type === 'cancelled')
+    ) {
+      // How the reply ended, once, in its own place: the reason when it has one, else what to check first.
+      const status = part.data.type;
+      // A file that could not be prepared is the only reason the reply's notice carries today.
+      const reason =
+        status === 'failed' && part.data.params?.fileInputReason !== undefined
+          ? noticeText(
+              t,
+              { ...part.data, code: 'news' },
+              '',
+              () => '',
+              extensions.newsText,
+            )
+          : null;
+      return (
+        <ReplyStatusCard
+          key={part.id}
+          status={status}
+          description={
+            <>
+              {reason ? `${reason} ` : null}
+              {t('chat.failure.check')}
+            </>
+          }
+          actions={readOnly ? null : statusActions?.(status)}
+        />
+      );
+    }
     if (part.type === 'data-notice') {
       const card =
         extensions.renderDataPart?.(part, message) ??
@@ -466,7 +506,6 @@ export function DefaultMessageItem({
             key={part.id ?? key}
             runId={notice.runId}
             reason={notice.reason}
-            started={failure?.started ?? false}
             {...(failure?.onRetry && !readOnly
               ? { onRetry: failure.onRetry }
               : {})}

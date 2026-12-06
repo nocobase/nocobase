@@ -1048,9 +1048,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       choose: '思考レベル：{{level}}',
       useDefault: 'プロバイダーの既定値を使う',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      '実行に失敗しました。再試行する前に保存された会話を確認してください。',
     fileInputFailures: {
       imageCapability:
         'このモデルには画像入力が設定されていません。画像対応が確認済みのモデルに切り替えてください。',
@@ -1249,7 +1246,6 @@ const jaJP: LocaleResource<typeof enUS> = {
     copyMessage: 'コピー',
     refreshReply: '再生成',
     copyFailed: 'メッセージをコピーできませんでした。',
-    resendConfirm: '再送信',
     resend: {
       rejected:
         'メッセージは再送信されませんでした。編集内容は残してあります。',
@@ -1273,15 +1269,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       waiting: 'Agent を待っています…',
       thinking: '考えています…',
       stopping: '停止を要求しました。Agent の終了を待っています…',
-      completed: '完了しました。',
-      cancelled:
-        'キャンセルしました。繰り返す前に、完了している可能性のある操作を確認してください。',
-      failed:
-        '応答に失敗しました。もう一度送るか決める前に履歴を確認してください。',
-      unknown:
-        '結果または履歴の保存が確認できていません。もう一度送るか決める前に履歴を更新してください。',
-      effectReview:
-        '一部の操作が完了している可能性があります。繰り返す前に結果を確認してください。',
     },
     historicalReadOnly:
       'この過去の会話は閲覧専用です。続けるには新しいチャットを始めてください。',

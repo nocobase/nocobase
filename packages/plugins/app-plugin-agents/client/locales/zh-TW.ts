@@ -1087,9 +1087,17 @@ const zhTW: LocaleResource<typeof enUS> = {
       taken: 'Agent 已收到，無法撤回',
     },
     failure: {
-      interrupted: '回覆中斷',
-      notStarted: 'Agent 沒能開始回覆',
-      generic: '執行在 Agent 完成前結束了。可以重試，或查看執行記錄。',
+      failed: '回覆失敗',
+      unknown: '結果未確認',
+      cancelled: '已取消',
+      check: '部分操作可能已經完成，再次送出前請先核對。',
+      disconnected:
+        '連線中斷，這則回覆可能已經完成。請先重新整理歷史確認，再決定是否重新送出。',
+      unconfirmed:
+        '部分操作可能已經完成。請先重新整理歷史確認，再決定是否重新送出。',
+      resend: '重新送出',
+      details: '查看詳情',
+      hideDetails: '收合詳情',
       retry: '重試',
       log: '查看執行記錄',
       hideLog: '收合執行記錄',
@@ -1120,8 +1128,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       choose: '思考等級：{{level}}',
       useDefault: '改用廠商預設設定',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed: '執行失敗。重試前請先檢查已儲存的對話。',
     fileInputFailures: {
       imageCapability: '此模型未設定圖片輸入。請切換到已驗證支援圖片的模型。',
       unsupportedFormat:
@@ -1301,7 +1307,6 @@ const zhTW: LocaleResource<typeof enUS> = {
     copyMessage: '複製',
     refreshReply: '重新產生',
     copyFailed: '無法複製訊息。',
-    resendConfirm: '重新送出',
     resend: {
       rejected: '訊息未重新送出，已保留編輯內容。',
       unknown:
@@ -1321,11 +1326,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       waiting: '等待 Agent 回應…',
       thinking: '正在思考…',
       stopping: '已要求停止，等待 Agent 確認結束…',
-      completed: '已完成。',
-      cancelled: '已取消。再次執行前請核對可能已完成的操作。',
-      failed: '回應失敗。請先查看歷史，再決定是否重新送出。',
-      unknown: '結果或歷史儲存尚未確認。請重新整理歷史後再決定是否重新送出。',
-      effectReview: '部分操作可能已完成，再次執行前請核對結果。',
     },
     historicalReadOnly: '歷史對話僅供檢視，請新增對話以繼續。',
     connectionUnknown:

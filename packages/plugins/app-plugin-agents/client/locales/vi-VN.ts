@@ -1046,9 +1046,6 @@ const viVN: LocaleResource<typeof enUS> = {
       choose: 'Mức suy luận: {{level}}',
       useDefault: 'Dùng mặc định của nhà cung cấp',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Thực thi thất bại. Hãy xem lại cuộc trò chuyện đã lưu trước khi thử lại.',
     fileInputFailures: {
       imageCapability:
         'Mô hình này chưa được cấu hình nhận hình ảnh. Hãy chuyển sang mô hình đã xác minh hỗ trợ hình ảnh.',
@@ -1246,7 +1243,6 @@ const viVN: LocaleResource<typeof enUS> = {
     copyMessage: 'Sao chép',
     refreshReply: 'Tạo lại',
     copyFailed: 'Không thể sao chép tin nhắn.',
-    resendConfirm: 'Gửi lại',
     resend: {
       rejected: 'Tin nhắn chưa được gửi lại. Nội dung bạn sửa vẫn được giữ.',
       unknown:
@@ -1269,15 +1265,6 @@ const viVN: LocaleResource<typeof enUS> = {
       waiting: 'Đang chờ Agent…',
       thinking: 'Đang suy nghĩ…',
       stopping: 'Đã yêu cầu dừng. Đang chờ Agent kết thúc…',
-      completed: 'Đã hoàn tất.',
-      cancelled:
-        'Đã hủy. Hãy kiểm tra các thao tác có thể đã hoàn tất trước khi lặp lại.',
-      failed:
-        'Phản hồi thất bại. Hãy kiểm tra lịch sử trước khi quyết định gửi lại.',
-      unknown:
-        'Kết quả hoặc lịch sử đã lưu chưa được xác nhận. Hãy làm mới lịch sử trước khi quyết định gửi lại.',
-      effectReview:
-        'Một số thao tác có thể đã hoàn tất. Hãy kiểm tra kết quả trước khi lặp lại.',
     },
     historicalReadOnly:
       'Cuộc trò chuyện lịch sử này chỉ đọc. Hãy bắt đầu cuộc trò chuyện mới để tiếp tục.',

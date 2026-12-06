@@ -1083,9 +1083,6 @@ const frFR: LocaleResource<typeof enUS> = {
       choose: 'Niveau de raisonnement : {{level}}',
       useDefault: 'Utiliser la valeur par défaut du fournisseur',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'L’exécution a échoué. Relisez la conversation enregistrée avant de réessayer.',
     fileInputFailures: {
       imageCapability:
         'L’entrée d’images n’est pas configurée pour ce modèle. Passez à un modèle dont la prise en charge des images est vérifiée.',
@@ -1290,7 +1287,6 @@ const frFR: LocaleResource<typeof enUS> = {
     copyMessage: 'Copier',
     refreshReply: 'Régénérer',
     copyFailed: 'Impossible de copier le message.',
-    resendConfirm: 'Renvoyer',
     resend: {
       rejected:
         'Le message n’a pas été renvoyé. Votre modification a été conservée.',
@@ -1314,15 +1310,6 @@ const frFR: LocaleResource<typeof enUS> = {
       waiting: 'En attente de l’Agent…',
       thinking: 'Réflexion…',
       stopping: 'Arrêt demandé. En attente de la fin de l’Agent…',
-      completed: 'Terminé.',
-      cancelled:
-        'Annulé. Vérifiez les actions éventuellement effectuées avant de les répéter.',
-      failed:
-        'La réponse a échoué. Consultez l’historique avant de décider de renvoyer.',
-      unknown:
-        'Le résultat ou son historique enregistré n’est pas confirmé. Actualisez l’historique avant de décider de renvoyer.',
-      effectReview:
-        'Certaines actions ont peut-être été effectuées. Vérifiez leurs résultats avant de les répéter.',
     },
     historicalReadOnly:
       'Cette conversation archivée est en lecture seule. Démarrez une nouvelle discussion pour continuer.',

@@ -1024,8 +1024,6 @@ const koKR: LocaleResource<typeof enUS> = {
       choose: '사고 수준: {{level}}',
       useDefault: '제공자 기본값 사용',
     },
-    executionFailed:
-      '실행에 실패했습니다. 다시 시도하기 전에 저장된 대화를 확인하세요.',
     untitled: '제목 없는 대화',
     renamed: '이름을 바꿨습니다',
     archivedNamed: '“{{title}}”을(를) 보관했습니다',
@@ -1220,7 +1218,6 @@ const koKR: LocaleResource<typeof enUS> = {
     copyMessage: '복사',
     refreshReply: '다시 생성',
     copyFailed: '메시지를 복사할 수 없습니다.',
-    resendConfirm: '다시 보내기',
     resend: {
       rejected:
         '메시지를 다시 보내지 않았습니다. 편집한 내용은 보관되어 있습니다.',
@@ -1244,15 +1241,6 @@ const koKR: LocaleResource<typeof enUS> = {
       waiting: 'Agent를 기다리는 중…',
       thinking: '생각하는 중…',
       stopping: '중지를 요청했습니다. Agent가 끝나기를 기다리는 중…',
-      completed: '완료되었습니다.',
-      cancelled:
-        '취소되었습니다. 반복하기 전에 이미 완료되었을 수 있는 작업을 확인하세요.',
-      failed:
-        '응답에 실패했습니다. 다시 보낼지 결정하기 전에 기록을 확인하세요.',
-      unknown:
-        '결과 또는 저장된 기록이 확인되지 않았습니다. 다시 보낼지 결정하기 전에 기록을 새로 고치세요.',
-      effectReview:
-        '일부 작업이 완료되었을 수 있습니다. 반복하기 전에 결과를 확인하세요.',
     },
     historicalReadOnly:
       '이 지난 대화는 읽기 전용입니다. 계속하려면 새 채팅을 시작하세요.',

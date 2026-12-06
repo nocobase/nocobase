@@ -1048,9 +1048,6 @@ const idID: LocaleResource<typeof enUS> = {
       choose: 'Tingkat penalaran: {{level}}',
       useDefault: 'Gunakan bawaan penyedia',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Eksekusi gagal. Tinjau percakapan yang tersimpan sebelum mencoba lagi.',
     fileInputFailures: {
       imageCapability:
         'Input gambar belum dikonfigurasi untuk model ini. Beralihlah ke model yang dukungan gambarnya sudah terverifikasi.',
@@ -1248,7 +1245,6 @@ const idID: LocaleResource<typeof enUS> = {
     copyMessage: 'Salin',
     refreshReply: 'Buat ulang',
     copyFailed: 'Tidak dapat menyalin pesan.',
-    resendConfirm: 'Kirim ulang',
     resend: {
       rejected: 'Pesan tidak dikirim ulang. Hasil edit Anda tetap disimpan.',
       unknown:
@@ -1271,15 +1267,6 @@ const idID: LocaleResource<typeof enUS> = {
       waiting: 'Menunggu Agent…',
       thinking: 'Berpikir…',
       stopping: 'Penghentian diminta. Menunggu Agent selesai…',
-      completed: 'Selesai.',
-      cancelled:
-        'Dibatalkan. Periksa tindakan yang mungkin sudah selesai sebelum mengulanginya.',
-      failed:
-        'Respons gagal. Periksa riwayat sebelum memutuskan untuk mengirim lagi.',
-      unknown:
-        'Hasil atau riwayat tersimpannya belum dikonfirmasi. Muat ulang riwayat sebelum memutuskan untuk mengirim lagi.',
-      effectReview:
-        'Beberapa tindakan mungkin sudah selesai. Periksa hasilnya sebelum mengulanginya.',
     },
     historicalReadOnly:
       'Percakapan riwayat ini hanya dapat dibaca. Mulai obrolan baru untuk melanjutkan.',
