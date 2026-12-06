@@ -137,7 +137,7 @@ describe('SettingsShell', () => {
     expect(screen.getByTestId('settings-theme-token')).toHaveTextContent('16:16');
   });
 
-  it('places the settings content and embed container side by side below the header', () => {
+  it('contains the header and page in the overlay host beside the embedded editor', () => {
     const { container } = render(
       <MemoryRouter initialEntries={['/settings/theme-editor']}>
         <SettingsShell>
@@ -149,29 +149,16 @@ describe('SettingsShell', () => {
     const header = screen.getByRole('banner');
     const content = screen.getByRole('main');
     const embedContainer = container.querySelector<HTMLElement>('#nocobase-embed-container');
-    const workspace = content.parentElement;
+    const appContainer = container.querySelector<HTMLElement>('#nocobase-app-container');
 
-    expect(embedContainer).not.toBeNull();
-    if (!embedContainer) {
-      throw new Error('Expected the Settings shell to render the global embed container');
+    if (!appContainer || !embedContainer) {
+      throw new Error('Expected both the settings overlay host and the embedded editor container');
     }
-    expect(header.nextElementSibling).toBe(workspace);
-    expect(workspace).toHaveStyle({
-      display: 'flex',
-      flex: '1',
-      minWidth: '0',
-      minHeight: '0',
-      overflow: 'hidden',
-    });
-    expect(workspace?.children).toHaveLength(2);
-    expect(workspace?.firstElementChild).toBe(content);
-    expect(workspace?.lastElementChild).toBe(embedContainer);
-    expect(content).toHaveStyle({
-      flex: '1',
-      minWidth: '0',
-      minHeight: '0',
-      overflow: 'hidden',
-    });
+    expect(appContainer).toContainElement(header);
+    expect(appContainer).toContainElement(content);
+    expect(appContainer.nextElementSibling).toBe(embedContainer);
+    expect(appContainer.parentElement).toHaveStyle({ flexDirection: 'row' });
+    expect(appContainer).toHaveStyle({ flex: '1', minWidth: '0', transform: 'translateZ(0)' });
     expect(embedContainer).toHaveStyle({
       flexShrink: '0',
       height: '100%',
@@ -180,7 +167,6 @@ describe('SettingsShell', () => {
 
     embedContainer.style.width = '33.3%';
     embedContainer.style.maxWidth = '800px';
-    expect(workspace?.lastElementChild).toBe(embedContainer);
     expect(embedContainer).toHaveStyle({ width: '33.3%', maxWidth: '800px' });
 
     embedContainer.style.width = 'auto';
