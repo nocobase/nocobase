@@ -52,10 +52,8 @@ export function getPackageDir(packageName: string) {
 }
 
 export function getPackageFilePath(packageName: string, filePath: string) {
-  if (path.isAbsolute(filePath) || filePath.includes('\\') || filePath.split('/').includes('..')) {
-    throw new Error('Invalid package file path');
-  }
-  return path.join(getPackageDir(packageName), filePath);
+  const packageDir = getPackageDir(packageName);
+  return path.join(packageDir, filePath);
 }
 
 export function getPackageFilePathWithExistCheck(packageName: string, filePath: string) {

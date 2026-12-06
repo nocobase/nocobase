@@ -136,7 +136,13 @@ it('keeps package lookup confined to valid names and resolves manifests hidden b
     expect(() => getDepPkgPath(name, root)).toThrow('Invalid plugin package name');
     expect(() => getPackageDirByExposeUrl('/console/static/plugins/' + name)).toThrow();
   }
-  expect(() => getPackageFilePath('dayjs', '../private.txt')).toThrow();
+});
+
+it('preserves path.join semantics for package file callers', () => {
+  const packageDir = path.dirname(require.resolve('dayjs/package.json'));
+  for (const filePath of ['locale/../package.json', '/package.json', 'locale\\en.js']) {
+    expect(getPackageFilePath('dayjs', filePath)).toBe(path.join(packageDir, filePath));
+  }
 });
 
 it('serves a linked public file using its checked target', async () => {
