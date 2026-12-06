@@ -31,6 +31,16 @@ describe('role', () => {
     await api.destroy();
   });
 
+  it('preserves the cached default role for existing role cache events', async () => {
+    const user = await db.getRepository('users').create({});
+    const defaultRoleKey = `roles:${user.id}:defaultRole`;
+    await api.cache.set(defaultRoleKey, { roleName: 'member' });
+
+    await api.emitAsync('cache:del:roles', { userId: user.id });
+
+    expect(await api.cache.get(defaultRoleKey)).toEqual({ roleName: 'member' });
+  });
+
   it.each([
     ['single key', (ids: number[]) => ({ filterByTk: ids[0] }), 1],
     ['multiple keys', (ids: number[]) => ({ filterByTk: ids.join(',') }), 2],

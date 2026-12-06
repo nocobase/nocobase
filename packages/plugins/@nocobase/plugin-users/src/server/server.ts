@@ -195,16 +195,20 @@ export default class PluginUsersServer extends Plugin {
     this.app.resourceManager.use(async function deleteRolesCache(ctx, next) {
       await next();
       const { associatedName, resourceName, actionName, filterByTk, filterByTks, values } = ctx.action.params;
-      if (associatedName === 'roles' && resourceName === 'users' && ['add', 'remove', 'set'].includes(actionName)) {
-        const userIds =
-          actionName === 'remove'
-            ? ctx.db
-                .getRepository('roles.users', ctx.action.sourceId)
-                .convertTks(filterByTk || filterByTks || values || [])
-            : values;
-        if (userIds?.length) {
-          await Promise.all(userIds.map((userId: string | number) => ctx.app.emitAsync('cache:del:roles', { userId })));
-        }
+      if (associatedName !== 'roles' || resourceName !== 'users') {
+        return;
+      }
+
+      if (actionName === 'remove') {
+        const repository = ctx.db.getRepository('roles.users', ctx.action.sourceId);
+        const userIds = repository.convertTks(filterByTk || filterByTks || values || []);
+        await Promise.all(
+          userIds.map((userId: string | number) =>
+            ctx.app.emitAsync('cache:del:roles', { userId, clearDefaultRole: true }),
+          ),
+        );
+      } else if (['add', 'set'].includes(actionName) && values?.length) {
+        await Promise.all(values.map((userId: number) => ctx.app.emitAsync('cache:del:roles', { userId })));
       }
     });
 

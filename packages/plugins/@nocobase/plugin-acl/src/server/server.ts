@@ -376,14 +376,19 @@ export class PluginACLServer extends Plugin {
     });
 
     // Delete cache when the roles of a user changed
-    const clearUserRoleCache = (userId: string | number) =>
-      Promise.all([this.app.cache.del(`roles:${userId}`), this.app.cache.del(`roles:${userId}:defaultRole`)]);
-    this.app.on('cache:del:roles', ({ userId }) => clearUserRoleCache(userId));
-    this.app.db.on('rolesUsers.afterSave', (model) => clearUserRoleCache(model.get('userId')));
-    this.app.db.on('rolesUsers.afterDestroy', (model) => clearUserRoleCache(model.get('userId')));
+    this.app.db.on('rolesUsers.afterSave', async (model) => {
+      const cache = this.app.cache as Cache;
+      await cache.del(`roles:${model.get('userId')}`);
+      await cache.del(`roles:${model.get('userId')}:defaultRole`);
+    });
     this.app.db.on('systemSettings.afterSave', async (model) => {
       const cache = this.app.cache as Cache;
       await cache.del(`app:systemSettings`);
+    });
+    this.app.db.on('rolesUsers.afterDestroy', async (model) => {
+      const cache = this.app.cache as Cache;
+      await cache.del(`roles:${model.get('userId')}`);
+      await cache.del(`roles:${model.get('userId')}:defaultRole`);
     });
 
     const writeRolesToACL = async (app, options) => {
@@ -490,6 +495,12 @@ export class PluginACLServer extends Plugin {
       });
     });
 
+    this.app.on('cache:del:roles', ({ userId, clearDefaultRole }) => {
+      const clearRoles = this.app.cache.del(`roles:${userId}`);
+      if (clearDefaultRole) {
+        return Promise.all([clearRoles, this.app.cache.del(`roles:${userId}:defaultRole`)]);
+      }
+    });
     this.app.resourceManager.use(setCurrentRole, { tag: 'setCurrentRole', before: 'acl', after: 'auth' });
 
     this.app.acl.allow('users', 'setDefaultRole', 'loggedIn');
