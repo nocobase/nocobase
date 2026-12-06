@@ -15,6 +15,7 @@ import { useMemoizedFn } from 'ahooks';
 import { App, Button, Flex, Layout, List, Modal, Result, Segmented, Select, Tabs, Typography, theme } from 'antd';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { WorkflowTaskMobileDrawer } from '../../shared/WorkflowTaskMobileDrawer';
 import { getWorkflowTasksPath } from '../constants';
 import {
   TASK_STATUS,
@@ -193,7 +194,13 @@ function TaskStatusControls(props: {
           style={{ minWidth: 0 }}
         />
         {Actions ? (
-          <Actions onlyIcon reload={reload} workflowKey={workflowKey} workflowPendingCount={workflowPendingCount} />
+          <Actions
+            onlyIcon
+            MobileDrawer={WorkflowTaskMobileDrawer}
+            reload={reload}
+            workflowKey={workflowKey}
+            workflowPendingCount={workflowPendingCount}
+          />
         ) : null}
       </Flex>
     );
@@ -851,6 +858,7 @@ function WorkflowTasksPageContent(props: {
       </Layout>
       {renderMobileDetailPage ? null : (
         <DetailModal
+          MobileDrawer={mobile ? WorkflowTaskMobileDrawer : undefined}
           type={currentTaskType}
           record={currentRecord}
           mobile={mobile}

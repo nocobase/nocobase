@@ -391,7 +391,7 @@ describe('WorkflowTasksPage', () => {
     expect(otherGetPopupRecord).toHaveBeenCalledWith(holder.ctx.api, { params: { filterByTk: '7' } });
   });
 
-  it('uses the mobile route layout and passes onlyIcon to task actions', async () => {
+  it('passes the mobile drawer to icon-only task actions', async () => {
     const Actions = vi.fn((props: { onlyIcon?: boolean }) => (
       <button type="button">actions:{String(props.onlyIcon)}</button>
     ));
@@ -413,7 +413,10 @@ describe('WorkflowTasksPage', () => {
     await screen.findByTestId('workflow-tasks-mobile');
     fireEvent.click(await screen.findByText('Task A'));
 
-    expect(Actions.mock.calls.some(([props]) => props.onlyIcon === true)).toBe(true);
+    expect(Actions).toHaveBeenCalledWith(
+      expect.objectContaining({ onlyIcon: true, MobileDrawer: expect.any(Function) }),
+      expect.anything(),
+    );
     expect(holder.navigate).toHaveBeenCalledWith('/mobile/page/workflow-tasks/demo/pending/1');
   });
 
@@ -632,7 +635,8 @@ describe('WorkflowTasksPage', () => {
 
   it('keeps the mobile list mounted for task types with a mobile detail modal', async () => {
     const { registry } = createTaskTypes({
-      MobileDetailModal: ({ record, children }) => record && <div role="dialog">{children}</div>,
+      MobileDetailModal: ({ record, children, MobileDrawer }) =>
+        MobileDrawer && <MobileDrawer open={Boolean(record)}>{children}</MobileDrawer>,
     });
     const demoTasks = {
       listMine: vi.fn().mockResolvedValue({ data: { data: [{ id: 9, title: 'Open me' }], meta: { count: 1 } } }),
@@ -644,7 +648,9 @@ describe('WorkflowTasksPage', () => {
     holder.ctx = makeCtx(registry, { demoTasks, userWorkflowTasks });
     renderWithApp(<WorkflowTasksPage />);
     fireEvent.click(await screen.findByText('Open me'));
-    expect(await screen.findByRole('dialog')).toHaveTextContent('detail:Open me');
+    const detail = await screen.findByRole('dialog');
+    expect(detail).toHaveTextContent('detail:Open me');
+    expect(detail.closest('.ant-drawer-bottom')).toBeInTheDocument();
     expect(screen.getByTestId('workflow-task-list-region')).toBeInTheDocument();
   });
 
