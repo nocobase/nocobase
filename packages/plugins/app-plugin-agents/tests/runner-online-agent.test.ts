@@ -765,7 +765,10 @@ it('preserves directory defaults, personal eligibility and offline reasons, and 
     user: 'alice',
   });
   expect(catalog.status).toBe(200);
-  expect(catalog.body).toEqual({ data: alice, meta: { total: alice.length } });
+  expect(catalog.body).toEqual({
+    data: alice,
+    meta: { total: alice.length, chatAgentsAvailable: false },
+  });
   expect(directory).toHaveBeenCalledExactlyOnceWith(
     'alice',
     expect.any(Function),
@@ -774,7 +777,10 @@ it('preserves directory defaults, personal eligibility and offline reasons, and 
     user: 'bob',
   });
   expect(bobCatalog.status).toBe(200);
-  expect(bobCatalog.body).toEqual({ data: bob, meta: { total: bob.length } });
+  expect(bobCatalog.body).toEqual({
+    data: bob,
+    meta: { total: bob.length, chatAgentsAvailable: false },
+  });
   expect(directory).toHaveBeenLastCalledWith('bob', expect.any(Function));
 });
 

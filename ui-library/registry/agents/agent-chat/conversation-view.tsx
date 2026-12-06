@@ -346,7 +346,12 @@ function ConversationBody({
         offered,
         panel.newAgentId,
         panel.lastAgentId ?? null,
-      ) ?? (chatMode.mode === 'online' ? (offered?.[0] ?? null) : null));
+      ) ??
+      // A Chat Agent chat, or a kind the person switched to, starts with its first agent.
+      (chatMode.mode === 'online' ||
+      (chatMode.mode !== null && panel.agentMode === chatMode.mode)
+        ? (offered?.[0] ?? null)
+        : null));
   // A new chat with a Chat Agent goes to the model it stands for.
   const chatTarget = target?.mode === 'online';
 
