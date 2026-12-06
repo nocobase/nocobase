@@ -1,4 +1,5 @@
-import { setTimeout } from 'node:timers/promises';
+import { once } from 'node:events';
+import { setImmediate, setTimeout } from 'node:timers/promises';
 import { parentPort, workerData } from 'node:worker_threads';
 
 import { serveWorkerTask } from '../src/worker.ts';
@@ -48,6 +49,13 @@ serveWorkerTask(async (task, { request, signal }) => {
       void request('ready').catch(() => {});
       return waiting;
     }
+    case 'unawaited-request':
+      void request('ready');
+      await once(signal, 'abort');
+      // Give Node a turn to report an unhandled rejection before the handler exits.
+      await setImmediate();
+      signal.throwIfAborted();
+      return;
     case 'blocked-request':
       return request('ready');
     default:

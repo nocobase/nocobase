@@ -282,7 +282,8 @@ describe('runWorkerTask', () => {
       },
     ],
     ['blocked-request', { status: 'interrupted' }],
-  ])('settles a %s worker after cancellation', async (task, outcome) => {
+    ['unawaited-request', { status: 'interrupted' }],
+  ])('settles the %s worker after cancellation', async (task, outcome) => {
     const controller = new AbortController();
     expect(
       await runWorkerTask({

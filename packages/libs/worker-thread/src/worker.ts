@@ -58,8 +58,8 @@ export function serveWorkerTask<
     port.postMessage(message);
   };
 
-  const request = (payload: TRequest): Promise<TResponse> =>
-    new Promise((resolve, reject) => {
+  const request = (payload: TRequest): Promise<TResponse> => {
+    const response = new Promise<TResponse>((resolve, reject) => {
       if (finished) {
         reject(new Error('The worker task has finished.'));
         return;
@@ -74,6 +74,10 @@ export function serveWorkerTask<
       });
       pending.set(id, { resolve, reject });
     });
+    // Fire-and-forget requests must not crash the worker when they are rejected.
+    void response.catch(() => {});
+    return response;
+  };
 
   const rejectPending = (reason: unknown): void => {
     for (const reply of pending.values()) reply.reject(reason);
