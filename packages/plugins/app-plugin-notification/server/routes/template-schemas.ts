@@ -70,14 +70,14 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
       .array(
         z.object({
           type: z.string(),
-          policy: z.enum(['required', 'on', 'off']),
+          policy: z.enum(['required', 'on', 'off', 'sender']),
           adjustable: z.boolean(),
         }),
       )
       .optional()
       .meta({
         description:
-          'Per channel type: always sent, on or off by default, and whether a person may change it. Absent for a kind `notify()` does not send.',
+          'Per channel type: always sent, on or off by default, or selected by the sender, and whether a person may change it. Absent for a kind `notify()` does not send.',
       }),
   })
   .meta({ ref: 'NotificationKind' });

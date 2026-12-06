@@ -204,6 +204,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'По выбору отправителя',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

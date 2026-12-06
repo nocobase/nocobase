@@ -39,7 +39,7 @@ export interface NotificationTemplateChannel {
 
 /**
  * How a notification kind uses a channel type: `required` always sends and a person cannot turn it off, `on` sends
- * unless the person turned it off, `off` sends only when the person turned it on. The in-app inbox is always `required`.
+ * unless the person turned it off, `off` sends only when the person turned it on. For kinds with personal preferences the in-app inbox is always `required`.
  */
 export type NotificationChannelPolicy = 'required' | 'on' | 'off';
 
@@ -47,8 +47,9 @@ export type NotificationChannelPolicy = 'required' | 'on' | 'off';
 export interface NotificationKindChannelPolicy {
   /** The channel type (message family): `in-app`, `email`, `web-push`. */
   readonly type: string;
-  readonly policy: NotificationChannelPolicy;
-  /** Whether a person may change it: every policy except `required`. */
+  /** `sender` means the caller selects this type per event. */
+  readonly policy: NotificationChannelPolicy | 'sender';
+  /** Whether a person may change it in their preferences. */
   readonly adjustable: boolean;
 }
 

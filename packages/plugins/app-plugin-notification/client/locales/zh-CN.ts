@@ -192,6 +192,7 @@ const zhCN: NotificationResource = {
   },
   kinds: {
     policies: {
+      sender: '由发送方选择',
       required: '必发',
       on: '默认开',
       off: '默认关',

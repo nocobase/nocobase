@@ -28,6 +28,11 @@ export interface NotificationPreferencesView {
   readonly email?: string;
   /** The channel types an enabled channel can reach the person on, in configuration order. */
   readonly channelTypes: readonly string[];
+  /** Categories used by the inbox filter, including kinds managed by their sender. */
+  readonly categories?: readonly Pick<
+    NotificationPreferenceKind,
+    'categoryKey' | 'category'
+  >[];
   readonly kinds: readonly NotificationPreferenceKind[];
 }
 

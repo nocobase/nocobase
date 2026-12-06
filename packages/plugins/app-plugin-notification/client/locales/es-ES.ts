@@ -205,6 +205,7 @@ const esES: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'A elección del remitente',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

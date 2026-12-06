@@ -205,6 +205,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Selecionado pelo remetente',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

@@ -205,6 +205,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Do người gửi chọn',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

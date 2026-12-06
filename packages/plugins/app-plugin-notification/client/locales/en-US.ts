@@ -201,6 +201,7 @@ const enUS = {
   },
   kinds: {
     policies: {
+      sender: 'Selected by sender',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

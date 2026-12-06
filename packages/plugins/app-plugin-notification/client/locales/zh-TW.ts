@@ -193,6 +193,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: '由傳送方選擇',
       required: '必發',
       on: '預設開',
       off: '預設關',
