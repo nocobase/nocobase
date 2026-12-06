@@ -18,8 +18,6 @@ const chatZhCN: ChatLocale = {
         '当前模型不支持「{{requested}}」思考等级，本次回复使用了厂商默认设置。',
       warning: '模型可能未在本次回复中应用「{{level}}」思考等级。',
     },
-    executionFailed:
-      '执行失败。再次执行前请查看已保存历史，核对可能已完成的操作。',
     untitled: '未命名对话',
     renamed: '标题已修改',
     archivedNamed: '已归档“{{title}}”',

@@ -1026,8 +1026,28 @@ const jaJP: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'ja-JP'),
     review: withPluralForms(panelEnUS.chat.review, 'ja-JP'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ja-JP'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'ja-JP'),
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
+    failure: {
+      failed: '返信に失敗しました',
+      unknown: '結果は未確認です',
+      cancelled: 'キャンセルしました',
+      check:
+        '一部の操作はすでに完了している可能性があります。再送信する前に確認してください。',
+      disconnected:
+        '接続が切断されました。この返信はすでに完了している可能性があります。履歴を更新して確認してから、再送信するかどうかを決めてください。',
+      unconfirmed:
+        '一部の操作はすでに完了している可能性があります。履歴を更新して確認してから、再送信するかどうかを決めてください。',
+      resend: '再送信',
+      details: '詳細を表示',
+      hideDetails: '詳細を閉じる',
+      retry: '再試行',
+      log: '実行ログを表示',
+      hideLog: '実行ログを閉じる',
+      retryFailed:
+        '実行を再開できませんでした。会話を更新してください。すでに再試行されている可能性があります。',
+      sendAgain:
+        '再試行してもメッセージが Agent に再度渡されない可能性があります。続けるには再送信するか、実行ログを確認してください。',
+    },
     thinking: {
       levels: {
         'provider-default': 'デフォルト',
@@ -1048,9 +1068,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       choose: '思考レベル：{{level}}',
       useDefault: 'プロバイダーの既定値を使う',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      '実行に失敗しました。再試行する前に保存された会話を確認してください。',
     fileInputFailures: {
       imageCapability:
         'このモデルには画像入力が設定されていません。画像対応が確認済みのモデルに切り替えてください。',
@@ -1243,13 +1260,11 @@ const jaJP: LocaleResource<typeof enUS> = {
       noEvidence: '検証可能なウェブ上の根拠は返されませんでした。',
       sources: 'ソース',
     },
-    retrySaving: '保存を再試行',
     cancel: 'キャンセル',
     editMessage: '編集',
     copyMessage: 'コピー',
     refreshReply: '再生成',
     copyFailed: 'メッセージをコピーできませんでした。',
-    resendConfirm: '再送信',
     resend: {
       rejected:
         'メッセージは再送信されませんでした。編集内容は残してあります。',
@@ -1273,15 +1288,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       waiting: 'Agent を待っています…',
       thinking: '考えています…',
       stopping: '停止を要求しました。Agent の終了を待っています…',
-      completed: '完了しました。',
-      cancelled:
-        'キャンセルしました。繰り返す前に、完了している可能性のある操作を確認してください。',
-      failed:
-        '応答に失敗しました。もう一度送るか決める前に履歴を確認してください。',
-      unknown:
-        '結果または履歴の保存が確認できていません。もう一度送るか決める前に履歴を更新してください。',
-      effectReview:
-        '一部の操作が完了している可能性があります。繰り返す前に結果を確認してください。',
     },
     historicalReadOnly:
       'この過去の会話は閲覧専用です。続けるには新しいチャットを始めてください。',

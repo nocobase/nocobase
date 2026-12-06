@@ -270,7 +270,6 @@ export interface ProcessScenario {
     /** The agent works on the conversation (a queued message still waits). */
     readonly working?: boolean;
     readonly failure?: {
-      readonly started: boolean;
       /** Retry carries the message over: the run failed before its agent had it. */
       readonly retry?: boolean;
       /** The agent may have had the message: only sending it again continues. */
@@ -1286,8 +1285,8 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
           '24. 执行机掉线 / 回复中断',
         ),
         note: L(
-          'A red card with the reason: the agent already had the message, so it asks to send it again and offers the run’s record.',
-          '红色卡写原因：Agent 已收到消息，提示重新发送并提供查看运行记录',
+          'A Reply failed card with the reason: the agent already had the message, so it asks to send it again and offers the run’s record.',
+          '「回复失败」卡写原因：Agent 已收到消息，提示重新发送并提供查看运行记录',
         ),
         conversation: L('Full build', '完整构建'),
         messages: [
@@ -1305,7 +1304,7 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
                 reason: 'runnerOffline',
               }),
             ]),
-            failure: { started: true, sendAgain: true },
+            failure: { sendAgain: true },
           },
         ],
       },
@@ -1334,7 +1333,7 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
                 reason: 'startTimeout',
               }),
             ]),
-            failure: { started: false, retry: true },
+            failure: { retry: true },
           },
         ],
       },

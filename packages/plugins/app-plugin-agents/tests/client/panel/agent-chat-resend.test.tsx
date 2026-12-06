@@ -31,6 +31,9 @@ const control = vi.hoisted(() => ({
   splitAssistant: false,
   hideUser: false,
   noAnswerText: false,
+  /** The reply saved a failed outcome while its started actions still need checking. */
+  effectReview: false,
+  streamError: false,
   resend: vi.fn<(options: OnlineAgentResendOptions) => void>(),
 }));
 vi.mock('../../../client/chat.js', async () => {
@@ -64,6 +67,18 @@ vi.mock('../../../client/chat.js', async () => {
                       type: 'reasoning' as const,
                       text: 'Still thinking',
                       state: 'done' as const,
+                    },
+                  ],
+                }
+              : {}),
+            ...(control.effectReview && message.role === 'assistant'
+              ? {
+                  parts: [
+                    ...message.parts,
+                    {
+                      type: 'data-notice' as const,
+                      id: 'execution-status',
+                      data: { type: 'failed', title: 'Interrupted' },
                     },
                   ],
                 }
@@ -116,8 +131,26 @@ vi.mock('../../../client/chat.js', async () => {
           })),
       };
     },
+    useChatStream: (id: string | null) => {
+      const original = demo.useChatStream(id);
+      return control.streamError
+        ? { status: 'error' as const, error: new Error('Disconnected') }
+        : original;
+    },
     useConversation: (id: string | null) => {
       const original = demo.useConversation(id);
+      if (control.effectReview && original.data)
+        return {
+          ...original,
+          data: {
+            ...original.data,
+            execution: {
+              status: 'idle' as const,
+              outcome: 'failed' as const,
+              requiresEffectReview: true,
+            },
+          },
+        };
       return control.archived && original.data
         ? {
             ...original,
@@ -134,6 +167,8 @@ afterEach(() => {
   control.splitAssistant = false;
   control.hideUser = false;
   control.noAnswerText = false;
+  control.effectReview = false;
+  control.streamError = false;
   control.resend.mockClear();
   resetChatDemo();
 });
@@ -431,4 +466,53 @@ it('puts the time and the actions on one row: time, copy, edit under a person; t
   expect(
     order(reply.querySelector('[data-chat-hover-row]')!).slice(0, 3),
   ).toEqual(['time', 'Copy', 'Regenerate']);
+});
+
+/** The reply cards in the log, each with its state and its buttons in order. */
+function replyCards() {
+  return [
+    ...document.querySelectorAll<HTMLElement>(
+      '[data-chat-part="reply-status"]',
+    ),
+  ].map((card) => ({
+    status: card.dataset.status,
+    text: card.textContent,
+    buttons: within(card)
+      .queryAllByRole('button')
+      .map((button) => button.textContent),
+  }));
+}
+
+it('says a failed reply whose actions still need checking is not confirmed, in the reply, with Refresh history first', async () => {
+  control.effectReview = true;
+  panel();
+  await waitFor(() => expect(replyCards()).toHaveLength(1));
+  const [card] = replyCards();
+  expect(card).toMatchObject({
+    status: 'unknown',
+    buttons: ['Refresh history', 'Resend'],
+  });
+  expect(card!.text).toContain('Result not confirmed');
+  expect(card!.text).toContain('Refresh history to check them');
+  // In the reply, not after it, and nothing repeats it above the composer.
+  expect(
+    document
+      .querySelector('[data-chat-part="reply-status"]')!
+      .closest('[data-chat-message="assistant"]'),
+  ).not.toBeNull();
+  expect(document.querySelector('[data-chat-ended]')).toBeNull();
+  expect(screen.queryByRole('alert', { name: /Some actions/u })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Resend' }));
+  await waitFor(() => expect(control.resend).toHaveBeenCalledOnce());
+});
+
+it('offers Refresh history and Resend, and nothing else, when the connection drops', async () => {
+  control.streamError = true;
+  panel();
+  await waitFor(() => expect(replyCards()).toHaveLength(1));
+  expect(replyCards()[0]).toMatchObject({
+    status: 'unknown',
+    buttons: ['Refresh history', 'Resend'],
+  });
+  expect(replyCards()[0]!.text).toContain('The connection was interrupted');
 });

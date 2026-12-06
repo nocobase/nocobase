@@ -63,13 +63,11 @@ const agentChatZhCN: AgentChatLocale = {
       noEvidence: '未返回可验证的网络证据。',
       sources: '来源',
     },
-    retrySaving: '重试保存',
     cancel: '取消',
     editMessage: '编辑',
     copyMessage: '复制',
     refreshReply: '重新生成',
     copyFailed: '无法复制消息。',
-    resendConfirm: '重新发送',
     resend: {
       rejected: '消息未重新发送，已保留编辑内容。',
       unknown:
@@ -89,14 +87,7 @@ const agentChatZhCN: AgentChatLocale = {
       waiting: '等待 Agent 响应…',
       thinking: '正在思考…',
       stopping: '已请求停止，等待 Agent 确认结束…',
-      completed: '已完成。',
-      cancelled: '已取消。再次执行前请核对可能已完成的操作。',
-      failed: '响应失败。请先查看历史，再决定是否重新发送。',
-      unknown: '结果或历史保存尚未确认。请刷新历史后再决定是否重新发送。',
-      effectReview: '部分操作可能已完成，再次执行前请核对结果。',
     },
-    executionFailed:
-      '执行失败。再次执行前请查看已保存历史，核对可能已完成的操作。',
     historicalReadOnly: '历史会话仅供查看，请新建聊天以继续。',
     connectionUnknown:
       '连接已中断，结果待确认。请刷新已保存历史后决定是否再次发送。',
@@ -262,9 +253,17 @@ const agentChatZhCN: AgentChatLocale = {
       taken: 'Agent 已收到，无法撤回',
     },
     failure: {
-      interrupted: '回复中断',
-      notStarted: 'Agent 没能开始回复',
-      generic: '运行在 Agent 完成前结束了。可以重试，或查看运行记录。',
+      failed: '回复失败',
+      unknown: '结果未确认',
+      cancelled: '已取消',
+      check: '部分操作可能已经完成，再次发送前请先核对。',
+      disconnected:
+        '连接中断，这条回复可能已经完成。请先刷新历史确认，再决定是否重新发送。',
+      unconfirmed:
+        '部分操作可能已经完成。请先刷新历史确认，再决定是否重新发送。',
+      resend: '重新发送',
+      details: '查看详情',
+      hideDetails: '收起详情',
       retry: '重试',
       log: '查看运行记录',
       hideLog: '收起运行记录',
