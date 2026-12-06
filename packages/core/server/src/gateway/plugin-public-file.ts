@@ -10,10 +10,31 @@
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { getPluginPackagePrefixes, isValidPackageName } from '../../../utils/plugin-package';
-import { resolvePluginSourcePath, resolvePluginStoragePath } from '../../../utils/plugin-symlink';
+import { getPluginSourceRoots, resolvePluginSourcePath, resolvePluginStoragePath } from '../../../utils/plugin-symlink';
 
 const pluginDocument = /^(?:README(?:\.[a-zA-Z0-9_-]+)?|CHANGELOG)\.md$/;
 const documentImage = /\.(?:png|jpe?g|gif|webp|svg|avif)$/i;
+
+async function isInPluginRoot(packageDir: string, modulesDir: string) {
+  const roots = [
+    modulesDir,
+    ...getPluginSourceRoots(resolvePluginStoragePath()),
+    ...(process.env.PLUGIN_PATH || '')
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  ];
+  for (const root of roots) {
+    const canonical = await realpath(root).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT' && error.code !== 'ENOTDIR') throw error;
+      return null;
+    });
+    if (canonical && canonical !== path.parse(canonical).root && packageDir.startsWith(canonical + path.sep)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export async function resolvePluginPublicFile(resource: string): Promise<string | undefined> {
   try {
@@ -29,15 +50,26 @@ export async function resolvePluginPublicFile(resource: string): Promise<string 
     const asset = parts.join('/');
     const clientAsset = parts[0] === 'dist' && ['client', 'client-v2'].includes(parts[1]) && parts.length > 2;
     const image = documentImage.test(asset) && (parts.length === 1 || ['assets', 'docs', 'images'].includes(parts[0]));
-    if (!clientAsset && !pluginDocument.test(asset) && !image) {
+    const dayjsManifest = packageName === 'dayjs' && asset === 'package.json';
+    if (!dayjsManifest && !clientAsset && !pluginDocument.test(asset) && !image) {
       return;
     }
 
     const modulesDir = process.env.NODE_MODULES_PATH || path.resolve('node_modules');
     const packageDir = await realpath(path.join(modulesDir, packageName));
-    const manifest = JSON.parse(await readFile(path.join(packageDir, 'package.json'), 'utf8'));
+    if (!(await isInPluginRoot(packageDir, modulesDir))) {
+      return;
+    }
+    const manifestPath = path.join(packageDir, 'package.json');
+    if ((await realpath(manifestPath)) !== manifestPath || !(await stat(manifestPath)).isFile()) {
+      return;
+    }
+    const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
     if (manifest?.name !== packageName) {
       return;
+    }
+    if (dayjsManifest) {
+      return manifestPath;
     }
     // Custom plugins need not use the configured package prefixes or declare plugin metadata.
     if (

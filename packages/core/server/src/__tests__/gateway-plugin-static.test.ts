@@ -14,13 +14,15 @@ import { supertest } from '@nocobase/test';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { Gateway } from '../gateway';
 import { resolvePluginPublicFile } from '../gateway/plugin-public-file';
+import { getDepPkgPath, getPackageDirByExposeUrl, getPackageFilePath } from '../plugin-manager/clientStaticUtils';
 
 let root: string;
 let plugin: string;
 
 beforeAll(async () => {
   root = await realpath(await mkdtemp(path.join(os.tmpdir(), 'plugin-public-files-')));
-  plugin = path.join(root, 'workspace-plugin');
+  plugin = path.join(root, 'plugins', 'workspace-plugin');
+  vi.stubEnv('PLUGIN_PATH', path.join(root, 'plugins'));
   const modules = path.join(root, 'node_modules');
   await mkdir(path.join(modules, '@example'), { recursive: true });
   await mkdir(path.join(plugin, 'dist/client'), { recursive: true });
@@ -37,6 +39,14 @@ beforeAll(async () => {
   await mkdir(unscoped);
   await writeFile(path.join(unscoped, 'package.json'), JSON.stringify({ name: 'example-plugin', nocobase: {} }));
   await writeFile(path.join(unscoped, 'CHANGELOG.md'), 'changes');
+  const dayjs = path.join(modules, 'dayjs');
+  await mkdir(dayjs);
+  await writeFile(path.join(dayjs, 'package.json'), JSON.stringify({ name: 'dayjs', version: '1.0.0' }));
+  const external = path.join(root, 'untrusted');
+  await mkdir(external);
+  await writeFile(path.join(external, 'package.json'), JSON.stringify({ name: 'external', nocobase: {} }));
+  await writeFile(path.join(external, 'README.md'), 'private document');
+  await symlink(external, path.join(modules, 'external'), 'dir');
   const dependency = path.join(modules, 'ordinary-dependency');
   await mkdir(dependency);
   await writeFile(path.join(dependency, 'package.json'), JSON.stringify({ name: 'ordinary-dependency' }));
@@ -86,4 +96,29 @@ it('serves the public file and returns a terminal 404 for a private file', async
   const prefix = '/console/static/plugins/@example/example';
   await client.get(prefix + '/dist/client/index.js').expect(200, 'client bundle');
   await client.get(prefix + '/package.json').expect(404, '');
+});
+
+it('serves only the explicitly public dependency manifest', async () => {
+  const client = supertest.agent(Gateway.getInstance().getCallback());
+  await client.get('/console/static/plugins/dayjs/package.json').expect(200, { name: 'dayjs', version: '1.0.0' });
+  await client.get('/console/static/plugins/ordinary-dependency/package.json').expect(404);
+});
+
+it('rejects a linked package outside the configured plugin roots', async () => {
+  expect(await resolvePluginPublicFile('external/README.md')).toBeUndefined();
+});
+
+it('keeps package lookup confined to valid names and resolves manifests hidden by exports', async () => {
+  const exportsDir = path.join(root, 'node_modules', 'exports-only');
+  await mkdir(exportsDir);
+  const manifest = path.join(exportsDir, 'package.json');
+  await writeFile(manifest, JSON.stringify({ name: 'exports-only', exports: './entry.js' }));
+  await writeFile(path.join(exportsDir, 'entry.js'), '');
+  expect(getDepPkgPath('exports-only', root)).toBe(manifest);
+  expect(getDepPkgPath('dayjs', root)).toBe(path.join(root, 'node_modules', 'dayjs', 'package.json'));
+  for (const name of ['', '.', '..', '%2e%2e']) {
+    expect(() => getDepPkgPath(name, root)).toThrow('Invalid plugin package name');
+    expect(() => getPackageDirByExposeUrl('/console/static/plugins/' + name)).toThrow();
+  }
+  expect(() => getPackageFilePath('dayjs', '../private.txt')).toThrow();
 });

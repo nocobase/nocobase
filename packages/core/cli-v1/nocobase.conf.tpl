@@ -30,6 +30,9 @@ map $request_uri $legacy_file_app {
 server {
     listen 80;
     server_name _;
+
+    # Check only the path. Query values may legitimately contain a backslash.
+    if ($request_uri ~* "^[^?]*(?:%5c|\\x5c)") { return 400; }
     root {{cwd}}/node_modules/@nocobase/app/dist/client;
     index index.html;
     client_max_body_size 0;
@@ -96,32 +99,14 @@ server {
         autoindex off;
     }
 
-    location {{publicPath}}static/plugins/ {
-        alias {{cwd}}/node_modules/;
+    location ^~ {{publicPath}}static/plugins/ {
+        # Let the gateway validate package roots and public assets, including workspace-linked plugins.
+        proxy_pass http://127.0.0.1:{{apiPort}};
+        proxy_set_header Host $final_host;
+        proxy_set_header X-Forwarded-Proto $upstream_x_forwarded_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         expires 365d;
-        add_header Cache-Control "public";
         access_log off;
-        autoindex off;
-
-        location ~ ^/static/plugins/@([^/]+)/([^/]+)/dist/client/(.*)$ {
-            allow all;
-        }
-
-        location ~ ^/static/plugins/([^/]+)/dist/client/(.*)$ {
-            allow all;
-        }
-
-        location ~ ^/static/plugins/@([^/]+)/([^/]+)/dist/client-v2/(.*)$ {
-            allow all;
-        }
-
-        location ~ ^/static/plugins/([^/]+)/dist/client-v2/(.*)$ {
-            allow all;
-        }
-
-        location ~ ^/static/plugins/(.*)$ {
-            deny all;
-        }
     }
 
     location = {{v2PublicPathNoTrailingSlash}} {
