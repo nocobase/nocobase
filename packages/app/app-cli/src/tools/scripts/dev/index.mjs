@@ -110,7 +110,7 @@ const spawnDevProcess = (label, command, args, env, options = {}) => {
     env,
     stdio:
       options.stdio ??
-      (options.filterViteStartup ? ['inherit', 'pipe', 'pipe'] : 'inherit'),
+      (options.filterViteStartup ? ['ignore', 'pipe', 'pipe'] : 'inherit'),
   });
 
   if (options.filterViteStartup) {
