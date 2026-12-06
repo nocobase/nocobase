@@ -181,9 +181,27 @@ describe.each([false, true])('global MCP tool permissions (underscored: %s)', (u
     expect((await manager.listMCPTools())['test-server'][0].permission).toBe('ALLOW');
   });
 
-  it('enforces cascading deletion even for a bulk model delete without individual hooks', async () => {
+  it.skipIf(process.env.DB_DIALECT !== 'postgres')('clears an override committed during client deletion', async () => {
+    const repo = permissions();
+    const count = repo.count.bind(repo);
+    const check = vi.spyOn(repo, 'count').mockImplementationOnce(async (options) => {
+      const visible = await count(options);
+      await manager.updateMCPToolPermission('mcp-test-server-write-data', 'ALLOW');
+      return visible;
+    });
+    await clients().destroy({ filterByTk: 'test-server' });
+    expect(check).toHaveBeenCalled();
+    expect(await permissions().count()).toBe(0);
+  });
+
+  it('discards stale overrides when recreating a client after a hookless bulk delete', async () => {
     await manager.updateMCPToolPermission('mcp-test-server-get-data', 'ASK');
+    expect(
+      await app.db.sequelize.getQueryInterface().getForeignKeyReferencesForTable(permissionModel().getTableName()),
+    ).toEqual([]);
     await app.db.getModel('aiMcpClients').destroy({ where: { name: 'test-server' }, hooks: false });
+    expect(await permissions().count()).toBe(1);
+    await clients().create({ values: { name: 'test-server', transport: 'http' } });
     expect(await permissions().count()).toBe(0);
   });
 
