@@ -24,7 +24,10 @@ import type {
 } from '../shared/preferences.js';
 import { NotificationLogs } from './logs.js';
 import type { NotificationKindRuntime } from './templates.js';
-import type { NotificationTemplateContent } from '../shared/templates.js';
+import type {
+  NotificationTemplateContent,
+  NotificationTemplateText,
+} from '../shared/templates.js';
 import {
   DatabaseNotificationPreferenceStore,
   type NotificationPreferenceStore,
@@ -644,6 +647,27 @@ export class NotificationManager<
       )
     )
       throw new Error('Notification to must list application user ids.');
+    const { channelTypes } = input;
+    if (kind.channelSelection === 'sender' && channelTypes === undefined)
+      throw new Error('A sender-managed notification requires channelTypes.');
+    if (kind.channelSelection === 'recipient' && channelTypes !== undefined)
+      throw new Error(
+        'Only a sender-managed notification accepts channelTypes.',
+      );
+    if (
+      channelTypes !== undefined &&
+      (!Array.isArray(channelTypes) ||
+        Array.from<unknown>(channelTypes).some(
+          (type) => !kind.policies.some((policy) => policy.type === type),
+        ))
+    )
+      throw new Error(
+        'Notification channelTypes must list channel types declared by the kind.',
+      );
+    const policies =
+      channelTypes === undefined
+        ? kind.policies
+        : kind.policies.filter(({ type }) => channelTypes.includes(type));
     const idempotencyKey =
       input.idempotencyKey ?? `notify:${kindId}:${randomUUID()}`;
     validateNotificationIdempotencyKey(idempotencyKey);
@@ -653,6 +677,7 @@ export class NotificationManager<
     const requestFingerprint = notifyRequestFingerprint({
       kind: kindId,
       to: userIds,
+      channelTypes,
       data: input.data,
       target: input.target,
       source,
@@ -675,7 +700,7 @@ export class NotificationManager<
       if (existing) return outcome(existing);
     }
     const skipped: NotificationNotifyResult['skipped'][number][] = [];
-    if (!userIds.length) {
+    if (!userIds.length || !policies.length) {
       if (input.idempotencyKey === undefined) return { kind: kindId, skipped };
       return outcome(
         await this.sendExpanded({
@@ -688,7 +713,7 @@ export class NotificationManager<
         }),
       );
     }
-    const adjustable = kind.policies.filter(({ adjustable }) => adjustable);
+    const adjustable = policies.filter(({ adjustable }) => adjustable);
     const choices = new Map<string, boolean>();
     if (adjustable.length)
       for (const record of await this.preferences.listForKind(kindId, userIds))
@@ -716,9 +741,9 @@ export class NotificationManager<
     const recipients: ExpandedRecipient[] = [];
     let unavailableRequiredType: string | undefined;
     let hasRequiredDelivery = false;
-    for (const { type, policy } of kind.policies) {
+    for (const { type, policy } of policies) {
       const receivers = userIds.filter((userId) => {
-        if (policy === 'required') return true;
+        if (policy === 'sender' || policy === 'required') return true;
         const chosen = choices.get(`${userId}\u0000${type}`);
         const receives = chosen ?? policy === 'on';
         if (!receives)
@@ -991,19 +1016,27 @@ export class NotificationManager<
         record.enabled,
       ]),
     );
+    const categories = new Map<string, NotificationTemplateText>();
     const kinds = (this.options.kinds?.list() ?? []).flatMap((view) => {
-      const channels = (view.policies ?? [])
-        .filter(({ type }) => reachable.includes(type))
-        .map(({ type, policy, adjustable }) => ({
-          type,
-          policy,
-          adjustable,
-          enabled:
-            policy === 'required' ||
-            (adjustable
-              ? (choices.get(`${view.id}\u0000${type}`) ?? policy === 'on')
-              : policy === 'on'),
-        }));
+      const policies = view.policies?.filter(({ type }) =>
+        reachable.includes(type),
+      );
+      if (!policies?.length) return [];
+      if (!categories.has(view.categoryKey))
+        categories.set(view.categoryKey, view.category);
+      const channels = policies.flatMap(({ type, policy, adjustable }) => {
+        if (policy === 'sender') return [];
+        return [
+          {
+            type,
+            policy,
+            adjustable,
+            enabled:
+              policy === 'required' ||
+              (choices.get(`${view.id}\u0000${type}`) ?? policy === 'on'),
+          },
+        ];
+      });
       return channels.length
         ? [
             {
@@ -1018,7 +1051,14 @@ export class NotificationManager<
           ]
         : [];
     });
-    return { channelTypes: reachable, kinds };
+    return {
+      channelTypes: reachable,
+      kinds,
+      categories: Array.from(categories, ([categoryKey, category]) => ({
+        categoryKey,
+        category,
+      })),
+    };
   }
 
   /** Records `userId`'s choices. Every change must name a kind's adjustable channel type, or nothing is saved. */
@@ -1030,7 +1070,7 @@ export class NotificationManager<
       const policy = this.options.kinds
         ?.kind(change.kind)
         ?.policies.find(({ type }) => type === change.channelType);
-      if (!policy)
+      if (!policy || policy.policy === 'sender')
         throw new NotificationPreferenceError(
           'NOTIFICATION_PREFERENCE_UNKNOWN',
           index,

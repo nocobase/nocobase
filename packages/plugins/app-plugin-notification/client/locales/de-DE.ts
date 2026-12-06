@@ -205,6 +205,7 @@ const deDE: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Vom Absender gewählt',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

@@ -206,6 +206,7 @@ const frFR: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Au choix de l’expéditeur',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

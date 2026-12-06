@@ -33,13 +33,14 @@ export function notificationRequestFingerprint<
 }
 
 /**
- * What makes two `notify()` calls the same request: the kind, the people, the data, the target and the source. The
+ * What makes two `notify()` calls the same request: the kind, people, selected channel types, data, target and source. The
  * messages are left out on purpose, because they follow each person's preferences and language at the time of the
  * first call: a repeat after a preference changed is still the same request and returns the first send.
  */
 export function notifyRequestFingerprint(input: {
   readonly kind: string;
   readonly to: readonly string[];
+  readonly channelTypes?: readonly string[];
   readonly data?: unknown;
   readonly target?: unknown;
   readonly source?: { readonly type: string; readonly referenceId?: string };
@@ -48,6 +49,9 @@ export function notifyRequestFingerprint(input: {
     {
       kind: input.kind,
       to: [...input.to].sort(compareCanonicalStrings),
+      channelTypes:
+        input.channelTypes &&
+        [...new Set(input.channelTypes)].sort(compareCanonicalStrings),
       data: input.data ?? {},
       target: input.target,
       source: input.source,

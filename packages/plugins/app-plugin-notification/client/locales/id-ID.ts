@@ -203,6 +203,7 @@ const idID: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Dipilih oleh pengirim',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

@@ -200,6 +200,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: '送信側が選択',
       required: '必須',
       on: '既定でオン',
       off: '既定でオフ',

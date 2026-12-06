@@ -200,6 +200,7 @@ const koKR: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: '발신자가 선택',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',
