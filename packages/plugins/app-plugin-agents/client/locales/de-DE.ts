@@ -1054,11 +1054,40 @@ const deDE: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Mehr anzeigen', less: 'Weniger anzeigen' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'de-DE'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'de-DE'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Vollständige Ausgabe anzeigen',
+        hideFull: 'Vollständige Ausgabe ausblenden',
+        truncated: 'Die Ausgabe überschritt 64 KB und wurde gekürzt.',
+        unavailable: 'Die gespeicherte Ausgabe konnte nicht gelesen werden.',
+        loading: 'Gespeicherte Ausgabe wird geladen…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'de-DE'),
     queue: withPluralForms(panelEnUS.chat.queue, 'de-DE'),
     code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     failure: {
+      detailsUnavailable:
+        'Die Details des Modellfehlers konnten nicht gelesen werden.',
+      detailsLoading: 'Details werden geladen…',
+      providerCode: 'Fehlercode des Anbieters: {{code}}',
+      providerStatus: 'HTTP-Status des Anbieters: {{status}}',
+      model: {
+        quota:
+          'Das Kontingent des Modelldiensts ist ausgeschöpft. Prüfen Sie das Kontingent oder das Ausgabenlimit des Kontos.',
+        rateLimit:
+          'Der Modelldienst hat zu viele Anfragen erhalten. Versuchen Sie es später erneut.',
+        authentication:
+          'Die Authentifizierung beim Modelldienst ist fehlgeschlagen. Bitten Sie einen Administrator, die Konfiguration zu prüfen.',
+        timeout:
+          'Die Anfrage hat das Zeitlimit überschritten. Versuchen Sie es erneut.',
+        contextOverflow:
+          'Die Unterhaltung hat das Kontextlimit des Modells überschritten. Beginnen Sie eine neue Unterhaltung.',
+        unavailable:
+          'Der Modelldienst ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.',
+      },
       failed: 'Antwort fehlgeschlagen',
       unknown: 'Ergebnis nicht bestätigt',
       cancelled: 'Abgebrochen',
@@ -1310,6 +1339,9 @@ const deDE: LocaleResource<typeof enUS> = {
     contextFailed:
       'Der ausgewählte Kontext konnte nicht gelesen oder die Nachricht nicht gesendet werden. Prüfen Sie die aktuelle Seite und versuchen Sie es erneut.',
     approval: {
+      denyReason: 'Grund (optional)',
+      confirmDeny: 'Ablehnung bestätigen',
+      cancelDeny: 'Abbrechen',
       request:
         'Dieses Tool benötigt Ihre Genehmigung, bevor es ausgeführt wird.',
       approve: 'Genehmigen',

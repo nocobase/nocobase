@@ -4,6 +4,7 @@ import {
   sharesRepo,
 } from './shares.js';
 import { runnerUIPage } from '../../online/agent/runner/projection.js';
+import { modelFailureDetailsSchema } from '../../../shared/model-failure.js';
 import { NativeMessages } from '../../online/agent/messages/projection.js';
 import { OnlineAgentConfigurator } from '../../online/agent/configuration.js';
 import { outputBlock, TERMINAL_RUN_STATUSES } from '@nocobase/agent-protocol';
@@ -1735,7 +1736,11 @@ export function createConversationService(
           await notice(
             unit,
             record,
-            { code: 'runFailed', runId: run.id, reason: run.failureReason },
+            {
+              code: 'runFailed',
+              runId: run.id,
+              reason: run.failureReason ?? 'unknown',
+            },
             run.id,
           );
         // The run's response now closes with its turn's footer, one revision on: a page showing it rereads it.
@@ -2150,6 +2155,20 @@ export function createConversationService(
   const service: ConversationService = {
     binding,
     shares,
+    async modelFailureDetails(userId, id, messageId) {
+      const conn = tx.read();
+      await owned(conn, userId, id);
+      const message = await messagesRepo(conn).findOne({
+        filter: { conversationId: id, id: messageId, role: 'assistant' },
+        select: (s) => s.fields('metadata'),
+      });
+      const details = modelFailureDetailsSchema.safeParse(
+        jsonObject(message?.metadata).modelFailureDetails,
+      );
+      if (!details.success || (!details.data.code && !details.data.status))
+        throw notFound('Message');
+      return details.data;
+    },
     async snapshotMessages(userId, id, query) {
       const conn = tx.read();
       const { record, share } = await conversationAccess(conn, userId, id);

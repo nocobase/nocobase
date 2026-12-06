@@ -33,6 +33,8 @@ import type {
   AppUIData,
   RunToolCall,
 } from '@nocobase/app-plugin-agents/client/chat';
+import { useSavedToolOutput } from '@nocobase/app-plugin-agents/client/chat';
+import { Button } from '#components/ui/button';
 import {
   Collapsible,
   CollapsibleContent,
@@ -221,6 +223,104 @@ export function TerminalOutput({
         </p>
       ) : null}
     </div>
+  );
+}
+
+function CompleteOutput({
+  output,
+  truncated = false,
+}: {
+  readonly output: string;
+  readonly truncated?: boolean;
+}): ReactElement {
+  const { t } = useChatTranslation();
+  return (
+    <pre
+      aria-label={t('chat.process.output.full')}
+      tabIndex={0}
+      className={cn(
+        'max-h-64 overflow-auto rounded-lg px-2.5 py-2 font-mono text-[11px] leading-relaxed break-all whitespace-pre-wrap',
+        TERMINAL,
+      )}
+      data-chat-full-output
+    >
+      {truncated ? (
+        <span className='block opacity-70'>
+          {t('chat.process.output.truncated')}
+        </span>
+      ) : null}
+      {output}
+    </pre>
+  );
+}
+
+function SavedToolOutput({
+  runId,
+  seq,
+  toolCallId,
+}: {
+  readonly runId: string;
+  readonly seq: number;
+  readonly toolCallId: string;
+}): ReactElement {
+  const { t } = useChatTranslation();
+  const query = useSavedToolOutput(runId, seq, toolCallId);
+  if (query.isError)
+    return (
+      <p role='alert' className='text-xs text-destructive'>
+        {t('chat.process.output.unavailable')}
+      </p>
+    );
+  if (!query.data)
+    return (
+      <p role='status' className='text-xs text-muted-foreground'>
+        {t('chat.process.output.loading')}
+      </p>
+    );
+  return <CompleteOutput {...query.data} />;
+}
+
+function FullOutputToggle({
+  preview,
+  result,
+  saved,
+  toolCallId,
+}: {
+  readonly preview: ReactNode;
+  readonly result: unknown;
+  readonly saved?: ProcessStep['savedOutput'];
+  readonly toolCallId: string;
+}): ReactElement {
+  const { t } = useChatTranslation();
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      {!open && preview}
+      <div>
+        <Button
+          size='sm'
+          variant='ghost'
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
+          {t(
+            open ? 'chat.process.output.hideFull' : 'chat.process.output.full',
+          )}
+        </Button>
+        {open &&
+          (saved ? (
+            <SavedToolOutput {...saved} toolCallId={toolCallId} />
+          ) : (
+            <CompleteOutput
+              output={
+                typeof result === 'string'
+                  ? result
+                  : (JSON.stringify(result, null, 2) ?? '')
+              }
+            />
+          ))}
+      </div>
+    </>
   );
 }
 
@@ -479,31 +579,36 @@ function StepRow({
     body.push(
       <WebSourceList key='sources' sources={sources} className='pl-16' />,
     );
-  if (generic && (part.input !== undefined || result !== undefined)) {
-    if (part.input !== undefined)
-      body.push(
-        <JsonBlock
-          key='input'
-          title={t('chat.process.input')}
-          value={part.input}
-        />,
-      );
-    if (result !== undefined)
-      body.push(
-        <JsonBlock
-          key='result'
-          title={t('chat.process.result')}
-          value={result}
-        />,
-      );
-  } else if (shownOutput.trim())
+  if (generic && part.input !== undefined)
     body.push(
-      <TerminalOutput
-        key='output'
-        output={shownOutput}
-        failed={step.status === 'failed'}
+      <JsonBlock
+        key='input'
+        title={t('chat.process.input')}
+        value={part.input}
       />,
     );
+  const preview = generic ? (
+    result === undefined ? null : (
+      <JsonBlock key='result' title={t('chat.process.result')} value={result} />
+    )
+  ) : shownOutput.trim() ? (
+    <TerminalOutput
+      key='output'
+      output={shownOutput}
+      failed={step.status === 'failed'}
+    />
+  ) : null;
+  if (step.savedOutput || outputTail(output).omitted > 0)
+    body.push(
+      <FullOutputToggle
+        key='full-output'
+        preview={preview}
+        result={result}
+        saved={step.savedOutput}
+        toolCallId={part.toolCallId}
+      />,
+    );
+  else if (preview) body.push(preview);
   if (!body.length)
     return (
       <div

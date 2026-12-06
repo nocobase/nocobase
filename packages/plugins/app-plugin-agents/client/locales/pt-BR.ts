@@ -1054,11 +1054,39 @@ const ptBR: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Mostrar mais', less: 'Mostrar menos' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'pt-BR'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'pt-BR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Ver saída completa',
+        hideFull: 'Ocultar saída completa',
+        truncated: 'A saída excedeu 64 KB e foi truncada.',
+        unavailable: 'Não foi possível ler a saída salva.',
+        loading: 'Carregando a saída salva…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'pt-BR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'pt-BR'),
     code: withPluralForms(panelEnUS.chat.code, 'pt-BR'),
     failure: {
+      detailsUnavailable:
+        'Não foi possível ler os detalhes da falha do modelo.',
+      detailsLoading: 'Carregando detalhes…',
+      providerCode: 'Código de erro do provedor: {{code}}',
+      providerStatus: 'Status HTTP do provedor: {{status}}',
+      model: {
+        quota:
+          'A cota do serviço de modelos se esgotou. Verifique a cota ou o limite de gastos da conta.',
+        rateLimit:
+          'O serviço do modelo recebeu solicitações demais. Tente novamente mais tarde.',
+        authentication:
+          'A autenticação do serviço do modelo falhou. Peça a um administrador para verificar a configuração.',
+        timeout: 'A solicitação expirou. Tente novamente.',
+        contextOverflow:
+          'A conversa excedeu o limite de contexto do modelo. Inicie uma nova conversa.',
+        unavailable:
+          'O serviço do modelo está temporariamente indisponível. Tente novamente mais tarde.',
+      },
       failed: 'A resposta falhou',
       unknown: 'Resultado não confirmado',
       cancelled: 'Cancelada',
@@ -1309,6 +1337,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     contextFailed:
       'Não foi possível ler o contexto selecionado nem enviar a mensagem. Verifique a página atual e tente novamente.',
     approval: {
+      denyReason: 'Motivo (opcional)',
+      confirmDeny: 'Confirmar recusa',
+      cancelDeny: 'Cancelar',
       request:
         'Esta ferramenta precisa da sua aprovação antes de ser executada.',
       approve: 'Aprovar',

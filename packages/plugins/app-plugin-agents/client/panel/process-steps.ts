@@ -49,6 +49,7 @@ export interface ProcessStep {
   readonly exitCode: number | null;
   /** How long the call took, from the run's own events; null when they say nothing or could not be read. */
   readonly durationMs: number | null;
+  readonly savedOutput?: { readonly runId: string; readonly seq: number };
   /** A tool the panel knows nothing about (no MCP server, no application label or summary): opens to its JSON. */
   readonly generic: boolean;
   readonly part: AIToolPart | ReasoningPart;

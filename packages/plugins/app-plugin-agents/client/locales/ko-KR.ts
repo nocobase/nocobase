@@ -999,11 +999,38 @@ const koKR: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: '더 보기', less: '접기' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'ko-KR'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'ko-KR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: '전체 출력 보기',
+        hideFull: '전체 출력 숨기기',
+        truncated: '출력이 64KB를 초과하여 잘렸습니다.',
+        unavailable: '저장된 출력을 읽을 수 없습니다.',
+        loading: '저장된 출력을 불러오는 중…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'ko-KR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
+      detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
+      detailsLoading: '세부 정보를 불러오는 중…',
+      providerCode: '제공업체 오류 코드: {{code}}',
+      providerStatus: '제공업체 HTTP 상태: {{status}}',
+      model: {
+        quota:
+          '모델 서비스 할당량이 소진되었습니다. 계정의 할당량 또는 지출 한도를 확인하세요.',
+        rateLimit:
+          '모델 서비스에 요청이 너무 많습니다. 나중에 다시 시도하세요.',
+        authentication:
+          '모델 서비스 인증에 실패했습니다. 관리자에게 설정 확인을 요청하세요.',
+        timeout: '요청 시간이 초과되었습니다. 다시 시도하세요.',
+        contextOverflow:
+          '대화가 모델의 컨텍스트 한도를 초과했습니다. 새 대화를 시작하세요.',
+        unavailable:
+          '모델 서비스를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.',
+      },
       failed: '답변 실패',
       unknown: '결과 미확인',
       cancelled: '취소됨',
@@ -1248,6 +1275,9 @@ const koKR: LocaleResource<typeof enUS> = {
     contextFailed:
       '선택한 컨텍스트를 읽거나 메시지를 보낼 수 없습니다. 현재 페이지를 확인하고 다시 시도하세요.',
     approval: {
+      denyReason: '이유(선택 사항)',
+      confirmDeny: '거절 확인',
+      cancelDeny: '취소',
       request: '이 도구는 실행하기 전에 승인이 필요합니다.',
       approve: '승인',
       deny: '거부',

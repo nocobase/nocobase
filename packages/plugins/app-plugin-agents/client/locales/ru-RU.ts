@@ -1062,11 +1062,38 @@ const ruRU: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Показать больше', less: 'Свернуть' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'ru-RU'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'ru-RU'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Показать полный вывод',
+        hideFull: 'Скрыть полный вывод',
+        truncated: 'Вывод превышал 64 КБ и был усечён.',
+        unavailable: 'Не удалось прочитать сохранённый вывод.',
+        loading: 'Загрузка сохранённого вывода…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'ru-RU'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ru-RU'),
     code: withPluralForms(panelEnUS.chat.code, 'ru-RU'),
     failure: {
+      detailsUnavailable: 'Не удалось прочитать подробности сбоя модели.',
+      detailsLoading: 'Загрузка подробностей…',
+      providerCode: 'Код ошибки поставщика: {{code}}',
+      providerStatus: 'Статус HTTP поставщика: {{status}}',
+      model: {
+        quota:
+          'Квота сервиса моделей исчерпана. Проверьте квоту аккаунта или лимит расходов.',
+        rateLimit:
+          'Сервис модели получил слишком много запросов. Повторите попытку позже.',
+        authentication:
+          'Не удалось пройти аутентификацию в сервисе модели. Попросите администратора проверить настройки.',
+        timeout: 'Время ожидания запроса истекло. Повторите попытку.',
+        contextOverflow:
+          'Диалог превысил ограничение контекста модели. Начните новый диалог.',
+        unavailable:
+          'Сервис модели временно недоступен. Повторите попытку позже.',
+      },
       failed: 'Не удалось получить ответ',
       unknown: 'Результат не подтверждён',
       cancelled: 'Отменено',
@@ -1313,6 +1340,9 @@ const ruRU: LocaleResource<typeof enUS> = {
     contextFailed:
       'Не удалось прочитать выбранный контекст или отправить сообщение. Проверьте текущую страницу и попробуйте ещё раз.',
     approval: {
+      denyReason: 'Причина (необязательно)',
+      confirmDeny: 'Подтвердить отказ',
+      cancelDeny: 'Отмена',
       request: 'Этому инструменту нужно ваше одобрение перед запуском.',
       approve: 'Одобрить',
       deny: 'Запретить',

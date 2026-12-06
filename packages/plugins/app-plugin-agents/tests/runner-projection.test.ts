@@ -237,7 +237,8 @@ it('places a run’s reasoning and tool calls among its texts, in run order, wit
       type: 'toolResult',
       tool: 'Read',
       content: null,
-      output: 'denied',
+      output: 'denied'.repeat(900),
+      truncated: true,
       meta: { toolUseId: 'call-2', isError: true },
     },
   ];
@@ -259,7 +260,7 @@ it('places a run’s reasoning and tool calls among its texts, in run order, wit
   expect(message!.parts[3]).toMatchObject({
     toolName: 'Read',
     state: 'output-error',
-    errorText: 'denied',
+    errorText: `${'denied'.repeat(900).slice(0, 4000)}…`,
   });
   // Long inputs are bounded; the run's transcript keeps them whole.
   const input = (message!.parts[3] as { input: { file_path: string } }).input;
@@ -273,6 +274,11 @@ it('places a run’s reasoning and tool calls among its texts, in run order, wit
     'tool:call-2',
     'output:b',
   ]);
+  expect(
+    message!.metadata!.sourceRecords!.find(
+      (source) => source.partId === 'tool:call-2',
+    ),
+  ).toMatchObject({ toolResultSeq: 6 });
   // A response that only used tools before it was stopped still shows them.
   const stopped = runnerUIMessages(
     [{ ...row(1, 'Go'), role: 'user', id: 'u1' }],

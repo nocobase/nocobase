@@ -783,8 +783,8 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
       ...events,
     ]);
     let wrote = false;
-    for (const [id, { part }] of parts)
-      wrote = this.writeTool(execution, id, part) || wrote;
+    for (const [id, { part, toolResultSeq }] of parts)
+      wrote = this.writeTool(execution, id, part, toolResultSeq) || wrote;
     if (wrote) this.writeSources(execution);
   }
   /**
@@ -842,17 +842,19 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
     execution: Execution,
     id: string,
     part: RunnerToolPart,
+    toolResultSeq?: number,
   ): boolean {
     let state = execution.toolStates.get(id);
     if (state === 'done') return false;
+    let source = execution.previewParts.get(id);
     let wrote = false;
     if (!state) {
-      if (execution.previewParts.size >= MAX_STREAM_PARTS) return false;
+      if (!source) {
+        if (execution.previewParts.size >= MAX_STREAM_PARTS) return false;
+        source = { index: execution.previewParts.size, type: 'tool' };
+        execution.previewParts.set(id, source);
+      }
       this.ensureStarted(execution);
-      execution.previewParts.set(id, {
-        index: execution.previewParts.size,
-        type: 'tool',
-      });
       execution.writer.write({
         type: 'tool-input-available',
         toolCallId: part.toolCallId,
@@ -882,6 +884,8 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
       );
       execution.toolStates.set(id, 'done');
       execution.published.add(id);
+      if (source && toolResultSeq !== undefined)
+        source.toolResultSeq = toolResultSeq;
       wrote = true;
     }
     return wrote;
@@ -917,6 +921,9 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
           partIndex: part.index,
           seq: execution.cursor + 1,
           createdAt: this.deps.now(),
+          ...(part.toolResultSeq === undefined
+            ? {}
+            : { toolResultSeq: part.toolResultSeq }),
           ...(partId.startsWith('output:')
             ? {
                 output: {
@@ -1037,6 +1044,8 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
             };
             execution.previewParts.set(source.partId, part);
           }
+          if (source.toolResultSeq !== undefined)
+            part.toolResultSeq = source.toolResultSeq;
           source.partIndex = part.index;
         }
         const canonical = new Set(
@@ -1050,6 +1059,9 @@ export class RunnerOnlineAgentAdapter implements OnlineAgentBackend {
               partIndex: part.index,
               seq: execution.cursor + 1,
               createdAt: this.deps.now(),
+              ...(part.toolResultSeq === undefined
+                ? {}
+                : { toolResultSeq: part.toolResultSeq }),
               ...(partId.startsWith('output:')
                 ? {
                     output: {

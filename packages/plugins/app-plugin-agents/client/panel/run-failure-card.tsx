@@ -6,6 +6,7 @@
  * the same card.
  */
 import { copyText } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useLocale } from '@nocobase/i18n/client';
 import {
   ChevronDownIcon,
@@ -16,9 +17,13 @@ import {
   TriangleAlertIcon,
   type LucideIcon,
 } from 'lucide-react';
-import { useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
-import { useLiveRunEvents } from '../chat.js';
+import {
+  useChatApi,
+  useLiveRunEvents,
+  type ModelFailureDetails,
+} from '../chat.js';
 import { Button } from '../components/ui/button.js';
 import { cn } from 'cn';
 import { RunTranscriptRow } from './components/agent-run-history.js';
@@ -86,6 +91,72 @@ function ErrorDetail({ text }: { readonly text: string }): ReactElement {
       >
         {t(copied ? 'chat.code.copied' : 'chat.code.copy')}
       </Button>
+    </div>
+  );
+}
+
+export function ProviderDetails({
+  conversationId,
+  messageId,
+}: {
+  readonly conversationId: string;
+  readonly messageId: string;
+}): ReactElement | null {
+  const { t } = useChatTranslation();
+  const { can } = useCan({
+    resource: { type: 'settings', id: 'agents.services' },
+    action: 'manage',
+  });
+  const api = useChatApi();
+  const [open, setOpen] = useState(false);
+  const [details, setDetails] = useState<ModelFailureDetails | 'error'>();
+  useEffect(() => {
+    if (!open || !can) return;
+    const request = new AbortController();
+    void api
+      .modelFailureDetails(conversationId, messageId, request.signal)
+      .then(
+        (result) => {
+          if (!request.signal.aborted) setDetails(result);
+        },
+        () => {
+          if (!request.signal.aborted) setDetails('error');
+        },
+      );
+    return () => request.abort();
+  }, [api, can, conversationId, messageId, open]);
+  if (!can) return null;
+  return (
+    <div>
+      <Disclosure
+        open={open}
+        onToggle={() => {
+          setDetails(undefined);
+          setOpen((shown) => !shown);
+        }}
+      >
+        {t(open ? 'chat.failure.hideDetails' : 'chat.failure.details')}
+      </Disclosure>
+      {open && (
+        <div className='mt-1 space-y-1 text-xs text-muted-foreground'>
+          {details === 'error' ? (
+            <p role='status'>{t('chat.failure.detailsUnavailable')}</p>
+          ) : details === undefined ? (
+            <p role='status'>{t('chat.failure.detailsLoading')}</p>
+          ) : (
+            <>
+              {details.code && (
+                <p>{t('chat.failure.providerCode', { code: details.code })}</p>
+              )}
+              {details.status && (
+                <p>
+                  {t('chat.failure.providerStatus', { status: details.status })}
+                </p>
+              )}
+            </>
+          )}
+        </div>
+      )}
     </div>
   );
 }

@@ -1058,11 +1058,39 @@ const frFR: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Afficher plus', less: 'Afficher moins' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'fr-FR'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'fr-FR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Afficher la sortie complète',
+        hideFull: 'Masquer la sortie complète',
+        truncated: 'La sortie a dépassé 64 Ko et a été tronquée.',
+        unavailable: 'Impossible de lire la sortie enregistrée.',
+        loading: 'Chargement de la sortie enregistrée…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'fr-FR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'fr-FR'),
     code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
     failure: {
+      detailsUnavailable:
+        'Impossible de lire les détails de l’erreur du modèle.',
+      detailsLoading: 'Chargement des détails…',
+      providerCode: 'Code d’erreur du fournisseur : {{code}}',
+      providerStatus: 'Statut HTTP du fournisseur : {{status}}',
+      model: {
+        quota:
+          'Le quota du service de modèle est épuisé. Vérifiez le quota ou le plafond de dépenses du compte.',
+        rateLimit:
+          'Le service du modèle a reçu trop de requêtes. Réessayez plus tard.',
+        authentication:
+          'L’authentification auprès du service du modèle a échoué. Demandez à un administrateur de vérifier la configuration.',
+        timeout: 'Le délai de la requête a expiré. Réessayez.',
+        contextOverflow:
+          'La conversation a dépassé la limite de contexte du modèle. Lancez une nouvelle conversation.',
+        unavailable:
+          'Le service du modèle est temporairement indisponible. Réessayez plus tard.',
+      },
       failed: 'Échec de la réponse',
       unknown: 'Résultat non confirmé',
       cancelled: 'Annulée',
@@ -1317,6 +1345,9 @@ const frFR: LocaleResource<typeof enUS> = {
     contextFailed:
       'Impossible de lire le contexte sélectionné ou d’envoyer le message. Vérifiez la page actuelle et réessayez.',
     approval: {
+      denyReason: 'Motif (facultatif)',
+      confirmDeny: 'Confirmer le refus',
+      cancelDeny: 'Annuler',
       request: 'Cet outil a besoin de votre approbation avant de s’exécuter.',
       approve: 'Approuver',
       deny: 'Refuser',

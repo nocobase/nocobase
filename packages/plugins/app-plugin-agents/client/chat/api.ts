@@ -36,6 +36,7 @@ import {
 } from '../../shared/conversations.js';
 
 import type { ModelService } from '../../shared/models.js';
+import type { ModelFailureDetails } from '../../shared/model-failure.js';
 
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
@@ -66,6 +67,18 @@ export class ChatApi {
 
   public conversationLinks(id: string): Promise<ConversationLink[]> {
     return this.get(`${chatPath('conversation', id)}/links`);
+  }
+
+  public modelFailureDetails(
+    conversationId: string,
+    messageId: string,
+    signal: AbortSignal,
+  ): Promise<ModelFailureDetails> {
+    return this.get(
+      `${chatPath('messages', conversationId)}/${encodeURIComponent(messageId)}/modelFailure`,
+      undefined,
+      signal,
+    );
   }
 
   public async shareCandidates(

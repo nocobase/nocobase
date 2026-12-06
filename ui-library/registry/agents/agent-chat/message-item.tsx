@@ -9,6 +9,7 @@ import {
   AgentAvatar,
   chatMessageSegments,
   ChatExtensionsContext,
+  modelFailureReasons,
   noticeText,
   useChatController,
   useFormatters,
@@ -60,6 +61,7 @@ import {
   type ToolDisplay,
 } from './process-steps.js';
 import {
+  ProviderDetails,
   ReplyStatusCard,
   RunFailureCard,
   type ReplyStatus,
@@ -440,7 +442,6 @@ export function DefaultMessageItem({
       // How the reply ended, once, in its own place: the reason when it has one, else what to check first.
       const status: ReplyStatus =
         unconfirmed === undefined ? part.data.type : 'unknown';
-      // A file that could not be prepared is the only reason the reply's notice carries today.
       const reason =
         status === 'failed' && part.data.params?.fileInputReason !== undefined
           ? noticeText(
@@ -451,20 +452,41 @@ export function DefaultMessageItem({
               extensions.newsText,
             )
           : null;
+      const modelReason =
+        status === 'failed' && !reason
+          ? modelFailureReasons.find(
+              (reason) => reason === part.data.params?.modelFailureReason,
+            )
+          : undefined;
+      const conversationId = message.metadata?.conversationId;
       return (
         <ReplyStatusCard
           key={part.id}
           status={status}
           description={
-            unconfirmed ?? (
+            unconfirmed ??
+            (modelReason ? (
+              t(`chat.failure.model.${modelReason}`)
+            ) : (
               <>
                 {reason ? `${reason} ` : null}
                 {t('chat.failure.check')}
               </>
-            )
+            ))
           }
           actions={readOnly ? null : statusActions?.(status)}
-        />
+        >
+          {modelReason &&
+          !readOnly &&
+          conversationId &&
+          part.data.params?.hasModelFailureDetails === 'true' ? (
+            <ProviderDetails
+              key={message.id}
+              conversationId={conversationId}
+              messageId={message.id}
+            />
+          ) : null}
+        </ReplyStatusCard>
       );
     }
     if (part.type === 'data-notice') {
@@ -636,17 +658,22 @@ export function DefaultMessageItem({
   const content = grouped.map((entry): ReactNode => {
     if (entry.type === 'part')
       return renderPart(entry.item, parts.indexOf(entry.item));
-    const steps = entry.items.map(({ part, index }) =>
-      part.type === 'reasoning'
-        ? stepOf(part, keyOf(index), streaming)
-        : stepOf(
-            part as AIToolPart,
-            keyOf(index),
-            streaming,
-            displayOf(part as AIToolPart),
-            observedOf(part as AIToolPart),
-          ),
-    );
+    const steps = entry.items.map(({ part, index }) => {
+      if (part.type === 'reasoning')
+        return stepOf(part, keyOf(index), streaming);
+      const tool = part as AIToolPart;
+      const step = stepOf(
+        tool,
+        keyOf(index),
+        streaming,
+        displayOf(tool),
+        observedOf(tool),
+      );
+      const seq = message.metadata?.sourceRecords?.find(
+        (source) => source.partIndex === index,
+      )?.toolResultSeq;
+      return runId && seq ? { ...step, savedOutput: { runId, seq } } : step;
+    });
     // A call the person approved: the decision on its own line, the call among the steps.
     const receipts = steps.flatMap((step) => {
       if (step.part.type === 'reasoning') return [];

@@ -834,10 +834,12 @@ describe('historical Runner conversation domain', () => {
     const sent = await send(id, 'Do it');
     const key = await h.registerRunner();
     await claim(h, key);
-    await runner(key).post(sent.run!.id, 'fail', { reason: 'toolAuth' });
+    await runner(key).post(sent.run!.id, 'start', start);
+    h.clock.advance(151_000);
+    expect(await h.sweep()).toMatchObject({ runnersOffline: 1, failed: 1 });
     expect((await messages(id)).at(-1)).toMatchObject({
       role: 'system',
-      metadata: { notice: { code: 'runFailed', reason: 'toolAuth' } },
+      metadata: { notice: { code: 'runFailed', reason: 'runnerOffline' } },
     });
   });
 

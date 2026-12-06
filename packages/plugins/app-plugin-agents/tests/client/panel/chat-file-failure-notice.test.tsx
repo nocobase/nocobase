@@ -21,6 +21,23 @@ import {
 import enUS from '../../../client/locales/en-US.js';
 import zhCN from '../../../client/locales/zh-CN.js';
 
+const diagnostics = vi.hoisted(() => ({
+  can: false,
+  api: { modelFailureDetails: vi.fn() },
+}));
+
+vi.mock('@nocobase/app-plugin-authorization/client', async (original) => ({
+  ...(await original<
+    typeof import('@nocobase/app-plugin-authorization/client')
+  >()),
+  useCan: () => ({ can: diagnostics.can }),
+}));
+
+vi.mock('../../../client/chat.js', async (original) => ({
+  ...(await original<typeof import('../../../client/chat.js')>()),
+  useChatApi: () => diagnostics.api,
+}));
+
 it.each(['en-US', 'zh-CN'] as const)(
   'renders safe file guidance and language changes in the registry UI (%s)',
   async (locale) => {
@@ -120,6 +137,72 @@ it('says a reply that did not finish once, with buttons only on the latest turn'
   expect(latest).toHaveTextContent('Cancelled');
   fireEvent.click(within(latest!).getByRole('button', { name: 'Resend' }));
   expect(resend).toHaveBeenCalledOnce();
+});
+
+it('shows safe model guidance in the single reply card and loads diagnostics only for an authorized viewer', async () => {
+  diagnostics.api.modelFailureDetails.mockResolvedValue({ code: 'rate_limit' });
+  const message: AppUIMessage = {
+    ...reply('model-failure', 'failed'),
+    metadata: {
+      conversationId: 'conversation',
+      createdAt: '2026-12-06T00:00:00Z',
+      revision: 1,
+    },
+    parts: [
+      {
+        type: 'data-notice',
+        id: 'execution-status',
+        data: {
+          type: 'failed',
+          title: 'private provider response',
+          params: {
+            modelFailureReason: 'rateLimit',
+            hasModelFailureDetails: 'true',
+          },
+        },
+      },
+    ],
+  };
+  const display = (unconfirmed?: string) => (
+    <TestI18nProvider runtime={runtime}>
+      <MessageItem
+        agentName={() => 'Agent'}
+        message={message}
+        {...(unconfirmed ? { unconfirmed } : {})}
+      />
+    </TestI18nProvider>
+  );
+  const view = render(display());
+  const card = screen.getByRole('alert');
+  expect(card).toHaveAttribute('data-status', 'failed');
+  expect(card).toHaveTextContent(enUS.chat.failure.model.rateLimit);
+  expect(card).not.toHaveTextContent('private provider response');
+  expect(within(card).queryByRole('button')).toBeNull();
+  expect(diagnostics.api.modelFailureDetails).not.toHaveBeenCalled();
+
+  diagnostics.can = true;
+  try {
+    view.rerender(display());
+    const details = within(card).getByRole('button', { name: 'View details' });
+    expect(diagnostics.api.modelFailureDetails).not.toHaveBeenCalled();
+    fireEvent.click(details);
+    expect(
+      await within(card).findByText('Provider error code: rate_limit'),
+    ).toBeVisible();
+    expect(diagnostics.api.modelFailureDetails).toHaveBeenCalledWith(
+      'conversation',
+      'model-failure',
+      expect.any(AbortSignal),
+    );
+    view.rerender(display('Refresh before sending again.'));
+    expect(card).toHaveAttribute('data-status', 'unknown');
+    expect(card).toHaveTextContent('Refresh before sending again.');
+    expect(within(card).queryByRole('button')).toBeNull();
+    expect(card).not.toHaveTextContent('rate_limit');
+  } finally {
+    diagnostics.can = false;
+    diagnostics.api.modelFailureDetails.mockReset();
+  }
 });
 
 it('keeps the original error behind View details, wrapped and copyable', async () => {

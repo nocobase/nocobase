@@ -20,7 +20,11 @@ export type Execution = {
   previewDigests: Map<string, Hash>;
   previewParts: Map<
     string,
-    { index: number; type: 'text' | 'reasoning' | 'tool' }
+    {
+      index: number;
+      type: 'text' | 'reasoning' | 'tool';
+      toolResultSeq?: number;
+    }
   >;
   /** Each tool part written to the stream, and whether its result was too. */
   toolStates: Map<string, 'input' | 'done'>;

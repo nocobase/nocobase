@@ -1023,11 +1023,38 @@ const jaJP: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'もっと見る', less: '折りたたむ' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'ja-JP'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'ja-JP'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: '出力全体を表示',
+        hideFull: '出力全体を非表示',
+        truncated: '出力が 64 KB を超えたため、一部を切り捨てました。',
+        unavailable: '保存済みの出力を読み込めませんでした。',
+        loading: '保存済みの出力を読み込み中…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'ja-JP'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ja-JP'),
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
     failure: {
+      detailsUnavailable: 'モデルエラーの詳細を読み込めませんでした。',
+      detailsLoading: '詳細を読み込み中…',
+      providerCode: 'プロバイダーのエラーコード：{{code}}',
+      providerStatus: 'プロバイダーの HTTP ステータス：{{status}}',
+      model: {
+        quota:
+          'モデルサービスの利用枠を使い切りました。アカウントの利用枠または支出上限を確認してください。',
+        rateLimit:
+          'モデルサービスへのリクエストが多すぎます。しばらくしてから再試行してください。',
+        authentication:
+          'モデルサービスの認証に失敗しました。管理者に設定の確認を依頼してください。',
+        timeout: 'リクエストがタイムアウトしました。再試行してください。',
+        contextOverflow:
+          '会話がモデルのコンテキスト上限を超えました。新しい会話を開始してください。',
+        unavailable:
+          'モデルサービスは一時的に利用できません。しばらくしてから再試行してください。',
+      },
       failed: '返信に失敗しました',
       unknown: '結果は未確認です',
       cancelled: 'キャンセルしました',
@@ -1276,6 +1303,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     contextFailed:
       '選択したコンテキストを読み込めないか、メッセージを送信できませんでした。現在のページを確認してもう一度お試しください。',
     approval: {
+      denyReason: '理由（任意）',
+      confirmDeny: '拒否を確定',
+      cancelDeny: 'キャンセル',
       request: 'このツールを実行するにはあなたの承認が必要です。',
       approve: '承認',
       deny: '拒否',
