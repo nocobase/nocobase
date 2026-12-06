@@ -9,7 +9,12 @@
 
 import { readFile, realpath, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { getPluginPackagePrefixes, isValidPackageName } from '../../../utils/plugin-package';
+import {
+  getPluginPackagePrefixes,
+  isValidPackageName,
+  parsePluginName,
+  splitPluginNames,
+} from '../../../utils/plugin-package';
 import { getPluginSourceRoots, resolvePluginSourcePath, resolvePluginStoragePath } from '../../../utils/plugin-symlink';
 
 const pluginDocument = /^(?:README(?:\.[a-zA-Z0-9_-]+)?|CHANGELOG)\.md$/;
@@ -36,24 +41,42 @@ async function isInPluginRoot(packageDir: string, modulesDir: string) {
   return false;
 }
 
+// The requested name and the final target must belong to the same public area of this package.
+function publicArea(parts: string[]) {
+  if (parts.some((part) => !part || part.startsWith('.') || /[/\\:%\p{Cc}]/u.test(part))) return;
+  if (parts[0] === 'dist' && ['client', 'client-v2'].includes(parts[1]) && parts.length > 2) {
+    return parts.slice(0, 2).join('/');
+  }
+  if (parts.length === 1 && pluginDocument.test(parts[0])) return 'document';
+  if (documentImage.test(parts[parts.length - 1])) {
+    if (parts.length === 1) return 'root-image';
+    if (['assets', 'docs', 'images'].includes(parts[0])) return parts[0];
+  }
+}
+
+async function configuredPlugin(packageName: string, modulesDir: string) {
+  const names = splitPluginNames(
+    [process.env.APPEND_PRESET_LOCAL_PLUGINS, process.env.APPEND_PRESET_BUILT_IN_PLUGINS].join(','),
+  );
+  for (const name of names) {
+    if ((await parsePluginName(name, { nodeModulesPath: modulesDir })).packageName === packageName) return true;
+  }
+  return Boolean(await resolvePluginSourcePath(packageName, resolvePluginStoragePath()));
+}
+
 export async function resolvePluginPublicFile(resource: string): Promise<string | undefined> {
   try {
     const parts = resource.split('/').map((part) => decodeURIComponent(part));
-    if (parts.some((part) => !part || part.startsWith('.') || /[/\\:%\p{Cc}]/u.test(part))) {
-      return;
-    }
-    const packageName = parts.splice(0, parts[0].startsWith('@') ? 2 : 1).join('/');
+    if (parts.some((part) => part.includes('/'))) return;
+    const count = parts[0].startsWith('@') ? 2 : 1;
+    const packageName = parts.splice(0, count).join('/');
     if (!isValidPackageName(packageName)) {
       return;
     }
 
-    const asset = parts.join('/');
-    const clientAsset = parts[0] === 'dist' && ['client', 'client-v2'].includes(parts[1]) && parts.length > 2;
-    const image = documentImage.test(asset) && (parts.length === 1 || ['assets', 'docs', 'images'].includes(parts[0]));
-    const dayjsManifest = packageName === 'dayjs' && asset === 'package.json';
-    if (!dayjsManifest && !clientAsset && !pluginDocument.test(asset) && !image) {
-      return;
-    }
+    const area = publicArea(parts);
+    const dayjsManifest = packageName === 'dayjs' && parts.length === 1 && parts[0] === 'package.json';
+    if (!area && !dayjsManifest) return;
 
     const modulesDir = process.env.NODE_MODULES_PATH || path.resolve('node_modules');
     const packageDir = await realpath(path.join(modulesDir, packageName));
@@ -68,21 +91,20 @@ export async function resolvePluginPublicFile(resource: string): Promise<string 
     if (manifest?.name !== packageName) {
       return;
     }
-    if (dayjsManifest) {
-      return manifestPath;
-    }
+    if (!area) return manifestPath;
     // Custom plugins need not use the configured package prefixes or declare plugin metadata.
     if (
+      !area.startsWith('dist/') &&
       !manifest.nocobase &&
       !getPluginPackagePrefixes().some((prefix) => packageName.startsWith(prefix)) &&
       !manifest.peerDependencies?.['@nocobase/server'] &&
-      !(await resolvePluginSourcePath(packageName, resolvePluginStoragePath()))
+      !(await configuredPlugin(packageName, modulesDir))
     ) {
       return;
     }
-    const file = path.join(packageDir, ...parts);
-    // The installed package itself can be a workspace link. Only serve ordinary files beneath its resolved root.
-    if ((await realpath(file)) === file && (await stat(file)).isFile()) {
+    const file = await realpath(path.join(packageDir, ...parts));
+    const relative = path.relative(packageDir, file);
+    if (!path.isAbsolute(relative) && publicArea(relative.split(path.sep)) === area && (await stat(file)).isFile()) {
       return file;
     }
   } catch (error) {

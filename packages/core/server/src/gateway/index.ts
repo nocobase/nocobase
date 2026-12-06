@@ -465,12 +465,6 @@ export class Gateway extends EventEmitter {
   }
 
   async requestHandler(req: IncomingMessage, res: ServerResponse) {
-    const rawPath = req.url.split('?', 1)[0];
-    if (/\\|%5c/i.test(rawPath)) {
-      res.statusCode = 404;
-      res.end();
-      return;
-    }
     const { pathname, search } = parse(req.url);
     const { PLUGIN_STATICS_PATH } = process.env;
     const APP_PUBLIC_PATH = this.getAppPublicPath();
@@ -518,7 +512,8 @@ export class Gateway extends EventEmitter {
     }
 
     if (PLUGIN_STATICS_PATH && pathname.startsWith(PLUGIN_STATICS_PATH)) {
-      if (/(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(rawPath)) {
+      const rawPath = req.url.split('?', 1)[0];
+      if (/\\|%5c/i.test(rawPath) || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(rawPath)) {
         res.statusCode = 404;
         res.end();
         return;

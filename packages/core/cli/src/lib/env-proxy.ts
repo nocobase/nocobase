@@ -819,8 +819,6 @@ function buildNginxManagedConfigBlock(context: EnvProxyNginxRenderContext): stri
     `    include ${context.snippetsDir}/mime-types.conf;`,
     `    include ${context.snippetsDir}/gzip.conf;`,
     '',
-    '    if ($request_uri ~* "^[^?]*(?:%5c|\\\\x5c)") { return 400; }',
-    '',
     `    location ^~ ${context.pluginStaticsPath} {`,
     `        proxy_pass ${context.backendUrl};`,
     `        include ${context.snippetsDir}/proxy-location.conf;`,

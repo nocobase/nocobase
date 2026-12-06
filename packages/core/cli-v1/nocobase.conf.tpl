@@ -31,8 +31,6 @@ server {
     listen 80;
     server_name _;
 
-    # Check only the path. Query values may legitimately contain a backslash.
-    if ($request_uri ~* "^[^?]*(?:%5c|\\x5c)") { return 400; }
     root {{cwd}}/node_modules/@nocobase/app/dist/client;
     index index.html;
     client_max_body_size 0;
@@ -100,7 +98,20 @@ server {
     }
 
     location ^~ {{publicPath}}static/plugins/ {
-        # Let the gateway validate package roots and public assets, including workspace-linked plugins.
+        try_files "" @nocobase_plugin_file;
+        # Nginx can serve regular bundles directly. Linked packages and assets need the gateway's real-path checks.
+        location ~ ^{{pluginAssetsPrefix}}(?<plugin_asset>(?:@[A-Za-z0-9_-]+/)?[A-Za-z0-9_-]+/dist/client(?:-v2)?/(?:[A-Za-z0-9_-][A-Za-z0-9._-]*/)*[A-Za-z0-9_-][A-Za-z0-9._-]*)$ {
+            alias {{cwd}}/node_modules/$plugin_asset;
+            disable_symlinks on from={{cwd}}/node_modules;
+            error_page 403 404 = @nocobase_plugin_file;
+            if ($request_uri ~* "^[^?]*(?:%5c|\\x5c|/(?:[.]|%2e)(?:[.]|%2e)?/)") { return 400; }
+            if (!-f $request_filename) { return 404; }
+            expires 365d;
+            access_log off;
+        }
+    }
+
+    location @nocobase_plugin_file {
         proxy_pass http://127.0.0.1:{{apiPort}};
         proxy_set_header Host $final_host;
         proxy_set_header X-Forwarded-Proto $upstream_x_forwarded_proto;
