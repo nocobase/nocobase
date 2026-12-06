@@ -1026,8 +1026,28 @@ const jaJP: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'ja-JP'),
     review: withPluralForms(panelEnUS.chat.review, 'ja-JP'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ja-JP'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'ja-JP'),
     code: withPluralForms(panelEnUS.chat.code, 'ja-JP'),
+    failure: {
+      failed: '返信に失敗しました',
+      unknown: '結果は未確認です',
+      cancelled: 'キャンセルしました',
+      check:
+        '一部の操作はすでに完了している可能性があります。再送信する前に確認してください。',
+      disconnected:
+        '接続が切断されました。この返信はすでに完了している可能性があります。履歴を更新して確認してから、再送信するかどうかを決めてください。',
+      unconfirmed:
+        '一部の操作はすでに完了している可能性があります。履歴を更新して確認してから、再送信するかどうかを決めてください。',
+      resend: '再送信',
+      details: '詳細を表示',
+      hideDetails: '詳細を閉じる',
+      retry: '再試行',
+      log: '実行ログを表示',
+      hideLog: '実行ログを閉じる',
+      retryFailed:
+        '実行を再開できませんでした。会話を更新してください。すでに再試行されている可能性があります。',
+      sendAgain:
+        '再試行してもメッセージが Agent に再度渡されない可能性があります。続けるには再送信するか、実行ログを確認してください。',
+    },
     thinking: {
       levels: {
         'provider-default': 'デフォルト',
@@ -1240,7 +1260,6 @@ const jaJP: LocaleResource<typeof enUS> = {
       noEvidence: '検証可能なウェブ上の根拠は返されませんでした。',
       sources: 'ソース',
     },
-    retrySaving: '保存を再試行',
     cancel: 'キャンセル',
     editMessage: '編集',
     copyMessage: 'コピー',

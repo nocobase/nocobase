@@ -1301,7 +1301,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       noEvidence: '未傳回可驗證的網路證據。',
       sources: '來源',
     },
-    retrySaving: '重試儲存',
     cancel: '取消',
     editMessage: '編輯',
     copyMessage: '複製',

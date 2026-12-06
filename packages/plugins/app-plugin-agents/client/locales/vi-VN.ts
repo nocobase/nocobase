@@ -1024,8 +1024,28 @@ const viVN: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
     review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
     queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
+    failure: {
+      failed: 'Phản hồi thất bại',
+      unknown: 'Chưa xác nhận kết quả',
+      cancelled: 'Đã hủy',
+      check:
+        'Một số thao tác có thể đã hoàn tất. Hãy kiểm tra trước khi gửi lại.',
+      disconnected:
+        'Kết nối bị gián đoạn và phản hồi này có thể đã hoàn tất. Hãy làm mới lịch sử để kiểm tra trước khi quyết định có gửi lại hay không.',
+      unconfirmed:
+        'Một số thao tác có thể đã hoàn tất. Hãy làm mới lịch sử để kiểm tra trước khi quyết định có gửi lại hay không.',
+      resend: 'Gửi lại',
+      details: 'Xem chi tiết',
+      hideDetails: 'Ẩn chi tiết',
+      retry: 'Thử lại',
+      log: 'Xem nhật ký chạy',
+      hideLog: 'Ẩn nhật ký chạy',
+      retryFailed:
+        'Không thể chạy lại. Hãy làm mới cuộc trò chuyện; có thể nó đã được thử lại.',
+      sendAgain:
+        'Thử lại có thể không gửi lại tin nhắn của bạn cho tác tử. Hãy gửi lại để tiếp tục, hoặc kiểm tra nhật ký chạy.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Mặc định',
@@ -1237,7 +1257,6 @@ const viVN: LocaleResource<typeof enUS> = {
       noEvidence: 'Không có bằng chứng web đã xác minh nào được trả về.',
       sources: 'Nguồn',
     },
-    retrySaving: 'Thử lưu lại',
     cancel: 'Hủy',
     editMessage: 'Chỉnh sửa',
     copyMessage: 'Sao chép',

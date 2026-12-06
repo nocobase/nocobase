@@ -1057,8 +1057,28 @@ const deDE: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'de-DE'),
     review: withPluralForms(panelEnUS.chat.review, 'de-DE'),
     queue: withPluralForms(panelEnUS.chat.queue, 'de-DE'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'de-DE'),
     code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
+    failure: {
+      failed: 'Antwort fehlgeschlagen',
+      unknown: 'Ergebnis nicht bestätigt',
+      cancelled: 'Abgebrochen',
+      check:
+        'Einige Aktionen wurden möglicherweise bereits ausgeführt. Prüfen Sie sie, bevor Sie erneut senden.',
+      disconnected:
+        'Die Verbindung wurde unterbrochen, und diese Antwort ist möglicherweise fertig. Aktualisieren Sie den Verlauf, um sie zu prüfen, bevor Sie entscheiden, ob Sie erneut senden.',
+      unconfirmed:
+        'Einige Aktionen wurden möglicherweise bereits ausgeführt. Aktualisieren Sie den Verlauf, um sie zu prüfen, bevor Sie entscheiden, ob Sie erneut senden.',
+      resend: 'Erneut senden',
+      details: 'Details anzeigen',
+      hideDetails: 'Details ausblenden',
+      retry: 'Erneut versuchen',
+      log: 'Ausführungsprotokoll anzeigen',
+      hideLog: 'Ausführungsprotokoll ausblenden',
+      retryFailed:
+        'Die Ausführung konnte nicht erneut gestartet werden. Aktualisieren Sie die Unterhaltung; sie wurde möglicherweise bereits wiederholt.',
+      sendAgain:
+        'Ein erneuter Versuch gibt dem Agenten Ihre Nachricht möglicherweise nicht noch einmal. Senden Sie sie erneut, um fortzufahren, oder prüfen Sie das Ausführungsprotokoll.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Standard',
@@ -1274,7 +1294,6 @@ const deDE: LocaleResource<typeof enUS> = {
         'Es wurden keine verifizierten Belege aus dem Web zurückgegeben.',
       sources: 'Quellen',
     },
-    retrySaving: 'Speichern erneut versuchen',
     cancel: 'Abbrechen',
     editMessage: 'Bearbeiten',
     copyMessage: 'Kopieren',

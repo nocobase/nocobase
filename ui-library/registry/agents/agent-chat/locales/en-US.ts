@@ -57,7 +57,6 @@ export interface AgentChatLocale {
       readonly noEvidence: string;
       readonly sources: string;
     };
-    readonly retrySaving: string;
     readonly cancel: string;
     readonly editMessage: string;
     readonly copyMessage: string;
@@ -596,7 +595,6 @@ const agentChatEnUS: AgentChatLocale = {
       noEvidence: 'No verified web evidence was returned.',
       sources: 'Sources',
     },
-    retrySaving: 'Retry saving',
     cancel: 'Cancel',
     editMessage: 'Edit',
     copyMessage: 'Copy',

@@ -43,12 +43,7 @@ import type {
   ModelRef,
   ReasoningLevel,
 } from '@nocobase/app-plugin-agents/shared/models';
-import {
-  BotMessageSquareIcon,
-  GlobeIcon,
-  PaperclipIcon,
-  SaveIcon,
-} from 'lucide-react';
+import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -275,7 +270,6 @@ function ConversationBody({
     stream?.status === 'submitted' || stream?.status === 'streaming';
   const running = chatIsRunning(conversation) || receiving;
   const chatController = useChatController();
-  const [saveError, setSaveError] = useState<unknown>(null);
   const messages = useConversationMessages(conversationId);
   const resend = useResendMessage(conversationId);
   const [editing, setEditing] = useState<{
@@ -566,6 +560,15 @@ function ConversationBody({
     ) : canResend ? (
       <ResendAction disabled={resendDisabled} onClick={resendLast} />
     ) : null;
+  // A turn whose result is not confirmed says so before anything else, even when its reply also saved a failed or
+  // cancelled outcome: the actions it started may have completed (`requiresEffectReview`), or the connection dropped
+  // before the result arrived. The same order as `chatFeedback`.
+  const unconfirmed: string | null =
+    !running && conversation?.execution?.requiresEffectReview
+      ? t('chat.failure.unconfirmed')
+      : stream?.error
+        ? t('chat.failure.disconnected')
+        : null;
   // The latest turn's reply says itself how it ended (`execution-status`), or its Runner run's failure card does.
   const turnCard =
     latestFailedRun !== undefined ||
@@ -685,7 +688,10 @@ function ConversationBody({
           }
           {...(segment.message.role === 'assistant' &&
           (segment.message.metadata?.seq ?? -Infinity) > afterUser
-            ? { statusActions }
+            ? {
+                statusActions,
+                ...(unconfirmed === null ? {} : { unconfirmed }),
+              }
             : {})}
           streaming={
             receiving && segment.message.id === messages.items.at(-1)?.id
@@ -803,33 +809,10 @@ function ConversationBody({
           status={endedStatus}
           description={
             endedStatus === 'unknown'
-              ? t(
-                  stream?.error
-                    ? 'chat.failure.disconnected'
-                    : 'chat.failure.unconfirmed',
-                )
+              ? (unconfirmed ?? t('chat.failure.unconfirmed'))
               : t('chat.failure.check')
           }
-          actions={
-            <>
-              {statusActions(endedStatus)}
-              {stream?.error && conversationId ? (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='sm'
-                  onClick={() =>
-                    void chatController
-                      .finalize(conversationId)
-                      .then(() => setSaveError(null), setSaveError)
-                  }
-                >
-                  <SaveIcon data-icon='inline-start' />
-                  {t('chat.retrySaving')}
-                </Button>
-              ) : null}
-            </>
-          }
+          actions={statusActions(endedStatus)}
         />
       </li>
     ) : null;
@@ -1151,18 +1134,6 @@ function ConversationBody({
             onRetry={() => {
               selectModel.reset();
               void configuration.refetch();
-            }}
-          />
-        ) : null}
-        {saveError ? (
-          <LoadError
-            title={t('chat.loadFailed')}
-            error={saveError}
-            onRetry={() => {
-              if (conversationId)
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError);
             }}
           />
         ) : null}

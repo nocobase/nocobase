@@ -63,7 +63,6 @@ const agentChatZhCN: AgentChatLocale = {
       noEvidence: '未返回可验证的网络证据。',
       sources: '来源',
     },
-    retrySaving: '重试保存',
     cancel: '取消',
     editMessage: '编辑',
     copyMessage: '复制',

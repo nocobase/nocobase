@@ -237,6 +237,11 @@ export interface MessageItemProps {
    * the conversation's latest turn, so earlier cards keep their words without buttons.
    */
   readonly statusActions?: (status: ReplyStatus) => ReactNode;
+  /**
+   * The latest turn's result is not confirmed (its actions may have completed, or the connection dropped): its card
+   * says this, in these words, whatever outcome the reply saved.
+   */
+  readonly unconfirmed?: string;
 }
 
 type Part = AppUIMessage['parts'][number];
@@ -263,6 +268,7 @@ export function DefaultMessageItem({
   history = false,
   failure,
   statusActions,
+  unconfirmed,
 }: MessageItemProps): ReactElement | null {
   const { t } = useChatTranslation();
   const extensions = useContext(ChatExtensionsContext);
@@ -432,7 +438,8 @@ export function DefaultMessageItem({
       (part.data.type === 'failed' || part.data.type === 'cancelled')
     ) {
       // How the reply ended, once, in its own place: the reason when it has one, else what to check first.
-      const status = part.data.type;
+      const status: ReplyStatus =
+        unconfirmed === undefined ? part.data.type : 'unknown';
       // A file that could not be prepared is the only reason the reply's notice carries today.
       const reason =
         status === 'failed' && part.data.params?.fileInputReason !== undefined
@@ -449,10 +456,12 @@ export function DefaultMessageItem({
           key={part.id}
           status={status}
           description={
-            <>
-              {reason ? `${reason} ` : null}
-              {t('chat.failure.check')}
-            </>
+            unconfirmed ?? (
+              <>
+                {reason ? `${reason} ` : null}
+                {t('chat.failure.check')}
+              </>
+            )
           }
           actions={readOnly ? null : statusActions?.(status)}
         />

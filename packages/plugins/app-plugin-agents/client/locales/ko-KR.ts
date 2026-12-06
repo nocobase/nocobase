@@ -1002,8 +1002,28 @@ const koKR: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'ko-KR'),
     review: withPluralForms(panelEnUS.chat.review, 'ko-KR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'ko-KR'),
     code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
+    failure: {
+      failed: '답변 실패',
+      unknown: '결과 미확인',
+      cancelled: '취소됨',
+      check:
+        '일부 작업이 이미 완료되었을 수 있습니다. 다시 보내기 전에 확인하세요.',
+      disconnected:
+        '연결이 끊어져 이 답변이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      unconfirmed:
+        '일부 작업이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      resend: '다시 보내기',
+      details: '세부 정보 보기',
+      hideDetails: '세부 정보 숨기기',
+      retry: '다시 시도',
+      log: '실행 로그 보기',
+      hideLog: '실행 로그 숨기기',
+      retryFailed:
+        '실행을 다시 시작할 수 없습니다. 대화를 새로 고치세요. 이미 다시 시도되었을 수 있습니다.',
+      sendAgain:
+        '다시 시도해도 메시지가 에이전트에게 다시 전달되지 않을 수 있습니다. 계속하려면 다시 보내거나 실행 로그를 확인하세요.',
+    },
     thinking: {
       levels: {
         'provider-default': '기본값',
@@ -1212,7 +1232,6 @@ const koKR: LocaleResource<typeof enUS> = {
       noEvidence: '확인된 웹 근거가 반환되지 않았습니다.',
       sources: '출처',
     },
-    retrySaving: '다시 저장',
     cancel: '취소',
     editMessage: '편집',
     copyMessage: '복사',

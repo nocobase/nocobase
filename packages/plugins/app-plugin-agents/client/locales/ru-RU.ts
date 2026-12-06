@@ -1065,8 +1065,28 @@ const ruRU: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'ru-RU'),
     review: withPluralForms(panelEnUS.chat.review, 'ru-RU'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ru-RU'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'ru-RU'),
     code: withPluralForms(panelEnUS.chat.code, 'ru-RU'),
+    failure: {
+      failed: 'Не удалось получить ответ',
+      unknown: 'Результат не подтверждён',
+      cancelled: 'Отменено',
+      check:
+        'Некоторые действия, возможно, уже выполнены. Проверьте их, прежде чем отправлять снова.',
+      disconnected:
+        'Соединение прервалось, и этот ответ, возможно, уже завершён. Обновите историю, чтобы проверить его, прежде чем решать, отправлять ли снова.',
+      unconfirmed:
+        'Некоторые действия, возможно, уже выполнены. Обновите историю, чтобы проверить их, прежде чем решать, отправлять ли снова.',
+      resend: 'Отправить повторно',
+      details: 'Показать подробности',
+      hideDetails: 'Скрыть подробности',
+      retry: 'Повторить',
+      log: 'Открыть журнал запуска',
+      hideLog: 'Скрыть журнал запуска',
+      retryFailed:
+        'Не удалось запустить снова. Обновите беседу: возможно, повтор уже выполнен.',
+      sendAgain:
+        'Повторная попытка может не передать агенту ваше сообщение снова. Чтобы продолжить, отправьте его ещё раз или проверьте журнал запуска.',
+    },
     thinking: {
       levels: {
         'provider-default': 'По умолчанию',
@@ -1278,7 +1298,6 @@ const ruRU: LocaleResource<typeof enUS> = {
       noEvidence: 'Подтверждённых веб-данных не получено.',
       sources: 'Источники',
     },
-    retrySaving: 'Повторить сохранение',
     cancel: 'Отмена',
     editMessage: 'Изменить',
     copyMessage: 'Копировать',

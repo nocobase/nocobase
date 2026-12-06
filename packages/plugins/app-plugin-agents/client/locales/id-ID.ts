@@ -1026,8 +1026,28 @@ const idID: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'id-ID'),
     review: withPluralForms(panelEnUS.chat.review, 'id-ID'),
     queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'id-ID'),
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
+    failure: {
+      failed: 'Balasan gagal',
+      unknown: 'Hasil belum dikonfirmasi',
+      cancelled: 'Dibatalkan',
+      check:
+        'Beberapa tindakan mungkin sudah selesai. Periksa sebelum mengirim lagi.',
+      disconnected:
+        'Koneksi terputus, dan balasan ini mungkin sudah selesai. Muat ulang riwayat untuk memeriksanya sebelum memutuskan untuk mengirim lagi.',
+      unconfirmed:
+        'Beberapa tindakan mungkin sudah selesai. Muat ulang riwayat untuk memeriksanya sebelum memutuskan untuk mengirim lagi.',
+      resend: 'Kirim ulang',
+      details: 'Lihat detail',
+      hideDetails: 'Sembunyikan detail',
+      retry: 'Coba lagi',
+      log: 'Lihat log eksekusi',
+      hideLog: 'Sembunyikan log eksekusi',
+      retryFailed:
+        'Eksekusi tidak dapat dimulai lagi. Muat ulang percakapan; mungkin sudah dicoba ulang.',
+      sendAgain:
+        'Mencoba lagi mungkin tidak memberikan pesan Anda kepada agen lagi. Kirim lagi untuk melanjutkan, atau periksa log eksekusi.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Bawaan',
@@ -1239,7 +1259,6 @@ const idID: LocaleResource<typeof enUS> = {
       noEvidence: 'Tidak ada bukti web terverifikasi yang dikembalikan.',
       sources: 'Sumber',
     },
-    retrySaving: 'Coba simpan lagi',
     cancel: 'Batal',
     editMessage: 'Edit',
     copyMessage: 'Salin',

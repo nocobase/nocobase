@@ -1063,8 +1063,28 @@ const esES: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'es-ES'),
     review: withPluralForms(panelEnUS.chat.review, 'es-ES'),
     queue: withPluralForms(panelEnUS.chat.queue, 'es-ES'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'es-ES'),
     code: withPluralForms(panelEnUS.chat.code, 'es-ES'),
+    failure: {
+      failed: 'La respuesta falló',
+      unknown: 'Resultado sin confirmar',
+      cancelled: 'Cancelada',
+      check:
+        'Es posible que algunas acciones ya se hayan completado. Revísalas antes de volver a enviar.',
+      disconnected:
+        'Se interrumpió la conexión y es posible que esta respuesta haya terminado. Actualiza el historial para comprobarlo antes de decidir si vuelves a enviar.',
+      unconfirmed:
+        'Es posible que algunas acciones ya se hayan completado. Actualiza el historial para comprobarlas antes de decidir si vuelves a enviar.',
+      resend: 'Reenviar',
+      details: 'Ver detalles',
+      hideDetails: 'Ocultar detalles',
+      retry: 'Reintentar',
+      log: 'Ver registro de la ejecución',
+      hideLog: 'Ocultar registro de la ejecución',
+      retryFailed:
+        'No se pudo volver a iniciar la ejecución. Actualiza la conversación; es posible que ya se haya reintentado.',
+      sendAgain:
+        'Es posible que un reintento no vuelva a entregar tu mensaje al agente. Vuelve a enviarlo para continuar o revisa el registro de la ejecución.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Predeterminado',
@@ -1279,7 +1299,6 @@ const esES: LocaleResource<typeof enUS> = {
       noEvidence: 'No se devolvió ninguna prueba web verificada.',
       sources: 'Fuentes',
     },
-    retrySaving: 'Reintentar el guardado',
     cancel: 'Cancelar',
     editMessage: 'Editar',
     copyMessage: 'Copiar',

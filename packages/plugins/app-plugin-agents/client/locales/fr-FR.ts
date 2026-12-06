@@ -1061,8 +1061,28 @@ const frFR: LocaleResource<typeof enUS> = {
     process: withPluralForms(panelEnUS.chat.process, 'fr-FR'),
     review: withPluralForms(panelEnUS.chat.review, 'fr-FR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'fr-FR'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'fr-FR'),
     code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
+    failure: {
+      failed: 'Échec de la réponse',
+      unknown: 'Résultat non confirmé',
+      cancelled: 'Annulée',
+      check:
+        'Certaines actions ont peut-être déjà été effectuées. Vérifiez-les avant de renvoyer.',
+      disconnected:
+        'La connexion a été interrompue et cette réponse est peut-être terminée. Actualisez l’historique pour la vérifier avant de décider de renvoyer.',
+      unconfirmed:
+        'Certaines actions ont peut-être déjà été effectuées. Actualisez l’historique pour les vérifier avant de décider de renvoyer.',
+      resend: 'Renvoyer',
+      details: 'Voir les détails',
+      hideDetails: 'Masquer les détails',
+      retry: 'Réessayer',
+      log: 'Voir le journal d’exécution',
+      hideLog: 'Masquer le journal d’exécution',
+      retryFailed:
+        'Impossible de relancer l’exécution. Actualisez la conversation ; elle a peut-être déjà été relancée.',
+      sendAgain:
+        'Une nouvelle tentative ne transmettra peut-être pas à nouveau votre message à l’agent. Renvoyez-le pour continuer ou consultez le journal d’exécution.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Par défaut',
@@ -1281,7 +1301,6 @@ const frFR: LocaleResource<typeof enUS> = {
       noEvidence: 'Aucune preuve web vérifiée n’a été renvoyée.',
       sources: 'Sources',
     },
-    retrySaving: 'Réessayer l’enregistrement',
     cancel: 'Annuler',
     editMessage: 'Modifier',
     copyMessage: 'Copier',

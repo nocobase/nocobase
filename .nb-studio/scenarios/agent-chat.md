@@ -218,7 +218,7 @@ function: Agent conversations
   {
     "key": "agent-chat.reply-unconfirmed",
     "title": "A user sees a reply whose connection dropped before its result was confirmed",
-    "expected": "A Result not confirmed card with an amber icon says to refresh history first, with Refresh history as the main button and Resend beside it; Refresh history reloads the saved messages."
+    "expected": "A Result not confirmed card with an amber icon says to refresh history first and offers only two buttons, Refresh history as the main one and Resend beside it; it also takes the place of Reply failed or Cancelled when actions the reply started may have completed; Refresh history reloads the saved messages."
   },
   {
     "key": "agent-chat.reply-cancelled",

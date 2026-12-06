@@ -169,3 +169,16 @@ it('keeps the original error behind View details, wrapped and copyable', async (
       .map((button) => button.textContent),
   ).toEqual(['Refresh history', 'Resend']);
 });
+
+it('words the reply card in every language the plugin ships', async () => {
+  const { default: locales } = await import('../../../client/locales/index.js');
+  for (const [locale, load] of Object.entries(locales)) {
+    if (locale === 'en-US') continue;
+    const { chat } = (await load()).default as typeof enUS;
+    for (const [key, english] of Object.entries(enUS.chat.failure))
+      expect(
+        chat.failure[key as keyof typeof chat.failure],
+        `${locale} chat.failure.${key}`,
+      ).not.toBe(english);
+  }
+});
