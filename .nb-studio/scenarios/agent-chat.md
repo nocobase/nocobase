@@ -18,7 +18,7 @@ function: Agent conversations
   {
     "key": "agent-chat.chat-agent-gone",
     "title": "A user reopens a conversation whose Chat Agent was disabled",
-    "expected": "The conversation opens with its transcript and a notice that its agent is no longer available, and the panel does not send a new message in it."
+    "expected": "The conversation opens with its transcript and a notice that its agent is no longer available; the panel does not send a new message in it, and its agent picker cannot be changed to another agent."
   },
   {
     "key": "agent-chat.open",
@@ -116,6 +116,11 @@ function: Agent conversations
     "expected": "The completed work is reflected as finished in the conversation.",
     "permission": true,
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.switch-chat-agent-search",
+    "title": "A user switches a conversation to a Chat Agent that does not allow web search",
+    "expected": "After choosing that agent in the conversation's picker, the web search button shows off and cannot be turned on, and the next reply comes from the chosen agent's model without searching the web."
   },
   {
     "key": "agent-chat.switch-agent",

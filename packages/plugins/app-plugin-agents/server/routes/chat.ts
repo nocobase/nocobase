@@ -54,7 +54,11 @@ import {
   usableChatAgents,
 } from '../core/agents/index.js';
 import type { Agent } from '../../shared/agents.js';
-import { isReasoningLevel, type ModelRef } from '../../shared/models.js';
+import {
+  isReasoningLevel,
+  type ModelRef,
+  type ReasoningLevel,
+} from '../../shared/models.js';
 import { CHAT_AGENT_SCOPE } from '../online/agent/chat-agent-scope.js';
 import { findConversation } from '../core/conversations/conversation.store.js';
 import { mayChat } from '../../shared/agents.js';
@@ -402,12 +406,19 @@ export function createChatRoutes(
     )?.onlineAgent?.config?.model;
     return Array.isArray(model) && model.length > 0;
   };
-  /** A chat-panel online conversation's Chat Agent must still be usable to continue it. */
+  /**
+   * A chat-panel online conversation continues only while its own Chat Agent is usable: a conversation whose agent is
+   * gone stays readable, and choosing another model does not reopen it. A model it switches to needs a usable Chat
+   * Agent too. Answers what the agent it goes on with brings to its configuration: web search off when the agent does
+   * not allow it, and, after a switch, the agent's thinking level unless the request names one. Null for a
+   * conversation Chat Agents do not govern.
+   */
   const requireConversationChatAgent = async (
     context: Context<AdminEnv>,
     id: string,
     selected: ModelRef | undefined,
-  ): Promise<void> => {
+    requested: { readonly thinking?: string | undefined } = {},
+  ): Promise<{ thinking?: ReasoningLevel; webSearch?: false } | null> => {
     const record = await findConversation(services.tx.read(), id);
     if (
       !record ||
@@ -416,13 +427,28 @@ export function createChatRoutes(
       // A Scope the application registered chose the model, not the person.
       scopedModel(record)
     )
-      return;
-    const ref =
-      selected ??
-      (record.modelService && record.model
-        ? { modelService: record.modelService, model: record.model }
-        : null);
-    await chatAgentFor(context, ref ?? { modelService: '', model: '' });
+      return null;
+    const own = await chatAgentFor(context, {
+      modelService: record.modelService ?? '',
+      model: record.model ?? '',
+    });
+    const switched =
+      selected &&
+      (selected.modelService !== record.modelService ||
+        selected.model !== record.model)
+        ? await chatAgentFor(context, selected)
+        : null;
+    const agent = switched ?? own;
+    return {
+      ...(switched && requested.thinking === undefined
+        ? {
+            thinking: isReasoningLevel(switched.chat?.effort)
+              ? switched.chat.effort
+              : 'provider-default',
+          }
+        : {}),
+      ...(agent.chat?.webSearch ? {} : { webSearch: false }),
+    };
   };
 
   /** The agent of a conversation the caller owns, read after the service checked the owner. */
@@ -543,9 +569,16 @@ export function createChatRoutes(
               (request.agentId ?? request.config?.agentId ?? 'online') ===
               'online';
             // A chat-panel chat answers with a Chat Agent: its model, thinking level, web search and the default
-            // skills. An application's own chats (other sources) pick their models themselves.
+            // skills. An application's own chats (other sources) and a chat whose scope gives its models pick their
+            // models themselves, as they continue.
             const chatAgent =
-              online && PANEL_CHAT_SOURCES.has(source)
+              online &&
+              PANEL_CHAT_SOURCES.has(source) &&
+              !(await services.onlineAgent.scopesModel(
+                trusted(context),
+                { ...request.config, source },
+                'http',
+              ))
                 ? await chatAgentFor(context, request.selectedModel)
                 : null;
             const chatConfig = chatAgent?.chat
@@ -941,8 +974,15 @@ export function createChatRoutes(
         context,
         request.agentId ?? (await conversationAgentId(id)),
       );
-      await requireConversationChatAgent(context, id, request.selectedModel);
+      const chatAgentConfig = await requireConversationChatAgent(
+        context,
+        id,
+        request.selectedModel,
+      );
       await agent.send([{ role: 'user', content: parts }], {
+        ...(chatAgentConfig && Object.keys(chatAgentConfig).length
+          ? { overrides: chatAgentConfig }
+          : {}),
         agentId: request.agentId,
         runnerId: request.runnerId,
         effort: request.effort,
@@ -1619,16 +1659,16 @@ export function createChatRoutes(
     ),
     async (context) => {
       const input = context.req.valid('json');
-      if (input.selectedModel)
-        await requireConversationChatAgent(
-          context,
-          conversationId(context),
-          input.selectedModel,
-        );
+      const chatAgentConfig = await requireConversationChatAgent(
+        context,
+        conversationId(context),
+        input.selectedModel,
+        input.config,
+      );
       const config = await services.onlineAgent.configure(
         trusted(context),
         conversationId(context),
-        input.config,
+        { ...input.config, ...chatAgentConfig },
         input.selectedModel,
         'http',
       );

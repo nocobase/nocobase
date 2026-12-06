@@ -421,5 +421,135 @@ describe('Chat Agents', () => {
       (await h.request('GET', `/agents/conversations/${id}`, { user: 'alice' }))
         .status,
     ).toBe(200);
+
+    // Another model does not reopen it: neither choosing one nor sending with one.
+    await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });
+    const fast = { modelService: 'acme-ai', model: 'fast' };
+    const switched = await h.request(
+      'PATCH',
+      `/agents/conversations/${id}/config`,
+      { user: 'alice', body: { config: {}, selectedModel: fast } },
+    );
+    expect(switched.body.error.metadata).toMatchObject({
+      reason: 'CHAT_AGENT_UNAVAILABLE',
+    });
+    const sent = await h.request(
+      'POST',
+      `/agents/conversations/${id}/messages`,
+      {
+        user: 'alice',
+        body: {
+          selectedModel: fast,
+          message: {
+            id: 'elsewhere',
+            role: 'user',
+            parts: [{ type: 'text', text: 'Somewhere else?' }],
+          },
+        },
+      },
+    );
+    expect(sent.body.error.metadata).toMatchObject({
+      reason: 'CHAT_AGENT_UNAVAILABLE',
+    });
+    expect(
+      (
+        await h.request('GET', `/agents/conversations/${id}/config`, {
+          user: 'alice',
+        })
+      ).body.data.selectedModel,
+    ).toEqual({ modelService: 'acme-ai', model: 'deep' });
+  });
+
+  it('switches a chat to another Chat Agent with that agent’s web search and thinking level', async () => {
+    h = await createHarness({ chatAgents: false });
+    await h.services.models.services.create({
+      title: 'Open',
+      provider: 'openai',
+      apiKey: 'open-key',
+      models: [
+        { value: 'gpt-a', label: 'A' },
+        { value: 'gpt-b', label: 'B' },
+      ],
+    });
+    await add({
+      modelService: 'open',
+      agents: [
+        { model: 'gpt-a', effort: 'low' },
+        { model: 'gpt-b', effort: 'high' },
+      ],
+    });
+    const b = chatAgentId('open', 'gpt-b');
+    await h.request('PATCH', `/agents/${b}`, {
+      user: 'admin',
+      can: MANAGE,
+      body: {
+        webSearch: false,
+        expectedRevision: (await h.services.agents.get(b)).revision,
+      },
+    });
+    const a = { modelService: 'open', model: 'gpt-a' };
+    const created = await h.request('POST', '/agents/conversations', {
+      user: 'alice',
+      body: { selectedModel: a },
+    });
+    const id = created.body.data.id;
+    const configure = async (body: Record<string, unknown>) => {
+      const answer = await h.request(
+        'PATCH',
+        `/agents/conversations/${id}/config`,
+        { user: 'alice', body: { config: {}, ...body } },
+      );
+      expect(answer.status).toBe(200);
+      return answer.body.data;
+    };
+    expect(await configure({ config: { webSearch: true } })).toMatchObject({
+      thinking: 'low',
+      webSearch: true,
+    });
+
+    // B allows no web search and thinks harder: switching brings both.
+    expect(
+      await configure({
+        selectedModel: { modelService: 'open', model: 'gpt-b' },
+      }),
+    ).toMatchObject({ thinking: 'high', webSearch: false });
+    // Web search cannot be turned back on while B answers.
+    expect((await configure({ config: { webSearch: true } })).webSearch).toBe(
+      false,
+    );
+    // Back to A: its own level, unless the change names one.
+    expect((await configure({ selectedModel: a })).thinking).toBe('low');
+    await configure({
+      selectedModel: { modelService: 'open', model: 'gpt-b' },
+    });
+    expect(
+      (await configure({ selectedModel: a, config: { thinking: 'minimal' } }))
+        .thinking,
+    ).toBe('minimal');
+  });
+
+  it('lets a scope that gives a panel chat its models create it, without a Chat Agent for them', async () => {
+    await setUp();
+    await add({ modelService: 'acme-ai', agents: [{ model: 'fast' }] });
+    h.services.onlineAgent.configurator.registerOnlineAgentScope('deep-only', {
+      model: ['acme-ai/deep'],
+    });
+    const created = await h.request('POST', '/agents/conversations', {
+      user: 'alice',
+      body: { config: { scope: ['deep-only'] } },
+    });
+    expect(created.status).toBe(201);
+    expect(
+      (
+        await h.request(
+          'GET',
+          `/agents/conversations/${created.body.data.id}/config`,
+          { user: 'alice' },
+        )
+      ).body.data,
+    ).toMatchObject({
+      model: ['acme-ai/deep'],
+      selectedModel: { modelService: 'acme-ai', model: 'deep' },
+    });
   });
 });

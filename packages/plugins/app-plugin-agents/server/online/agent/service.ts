@@ -162,6 +162,22 @@ export class OnlineAgentService {
     );
   }
 
+  /**
+   * Whether a new conversation with these options would have its models given by a scope (the resolved `model`
+   * list), so that the caller's own model choice does not apply. Resolves the configuration as `realtime` would,
+   * without creating anything.
+   */
+  async scopesModel(
+    context: OnlineAgentContext,
+    options: OnlineAgentRealtimeOptions = {},
+    boundary?: OnlineAgentBoundary,
+  ): Promise<boolean> {
+    this.trusted(context);
+    return Boolean(
+      (await this.initial(context, options, boundary)).config.model?.length,
+    );
+  }
+
   async background(
     context: OnlineAgentContext,
     options: OnlineAgentOptions & {

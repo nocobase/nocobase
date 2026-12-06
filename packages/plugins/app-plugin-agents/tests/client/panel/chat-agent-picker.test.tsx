@@ -18,6 +18,7 @@ import { useLayoutEffect } from 'react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { ConversationView } from '../../../client/panel/conversation-view.js';
+import { rememberThinking } from '../../../client/chat/thinking.js';
 import enUS from '../../../client/locales/en-US.js';
 
 const host = vi.hoisted(() => ({
@@ -220,6 +221,21 @@ it('keeps a chat whose Chat Agent is gone readable, says so and takes no new mes
     .setup()
     .type(await screen.findByRole('textbox'), 'Still there?');
   expect(screen.getByTestId('chat-send')).toBeDisabled();
+  // Choosing another agent does not reopen it.
+  expect(screen.getByTestId('chat-model-picker')).toBeDisabled();
+});
+
+it('switches to another Chat Agent without a remembered thinking level: the agent brings its own', async () => {
+  const second = { modelService: 'local', model: 'second' };
+  rememberThinking('/', second, 'high');
+  config = { ...config, model: [] };
+  mount();
+  const user = userEvent.setup();
+  await openPicker(user);
+  await user.click(screen.getByRole('menuitem', { name: /Second model/ }));
+  await waitFor(() =>
+    expect(configPatches()).toEqual([{ config: {}, selectedModel: second }]),
+  );
 });
 
 it('takes new messages while the chat’s Chat Agent can answer', async () => {

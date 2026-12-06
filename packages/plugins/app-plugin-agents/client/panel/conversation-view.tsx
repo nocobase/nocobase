@@ -22,7 +22,6 @@ import {
   useChatAgents,
   useChatModels,
   useConversationModel,
-  useThinkingMemory,
   useChatPanel,
   useConversation,
   useConversationActions,
@@ -248,7 +247,6 @@ function ConversationBody({
   const [chosenThinking, setChosenThinking] = useState<
     ReasoningLevel | undefined
   >(restored?.thinking);
-  const thinkingMemory = useThinkingMemory();
   const modelChangeBlocked =
     changingModel ||
     (nativeConversation &&
@@ -813,6 +811,8 @@ function ConversationBody({
           resend.isPending ||
           stopping ||
           modelChangeBlocked ||
+          // A conversation whose Chat Agent is gone stays read-only: another model does not reopen it.
+          chatAgentGone ||
           catalog.isFetching ||
           !catalog.isSuccess ||
           chatController.submissions.blocked(
@@ -827,13 +827,8 @@ function ConversationBody({
             current.model === selected.model
           )
             return;
-          // The level remembered for the new model comes along in the same change.
-          const thinking = thinkingMemory.remembered(selected) ?? undefined;
-          selectModel.mutate(
-            thinking === undefined
-              ? selected
-              : { selectedModel: selected, thinking },
-          );
+          // The agent switched to brings its own thinking level and web search, set by the server.
+          selectModel.mutate(selected);
         }}
       />
     ) : null
