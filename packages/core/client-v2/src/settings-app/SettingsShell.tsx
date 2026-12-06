@@ -31,6 +31,7 @@ import {
 import { useSettingsThemeConfig } from './useSettingsThemeConfig';
 
 const rootStyle: React.CSSProperties = {
+  flexDirection: 'row',
   height: '100vh',
   minWidth: 0,
   overflow: 'hidden',
@@ -52,8 +53,9 @@ const actionsStyle: React.CSSProperties = {
   height: '100%',
 };
 
-const workspaceStyle: React.CSSProperties = {
-  display: 'flex',
+const appContainerStyle: React.CSSProperties = {
+  // Contain fixed overlays over both the header and page, leaving the sibling editor accessible.
+  transform: 'translateZ(0)',
   flex: 1,
   minWidth: 0,
   minHeight: 0,
@@ -62,8 +64,6 @@ const workspaceStyle: React.CSSProperties = {
 
 const contentStyle: React.CSSProperties = {
   flex: 1,
-  // Keep fixed-position dialogs and drawers inside the content column when an embedded panel opens.
-  transform: 'translateZ(0)',
   minWidth: 0,
   minHeight: 0,
   overflow: 'hidden',
@@ -147,41 +147,39 @@ export const SettingsShell: FC = ({ children }) => {
     <ConfigProvider theme={settingsShellTheme}>
       <style>{settingsGlobalCss}</style>
       <Layout className="nb-settings-shell" style={rootStyle}>
-        <Layout.Header
-          style={
-            {
-              // 深色顶栏自带层次，只有浅色顶栏才需要一条分割线把它和内容区分开。
-              borderBottom: headerColors.dark
-                ? 'none'
-                : `${settingsToken.lineWidth}px solid ${settingsToken.colorBorderSecondary}`,
-              display: shouldShowHeader ? undefined : 'none',
-              height: 46,
-              lineHeight: '46px',
-              paddingInline: settingsToken.paddingLG,
-              // 顶栏子组件（动作条、pinned 插件列表）有一部分直接读 CSS 变量而不是 antd token，
-              // 而且兜底值是按深色顶栏写死的浅色，这里一并覆盖，免得白底上出现白图标。
-              '--nb-topbar-action-hover-bg': headerColors.bgHover,
-              '--colorTextHeaderMenu': headerColors.text,
-              '--nb-topbar-action-color': headerColors.text,
-            } as React.CSSProperties
-          }
-        >
-          <div style={headerContentStyle}>
-            <SettingsBrand />
-            <SettingsGroupNav />
-            <div style={actionsStyle}>
-              <SettingsSearch />
-              <HelpLite />
-              {userCenter ? <FlowModelRenderer model={userCenter} /> : null}
+        <Layout id="nocobase-app-container" style={appContainerStyle}>
+          <Layout.Header
+            style={
+              {
+                // 深色顶栏自带层次，只有浅色顶栏才需要一条分割线把它和内容区分开。
+                borderBottom: headerColors.dark
+                  ? 'none'
+                  : `${settingsToken.lineWidth}px solid ${settingsToken.colorBorderSecondary}`,
+                display: shouldShowHeader ? undefined : 'none',
+                height: 46,
+                lineHeight: '46px',
+                paddingInline: settingsToken.paddingLG,
+                // 顶栏子组件（动作条、pinned 插件列表）有一部分直接读 CSS 变量而不是 antd token，
+                // 而且兜底值是按深色顶栏写死的浅色，这里一并覆盖，免得白底上出现白图标。
+                '--nb-topbar-action-hover-bg': headerColors.bgHover,
+                '--colorTextHeaderMenu': headerColors.text,
+                '--nb-topbar-action-color': headerColors.text,
+              } as React.CSSProperties
+            }
+          >
+            <div style={headerContentStyle}>
+              <SettingsBrand />
+              <SettingsGroupNav />
+              <div style={actionsStyle}>
+                <SettingsSearch />
+                <HelpLite />
+                {userCenter ? <FlowModelRenderer model={userCenter} /> : null}
+              </div>
             </div>
-          </div>
-        </Layout.Header>
-        <div style={workspaceStyle}>
-          <Layout.Content id="nocobase-app-container" style={contentStyle}>
-            {children}
-          </Layout.Content>
-          <div id="nocobase-embed-container" style={embedContainerStyle} />
-        </div>
+          </Layout.Header>
+          <Layout.Content style={contentStyle}>{children}</Layout.Content>
+        </Layout>
+        <div id="nocobase-embed-container" style={embedContainerStyle} />
       </Layout>
     </ConfigProvider>
   );
