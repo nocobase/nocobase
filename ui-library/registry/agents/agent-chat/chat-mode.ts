@@ -1,5 +1,5 @@
 /**
- * The kind of agent the panel shows, online (the application's model agent) or runner agents, each with its own
+ * The kind of agent the panel shows, Chat Agents or Coding Agents, each with its own
  * conversations: the open conversation's, else the one the person switched to, else that of the agent a new
  * conversation goes to (`resolveChatAgentMode`). The switch is offered only when both kinds are configured.
  */
@@ -40,7 +40,7 @@ export function useChatMode(): ChatMode {
   const mode = resolveChatAgentMode({
     agents: agents.data,
     chosen: panel.agentMode ?? null,
-    conversationAgent: conversation?.agent ?? null,
+    conversationMode: conversation?.mode ?? null,
     newAgentId: panel.newAgentId,
     lastAgentId: panel.lastAgentId ?? null,
   });

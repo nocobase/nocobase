@@ -1520,7 +1520,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       personal: '個人実行環境限定',
       temporary: '一時的',
       chatHint:
-        '有効なエージェントと、今すぐ応答できない理由が表示されます。オンラインの応答にはアプリのモデルを使用します。他のエージェントは利用可能な実行環境を待ちます。',
+        '有効なエージェントと、今すぐ応答できない理由が表示されます。Chat Agent はモデルサービスで応答し、Coding Agent は利用可能な実行環境を待ちます。',
     },
     sharing: {
       related: '関連する記録',
@@ -1685,10 +1685,10 @@ const jaJP: LocaleResource<typeof enUS> = {
       preview: 'コンテキスト：{{label}}',
     },
     modes: {
-      online: 'オンライン Agent',
-      runner: '実行環境のエージェント',
-      switchToOnline: 'オンライン Agent に切り替え',
-      switchToRunner: '実行環境のエージェントに切り替える',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Chat Agent に切り替え',
+      switchToRunner: 'Coding Agent に切り替え',
     },
     history: {
       title: '会話',
@@ -1813,12 +1813,12 @@ const jaJP: LocaleResource<typeof enUS> = {
   models: {
     title: 'モデル',
     description:
-      'オンライン Agentsが呼び出すモデル サービス、および各Agentsが提供するモデル: Agent用のチャット モデル、検索用の埋め込みおよび再ランク付けモデル。',
+      'Chat Agent が呼び出すモデルサービスと、各サービスが提供するモデル: Chat Agent 用のチャットモデル、検索用の埋め込みモデルと再ランク付けモデル。',
   },
   defaultModel: {
     title: 'デフォルトのチャットモデル',
     description:
-      '新しいAgentsやアプリケーションに付属のAgentなど、独自の応答モデルを持たないオンライン Agent。',
+      'モデルを指定しない会話はこのモデルで応答します。新しい会話はその Chat Agent で始まり、アプリの AI 機能もこれを使います。',
     none: 'チャット モデルはまだオンになっていません。モデル サービスを追加し、チャット モデルをオンにします。最初のモデルがデフォルトになります。',
     saved: 'デフォルトのチャットモデルは{{model}}になりました。',
   },
@@ -1854,7 +1854,7 @@ const jaJP: LocaleResource<typeof enUS> = {
     empty: {
       title: 'モデルサービスはまだありません',
       description:
-        'モデル サービスを追加すると、オンライン Agentsはそれを通じて応答できるようになります。',
+        'モデルサービスを追加すると、Chat Agent がそれを通じて応答できるようになります。',
       readOnly: '管理者にモデル サービスの追加を依頼します。',
     },
     add: {
@@ -1880,7 +1880,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       name: '名前',
       enabled: '有効',
       enabledHint:
-        'オンラインAgentsは、そのモデルがオンになっている間のみ使用できます。',
+        'Chat Agent は、このサービスがオンの間だけそのモデルを使用できます。',
       saved: '{{title}} が保存されました。',
       delete: '削除',
       deleteTitle: '{{title}}を削除しますか？',

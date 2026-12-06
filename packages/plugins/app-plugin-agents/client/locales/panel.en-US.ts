@@ -995,10 +995,10 @@ const agentChatEnUS: AgentChatLocale = {
       preview: 'Context: {{label}}',
     },
     modes: {
-      online: 'Online agent',
-      runner: 'Runtime agents',
-      switchToOnline: 'Switch to the online agent',
-      switchToRunner: 'Switch to runtime agents',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Switch to Chat Agent',
+      switchToRunner: 'Switch to Coding Agent',
     },
     agents: {
       models: 'Models',
@@ -1032,7 +1032,7 @@ const agentChatEnUS: AgentChatLocale = {
       personal: 'Personal runtimes only',
       temporary: 'Temporary',
       chatHint:
-        'Lists the enabled agents and says why one cannot answer you now. Online replies use an application model; other agents wait for an available runtime.',
+        'Lists the enabled agents and says why one cannot answer you now. Chat Agents answer with a model service; Coding Agents wait for an available runtime.',
     },
     history: {
       title: 'Conversations',

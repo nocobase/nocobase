@@ -1555,7 +1555,7 @@ const deDE: LocaleResource<typeof enUS> = {
       personal: 'Nur für Privatläufer',
       temporary: 'Vorübergehend',
       chatHint:
-        'Zeigt aktive Agenten und erklärt, warum ein Agent gerade nicht antworten kann. Online-Antworten verwenden ein Modell der Anwendung. Andere Agenten warten auf eine verfügbare Laufzeitumgebung.',
+        'Zeigt aktive Agenten und erklärt, warum ein Agent gerade nicht antworten kann. Chat Agents antworten über einen Modelldienst; Coding Agents warten auf eine verfügbare Laufzeitumgebung.',
     },
     sharing: {
       related: 'Zugehörige Einträge',
@@ -1725,10 +1725,10 @@ const deDE: LocaleResource<typeof enUS> = {
       preview: 'Kontext: {{label}}',
     },
     modes: {
-      online: 'Online-Agent',
-      runner: 'Agenten in Laufzeitumgebungen',
-      switchToOnline: 'Zum Online-Agent wechseln',
-      switchToRunner: 'Zu Agenten in Laufzeitumgebungen wechseln',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Zu Chat Agent wechseln',
+      switchToRunner: 'Zu Coding Agent wechseln',
     },
     history: {
       title: 'Gespräche',
@@ -1854,12 +1854,12 @@ const deDE: LocaleResource<typeof enUS> = {
   models: {
     title: 'Modelle',
     description:
-      'Die von Online-Agents aufgerufenen Modelldienste und die jeweils angebotenen Modelle: Chat-Modelle für Agents, Einbettung und Neubewertung von Modellen für die Suche.',
+      'Die von Chat Agents aufgerufenen Modelldienste und die jeweils angebotenen Modelle: Chat-Modelle für Chat Agents, Einbettungs- und Rerank-Modelle für die Suche.',
   },
   defaultModel: {
     title: 'Standard-Chat-Modell',
     description:
-      'Online-Agents ohne eigene Modelle antworten damit, z. B. ein neuer Agent oder einer, der mit der Anwendung geliefert wurde.',
+      'Ein Chat ohne angegebenes Modell antwortet damit: Ein neuer Chat beginnt mit seinem Chat Agent, und die KI-Funktionen der Anwendung verwenden es.',
     none: 'Es ist noch kein Chat-Modell aktiviert. Fügen Sie einen Modelldienst hinzu und aktivieren Sie ein Chat-Modell: Das erste wird zum Standard.',
     saved: 'Das Standard-Chat-Modell ist jetzt {{model}}.',
   },
@@ -1895,7 +1895,7 @@ const deDE: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Noch kein Modellservice',
       description:
-        'Sobald Sie einen Modelldienst hinzufügen, können Online-Agents über diesen antworten.',
+        'Sobald Sie einen Modelldienst hinzufügen, können Chat Agents über diesen antworten.',
       readOnly:
         'Bitten Sie einen Administrator, einen Modelldienst hinzuzufügen.',
     },
@@ -1922,7 +1922,7 @@ const deDE: LocaleResource<typeof enUS> = {
       name: 'Name',
       enabled: 'Aktiviert',
       enabledHint:
-        'Online-Agents dürfen ihre Modelle nur verwenden, solange sie aktiv sind.',
+        'Chat Agents dürfen seine Modelle nur verwenden, solange er aktiv ist.',
       saved: '{{title}} gespeichert.',
       delete: 'Löschen',
       deleteTitle: '{{title}} löschen?',

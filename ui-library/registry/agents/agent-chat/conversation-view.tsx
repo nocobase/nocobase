@@ -18,6 +18,7 @@ import {
   chatIsRunning,
   useChatScroll,
   newConversationAgent,
+  ONLINE_AGENT_ID,
   timelineOrder,
   useAgentText,
   useChatAgents,
@@ -233,7 +234,7 @@ function ConversationBody({
   const actions = useConversationActions();
   const agents = useChatAgents(panel.open);
   const nativeConversation =
-    conversation?.agent.id === 'online' && Boolean(conversation.execution);
+    conversation?.mode === 'online' && Boolean(conversation.execution);
   // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
   const catalog = useChatModels(
     panel.open && (!conversation || nativeConversation),
@@ -344,6 +345,8 @@ function ConversationBody({
         panel.newAgentId,
         panel.lastAgentId ?? null,
       ) ?? (chatMode.mode === 'online' ? (offered?.[0] ?? null) : null));
+  // A new chat with a Chat Agent goes to the model it stands for.
+  const chatTarget = target?.mode === 'online';
 
   useEffect(() => {
     if (!store) return;
@@ -365,7 +368,8 @@ function ConversationBody({
       ? { modelService: service.name, model: option.value }
       : null;
   })();
-  const model = chosenModel ?? firstChatModel;
+  const model =
+    chosenModel ?? (chatTarget ? target?.chatModel : null) ?? firstChatModel;
   const chatAgentOf = (ref: ModelRef | null | undefined) =>
     ref
       ? catalog.data
@@ -435,14 +439,17 @@ function ConversationBody({
   );
   const send = useSendMessage({
     conversationId,
-    agentId: conversation ? conversation.agent.id : (target?.id ?? null),
+    agentId: conversation
+      ? conversation.agent.id
+      : chatTarget
+        ? ONLINE_AGENT_ID
+        : (target?.id ?? null),
     source,
     editorRevision: panel.composerRevision,
     dispatch: messages.dispatch,
     onCreated: created,
-    ...(target?.id === 'online' && model ? { selectedModel: model } : {}),
-    webSearch:
-      target?.id === 'online' && searchSupported ? searchEnabled : undefined,
+    ...(chatTarget && model ? { selectedModel: model } : {}),
+    webSearch: chatTarget && searchSupported ? searchEnabled : undefined,
     thinking: undefined,
   });
 
@@ -471,7 +478,7 @@ function ConversationBody({
   // A new conversation with no agent to go to yet (none chosen, no default) is not a deleted agent.
   // A new chat with a Chat Agent: named as the agent, and what it is good at below.
   const newChatAgent =
-    !conversation && target?.id === 'online' ? chatAgentOf(model) : undefined;
+    !conversation && chatTarget ? chatAgentOf(model) : undefined;
   const currentName =
     ownName ??
     newChatAgent?.label ??
@@ -929,9 +936,12 @@ function ConversationBody({
         setChosenSearch(false);
         setChosenThinking(newThinking(selected));
         setChosenModel(selected);
-        selectConversation(null, 'online', {
-          preserveComposer: true,
-        });
+        // The Chat Agent of the model, so the next new chat starts with it too.
+        selectConversation(
+          null,
+          chatAgentOf(selected)?.agent?.id ?? ONLINE_AGENT_ID,
+          { preserveComposer: true },
+        );
       }}
       onAgentChange={(agentId) => {
         setChosenSearch(false);
@@ -1134,7 +1144,7 @@ function ConversationBody({
           disabled={
             resend.isPending ||
             modelChangeBlocked ||
-            (!conversation && target?.id === 'online' && !nativeReady) ||
+            (!conversation && chatTarget && !nativeReady) ||
             running ||
             Boolean(conversation && !conversation.availability.online) ||
             chatController.submissions.blocked(
@@ -1151,8 +1161,7 @@ function ConversationBody({
           }}
           onSend={(content, context, attachments) => {
             if (modelChangeBlocked || resend.isPending) return false;
-            if (!conversation && target?.id === 'online' && !nativeReady)
-              return false;
+            if (!conversation && chatTarget && !nativeReady) return false;
             const accepted = send({ content, context, attachments });
             if (accepted) {
               // The next new conversation starts with the agent this one went to.
@@ -1167,7 +1176,7 @@ function ConversationBody({
           agentId={conversation ? conversation.agent.id : (target?.id ?? null)}
           toolbar={
             <div className='flex min-w-0 flex-wrap items-center gap-1'>
-              {nativeConversation || target?.id === 'online' ? (
+              {nativeConversation || chatTarget ? (
                 <Button
                   type='button'
                   size='icon-sm'

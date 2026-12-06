@@ -1569,7 +1569,7 @@ const esES: LocaleResource<typeof enUS> = {
       personal: 'Solo entornos de ejecución personales',
       temporary: 'Temporal',
       chatHint:
-        'Muestra los agentes habilitados e indica por qué alguno no puede responder ahora. Las respuestas en línea usan un modelo de la aplicación. Los demás agentes esperan un entorno de ejecución disponible.',
+        'Muestra los agentes habilitados e indica por qué alguno no puede responder ahora. Los Chat Agents responden con un servicio de modelos; los Coding Agents esperan un entorno de ejecución disponible.',
     },
     sharing: {
       related: 'Registros relacionados',
@@ -1737,10 +1737,10 @@ const esES: LocaleResource<typeof enUS> = {
       preview: 'Contexto: {{label}}',
     },
     modes: {
-      online: 'Agent en línea',
-      runner: 'Agentes de entornos de ejecución',
-      switchToOnline: 'Cambiar al Agent en línea',
-      switchToRunner: 'Cambiar a agentes de entornos de ejecución',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Cambiar a Chat Agent',
+      switchToRunner: 'Cambiar a Coding Agent',
     },
     history: {
       title: 'Conversaciones',
@@ -1868,12 +1868,12 @@ const esES: LocaleResource<typeof enUS> = {
   models: {
     title: 'Modelos',
     description:
-      'Los modelos de servicios que llaman los Agents en línea, y los modelos que ofrece cada uno: modelos de chat para Agents, modelos de incrustación y rerank para búsqueda.',
+      'Los servicios de modelos que llaman los Chat Agents, y los modelos que ofrece cada uno: modelos de chat para Chat Agents, modelos de incrustación y rerank para búsqueda.',
   },
   defaultModel: {
     title: 'Modelo de chat predeterminado',
     description:
-      'Los Agents en línea que no tienen modelos propios responden con ella, como un Agent nuevo o uno que viene con la aplicación.',
+      'Un chat que no indica modelo responde con él: un chat nuevo empieza con su Chat Agent, y las funciones de IA de la aplicación lo usan.',
     none: 'Aún no hay ningún modelo de chat activado. Añada un servicio modelo y active un modelo de chat: el primero se convierte en el predeterminado.',
     saved: 'El modelo de chat predeterminado ahora es {{model}}.',
   },
@@ -1913,7 +1913,7 @@ const esES: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Aún no hay servicio de modelo',
       description:
-        'Una vez que agrega un servicio modelo, los Agents en línea pueden responder a través de él.',
+        'Una vez que agregas un servicio de modelos, los Chat Agents pueden responder a través de él.',
       readOnly: 'Pídale a un administrador que añada un servicio modelo.',
     },
     add: {
@@ -1939,7 +1939,7 @@ const esES: LocaleResource<typeof enUS> = {
       name: 'Nombre',
       enabled: 'Habilitado',
       enabledHint:
-        'Los Agents en línea pueden usar sus modelos solo mientras está activado.',
+        'Los Chat Agents pueden usar sus modelos solo mientras está activado.',
       saved: '{{title}} guardado.',
       delete: 'Eliminar',
       deleteTitle: '¿Eliminar {{title}}?',

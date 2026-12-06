@@ -1511,7 +1511,7 @@ const viVN: LocaleResource<typeof enUS> = {
       personal: 'Chỉ dành cho vận động viên chạy bộ cá nhân',
       temporary: 'Tạm thời',
       chatHint:
-        'Liệt kê các tác tử đang bật và lý do một tác tử chưa thể trả lời. Phản hồi trực tuyến dùng mô hình của ứng dụng. Các tác tử khác chờ môi trường thực thi sẵn sàng.',
+        'Liệt kê các tác tử đang bật và lý do một tác tử chưa thể trả lời. Chat Agent trả lời qua dịch vụ mô hình; Coding Agent chờ môi trường thực thi sẵn sàng.',
     },
     sharing: {
       related: 'Bản ghi liên quan',
@@ -1673,10 +1673,10 @@ const viVN: LocaleResource<typeof enUS> = {
       preview: 'Ngữ cảnh: {{label}}',
     },
     modes: {
-      online: 'Agent trực tuyến',
-      runner: 'Tác tử trên môi trường thực thi',
-      switchToOnline: 'Chuyển sang Agent trực tuyến',
-      switchToRunner: 'Chuyển sang tác tử trên môi trường thực thi',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Chuyển sang Chat Agent',
+      switchToRunner: 'Chuyển sang Coding Agent',
     },
     history: {
       title: 'Cuộc trò chuyện',
@@ -1801,12 +1801,12 @@ const viVN: LocaleResource<typeof enUS> = {
   models: {
     title: 'Mô hình',
     description:
-      'Các dịch vụ mô hình gọi Agents trực tuyến và các mô hình mà mỗi dịch vụ cung cấp: mô hình trò chuyện cho các Agents, mô hình nhúng và xếp hạng lại để tìm kiếm.',
+      'Các dịch vụ mô hình mà Chat Agent gọi và các mô hình mỗi dịch vụ cung cấp: mô hình trò chuyện cho Chat Agent, mô hình nhúng và xếp hạng lại để tìm kiếm.',
   },
   defaultModel: {
     title: 'Mô hình trò chuyện mặc định',
     description:
-      'Các Agents trực tuyến không có mô hình trả lời riêng của họ với nó, chẳng hạn như một Agent mới hoặc một Agent đi kèm với ứng dụng.',
+      'Cuộc trò chuyện không chỉ định mô hình sẽ trả lời bằng mô hình này: cuộc trò chuyện mới bắt đầu với Chat Agent của nó, và các tính năng AI của ứng dụng dùng nó.',
     none: 'Chưa có mô hình trò chuyện nào được bật. Thêm dịch vụ mô hình và bật mô hình trò chuyện: mô hình đầu tiên trở thành mặc định.',
     saved: 'Mô hình trò chuyện mặc định hiện là {{model}}.',
   },
@@ -1842,7 +1842,7 @@ const viVN: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Chưa có dịch vụ mẫu',
       description:
-        'Sau khi bạn thêm dịch vụ mẫu, các Agents trực tuyến có thể trả lời thông qua dịch vụ đó.',
+        'Sau khi bạn thêm dịch vụ mô hình, Chat Agent có thể trả lời thông qua dịch vụ đó.',
       readOnly: 'Yêu cầu quản trị viên thêm dịch vụ mẫu.',
     },
     add: {
@@ -1868,7 +1868,7 @@ const viVN: LocaleResource<typeof enUS> = {
       name: 'Tên',
       enabled: 'Đã bật',
       enabledHint:
-        'Các Agents trực tuyến chỉ có thể sử dụng các mô hình của nó khi nó đang bật.',
+        'Chat Agent chỉ có thể dùng các mô hình của dịch vụ khi dịch vụ đang bật.',
       saved: '{{title}} đã được lưu.',
       delete: 'Xóa',
       deleteTitle: 'Xóa {{title}}?',

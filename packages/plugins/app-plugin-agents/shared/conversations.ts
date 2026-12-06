@@ -662,7 +662,7 @@ export interface ConversationListQuery {
   /** `false` (default): open ones; `true`: archived ones; `all`: both. */
   readonly archived?: boolean | 'all';
   readonly agentId?: string;
-  /** `online`: conversations with the online agent; `runner`: those with every other agent. */
+  /** `online`: conversations with Chat Agents; `runner`: those with Coding Agents. */
   readonly mode?: ConversationMode;
   readonly source?: ConversationSource;
   /** Only the conversations tied to this target (`linkKind` with `linkTargetId`). */

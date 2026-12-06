@@ -467,7 +467,7 @@ export const ConversationListQuerySchema: z.ZodType<
     .enum(['online', 'runner'])
     .optional()
     .describe(
-      'online: conversations with the online agent; runner: conversations with every other agent.',
+      'online: conversations with Chat Agents; runner: conversations with Coding Agents.',
     ),
   source: z
     .string()

@@ -13,12 +13,32 @@ function: Agent conversations
   {
     "key": "agent-chat.pick-chat-agent",
     "title": "A user starts a chat with a Chat Agent they choose",
-    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, and the reply in the new conversation comes from the chosen agent's provider and model."
+    "expected": "The chat panel lists by name only the enabled Chat Agents the user may chat with, the reply in the new conversation comes from the chosen agent's provider and model, and the conversation's agent tag, the reply's author and the conversation details all show the agent's name."
   },
   {
     "key": "agent-chat.chat-agent-gone",
     "title": "A user reopens a conversation whose Chat Agent was disabled",
-    "expected": "The conversation opens with its transcript and a notice that its agent is no longer available; the panel does not send a new message in it, and its agent picker cannot be changed to another agent."
+    "expected": "The conversation opens with its transcript, still named after its Chat Agent and marked unavailable, with a notice that its agent is no longer available; the panel does not send a new message in it, and its agent picker cannot be changed to another agent."
+  },
+  {
+    "key": "agent-chat.chat-agent-renamed",
+    "title": "A user reopens a conversation after its Chat Agent was renamed",
+    "expected": "The conversation's agent tag, its replies' author and the conversation details show the Chat Agent's new name."
+  },
+  {
+    "key": "agent-chat.legacy-chat-name",
+    "title": "A user opens a conversation that has no Chat Agent",
+    "expected": "A conversation started before its model had a Chat Agent shows its model service and model, such as Acme AI · deep, where the agent's name would be."
+  },
+  {
+    "key": "agent-chat.mode-switch",
+    "title": "A user switches the chat panel between Chat Agents and Coding Agents",
+    "expected": "With both kinds configured, the panel's switch reads Chat Agent or Coding Agent, and choosing one shows that kind's new conversation and history."
+  },
+  {
+    "key": "agent-chat.default-agent",
+    "title": "A user chooses their default chat agent",
+    "expected": "The My default chat agent menu lists the system default and, by name, only the Chat Agents and Coding Agents the user may chat with; a default saved before Chat Agents existed shows as the first Chat Agent, and a new conversation starts with the chosen agent."
   },
   {
     "key": "agent-chat.open",
@@ -227,7 +247,7 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.reply-failed",
-    "title": "A user sees an Online agent reply fail",
+    "title": "A user sees a Chat Agent reply fail",
     "expected": "One Reply failed card with a red icon stands where the reply would be, giving the reason when there is one and otherwise only the reminder that some actions may have completed; nothing repeats it below the messages or above the composer; only the latest card offers Resend, which sends the last message again, while an earlier failed reply keeps its card without buttons."
   },
   {
@@ -237,7 +257,7 @@ function: Agent conversations
   },
   {
     "key": "agent-chat.reply-cancelled",
-    "title": "A user stops an Online agent reply",
+    "title": "A user stops a Chat Agent reply",
     "expected": "What the reply wrote stays, followed by a Cancelled card with a grey icon reminding that some actions may have completed, with Resend."
   },
   {

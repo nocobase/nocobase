@@ -1,7 +1,8 @@
 /**
- * The chat's two kinds of agent as plain data. `online` is the application's own model agent (the catalog's `online`
- * entry, offered while a chat model is configured); `runner` is every agent that works on a runner. A panel shows one
- * mode at a time, each with its own conversations, and offers a switch only when both are configured.
+ * The chat's two kinds of agent as plain data. `online` is a Chat Agent, answering through a model service in the
+ * application (offered while one is usable); `runner` is a Coding Agent, working on a runner. The catalog says which
+ * each agent is (`ChatAgent.mode`). A panel shows one mode at a time, each with its own conversations, and offers a
+ * switch only when both are configured.
  *
  * The agent last used for a new conversation is remembered in `localStorage` under a key the application scopes to
  * itself and the signed-in person; every access is guarded (private windows, blocked storage).
@@ -11,7 +12,7 @@ import type {
   ConversationMode,
 } from '../../shared/conversations.js';
 
-/** The catalog's id of the application's own model agent. */
+/** The id a Chat Agent conversation is created with, its Chat Agent's model as `selectedModel`. */
 export const ONLINE_AGENT_ID = 'online';
 
 /** Both modes, in the order a panel lists them. */
@@ -20,11 +21,11 @@ export const CHAT_AGENT_MODES: readonly ConversationMode[] = [
   'runner',
 ];
 
-/** The mode an agent (or a conversation's agent) belongs to. */
+/** The mode an agent of the catalog belongs to. */
 export function chatAgentMode(agent: {
-  readonly id: string;
+  readonly mode: ConversationMode;
 }): ConversationMode {
-  return agent.id === ONLINE_AGENT_ID ? 'online' : 'runner';
+  return agent.mode;
 }
 
 /** The agents of one mode. */
@@ -35,7 +36,7 @@ export function agentsOfMode(
   return agents.filter((agent) => chatAgentMode(agent) === mode);
 }
 
-/** The modes the catalog offers: `online` while it lists the online agent, `runner` while it lists any other. */
+/** The modes the catalog offers: `online` while it lists a Chat Agent, `runner` while it lists a Coding Agent. */
 export function configuredChatModes(
   agents: readonly ChatAgent[] | undefined,
 ): readonly ConversationMode[] {
@@ -49,8 +50,8 @@ export interface ChatAgentModeInput {
   readonly agents: readonly ChatAgent[] | undefined;
   /** The mode the person switched to; null when they have not. */
   readonly chosen?: ConversationMode | null;
-  /** The open conversation's agent; it decides while a conversation is shown. */
-  readonly conversationAgent?: { readonly id: string } | null;
+  /** The open conversation's mode; it decides while a conversation is shown. */
+  readonly conversationMode?: ConversationMode | null;
   /** The agent a new conversation was asked to go to. */
   readonly newAgentId?: string | null;
   readonly lastAgentId?: string | null;
@@ -64,11 +65,11 @@ export interface ChatAgentModeInput {
 export function resolveChatAgentMode({
   agents,
   chosen = null,
-  conversationAgent = null,
+  conversationMode = null,
   newAgentId = null,
   lastAgentId = null,
 }: ChatAgentModeInput): ConversationMode | null {
-  if (conversationAgent) return chatAgentMode(conversationAgent);
+  if (conversationMode) return conversationMode;
   const modes = configuredChatModes(agents);
   if (!agents || modes.length === 0) return null;
   if (chosen && modes.includes(chosen)) return chosen;

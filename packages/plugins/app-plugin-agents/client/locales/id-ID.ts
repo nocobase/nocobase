@@ -1509,7 +1509,7 @@ const idID: LocaleResource<typeof enUS> = {
       personal: 'Hanya runner pribadi',
       temporary: 'Sementara',
       chatHint:
-        'Menampilkan agen aktif dan alasan agen belum dapat merespons. Balasan daring menggunakan model aplikasi. Agen lain menunggu lingkungan eksekusi yang tersedia.',
+        'Menampilkan agen aktif dan alasan agen belum dapat merespons. Chat Agent menjawab melalui layanan model; Coding Agent menunggu lingkungan eksekusi yang tersedia.',
     },
     sharing: {
       related: 'Catatan terkait',
@@ -1672,10 +1672,10 @@ const idID: LocaleResource<typeof enUS> = {
       preview: 'Konteks: {{label}}',
     },
     modes: {
-      online: 'Agent online',
-      runner: 'Agen lingkungan eksekusi',
-      switchToOnline: 'Beralih ke Agent online',
-      switchToRunner: 'Beralih ke agen lingkungan eksekusi',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Beralih ke Chat Agent',
+      switchToRunner: 'Beralih ke Coding Agent',
     },
     history: {
       title: 'Percakapan',
@@ -1800,12 +1800,12 @@ const idID: LocaleResource<typeof enUS> = {
   models: {
     title: 'Model',
     description:
-      'Model layanan panggilan Agent online, dan model yang ditawarkan masing-masing: model obrolan untuk Agent, model penyematan dan peringkat ulang untuk pencarian.',
+      'Layanan model yang dipanggil Chat Agent, dan model yang ditawarkan masing-masing: model obrolan untuk Chat Agent, model penyematan dan peringkat ulang untuk pencarian.',
   },
   defaultModel: {
     title: 'Model obrolan default',
     description:
-      'Agent online yang tidak memiliki model jawaban sendiri, seperti Agent baru atau yang disertakan dengan aplikasi.',
+      'Obrolan yang tidak menyebut model menjawab dengannya: obrolan baru dimulai dengan Chat Agent-nya, dan fitur AI aplikasi memakainya.',
     none: 'Belum ada model obrolan yang diaktifkan. Tambahkan layanan model dan aktifkan model obrolan: yang pertama menjadi default.',
     saved: 'Model obrolan default sekarang adalah {{model}}.',
   },
@@ -1841,7 +1841,7 @@ const idID: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Belum ada layanan model',
       description:
-        'Setelah Anda menambahkan layanan model, Agent online dapat menjawabnya.',
+        'Setelah Anda menambahkan layanan model, Chat Agent dapat menjawab melaluinya.',
       readOnly: 'Minta administrator untuk menambahkan layanan model.',
     },
     add: {
@@ -1867,7 +1867,7 @@ const idID: LocaleResource<typeof enUS> = {
       name: 'Nama',
       enabled: 'Aktif',
       enabledHint:
-        'Agent online hanya dapat menggunakan modelnya saat modelnya aktif.',
+        'Chat Agent hanya dapat menggunakan modelnya selama layanan ini aktif.',
       saved: '{{title}} disimpan.',
       delete: 'Hapus',
       deleteTitle: 'Hapus {{title}}?',

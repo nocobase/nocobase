@@ -420,10 +420,10 @@ const agentChatZhCN: AgentChatLocale = {
       preview: '上下文：{{label}}',
     },
     modes: {
-      online: '在线 Agent',
-      runner: '运行环境 Agent',
-      switchToOnline: '切换到在线 Agent',
-      switchToRunner: '切换到运行环境 Agent',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: '切换到 Chat Agent',
+      switchToRunner: '切换到 Coding Agent',
     },
     agents: {
       models: '模型',
@@ -455,7 +455,7 @@ const agentChatZhCN: AgentChatLocale = {
       personal: '仅个人运行环境',
       temporary: '临时',
       chatHint:
-        '列出已启用的 Agent，并说明哪个现在无法回答你。在线 Agent 用应用的模型回答；其他 Agent 要等运行环境接手。',
+        '列出已启用的 Agent，并说明哪个现在无法回答你。Chat Agent 通过模型服务回答；Coding Agent 要等运行环境接手。',
     },
     history: {
       title: '对话历史',
