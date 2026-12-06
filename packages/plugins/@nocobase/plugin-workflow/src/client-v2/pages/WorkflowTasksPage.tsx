@@ -421,6 +421,10 @@ function WorkflowTaskMobileDetailPage(props: { children: React.ReactNode; onClos
   const { token } = theme.useToken();
   const t = useT();
   const contentClassName = css`
+    &:not(:has(> div > .ant-tabs > .ant-tabs-nav)) {
+      padding-top: ${token.controlHeight + token.paddingSM * 2}px;
+    }
+
     > div > .ant-tabs > .ant-tabs-nav {
       background: ${token.colorBgContainer};
       margin: 0;
