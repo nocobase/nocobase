@@ -1292,11 +1292,58 @@ const idID: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Tampilkan lebih banyak', less: 'Tampilkan lebih sedikit' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'id-ID'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'id-ID'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Lihat keluaran lengkap',
+        hideFull: 'Sembunyikan keluaran lengkap',
+        truncated: 'Keluaran melebihi 64 KB dan telah dipotong.',
+        unavailable: 'Keluaran tersimpan tidak dapat dibaca.',
+        loading: 'Memuat keluaran tersimpan…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'id-ID'),
     queue: withPluralForms(panelEnUS.chat.queue, 'id-ID'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'id-ID'),
     code: withPluralForms(panelEnUS.chat.code, 'id-ID'),
+    failure: {
+      detailsUnavailable: 'Rincian kegagalan model tidak dapat dibaca.',
+      detailsLoading: 'Memuat rincian…',
+      providerCode: 'Kode kesalahan penyedia: {{code}}',
+      providerStatus: 'Status HTTP penyedia: {{status}}',
+      model: {
+        quota:
+          'Kuota layanan model telah habis. Periksa kuota akun atau batas pengeluaran.',
+        rateLimit:
+          'Layanan model menerima terlalu banyak permintaan. Coba lagi nanti.',
+        authentication:
+          'Autentikasi layanan model gagal. Minta administrator memeriksa konfigurasi.',
+        timeout: 'Waktu permintaan habis. Coba lagi.',
+        contextOverflow:
+          'Percakapan melampaui batas konteks model. Mulai percakapan baru.',
+        unavailable:
+          'Layanan model untuk sementara tidak tersedia. Coba lagi nanti.',
+      },
+      failed: 'Balasan gagal',
+      unknown: 'Hasil belum dikonfirmasi',
+      cancelled: 'Dibatalkan',
+      check:
+        'Beberapa tindakan mungkin sudah selesai. Periksa sebelum mengirim lagi.',
+      disconnected:
+        'Koneksi terputus, dan balasan ini mungkin sudah selesai. Muat ulang riwayat untuk memeriksanya sebelum memutuskan untuk mengirim lagi.',
+      unconfirmed:
+        'Beberapa tindakan mungkin sudah selesai. Muat ulang riwayat untuk memeriksanya sebelum memutuskan untuk mengirim lagi.',
+      resend: 'Kirim ulang',
+      details: 'Lihat detail',
+      hideDetails: 'Sembunyikan detail',
+      retry: 'Coba lagi',
+      log: 'Lihat log eksekusi',
+      hideLog: 'Sembunyikan log eksekusi',
+      retryFailed:
+        'Eksekusi tidak dapat dimulai lagi. Muat ulang percakapan; mungkin sudah dicoba ulang.',
+      sendAgain:
+        'Mencoba lagi mungkin tidak memberikan pesan Anda kepada agen lagi. Kirim lagi untuk melanjutkan, atau periksa log eksekusi.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Bawaan',
@@ -1317,9 +1364,6 @@ const idID: LocaleResource<typeof enUS> = {
       choose: 'Tingkat penalaran: {{level}}',
       useDefault: 'Gunakan bawaan penyedia',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Eksekusi gagal. Tinjau percakapan yang tersimpan sebelum mencoba lagi.',
     fileInputFailures: {
       imageCapability:
         'Input gambar belum dikonfigurasi untuk model ini. Beralihlah ke model yang dukungan gambarnya sudah terverifikasi.',
@@ -1511,13 +1555,11 @@ const idID: LocaleResource<typeof enUS> = {
       noEvidence: 'Tidak ada bukti web terverifikasi yang dikembalikan.',
       sources: 'Sumber',
     },
-    retrySaving: 'Coba simpan lagi',
     cancel: 'Batal',
     editMessage: 'Edit',
     copyMessage: 'Salin',
     refreshReply: 'Buat ulang',
     copyFailed: 'Tidak dapat menyalin pesan.',
-    resendConfirm: 'Kirim ulang',
     resend: {
       rejected: 'Pesan tidak dikirim ulang. Hasil edit Anda tetap disimpan.',
       unknown:
@@ -1528,6 +1570,9 @@ const idID: LocaleResource<typeof enUS> = {
     contextFailed:
       'Tidak dapat membaca konteks terpilih atau mengirim pesan. Periksa halaman saat ini dan coba lagi.',
     approval: {
+      denyReason: 'Alasan (opsional)',
+      confirmDeny: 'Konfirmasi penolakan',
+      cancelDeny: 'Batal',
       request: 'Alat ini memerlukan persetujuan Anda sebelum dijalankan.',
       approve: 'Setujui',
       deny: 'Tolak',
@@ -1540,15 +1585,6 @@ const idID: LocaleResource<typeof enUS> = {
       waiting: 'Menunggu Agent…',
       thinking: 'Berpikir…',
       stopping: 'Penghentian diminta. Menunggu Agent selesai…',
-      completed: 'Selesai.',
-      cancelled:
-        'Dibatalkan. Periksa tindakan yang mungkin sudah selesai sebelum mengulanginya.',
-      failed:
-        'Respons gagal. Periksa riwayat sebelum memutuskan untuk mengirim lagi.',
-      unknown:
-        'Hasil atau riwayat tersimpannya belum dikonfirmasi. Muat ulang riwayat sebelum memutuskan untuk mengirim lagi.',
-      effectReview:
-        'Beberapa tindakan mungkin sudah selesai. Periksa hasilnya sebelum mengulanginya.',
     },
     historicalReadOnly:
       'Percakapan riwayat ini hanya dapat dibaca. Mulai obrolan baru untuk melanjutkan.',

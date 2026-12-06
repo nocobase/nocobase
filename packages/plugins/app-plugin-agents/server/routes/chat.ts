@@ -88,6 +88,7 @@ import {
   ConversationUsageSchema,
   MessageAttachmentSchema,
   MessageListQuerySchema,
+  modelFailureDetailsSchema,
   PageTokenMetaSchema,
   SeqPageMetaSchema,
 } from './schemas.js';
@@ -885,6 +886,42 @@ export function createChatRoutes(
             : {}),
         },
       });
+    },
+  );
+  router.get(
+    '/conversations/:conversationId/messages/:messageId/modelFailure',
+    guard,
+    async (context, next) => {
+      if (!(await context.get('caller').can('agents.services', 'manage')))
+        throw forbidden('This needs agents.services manage permission.');
+      await next();
+    },
+    describeRoute({
+      tags,
+      summary: 'Read the model failure details for a conversation message',
+      operationId: 'agentsGetConversationModelFailure',
+      ...cliRoute(false),
+      description:
+        'Requires agents.services manage permission and ownership of the conversation. Only the HTTP status and known provider error codes are returned.',
+      responses: {
+        200: dataResponse(modelFailureDetailsSchema),
+        404: apiErrorResponse(
+          404,
+          'The caller does not own the conversation or the message has no saved model failure details.',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', ConversationMessageParams),
+    async (context) => {
+      const { conversationId, messageId } = context.req.valid('param');
+      const data = await conversations.modelFailureDetails(
+        me(context),
+        conversationId,
+        messageId,
+      );
+      context.header('Cache-Control', 'private, no-store');
+      return context.json({ data });
     },
   );
   router.post(

@@ -7,6 +7,7 @@ import { SnapshotView } from './snapshot-view.js';
  * with the one last used.
  */
 import {
+  AgentAvatar,
   CapturingPageDraftContext,
   RestoredPageDraftContext,
   ChatExtensionsContext,
@@ -76,6 +77,12 @@ import { Composer } from './composer.js';
 import { LiveSteps, TurnAnnouncer } from './live-steps.js';
 import { MessageItem, PendingItem } from './message-item.js';
 import { MessageActions, MessageEditor } from './message-actions.js';
+import {
+  RefreshHistoryAction,
+  ReplyStatusCard,
+  ResendAction,
+  type ReplyStatus,
+} from './run-failure-card.js';
 import { useHeaderChoiceSlot } from './header-slot.js';
 import { AgentSlotOutlet } from '../ui-slots.js';
 
@@ -259,7 +266,6 @@ function ConversationBody({
     stream?.status === 'submitted' || stream?.status === 'streaming';
   const running = chatIsRunning(conversation) || receiving;
   const chatController = useChatController();
-  const [saveError, setSaveError] = useState<unknown>(null);
   const messages = useConversationMessages(conversationId);
   const resend = useResendMessage(conversationId);
   const [editing, setEditing] = useState<{
@@ -535,19 +541,6 @@ function ConversationBody({
     latestFailedRun ?? null,
     failedTurnMessage,
   );
-  const replyStarted = (runId: string): boolean =>
-    messages.items.some(
-      (item) =>
-        item.role === 'assistant' &&
-        item.metadata?.executionId === runId &&
-        item.parts.some(
-          (part) =>
-            (part.type === 'text' && part.text.trim().length > 0) ||
-            part.type === 'reasoning' ||
-            part.type === 'dynamic-tool' ||
-            part.type.startsWith('tool-'),
-        ),
-    );
   const canRetry =
     conversationId !== null && !conversation?.archivedAt && !running;
   const retryRun = useRetryRun();
@@ -556,6 +549,62 @@ function ConversationBody({
     messages.fetchNewer();
     if (conversationId) void chatController.resume(conversationId);
   };
+  // The person's last message; "Resend" sends it again, as editing it and sending would.
+  const afterUser =
+    messages.items.filter((item) => item.role === 'user').at(-1)?.metadata
+      ?.seq ?? Infinity;
+  const resendLast = (): void => {
+    const lastUser = messages.items
+      .filter((message) => message.role === 'user')
+      .at(-1);
+    if (lastUser) void submitResend({ messageId: lastUser.id });
+  };
+  const refreshHistory = (): void => {
+    messages.fetchNewer();
+    if (conversationId) void chatController.resume(conversationId);
+  };
+  // What a reply that did not finish offers on the latest turn: refresh first when its result is not confirmed, and
+  // sending the person's message again where the conversation can.
+  const canResend =
+    nativeMessages && conversationId !== null && !conversation?.archivedAt;
+  const statusActions = (status: ReplyStatus): ReactNode =>
+    status === 'unknown' ? (
+      <>
+        <RefreshHistoryAction onClick={refreshHistory} />
+        {canResend ? (
+          <ResendAction
+            variant='ghost'
+            disabled={resendDisabled}
+            onClick={resendLast}
+          />
+        ) : null}
+      </>
+    ) : canResend ? (
+      <ResendAction disabled={resendDisabled} onClick={resendLast} />
+    ) : null;
+  // A turn whose result is not confirmed says so before anything else, even when its reply also saved a failed or
+  // cancelled outcome: the actions it started may have completed (`requiresEffectReview`), or the connection dropped
+  // before the result arrived. The same order as `chatFeedback`.
+  const unconfirmed: string | null =
+    !running && conversation?.execution?.requiresEffectReview
+      ? t('chat.failure.unconfirmed')
+      : stream?.error
+        ? t('chat.failure.disconnected')
+        : null;
+  // The latest turn's reply says itself how it ended (`execution-status`), or its Runner run's failure card does.
+  const turnCard =
+    latestFailedRun !== undefined ||
+    messages.items.some(
+      (item) =>
+        item.role === 'assistant' &&
+        (item.metadata?.seq ?? -Infinity) > afterUser &&
+        item.parts.some(
+          (part) =>
+            part.type === 'data-notice' &&
+            part.id === 'execution-status' &&
+            (part.data.type === 'failed' || part.data.type === 'cancelled'),
+        ),
+    );
   const entries: Entry[] = timelineOrder([
     ...extraEntries,
     ...segments.map((segment): Entry => ({
@@ -647,9 +696,7 @@ function ConversationBody({
               ? (() => {
                   const failed = failedRunOf(segment.message);
                   if (failed === undefined) return undefined;
-                  const started = replyStarted(failed.runId);
                   return {
-                    started,
                     ...(failed.runId === latestFailedRun &&
                     canRetry &&
                     retryCarries !== 'loading'
@@ -661,6 +708,13 @@ function ConversationBody({
                 })()
               : undefined
           }
+          {...(segment.message.role === 'assistant' &&
+          (segment.message.metadata?.seq ?? -Infinity) > afterUser
+            ? {
+                statusActions,
+                ...(unconfirmed === null ? {} : { unconfirmed }),
+              }
+            : {})}
           streaming={
             receiving && segment.message.id === messages.items.at(-1)?.id
           }
@@ -701,9 +755,6 @@ function ConversationBody({
     conversationId !== null &&
     chatController.isStopping(conversationId) &&
     running;
-  const afterUser =
-    messages.items.filter((item) => item.role === 'user').at(-1)?.metadata
-      ?.seq ?? Infinity;
   const feedback = chatFeedback({
     execution: conversation?.execution,
     lastSeq: messages.lastSeq,
@@ -746,19 +797,47 @@ function ConversationBody({
     feedback === 'waiting' ||
     feedback === 'thinking' ||
     feedback === 'stopping';
-  const feedbackNotice = feedback ? (
+  const feedbackNotice = busyFeedback ? (
     <div
       role='status'
       aria-live='polite'
       className='flex items-center gap-2 px-3 py-2 text-sm text-muted-foreground'
       data-chat-feedback={feedback}
     >
-      {busyFeedback ? (
-        <Spinner aria-hidden='true' className='shrink-0' />
-      ) : null}
+      <Spinner aria-hidden='true' className='shrink-0' />
       {t(`chat.feedback.${feedback}`)}
     </div>
   ) : null;
+  // A turn that ended without a reply saying so itself (the connection dropped, its result is not confirmed, or it
+  // ended before anything was saved) gets the same card where its reply would be. A message still waiting to be
+  // accepted says where it stands on its own.
+  const endedStatus: ReplyStatus | null =
+    feedback === 'unknown' || feedback === 'effectReview'
+      ? 'unknown'
+      : feedback === 'failed' || feedback === 'cancelled'
+        ? feedback
+        : null;
+  const endedCard =
+    endedStatus && !turnCard && messages.pending.length === 0 ? (
+      <li className='flex min-w-0 flex-col gap-1.5' data-chat-ended={feedback}>
+        {/* Where the reply would be: under the agent's name, as its own reply's card would be. */}
+        <p className='flex min-w-0 items-center gap-1.5 text-xs'>
+          <AgentAvatar name={currentName} size='sm' />
+          <span className='min-w-0 truncate font-medium text-muted-foreground'>
+            {currentName}
+          </span>
+        </p>
+        <ReplyStatusCard
+          status={endedStatus}
+          description={
+            endedStatus === 'unknown'
+              ? (unconfirmed ?? t('chat.failure.unconfirmed'))
+              : t('chat.failure.check')
+          }
+          actions={statusActions(endedStatus)}
+        />
+      </li>
+    ) : null;
 
   const empty =
     entries.length === 0 &&
@@ -1025,69 +1104,12 @@ function ConversationBody({
                 {busyFeedback && !replyShowing ? (
                   <li>{feedbackNotice}</li>
                 ) : null}
+                {endedCard}
               </ol>
             </>
           )}
         </div>
       </div>
-      {stream?.error ? (
-        <div
-          role='alert'
-          className={cn('px-3 py-2 text-sm text-muted-foreground', inset)}
-        >
-          {t('chat.connectionUnknown')}{' '}
-          <Button
-            variant='outline'
-            size='sm'
-            onClick={() => {
-              messages.fetchNewer();
-              if (conversationId) void chatController.resume(conversationId);
-            }}
-          >
-            {t('chat.refreshHistory')}
-          </Button>
-          {conversationId ? (
-            <Button
-              variant='outline'
-              size='sm'
-              onClick={() =>
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError)
-              }
-            >
-              {t('chat.retrySaving')}
-            </Button>
-          ) : null}
-        </div>
-      ) : null}
-      {busyFeedback ? null : inset && feedbackNotice ? (
-        <div className={inset}>{feedbackNotice}</div>
-      ) : (
-        feedbackNotice
-      )}
-      {nativeMessages &&
-      !resendDisabled &&
-      (feedback === 'failed' || feedback === 'cancelled') &&
-      !messages.items.some(
-        (message) =>
-          message.role === 'assistant' &&
-          (message.metadata?.seq ?? Infinity) > afterUser &&
-          appUIMessageText(message).trim(),
-      ) ? (
-        <Button
-          variant='ghost'
-          className={cn('self-start', inset)}
-          onClick={() => {
-            const lastUser = messages.items
-              .filter((message) => message.role === 'user')
-              .at(-1);
-            if (lastUser) void submitResend({ messageId: lastUser.id });
-          }}
-        >
-          {t('chat.resendConfirm')}
-        </Button>
-      ) : null}
       <TurnAnnouncer running={running} />
       <div className={page ? cn(PAGE_COLUMN, 'pt-2 pb-4') : 'px-4 pb-3'}>
         {nativeConversation && (configuration.error || selectModel.error) ? (
@@ -1101,18 +1123,6 @@ function ConversationBody({
             onRetry={() => {
               selectModel.reset();
               void configuration.refetch();
-            }}
-          />
-        ) : null}
-        {saveError ? (
-          <LoadError
-            title={t('chat.loadFailed')}
-            error={saveError}
-            onRetry={() => {
-              if (conversationId)
-                void chatController
-                  .finalize(conversationId)
-                  .then(() => setSaveError(null), setSaveError);
             }}
           />
         ) : null}

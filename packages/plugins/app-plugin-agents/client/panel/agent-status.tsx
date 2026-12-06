@@ -81,7 +81,11 @@ export interface AgentNoticeProps {
   readonly chatAgentGone?: boolean;
 }
 
-/** Chat never silently switches to a Runner or another profile. */
+/**
+ * What keeps the person from writing here: a historical conversation is read-only, or its agent cannot answer now.
+ * How a reply ended is said by its own card in the conversation, never here. Chat never silently switches to a Runner
+ * or another profile.
+ */
 export function AgentNotice({
   conversation,
   chatAgentGone = false,
@@ -100,19 +104,6 @@ export function AgentNotice({
       <Alert>
         <UnplugIcon />
         <AlertTitle>{t('chat.historicalReadOnly')}</AlertTitle>
-      </Alert>
-    );
-  if (conversation.execution.outcome === 'failed')
-    return (
-      <Alert>
-        <UnplugIcon />
-        <AlertTitle>{t('chat.executionFailed')}</AlertTitle>
-      </Alert>
-    );
-  if (conversation.execution.requiresEffectReview)
-    return (
-      <Alert>
-        <AlertTitle>{t('chat.feedback.effectReview')}</AlertTitle>
       </Alert>
     );
   if (conversation.availability.online) return null;

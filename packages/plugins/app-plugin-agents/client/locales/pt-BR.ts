@@ -1341,11 +1341,59 @@ const ptBR: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Mostrar mais', less: 'Mostrar menos' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'pt-BR'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'pt-BR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Ver saída completa',
+        hideFull: 'Ocultar saída completa',
+        truncated: 'A saída excedeu 64 KB e foi truncada.',
+        unavailable: 'Não foi possível ler a saída salva.',
+        loading: 'Carregando a saída salva…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'pt-BR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'pt-BR'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'pt-BR'),
     code: withPluralForms(panelEnUS.chat.code, 'pt-BR'),
+    failure: {
+      detailsUnavailable:
+        'Não foi possível ler os detalhes da falha do modelo.',
+      detailsLoading: 'Carregando detalhes…',
+      providerCode: 'Código de erro do provedor: {{code}}',
+      providerStatus: 'Status HTTP do provedor: {{status}}',
+      model: {
+        quota:
+          'A cota do serviço de modelos se esgotou. Verifique a cota ou o limite de gastos da conta.',
+        rateLimit:
+          'O serviço do modelo recebeu solicitações demais. Tente novamente mais tarde.',
+        authentication:
+          'A autenticação do serviço do modelo falhou. Peça a um administrador para verificar a configuração.',
+        timeout: 'A solicitação expirou. Tente novamente.',
+        contextOverflow:
+          'A conversa excedeu o limite de contexto do modelo. Inicie uma nova conversa.',
+        unavailable:
+          'O serviço do modelo está temporariamente indisponível. Tente novamente mais tarde.',
+      },
+      failed: 'A resposta falhou',
+      unknown: 'Resultado não confirmado',
+      cancelled: 'Cancelada',
+      check:
+        'Algumas ações podem já ter sido concluídas. Verifique-as antes de enviar novamente.',
+      disconnected:
+        'A conexão foi interrompida e esta resposta pode ter terminado. Atualize o histórico para conferir antes de decidir se envia novamente.',
+      unconfirmed:
+        'Algumas ações podem já ter sido concluídas. Atualize o histórico para conferi-las antes de decidir se envia novamente.',
+      resend: 'Reenviar',
+      details: 'Ver detalhes',
+      hideDetails: 'Ocultar detalhes',
+      retry: 'Tentar novamente',
+      log: 'Ver registro da execução',
+      hideLog: 'Ocultar registro da execução',
+      retryFailed:
+        'Não foi possível iniciar a execução novamente. Atualize a conversa; ela pode já ter sido repetida.',
+      sendAgain:
+        'Uma nova tentativa pode não entregar sua mensagem ao agente novamente. Envie-a de novo para continuar ou confira o registro da execução.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Padrão',
@@ -1366,9 +1414,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       choose: 'Nível de raciocínio: {{level}}',
       useDefault: 'Usar o padrão do provedor',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'A execução falhou. Revise a conversa salva antes de tentar de novo.',
     fileInputFailures: {
       imageCapability:
         'A entrada de imagens não está configurada para este modelo. Mude para um modelo com suporte a imagens verificado.',
@@ -1564,13 +1609,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       noEvidence: 'Nenhuma evidência verificada da web foi retornada.',
       sources: 'Fontes',
     },
-    retrySaving: 'Tentar salvar novamente',
     cancel: 'Cancelar',
     editMessage: 'Editar',
     copyMessage: 'Copiar',
     refreshReply: 'Gerar novamente',
     copyFailed: 'Não foi possível copiar a mensagem.',
-    resendConfirm: 'Reenviar',
     resend: {
       rejected: 'A mensagem não foi reenviada. Sua edição foi mantida.',
       unknown:
@@ -1581,6 +1624,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     contextFailed:
       'Não foi possível ler o contexto selecionado nem enviar a mensagem. Verifique a página atual e tente novamente.',
     approval: {
+      denyReason: 'Motivo (opcional)',
+      confirmDeny: 'Confirmar recusa',
+      cancelDeny: 'Cancelar',
       request:
         'Esta ferramenta precisa da sua aprovação antes de ser executada.',
       approve: 'Aprovar',
@@ -1594,15 +1640,6 @@ const ptBR: LocaleResource<typeof enUS> = {
       waiting: 'Aguardando o Agent…',
       thinking: 'Pensando…',
       stopping: 'Interrupção solicitada. Aguardando o Agent terminar…',
-      completed: 'Concluído.',
-      cancelled:
-        'Cancelado. Verifique as ações que podem ter sido concluídas antes de repeti-las.',
-      failed:
-        'A resposta falhou. Verifique o histórico antes de decidir se deve enviar novamente.',
-      unknown:
-        'O resultado ou o histórico salvo não foi confirmado. Atualize o histórico antes de decidir se deve enviar novamente.',
-      effectReview:
-        'Algumas ações podem ter sido concluídas. Verifique os resultados delas antes de repeti-las.',
     },
     historicalReadOnly:
       'Esta conversa do histórico é somente leitura. Inicie um novo chat para continuar.',

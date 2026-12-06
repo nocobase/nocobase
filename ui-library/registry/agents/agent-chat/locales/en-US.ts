@@ -57,13 +57,11 @@ export interface AgentChatLocale {
       readonly noEvidence: string;
       readonly sources: string;
     };
-    readonly retrySaving: string;
     readonly cancel: string;
     readonly editMessage: string;
     readonly copyMessage: string;
     readonly refreshReply: string;
     readonly copyFailed: string;
-    readonly resendConfirm: string;
     readonly resend: {
       readonly rejected: string;
       readonly unknown: string;
@@ -71,6 +69,9 @@ export interface AgentChatLocale {
     };
     readonly contextFailed: string;
     readonly approval: {
+      readonly denyReason: string;
+      readonly confirmDeny: string;
+      readonly cancelDeny: string;
       readonly request: string;
       readonly approve: string;
       readonly deny: string;
@@ -82,13 +83,7 @@ export interface AgentChatLocale {
       readonly waiting: string;
       readonly thinking: string;
       readonly stopping: string;
-      readonly completed: string;
-      readonly cancelled: string;
-      readonly failed: string;
-      readonly unknown: string;
-      readonly effectReview: string;
     };
-    readonly executionFailed: string;
     readonly historicalReadOnly: string;
     readonly connectionUnknown: string;
     readonly allowAnother: string;
@@ -199,6 +194,11 @@ export interface AgentChatLocale {
         readonly results_other: string;
       };
       readonly output: {
+        readonly full: string;
+        readonly hideFull: string;
+        readonly truncated: string;
+        readonly unavailable: string;
+        readonly loading: string;
         readonly omitted: string;
         readonly tail: string;
       };
@@ -257,9 +257,29 @@ export interface AgentChatLocale {
       readonly taken: string;
     };
     readonly failure: {
-      readonly interrupted: string;
-      readonly notStarted: string;
-      readonly generic: string;
+      /** A reply's card titles: it failed, its result is not confirmed, or it was cancelled. */
+      readonly failed: string;
+      readonly unknown: string;
+      readonly cancelled: string;
+      /** What a reply that did not finish means when there is no reason to give. */
+      readonly check: string;
+      readonly disconnected: string;
+      readonly unconfirmed: string;
+      readonly resend: string;
+      readonly details: string;
+      readonly hideDetails: string;
+      readonly detailsUnavailable: string;
+      readonly detailsLoading: string;
+      readonly providerCode: string;
+      readonly providerStatus: string;
+      readonly model: {
+        readonly quota: string;
+        readonly rateLimit: string;
+        readonly authentication: string;
+        readonly timeout: string;
+        readonly contextOverflow: string;
+        readonly unavailable: string;
+      };
       readonly retry: string;
       readonly log: string;
       readonly hideLog: string;
@@ -596,13 +616,11 @@ const agentChatEnUS: AgentChatLocale = {
       noEvidence: 'No verified web evidence was returned.',
       sources: 'Sources',
     },
-    retrySaving: 'Retry saving',
     cancel: 'Cancel',
     editMessage: 'Edit',
     copyMessage: 'Copy',
     refreshReply: 'Regenerate',
     copyFailed: 'Could not copy the message.',
-    resendConfirm: 'Resend',
     resend: {
       rejected: 'The message was not resent. Your edit has been kept.',
       unknown:
@@ -613,6 +631,9 @@ const agentChatEnUS: AgentChatLocale = {
     contextFailed:
       'Could not read the selected context or send the message. Check the current page and try again.',
     approval: {
+      denyReason: 'Reason (optional)',
+      confirmDeny: 'Confirm denial',
+      cancelDeny: 'Cancel',
       request: 'This tool needs your approval before it runs.',
       approve: 'Approve',
       deny: 'Deny',
@@ -625,18 +646,7 @@ const agentChatEnUS: AgentChatLocale = {
       waiting: 'Waiting for the agent…',
       thinking: 'Thinking…',
       stopping: 'Stop requested. Waiting for the agent to finish…',
-      completed: 'Completed.',
-      cancelled:
-        'Cancelled. Check possibly completed actions before repeating them.',
-      failed:
-        'The response failed. Check history before deciding whether to send again.',
-      unknown:
-        'The result or its saved history is not confirmed. Refresh history before deciding whether to send again.',
-      effectReview:
-        'Some actions may have completed. Check their results before repeating them.',
     },
-    executionFailed:
-      'Execution failed. Check saved history and possibly completed actions before repeating them.',
     historicalReadOnly:
       'This historical conversation is read-only. Start a new chat to continue.',
     connectionUnknown:
@@ -749,6 +759,11 @@ const agentChatEnUS: AgentChatLocale = {
         results_other: '{{count}} results',
       },
       output: {
+        full: 'View full output',
+        hideFull: 'Hide full output',
+        truncated: 'Output exceeded 64 KB and was truncated.',
+        unavailable: 'Could not read the saved output.',
+        loading: 'Loading saved output…',
         omitted: '… {{count}} earlier lines omitted',
         tail: '{{total}} lines · showing the last {{shown}}',
       },
@@ -807,10 +822,35 @@ const agentChatEnUS: AgentChatLocale = {
       taken: 'The agent already has it',
     },
     failure: {
-      interrupted: 'Reply interrupted',
-      notStarted: 'The agent could not start replying',
-      generic:
-        'The run ended before the agent finished. Retry, or check the run log.',
+      failed: 'Reply failed',
+      unknown: 'Result not confirmed',
+      cancelled: 'Cancelled',
+      check:
+        'Some actions may have completed. Check them before sending again.',
+      disconnected:
+        'The connection was interrupted, and this reply may have finished. Refresh history to check it before deciding whether to send again.',
+      unconfirmed:
+        'Some actions may have completed. Refresh history to check them before deciding whether to send again.',
+      resend: 'Resend',
+      details: 'View details',
+      hideDetails: 'Hide details',
+      detailsUnavailable: 'Could not read the model failure details.',
+      detailsLoading: 'Loading details…',
+      providerCode: 'Provider error code: {{code}}',
+      providerStatus: 'Provider HTTP status: {{status}}',
+      model: {
+        quota:
+          'The model service quota is exhausted. Check the account quota or spending limit.',
+        rateLimit:
+          'The model service received too many requests. Try again later.',
+        authentication:
+          'Model service authentication failed. Ask an administrator to check the configuration.',
+        timeout: 'The request timed out. Try again.',
+        contextOverflow:
+          'The conversation exceeded the model’s context limit. Start a new conversation.',
+        unavailable:
+          'The model service is temporarily unavailable. Try again later.',
+      },
       retry: 'Retry',
       log: 'View run log',
       hideLog: 'Hide run log',

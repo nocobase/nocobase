@@ -2769,3 +2769,4 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
         'Opaque continuation for the next twenty runs; null at the end.',
       ),
   });
+export { modelFailureDetailsSchema } from '../../shared/model-failure.js';

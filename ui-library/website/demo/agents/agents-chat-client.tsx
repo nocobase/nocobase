@@ -33,6 +33,7 @@ export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../packages/plugins/app-plugin-agents/client/chat/message-model.js';
+export { modelFailureReasons } from '../../../../packages/plugins/app-plugin-agents/shared/model-failure.js';
 import {
   CHAT_LAST_AGENT_STORAGE_KEY as CHAT_LAST_AGENT_KEY,
   readLastAgent,
@@ -2131,6 +2132,34 @@ export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
     [events],
   );
 };
+
+export const useSavedToolOutput: typeof Chat.useSavedToolOutput = (
+  runId,
+  seq,
+  toolCallId,
+) => {
+  const events = useStore().events[runId] ?? PROCESS_RUN_EVENTS[runId] ?? [];
+  return useQuery(
+    {
+      queryKey: ['preview', 'savedToolOutput', runId, seq, toolCallId],
+      queryFn: () => {
+        const event = events.find(
+          (item) =>
+            item.seq === seq &&
+            item.type === 'toolResult' &&
+            item.meta?.toolUseId === toolCallId,
+        );
+        if (!event) throw new Error('The saved tool result is unavailable.');
+        return {
+          output: event.output ?? '',
+          truncated: event.truncated === true,
+        };
+      },
+      retry: false,
+    },
+    linkedPanelQueries,
+  );
+};
 // The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
 export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
 // Retrying a run is the server's; the preview has nothing to start again.
@@ -2177,7 +2206,7 @@ export {
 export { useChatScroll } from '../../../../packages/plugins/app-plugin-agents/client/chat/use-chat-scroll.js';
 
 // The linked-panel recipe reuses the public query cache for a passive usage snapshot.
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, useQuery } from '@tanstack/react-query';
 export { chatKeys } from '../../../../packages/plugins/app-plugin-agents/client/chat/keys.js';
 const linkedPanelQueries = new QueryClient();
 export const agentsQueryClient: typeof Chat.agentsQueryClient = () =>

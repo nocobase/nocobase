@@ -1294,11 +1294,57 @@ const viVN: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Xem thêm', less: 'Thu gọn' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'vi-VN'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Xem toàn bộ đầu ra',
+        hideFull: 'Ẩn toàn bộ đầu ra',
+        truncated: 'Đầu ra vượt quá 64 KB và đã bị cắt bớt.',
+        unavailable: 'Không thể đọc đầu ra đã lưu.',
+        loading: 'Đang tải đầu ra đã lưu…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'vi-VN'),
     queue: withPluralForms(panelEnUS.chat.queue, 'vi-VN'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'vi-VN'),
     code: withPluralForms(panelEnUS.chat.code, 'vi-VN'),
+    failure: {
+      detailsUnavailable: 'Không thể đọc chi tiết lỗi mô hình.',
+      detailsLoading: 'Đang tải chi tiết…',
+      providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',
+      providerStatus: 'Trạng thái HTTP của nhà cung cấp: {{status}}',
+      model: {
+        quota:
+          'Dịch vụ mô hình đã hết hạn mức. Hãy kiểm tra hạn mức tài khoản hoặc giới hạn chi tiêu.',
+        rateLimit: 'Dịch vụ mô hình nhận quá nhiều yêu cầu. Hãy thử lại sau.',
+        authentication:
+          'Xác thực dịch vụ mô hình thất bại. Hãy nhờ quản trị viên kiểm tra cấu hình.',
+        timeout: 'Yêu cầu đã hết thời gian chờ. Hãy thử lại.',
+        contextOverflow:
+          'Cuộc trò chuyện vượt quá giới hạn ngữ cảnh của mô hình. Hãy bắt đầu cuộc trò chuyện mới.',
+        unavailable:
+          'Dịch vụ mô hình tạm thời không khả dụng. Hãy thử lại sau.',
+      },
+      failed: 'Phản hồi thất bại',
+      unknown: 'Chưa xác nhận kết quả',
+      cancelled: 'Đã hủy',
+      check:
+        'Một số thao tác có thể đã hoàn tất. Hãy kiểm tra trước khi gửi lại.',
+      disconnected:
+        'Kết nối bị gián đoạn và phản hồi này có thể đã hoàn tất. Hãy làm mới lịch sử để kiểm tra trước khi quyết định có gửi lại hay không.',
+      unconfirmed:
+        'Một số thao tác có thể đã hoàn tất. Hãy làm mới lịch sử để kiểm tra trước khi quyết định có gửi lại hay không.',
+      resend: 'Gửi lại',
+      details: 'Xem chi tiết',
+      hideDetails: 'Ẩn chi tiết',
+      retry: 'Thử lại',
+      log: 'Xem nhật ký chạy',
+      hideLog: 'Ẩn nhật ký chạy',
+      retryFailed:
+        'Không thể chạy lại. Hãy làm mới cuộc trò chuyện; có thể nó đã được thử lại.',
+      sendAgain:
+        'Thử lại có thể không gửi lại tin nhắn của bạn cho tác tử. Hãy gửi lại để tiếp tục, hoặc kiểm tra nhật ký chạy.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Mặc định',
@@ -1319,9 +1365,6 @@ const viVN: LocaleResource<typeof enUS> = {
       choose: 'Mức suy luận: {{level}}',
       useDefault: 'Dùng mặc định của nhà cung cấp',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Thực thi thất bại. Hãy xem lại cuộc trò chuyện đã lưu trước khi thử lại.',
     fileInputFailures: {
       imageCapability:
         'Mô hình này chưa được cấu hình nhận hình ảnh. Hãy chuyển sang mô hình đã xác minh hỗ trợ hình ảnh.',
@@ -1513,13 +1556,11 @@ const viVN: LocaleResource<typeof enUS> = {
       noEvidence: 'Không có bằng chứng web đã xác minh nào được trả về.',
       sources: 'Nguồn',
     },
-    retrySaving: 'Thử lưu lại',
     cancel: 'Hủy',
     editMessage: 'Chỉnh sửa',
     copyMessage: 'Sao chép',
     refreshReply: 'Tạo lại',
     copyFailed: 'Không thể sao chép tin nhắn.',
-    resendConfirm: 'Gửi lại',
     resend: {
       rejected: 'Tin nhắn chưa được gửi lại. Nội dung bạn sửa vẫn được giữ.',
       unknown:
@@ -1530,6 +1571,9 @@ const viVN: LocaleResource<typeof enUS> = {
     contextFailed:
       'Không thể đọc ngữ cảnh đã chọn hoặc gửi tin nhắn. Hãy kiểm tra trang hiện tại và thử lại.',
     approval: {
+      denyReason: 'Lý do (không bắt buộc)',
+      confirmDeny: 'Xác nhận từ chối',
+      cancelDeny: 'Hủy',
       request: 'Công cụ này cần bạn phê duyệt trước khi chạy.',
       approve: 'Phê duyệt',
       deny: 'Từ chối',
@@ -1542,15 +1586,6 @@ const viVN: LocaleResource<typeof enUS> = {
       waiting: 'Đang chờ Agent…',
       thinking: 'Đang suy nghĩ…',
       stopping: 'Đã yêu cầu dừng. Đang chờ Agent kết thúc…',
-      completed: 'Đã hoàn tất.',
-      cancelled:
-        'Đã hủy. Hãy kiểm tra các thao tác có thể đã hoàn tất trước khi lặp lại.',
-      failed:
-        'Phản hồi thất bại. Hãy kiểm tra lịch sử trước khi quyết định gửi lại.',
-      unknown:
-        'Kết quả hoặc lịch sử đã lưu chưa được xác nhận. Hãy làm mới lịch sử trước khi quyết định gửi lại.',
-      effectReview:
-        'Một số thao tác có thể đã hoàn tất. Hãy kiểm tra kết quả trước khi lặp lại.',
     },
     historicalReadOnly:
       'Cuộc trò chuyện lịch sử này chỉ đọc. Hãy bắt đầu cuộc trò chuyện mới để tiếp tục.',

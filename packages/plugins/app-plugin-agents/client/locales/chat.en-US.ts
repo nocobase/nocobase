@@ -22,8 +22,6 @@ const chatEnUS = {
       warning:
         'The model may not have applied the {{level}} thinking level to this reply.',
     },
-    executionFailed:
-      'Execution failed. Check saved history and possibly completed actions before repeating them.',
     untitled: 'Untitled conversation',
     renamed: 'Renamed',
     archivedNamed: 'Archived “{{title}}”',

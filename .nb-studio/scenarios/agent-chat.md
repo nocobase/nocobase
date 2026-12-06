@@ -222,8 +222,23 @@ function: Agent conversations
   {
     "key": "agent-chat.run-failed",
     "title": "A user sees a reply that stopped because its run failed",
-    "expected": "A red card says whether the reply was interrupted or never started and gives the reason; when the run's record shows the agent never took the message, Retry starts it again with the same message, files and page context and the new reply appears below the card; otherwise the card says to send the message again and offers the run log.",
+    "expected": "A Reply failed card with a red icon gives the reason; when the run's record shows the agent never took the message, Retry starts it again with the same message, files and page context and the new reply appears below the card; otherwise the card says to send the message again and offers the run log.",
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.reply-failed",
+    "title": "A user sees an Online agent reply fail",
+    "expected": "One Reply failed card with a red icon stands where the reply would be, giving the reason when there is one and otherwise only the reminder that some actions may have completed; nothing repeats it below the messages or above the composer; only the latest card offers Resend, which sends the last message again, while an earlier failed reply keeps its card without buttons."
+  },
+  {
+    "key": "agent-chat.reply-unconfirmed",
+    "title": "A user sees a reply whose connection dropped before its result was confirmed",
+    "expected": "A Result not confirmed card with an amber icon says to refresh history first and offers only two buttons, Refresh history as the main one and Resend beside it; it also takes the place of Reply failed or Cancelled when actions the reply started may have completed; Refresh history reloads the saved messages."
+  },
+  {
+    "key": "agent-chat.reply-cancelled",
+    "title": "A user stops an Online agent reply",
+    "expected": "What the reply wrote stays, followed by a Cancelled card with a grey icon reminding that some actions may have completed, with Resend."
   },
   {
     "key": "agent-chat.business-tool-step",
@@ -273,6 +288,36 @@ function: Agent conversations
     "title": "A user picks an existing conversation from the Agent panel right after loading a page",
     "expected": "The panel's conversation list shows the user's own conversations, and choosing one shows its title and transcript in the panel.",
     "permission": true
+  },
+  {
+    "key": "agent-chat.deny-native",
+    "title": "A user denies a native agent tool request",
+    "expected": "The transcript shows the denial with the operation summary or tool name, followed by the reason if supplied, and keeps the same receipt when the conversation is reopened.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.runner-offline",
+    "title": "A user finds out why a Runner reply was interrupted",
+    "expected": "The failure card explains that the Runner went offline.",
+    "requires": ["runner"]
+  },
+  {
+    "key": "agent-chat.model-failure",
+    "title": "A user diagnoses a failed model reply",
+    "expected": "The failure card shows a category and what to do next, including checking the account quota or spending limit when quota is exhausted. Provider error codes are available only to model service administrators in their own conversations.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.native-interruption",
+    "title": "A user sees that a native Agent reply stopped unexpectedly",
+    "expected": "The failure card reports that the reply stopped without showing model advice, internal error details, or actions unavailable for that reply."
+  },
+  {
+    "key": "agent-chat.full-tool-output",
+    "title": "A user reads past a long tool output preview",
+    "expected": "The full saved output, including a long single line, opens while the Runner is still working and in reopened history. It replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",
+    "permission": true,
+    "requires": ["runner"]
   }
 ]
 ```

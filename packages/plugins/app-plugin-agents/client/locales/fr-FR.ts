@@ -1348,11 +1348,59 @@ const frFR: LocaleResource<typeof enUS> = {
   chat: {
     clamp: { more: 'Afficher plus', less: 'Afficher moins' },
     // Not translated yet: the English wording.
-    process: withPluralForms(panelEnUS.chat.process, 'fr-FR'),
+    process: {
+      ...withPluralForms(panelEnUS.chat.process, 'fr-FR'),
+      output: {
+        ...panelEnUS.chat.process.output,
+        full: 'Afficher la sortie complète',
+        hideFull: 'Masquer la sortie complète',
+        truncated: 'La sortie a dépassé 64 Ko et a été tronquée.',
+        unavailable: 'Impossible de lire la sortie enregistrée.',
+        loading: 'Chargement de la sortie enregistrée…',
+      },
+    },
     review: withPluralForms(panelEnUS.chat.review, 'fr-FR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'fr-FR'),
-    failure: withPluralForms(panelEnUS.chat.failure, 'fr-FR'),
     code: withPluralForms(panelEnUS.chat.code, 'fr-FR'),
+    failure: {
+      detailsUnavailable:
+        'Impossible de lire les détails de l’erreur du modèle.',
+      detailsLoading: 'Chargement des détails…',
+      providerCode: 'Code d’erreur du fournisseur : {{code}}',
+      providerStatus: 'Statut HTTP du fournisseur : {{status}}',
+      model: {
+        quota:
+          'Le quota du service de modèle est épuisé. Vérifiez le quota ou le plafond de dépenses du compte.',
+        rateLimit:
+          'Le service du modèle a reçu trop de requêtes. Réessayez plus tard.',
+        authentication:
+          'L’authentification auprès du service du modèle a échoué. Demandez à un administrateur de vérifier la configuration.',
+        timeout: 'Le délai de la requête a expiré. Réessayez.',
+        contextOverflow:
+          'La conversation a dépassé la limite de contexte du modèle. Lancez une nouvelle conversation.',
+        unavailable:
+          'Le service du modèle est temporairement indisponible. Réessayez plus tard.',
+      },
+      failed: 'Échec de la réponse',
+      unknown: 'Résultat non confirmé',
+      cancelled: 'Annulée',
+      check:
+        'Certaines actions ont peut-être déjà été effectuées. Vérifiez-les avant de renvoyer.',
+      disconnected:
+        'La connexion a été interrompue et cette réponse est peut-être terminée. Actualisez l’historique pour la vérifier avant de décider de renvoyer.',
+      unconfirmed:
+        'Certaines actions ont peut-être déjà été effectuées. Actualisez l’historique pour les vérifier avant de décider de renvoyer.',
+      resend: 'Renvoyer',
+      details: 'Voir les détails',
+      hideDetails: 'Masquer les détails',
+      retry: 'Réessayer',
+      log: 'Voir le journal d’exécution',
+      hideLog: 'Masquer le journal d’exécution',
+      retryFailed:
+        'Impossible de relancer l’exécution. Actualisez la conversation ; elle a peut-être déjà été relancée.',
+      sendAgain:
+        'Une nouvelle tentative ne transmettra peut-être pas à nouveau votre message à l’agent. Renvoyez-le pour continuer ou consultez le journal d’exécution.',
+    },
     thinking: {
       levels: {
         'provider-default': 'Par défaut',
@@ -1373,9 +1421,6 @@ const frFR: LocaleResource<typeof enUS> = {
       choose: 'Niveau de raisonnement : {{level}}',
       useDefault: 'Utiliser la valeur par défaut du fournisseur',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'L’exécution a échoué. Relisez la conversation enregistrée avant de réessayer.',
     fileInputFailures: {
       imageCapability:
         'L’entrée d’images n’est pas configurée pour ce modèle. Passez à un modèle dont la prise en charge des images est vérifiée.',
@@ -1574,13 +1619,11 @@ const frFR: LocaleResource<typeof enUS> = {
       noEvidence: 'Aucune preuve web vérifiée n’a été renvoyée.',
       sources: 'Sources',
     },
-    retrySaving: 'Réessayer l’enregistrement',
     cancel: 'Annuler',
     editMessage: 'Modifier',
     copyMessage: 'Copier',
     refreshReply: 'Régénérer',
     copyFailed: 'Impossible de copier le message.',
-    resendConfirm: 'Renvoyer',
     resend: {
       rejected:
         'Le message n’a pas été renvoyé. Votre modification a été conservée.',
@@ -1592,6 +1635,9 @@ const frFR: LocaleResource<typeof enUS> = {
     contextFailed:
       'Impossible de lire le contexte sélectionné ou d’envoyer le message. Vérifiez la page actuelle et réessayez.',
     approval: {
+      denyReason: 'Motif (facultatif)',
+      confirmDeny: 'Confirmer le refus',
+      cancelDeny: 'Annuler',
       request: 'Cet outil a besoin de votre approbation avant de s’exécuter.',
       approve: 'Approuver',
       deny: 'Refuser',
@@ -1604,15 +1650,6 @@ const frFR: LocaleResource<typeof enUS> = {
       waiting: 'En attente de l’Agent…',
       thinking: 'Réflexion…',
       stopping: 'Arrêt demandé. En attente de la fin de l’Agent…',
-      completed: 'Terminé.',
-      cancelled:
-        'Annulé. Vérifiez les actions éventuellement effectuées avant de les répéter.',
-      failed:
-        'La réponse a échoué. Consultez l’historique avant de décider de renvoyer.',
-      unknown:
-        'Le résultat ou son historique enregistré n’est pas confirmé. Actualisez l’historique avant de décider de renvoyer.',
-      effectReview:
-        'Certaines actions ont peut-être été effectuées. Vérifiez leurs résultats avant de les répéter.',
     },
     historicalReadOnly:
       'Cette conversation archivée est en lecture seule. Démarrez une nouvelle discussion pour continuer.',

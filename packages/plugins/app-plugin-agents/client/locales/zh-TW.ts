@@ -1272,6 +1272,11 @@ const zhTW: LocaleResource<typeof enUS> = {
         results_other: '{{count}} 條結果',
       },
       output: {
+        full: '查看完整輸出',
+        hideFull: '收合完整輸出',
+        truncated: '輸出超過 64 KB，已截斷。',
+        unavailable: '無法讀取已儲存的輸出。',
+        loading: '正在讀取已儲存的輸出…',
         omitted: '… 已省略前 {{count}} 行',
         tail: '共 {{total}} 行 · 顯示最後 {{shown}} 行',
       },
@@ -1330,9 +1335,29 @@ const zhTW: LocaleResource<typeof enUS> = {
       taken: 'Agent 已收到，無法撤回',
     },
     failure: {
-      interrupted: '回覆中斷',
-      notStarted: 'Agent 沒能開始回覆',
-      generic: '執行在 Agent 完成前結束了。可以重試，或查看執行記錄。',
+      failed: '回覆失敗',
+      unknown: '結果未確認',
+      cancelled: '已取消',
+      check: '部分操作可能已經完成，再次送出前請先核對。',
+      disconnected:
+        '連線中斷，這則回覆可能已經完成。請先重新整理歷史確認，再決定是否重新送出。',
+      unconfirmed:
+        '部分操作可能已經完成。請先重新整理歷史確認，再決定是否重新送出。',
+      resend: '重新送出',
+      details: '查看詳情',
+      hideDetails: '收合詳情',
+      detailsUnavailable: '無法讀取模型失敗的詳細資料。',
+      detailsLoading: '正在讀取詳細資料…',
+      providerCode: '服務供應商錯誤代碼：{{code}}',
+      providerStatus: '服務供應商 HTTP 狀態碼：{{status}}',
+      model: {
+        quota: '模型服務額度已用盡，請檢查帳戶額度或消費上限。',
+        rateLimit: '模型服務收到太多請求，請稍後再試。',
+        authentication: '模型服務驗證失敗，請聯絡管理員檢查設定。',
+        timeout: '請求逾時，請重試。',
+        contextOverflow: '上下文超過模型限制，請開啟新對話。',
+        unavailable: '模型服務暫時無法使用，請稍後再試。',
+      },
       retry: '重試',
       log: '查看執行記錄',
       hideLog: '收合執行記錄',
@@ -1363,8 +1388,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       choose: '思考等級：{{level}}',
       useDefault: '改用廠商預設設定',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed: '執行失敗。重試前請先檢查已儲存的對話。',
     fileInputFailures: {
       imageCapability: '此模型未設定圖片輸入。請切換到已驗證支援圖片的模型。',
       unsupportedFormat:
@@ -1538,13 +1561,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       noEvidence: '未傳回可驗證的網路證據。',
       sources: '來源',
     },
-    retrySaving: '重試儲存',
     cancel: '取消',
     editMessage: '編輯',
     copyMessage: '複製',
     refreshReply: '重新產生',
     copyFailed: '無法複製訊息。',
-    resendConfirm: '重新送出',
     resend: {
       rejected: '訊息未重新送出，已保留編輯內容。',
       unknown:
@@ -1553,6 +1574,9 @@ const zhTW: LocaleResource<typeof enUS> = {
     },
     contextFailed: '無法讀取所選上下文或送出訊息，請檢查目前頁面後重試。',
     approval: {
+      denyReason: '理由（選填）',
+      confirmDeny: '確認拒絕',
+      cancelDeny: '取消',
       request: '此工具需要你核准後才能執行。',
       approve: '核准',
       deny: '拒絕',
@@ -1564,11 +1588,6 @@ const zhTW: LocaleResource<typeof enUS> = {
       waiting: '等待 Agent 回應…',
       thinking: '正在思考…',
       stopping: '已要求停止，等待 Agent 確認結束…',
-      completed: '已完成。',
-      cancelled: '已取消。再次執行前請核對可能已完成的操作。',
-      failed: '回應失敗。請先查看歷史，再決定是否重新送出。',
-      unknown: '結果或歷史儲存尚未確認。請重新整理歷史後再決定是否重新送出。',
-      effectReview: '部分操作可能已完成，再次執行前請核對結果。',
     },
     historicalReadOnly: '歷史對話僅供檢視，請新增對話以繼續。',
     connectionUnknown:

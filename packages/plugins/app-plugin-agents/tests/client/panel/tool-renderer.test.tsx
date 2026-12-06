@@ -12,7 +12,13 @@ import {
   createTestI18nRuntime,
   TestI18nProvider,
 } from '@nocobase/i18n/testing';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { StrictMode, type ReactNode } from 'react';
 import { expect, expectTypeOf, it, vi } from 'vitest';
 import { MessageItem } from '../../../client/panel/message-item.js';
@@ -385,7 +391,43 @@ it('retains unknown-tool fallback including errors, denial and exact-name matchi
     </ol>,
   );
   expect(screen.getByText(enUS.chat.review.denied)).toBeVisible();
+  expect(screen.getByText('propose')).toBeVisible();
 });
+
+it.each([undefined, 'Keep the original report'])(
+  'keeps a denied operation in its receipt with optional reason %s',
+  (reason) => {
+    const { container } = render(
+      <ol>
+        <MessageItem
+          message={message({
+            type: 'dynamic-tool',
+            toolName: 'Bash',
+            toolCallId: 'denied-command',
+            state: 'output-denied',
+            input: { command: 'echo draft' },
+            approval: {
+              id: 'approval',
+              approved: false,
+              ...(reason ? { reason } : {}),
+            },
+          })}
+          agentName={() => 'Agent'}
+        />
+      </ol>,
+      { wrapper },
+    );
+    const receipt = container.querySelector(
+      '[data-chat-part="approval-receipt"]',
+    )!;
+    expect(
+      within(receipt as HTMLElement).getByText('echo draft'),
+    ).toBeVisible();
+    expect(receipt.textContent).toBe(
+      `You denied·echo draft${reason ? `·Reason: ${reason}` : ''}`,
+    );
+  },
+);
 
 it('binds custom approval to the actual part and exposes pending, read-only and error state', async () => {
   let fail: ((error: Error) => void) | undefined;
