@@ -59,6 +59,95 @@ async function fixture(
   };
 }
 
+it('streams the saved result reference for long single-line tool output before the run finishes', async () => {
+  const f = await fixture();
+  await f.agent.send([{ role: 'user', content: 'Show the report' }]);
+  const stream = await f.agent.receive();
+  const reader = stream!.getReader();
+  const chunks: NativeUIChunk[] = [];
+  const reading = (async () => {
+    for (;;) {
+      const next = await reader.read();
+      if (next.done) break;
+      chunks.push(next.value);
+    }
+  })();
+  try {
+    const [claimed] = await claim(h, f.runner);
+    const runId = claimed.run.id;
+    expect(
+      (
+        await f.report(runId, 'start', {
+          workDir: '/work/chat',
+          adapter: { kind: 'claude' },
+          acceptsInput: true,
+        })
+      ).status,
+    ).toBe(200);
+
+    const at = h.clock.now().toISOString();
+    const call = (seq: number, toolUseId: string) => ({
+      seq,
+      at,
+      type: 'toolUse',
+      tool: 'Read',
+      input: { file_path: 'report.txt' },
+      meta: { toolUseId },
+    });
+    const result = (seq: number, toolUseId: string, output: string) => ({
+      seq,
+      at,
+      type: 'toolResult',
+      tool: 'Read',
+      output,
+      meta: { toolUseId },
+    });
+    const report = async (...events: unknown[]) => {
+      expect((await f.report(runId, 'events', { events })).status).toBe(200);
+    };
+    const sources = () =>
+      chunks.findLast((chunk) => chunk.type === 'message-metadata')
+        ?.messageMetadata?.sourceRecords;
+    await report(call(1, 'long'));
+    await vi.waitFor(() =>
+      expect(chunks).toContainEqual(
+        expect.objectContaining({
+          type: 'tool-input-available',
+          toolCallId: 'long',
+        }),
+      ),
+    );
+    const output = 'x'.repeat(5_000);
+    await report(result(2, 'long', output));
+    const longSource = { partId: 'tool:long', toolResultSeq: 2 };
+    await vi.waitFor(() =>
+      expect(sources()).toContainEqual(expect.objectContaining(longSource)),
+    );
+    expect(chunks).toContainEqual(
+      expect.objectContaining({
+        type: 'tool-output-available',
+        toolCallId: 'long',
+        output: `${output.slice(0, 4_000)}…`,
+      }),
+    );
+    await report(call(3, 'short'), result(4, 'short', 'Done'));
+    await vi.waitFor(() => {
+      expect(sources()).toContainEqual(expect.objectContaining(longSource));
+      expect(
+        sources()?.find((source) => source.partId === 'tool:short'),
+      ).toBeDefined();
+    });
+    expect(
+      sources()?.find((source) => source.partId === 'tool:short')
+        ?.toolResultSeq,
+    ).toBeUndefined();
+    expect(chunks.some((chunk) => chunk.type === 'finish')).toBe(false);
+  } finally {
+    await reader.cancel();
+    await reading;
+  }
+});
+
 it('streams two canonical blocks before completion, deduplicates retransmission and keeps real notice positions', async () => {
   const f = await fixture({ modelServices: false });
   expect(f.agent.backend).toBe('runner');

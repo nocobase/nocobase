@@ -233,7 +233,7 @@ export function DefaultToolCard({
       <div data-chat-part='tool' data-tool-call={part.toolCallId}>
         <ApprovalReceipt
           approved={false}
-          subject={null}
+          subject={step.subject ?? name}
           {...(decision.reason ? { reason: decision.reason } : {})}
         />
       </div>

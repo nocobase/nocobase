@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const modelFailureReasons = [
   'rateLimit',
+  'quota',
   'authentication',
   'timeout',
   'contextOverflow',

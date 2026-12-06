@@ -433,6 +433,7 @@ export function modelFailureDiagnostic(error: unknown):
     : '';
   let reason: ModelFailureReason = 'unavailable';
   if (failure.code === 'contextOverflow') reason = 'contextOverflow';
+  else if (failure.code === 'quota') reason = 'quota';
   else if (
     failure.code === 'auth' ||
     [
@@ -446,7 +447,6 @@ export function modelFailureDiagnostic(error: unknown):
     reason = 'authentication';
   else if (
     failure.code === 'rateLimit' ||
-    failure.code === 'quota' ||
     ['rate_limit_exceeded', 'rate_limit_error', 'RESOURCE_EXHAUSTED'].includes(
       code || type,
     )

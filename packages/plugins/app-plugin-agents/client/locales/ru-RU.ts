@@ -1082,6 +1082,8 @@ const ruRU: LocaleResource<typeof enUS> = {
       providerCode: 'Код ошибки поставщика: {{code}}',
       providerStatus: 'Статус HTTP поставщика: {{status}}',
       model: {
+        quota:
+          'Квота сервиса моделей исчерпана. Проверьте квоту аккаунта или лимит расходов.',
         rateLimit:
           'Сервис модели получил слишком много запросов. Повторите попытку позже.',
         authentication:

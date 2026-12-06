@@ -277,6 +277,7 @@ const agentChatZhCN: AgentChatLocale = {
       providerCode: '服务商错误码：{{code}}',
       providerStatus: '服务商 HTTP 状态码：{{status}}',
       model: {
+        quota: '模型服务额度已耗尽，请检查账户额度或消费上限。',
         rateLimit: '模型服务请求过多，请稍后重试。',
         authentication: '模型服务鉴权失败，请联系管理员检查配置。',
         timeout: '请求超时，请重试。',

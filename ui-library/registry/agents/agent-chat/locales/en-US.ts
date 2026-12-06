@@ -272,6 +272,7 @@ export interface AgentChatLocale {
       readonly providerCode: string;
       readonly providerStatus: string;
       readonly model: {
+        readonly quota: string;
         readonly rateLimit: string;
         readonly authentication: string;
         readonly timeout: string;
@@ -835,6 +836,8 @@ const agentChatEnUS: AgentChatLocale = {
       providerCode: 'Provider error code: {{code}}',
       providerStatus: 'Provider HTTP status: {{status}}',
       model: {
+        quota:
+          'The model service quota is exhausted. Check the account quota or spending limit.',
         rateLimit:
           'The model service received too many requests. Try again later.',
         authentication:

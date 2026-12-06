@@ -1075,6 +1075,8 @@ const deDE: LocaleResource<typeof enUS> = {
       providerCode: 'Fehlercode des Anbieters: {{code}}',
       providerStatus: 'HTTP-Status des Anbieters: {{status}}',
       model: {
+        quota:
+          'Das Kontingent des Modelldiensts ist ausgeschöpft. Prüfen Sie das Kontingent oder das Ausgabenlimit des Kontos.',
         rateLimit:
           'Der Modelldienst hat zu viele Anfragen erhalten. Versuchen Sie es später erneut.',
         authentication:

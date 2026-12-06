@@ -277,7 +277,7 @@ function: Agent conversations
   {
     "key": "agent-chat.deny-native",
     "title": "A user denies a native agent tool request",
-    "expected": "The transcript shows the denial and any optional reason after the conversation is reopened.",
+    "expected": "The transcript shows the denial with the operation summary or tool name, followed by the reason if supplied, and keeps the same receipt when the conversation is reopened.",
     "permission": true
   },
   {
@@ -289,7 +289,7 @@ function: Agent conversations
   {
     "key": "agent-chat.model-failure",
     "title": "A user diagnoses a failed model reply",
-    "expected": "The failure card shows a category and what to do next, with provider error codes available only to model service administrators in their own conversations.",
+    "expected": "The failure card shows a category and what to do next, including checking the account quota or spending limit when quota is exhausted. Provider error codes are available only to model service administrators in their own conversations.",
     "permission": true
   },
   {
@@ -300,7 +300,7 @@ function: Agent conversations
   {
     "key": "agent-chat.full-tool-output",
     "title": "A user reads past a long tool output preview",
-    "expected": "The full saved output replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",
+    "expected": "The full saved output, including a long single line, opens while the Runner is still working and in reopened history. It replaces the preview and starts with a truncation notice if the output exceeded 64 KB. Closing it restores the preview.",
     "permission": true,
     "requires": ["runner"]
   }

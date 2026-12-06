@@ -279,20 +279,25 @@ describe('native SDK transport, persistence and approval', () => {
     [408, 'request_timeout', 'timeout'],
     [400, 'context_length_exceeded', 'contextOverflow'],
     [429, 'rate_limit_exceeded', 'rateLimit'],
+    [429, 'insufficient_quota', 'quota'],
+    [402, 'private-provider-value', 'quota'],
     [503, 'private-provider-value', 'unavailable'],
   ])(
     'classifies provider status %i for the failure card',
     (status, code, reason) => {
       expect(modelFailureDiagnostic(providerError(status, code))).toEqual({
         reason,
-        details: { status, ...(status === 503 ? {} : { code }) },
+        details: {
+          status,
+          ...(code === 'private-provider-value' ? {} : { code }),
+        },
       });
     },
   );
 
   it('persists model failure advice and restricts safe provider details to authorized owners', async () => {
     const f = await fixture();
-    const failure = providerError(429, 'rate_limit_exceeded');
+    const failure = providerError(429, 'insufficient_quota');
     f.model.doStream = async () => {
       throw failure;
     };
@@ -310,7 +315,7 @@ describe('native SDK transport, persistence and approval', () => {
         type: 'failed',
         title: 'Interrupted',
         params: {
-          modelFailureReason: 'rateLimit',
+          modelFailureReason: 'quota',
           hasModelFailureDetails: 'true',
         },
       },
@@ -328,7 +333,7 @@ describe('native SDK transport, persistence and approval', () => {
       JSON.stringify(chat.messages),
       JSON.stringify(generic),
     ]) {
-      expect(value).not.toMatch(/private-|rate_limit_exceeded|429/);
+      expect(value).not.toMatch(/private-|insufficient_quota|429/);
     }
     const path = `${f.base}/messages/${message.id}/modelFailure`;
     expect((await f.request(path)).status).toBe(403);
@@ -338,7 +343,7 @@ describe('native SDK transport, persistence and approval', () => {
     const details = await f.request(path, 'GET', undefined, 'alice', true);
     expect(details.headers.get('cache-control')).toBe('private, no-store');
     expect(await details.json()).toEqual({
-      data: { status: 429, code: 'rate_limit_exceeded' },
+      data: { status: 429, code: 'insufficient_quota' },
     });
   });
   it.each(['sdk', 'projection'] as const)(

@@ -1043,6 +1043,8 @@ const idID: LocaleResource<typeof enUS> = {
       providerCode: 'Kode kesalahan penyedia: {{code}}',
       providerStatus: 'Status HTTP penyedia: {{status}}',
       model: {
+        quota:
+          'Kuota layanan model telah habis. Periksa kuota akun atau batas pengeluaran.',
         rateLimit:
           'Layanan model menerima terlalu banyak permintaan. Coba lagi nanti.',
         authentication:

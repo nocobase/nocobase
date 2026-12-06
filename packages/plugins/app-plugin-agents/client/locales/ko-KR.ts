@@ -1019,6 +1019,8 @@ const koKR: LocaleResource<typeof enUS> = {
       providerCode: '제공업체 오류 코드: {{code}}',
       providerStatus: '제공업체 HTTP 상태: {{status}}',
       model: {
+        quota:
+          '모델 서비스 할당량이 소진되었습니다. 계정의 할당량 또는 지출 한도를 확인하세요.',
         rateLimit:
           '모델 서비스에 요청이 너무 많습니다. 나중에 다시 시도하세요.',
         authentication:

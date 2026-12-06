@@ -1081,6 +1081,8 @@ const esES: LocaleResource<typeof enUS> = {
       providerCode: 'Código de error del proveedor: {{code}}',
       providerStatus: 'Estado HTTP del proveedor: {{status}}',
       model: {
+        quota:
+          'Se agotó la cuota del servicio de modelos. Comprueba la cuota o el límite de gasto de la cuenta.',
         rateLimit:
           'El servicio del modelo recibió demasiadas solicitudes. Inténtalo más tarde.',
         authentication:

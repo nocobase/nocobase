@@ -1079,6 +1079,8 @@ const frFR: LocaleResource<typeof enUS> = {
       providerCode: 'Code d’erreur du fournisseur : {{code}}',
       providerStatus: 'Statut HTTP du fournisseur : {{status}}',
       model: {
+        quota:
+          'Le quota du service de modèle est épuisé. Vérifiez le quota ou le plafond de dépenses du compte.',
         rateLimit:
           'Le service du modèle a reçu trop de requêtes. Réessayez plus tard.',
         authentication:

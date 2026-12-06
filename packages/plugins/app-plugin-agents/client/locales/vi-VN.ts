@@ -1041,6 +1041,8 @@ const viVN: LocaleResource<typeof enUS> = {
       providerCode: 'Mã lỗi của nhà cung cấp: {{code}}',
       providerStatus: 'Trạng thái HTTP của nhà cung cấp: {{status}}',
       model: {
+        quota:
+          'Dịch vụ mô hình đã hết hạn mức. Hãy kiểm tra hạn mức tài khoản hoặc giới hạn chi tiêu.',
         rateLimit: 'Dịch vụ mô hình nhận quá nhiều yêu cầu. Hãy thử lại sau.',
         authentication:
           'Xác thực dịch vụ mô hình thất bại. Hãy nhờ quản trị viên kiểm tra cấu hình.',

@@ -1043,6 +1043,8 @@ const jaJP: LocaleResource<typeof enUS> = {
       providerCode: 'プロバイダーのエラーコード：{{code}}',
       providerStatus: 'プロバイダーの HTTP ステータス：{{status}}',
       model: {
+        quota:
+          'モデルサービスの利用枠を使い切りました。アカウントの利用枠または支出上限を確認してください。',
         rateLimit:
           'モデルサービスへのリクエストが多すぎます。しばらくしてから再試行してください。',
         authentication:

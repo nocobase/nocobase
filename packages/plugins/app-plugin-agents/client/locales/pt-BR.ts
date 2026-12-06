@@ -1075,6 +1075,8 @@ const ptBR: LocaleResource<typeof enUS> = {
       providerCode: 'Código de erro do provedor: {{code}}',
       providerStatus: 'Status HTTP do provedor: {{status}}',
       model: {
+        quota:
+          'A cota do serviço de modelos se esgotou. Verifique a cota ou o limite de gastos da conta.',
         rateLimit:
           'O serviço do modelo recebeu solicitações demais. Tente novamente mais tarde.',
         authentication:

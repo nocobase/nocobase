@@ -1108,6 +1108,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       providerCode: '服務供應商錯誤代碼：{{code}}',
       providerStatus: '服務供應商 HTTP 狀態碼：{{status}}',
       model: {
+        quota: '模型服務額度已用盡，請檢查帳戶額度或消費上限。',
         rateLimit: '模型服務收到太多請求，請稍後再試。',
         authentication: '模型服務驗證失敗，請聯絡管理員檢查設定。',
         timeout: '請求逾時，請重試。',
