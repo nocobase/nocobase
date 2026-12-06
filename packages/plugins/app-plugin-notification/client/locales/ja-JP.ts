@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const jaJP: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'アプリ全体の既定テンプレート',
+    inheritHint: '空欄にすると組み込みのテンプレートを使用します。',
+    messageTitle: 'タイトル',
+    messageBody: '本文',
+    save: '保存',
+    invalidTemplate: 'テンプレートの形式または変数が正しくありません。',
+    templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
     title: '通知テンプレート',
     coverage:
-      'システムが自動的に送信する通知と、その内容です。ワークフローやカスタムコードから送信される通知は表示されない場合があります。このページは閲覧専用です。',
+      'システムが自動的に送信する通知と、その内容です。ワークフローやカスタムコードから送信される通知は表示されない場合があります。',
     filters: 'テンプレートを絞り込む',
     search: 'テンプレートを検索',
     category: 'カテゴリ',
@@ -123,7 +130,7 @@ const jaJP: LocaleResource<typeof enUS> = {
   settings: {
     title: '通知',
     description:
-      '通知が使うチャネル、システムが送る通知の種類、すべての配信。チャネルは config.yml で設定します。テスト送信と再試行以外は読み取り専用です。',
+      '通知が使うチャネル、システムが送る通知の種類、すべての配信。チャネルは config.yml で設定します。',
     tabs: {
       channels: 'チャネル',
       kinds: '通知の種類',

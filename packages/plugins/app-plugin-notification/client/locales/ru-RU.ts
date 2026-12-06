@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const ruRU: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Шаблон приложения',
+    inheritHint: 'Оставьте поле пустым для использования встроенного шаблона.',
+    messageTitle: 'Заголовок',
+    messageBody: 'Текст',
+    save: 'Сохранить',
+    invalidTemplate: 'Недопустимый шаблон или неизвестная переменная.',
+    templateChanged: 'Шаблон изменён. Обновите страницу.',
     title: 'Шаблоны уведомлений',
     coverage:
-      'Уведомления, которые система отправляет автоматически, и их вид. Уведомления из рабочих процессов или пользовательского кода могут здесь не отображаться. Эта страница доступна только для просмотра.',
+      'Уведомления, которые система отправляет автоматически, и их вид. Уведомления из рабочих процессов или пользовательского кода могут здесь не отображаться.',
     filters: 'Фильтр шаблонов',
     search: 'Поиск шаблонов',
     category: 'Категория',
@@ -126,7 +133,7 @@ const ruRU: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Уведомления',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',

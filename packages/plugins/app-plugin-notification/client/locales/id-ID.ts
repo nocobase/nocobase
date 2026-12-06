@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const idID: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Templat bawaan aplikasi',
+    inheritHint: 'Kosongkan bidang untuk memakai templat bawaan.',
+    messageTitle: 'Judul',
+    messageBody: 'Isi',
+    save: 'Simpan',
+    invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
+    templateChanged: 'Templat telah berubah. Muat ulang.',
     title: 'Templat notifikasi',
     coverage:
-      'Notifikasi yang dikirim sistem secara otomatis, beserta tampilannya. Notifikasi yang dikirim oleh alur kerja atau kode kustom mungkin tidak tercantum. Halaman ini hanya untuk dilihat.',
+      'Notifikasi yang dikirim sistem secara otomatis, beserta tampilannya. Notifikasi yang dikirim oleh alur kerja atau kode kustom mungkin tidak tercantum.',
     filters: 'Filter templat',
     search: 'Cari templat',
     category: 'Kategori',
@@ -125,7 +132,7 @@ const idID: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Notifikasi',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',

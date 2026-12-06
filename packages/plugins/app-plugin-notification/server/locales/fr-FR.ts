@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const frFR: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Modèle incorrect ou variable inconnue.',
+    templateChanged: 'Le modèle a changé. Rechargez-le.',
     logNotFound: 'Journal de notification introuvable.',
     kindNotFound: 'Type de notification introuvable.',
     channelNotFound:

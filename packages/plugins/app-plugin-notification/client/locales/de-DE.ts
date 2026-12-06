@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const deDE: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Anwendungsstandard',
+    inheritHint: 'Ein leeres Feld verwendet die integrierte Vorlage.',
+    messageTitle: 'Titel',
+    messageBody: 'Text',
+    save: 'Speichern',
+    invalidTemplate: 'Ungültige Vorlage oder unbekannte Variable.',
+    templateChanged: 'Die Vorlage wurde geändert. Bitte neu laden.',
     title: 'Benachrichtigungsvorlagen',
     coverage:
-      'Benachrichtigungen, die das System automatisch sendet, und wie sie aussehen. Benachrichtigungen aus Workflows oder eigenem Code werden möglicherweise nicht aufgeführt. Diese Seite ist schreibgeschützt.',
+      'Benachrichtigungen, die das System automatisch sendet, und wie sie aussehen. Benachrichtigungen aus Workflows oder eigenem Code werden möglicherweise nicht aufgeführt.',
     filters: 'Vorlagen filtern',
     search: 'Vorlagen durchsuchen',
     category: 'Kategorie',
@@ -127,7 +134,7 @@ const deDE: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Benachrichtigungen',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',

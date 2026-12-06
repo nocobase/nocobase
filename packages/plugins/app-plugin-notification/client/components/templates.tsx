@@ -3,6 +3,7 @@ import { ApiClientError, useApiClient } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { SearchIcon, XIcon } from 'lucide-react';
 import { Button } from './ui/button.js';
+import { TemplateEditor } from './template-editor.js';
 import { Input } from './ui/input.js';
 import { Badge } from './ui/badge.js';
 import {
@@ -81,7 +82,7 @@ const channelText = (
 ): string => (channel.label ? text(channel.label) : channel.name);
 
 /**
- * The notification kinds plugins registered, read-only: grouped by category, with their channel policies, and the
+ * The notification kinds plugins registered: grouped by category, with their channel policies, and the
  * details and a preview in a drawer. The host owns routing, page framing and permission grants.
  */
 export function NotificationKinds({
@@ -623,12 +624,24 @@ function TemplateDetail({
               <p className='text-xs text-muted-foreground'>
                 {t('templates.synthetic')}
               </p>
-              {preview ? (
+              {preview && preview.requestedLocale === locale ? (
                 <>
                   <PreviewContent
                     label={t('templates.preview')}
                     content={preview.content}
                   />
+                  {preview.edition && (
+                    <TemplateEditor
+                      key={id + ':' + locale + ':' + preview.edition.revision}
+                      id={id}
+                      locale={locale}
+                      edition={preview.edition}
+                      reload={() => {
+                        setPreview(undefined);
+                        setRevision((value) => value + 1);
+                      }}
+                    />
+                  )}
                   <details className='rounded-lg border p-3'>
                     <summary className='cursor-pointer text-sm font-medium'>
                       {t('templates.definition')}

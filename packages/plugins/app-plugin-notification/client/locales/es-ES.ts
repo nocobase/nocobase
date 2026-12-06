@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const esES: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Plantilla de la aplicación',
+    inheritHint: 'Deja el campo vacío para usar la plantilla original.',
+    messageTitle: 'Título',
+    messageBody: 'Cuerpo',
+    save: 'Guardar',
+    invalidTemplate: 'Plantilla no válida o variable desconocida.',
+    templateChanged: 'La plantilla ha cambiado. Vuelve a cargarla.',
     title: 'Plantillas de notificación',
     coverage:
-      'Notificaciones que el sistema envía automáticamente y su aspecto. Es posible que no aparezcan las notificaciones enviadas por flujos de trabajo o código personalizado. Esta página es de solo lectura.',
+      'Notificaciones que el sistema envía automáticamente y su aspecto. Es posible que no aparezcan las notificaciones enviadas por flujos de trabajo o código personalizado.',
     filters: 'Filtrar plantillas',
     search: 'Buscar plantillas',
     category: 'Categoría',
@@ -127,7 +134,7 @@ const esES: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Notificaciones',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',
