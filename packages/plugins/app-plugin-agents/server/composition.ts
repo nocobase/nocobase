@@ -582,12 +582,19 @@ export function createAgents(deps: AgentsDeps): Agents {
     people,
     settings: chat,
     nativeAvailable,
-    chatAgentsAvailable: async (audience) =>
+    chatAgents: async (audience) =>
       usableChatAgents(
         await agents.list(),
         await modelServices.list(),
         audience,
-      ).length > 0,
+      ),
+    modelServiceTitles: async () =>
+      new Map(
+        (await modelServices.list()).map((service) => [
+          service.name,
+          service.title,
+        ]),
+      ),
     nativeHistory: async (values) =>
       sessions.native.messages.public(
         await sessions.native.messages.validate(values),

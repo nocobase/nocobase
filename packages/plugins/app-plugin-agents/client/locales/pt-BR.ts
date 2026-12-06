@@ -1486,7 +1486,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} não tem nenhum ambiente de execução para você agora, então {{name}} responde até que {{own}} retorne.',
       onlineFallbackUnavailable:
-        'O Agent substituto online não pode responder ({{reason}}). Esta conversa permanece com {{own}} enquanto espera por um runner.',
+        'O Chat Agent substituto não pode responder ({{reason}}). Esta conversa permanece com {{own}} enquanto espera por um runner.',
       switchedAgent:
         'Alterado para {{name}}, mantendo o histórico desta conversa.',
       switchedBack: 'De volta com {{name}}.',
@@ -1562,7 +1562,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       personal: 'Somente ambientes de execução pessoais',
       temporary: 'Temporário',
       chatHint:
-        'Lista os agentes ativos e explica por que um agente não pode responder agora. As respostas online usam um modelo do aplicativo. Os demais agentes aguardam um ambiente de execução disponível.',
+        'Lista os agentes ativos e explica por que um agente não pode responder agora. Os Chat Agents respondem por um serviço de modelos; os Coding Agents aguardam um ambiente de execução disponível.',
     },
     sharing: {
       related: 'Registros relacionados',
@@ -1572,6 +1572,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       sensitive:
         'Esta conversa pode conter informações sensíveis. Compartilhe apenas com quem deve vê-las.',
       asOf: 'Compartilhado em {{time}}',
+      agentUnavailable: '{{name}} não está mais disponível.',
       recipient: 'Selecionar usuários do aplicativo',
       share: 'Compartilhar',
       update: 'Atualizar',
@@ -1730,10 +1731,11 @@ const ptBR: LocaleResource<typeof enUS> = {
       preview: 'Contexto: {{label}}',
     },
     modes: {
-      online: 'Agent online',
-      runner: 'Agentes de ambientes de execução',
-      switchToOnline: 'Trocar para o Agent online',
-      switchToRunner: 'Alternar para agentes de ambientes de execução',
+      label: 'Tipo de Agent',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Alternar para Chat Agent',
+      switchToRunner: 'Alternar para Coding Agent',
     },
     history: {
       title: 'Conversas',
@@ -1860,12 +1862,12 @@ const ptBR: LocaleResource<typeof enUS> = {
   models: {
     title: 'Modelos',
     description:
-      'Os modelos de atendimento online que os Agents chamam e os modelos que cada um oferece: modelos de chat para Agents, modelos de incorporação e reclassificação para pesquisa.',
+      'Os serviços de modelos que os Chat Agents chamam e os modelos que cada um oferece: modelos de chat para Chat Agents, modelos de incorporação e reclassificação para pesquisa.',
   },
   defaultModel: {
     title: 'Modelo de bate-papo padrão',
     description:
-      'Agents on-line sem modelos próprios de resposta, como um novo Agent ou um que veio com o aplicativo.',
+      'Uma conversa que não indica modelo responde com ele: uma conversa nova começa com o Chat Agent dele, e os recursos de IA do aplicativo o usam.',
     none: 'Nenhum modelo de chat está ativado ainda. Adicione um serviço de modelo e ative um modelo de chat: o primeiro se torna o padrão.',
     saved: 'O modelo de chat padrão agora é {{model}}.',
   },
@@ -1905,7 +1907,7 @@ const ptBR: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Nenhum serviço modelo ainda',
       description:
-        'Depois de adicionar um serviço modelo, os Agents online poderão responder por meio dele.',
+        'Depois de adicionar um serviço de modelos, os Chat Agents poderão responder por meio dele.',
       readOnly: 'Peça a um administrador para adicionar um serviço modelo.',
     },
     add: {
@@ -1931,7 +1933,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       name: 'Nome',
       enabled: 'Habilitado',
       enabledHint:
-        'Os Agents online podem usar seus modelos somente enquanto ele estiver ativado.',
+        'Os Chat Agents podem usar seus modelos somente enquanto ele estiver ativado.',
       saved: '{{title}} salvo.',
       delete: 'Excluir',
       deleteTitle: 'Excluir {{title}}?',

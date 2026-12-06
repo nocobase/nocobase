@@ -17,7 +17,7 @@ import type {
 } from '@nocobase/agent-protocol';
 
 import type { I18nText } from './i18n.js';
-import type { ReasoningLevel } from './models.js';
+import type { ModelRef, ReasoningLevel } from './models.js';
 import type { PageUIContext } from './page-ui-context.js';
 export type { PageUIContext, PageUIItem } from './page-ui-context.js';
 
@@ -662,7 +662,7 @@ export interface ConversationListQuery {
   /** `false` (default): open ones; `true`: archived ones; `all`: both. */
   readonly archived?: boolean | 'all';
   readonly agentId?: string;
-  /** `online`: conversations with the online agent; `runner`: those with every other agent. */
+  /** `online`: conversations with Chat Agents; `runner`: those with Coding Agents. */
   readonly mode?: ConversationMode;
   readonly source?: ConversationSource;
   /** Only the conversations tied to this target (`linkKind` with `linkTargetId`). */
@@ -813,6 +813,13 @@ export interface StartConversationRequest {
   readonly clientId?: string;
 }
 
+/** The agents the person may chat with (`GET agents/chatAgents`) and whether they can start a Chat Agent conversation. */
+export interface ChatAgentCatalog {
+  readonly agents: readonly ChatAgent[];
+  /** A chat model is configured and a Chat Agent is usable: the panel offers Chat Agent conversations only then. */
+  readonly chatAgentsAvailable: boolean;
+}
+
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */
@@ -829,6 +836,18 @@ export interface ChatAgent {
   readonly nameText: I18nText | null;
   readonly descriptionText: I18nText | null;
   readonly avatar: string | null;
+  /**
+   * Which conversations it has: `online` for a Chat Agent, answering through a model service in the application;
+   * `runner` for a Coding Agent, working on a runner. A chat-panel conversation with a Chat Agent is created with
+   * `agentId: 'online'` and the agent's `chatModel` as its `selectedModel`.
+   */
+  readonly mode: ConversationMode;
+  /** A Chat Agent's model service and model. */
+  readonly chatModel?: ModelRef;
+  /**
+   * The team's default: the one set, else the first Chat Agent. A default saved as `online` (before Chat Agents) reads
+   * as the first Chat Agent too, for `isMyDefault` as well.
+   */
   readonly isSystemDefault: boolean;
   readonly isMyDefault: boolean;
   readonly availability: ChatAvailability;

@@ -3,12 +3,12 @@ const servicesEnUS = {
   models: {
     title: 'Model services',
     description:
-      'The model services online agents call, and the models each one offers: chat models for agents, embedding and rerank models for search.',
+      'The model services Chat Agents call, and the models each one offers: chat models for Chat Agents, embedding and rerank models for search.',
   },
   defaultModel: {
     title: 'Default chat model',
     description:
-      'Online agents with no models of their own answer with it, such as a new agent or one that came with the application.',
+      'A chat that names no model answers with it: a new chat starts with its Chat Agent, and the application’s own AI features use it.',
     none: 'No chat model is turned on yet. Add a model service and turn on a chat model: the first one becomes the default.',
     saved: 'The default chat model is now {{model}}.',
   },
@@ -44,7 +44,7 @@ const servicesEnUS = {
     empty: {
       title: 'No model service yet',
       description:
-        'Once you add a model service, online agents can answer through it.',
+        'Once you add a model service, Chat Agents can answer through it.',
       readOnly: 'Ask an administrator to add a model service.',
     },
     add: {
@@ -69,7 +69,7 @@ const servicesEnUS = {
       turnedOff: '{{title}} is off.',
       name: 'Name',
       enabled: 'Enabled',
-      enabledHint: 'Online agents may use its models only while it is on.',
+      enabledHint: 'Chat Agents may use its models only while it is on.',
       saved: '{{title}} saved.',
       delete: 'Delete',
       deleteTitle: 'Delete {{title}}?',

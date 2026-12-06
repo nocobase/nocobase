@@ -101,8 +101,8 @@ beforeEach(() => {
     source: 'panel',
     mode: 'online',
     agent: {
-      id: 'online',
-      name: 'Online agent',
+      id: 'chat-first',
+      name: 'Local · first',
       nameText: null,
       avatar: null,
       archived: false,

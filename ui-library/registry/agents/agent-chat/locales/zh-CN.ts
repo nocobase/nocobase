@@ -10,6 +10,7 @@ const agentChatZhCN: AgentChatLocale = {
         '对方只能看到分享时的内容，不包含正在运行的整轮。再次分享可更新快照。',
       sensitive: '对话可能包含敏感信息，请仅分享给应当查看的人。',
       asOf: '截至 {{time}} 的分享',
+      agentUnavailable: '{{name}} 已不可用。',
       recipient: '选择应用用户（可多选）',
       share: '分享',
       update: '更新',
@@ -344,7 +345,7 @@ const agentChatZhCN: AgentChatLocale = {
       switchedToOnline:
         '{{own}} 现在没有你能用的运行环境，先由 {{name}} 回答，等 {{own}} 恢复后可以切回。',
       onlineFallbackUnavailable:
-        '在线兜底 Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
+        '兜底的 Chat Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
       switchedBack: '已切回 {{name}}。',
       runFailed: 'Agent 没有回复就停止了。',
       runFailedReason: 'Agent 没有回复就停止了：{{reason}}',
@@ -420,10 +421,11 @@ const agentChatZhCN: AgentChatLocale = {
       preview: '上下文：{{label}}',
     },
     modes: {
-      online: '在线 Agent',
-      runner: '运行环境 Agent',
-      switchToOnline: '切换到在线 Agent',
-      switchToRunner: '切换到运行环境 Agent',
+      label: 'Agent 类型',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: '切换到 Chat Agent',
+      switchToRunner: '切换到 Coding Agent',
     },
     agents: {
       models: '模型',
@@ -455,7 +457,7 @@ const agentChatZhCN: AgentChatLocale = {
       personal: '仅个人运行环境',
       temporary: '临时',
       chatHint:
-        '列出已启用的 Agent，并说明哪个现在无法回答你。在线 Agent 用应用的模型回答；其他 Agent 要等运行环境接手。',
+        '列出已启用的 Agent，并说明哪个现在无法回答你。Chat Agent 通过模型服务回答；Coding Agent 要等运行环境接手。',
     },
     history: {
       title: '对话历史',

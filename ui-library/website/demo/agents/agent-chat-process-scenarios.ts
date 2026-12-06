@@ -733,10 +733,7 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
       },
       {
         key: 'native-search',
-        title: L(
-          '13. The online agent’s web search',
-          '13. 原生在线 Agent 的联网搜索',
-        ),
+        title: L('13. A Chat Agent’s web search', '13. Chat Agent 的联网搜索'),
         note: L(
           'Its own card stays: the query and its sources.',
           '保留现有 webSearch 卡片：查询词 + 来源列表，正文引用来源',
@@ -1552,7 +1549,7 @@ export const PROCESS_SCENARIOS: readonly ProcessScenarioGroup[] = [
         messages: [
           {
             message: user(
-              L('Let the online agent continue.', '交给在线 Agent 继续吧'),
+              L('Let the Chat Agent continue.', '交给 Chat Agent 继续吧'),
             ),
           },
           {

@@ -1494,7 +1494,7 @@ const frFR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         "{{own}} n'a pas de environnement d’exécution pour vous maintenant, donc {{name}} répond jusqu'à ce que {{own}} soit de retour.",
       onlineFallbackUnavailable:
-        "L'Agent de secours en ligne ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.",
+        'Le Chat Agent de secours ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.',
       switchedAgent:
         'Passage à {{name}} en conservant l’historique de cette conversation.',
       switchedBack: 'De retour avec {{name}}.',
@@ -1572,7 +1572,7 @@ const frFR: LocaleResource<typeof enUS> = {
       personal: 'Exécuteurs personnels uniquement',
       temporary: 'Temporaire',
       chatHint:
-        'Affiche les agents activés et explique pourquoi un agent ne peut pas répondre pour le moment. Les réponses en ligne utilisent un modèle de l’application. Les autres agents attendent un environnement disponible.',
+        'Affiche les agents activés et explique pourquoi un agent ne peut pas répondre pour le moment. Les Chat Agents répondent via un service de modèles ; les Coding Agents attendent un environnement disponible.',
     },
     sharing: {
       related: 'Enregistrements associés',
@@ -1582,6 +1582,7 @@ const frFR: LocaleResource<typeof enUS> = {
       sensitive:
         'Cette conversation peut contenir des informations sensibles. Ne la partagez qu’avec les personnes autorisées à la voir.',
       asOf: 'Partagé en date du {{time}}',
+      agentUnavailable: '{{name}} n’est plus disponible.',
       recipient: 'Sélectionner des utilisateurs de l’application',
       share: 'Partager',
       update: 'Mettre à jour',
@@ -1742,10 +1743,11 @@ const frFR: LocaleResource<typeof enUS> = {
       preview: 'Contexte : {{label}}',
     },
     modes: {
-      online: 'Agent en ligne',
-      runner: 'Agents sur environnement d’exécution',
-      switchToOnline: 'Passer à l’Agent en ligne',
-      switchToRunner: 'Passer aux agents sur environnement d’exécution',
+      label: 'Type d’Agent',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Passer à Chat Agent',
+      switchToRunner: 'Passer à Coding Agent',
     },
     history: {
       title: 'Conversations',
@@ -1874,12 +1876,12 @@ const frFR: LocaleResource<typeof enUS> = {
   models: {
     title: 'Modèles',
     description:
-      "Les services modèles que les Agents en ligne appellent et les modèles que chacun propose : modèles de chat pour les Agents, modèles d'intégration et de reclassement pour la recherche.",
+      "Les services de modèles qu'appellent les Chat Agents et les modèles que chacun propose : modèles de chat pour les Chat Agents, modèles d'intégration et de reclassement pour la recherche.",
   },
   defaultModel: {
     title: 'Modèle de discussion par défaut',
     description:
-      "Les Agents en ligne sans modèle de leur propre réponse, comme un nouvel Agent ou un Agent fourni avec l'application.",
+      "Une conversation qui n'indique pas de modèle répond avec celui-ci : une nouvelle conversation commence avec son Chat Agent, et les fonctions d'IA de l'application l'utilisent.",
     none: "Aucun modèle de chat n'est encore activé. Ajoutez un service de modèle et activez un modèle de discussion : le premier devient le modèle par défaut.",
     saved: 'Le modèle de discussion par défaut est désormais {{model}}.',
   },
@@ -1919,7 +1921,7 @@ const frFR: LocaleResource<typeof enUS> = {
     empty: {
       title: 'Pas encore de service modèle',
       description:
-        'Une fois que vous avez ajouté un service modèle, les Agents en ligne peuvent répondre via celui-ci.',
+        'Une fois que vous avez ajouté un service de modèles, les Chat Agents peuvent répondre via celui-ci.',
       readOnly: "Demandez à un administrateur d'ajouter un service modèle.",
     },
     add: {
@@ -1945,7 +1947,7 @@ const frFR: LocaleResource<typeof enUS> = {
       name: 'Nom',
       enabled: 'Activé',
       enabledHint:
-        "Les Agents en ligne ne peuvent utiliser ses modèles que lorsqu'il est activé.",
+        "Les Chat Agents ne peuvent utiliser ses modèles que lorsqu'il est activé.",
       saved: '{{title}} enregistré.',
       delete: 'Supprimer',
       deleteTitle: 'Supprimer {{title}} ?',

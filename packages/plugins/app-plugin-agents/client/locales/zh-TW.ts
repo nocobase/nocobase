@@ -1447,7 +1447,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} 現在沒有適合您的執行環境，所以 {{name}} 會回答，直到 {{own}} 回來。',
       onlineFallbackUnavailable:
-        '線上備援Agent無法回覆（{{reason}}）。等待執行環境期間，此對話仍由 {{own}} 負責。',
+        '備援的 Chat Agent 無法回覆（{{reason}}）。等待執行環境期間，此對話仍由 {{own}} 負責。',
       switchedAgent: '已切換到 {{name}}，保留此對話的歷史。',
       switchedBack: '返回 {{name}}。',
       runFailed: 'Agent在回答之前停了下來。',
@@ -1518,7 +1518,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       personal: '僅限個人執行環境',
       temporary: '臨時',
       chatHint:
-        '列出已啟用的 Agent，並說明哪個現在無法回答你。線上 Agent 用應用的模型回答；其他 Agent 要等執行環境接手。',
+        '列出已啟用的 Agent，並說明哪個現在無法回答你。Chat Agent 透過模型服務回答；Coding Agent 要等執行環境接手。',
     },
     sharing: {
       related: '關聯記錄',
@@ -1527,6 +1527,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '對方只能看到分享時的內容，不包含正在執行的整輪。再次分享可更新快照。',
       sensitive: '對話可能包含敏感資訊，請只分享給應當查看的人。',
       asOf: '截至 {{time}} 的分享',
+      agentUnavailable: '{{name}} 已無法使用。',
       recipient: '選擇應用程式使用者（可多選）',
       share: '分享',
       update: '更新',
@@ -1673,10 +1674,11 @@ const zhTW: LocaleResource<typeof enUS> = {
       preview: '上下文：{{label}}',
     },
     modes: {
-      online: '線上 Agent',
-      runner: '執行環境 Agent',
-      switchToOnline: '切換到線上 Agent',
-      switchToRunner: '切換到執行環境 Agent',
+      label: 'Agent 類型',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: '切換到 Chat Agent',
+      switchToRunner: '切換到 Coding Agent',
     },
     history: {
       title: '對話歷史',
@@ -1800,12 +1802,12 @@ const zhTW: LocaleResource<typeof enUS> = {
   models: {
     title: '模型',
     description:
-      '線上Agents呼叫的模型服務，以及每個模型提供的模型：Agents聊天模型、搜尋嵌入和重新排序模型。',
+      'Chat Agent 呼叫的模型服務，以及每個服務提供的模型：對話模型供 Chat Agent 使用，向量模型和重新排序模型供搜尋使用。',
   },
   defaultModel: {
     title: '預設聊天模式',
     description:
-      '沒有自己答案模型的線上Agents，例如新Agent或隨應用程式附帶的Agent。',
+      '沒有指定模型的對話使用它回答：新對話預設使用它的 Chat Agent，應用自帶的 AI 功能也使用它。',
     none: '尚未開啟聊天模式。新增模型服務並開啟聊天模型：第一個模型成為預設模型。',
     saved: '預設聊天模型現在為 {{model}}。',
   },
@@ -1840,7 +1842,7 @@ const zhTW: LocaleResource<typeof enUS> = {
     loadFailed: '無法載入模型服務',
     empty: {
       title: '尚無模型服務',
-      description: '新增樣板服務後，線上客服即可透過該服務進行解答。',
+      description: '新增模型服務後，Chat Agent 就能透過它回答。',
       readOnly: '請求管理員新增模型服務。',
     },
     add: {
@@ -1865,7 +1867,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       turnedOff: '{{title}} 已關閉。',
       name: '名稱',
       enabled: '已啟用',
-      enabledHint: '線上Agents只能在其模型開啟時使用其模型。',
+      enabledHint: '只有啟用時，Chat Agent 才能使用它的模型。',
       saved: '{{title}} 已儲存。',
       delete: '刪除',
       deleteTitle: '刪除{{title}}？',

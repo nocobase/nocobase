@@ -500,6 +500,36 @@ describe('ChatPanel modes and layout', () => {
     expect(box).toHaveValue('Review this change');
   });
 
+  it('switches a new conversation between Chat Agents and Coding Agents', async () => {
+    renderPanel(null);
+    const panel = await screen.findByTestId('chat-panel');
+    const modes = await within(panel).findByTestId('chat-mode-switch');
+    expect(modes).toHaveAccessibleName('Agent type');
+    // The person's default is a Coding Agent.
+    expect(within(modes).getByTestId('chat-mode-runner')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const picker = within(panel).getByTestId('chat-agent-picker');
+    expect(picker).toHaveTextContent('Assistant');
+    const chat = within(modes).getByRole('button', { name: 'Chat Agent' });
+    expect(chat).toHaveAttribute('title', 'Switch to Chat Agent');
+    fireEvent.click(chat);
+    await waitFor(() => expect(picker).toHaveTextContent('Fast model'));
+    expect(within(panel).getByTestId('chat-mode-switch')).toHaveAttribute(
+      'data-mode',
+      'online',
+    );
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Coding Agent' }),
+    );
+    await waitFor(() => expect(picker).toHaveTextContent('Assistant'));
+    // The conversation list offers it too.
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    const header = await within(panel).findByTestId('chat-history-header');
+    expect(within(header).getByTestId('chat-mode-switch')).toBeInTheDocument();
+  });
+
   it('hides the switch while only one kind of agent is configured', async () => {
     window.history.replaceState(null, '', '/?agents=runner');
     renderPanel(null);

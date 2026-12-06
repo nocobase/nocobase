@@ -7,6 +7,7 @@ export interface AgentChatLocale {
       readonly description: string;
       readonly sensitive: string;
       readonly asOf: string;
+      readonly agentUnavailable: string;
       readonly recipient: string;
       readonly share: string;
       readonly update: string;
@@ -402,6 +403,7 @@ export interface AgentChatLocale {
       readonly preview: string;
     };
     readonly modes: {
+      readonly label: string;
       readonly online: string;
       readonly runner: string;
       readonly switchToOnline: string;
@@ -561,6 +563,7 @@ const agentChatEnUS: AgentChatLocale = {
       sensitive:
         'This conversation may contain sensitive information. Share only with people who should see it.',
       asOf: 'Shared as of {{time}}',
+      agentUnavailable: '{{name}} is no longer available.',
       recipient: 'Select application users',
       share: 'Share',
       update: 'Update',
@@ -919,7 +922,7 @@ const agentChatEnUS: AgentChatLocale = {
       switchedToOnline:
         '{{own}} has no runtime for you now, so {{name}} answers until {{own}} is back.',
       onlineFallbackUnavailable:
-        'The online fallback agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
+        'The fallback Chat Agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
       switchedBack: 'Back with {{name}}.',
       runFailed: 'The agent stopped before answering.',
       runFailedReason: 'The agent stopped before answering: {{reason}}',
@@ -995,10 +998,11 @@ const agentChatEnUS: AgentChatLocale = {
       preview: 'Context: {{label}}',
     },
     modes: {
-      online: 'Online agent',
-      runner: 'Runtime agents',
-      switchToOnline: 'Switch to the online agent',
-      switchToRunner: 'Switch to runtime agents',
+      label: 'Agent type',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Switch to Chat Agent',
+      switchToRunner: 'Switch to Coding Agent',
     },
     agents: {
       models: 'Models',
@@ -1032,7 +1036,7 @@ const agentChatEnUS: AgentChatLocale = {
       personal: 'Personal runtimes only',
       temporary: 'Temporary',
       chatHint:
-        'Lists the enabled agents and says why one cannot answer you now. Online replies use an application model; other agents wait for an available runtime.',
+        'Lists the enabled agents and says why one cannot answer you now. Chat Agents answer with a model service; Coding Agents wait for an available runtime.',
     },
     history: {
       title: 'Conversations',

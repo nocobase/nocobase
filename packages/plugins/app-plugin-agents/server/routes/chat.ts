@@ -90,6 +90,7 @@ import {
   MessageListQuerySchema,
   modelFailureDetailsSchema,
   PageTokenMetaSchema,
+  ChatAgentsMetaSchema,
   SeqPageMetaSchema,
 } from './schemas.js';
 
@@ -1004,7 +1005,7 @@ export function createChatRoutes(
         );
       if (request.effort !== undefined && agent.backend !== 'runner')
         throw invalid(
-          'Online agents do not support conversation reasoning effort.',
+          'Chat Agents do not support conversation reasoning effort.',
           { reason: 'EFFORT_UNSUPPORTED' },
         );
       await mayChatWith(
@@ -1722,9 +1723,9 @@ export function createChatRoutes(
       // UI-only: the chat panel's agent picker; `agent list` lists the same agents.
       ...cliRoute(false),
       description:
-        'With whether each can answer now. Agents limited to roles the caller has none of are left out (`Agent.chatRoles`).',
+        'With whether each can answer now. Agents limited to roles the caller has none of are left out (`Agent.chatRoles`). `meta.chatAgentsAvailable` says whether the caller can start a Chat Agent conversation.',
       responses: {
-        200: listResponse(ChatAgentSchema),
+        200: listResponse(ChatAgentSchema, ChatAgentsMetaSchema),
         ...apiErrorResponses,
       },
     }),
@@ -1733,7 +1734,13 @@ export function createChatRoutes(
       const data = await services.conversations.chatAgents(me(context), () =>
         context.get('caller').chatAudience(),
       );
-      return context.json({ data, meta: { total: data.length } });
+      return context.json({
+        data,
+        meta: {
+          total: data.length,
+          chatAgentsAvailable: data.some((agent) => agent.mode === 'online'),
+        },
+      });
     },
   );
   router.get(

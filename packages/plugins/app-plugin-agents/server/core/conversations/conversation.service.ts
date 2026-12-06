@@ -94,7 +94,13 @@ import type { IdSource } from '../../kernel/ids.js';
 import { asJson, jsonObject } from '../../kernel/values.js';
 import type { People } from '../../kernel/people.js';
 import type { Tx, TxRunner } from '../../kernel/tx.js';
-import { type AgentService, findAgent, findAgents } from '../agents/index.js';
+import {
+  type AgentService,
+  chatAgentId,
+  findAgent,
+  findAgents,
+} from '../agents/index.js';
+import { PANEL_CHAT_SOURCES } from '../agents/chat-agents.js';
 import { agentNamesOf } from '../agents/agent.store.js';
 import { listPrices } from '../reports/prices.js';
 import { groupUsageTokens } from '../reports/usage-query.js';
@@ -196,8 +202,10 @@ export interface ConversationServiceDeps {
   readonly contextKinds: PageContextKinds;
   /** Availability of the built-in model-backed chat capability. */
   readonly nativeAvailable?: () => Promise<boolean>;
-  /** Whether `audience` has a Chat Agent to talk to: the chat panel offers online chats only then. */
-  readonly chatAgentsAvailable?: (audience: ChatAudience) => Promise<boolean>;
+  /** The Chat Agents `audience` may talk to now, in the order offered: the chat panel offers online chats only then. */
+  readonly chatAgents?: (audience: ChatAudience) => Promise<readonly Agent[]>;
+  /** The model services' titles by name, for an online conversation whose Chat Agent is gone (`Service · model`). */
+  readonly modelServiceTitles?: () => Promise<ReadonlyMap<string, string>>;
   /** Transient Runner admission/finalization occupancy, in addition to persisted open runs. */
   readonly runnerBusy?: (sessionId: string) => boolean;
   /** Native process occupancy, combined with the authorized persisted row. */
@@ -298,7 +306,7 @@ function noticeText(
     case 'switchedToOnline':
       return `${name(notice.fromAgentId)} has no runner for you now, so ${name(notice.agentId)} answers until you switch back.`;
     case 'onlineFallbackUnavailable':
-      return `The online fallback agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
+      return `The fallback Chat Agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
     case 'switchedAgent':
       return `This conversation now uses ${name(notice.agentId)}. The conversation history is preserved.`;
     case 'switchedBack':
@@ -323,6 +331,21 @@ function refOf(record: ConversationRecord): ConversationRef {
     source: record.source,
     projectId: record.projectId ?? null,
   };
+}
+
+/** The id online conversations are created with (`agentId: 'online'`) and stand for while they have no Chat Agent. */
+const ONLINE_AGENT = 'online';
+
+/** Whether a conversation is answered by the application's own model agent, through a Chat Agent. */
+function isOnlineConversation(record: ConversationRecord): boolean {
+  return Boolean(jsonObject(record.metadata).onlineAgent);
+}
+
+/** The id of the Chat Agent an online conversation answers with: the one of its model service and model. */
+function chatAgentIdOf(record: ConversationRecord): string | null {
+  return isOnlineConversation(record) && record.modelService && record.model
+    ? chatAgentId(record.modelService, record.model)
+    : null;
 }
 
 function onlineExecution(
@@ -498,6 +521,52 @@ export function createConversationService(
     };
   }
 
+  /**
+   * The agent of an online conversation: its Chat Agent by name, a disabled or removed one included, which is shown as
+   * unavailable in a chat-panel conversation (the only kind Chat Agents govern). Without one (a conversation from before
+   * Chat Agents, or one whose model never had one), its model service and model: `Service · model`.
+   */
+  function chatAgentRef(
+    record: ConversationRecord,
+    agent: Agent | null,
+    titles: ReadonlyMap<string, string> | null,
+  ): ConversationAgent {
+    const id = chatAgentIdOf(record);
+    if (id && agent)
+      return {
+        ...agentRef(id, agent),
+        archived:
+          PANEL_CHAT_SOURCES.has(record.source ?? '') &&
+          agent.status !== 'enabled',
+      };
+    const service = record.modelService
+      ? (titles?.get(record.modelService) ?? record.modelService)
+      : null;
+    return {
+      id: id ?? ONLINE_AGENT,
+      name: [service, record.model].filter(Boolean).join(' · ') || null,
+      nameText: null,
+      avatar: null,
+      archived: false,
+    };
+  }
+
+  /** The services' titles, read only when an online conversation among `records` has no Chat Agent. */
+  async function missingChatAgentTitles(
+    records: readonly ConversationRecord[],
+    agents: ReadonlyMap<string, Agent | null>,
+  ): Promise<ReadonlyMap<string, string> | null> {
+    const missing = records.some(
+      (record) =>
+        isOnlineConversation(record) &&
+        record.modelService &&
+        !agents.get(chatAgentIdOf(record) ?? ''),
+    );
+    return missing && deps.modelServiceTitles
+      ? deps.modelServiceTitles()
+      : null;
+  }
+
   function runRef(runs: readonly Run[]): ConversationRun | null {
     const run = runs[runs.length - 1];
     return run
@@ -513,7 +582,7 @@ export function createConversationService(
     const ids = new Set<string>(defaultId ? [defaultId] : []);
     for (const record of records)
       for (const id of [
-        jsonObject(record.metadata).onlineAgent ? null : record.agentId,
+        isOnlineConversation(record) ? chatAgentIdOf(record) : record.agentId,
         record.fallbackFromAgentId,
       ])
         if (id) ids.add(id);
@@ -553,6 +622,7 @@ export function createConversationService(
       ));
     const runners = loaded?.runners ?? (await summaryRunners(conn, records));
     const machines = new Map(runners.map((runner) => [runner.id, runner]));
+    const titles = await missingChatAgentTitles(records, agents);
     return Promise.all(
       records.map(async (record) => ({
         id: record.id,
@@ -576,14 +646,12 @@ export function createConversationService(
               )
             : false,
         ),
-        agent: jsonObject(record.metadata).onlineAgent
-          ? {
-              id: 'online',
-              name: 'Online agent',
-              nameText: null,
-              avatar: null,
-              archived: false,
-            }
+        agent: isOnlineConversation(record)
+          ? chatAgentRef(
+              record,
+              agents.get(chatAgentIdOf(record) ?? '') ?? null,
+              titles,
+            )
           : agentRef(
               record.agentId,
               record.agentId ? (agents.get(record.agentId) ?? null) : null,
@@ -817,9 +885,12 @@ export function createConversationService(
     const conn = tx.read();
     const { record, share } = await conversationAccess(conn, userId, id);
     if (!share) return detailOf(conn, record);
-    const agent =
-      !jsonObject(record.metadata).onlineAgent && record.agentId
-        ? await findAgent(conn, record.agentId)
+    const online = isOnlineConversation(record);
+    const agentId = online ? chatAgentIdOf(record) : record.agentId;
+    const agent = agentId ? await findAgent(conn, agentId) : null;
+    const titles =
+      online && !agent && record.modelService && deps.modelServiceTitles
+        ? await deps.modelServiceTitles()
         : null;
     // Whitelist snapshot fields: no latest runner, project, execution, usage, wait or owner attention.
     return {
@@ -830,14 +901,9 @@ export function createConversationService(
       showInChatList: false,
       source: 'panel',
       mode: record.mode,
-      agent: jsonObject(record.metadata).onlineAgent
-        ? {
-            id: 'online',
-            name: 'Online agent',
-            nameText: null,
-            avatar: null,
-            archived: false,
-          }
+      // A Chat Agent is shown as its owner sees it: its name, avatar and whether it is still available.
+      agent: online
+        ? chatAgentRef(record, agent, titles)
         : {
             ...agentRef(record.agentId, agent),
             avatar: null,
@@ -3234,6 +3300,18 @@ export function createConversationService(
       const who: ChatAudience = limited && audience ? await audience() : 'all';
       const variableStates = await deps.eligibility.prepare(conn, agents, {});
       const now = clock.now().getTime();
+      // The Chat Agents offered while a chat model is configured; the first stands in for the default `online` agent
+      // (the team default when none is set, and a default saved before Chat Agents existed).
+      const chat =
+        (await deps.nativeAvailable?.()) && deps.chatAgents
+          ? await deps.chatAgents(who)
+          : [];
+      const defaultOf = (id: string | null) =>
+        id === ONLINE_AGENT ? (chat[0]?.id ?? null) : id;
+      const systemDefaultId = defaultOf(
+        settings.defaultAgentId ?? ONLINE_AGENT,
+      );
+      const myDefaultId = defaultOf(preferences.defaultAgentId);
       const catalog = await Promise.all(
         agents
           // People talk to the agents discovered from runners; an application's own agents do work of its own.
@@ -3261,8 +3339,9 @@ export function createConversationService(
               nameText: agent.nameText,
               descriptionText: agent.descriptionText,
               avatar: agent.avatar,
-              isSystemDefault: agent.id === settings.defaultAgentId,
-              isMyDefault: agent.id === preferences.defaultAgentId,
+              isSystemDefault: agent.id === systemDefaultId,
+              isMyDefault: agent.id === myDefaultId,
+              mode: 'runner',
               ...agentModelOf(agent),
               availability: availabilityOf(
                 agent,
@@ -3285,29 +3364,29 @@ export function createConversationService(
             };
           }),
       );
-      if (
-        (await deps.nativeAvailable?.()) &&
-        (!deps.chatAgentsAvailable || (await deps.chatAgentsAvailable(who)))
-      ) {
+      for (const agent of chat)
         catalog.push({
-          id: 'online',
+          id: agent.id,
+          name: agent.name,
+          description: agent.description,
+          nameText: agent.nameText,
+          descriptionText: agent.descriptionText,
+          avatar: agent.avatar,
+          mode: 'online',
+          ...(agent.chat
+            ? {
+                chatModel: {
+                  modelService: agent.chat.modelService,
+                  model: agent.chat.model,
+                },
+              }
+            : {}),
+          isSystemDefault: agent.id === systemDefaultId,
+          isMyDefault: agent.id === myDefaultId,
           runnerNames: [],
-          name: 'Online agent',
-          description: 'Chat with a configured model and registered tools.',
-          nameText: null,
-          descriptionText: null,
-          avatar: null,
-          isSystemDefault:
-            settings.defaultAgentId === 'online' || !settings.defaultAgentId,
-          isMyDefault: preferences.defaultAgentId === 'online',
           personalOnly: false,
-          availability: {
-            online: true,
-            reason: null,
-            onlineRunners: 0,
-          },
+          availability: { online: true, reason: null, onlineRunners: 0 },
         });
-      }
       return catalog;
     },
   };

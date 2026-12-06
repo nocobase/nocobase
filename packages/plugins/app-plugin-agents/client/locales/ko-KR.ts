@@ -1414,7 +1414,7 @@ const koKR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '지금 {{own}}을(를) 위한 실행 환경이 없어 {{own}}이(가) 돌아올 때까지 {{name}}이(가) 답합니다.',
       onlineFallbackUnavailable:
-        '온라인 대체 Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
+        '대체 Chat Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
       switchedAgent: '이 대화 기록과 함께 {{name}}(으)로 전환했습니다.',
       switchedBack: '다시 {{name}}와(과) 함께합니다.',
       runFailed: 'Agent가 답하기 전에 멈췄습니다.',
@@ -1486,7 +1486,7 @@ const koKR: LocaleResource<typeof enUS> = {
       personal: '개인 실행 환경만',
       temporary: '임시',
       chatHint:
-        '활성 에이전트와 지금 응답할 수 없는 이유를 표시합니다. 온라인 응답은 앱의 모델을 사용합니다. 다른 에이전트는 사용 가능한 실행 환경을 기다립니다.',
+        '활성 에이전트와 지금 응답할 수 없는 이유를 표시합니다. Chat Agent는 모델 서비스로 답하고, Coding Agent는 사용 가능한 실행 환경을 기다립니다.',
     },
     sharing: {
       related: '관련 기록',
@@ -1496,6 +1496,7 @@ const koKR: LocaleResource<typeof enUS> = {
       sensitive:
         '이 대화에는 민감한 정보가 있을 수 있습니다. 볼 필요가 있는 사람과만 공유하세요.',
       asOf: '{{time}} 기준으로 공유됨',
+      agentUnavailable: '{{name}}은(는) 더 이상 사용할 수 없습니다.',
       recipient: '애플리케이션 사용자 선택',
       share: '공유',
       update: '업데이트',
@@ -1652,10 +1653,11 @@ const koKR: LocaleResource<typeof enUS> = {
       preview: '컨텍스트: {{label}}',
     },
     modes: {
-      online: '온라인 Agent',
-      runner: '실행 환경 에이전트',
-      switchToOnline: '온라인 Agent로 전환',
-      switchToRunner: '실행 환경 에이전트로 전환',
+      label: 'Agent 유형',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Chat Agent로 전환',
+      switchToRunner: 'Coding Agent로 전환',
     },
     history: {
       title: '대화',
@@ -1780,12 +1782,12 @@ const koKR: LocaleResource<typeof enUS> = {
   models: {
     title: '모델',
     description:
-      '온라인 Agent가 호출하는 모델 서비스와 각 서비스의 모델입니다: Agent용 채팅 모델, 검색용 임베딩·재순위 모델.',
+      'Chat Agent가 호출하는 모델 서비스와 각 서비스의 모델입니다: Chat Agent용 채팅 모델, 검색용 임베딩·재순위 모델.',
   },
   defaultModel: {
     title: '기본 채팅 모델',
     description:
-      '새 Agent나 애플리케이션과 함께 제공된 Agent처럼 자체 모델이 없는 온라인 Agent가 이 모델로 답합니다.',
+      '모델을 지정하지 않은 대화는 이 모델로 답합니다. 새 대화는 이 모델의 Chat Agent로 시작하고, 애플리케이션의 AI 기능도 이 모델을 사용합니다.',
     none: '아직 켜진 채팅 모델이 없습니다. 모델 서비스를 추가하고 채팅 모델을 켜세요. 첫 번째 모델이 기본값이 됩니다.',
     saved: '이제 기본 채팅 모델은 {{model}}입니다.',
   },
@@ -1821,7 +1823,7 @@ const koKR: LocaleResource<typeof enUS> = {
     empty: {
       title: '아직 모델 서비스가 없습니다',
       description:
-        '모델 서비스를 추가하면 온라인 Agent가 이를 통해 답할 수 있습니다.',
+        '모델 서비스를 추가하면 Chat Agent가 이를 통해 답할 수 있습니다.',
       readOnly: '관리자에게 모델 서비스 추가를 요청하세요.',
     },
     add: {
@@ -1847,7 +1849,7 @@ const koKR: LocaleResource<typeof enUS> = {
       name: '이름',
       enabled: '사용',
       enabledHint:
-        '켜져 있는 동안에만 온라인 Agent가 이 서비스의 모델을 사용할 수 있습니다.',
+        '켜져 있는 동안에만 Chat Agent가 이 서비스의 모델을 사용할 수 있습니다.',
       saved: '{{title}}을(를) 저장했습니다.',
       delete: '삭제',
       deleteTitle: '{{title}}을(를) 삭제할까요?',

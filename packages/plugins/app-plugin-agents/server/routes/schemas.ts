@@ -467,7 +467,7 @@ export const ConversationListQuerySchema: z.ZodType<
     .enum(['online', 'runner'])
     .optional()
     .describe(
-      'online: conversations with the online agent; runner: conversations with every other agent.',
+      'online: conversations with Chat Agents; runner: conversations with Coding Agents.',
     ),
   source: z
     .string()
@@ -1165,7 +1165,7 @@ const skillObject = z.object({
     .meta({ description: 'The bytes of SKILL.md and every file.' }),
   scriptCount: z.number().int().meta({
     description:
-      'Files that are scripts (executable, or under `scripts/`); an online agent never runs them.',
+      'Files that are scripts (executable, or under `scripts/`); a Chat Agent never runs them.',
   }),
   scripts: z
     .array(z.string())
@@ -1515,6 +1515,20 @@ export const SeqPageMetaSchema: z.ZodType<{
   .meta({ ref: 'AgentsSeqPageMeta' });
 
 /** The `meta` of a list read a page at a time: a token for the next page, absent on the last one. */
+export const ChatAgentsMetaSchema: z.ZodType<{
+  total: number;
+  chatAgentsAvailable: boolean;
+}> = z
+  .object({
+    total: z.number().int(),
+    chatAgentsAvailable: z
+      .boolean()
+      .describe(
+        "Whether the caller can start a Chat Agent conversation now: a chat model is configured and at least one Chat Agent is usable by them. The chat panel offers Chat Agent conversations only then; they are created with `agentId: 'online'`.",
+      ),
+  })
+  .meta({ ref: 'AgentsChatAgentsMeta' });
+
 export const PageTokenMetaSchema: z.ZodType<{
   nextPageToken?: string | undefined;
 }> = z
@@ -1668,7 +1682,7 @@ export const DefaultModelsSchema: z.ZodType<DefaultModels> = z
       .nullable()
       .meta({
         description:
-          'The chat model online agents with no models of their own use now: the one set while an enabled service offers it, else the first chat model offered; null when none is.',
+          'The chat model a chat that names no model answers with now (a new chat starts with its Chat Agent): the one set while an enabled service offers it, else the first chat model offered; null when none is.',
       }),
   })
   .meta({ ref: 'AgentsDefaultModels' });
@@ -2136,8 +2150,25 @@ export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
   nameText: I18nTextSchema.nullable(),
   descriptionText: I18nTextSchema.nullable(),
   avatar: z.string().nullable(),
-  isSystemDefault: z.boolean(),
-  isMyDefault: z.boolean(),
+  mode: z
+    .enum(['online', 'runner'])
+    .describe(
+      "`online` for a Chat Agent, answering through a model service; `runner` for a Coding Agent. A chat-panel conversation with a Chat Agent is created with `agentId: 'online'` and its `chatModel` as `selectedModel`.",
+    ),
+  chatModel: z
+    .object({ modelService: z.string(), model: z.string() })
+    .optional()
+    .describe("A Chat Agent's model service and model."),
+  isSystemDefault: z
+    .boolean()
+    .describe(
+      'The team default: the one set, else the first Chat Agent; a default saved as `online` reads as the first Chat Agent.',
+    ),
+  isMyDefault: z
+    .boolean()
+    .describe(
+      "The caller's own default; one saved as `online` reads as the first Chat Agent.",
+    ),
   quota: z.array(QuotaLocationSchema).optional(),
   availability,
   personalOnly: z.boolean().meta({
