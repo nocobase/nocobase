@@ -470,6 +470,9 @@ describe('remote development runner', () => {
       ['client', 'vite'],
       ['server', 'tsx'],
     ]);
+    expect(run.spawnDevProcess.mock.calls[0]?.[4]).toMatchObject({
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     expect(run.resolvePluginWatchIncludes).toHaveBeenCalledTimes(1);
     expect(run.resolveConfigWatch).toHaveBeenCalledTimes(1);
     // The configuration file, plus the dependency files an install rewrites.
