@@ -272,6 +272,32 @@ describe('remote development proxy', () => {
 });
 
 describe('remote development runner', () => {
+  it('starts Vite with its input disconnected and its output piped', () => {
+    const spawn = vi.fn(() => ({ once: vi.fn() }));
+    const spawnHelpers = devEntrySource.slice(
+      devEntrySource.indexOf('const pipeViteOutput ='),
+      devEntrySource.indexOf('let shuttingDown ='),
+    );
+    const startVite = devEntrySource.slice(
+      devEntrySource.indexOf("progress('Starting Vite');"),
+      devEntrySource.indexOf('// A remote backend'),
+    );
+    runInNewContext(spawnHelpers + startVite, {
+      spawn,
+      isolated: false,
+      rootDir: '/app',
+      progress: vi.fn(),
+      viteDevHost: '127.0.0.1',
+      vitePort: 5173,
+      nextEnv: {},
+    });
+    expect(spawn).toHaveBeenCalledWith(
+      'vite',
+      expect.anything(),
+      expect.objectContaining({ stdio: ['ignore', 'pipe', 'pipe'] }),
+    );
+  });
+
   it('uses APP_SERVER_PORT for the local Vite entry in proxy mode', async () => {
     const run = await runDevMode('http://remote.example.com/remote', {
       appServerPort: '13399',
@@ -470,9 +496,6 @@ describe('remote development runner', () => {
       ['client', 'vite'],
       ['server', 'tsx'],
     ]);
-    expect(run.spawnDevProcess.mock.calls[0]?.[4]).toMatchObject({
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
     expect(run.resolvePluginWatchIncludes).toHaveBeenCalledTimes(1);
     expect(run.resolveConfigWatch).toHaveBeenCalledTimes(1);
     // The configuration file, plus the dependency files an install rewrites.

@@ -108,7 +108,9 @@ const spawnDevProcess = (label, command, args, env, options = {}) => {
   const child = spawn(command, args, {
     cwd: rootDir,
     env,
-    stdio: options.stdio ?? 'inherit',
+    stdio:
+      options.stdio ??
+      (options.filterViteStartup ? ['ignore', 'pipe', 'pipe'] : 'inherit'),
   });
 
   if (options.filterViteStartup) {
@@ -321,8 +323,7 @@ if (isolated) {
     'vite',
     ['--host', viteDevHost, '--port', String(vitePort), '--strictPort'],
     nextEnv,
-    // Sharing the worker's input pipe can stall Vite before it listens on Windows.
-    { filterViteStartup: true, stdio: ['ignore', 'pipe', 'pipe'] },
+    { filterViteStartup: true },
   );
 }
 
