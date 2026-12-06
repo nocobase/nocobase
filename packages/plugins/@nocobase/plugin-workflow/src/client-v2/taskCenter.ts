@@ -104,6 +104,7 @@ export interface TaskTypeOptions {
   useActionParams?: (status: WorkflowTaskStatus, workflowKey?: string) => WorkflowTaskRequestParams | undefined;
   Actions?: ComponentType<WorkflowTaskActionsProps>;
   DetailModal?: ComponentType<WorkflowTaskDetailModalProps>;
+  MobileDetailModal?: ComponentType<WorkflowTaskDetailModalProps>;
   Item: ComponentType;
   Detail: ComponentType;
   getPopupRecord?: (

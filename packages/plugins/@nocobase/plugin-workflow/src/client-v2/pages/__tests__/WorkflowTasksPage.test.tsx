@@ -7,7 +7,7 @@
  * For more information, please refer to: https://www.nocobase.com/agreement.
  */
 
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { App } from 'antd';
 import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -510,11 +510,18 @@ describe('WorkflowTasksPage', () => {
     holder.isMobileLayout = true;
     holder.ctx = makeCtx(registry, { demoTasks, otherTasks, userWorkflowTasks });
 
-    renderWithApp(<WorkflowTasksPage />);
+    renderWithApp(
+      <div className="nb-ui-layout-mobile-viewport" data-testid="phone">
+        <WorkflowTasksPage />
+      </div>,
+    );
 
     await screen.findByTestId('workflow-tasks-mobile');
     fireEvent.click(screen.getByRole('button', { name: 'Select workflow' }));
-    fireEvent.click(await screen.findByText('Other tasks'));
+    const selector = await within(screen.getByTestId('phone')).findByRole('dialog');
+    expect(selector.closest('.ant-drawer-bottom')).toBeInTheDocument();
+    fireEvent.click(await within(selector).findByText('Other tasks'));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     expect(holder.navigate).toHaveBeenCalledWith('/admin/workflow/tasks/other/pending');
     expect(holder.navigate).not.toHaveBeenCalledWith('/mobile/page/workflow-tasks/other/pending');
@@ -621,6 +628,24 @@ describe('WorkflowTasksPage', () => {
     });
 
     expect(holder.navigate).toHaveBeenCalledWith('/mobile/page/workflow-tasks/demo/pending', { replace: true });
+  });
+
+  it('keeps the mobile list mounted for task types with a mobile detail modal', async () => {
+    const { registry } = createTaskTypes({
+      MobileDetailModal: ({ record, children }) => record && <div role="dialog">{children}</div>,
+    });
+    const demoTasks = {
+      listMine: vi.fn().mockResolvedValue({ data: { data: [{ id: 9, title: 'Open me' }], meta: { count: 1 } } }),
+    };
+    const userWorkflowTasks = {
+      listMine: vi.fn().mockResolvedValue({ data: [{ type: 'demo', stats: { pending: 1, all: 1 } }] }),
+    };
+    holder.isMobileLayout = true;
+    holder.ctx = makeCtx(registry, { demoTasks, userWorkflowTasks });
+    renderWithApp(<WorkflowTasksPage />);
+    fireEvent.click(await screen.findByText('Open me'));
+    expect(await screen.findByRole('dialog')).toHaveTextContent('detail:Open me');
+    expect(screen.getByTestId('workflow-task-list-region')).toBeInTheDocument();
   });
 
   it('keeps the clicked record open while loading the same popup record from the route', async () => {

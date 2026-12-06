@@ -756,7 +756,8 @@ function WorkflowTasksPageContent(props: {
       />
     </Flex>
   );
-  const DetailModal = currentTaskType.DetailModal ?? WorkflowTaskDetailModal;
+  const DetailModal =
+    (mobile ? currentTaskType.MobileDetailModal : currentTaskType.DetailModal) ?? WorkflowTaskDetailModal;
   const Detail = currentTaskType.Detail;
   const detailTitle = t(getWorkflowTaskDetailTitle(currentTaskType, currentRecord));
   const detailContent = currentRecord ? (
@@ -764,7 +765,7 @@ function WorkflowTasksPageContent(props: {
       <Detail />
     </WorkflowTaskRecordContext.Provider>
   ) : null;
-  const renderMobileDetailPage = mobile && Boolean(currentRecord);
+  const renderMobileDetailPage = mobile && !currentTaskType.MobileDetailModal && Boolean(currentRecord);
 
   return (
     <Layout
@@ -777,6 +778,7 @@ function WorkflowTasksPageContent(props: {
     >
       {renderMobileDetailPage ? null : (
         <WorkflowTaskNavigation
+          mobileDrawerPlacement="bottom"
           currentTypeKey={currentTaskTypeKey}
           mobile={mobile}
           onTaskTypeSelect={handleTaskTypeSelect}
