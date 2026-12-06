@@ -4,7 +4,7 @@ import {
   type ApiCall,
 } from '@nocobase/app-testing/client';
 import type { ColumnDef } from '@tanstack/react-table';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -179,6 +179,17 @@ describe('table settings', () => {
   it('changes apply at once and are saved for the person alone', async () => {
     const user = userEvent.setup();
     const backend = createTableViewsBackend();
+    const hiddenColumnSave = Promise.withResolvers<void>();
+    const renamedColumnSave = Promise.withResolvers<void>();
+    const saveSettings = backend.store.saveSettings;
+    const writes = vi.spyOn(backend.store, 'saveSettings');
+    for (const response of [hiddenColumnSave, renamedColumnSave]) {
+      writes.mockImplementationOnce(async (...args) => {
+        const view = await saveSettings(...args);
+        await response.promise;
+        return view;
+      });
+    }
     await render(backend);
     await screen.findByText('EQ-001');
     const drawer = await openSettings(user);
@@ -190,6 +201,7 @@ describe('table settings', () => {
     await user.click(
       within(drawer).getByRole('checkbox', { name: 'Show Status' }),
     );
+    await waitFor(() => expect(writes).toHaveBeenCalledTimes(1));
     await user.click(
       within(drawer).getByRole('button', { name: 'Rename Code' }),
     );
@@ -197,7 +209,11 @@ describe('table settings', () => {
       within(drawer).getByRole('textbox', { name: 'Display name for Code' }),
       'Device code{Enter}',
     );
+    // The earlier save must not hide the rename while its own response is pending.
+    await act(async () => hiddenColumnSave.resolve());
+    await waitFor(() => expect(writes).toHaveBeenCalledTimes(2));
     expect(within(drawer).getByText('Original name: Code')).toBeVisible();
+    await act(async () => renamedColumnSave.resolve());
     // Reorder with the keyboard: Price moves above Name.
     const handle = within(drawer).getByRole('button', {
       name: 'Drag to reorder Price, or use the arrow keys',
