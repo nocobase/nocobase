@@ -164,7 +164,7 @@ export class PluginErrorHandlerServer extends Plugin {
         ctx.body = {
           errors: [
             {
-              message: 'Invalid SQL syntax',
+              message: ctx.i18n.t('Invalid SQL syntax', { ns: this.i18nNs }),
             },
           ],
         };
@@ -178,7 +178,7 @@ export class PluginErrorHandlerServer extends Plugin {
         ctx.body = {
           errors: [
             {
-              message: 'Invalid SQL column or table reference',
+              message: ctx.i18n.t('Invalid SQL column or table reference', { ns: this.i18nNs }),
             },
           ],
         };
