@@ -14,6 +14,27 @@ const servicesZhCN: ServicesLocale = {
     saved: '默认对话模型已改为 {{model}}。',
   },
   services: {
+    agents: {
+      option: '为新勾选的对话模型添加 Agent（{{count}} 个）',
+      optionHint:
+        '每个模型建一个 Chat Agent，之后可以在 Agent 列表里修改或停用。',
+      has: '已有 Agent',
+      hasOff: '已有 Agent（已停用）',
+      saved_one: '已保存 {{title}}，已添加 {{count}} 个 Agent',
+      saved_other: '已保存 {{title}}，已添加 {{count}} 个 Agent',
+      added_one: '已添加 {{count}} 个 Agent',
+      added_other: '已添加 {{count}} 个 Agent',
+      failed_one: '{{count}} 个 Agent 添加失败：',
+      failed_other: '{{count}} 个 Agent 添加失败：',
+      failedModel: '{{model}}（{{reason}}）',
+      retry: '重试',
+      view: '查看',
+      viewAgents: '查看 Agent',
+      existing: '已有 Agent，未重复添加：',
+      checking: '正在核对哪些模型已有 Agent…',
+      checkFailed:
+        '无法核对哪些模型已有 Agent；保存时会跳过已有 Agent 的模型。',
+    },
     list: '模型服务',
     columns: {
       name: '名称',

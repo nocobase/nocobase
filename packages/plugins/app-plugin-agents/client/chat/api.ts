@@ -355,9 +355,21 @@ export class ChatApi {
     return (await this.page<ChatAgent>(chatPath('agents'))).data;
   }
 
-  /** The public catalog of enabled chat models, never the service-management resource. */
-  public models(signal?: AbortSignal): Promise<ModelService[]> {
-    return this.get('agents/models', { kind: 'chat' }, signal);
+  /**
+   * The public catalog of enabled chat models, never the service-management resource. With `chatAgents`, only the
+   * models of the Chat Agents the caller may chat with, each labelled with its agent's name: the chat panel's list.
+   */
+  public models(
+    signal?: AbortSignal,
+    options: { readonly chatAgents?: boolean } = {},
+  ): Promise<ModelService[]> {
+    return this.get(
+      'agents/models',
+      options.chatAgents
+        ? { kind: 'chat', chatAgents: 'true' }
+        : { kind: 'chat' },
+      signal,
+    );
   }
 
   public preferences(): Promise<ChatPreferences> {

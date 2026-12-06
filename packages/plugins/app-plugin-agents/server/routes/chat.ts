@@ -47,7 +47,19 @@ import {
   PageContextSchema,
 } from '../core/conversations/index.js';
 import { RUN_SELF_ACTION } from '../core/callers/index.js';
-import { findAgent } from '../core/agents/index.js';
+import {
+  findAgent,
+  PANEL_CHAT_SOURCES,
+  usableChatAgent,
+  usableChatAgents,
+} from '../core/agents/index.js';
+import type { Agent } from '../../shared/agents.js';
+import {
+  isReasoningLevel,
+  type ModelRef,
+  type ReasoningLevel,
+} from '../../shared/models.js';
+import { CHAT_AGENT_SCOPE } from '../online/agent/chat-agent-scope.js';
 import { findConversation } from '../core/conversations/conversation.store.js';
 import { mayChat } from '../../shared/agents.js';
 import { forbidden, invalid } from '../kernel/errors.js';
@@ -348,6 +360,98 @@ export function createChatRoutes(
     if (!mayChat(agent, await context.get('caller').chatAudience()))
       throw forbidden('You may not chat with this agent.');
   };
+  /**
+   * The Chat Agent a chat-panel conversation answers with: the usable Chat Agent of `ref`, the model it names; without
+   * one, the system default chat model's, else the first the caller may use. 400 `CHAT_AGENT_UNAVAILABLE` when the
+   * model has none the caller may use now (removed, disabled, limited to other roles, or its service is unavailable),
+   * `NO_CHAT_AGENT` when there is none at all.
+   */
+  const chatAgentFor = async (
+    context: Context<AdminEnv>,
+    ref: ModelRef | null | undefined,
+  ): Promise<Agent> => {
+    const usable = usableChatAgents(
+      await services.agents.list(),
+      services.models.enabled ? await services.models.services.list() : [],
+      await context.get('caller').chatAudience(),
+    );
+    if (ref) {
+      const agent = usableChatAgent(usable, ref);
+      if (!agent)
+        throw invalid(
+          'This conversation’s agent is no longer available: you can read the conversation, but not continue it. Start a new one with another agent.',
+          { reason: 'CHAT_AGENT_UNAVAILABLE' },
+        );
+      return agent;
+    }
+    const catalog = services.models.enabled
+      ? await services.models.gateway.catalog('chat')
+      : null;
+    const fallback = catalog?.defaultModel ?? null;
+    const agent =
+      (fallback ? usableChatAgent(usable, fallback) : null) ?? usable[0];
+    // With no chat model at all, the answer stays what it was before Chat Agents.
+    if (!agent && !catalog?.services.some((service) => service.models.length))
+      throw invalid('No enabled chat model is configured.');
+    if (!agent)
+      throw invalid(
+        'No Chat Agent is available to you: ask an administrator to add one on the Agent page.',
+        { reason: 'NO_CHAT_AGENT' },
+      );
+    return agent;
+  };
+  const scopedModel = (record: { metadata?: unknown }): boolean => {
+    const model = (
+      record.metadata as
+        { onlineAgent?: { config?: { model?: unknown } } } | null | undefined
+    )?.onlineAgent?.config?.model;
+    return Array.isArray(model) && model.length > 0;
+  };
+  /**
+   * A chat-panel online conversation continues only while its own Chat Agent is usable: a conversation whose agent is
+   * gone stays readable, and choosing another model does not reopen it. A model it switches to needs a usable Chat
+   * Agent too. Answers what the agent it goes on with brings to its configuration: web search off when the agent does
+   * not allow it, and, after a switch, the agent's thinking level unless the request names one. Null for a
+   * conversation Chat Agents do not govern.
+   */
+  const requireConversationChatAgent = async (
+    context: Context<AdminEnv>,
+    id: string,
+    selected: ModelRef | undefined,
+    requested: { readonly thinking?: string | undefined } = {},
+  ): Promise<{ thinking?: ReasoningLevel; webSearch?: false } | null> => {
+    const record = await findConversation(services.tx.read(), id);
+    if (
+      !record ||
+      record.mode !== 'online' ||
+      !PANEL_CHAT_SOURCES.has(record.source ?? '') ||
+      // A Scope the application registered chose the model, not the person.
+      scopedModel(record)
+    )
+      return null;
+    const own = await chatAgentFor(context, {
+      modelService: record.modelService ?? '',
+      model: record.model ?? '',
+    });
+    const switched =
+      selected &&
+      (selected.modelService !== record.modelService ||
+        selected.model !== record.model)
+        ? await chatAgentFor(context, selected)
+        : null;
+    const agent = switched ?? own;
+    return {
+      ...(switched && requested.thinking === undefined
+        ? {
+            thinking: isReasoningLevel(switched.chat?.effort)
+              ? switched.chat.effort
+              : 'provider-default',
+          }
+        : {}),
+      ...(agent.chat?.webSearch ? {} : { webSearch: false }),
+    };
+  };
+
   /** The agent of a conversation the caller owns, read after the service checked the owner. */
   const conversationAgentId = async (id: string): Promise<string | null> =>
     (await findConversation(services.tx.read(), id))?.agentId ?? null;
@@ -461,12 +565,46 @@ export function createChatRoutes(
                 own.defaultAgentId ?? (await chat.settings()).defaultAgentId,
               );
             }
+            const source = request.source ?? 'panel';
+            const online =
+              (request.agentId ?? request.config?.agentId ?? 'online') ===
+              'online';
+            // A chat-panel chat answers with a Chat Agent: its model, thinking level, web search and the default
+            // skills. An application's own chats (other sources) and a chat whose scope gives its models pick their
+            // models themselves, as they continue.
+            const chatAgent =
+              online &&
+              PANEL_CHAT_SOURCES.has(source) &&
+              !(await services.onlineAgent.scopesModel(
+                trusted(context),
+                { ...request.config, source },
+                'http',
+              ))
+                ? await chatAgentFor(context, request.selectedModel)
+                : null;
+            const chatConfig = chatAgent?.chat
+              ? {
+                  ...(request.config?.thinking === undefined &&
+                  isReasoningLevel(chatAgent.chat.effort)
+                    ? { thinking: chatAgent.chat.effort }
+                    : {}),
+                  ...(chatAgent.chat.webSearch ? {} : { webSearch: false }),
+                  // The team's default skills, through a scope: a request cannot name skills itself.
+                  extraScope: [CHAT_AGENT_SCOPE],
+                }
+              : {};
             const agent = await services.onlineAgent.realtime(
               trusted(context),
               {
                 ...request.config,
+                ...chatConfig,
                 ...(request.agentId ? { agentId: request.agentId } : {}),
-                selectedModel: request.selectedModel,
+                selectedModel: chatAgent?.chat
+                  ? {
+                      modelService: chatAgent.chat.modelService,
+                      model: chatAgent.chat.model,
+                    }
+                  : request.selectedModel,
                 projectId: request.projectId,
                 effort: request.effort,
                 source: request.source ?? 'panel',
@@ -873,7 +1011,15 @@ export function createChatRoutes(
         context,
         request.agentId ?? (await conversationAgentId(id)),
       );
+      const chatAgentConfig = await requireConversationChatAgent(
+        context,
+        id,
+        request.selectedModel,
+      );
       await agent.send([{ role: 'user', content: parts }], {
+        ...(chatAgentConfig && Object.keys(chatAgentConfig).length
+          ? { overrides: chatAgentConfig }
+          : {}),
         agentId: request.agentId,
         runnerId: request.runnerId,
         effort: request.effort,
@@ -960,6 +1106,7 @@ export function createChatRoutes(
         { sessionId: id },
       );
       await mayChatWith(context, await conversationAgentId(id));
+      await requireConversationChatAgent(context, id, request.selectedModel);
       const seq = await agent.queue(
         [{ role: 'user', content: request.message.parts }],
         {
@@ -1038,6 +1185,11 @@ export function createChatRoutes(
     conversationParam,
     apiValidator('json', OnlineAgentResendSchema),
     async (context) => {
+      await requireConversationChatAgent(
+        context,
+        conversationId(context),
+        undefined,
+      );
       const agent = await services.onlineAgent.realtime(trusted(context), {
         sessionId: conversationId(context),
       });
@@ -1544,10 +1696,16 @@ export function createChatRoutes(
     ),
     async (context) => {
       const input = context.req.valid('json');
+      const chatAgentConfig = await requireConversationChatAgent(
+        context,
+        conversationId(context),
+        input.selectedModel,
+        input.config,
+      );
       const config = await services.onlineAgent.configure(
         trusted(context),
         conversationId(context),
-        input.config,
+        { ...input.config, ...chatAgentConfig },
         input.selectedModel,
         'http',
       );

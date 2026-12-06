@@ -125,6 +125,11 @@ export type OnlineAgentSendOptions = {
   selectedModel?: ModelRef;
 };
 export type OnlineAgentRealtimeOptions = OnlineAgentOptions & {
+  /**
+   * Registered scopes the application adds after the selected ones (or the defaults), from code only: the chat panel
+   * adds a Chat Agent's (`agents.chatAgent`). Never taken from a request.
+   */
+  extraScope?: string[];
   projectId?: string | null;
   effort?: string | null;
   sessionId?: string;

@@ -196,6 +196,8 @@ export interface ConversationServiceDeps {
   readonly contextKinds: PageContextKinds;
   /** Availability of the built-in model-backed chat capability. */
   readonly nativeAvailable?: () => Promise<boolean>;
+  /** Whether `audience` has a Chat Agent to talk to: the chat panel offers online chats only then. */
+  readonly chatAgentsAvailable?: (audience: ChatAudience) => Promise<boolean>;
   /** Transient Runner admission/finalization occupancy, in addition to persisted open runs. */
   readonly runnerBusy?: (sessionId: string) => boolean;
   /** Native process occupancy, combined with the authorized persisted row. */
@@ -3283,7 +3285,10 @@ export function createConversationService(
             };
           }),
       );
-      if (await deps.nativeAvailable?.()) {
+      if (
+        (await deps.nativeAvailable?.()) &&
+        (!deps.chatAgentsAvailable || (await deps.chatAgentsAvailable(who)))
+      ) {
         catalog.push({
           id: 'online',
           runnerNames: [],
