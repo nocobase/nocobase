@@ -11,6 +11,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import { acpSpec, createAcpAdapter } from '../../src/agent/adapters/acp.ts';
+import { EventSpool } from '../../src/core/events.ts';
+import { ApiClient } from '../../src/lib/http.ts';
 import { loadAdapters } from '../../src/agent/adapters/registry.ts';
 import type {
   AdapterEvent,
@@ -19,6 +21,9 @@ import type {
 import {
   AGENT_TOOLS,
   DEFAULT_AGENT_TOOLS,
+  EventsRequestSchema,
+  MAX_EVENT_TOOL_LENGTH,
+  type RunEvent,
   NATIVE_AGENT_TOOLS,
 } from '../../src/protocol/index.ts';
 
@@ -793,6 +798,49 @@ it('keeps the tool’s own words alongside the fixed sign-in instruction when a 
   expect(result.error?.message).toContain('then detect again');
   expect(result.error?.message).toContain('Fixture error');
 });
+
+it.each(['raw-command', 'title-only'])(
+  'reports a long ACP command with %s input and continues streaming',
+  async (variant) => {
+    const command = `echo '${'界💡'.repeat(100)}'`;
+    const f = await fixture(variant, {}, { ACP_FIXTURE_LONG_COMMAND: command });
+    const received: RunEvent[] = [];
+    const client = new ApiClient({
+      server: 'http://fixture.test',
+      headers: {},
+      fetch: async (_url, request) => {
+        const parsed = EventsRequestSchema.safeParse(
+          JSON.parse(String(request?.body)),
+        );
+        if (!parsed.success)
+          return Response.json({ error: 'Invalid events' }, { status: 400 });
+        received.push(...parsed.data.events);
+        return Response.json({ data: {} });
+      },
+    });
+    const spool = EventSpool.open({
+      runsDir: f.root,
+      runId: 'long-command',
+      client,
+      firstSeq: 1,
+    });
+    const handle = f.adapter.start(f.session);
+    for await (const event of handle.events) {
+      spool.push(event);
+      if (event.type === 'toolUse') await spool.flush();
+    }
+    expect(await handle.result).toMatchObject({ exit: 'completed' });
+    expect(await spool.drain(1_000)).toBe(true);
+    const use = received.find((event) => event.type === 'toolUse');
+    const result = received.find((event) => event.type === 'toolResult');
+    expect(use?.tool?.length).toBeLessThanOrEqual(MAX_EVENT_TOOL_LENGTH);
+    expect(result?.tool).toBe(use?.tool);
+    expect(use?.input).toEqual(
+      variant === 'raw-command' ? { command } : { title: command },
+    );
+    expect(received.at(-1)?.content).toBe('continued after the command');
+  },
+);
 
 it('merges a turn’s small consecutive text chunks into about one event instead of one per chunk', async () => {
   const f = await fixture('chunky');

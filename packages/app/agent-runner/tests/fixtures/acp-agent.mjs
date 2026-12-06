@@ -192,6 +192,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     }
     update(`cwd=${process.cwd()} model=${model}`);
     update(params.prompt.map((item) => item.text).join('\n'));
+    const command = process.env.ACP_FIXTURE_LONG_COMMAND;
     send({
       method: 'session/update',
       params: {
@@ -199,10 +200,14 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
         update: {
           sessionUpdate: 'tool_call',
           toolCallId: 'tool-1',
-          title: 'Read',
-          kind: 'read',
+          title: command ?? 'Read',
+          kind: command ? 'execute' : 'read',
           status: 'in_progress',
-          rawInput: { path: 'test' },
+          ...(command === undefined
+            ? { rawInput: { path: 'test' } }
+            : variant === 'raw-command'
+              ? { rawInput: { command } }
+              : {}),
         },
       },
     });
@@ -218,6 +223,7 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
         },
       },
     });
+    if (command) update('continued after the command');
     return result({
       stopReason: 'end_turn',
       ...(variant === 'usage'
