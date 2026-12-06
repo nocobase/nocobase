@@ -33,7 +33,6 @@ import {
   type WorkflowTaskFlowContext,
   type WorkflowTaskDetailModalProps,
   type WorkflowTaskRecord,
-  type WorkflowTaskStatus,
 } from '../taskCenter';
 import { useT } from '../locale';
 import {
@@ -41,12 +40,6 @@ import {
   WorkflowTaskNavigation,
   useWorkflowTaskFilterContext,
 } from '../../shared/WorkflowTaskNavigation';
-
-interface WorkflowTasksRouteParams {
-  taskType?: string;
-  status?: string;
-  popupId?: string;
-}
 
 interface PendingWorkflowTaskPopupRecord {
   popupId: string;
@@ -113,27 +106,19 @@ function clearPendingWorkflowTaskPopupRecord(taskTypeKey?: string, popupId?: str
   }
 }
 
-function useWorkflowTasksRoute() {
+function useWorkflowTasksRoute(mobileTabPath?: string) {
   const params = useParams<'taskType' | 'status' | 'popupId'>();
-  const location = useLocation();
-  const status = normalizeWorkflowTaskStatus(params.status);
-  const isMobileRoute = /(^|\/)(mobile\/page|page)\/workflow-tasks(\/|$)/.test(location.pathname);
-
+  const { pathname, search, hash } = useLocation();
+  const isMobileRoute = !!mobileTabPath || /(^|\/)(mobile\/page|page)\/workflow-tasks(\/|$)/.test(pathname);
   return {
     taskType: params.taskType,
-    status,
+    status: normalizeWorkflowTaskStatus(params.status),
     popupId: params.popupId,
     isMobileRoute,
-    search: location.search,
-    hash: location.hash,
+    search,
+    getPath: (type: string, status: string, id?: string) =>
+      `${getWorkflowTasksPath(type, status, id, mobileTabPath || isMobileRoute)}${search}${hash}`,
   };
-}
-
-function withCurrentLocationSuffix(
-  path: string,
-  route: Pick<ReturnType<typeof useWorkflowTasksRoute>, 'search' | 'hash'>,
-) {
-  return `${path}${route.search || ''}${route.hash || ''}`;
 }
 
 function getWorkflowTaskListTotal(payload: ReturnType<typeof normalizeWorkflowTaskRecordsResponse>, page: number) {
@@ -149,8 +134,8 @@ function getWorkflowTaskListTotal(payload: ReturnType<typeof normalizeWorkflowTa
 function useCurrentTaskType(
   taskTypes: ReturnType<typeof getWorkflowTaskRegistry>,
   counts: ReturnType<typeof useWorkflowTaskCounts>['counts'],
+  taskType?: string,
 ) {
-  const { taskType } = useWorkflowTasksRoute();
   const taskTypeKeys = useMemo(() => getWorkflowTaskTypeKeys(taskTypes), [taskTypes]);
   const availableTaskTypeKeys = useMemo(() => getAvailableWorkflowTaskTypeKeys(taskTypes, counts), [counts, taskTypes]);
   const currentTaskTypeKey = taskType ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
@@ -166,18 +151,18 @@ function useCurrentTaskType(
 
 function TaskStatusControls(props: {
   type: TaskTypeOptions;
-  status: WorkflowTaskStatus;
+  route: ReturnType<typeof useWorkflowTasksRoute>;
   mobile: boolean;
   reload: () => Promise<void>;
   workflowKey?: string;
   workflowPendingCount?: number;
 }) {
-  const { type, status, mobile, reload, workflowKey, workflowPendingCount } = props;
+  const { type, route, mobile, reload, workflowKey, workflowPendingCount } = props;
+  const { status } = route;
   const navigate = useNavigate();
   const t = useT();
   const { token } = theme.useToken();
   const Actions = type.Actions;
-  const route = useWorkflowTasksRoute();
   const statusItems = useMemo(
     () =>
       TASK_STATUS_VALUES.map((value) => ({
@@ -189,9 +174,7 @@ function TaskStatusControls(props: {
   );
 
   const handleStatusChange = useMemoizedFn((value: string | number) => {
-    navigate(
-      withCurrentLocationSuffix(getWorkflowTasksPath(type.key, String(value), undefined, route.isMobileRoute), route),
-    );
+    navigate(route.getPath(type.key, String(value)));
   });
 
   if (mobile) {
@@ -482,15 +465,15 @@ function WorkflowTaskMobileDetailPage(props: { children: React.ReactNode; onClos
 
 function WorkflowTasksPageContent(props: {
   availableTaskTypeKeys: string[];
+  route: ReturnType<typeof useWorkflowTasksRoute>;
   countsState: ReturnType<typeof useWorkflowTaskCounts>;
   ctx?: WorkflowTaskFlowContext;
   currentTaskType?: TaskTypeOptions;
   currentTaskTypeKey?: string;
   taskTypes: ReturnType<typeof getWorkflowTaskRegistry>;
 }) {
-  const { availableTaskTypeKeys, countsState, ctx, currentTaskType, currentTaskTypeKey, taskTypes } = props;
+  const { availableTaskTypeKeys, countsState, ctx, currentTaskType, currentTaskTypeKey, taskTypes, route } = props;
   const { counts, reload: reloadCounts } = countsState;
-  const route = useWorkflowTasksRoute();
   const { isMobileLayout } = useMobileLayout();
   const viewportMobile = useWorkflowTasksViewportMobile();
   const mobile = route.isMobileRoute || isMobileLayout || viewportMobile;
@@ -534,17 +517,11 @@ function WorkflowTasksPageContent(props: {
 
   useEffect(() => {
     if (!route.taskType && availableTaskTypeKeys.length) {
-      navigate(
-        withCurrentLocationSuffix(
-          getWorkflowTasksPath(availableTaskTypeKeys[0], route.status, undefined, route.isMobileRoute),
-          route,
-        ),
-        {
-          replace: true,
-        },
-      );
+      navigate(route.getPath(availableTaskTypeKeys[0], route.status), {
+        replace: true,
+      });
     }
-  }, [availableTaskTypeKeys, navigate, route, route.isMobileRoute, route.status, route.taskType]);
+  }, [availableTaskTypeKeys, navigate, route]);
 
   useEffect(() => {
     if (paginationState.signature !== listSignature) {
@@ -712,12 +689,7 @@ function WorkflowTasksPageContent(props: {
       : null;
     setCurrentRecord(record);
     if (recordKey !== undefined && recordKey !== null) {
-      navigate(
-        withCurrentLocationSuffix(
-          getWorkflowTasksPath(currentTaskType.key, route.status, String(recordKey), route.isMobileRoute),
-          route,
-        ),
-      );
+      navigate(route.getPath(currentTaskType.key, route.status, String(recordKey)));
     }
   });
 
@@ -728,13 +700,7 @@ function WorkflowTasksPageContent(props: {
     clearPendingWorkflowTaskPopupRecord();
     setCurrentRecord(null);
     if (currentTaskType) {
-      navigate(
-        withCurrentLocationSuffix(
-          getWorkflowTasksPath(currentTaskType.key, route.status, undefined, route.isMobileRoute),
-          route,
-        ),
-        { replace: true },
-      );
+      navigate(route.getPath(currentTaskType.key, route.status), { replace: true });
     }
   });
 
@@ -753,12 +719,7 @@ function WorkflowTasksPageContent(props: {
   );
 
   const handleTaskTypeSelect = useMemoizedFn((nextTypeKey: string) => {
-    navigate(
-      withCurrentLocationSuffix(
-        getWorkflowTasksPath(nextTypeKey, TASK_STATUS.PENDING, undefined, route.isMobileRoute),
-        route,
-      ),
-    );
+    navigate(route.getPath(nextTypeKey, TASK_STATUS.PENDING));
   });
 
   if (!currentTaskType || !currentTaskTypeKey) {
@@ -783,7 +744,7 @@ function WorkflowTasksPageContent(props: {
       )}
       <TaskStatusControls
         type={currentTaskType}
-        status={route.status}
+        route={route}
         mobile={mobile}
         reload={refresh}
         workflowKey={selectedWorkflow?.workflowKey}
@@ -897,11 +858,12 @@ function WorkflowTasksPageContent(props: {
   );
 }
 
-export default function WorkflowTasksPage() {
+export default function WorkflowTasksPage({ mobileTabPath }: { mobileTabPath?: string }) {
+  const route = useWorkflowTasksRoute(mobileTabPath);
   const ctx = useFlowContext() as WorkflowTaskFlowContext | undefined;
   const taskTypes = getWorkflowTaskRegistry(ctx);
   const countsState = useWorkflowTaskCounts(ctx, taskTypes);
-  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts);
+  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts, route.taskType);
   const loadWorkflowTaskStats = useMemoizedFn(async (params) => {
     const listMine = ctx?.api.resource('userWorkflowTaskStats').listMine;
     return listMine ? listMine(params) : { data: { data: [], meta: {} } };
@@ -913,7 +875,13 @@ export default function WorkflowTasksPage() {
       loadWorkflowTaskStats={loadWorkflowTaskStats}
       typeKey={currentTaskTypeState.currentTaskTypeKey}
     >
-      <WorkflowTasksPageContent {...currentTaskTypeState} countsState={countsState} ctx={ctx} taskTypes={taskTypes} />
+      <WorkflowTasksPageContent
+        route={route}
+        {...currentTaskTypeState}
+        countsState={countsState}
+        ctx={ctx}
+        taskTypes={taskTypes}
+      />
     </WorkflowTaskFilterProvider>
   );
 }

@@ -59,6 +59,7 @@ import {
   Modal,
   Popover,
   QRCode,
+  Spin,
   theme,
   Tooltip,
 } from 'antd';
@@ -96,7 +97,7 @@ import {
   type MobileLayoutThemeToken,
 } from './mobileThemeToken';
 
-type MobileHomeAddMenuKey = 'page' | 'link' | 'inbox';
+type MobileHomeAddMenuKey = 'page' | 'link' | 'inbox' | 'workflowTasks';
 
 type FakeMobileDesktopRoute = {
   key: string;
@@ -533,7 +534,11 @@ export function createMobileHomeTabItems(t: Translate): MobileHomeTabItem[] {
   return createMobileHomeTabItemsFromDesktopRoutes(createFakeMobileDesktopRoutes(t));
 }
 
-export function createMobileHomeAddMenuItems(t: Translate, includeInbox = false): MobileHomeAddMenuItem[] {
+export function createMobileHomeAddMenuItems(
+  t: Translate,
+  includeInbox = false,
+  includeWorkflowTasks = false,
+): MobileHomeAddMenuItem[] {
   return [
     {
       key: 'page',
@@ -545,6 +550,9 @@ export function createMobileHomeAddMenuItems(t: Translate, includeInbox = false)
       label: t('Link'),
       icon: <LinkOutlined />,
     },
+    ...(includeWorkflowTasks
+      ? [{ key: 'workflowTasks' as const, label: t('Workflow todos'), icon: <CheckSquareOutlined /> }]
+      : []),
     ...(includeInbox ? [{ key: 'inbox' as const, label: t('Message'), icon: <BellOutlined /> }] : []),
   ];
 }
@@ -623,6 +631,7 @@ export function createMobileAddBlockMenuItems(t: Translate): MobileAddBlockMenuG
 }
 
 function getMobileTabConfigurationTitle(type: MobileHomeAddMenuKey, t: Translate) {
+  if (type === 'workflowTasks') return t('Workflow todos');
   if (type === 'inbox') return t('Message');
   return type === 'page' ? t('Add page') : t('Add link');
 }
@@ -669,6 +678,7 @@ export function createMobileDesktopRouteCreationValues(
       title,
       icon,
       schemaUid: pageSchemaUid,
+      ...(type === 'workflowTasks' ? { options: { mobileWorkflowTasks: true } } : {}),
       ...(type === 'inbox' ? { options: { mobileInbox: true } } : {}),
       menuSchemaUid,
       enableTabs: false,
@@ -1314,8 +1324,15 @@ const MobileHomePlaceholder = observer(
     const app = model.flowEngine.context.app;
     const MobileInbox = app?.getComponent?.('MobileInAppInbox', false);
     const InboxBadge = app?.getComponent?.('MobileInAppInboxBadge', false);
+    const MobileWorkflowTasks = app?.getComponent?.('MobileWorkflowTasks', false);
+    const WorkflowTasksBadge = app?.getComponent?.('MobileWorkflowTasksBadge', false);
+    const canAddWorkflowTasks =
+      !!MobileWorkflowTasks && !accessibleDesktopRoutes.some((route) => route.options?.mobileWorkflowTasks);
     const canAddInbox = !!MobileInbox && !accessibleDesktopRoutes.some((route) => route.options?.mobileInbox);
-    const addMenuItems = useMemo(() => createMobileHomeAddMenuItems(t, canAddInbox), [t, canAddInbox]);
+    const addMenuItems = useMemo(
+      () => createMobileHomeAddMenuItems(t, canAddInbox, canAddWorkflowTasks),
+      [t, canAddInbox, canAddWorkflowTasks],
+    );
     const addBlockMenuGroups = useMemo(() => createMobileAddBlockMenuItems(t), [t]);
     const [activeRouteKey, setActiveRouteKey] = useState<string | undefined>();
     const resolvedActiveRouteKey = activeRouteKeyFromLayout || activeRouteKey;
@@ -1330,8 +1347,20 @@ const MobileHomePlaceholder = observer(
           basePathname: model.getMobileBasePathname(),
           t: routeTitleT,
         })
-        .filter((item) => MobileInbox || !item.route.options?.mobileInbox);
-    }, [menuRouteRefreshVersion, menuRouteVersion, model, resolvedActiveRouteKey, routeTitleT, MobileInbox]);
+        .filter(
+          (item) =>
+            (MobileInbox || !item.route.options?.mobileInbox) &&
+            (MobileWorkflowTasks || !item.route.options?.mobileWorkflowTasks),
+        );
+    }, [
+      menuRouteRefreshVersion,
+      menuRouteVersion,
+      model,
+      resolvedActiveRouteKey,
+      routeTitleT,
+      MobileInbox,
+      MobileWorkflowTasks,
+    ]);
     const renderableTabItems = normalizeRenderableMobileTabItems(tabItems, designModeEnabled);
     const activeRoute =
       renderableTabItems.find((route) => route.key === resolvedActiveRouteKey) ||
@@ -1372,9 +1401,11 @@ const MobileHomePlaceholder = observer(
     );
     const handleAddTabMenuClick = useCallback<NonNullable<MenuProps['onClick']>>(
       ({ key }) => {
-        if (key !== 'link' && key !== 'page' && key !== 'inbox') return;
+        if (key !== 'link' && key !== 'page' && key !== 'inbox' && key !== 'workflowTasks') return;
         setAddTabDropdownOpen(false);
         addTabForm.resetFields();
+        if (key === 'workflowTasks')
+          addTabForm.setFieldsValue({ title: t('Workflow todos'), icon: 'CheckSquareOutlined' });
         if (key === 'inbox') addTabForm.setFieldsValue({ title: t('Message'), icon: 'BellOutlined' });
         setConfiguringTabType(key);
       },
@@ -1681,6 +1712,19 @@ const MobileHomePlaceholder = observer(
       <KeepAlive uid={activePageUid}>
         {(pageUid) => {
           const route = accessibleDesktopRoutes.find((item) => item.schemaUid === pageUid);
+          if (route?.options?.mobileWorkflowTasks) {
+            if (pageUid !== activePageUid) return null;
+            const tabPath = getMobilePagePath(model.getMobileBasePathname(), route);
+            return MobileWorkflowTasks && tabPath ? (
+              <React.Suspense fallback={<Spin />}>
+                <MobileWorkflowTasks
+                  mobileTabPath={toMobileRouterNavigationPath(tabPath, getMobileRouterBasename(model))}
+                />
+              </React.Suspense>
+            ) : (
+              <Empty />
+            );
+          }
           if (route?.options?.mobileInbox) return MobileInbox ? <MobileInbox /> : <Empty />;
           return <Outlet />;
         }}
@@ -2022,6 +2066,11 @@ const MobileHomePlaceholder = observer(
         <DndProvider onDragEnd={handleMobileMenuDragEnd}>
           <nav className="nb-ui-layout-mobile-home-tabbar" aria-label={t('Mobile tab bar')} hidden={!showMobileTabBar}>
             {renderableTabItems.map((item) => {
+              const PluginBadge = item.route.options?.mobileWorkflowTasks
+                ? WorkflowTasksBadge
+                : item.route.options?.mobileInbox
+                  ? InboxBadge
+                  : undefined;
               const badgeOptions = getMobileTabBadgeOptions(item.route);
               const badgeIndicatorStyle = badgeOptions
                 ? {
@@ -2041,8 +2090,8 @@ const MobileHomePlaceholder = observer(
                   aria-current={item.active ? 'page' : undefined}
                   onClick={() => handleTabClick(item)}
                 >
-                  {item.route.options?.mobileInbox && InboxBadge ? (
-                    <InboxBadge>{icon}</InboxBadge>
+                  {PluginBadge ? (
+                    <PluginBadge>{icon}</PluginBadge>
                   ) : badgeOptions ? (
                     <Badge
                       className="nb-ui-layout-mobile-home-tabbar-badge nb-ui-layout-mobile-home-tabbar-icon-badge"
