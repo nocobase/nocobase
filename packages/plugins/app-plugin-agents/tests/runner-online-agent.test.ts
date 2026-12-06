@@ -1,3 +1,4 @@
+import { chatAgentId } from '../server/core/agents/index.js';
 import type { Knex } from 'knex';
 import { chatMessageSegments } from '../client/chat/message-model.js';
 import { writeFile } from 'node:fs/promises';
@@ -913,11 +914,13 @@ it('accepts Native personal and team defaults without a Runner row and preserves
   await h.services.chat.updatePreferences('alice', {
     defaultAgentId: 'online',
   });
+  // Saved as `online`, both read as the service's Chat Agent.
   expect(
     (await h.services.conversations.chatAgents('alice')).find(
-      (item) => item.id === 'online',
+      (item) => item.mode === 'online',
     ),
   ).toMatchObject({
+    id: chatAgentId('native', 'chat'),
     isMyDefault: true,
     isSystemDefault: true,
     availability: { online: true, reason: null },
