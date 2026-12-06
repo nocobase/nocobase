@@ -1434,7 +1434,7 @@ const idID: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} tidak memiliki runner untuk Anda sekarang, jadi {{name}} menjawab hingga {{own}} kembali.',
       onlineFallbackUnavailable:
-        'Agent fallback online tidak dapat menjawab ({{reason}}). Percakapan ini tetap ada di {{own}} sambil menunggu runner.',
+        'Chat Agent cadangan tidak dapat menjawab ({{reason}}). Percakapan ini tetap ada di {{own}} sambil menunggu runner.',
       switchedAgent:
         'Beralih ke {{name}} dengan mempertahankan riwayat percakapan ini.',
       switchedBack: 'Kembali dengan {{name}}.',
@@ -1672,6 +1672,7 @@ const idID: LocaleResource<typeof enUS> = {
       preview: 'Konteks: {{label}}',
     },
     modes: {
+      label: 'Jenis Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Beralih ke Chat Agent',

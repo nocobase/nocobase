@@ -1494,7 +1494,7 @@ const frFR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         "{{own}} n'a pas de environnement d’exécution pour vous maintenant, donc {{name}} répond jusqu'à ce que {{own}} soit de retour.",
       onlineFallbackUnavailable:
-        "L'Agent de secours en ligne ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.",
+        'Le Chat Agent de secours ne peut pas répondre ({{reason}}). Cette conversation reste avec {{own}} en attendant un environnement d’exécution.',
       switchedAgent:
         'Passage à {{name}} en conservant l’historique de cette conversation.',
       switchedBack: 'De retour avec {{name}}.',
@@ -1742,6 +1742,7 @@ const frFR: LocaleResource<typeof enUS> = {
       preview: 'Contexte : {{label}}',
     },
     modes: {
+      label: 'Type d’Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Passer à Chat Agent',

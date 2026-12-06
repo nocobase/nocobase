@@ -402,6 +402,7 @@ export interface AgentChatLocale {
       readonly preview: string;
     };
     readonly modes: {
+      readonly label: string;
       readonly online: string;
       readonly runner: string;
       readonly switchToOnline: string;
@@ -919,7 +920,7 @@ const agentChatEnUS: AgentChatLocale = {
       switchedToOnline:
         '{{own}} has no runtime for you now, so {{name}} answers until {{own}} is back.',
       onlineFallbackUnavailable:
-        'The online fallback agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
+        'The fallback Chat Agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
       switchedBack: 'Back with {{name}}.',
       runFailed: 'The agent stopped before answering.',
       runFailedReason: 'The agent stopped before answering: {{reason}}',
@@ -995,6 +996,7 @@ const agentChatEnUS: AgentChatLocale = {
       preview: 'Context: {{label}}',
     },
     modes: {
+      label: 'Agent type',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Switch to Chat Agent',

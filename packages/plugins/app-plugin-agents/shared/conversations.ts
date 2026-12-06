@@ -813,6 +813,13 @@ export interface StartConversationRequest {
   readonly clientId?: string;
 }
 
+/** The agents the person may chat with (`GET agents/chatAgents`) and whether they can start a Chat Agent conversation. */
+export interface ChatAgentCatalog {
+  readonly agents: readonly ChatAgent[];
+  /** A chat model is configured and a Chat Agent is usable: the panel offers Chat Agent conversations only then. */
+  readonly chatAgentsAvailable: boolean;
+}
+
 /** An agent the person may chat with (`GET agents`). */
 export interface ChatAgent {
   /** Known efforts shared by all eligible runners for the current model. Empty or absent hides selection. */

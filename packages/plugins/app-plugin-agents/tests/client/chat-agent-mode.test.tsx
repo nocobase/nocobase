@@ -58,6 +58,14 @@ describe('agent modes', () => {
       'online',
       'runner',
     ]);
+    // The catalog's own field decides whether Chat Agent conversations can start.
+    expect(chat.configuredChatModes([CODER, ONLINE], false)).toEqual([
+      'runner',
+    ]);
+    expect(chat.configuredChatModes([CODER], true)).toEqual([
+      'online',
+      'runner',
+    ]);
     expect(chat.agentsOfMode([ONLINE, CODER, WRITER], 'runner')).toEqual([
       CODER,
       WRITER,
@@ -95,6 +103,13 @@ describe('agent modes', () => {
       chat.resolveChatAgentMode({ agents: [CODER], chosen: 'online' }),
     ).toBe('runner');
     expect(chat.resolveChatAgentMode({ agents: undefined })).toBeNull();
+    // A default Chat Agent no one can start a conversation with now falls to the configured mode.
+    expect(
+      chat.resolveChatAgentMode({
+        agents: [ONLINE, CODER],
+        chatAgentsAvailable: false,
+      }),
+    ).toBe('runner');
   });
 
   it('starts a new conversation with the agent last used, before the defaults', () => {

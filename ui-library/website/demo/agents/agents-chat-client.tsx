@@ -1768,6 +1768,9 @@ function query<T>(data: T | undefined): never {
 export const useChatAgents: typeof Chat.useChatAgents = () =>
   query([...configuredAgents()]);
 
+export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
+  configuredAgents().some((agent) => agent.mode === 'online');
+
 export const useChatModels: typeof Chat.useChatModels = () =>
   query(
     configuredAgents().some((agent) => agent.mode === 'online')

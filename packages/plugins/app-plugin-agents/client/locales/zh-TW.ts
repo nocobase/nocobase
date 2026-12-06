@@ -1447,7 +1447,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} 現在沒有適合您的執行環境，所以 {{name}} 會回答，直到 {{own}} 回來。',
       onlineFallbackUnavailable:
-        '線上備援Agent無法回覆（{{reason}}）。等待執行環境期間，此對話仍由 {{own}} 負責。',
+        '備援的 Chat Agent 無法回覆（{{reason}}）。等待執行環境期間，此對話仍由 {{own}} 負責。',
       switchedAgent: '已切換到 {{name}}，保留此對話的歷史。',
       switchedBack: '返回 {{name}}。',
       runFailed: 'Agent在回答之前停了下來。',
@@ -1673,6 +1673,7 @@ const zhTW: LocaleResource<typeof enUS> = {
       preview: '上下文：{{label}}',
     },
     modes: {
+      label: 'Agent 類型',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: '切換到 Chat Agent',

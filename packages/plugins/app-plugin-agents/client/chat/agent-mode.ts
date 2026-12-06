@@ -36,18 +36,26 @@ export function agentsOfMode(
   return agents.filter((agent) => chatAgentMode(agent) === mode);
 }
 
-/** The modes the catalog offers: `online` while it lists a Chat Agent, `runner` while it lists a Coding Agent. */
+/**
+ * The modes the catalog offers: `online` while the person can start a Chat Agent conversation (the catalog's
+ * `chatAgentsAvailable`; without it, while it lists a Chat Agent), `runner` while it lists a Coding Agent.
+ */
 export function configuredChatModes(
   agents: readonly ChatAgent[] | undefined,
+  chatAgentsAvailable?: boolean,
 ): readonly ConversationMode[] {
   if (!agents) return [];
   return CHAT_AGENT_MODES.filter((mode) =>
-    agents.some((agent) => chatAgentMode(agent) === mode),
+    mode === 'online' && chatAgentsAvailable !== undefined
+      ? chatAgentsAvailable
+      : agents.some((agent) => chatAgentMode(agent) === mode),
   );
 }
 
 export interface ChatAgentModeInput {
   readonly agents: readonly ChatAgent[] | undefined;
+  /** Whether the person can start a Chat Agent conversation (the catalog's `chatAgentsAvailable`). */
+  readonly chatAgentsAvailable?: boolean;
   /** The mode the person switched to; null when they have not. */
   readonly chosen?: ConversationMode | null;
   /** The open conversation's mode; it decides while a conversation is shown. */
@@ -64,13 +72,14 @@ export interface ChatAgentModeInput {
  */
 export function resolveChatAgentMode({
   agents,
+  chatAgentsAvailable,
   chosen = null,
   conversationMode = null,
   newAgentId = null,
   lastAgentId = null,
 }: ChatAgentModeInput): ConversationMode | null {
   if (conversationMode) return conversationMode;
-  const modes = configuredChatModes(agents);
+  const modes = configuredChatModes(agents, chatAgentsAvailable);
   if (!agents || modes.length === 0) return null;
   if (chosen && modes.includes(chosen)) return chosen;
   const find = (id: string | null) =>
@@ -80,7 +89,9 @@ export function resolveChatAgentMode({
     find(lastAgentId) ??
     agents.find((agent) => agent.isMyDefault) ??
     agents.find((agent) => agent.isSystemDefault);
-  return target ? chatAgentMode(target) : (modes[0] ?? null);
+  return target && modes.includes(chatAgentMode(target))
+    ? chatAgentMode(target)
+    : (modes[0] ?? null);
 }
 
 /** Where the last used agent is kept; the application's scope (its path and the person) follows it. */

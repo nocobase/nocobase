@@ -1437,7 +1437,7 @@ const viVN: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} hiện không có môi trường chạy nào dành cho bạn, vì vậy {{name}} sẽ trả lời cho đến khi {{own}} quay trở lại.',
       onlineFallbackUnavailable:
-        'Agent dự phòng trực tuyến không thể trả lời ({{reason}}). Cuộc trò chuyện này vẫn ở lại với {{own}} trong khi chờ môi trường chạy.',
+        'Chat Agent dự phòng không thể trả lời ({{reason}}). Cuộc trò chuyện này vẫn ở lại với {{own}} trong khi chờ môi trường chạy.',
       switchedAgent:
         'Đã chuyển sang {{name}}, giữ nguyên lịch sử cuộc trò chuyện.',
       switchedBack: 'Quay lại với {{name}}.',
@@ -1673,6 +1673,7 @@ const viVN: LocaleResource<typeof enUS> = {
       preview: 'Ngữ cảnh: {{label}}',
     },
     modes: {
+      label: 'Loại Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Chuyển sang Chat Agent',

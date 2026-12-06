@@ -1446,7 +1446,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} には現在あなたの実行環境がいないため、{{own}} が戻ってくるまで {{name}} が応答します。',
       onlineFallbackUnavailable:
-        'オンライン フォールバック Agentが応答できません ({{reason}})。この会話は、実行環境を待つ間、{{own}} に残ります。',
+        'フォールバックの Chat Agent が応答できません ({{reason}})。この会話は、実行環境を待つ間、{{own}} に残ります。',
       switchedAgent: '会話の履歴を保持して {{name}} に切り替えました。',
       switchedBack: '{{name}} で戻ります。',
       runFailed: 'Agentは応答する前に停止しました。',
@@ -1685,6 +1685,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       preview: 'コンテキスト：{{label}}',
     },
     modes: {
+      label: 'Agent の種類',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Chat Agent に切り替え',

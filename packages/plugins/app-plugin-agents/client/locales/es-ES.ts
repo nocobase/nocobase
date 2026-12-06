@@ -1494,7 +1494,7 @@ const esES: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} no tiene ningún entorno de ejecución para usted ahora, por lo que {{name}} responde hasta que {{own}} regrese.',
       onlineFallbackUnavailable:
-        'El Agent de reserva en línea no puede responder ({{reason}}). Esta conversación permanece con {{own}} mientras espera un entorno de ejecución.',
+        'El Chat Agent de reserva no puede responder ({{reason}}). Esta conversación permanece con {{own}} mientras espera un entorno de ejecución.',
       switchedAgent:
         'Se cambió a {{name}}, conservando el historial de esta conversación.',
       switchedBack: 'De vuelta con {{name}}.',
@@ -1737,6 +1737,7 @@ const esES: LocaleResource<typeof enUS> = {
       preview: 'Contexto: {{label}}',
     },
     modes: {
+      label: 'Tipo de Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Cambiar a Chat Agent',

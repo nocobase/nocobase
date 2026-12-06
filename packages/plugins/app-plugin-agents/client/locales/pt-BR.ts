@@ -1486,7 +1486,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} não tem nenhum ambiente de execução para você agora, então {{name}} responde até que {{own}} retorne.',
       onlineFallbackUnavailable:
-        'O Agent substituto online não pode responder ({{reason}}). Esta conversa permanece com {{own}} enquanto espera por um runner.',
+        'O Chat Agent substituto não pode responder ({{reason}}). Esta conversa permanece com {{own}} enquanto espera por um runner.',
       switchedAgent:
         'Alterado para {{name}}, mantendo o histórico desta conversa.',
       switchedBack: 'De volta com {{name}}.',
@@ -1730,6 +1730,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       preview: 'Contexto: {{label}}',
     },
     modes: {
+      label: 'Tipo de Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Alternar para Chat Agent',

@@ -1489,7 +1489,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       switchedToOnline:
         'Для {{own}} сейчас нет у вас среды выполнения, поэтому отвечает {{name}}, пока {{own}} не вернётся.',
       onlineFallbackUnavailable:
-        'Резервный онлайн-Agent не может ответить ({{reason}}). Этот разговор остаётся у {{own}}, пока он ждёт среду выполнения.',
+        'Резервный Chat Agent не может ответить ({{reason}}). Этот разговор остаётся у {{own}}, пока он ждёт среду выполнения.',
       switchedAgent: 'Переключено на {{name}} с историей этого разговора.',
       switchedBack: 'Снова с {{name}}.',
       runFailed: 'Agent остановился, не ответив.',
@@ -1727,6 +1727,7 @@ const ruRU: LocaleResource<typeof enUS> = {
       preview: 'Контекст: {{label}}',
     },
     modes: {
+      label: 'Тип Agent',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Переключиться на Chat Agent',

@@ -38,6 +38,8 @@ function modelSettings(
 
 export interface NewChatChoiceProps {
   readonly agents: readonly ChatAgent[];
+  /** Whether a Chat Agent conversation can be started (the catalog's `chatAgentsAvailable`): its models are offered. */
+  readonly chatAgentsAvailable: boolean;
   readonly agent: ChatAgent | null;
   readonly services: readonly ModelService[];
   readonly model: ModelRef | null;
@@ -51,6 +53,7 @@ export interface NewChatChoiceProps {
 /** Chat Agents are chosen by their models; Coding Agents retain the existing Agent row and all its metadata. */
 export function NewChatChoice({
   agents,
+  chatAgentsAvailable,
   agent,
   services,
   model,
@@ -64,7 +67,7 @@ export function NewChatChoice({
   const { t } = useChatTranslation();
   const text = useAgentText();
   // Chat Agents are offered as the models they stand for; the picker's agents are the Coding Agents.
-  const native = agents.some((item) => item.mode === 'online');
+  const native = chatAgentsAvailable;
   const chatAgent = agent?.mode === 'online';
   return (
     <AgentPicker

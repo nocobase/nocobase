@@ -1414,7 +1414,7 @@ const koKR: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '지금 {{own}}을(를) 위한 실행 환경이 없어 {{own}}이(가) 돌아올 때까지 {{name}}이(가) 답합니다.',
       onlineFallbackUnavailable:
-        '온라인 대체 Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
+        '대체 Chat Agent가 답할 수 없습니다({{reason}}). 이 대화는 실행 환경을 기다리는 동안 {{own}}에 남습니다.',
       switchedAgent: '이 대화 기록과 함께 {{name}}(으)로 전환했습니다.',
       switchedBack: '다시 {{name}}와(과) 함께합니다.',
       runFailed: 'Agent가 답하기 전에 멈췄습니다.',
@@ -1652,6 +1652,7 @@ const koKR: LocaleResource<typeof enUS> = {
       preview: '컨텍스트: {{label}}',
     },
     modes: {
+      label: 'Agent 유형',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Chat Agent로 전환',

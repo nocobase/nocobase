@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { chatAgentId } from '../server/core/agents/index.js';
 import { conversationsRepo } from '../server/core/conversations/conversation.store.js';
+import { agentsRepo } from '../server/core/agents/agent.store.js';
 import { createHarness, type Harness } from './harness.js';
 
 const MANAGE = ['agents.agents/manage'];
@@ -470,6 +471,17 @@ describe('Chat Agents', () => {
       body: {},
     });
     const id = created.body.data.id;
+    // Shared with Bob, who sees the agent as Alice does.
+    h.services.conversations.shares.provideScope(async () => [
+      { id: 'bob', name: 'Bob' },
+    ]);
+    expect(
+      (
+        await h.request('PUT', `/agents/conversations/${id}/shares/bob`, {
+          user: 'alice',
+        })
+      ).status,
+    ).toBeLessThan(300);
     const shown = async () => {
       const detail = (
         await h.request('GET', `/agents/conversations/${id}`, { user: 'alice' })
@@ -477,7 +489,12 @@ describe('Chat Agents', () => {
       const listed = (
         await h.request('GET', '/agents/conversations', { user: 'alice' })
       ).body.data.find((item: { id: string }) => item.id === id).agent;
+      const shared = await h.request('GET', `/agents/conversations/${id}`, {
+        user: 'bob',
+      });
+      expect(shared.body.data.snapshot).toBeTruthy();
       expect(listed).toEqual(detail);
+      expect(shared.body.data.agent).toEqual(detail);
       return detail;
     };
     expect(created.body.data.agent).toMatchObject({
@@ -485,9 +502,14 @@ describe('Chat Agents', () => {
       name: 'Acme AI · Deep',
       archived: false,
     });
+    await agentsRepo(h.services.tx.read()).updateMany({
+      filter: { id: agentId },
+      values: { avatar: 'robot' },
+    });
     expect(await shown()).toMatchObject({
       id: agentId,
       name: 'Acme AI · Deep',
+      avatar: 'robot',
       archived: false,
     });
 
@@ -515,6 +537,7 @@ describe('Chat Agents', () => {
     expect(await shown()).toMatchObject({
       id: agentId,
       name: 'Thinker',
+      avatar: 'robot',
       archived: true,
     });
 

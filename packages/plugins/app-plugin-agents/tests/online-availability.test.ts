@@ -25,7 +25,11 @@ const missingModel = {
 it('hides unconfigured native chat, validates only submitted defaults and restores saved choices', async () => {
   h = await createHarness();
   const list = () => h.services.conversations.chatAgents(user);
+  const available = async () =>
+    (await h.request('GET', '/agents/chatAgents', { user })).body.meta
+      .chatAgentsAvailable;
   expect(await list()).toEqual([]);
+  expect(await available()).toBe(false);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     const refused = await h.request('PATCH', path, {
       ...manager,
@@ -75,6 +79,7 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
       availability: { online: true, reason: null, onlineRunners: 0 },
     }),
   ]);
+  expect(await available()).toBe(true);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
       (
@@ -90,6 +95,8 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   expect(await list()).toMatchObject([
     { id: runner, isSystemDefault: false, isMyDefault: false },
   ]);
+  // The service is off: Coding Agents only, and no Chat Agent conversation can start.
+  expect(await available()).toBe(false);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
       (await h.request('GET', path, { user })).body.data.defaultAgentId,

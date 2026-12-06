@@ -100,6 +100,7 @@ export {
 export {
   CHAT_POLL_MS,
   useChatAgents,
+  useChatAgentsAvailable,
   useChatModels,
   useChatApi,
   useChatRealtime,

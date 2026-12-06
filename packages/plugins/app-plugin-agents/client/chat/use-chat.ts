@@ -42,6 +42,7 @@ import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import {
   CONVERSATIONS_TOPIC,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationChanged,
   type ConversationDetail,
   type ConversationListQuery,
@@ -100,21 +101,41 @@ export function isChatPayload(
   );
 }
 
-/** The agents the viewer may chat with, with whether each can answer now. */
-export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+const catalogAgents = (catalog: ChatAgentCatalog): ChatAgent[] => [
+  ...catalog.agents,
+];
+const catalogChatAvailable = (catalog: ChatAgentCatalog): boolean =>
+  catalog.chatAgentsAvailable;
+
+/** The agent catalog (`GET agents/chatAgents`), shared by the hooks below. */
+function useChatAgentCatalog<T>(
+  enabled: boolean,
+  select: (catalog: ChatAgentCatalog) => T,
+): UseQueryResult<T> {
   const api = useChatApi();
-  const query = useQuery(
+  return useQuery(
     {
       queryKey: chatKeys.agents,
-      queryFn: () => api.agents(),
+      queryFn: () => api.agentCatalog(),
+      select,
       enabled,
       staleTime: 15_000,
       retry: notRetriedOnClientErrors,
     },
     agentsQueryClient(),
   );
+}
+
+/** The agents the viewer may chat with, with whether each can answer now. */
+export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+  const query = useChatAgentCatalog(enabled, catalogAgents);
   useQuotaExpiry(query.data ?? []);
   return query;
+}
+
+/** Whether the viewer can start a Chat Agent conversation now (`meta.chatAgentsAvailable`); undefined while loading. */
+export function useChatAgentsAvailable(enabled = true): boolean | undefined {
+  return useChatAgentCatalog(enabled, catalogChatAvailable).data;
 }
 
 /**

@@ -1515,6 +1515,20 @@ export const SeqPageMetaSchema: z.ZodType<{
   .meta({ ref: 'AgentsSeqPageMeta' });
 
 /** The `meta` of a list read a page at a time: a token for the next page, absent on the last one. */
+export const ChatAgentsMetaSchema: z.ZodType<{
+  total: number;
+  chatAgentsAvailable: boolean;
+}> = z
+  .object({
+    total: z.number().int(),
+    chatAgentsAvailable: z
+      .boolean()
+      .describe(
+        "Whether the caller can start a Chat Agent conversation now: a chat model is configured and at least one Chat Agent is usable by them. The chat panel offers Chat Agent conversations only then; they are created with `agentId: 'online'`.",
+      ),
+  })
+  .meta({ ref: 'AgentsChatAgentsMeta' });
+
 export const PageTokenMetaSchema: z.ZodType<{
   nextPageToken?: string | undefined;
 }> = z

@@ -306,7 +306,7 @@ function noticeText(
     case 'switchedToOnline':
       return `${name(notice.fromAgentId)} has no runner for you now, so ${name(notice.agentId)} answers until you switch back.`;
     case 'onlineFallbackUnavailable':
-      return `The online fallback agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
+      return `The fallback Chat Agent cannot answer (${notice.reason}). This conversation stays with ${name(notice.fromAgentId)} while it waits for a runner.`;
     case 'switchedAgent':
       return `This conversation now uses ${name(notice.agentId)}. The conversation history is preserved.`;
     case 'switchedBack':
@@ -901,12 +901,9 @@ export function createConversationService(
       showInChatList: false,
       source: 'panel',
       mode: record.mode,
+      // A Chat Agent is shown as its owner sees it: its name, avatar and whether it is still available.
       agent: online
-        ? {
-            ...chatAgentRef(record, agent, titles),
-            avatar: null,
-            archived: false,
-          }
+        ? chatAgentRef(record, agent, titles)
         : {
             ...agentRef(record.agentId, agent),
             avatar: null,

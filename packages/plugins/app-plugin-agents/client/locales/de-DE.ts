@@ -1480,7 +1480,7 @@ const deDE: LocaleResource<typeof enUS> = {
       switchedToOnline:
         '{{own}} hat derzeit keinen Runner für Sie, also antwortet {{name}}, bis {{own}} zurück ist.',
       onlineFallbackUnavailable:
-        'Der Online-Fallback-Agent kann nicht antworten ({{reason}}). Dieses Gespräch bleibt bei {{own}}, während es auf einen Runner wartet.',
+        'Der Fallback-Chat-Agent kann nicht antworten ({{reason}}). Dieses Gespräch bleibt bei {{own}}, während es auf einen Runner wartet.',
       switchedAgent:
         'Zu {{name}} gewechselt. Der Gesprächsverlauf bleibt erhalten.',
       switchedBack: 'Zurück mit {{name}}.',
@@ -1725,6 +1725,7 @@ const deDE: LocaleResource<typeof enUS> = {
       preview: 'Kontext: {{label}}',
     },
     modes: {
+      label: 'Agent-Typ',
       online: 'Chat Agent',
       runner: 'Coding Agent',
       switchToOnline: 'Zu Chat Agent wechseln',

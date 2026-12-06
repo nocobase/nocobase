@@ -8,6 +8,7 @@ import {
   configuredChatModes,
   resolveChatAgentMode,
   useChatAgents,
+  useChatAgentsAvailable,
   useChatPanel,
   useConversation,
 } from '@nocobase/app-plugin-agents/client/chat';
@@ -36,15 +37,17 @@ export interface ChatMode {
 export function useChatMode(): ChatMode {
   const panel = useChatPanel();
   const agents = useChatAgents(panel.open);
+  const chatAgentsAvailable = useChatAgentsAvailable(panel.open);
   const conversation = useConversation(panel.conversationId).data ?? null;
   const mode = resolveChatAgentMode({
     agents: agents.data,
+    chatAgentsAvailable,
     chosen: panel.agentMode ?? null,
     conversationMode: conversation?.mode ?? null,
     newAgentId: panel.newAgentId,
     lastAgentId: panel.lastAgentId ?? null,
   });
-  const modes = configuredChatModes(agents.data);
+  const modes = configuredChatModes(agents.data, chatAgentsAvailable);
   const switchable = modes.length > 1 && panel.setAgentMode !== undefined;
   const other = switchable
     ? (modes.find((candidate) => candidate !== mode) ?? null)

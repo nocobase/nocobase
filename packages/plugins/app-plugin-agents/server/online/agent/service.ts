@@ -151,7 +151,7 @@ export class OnlineAgentService {
       (!initial.config.agentId || initial.config.agentId === 'online')
     )
       throw invalid(
-        'Online agents do not support conversation reasoning effort.',
+        'Chat Agents do not support conversation reasoning effort.',
         { reason: 'EFFORT_UNSUPPORTED' },
       );
     return this.selectedBackend(initial).createRealtime(

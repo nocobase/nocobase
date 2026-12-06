@@ -14,6 +14,7 @@ import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 import {
   chatPath,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationShare,
   type ConversationAttentionCounts,
   type ConversationLink,
@@ -352,7 +353,16 @@ export class ChatApi {
   }
 
   public async agents(): Promise<ChatAgent[]> {
-    return (await this.page<ChatAgent>(chatPath('agents'))).data;
+    return [...(await this.agentCatalog()).agents];
+  }
+
+  /** The agents with whether the caller can start a Chat Agent conversation (`meta.chatAgentsAvailable`). */
+  public async agentCatalog(): Promise<ChatAgentCatalog> {
+    const page = await this.page<ChatAgent>(chatPath('agents'));
+    return {
+      agents: page.data,
+      chatAgentsAvailable: page.meta.chatAgentsAvailable === true,
+    };
   }
 
   /**

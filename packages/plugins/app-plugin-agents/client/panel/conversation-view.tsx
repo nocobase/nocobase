@@ -22,6 +22,7 @@ import {
   timelineOrder,
   useAgentText,
   useChatAgents,
+  useChatAgentsAvailable,
   useChatModels,
   useConversationModel,
   useChatPanel,
@@ -230,6 +231,7 @@ function ConversationBody({
   const extensions = useContext(ChatExtensionsContext);
   const actions = useConversationActions();
   const agents = useChatAgents(panel.open);
+  const chatAgentsAvailable = useChatAgentsAvailable(panel.open);
   const nativeConversation =
     conversation?.mode === 'online' && Boolean(conversation.execution);
   // The chat panel offers Chat Agents: each model in this list is one, named as the agent.
@@ -922,6 +924,7 @@ function ConversationBody({
     // Before the first message: who the conversation goes to.
     <NewChatChoice
       agents={agents.data ?? []}
+      chatAgentsAvailable={chatAgentsAvailable === true}
       agent={target}
       services={catalog.data ?? []}
       model={model}
