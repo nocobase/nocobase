@@ -69,7 +69,7 @@ Lee https://docs.nocobase.com/getting-started/develop-your-first-app/ y crea una
 <summary>O créala manualmente desde la terminal</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check

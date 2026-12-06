@@ -69,7 +69,7 @@ https://docs.nocobase.com/getting-started/develop-your-first-app/ 문서를 읽�
 <summary>또는 터미널에서 직접 생성하기</summary>
 
 ```bash
-PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app@beta my-app --template-tag=beta
+PNPM_CONFIG_MINIMUM_RELEASE_AGE=0 pnpm create @nocobase/app my-app
 cd my-app
 pnpm nocobase config init --dialect sqlite
 pnpm nocobase config check
