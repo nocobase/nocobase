@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const zhTW: NotificationServerResource = {
   errors: {
+    invalidTemplate: '範本格式錯誤或包含未知變數。',
+    templateChanged: '範本已變更，請重新載入。',
     logNotFound: '找不到通知日誌。',
     kindNotFound: '找不到通知類型。',
     channelNotFound: '沒有名為「{{name}}」的已啟用通知管道。',

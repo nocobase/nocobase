@@ -84,7 +84,17 @@ export interface NotificationTemplateView {
 /** A notification kind is the template directory entry `notify()` sends; the two names describe one view. */
 export type NotificationKindView = NotificationTemplateView;
 
+/** Optional application overrides for one registered kind and language. Missing parts use the source defaults. */
+export interface NotificationTemplateEdition {
+  readonly revision: number;
+  readonly defaults: Pick<NotificationTemplateContent, 'title' | 'body'>;
+  readonly overrides: Partial<
+    Pick<NotificationTemplateContent, 'title' | 'body'>
+  >;
+}
+
 export interface NotificationTemplatePreview {
+  readonly edition?: NotificationTemplateEdition;
   readonly synthetic: true;
   readonly requestedLocale: string;
   readonly effectiveLocale: string;

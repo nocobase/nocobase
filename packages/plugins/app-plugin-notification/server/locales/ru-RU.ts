@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const ruRU: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Недопустимый шаблон или неизвестная переменная.',
+    templateChanged: 'Шаблон изменён. Обновите страницу.',
     logNotFound: 'Журнал уведомления не найден.',
     kindNotFound: 'Тип уведомления не найден.',
     channelNotFound: 'Нет включённого канала уведомлений с именем «{{name}}».',

@@ -49,7 +49,7 @@ await notification.send({
 
 ## Notifying people: kinds and `notify()`
 
-Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data })` returning `{ title, body, html? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
+Business code that tells a person something registers a **notification kind** and calls `notify()`; the notification service resolves the configured channels and recipients. Kinds can optionally expose editable per-language application defaults through `applicationTemplate`. The settings editor uses its read, save and sample callbacks; the contributor applies the defaults when preparing the real message. A kind is registered with `notificationTemplateRegistryToken` in a server provider's `boot()`: its id, contributor, category, name, trigger, recipients, locales, variables, `content({ locale, data })` returning `{ title, body, html? }`, a synthetic `sample`, and, by default, `channels` with a policy per channel type: `required` (always sent, the person cannot turn it off), `on` (sent unless they turn it off) or `off` (sent only when they turn it on).
 
 ```ts
 const release = kinds.register({

@@ -83,6 +83,16 @@ export const templateSchema: z.ZodType<NotificationTemplateView> = z
   .meta({ ref: 'NotificationKind' });
 export const previewSchema: z.ZodType<NotificationTemplatePreview> = z
   .object({
+    edition: z
+      .object({
+        revision: z.number().int().nonnegative(),
+        defaults: z.object({ title: z.string(), body: z.string() }),
+        overrides: z.object({
+          title: z.string().optional(),
+          body: z.string().optional(),
+        }),
+      })
+      .optional(),
     synthetic: z.literal(true),
     requestedLocale: z.string(),
     effectiveLocale: z.string(),

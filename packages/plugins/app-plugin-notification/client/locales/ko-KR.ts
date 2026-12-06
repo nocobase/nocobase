@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const koKR: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: '앱 기본 템플릿',
+    inheritHint: '필드를 비우면 기본 템플릿을 사용합니다.',
+    messageTitle: '제목',
+    messageBody: '본문',
+    save: '저장',
+    invalidTemplate: '잘못된 템플릿 또는 알 수 없는 변수입니다.',
+    templateChanged: '템플릿이 변경되었습니다. 다시 불러오세요.',
     title: '알림 템플릿',
     coverage:
-      '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 지정 코드로 보내는 알림은 표시되지 않을 수 있습니다. 이 페이지는 보기 전용입니다.',
+      '시스템이 자동으로 보내는 알림과 그 내용입니다. 워크플로나 사용자 지정 코드로 보내는 알림은 표시되지 않을 수 있습니다.',
     filters: '템플릿 필터',
     search: '템플릿 검색',
     category: '분류',
@@ -122,7 +129,7 @@ const koKR: LocaleResource<typeof enUS> = {
   settings: {
     title: '알림',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',

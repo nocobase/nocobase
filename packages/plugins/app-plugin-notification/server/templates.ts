@@ -7,6 +7,7 @@ import type {
   NotificationChannelPolicy,
   NotificationKindChannelPolicy,
   NotificationTemplateContent,
+  NotificationTemplateEdition,
   NotificationTemplatePreview,
   NotificationTemplateText,
   NotificationTemplateView,
@@ -24,6 +25,19 @@ export interface NotificationTemplateDefinition extends Omit<
   NotificationTemplateView,
   'channels' | 'localeMode' | 'categoryKey' | 'policies'
 > {
+  /** Opt-in application defaults. The contributor owns persistence, validation and use at delivery time. */
+  readonly applicationTemplate?: {
+    read(locale: string): Promise<NotificationTemplateEdition>;
+    save(
+      locale: string,
+      overrides: NotificationTemplateEdition['overrides'],
+      revision: number,
+    ): Promise<'saved' | 'invalid' | 'conflict'>;
+    sample(
+      locale: string,
+      source: NotificationTemplateContent,
+    ): NotificationTemplateContent;
+  };
   readonly channelSelection?: 'recipient';
   /** Defaults to `separate`. Declare `combined` when one message carries every declared locale. */
   readonly localeMode?: NotificationTemplateView['localeMode'];
@@ -178,6 +192,29 @@ export class NotificationTemplateRegistry {
     const effectiveLocale = definition.locales.includes(locale)
       ? locale
       : definition.locales[0];
+    if (definition.applicationTemplate) {
+      const { revision, defaults, overrides } =
+        await definition.applicationTemplate.read(effectiveLocale);
+      const edition = {
+        revision,
+        defaults: { title: defaults.title, body: defaults.body },
+        overrides: {
+          ...(overrides.title !== undefined && { title: overrides.title }),
+          ...(overrides.body !== undefined && { body: overrides.body }),
+        },
+      };
+      const source = { ...edition.defaults, ...edition.overrides };
+      return {
+        synthetic: true,
+        requestedLocale: locale,
+        effectiveLocale,
+        edition,
+        definition: source,
+        content: projectContent(
+          definition.applicationTemplate.sample(effectiveLocale, source),
+        ),
+      };
+    }
     const render = async (
       example: 'sample' | 'definition',
     ): Promise<NotificationTemplateContent> =>
@@ -206,6 +243,18 @@ export class NotificationTemplateRegistry {
       content: projectContent(content),
       definition: projectContent(source),
     };
+  }
+
+  public async saveTemplate(
+    id: string,
+    locale: string,
+    overrides: NotificationTemplateEdition['overrides'],
+    revision: number,
+  ): Promise<'saved' | 'invalid' | 'conflict' | 'unavailable'> {
+    const definition = this.definitions.get(id);
+    if (!definition?.applicationTemplate) return 'unavailable';
+    if (!definition.locales.includes(locale)) return 'invalid';
+    return definition.applicationTemplate.save(locale, overrides, revision);
   }
 
   private view(
@@ -334,7 +383,11 @@ function validateKindShape(definition: NotificationKindDefinition): void {
   }
   if (typeof definition.content !== 'function')
     throw new Error(`Notification kind "${id}" requires content().`);
-  if (!definition.render && !definition.sample)
+  if (
+    !definition.render &&
+    !definition.sample &&
+    !definition.applicationTemplate
+  )
     throw new Error(
       `Notification kind "${id}" requires sample data or render() for its preview.`,
     );
