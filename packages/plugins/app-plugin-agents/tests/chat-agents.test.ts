@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { chatAgentId } from '../server/core/agents/index.js';
+import { conversationsRepo } from '../server/core/conversations/conversation.store.js';
 import { createHarness, type Harness } from './harness.js';
 
 const MANAGE = ['agents.agents/manage'];
@@ -458,6 +459,77 @@ describe('Chat Agents', () => {
         })
       ).body.data.selectedModel,
     ).toEqual({ modelService: 'acme-ai', model: 'deep' });
+  });
+
+  it('names a chat by its Chat Agent, renamed, disabled or removed, and by its service and model without one', async () => {
+    await setUp();
+    await add({ modelService: 'acme-ai', agents: [{ model: 'deep' }] });
+    const agentId = chatAgentId('acme-ai', 'deep');
+    const created = await h.request('POST', '/agents/conversations', {
+      user: 'alice',
+      body: {},
+    });
+    const id = created.body.data.id;
+    const shown = async () => {
+      const detail = (
+        await h.request('GET', `/agents/conversations/${id}`, { user: 'alice' })
+      ).body.data.agent;
+      const listed = (
+        await h.request('GET', '/agents/conversations', { user: 'alice' })
+      ).body.data.find((item: { id: string }) => item.id === id).agent;
+      expect(listed).toEqual(detail);
+      return detail;
+    };
+    expect(created.body.data.agent).toMatchObject({
+      id: agentId,
+      name: 'Acme AI · Deep',
+      archived: false,
+    });
+    expect(await shown()).toMatchObject({
+      id: agentId,
+      name: 'Acme AI · Deep',
+      archived: false,
+    });
+
+    const patch = async (body: Record<string, unknown>) =>
+      h.request('PATCH', `/agents/${agentId}`, {
+        user: 'admin',
+        can: MANAGE,
+        body: {
+          ...body,
+          expectedRevision: (await h.services.agents.get(agentId)).revision,
+        },
+      });
+    await patch({ name: 'Thinker' });
+    expect(await shown()).toMatchObject({ name: 'Thinker', archived: false });
+    expect((await patch({ enabled: false })).status).toBe(200);
+    expect(await shown()).toMatchObject({ name: 'Thinker', archived: true });
+    expect(
+      (
+        await h.request('DELETE', `/agents/${agentId}`, {
+          user: 'admin',
+          can: MANAGE,
+        })
+      ).status,
+    ).toBe(204);
+    expect(await shown()).toMatchObject({
+      id: agentId,
+      name: 'Thinker',
+      archived: true,
+    });
+
+    // A chat from before Chat Agents: its model never had one.
+    await conversationsRepo(h.services.tx.read()).updateMany({
+      filter: { id },
+      values: { model: 'legacy' },
+    });
+    expect(await shown()).toEqual({
+      id: chatAgentId('acme-ai', 'legacy'),
+      name: 'Acme AI · legacy',
+      nameText: null,
+      avatar: null,
+      archived: false,
+    });
   });
 
   it('switches a chat to another Chat Agent with that agent’s web search and thinking level', async () => {

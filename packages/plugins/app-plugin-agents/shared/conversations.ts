@@ -17,7 +17,7 @@ import type {
 } from '@nocobase/agent-protocol';
 
 import type { I18nText } from './i18n.js';
-import type { ReasoningLevel } from './models.js';
+import type { ModelRef, ReasoningLevel } from './models.js';
 import type { PageUIContext } from './page-ui-context.js';
 export type { PageUIContext, PageUIItem } from './page-ui-context.js';
 
@@ -829,6 +829,18 @@ export interface ChatAgent {
   readonly nameText: I18nText | null;
   readonly descriptionText: I18nText | null;
   readonly avatar: string | null;
+  /**
+   * Which conversations it has: `online` for a Chat Agent, answering through a model service in the application;
+   * `runner` for a Coding Agent, working on a runner. A chat-panel conversation with a Chat Agent is created with
+   * `agentId: 'online'` and the agent's `chatModel` as its `selectedModel`.
+   */
+  readonly mode: ConversationMode;
+  /** A Chat Agent's model service and model. */
+  readonly chatModel?: ModelRef;
+  /**
+   * The team's default: the one set, else the first Chat Agent. A default saved as `online` (before Chat Agents) reads
+   * as the first Chat Agent too, for `isMyDefault` as well.
+   */
   readonly isSystemDefault: boolean;
   readonly isMyDefault: boolean;
   readonly availability: ChatAvailability;

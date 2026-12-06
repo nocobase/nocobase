@@ -2136,8 +2136,25 @@ export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
   nameText: I18nTextSchema.nullable(),
   descriptionText: I18nTextSchema.nullable(),
   avatar: z.string().nullable(),
-  isSystemDefault: z.boolean(),
-  isMyDefault: z.boolean(),
+  mode: z
+    .enum(['online', 'runner'])
+    .describe(
+      "`online` for a Chat Agent, answering through a model service; `runner` for a Coding Agent. A chat-panel conversation with a Chat Agent is created with `agentId: 'online'` and its `chatModel` as `selectedModel`.",
+    ),
+  chatModel: z
+    .object({ modelService: z.string(), model: z.string() })
+    .optional()
+    .describe("A Chat Agent's model service and model."),
+  isSystemDefault: z
+    .boolean()
+    .describe(
+      'The team default: the one set, else the first Chat Agent; a default saved as `online` reads as the first Chat Agent.',
+    ),
+  isMyDefault: z
+    .boolean()
+    .describe(
+      "The caller's own default; one saved as `online` reads as the first Chat Agent.",
+    ),
   quota: z.array(QuotaLocationSchema).optional(),
   availability,
   personalOnly: z.boolean().meta({

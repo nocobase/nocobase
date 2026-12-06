@@ -2,6 +2,7 @@
 import { afterEach, expect, it } from 'vitest';
 
 import { createAgents } from '../server/composition.js';
+import { chatAgentId } from '../server/core/agents/index.js';
 import { createHarness, type Harness } from './harness.js';
 import { startMockOpenAI, type MockOpenAI } from './mock-openai.js';
 
@@ -61,8 +62,18 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   });
   expect(await list()).toEqual([]);
   await services.update(service.name, { models: [{ value: 'chat' }] });
-  expect(await list()).toMatchObject([
-    { id: 'online', isSystemDefault: true, availability: { online: true } },
+  const chat = chatAgentId(service.name, 'chat');
+  // The Chat Agent itself, no stand-in `online` agent: with no team default set, it is the default.
+  expect(await list()).toEqual([
+    expect.objectContaining({
+      id: chat,
+      name: 'Local · chat',
+      mode: 'online',
+      chatModel: { modelService: service.name, model: 'chat' },
+      isSystemDefault: true,
+      isMyDefault: false,
+      availability: { online: true, reason: null, onlineRunners: 0 },
+    }),
   ]);
   for (const path of ['/agents/chatPreferences', '/agents/chatSettings']) {
     expect(
@@ -90,9 +101,10 @@ it('hides unconfigured native chat, validates only submitted defaults and restor
   await h.services.chat.updateSettings(user, { defaultAgentId: runner });
   expect(await list()).toMatchObject([{ id: runner, isSystemDefault: true }]);
   await services.update(service.name, { enabled: true });
+  // The person's default saved as `online` reads as the first Chat Agent.
   expect(await list()).toMatchObject([
-    { id: runner, isSystemDefault: true },
-    { id: 'online', isSystemDefault: false, isMyDefault: true },
+    { id: runner, mode: 'runner', isSystemDefault: true, isMyDefault: false },
+    { id: chat, mode: 'online', isSystemDefault: false, isMyDefault: true },
   ]);
 });
 
@@ -155,10 +167,14 @@ it('creates and answers with a configured model, and keeps its conversation read
   expect(await response.text()).toContain('Hello from the configured model.');
   expect(mock.requests).toHaveLength(1);
   await h.services.models.services.update('local', { enabled: false });
+  // Its Chat Agent, by name, while its service is off.
   expect(
     (await h.request('GET', `/agents/conversations/${id}`, { user })).body.data
-      .agent.id,
-  ).toBe('online');
+      .agent,
+  ).toMatchObject({
+    id: chatAgentId('local', 'mock-model'),
+    name: 'Local · mock-model',
+  });
   expect(
     (await h.request('GET', `/agents/conversations/${id}/messages`, { user }))
       .status,
@@ -171,7 +187,7 @@ it('creates and answers with a configured model, and keeps its conversation read
   await h.services.models.services.update('local', { enabled: true });
   expect(
     (await h.services.conversations.chatAgents(user)).some(
-      (agent) => agent.id === 'online',
+      (agent) => agent.mode === 'online',
     ),
   ).toBe(true);
 });
