@@ -7,6 +7,7 @@ export interface AgentChatLocale {
       readonly description: string;
       readonly sensitive: string;
       readonly asOf: string;
+      readonly agentUnavailable: string;
       readonly recipient: string;
       readonly share: string;
       readonly update: string;
@@ -562,6 +563,7 @@ const agentChatEnUS: AgentChatLocale = {
       sensitive:
         'This conversation may contain sensitive information. Share only with people who should see it.',
       asOf: 'Shared as of {{time}}',
+      agentUnavailable: '{{name}} is no longer available.',
       recipient: 'Select application users',
       share: 'Share',
       update: 'Update',

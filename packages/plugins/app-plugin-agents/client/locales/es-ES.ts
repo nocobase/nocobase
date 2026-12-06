@@ -1579,6 +1579,7 @@ const esES: LocaleResource<typeof enUS> = {
       sensitive:
         'Esta conversación puede contener información confidencial. Compártela solo con quienes deban verla.',
       asOf: 'Compartido a fecha de {{time}}',
+      agentUnavailable: '{{name}} ya no está disponible.',
       recipient: 'Seleccionar usuarios de la aplicación',
       share: 'Compartir',
       update: 'Actualizar',

@@ -1572,6 +1572,7 @@ const ptBR: LocaleResource<typeof enUS> = {
       sensitive:
         'Esta conversa pode conter informações sensíveis. Compartilhe apenas com quem deve vê-las.',
       asOf: 'Compartilhado em {{time}}',
+      agentUnavailable: '{{name}} não está mais disponível.',
       recipient: 'Selecionar usuários do aplicativo',
       share: 'Compartilhar',
       update: 'Atualizar',

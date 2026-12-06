@@ -10,6 +10,7 @@ const agentChatZhCN: AgentChatLocale = {
         '对方只能看到分享时的内容，不包含正在运行的整轮。再次分享可更新快照。',
       sensitive: '对话可能包含敏感信息，请仅分享给应当查看的人。',
       asOf: '截至 {{time}} 的分享',
+      agentUnavailable: '{{name}} 已不可用。',
       recipient: '选择应用用户（可多选）',
       share: '分享',
       update: '更新',

@@ -1519,6 +1519,7 @@ const idID: LocaleResource<typeof enUS> = {
       sensitive:
         'Percakapan ini mungkin berisi informasi sensitif. Bagikan hanya kepada orang yang berhak melihatnya.',
       asOf: 'Dibagikan per {{time}}',
+      agentUnavailable: '{{name}} tidak lagi tersedia.',
       recipient: 'Pilih pengguna aplikasi',
       share: 'Bagikan',
       update: 'Perbarui',

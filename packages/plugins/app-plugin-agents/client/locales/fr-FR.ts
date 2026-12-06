@@ -1582,6 +1582,7 @@ const frFR: LocaleResource<typeof enUS> = {
       sensitive:
         'Cette conversation peut contenir des informations sensibles. Ne la partagez qu’avec les personnes autorisées à la voir.',
       asOf: 'Partagé en date du {{time}}',
+      agentUnavailable: '{{name}} n’est plus disponible.',
       recipient: 'Sélectionner des utilisateurs de l’application',
       share: 'Partager',
       update: 'Mettre à jour',

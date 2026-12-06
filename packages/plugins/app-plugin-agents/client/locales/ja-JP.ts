@@ -1530,6 +1530,7 @@ const jaJP: LocaleResource<typeof enUS> = {
       sensitive:
         'この会話には機密情報が含まれている可能性があります。見るべき人とだけ共有してください。',
       asOf: '{{time}} 時点の共有',
+      agentUnavailable: '{{name}} は利用できなくなりました。',
       recipient: 'アプリケーションのユーザーを選択',
       share: '共有',
       update: '更新',

@@ -1933,7 +1933,7 @@ export function createAdminRoutes(
     },
   );
 
-  // Model use outside runs, including native online agent turns.
+  // Model use outside runs, including Chat Agent turns.
   router.get(
     '/usage/models',
     scoped,
@@ -1943,7 +1943,7 @@ export function createAdminRoutes(
       operationId: 'agentsGetModelUsage',
       ...cliRoute({ command: 'model usage' }),
       description:
-        "Model use outside runs, including native online agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
+        "Model use outside runs, including Chat Agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
       responses: {
         200: dataResponse(ModelUsageReportSchema),
         400: apiErrorResponse(

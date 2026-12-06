@@ -1527,6 +1527,7 @@ const zhTW: LocaleResource<typeof enUS> = {
         '對方只能看到分享時的內容，不包含正在執行的整輪。再次分享可更新快照。',
       sensitive: '對話可能包含敏感資訊，請只分享給應當查看的人。',
       asOf: '截至 {{time}} 的分享',
+      agentUnavailable: '{{name}} 已無法使用。',
       recipient: '選擇應用程式使用者（可多選）',
       share: '分享',
       update: '更新',

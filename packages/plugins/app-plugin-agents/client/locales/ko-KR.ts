@@ -1496,6 +1496,7 @@ const koKR: LocaleResource<typeof enUS> = {
       sensitive:
         '이 대화에는 민감한 정보가 있을 수 있습니다. 볼 필요가 있는 사람과만 공유하세요.',
       asOf: '{{time}} 기준으로 공유됨',
+      agentUnavailable: '{{name}}은(는) 더 이상 사용할 수 없습니다.',
       recipient: '애플리케이션 사용자 선택',
       share: '공유',
       update: '업데이트',

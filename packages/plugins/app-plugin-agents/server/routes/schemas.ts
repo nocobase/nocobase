@@ -1165,7 +1165,7 @@ const skillObject = z.object({
     .meta({ description: 'The bytes of SKILL.md and every file.' }),
   scriptCount: z.number().int().meta({
     description:
-      'Files that are scripts (executable, or under `scripts/`); an online agent never runs them.',
+      'Files that are scripts (executable, or under `scripts/`); a Chat Agent never runs them.',
   }),
   scripts: z
     .array(z.string())
@@ -1682,7 +1682,7 @@ export const DefaultModelsSchema: z.ZodType<DefaultModels> = z
       .nullable()
       .meta({
         description:
-          'The chat model online agents with no models of their own use now: the one set while an enabled service offers it, else the first chat model offered; null when none is.',
+          'The chat model a chat that names no model answers with now (a new chat starts with its Chat Agent): the one set while an enabled service offers it, else the first chat model offered; null when none is.',
       }),
   })
   .meta({ ref: 'AgentsDefaultModels' });

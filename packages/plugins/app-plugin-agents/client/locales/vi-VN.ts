@@ -1521,6 +1521,7 @@ const viVN: LocaleResource<typeof enUS> = {
       sensitive:
         'Cuộc trò chuyện này có thể chứa thông tin nhạy cảm. Chỉ chia sẻ với những người nên xem.',
       asOf: 'Đã chia sẻ tính đến {{time}}',
+      agentUnavailable: '{{name}} không còn khả dụng.',
       recipient: 'Chọn người dùng ứng dụng',
       share: 'Chia sẻ',
       update: 'Cập nhật',

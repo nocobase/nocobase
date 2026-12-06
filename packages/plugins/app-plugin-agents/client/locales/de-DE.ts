@@ -1565,6 +1565,7 @@ const deDE: LocaleResource<typeof enUS> = {
       sensitive:
         'Diese Unterhaltung kann vertrauliche Informationen enthalten. Teilen Sie sie nur mit Personen, die sie sehen sollen.',
       asOf: 'Geteilt mit Stand {{time}}',
+      agentUnavailable: '{{name}} ist nicht mehr verfügbar.',
       recipient: 'Anwendungsbenutzer auswählen',
       share: 'Teilen',
       update: 'Aktualisieren',
