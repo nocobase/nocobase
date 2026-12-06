@@ -160,6 +160,8 @@ notification:
     webPush:
       type: web-push
 
+    # User invitations select users.invitations.mailer, an explicit users.invitations.emailChannel, or mailers.default,
+    # in that order. Enable system-email to use it as the fallback when none of those options is set.
     # Configuring mailers alone does not create a notification channel.
     # system-email:
     #   type: email

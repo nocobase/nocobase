@@ -16,6 +16,10 @@ Notifications support **four channel categories: in-app messages, email, Feishu 
 
 The application selects when to notify, the recipients, content and destination page. Notification services handle delivery, delivery records and retry history. Other notification services can also be added through extensions.
 
+## User invitation emails
+
+User invitation emails select the first configured option in this order: `users.invitations.mailer`, an explicit legacy `users.invitations.emailChannel`, `mailers.default`, then the legacy `system-email` channel. Configure a shared sender under `mailers`, or configure and enable the fallback channel at `notification.channels.system-email`. The application templates include both examples in `config.example.yml`. If no sender or usable fallback channel is configured, the invitation is still created. The default output of `user invitation create` shows “Email not sent: no email channel configured” and the complete invitation link for an authorized inviter to forward manually.
+
 ## Example: send an in-app notification
 
 Use in-app messages to send business reminders to application users. This example notifies the operator of transport progress and links to the order detail.
