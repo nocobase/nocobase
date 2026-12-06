@@ -180,11 +180,9 @@ const ptBR: LocaleResource<typeof enUS> = {
     empty:
       'Ainda não há condições. Adicione uma para escolher quem é incluído.',
     addCondition: 'Adicionar condição',
-    or: 'ou',
     anyCondition:
       'Quem atende a qualquer condição é incluído; quem atende a várias é contado uma vez.',
-    moveUp: 'Mover {{label}} para cima',
-    moveDown: 'Mover {{label}} para baixo',
+    reorder: 'Reordenar {{label}}',
     remove: 'Remover {{label}}',
     unknownType:
       'O tipo de condição “{{type}}” não está disponível neste aplicativo. Remova-a ou instale o plugin que o fornece.',

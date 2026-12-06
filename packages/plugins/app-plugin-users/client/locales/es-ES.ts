@@ -180,11 +180,9 @@ const esES: LocaleResource<typeof enUS> = {
     conditionLabel: 'Condición {{position}}: {{title}}',
     empty: 'Aún no hay condiciones. Añade una para elegir a quién se incluye.',
     addCondition: 'Añadir condición',
-    or: 'o',
     anyCondition:
       'Se incluye a quien cumpla cualquiera de las condiciones; quien cumpla varias cuenta una sola vez.',
-    moveUp: 'Subir {{label}}',
-    moveDown: 'Bajar {{label}}',
+    reorder: 'Reordenar {{label}}',
     remove: 'Quitar {{label}}',
     unknownType:
       'El tipo de condición «{{type}}» no está disponible en esta aplicación. Quítala o instala el plugin que lo proporciona.',

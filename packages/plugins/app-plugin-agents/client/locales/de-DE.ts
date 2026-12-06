@@ -1067,9 +1067,8 @@ const deDE: LocaleResource<typeof enUS> = {
     },
     review: withPluralForms(panelEnUS.chat.review, 'de-DE'),
     queue: withPluralForms(panelEnUS.chat.queue, 'de-DE'),
+    code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     failure: {
-      ...withPluralForms(panelEnUS.chat.failure, 'de-DE'),
-      details: 'Details',
       detailsUnavailable:
         'Die Details des Modellfehlers konnten nicht gelesen werden.',
       detailsLoading: 'Details werden geladen…',
@@ -1087,8 +1086,26 @@ const deDE: LocaleResource<typeof enUS> = {
         unavailable:
           'Der Modelldienst ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.',
       },
+      failed: 'Antwort fehlgeschlagen',
+      unknown: 'Ergebnis nicht bestätigt',
+      cancelled: 'Abgebrochen',
+      check:
+        'Einige Aktionen wurden möglicherweise bereits ausgeführt. Prüfen Sie sie, bevor Sie erneut senden.',
+      disconnected:
+        'Die Verbindung wurde unterbrochen, und diese Antwort ist möglicherweise fertig. Aktualisieren Sie den Verlauf, um sie zu prüfen, bevor Sie entscheiden, ob Sie erneut senden.',
+      unconfirmed:
+        'Einige Aktionen wurden möglicherweise bereits ausgeführt. Aktualisieren Sie den Verlauf, um sie zu prüfen, bevor Sie entscheiden, ob Sie erneut senden.',
+      resend: 'Erneut senden',
+      details: 'Details anzeigen',
+      hideDetails: 'Details ausblenden',
+      retry: 'Erneut versuchen',
+      log: 'Ausführungsprotokoll anzeigen',
+      hideLog: 'Ausführungsprotokoll ausblenden',
+      retryFailed:
+        'Die Ausführung konnte nicht erneut gestartet werden. Aktualisieren Sie die Unterhaltung; sie wurde möglicherweise bereits wiederholt.',
+      sendAgain:
+        'Ein erneuter Versuch gibt dem Agenten Ihre Nachricht möglicherweise nicht noch einmal. Senden Sie sie erneut, um fortzufahren, oder prüfen Sie das Ausführungsprotokoll.',
     },
-    code: withPluralForms(panelEnUS.chat.code, 'de-DE'),
     thinking: {
       levels: {
         'provider-default': 'Standard',
@@ -1109,9 +1126,6 @@ const deDE: LocaleResource<typeof enUS> = {
       choose: 'Denkstufe: {{level}}',
       useDefault: 'Standard des Anbieters verwenden',
     },
-    // Keep new guidance available in English until this locale is translated.
-    executionFailed:
-      'Die Ausführung ist fehlgeschlagen. Prüfen Sie die gespeicherte Unterhaltung, bevor Sie es erneut versuchen.',
     fileInputFailures: {
       imageCapability:
         'Für dieses Modell ist keine Bildeingabe konfiguriert. Wechseln Sie zu einem Modell mit bestätigter Bildunterstützung.',
@@ -1307,13 +1321,11 @@ const deDE: LocaleResource<typeof enUS> = {
         'Es wurden keine verifizierten Belege aus dem Web zurückgegeben.',
       sources: 'Quellen',
     },
-    retrySaving: 'Speichern erneut versuchen',
     cancel: 'Abbrechen',
     editMessage: 'Bearbeiten',
     copyMessage: 'Kopieren',
     refreshReply: 'Neu generieren',
     copyFailed: 'Die Nachricht konnte nicht kopiert werden.',
-    resendConfirm: 'Erneut senden',
     resend: {
       rejected:
         'Die Nachricht wurde nicht erneut gesendet. Ihre Bearbeitung wurde beibehalten.',
@@ -1341,15 +1353,6 @@ const deDE: LocaleResource<typeof enUS> = {
       waiting: 'Warten auf den Agent…',
       thinking: 'Denkt nach…',
       stopping: 'Stopp angefordert. Warten, bis der Agent fertig ist…',
-      completed: 'Abgeschlossen.',
-      cancelled:
-        'Abgebrochen. Prüfen Sie möglicherweise bereits ausgeführte Aktionen, bevor Sie sie wiederholen.',
-      failed:
-        'Die Antwort ist fehlgeschlagen. Prüfen Sie den Verlauf, bevor Sie entscheiden, ob Sie erneut senden.',
-      unknown:
-        'Das Ergebnis oder sein gespeicherter Verlauf ist nicht bestätigt. Aktualisieren Sie den Verlauf, bevor Sie entscheiden, ob Sie erneut senden.',
-      effectReview:
-        'Einige Aktionen wurden möglicherweise ausgeführt. Prüfen Sie ihre Ergebnisse, bevor Sie sie wiederholen.',
     },
     historicalReadOnly:
       'Diese frühere Unterhaltung ist schreibgeschützt. Beginnen Sie einen neuen Chat, um fortzufahren.',

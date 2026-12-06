@@ -180,11 +180,9 @@ const jaJP: LocaleResource<typeof enUS> = {
     conditionLabel: '条件 {{position}}：{{title}}',
     empty: '条件はまだありません。条件を追加して対象者を選びます。',
     addCondition: '条件を追加',
-    or: 'または',
     anyCondition:
       'いずれかの条件に一致するユーザーが含まれます。重複するユーザーは 1 人として数えます。',
-    moveUp: '{{label}}を上へ移動',
-    moveDown: '{{label}}を下へ移動',
+    reorder: '{{label}}を並べ替える',
     remove: '{{label}}を削除',
     unknownType:
       'このアプリケーションでは条件タイプ「{{type}}」を利用できません。削除するか、提供するプラグインをインストールしてください。',

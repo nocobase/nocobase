@@ -825,7 +825,6 @@ it('offers Retry for a run that failed before its agent had the message, and say
       <RunFailureCard
         runId='run'
         reason='cliUnavailable'
-        started={false}
         onRetry={() => Promise.resolve()}
       />
     </TestI18nProvider>,
@@ -833,7 +832,7 @@ it('offers Retry for a run that failed before its agent had the message, and say
   expect(screen.getByRole('button', { name: 'Retry' })).toBeVisible();
   view.rerender(
     <TestI18nProvider runtime={runtime}>
-      <RunFailureCard runId='run' reason='runnerOffline' started sendAgain />
+      <RunFailureCard runId='run' reason='runnerOffline' sendAgain />
     </TestI18nProvider>,
   );
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();

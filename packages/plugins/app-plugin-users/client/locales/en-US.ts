@@ -173,11 +173,9 @@ const messages = {
     conditionLabel: 'Condition {{position}}: {{title}}',
     empty: 'No conditions yet. Add one to choose who is included.',
     addCondition: 'Add condition',
-    or: 'or',
     anyCondition:
       'Anyone who matches any condition is included; people who match several are counted once.',
-    moveUp: 'Move {{label}} up',
-    moveDown: 'Move {{label}} down',
+    reorder: 'Reorder {{label}}',
     remove: 'Remove {{label}}',
     unknownType:
       'The condition type “{{type}}” is not available in this application. Remove it or install the plugin that provides it.',

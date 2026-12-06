@@ -173,11 +173,9 @@ const koKR: LocaleResource<typeof enUS> = {
     conditionLabel: '조건 {{position}}: {{title}}',
     empty: '아직 조건이 없습니다. 조건을 추가해 포함할 사람을 고르세요.',
     addCondition: '조건 추가',
-    or: '또는',
     anyCondition:
       '조건 중 하나라도 일치하는 사용자가 포함되며, 중복된 사용자는 한 번만 계산됩니다.',
-    moveUp: '{{label}} 위로 이동',
-    moveDown: '{{label}} 아래로 이동',
+    reorder: '{{label}} 순서 변경',
     remove: '{{label}} 삭제',
     unknownType:
       '이 애플리케이션에서는 조건 유형 “{{type}}”을(를) 사용할 수 없습니다. 삭제하거나 이를 제공하는 플러그인을 설치하세요.',

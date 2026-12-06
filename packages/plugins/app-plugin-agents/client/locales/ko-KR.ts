@@ -1012,9 +1012,8 @@ const koKR: LocaleResource<typeof enUS> = {
     },
     review: withPluralForms(panelEnUS.chat.review, 'ko-KR'),
     queue: withPluralForms(panelEnUS.chat.queue, 'ko-KR'),
+    code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     failure: {
-      ...withPluralForms(panelEnUS.chat.failure, 'ko-KR'),
-      details: '세부 정보',
       detailsUnavailable: '모델 오류 세부 정보를 읽을 수 없습니다.',
       detailsLoading: '세부 정보를 불러오는 중…',
       providerCode: '제공업체 오류 코드: {{code}}',
@@ -1030,8 +1029,26 @@ const koKR: LocaleResource<typeof enUS> = {
         unavailable:
           '모델 서비스를 일시적으로 사용할 수 없습니다. 나중에 다시 시도하세요.',
       },
+      failed: '답변 실패',
+      unknown: '결과 미확인',
+      cancelled: '취소됨',
+      check:
+        '일부 작업이 이미 완료되었을 수 있습니다. 다시 보내기 전에 확인하세요.',
+      disconnected:
+        '연결이 끊어져 이 답변이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      unconfirmed:
+        '일부 작업이 이미 완료되었을 수 있습니다. 기록을 새로 고쳐 확인한 후 다시 보낼지 결정하세요.',
+      resend: '다시 보내기',
+      details: '세부 정보 보기',
+      hideDetails: '세부 정보 숨기기',
+      retry: '다시 시도',
+      log: '실행 로그 보기',
+      hideLog: '실행 로그 숨기기',
+      retryFailed:
+        '실행을 다시 시작할 수 없습니다. 대화를 새로 고치세요. 이미 다시 시도되었을 수 있습니다.',
+      sendAgain:
+        '다시 시도해도 메시지가 에이전트에게 다시 전달되지 않을 수 있습니다. 계속하려면 다시 보내거나 실행 로그를 확인하세요.',
     },
-    code: withPluralForms(panelEnUS.chat.code, 'ko-KR'),
     thinking: {
       levels: {
         'provider-default': '기본값',
@@ -1052,8 +1069,6 @@ const koKR: LocaleResource<typeof enUS> = {
       choose: '사고 수준: {{level}}',
       useDefault: '제공자 기본값 사용',
     },
-    executionFailed:
-      '실행에 실패했습니다. 다시 시도하기 전에 저장된 대화를 확인하세요.',
     untitled: '제목 없는 대화',
     renamed: '이름을 바꿨습니다',
     archivedNamed: '“{{title}}”을(를) 보관했습니다',
@@ -1242,13 +1257,11 @@ const koKR: LocaleResource<typeof enUS> = {
       noEvidence: '확인된 웹 근거가 반환되지 않았습니다.',
       sources: '출처',
     },
-    retrySaving: '다시 저장',
     cancel: '취소',
     editMessage: '편집',
     copyMessage: '복사',
     refreshReply: '다시 생성',
     copyFailed: '메시지를 복사할 수 없습니다.',
-    resendConfirm: '다시 보내기',
     resend: {
       rejected:
         '메시지를 다시 보내지 않았습니다. 편집한 내용은 보관되어 있습니다.',
@@ -1275,15 +1288,6 @@ const koKR: LocaleResource<typeof enUS> = {
       waiting: 'Agent를 기다리는 중…',
       thinking: '생각하는 중…',
       stopping: '중지를 요청했습니다. Agent가 끝나기를 기다리는 중…',
-      completed: '완료되었습니다.',
-      cancelled:
-        '취소되었습니다. 반복하기 전에 이미 완료되었을 수 있는 작업을 확인하세요.',
-      failed:
-        '응답에 실패했습니다. 다시 보낼지 결정하기 전에 기록을 확인하세요.',
-      unknown:
-        '결과 또는 저장된 기록이 확인되지 않았습니다. 다시 보낼지 결정하기 전에 기록을 새로 고치세요.',
-      effectReview:
-        '일부 작업이 완료되었을 수 있습니다. 반복하기 전에 결과를 확인하세요.',
     },
     historicalReadOnly:
       '이 지난 대화는 읽기 전용입니다. 계속하려면 새 채팅을 시작하세요.',
