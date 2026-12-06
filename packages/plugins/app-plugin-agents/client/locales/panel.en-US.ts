@@ -796,7 +796,8 @@ const agentChatEnUS: AgentChatLocale = {
       failed: 'Reply failed',
       unknown: 'Result not confirmed',
       cancelled: 'Cancelled',
-      check: 'Some actions may have completed. Check them before sending again.',
+      check:
+        'Some actions may have completed. Check them before sending again.',
       disconnected:
         'The connection was interrupted, and this reply may have finished. Refresh history to check it before deciding whether to send again.',
       unconfirmed:

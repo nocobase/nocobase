@@ -306,6 +306,17 @@ describe('ChatPanel', () => {
       ).toBeNull(),
     );
     expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
+    // The cancelled turn is said once, by a card in the log where its reply would be; nothing repeats it below.
+    const log = screen.getByRole('log', { name: 'Messages' });
+    const cards = document.querySelectorAll('[data-chat-part="reply-status"]');
+    expect(cards).toHaveLength(1);
+    const card = cards[0]!;
+    expect(log).toContainElement(card as HTMLElement);
+    expect(card).toHaveAttribute('data-status', 'cancelled');
+    expect(card).toHaveTextContent(
+      'CancelledSome actions may have completed. Check them before sending again.',
+    );
+    expect(document.querySelector('[data-chat-feedback]')).toBeNull();
   });
 
   it('includes explicitly requested page context as removable chips after New', async () => {
@@ -395,9 +406,9 @@ describe('ChatPanel', () => {
     ).toBeVisible();
     // The run failed before replying: a card in place of a reply, and the agent cannot answer now.
     const failure = screen
-      .getByText('The agent could not start replying')
+      .getByText('Reply failed')
       .closest<HTMLElement>('[data-chat-part="run-failure"]')!;
-    expect(failure).toHaveTextContent('The agent could not start replying');
+    expect(failure).toHaveTextContent('Reply failed');
     expect(
       within(failure).getByRole('button', { name: 'View run log' }),
     ).toBeVisible();

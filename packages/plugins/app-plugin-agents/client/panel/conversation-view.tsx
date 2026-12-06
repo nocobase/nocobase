@@ -7,6 +7,7 @@ import { SnapshotView } from './snapshot-view.js';
  * with the one last used.
  */
 import {
+  AgentAvatar,
   CapturingPageDraftContext,
   RestoredPageDraftContext,
   ChatExtensionsContext,
@@ -39,7 +40,12 @@ import {
 } from '../chat.js';
 import type { ConversationDetail } from '../../shared/conversations.js';
 import type { ModelRef, ReasoningLevel } from '../../shared/models.js';
-import { BotMessageSquareIcon, GlobeIcon, PaperclipIcon } from 'lucide-react';
+import {
+  BotMessageSquareIcon,
+  GlobeIcon,
+  PaperclipIcon,
+  SaveIcon,
+} from 'lucide-react';
 import { Link } from 'react-router';
 import { ClientApplicationContext } from '@nocobase/app-client';
 import { useCan } from '@nocobase/app-plugin-authorization/client';
@@ -782,7 +788,14 @@ function ConversationBody({
         : null;
   const endedCard =
     endedStatus && !turnCard && messages.pending.length === 0 ? (
-      <li data-chat-ended={feedback}>
+      <li className='flex min-w-0 flex-col gap-1.5' data-chat-ended={feedback}>
+        {/* Where the reply would be: under the agent's name, as its own reply's card would be. */}
+        <p className='flex min-w-0 items-center gap-1.5 text-xs'>
+          <AgentAvatar name={currentName} size='sm' />
+          <span className='min-w-0 truncate font-medium text-muted-foreground'>
+            {currentName}
+          </span>
+        </p>
         <ReplyStatusCard
           status={endedStatus}
           description={
@@ -808,6 +821,7 @@ function ConversationBody({
                       .then(() => setSaveError(null), setSaveError)
                   }
                 >
+                  <SaveIcon data-icon='inline-start' />
                   {t('chat.retrySaving')}
                 </Button>
               ) : null}
