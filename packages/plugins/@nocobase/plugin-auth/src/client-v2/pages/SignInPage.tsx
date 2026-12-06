@@ -62,7 +62,7 @@ export default function SignInPage() {
   const resolveSignInButton = useMemo(() => lazyByAuthType(signInButtonLoaders), [signInButtonLoaders]);
   const defaultRedirectPath = authPlugin.getAuthRedirectFallbackPath(location.pathname);
 
-  useDocumentTitle(t('Signin'));
+  useDocumentTitle(t('Sign in'));
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const redirect = params.get('redirect');

@@ -112,6 +112,7 @@
   "Executed at": "执行于",
   "Executed workflow cannot be modified. Could be copied to a new version to modify.": "已经执行过的工作流不能被修改，可通过复制到新版本后再修改。",
   "Execution history": "执行历史",
+  "If the number of loop calls is too large, there will be performance issues.": "循环次数过多可能会影响性能。",
   "Timeout settings": "超时设置",
   "Timed out": "已超时",
   "Canceled manually": "手动取消",

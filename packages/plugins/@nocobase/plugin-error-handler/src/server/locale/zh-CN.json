@@ -1,4 +1,7 @@
 {
+  "Invalid SQL column or table reference": "SQL 引用的列或表无效",
+  "Invalid SQL syntax": "SQL 语法错误",
+  "notNull Violation": "{{field}} 字段不能为空",
   "unique violation": "{{field}} 字段值是唯一的",
   "notNull violation": "{{field}} 字段不能为空",
   "Validation error": "{{field}} 字段规则验证失败"
