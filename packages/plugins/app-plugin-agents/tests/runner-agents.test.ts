@@ -257,11 +257,15 @@ describe('agents built from runner reports', () => {
       .where('id', '=', created.id)
       .execute();
 
-    const response = await h.request('POST', '/agents/runnerAgents', {
-      user: 'alice',
-      can: ['agents.agents/manage'],
-      body: { tool, model, description: 'Do not replace it' },
-    });
+    const response = await h.request(
+      'POST',
+      '/test-legacy/agents/runnerAgents',
+      {
+        user: 'alice',
+        can: ['agents.agents/manage'],
+        body: { tool, model, description: 'Do not replace it' },
+      },
+    );
 
     expect(response.status).toBe(400);
     expect(response.body.error.metadata).toMatchObject({

@@ -1,24 +1,15 @@
 /**
- * `ModelServicesPage`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
- * the model services the application calls models of (a knowledge base's embeddings, reranking and context), one row
- * per service with its name, base URL host, provider type with how many chat, embedding and rerank models it offers,
- * and status.
- * Several services of one provider are normal (two OpenAI-compatible endpoints, two keys of one provider). Clicking a
- * row, or Edit in its menu, opens its editor in a dialog (`service-editor.tsx`); "Add service" opens the same dialog
- * empty. The menu also turns a service on or off or deletes it. It reads and manages behind `agents.services`: who
- * only reads sees the same rows and forms, unchangeable.
+ * `ModelServicesPage`: the Models page, read-only. The configuration defines model services (`agents.modelServices` in
+ * config.yml, `docs/agents-config.md`); one an earlier version stored is still listed, marked so, until it is exported
+ * there. A table of the services the application calls models of (chat, a knowledge base's embeddings, reranking),
+ * one row per service with its name, base URL host, provider type with how many chat, embedding and rerank models it
+ * offers, where it is defined and its status. Clicking a row opens it (`service-editor.tsx`): who manages services
+ * tests it there and copies it as configuration.
  */
 import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BrainCircuitIcon,
-  MoreHorizontalIcon,
-  PencilIcon,
-  PlusIcon,
-  PowerIcon,
-  Trash2Icon,
-} from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { BrainCircuitIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
 
 import type {
@@ -34,25 +25,9 @@ import {
 } from '../components/ag-states.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '../components/ui/alert-dialog.js';
 import { Badge } from '../components/ui/badge.js';
+import { AgTag } from '../components/ag-tag.js';
 import { Button } from '../components/ui/button.js';
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu.js';
 import {
   Table,
   TableBody,
@@ -62,7 +37,7 @@ import {
   TableRow,
 } from '../components/ui/table.js';
 import { useAgentsApi } from '../hooks/use-agents-api.js';
-import { useNotify } from '../hooks/use-notify.js';
+import { useText } from '../hooks/use-vocabulary.js';
 import {
   hostOf,
   kindCounts,
@@ -94,18 +69,12 @@ export function ModelServicesPage(): ReactElement {
     queryFn: () => api.services(),
   });
   const providers = useModelProviders();
-  // The dialog's service (null adds one), kept while it closes so its content does not change as it fades out.
+  // The dialog's service, kept while it closes so its content does not change as it fades out.
   const [editor, setEditor] = useState<{
     readonly open: boolean;
     readonly name: string | null;
   }>({ open: false, name: null });
-  const openEditor = (name: string | null) => setEditor({ open: true, name });
-  const addButton = canManage ? (
-    <Button onClick={() => openEditor(null)}>
-      <PlusIcon data-icon='inline-start' />
-      {t('services.add.open')}
-    </Button>
-  ) : null;
+  const openEditor = (name: string) => setEditor({ open: true, name });
 
   let content: ReactElement;
   if (services.isError && !services.data)
@@ -122,12 +91,7 @@ export function ModelServicesPage(): ReactElement {
       <AgEmpty
         icon={<BrainCircuitIcon />}
         title={t('services.empty.title')}
-        description={
-          canManage
-            ? t('services.empty.description')
-            : t('services.empty.readOnly')
-        }
-        action={addButton}
+        description={t('services.readOnly.empty')}
       />
     );
   else
@@ -140,10 +104,12 @@ export function ModelServicesPage(): ReactElement {
               <TableHead className='w-48'>
                 {t('services.columns.provider')}
               </TableHead>
+              <TableHead className='w-40'>
+                {t('agents.config.source')}
+              </TableHead>
               <TableHead className='w-32'>
                 {t('services.columns.status')}
               </TableHead>
-              <TableHead className='w-12' />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -152,7 +118,6 @@ export function ModelServicesPage(): ReactElement {
                 key={service.name}
                 service={service}
                 providers={providers}
-                canManage={canManage}
                 onEdit={() => openEditor(service.name)}
               />
             ))}
@@ -166,8 +131,14 @@ export function ModelServicesPage(): ReactElement {
       <PageHeader
         title={t('models.title')}
         description={t('models.description')}
-        actions={services.data && services.data.length > 0 ? addButton : null}
       />
+      <p
+        role='note'
+        className='text-sm text-muted-foreground'
+        data-testid='services-read-only'
+      >
+        {t('services.readOnly.page')}
+      </p>
       {content}
       {services.data ? (
         <ServiceDialog
@@ -176,8 +147,7 @@ export function ModelServicesPage(): ReactElement {
             services.data.find((service) => service.name === editor.name) ??
             null
           }
-          services={services.data}
-          canManage={canManage}
+          canTest={canManage}
           onOpenChange={(open) =>
             setEditor((current) => ({ ...current, open }))
           }
@@ -187,71 +157,40 @@ export function ModelServicesPage(): ReactElement {
   );
 }
 
-/** One service: its name, host, provider and status, and its actions; clicking it opens its editor. */
+/** One service: its name, host, provider, where it is defined and status; clicking it opens it. */
 function ServiceRow({
   service,
   providers,
-  canManage,
   onEdit,
 }: {
   readonly service: ModelServiceView;
   readonly providers: readonly ModelProviderOption[];
-  readonly canManage: boolean;
   readonly onEdit: () => void;
 }): ReactElement {
   const { t } = useTranslation();
-  const api = useAgentsApi();
-  const notify = useNotify();
-  const queryClient = useQueryClient();
-  const [deleting, setDeleting] = useState(false);
+  const text = useText();
   const status = serviceStatus(service, providers);
   const host = hostOf(service, providers);
-  // A service's models are the catalog's, and its default chat model's and the agents' state follow from them.
-  const refresh = () =>
-    queryClient.invalidateQueries({ queryKey: agentsKeys.all });
-  const power = useMutation({
-    mutationFn: (enabled: boolean) =>
-      api.updateService(service.name, { enabled }),
-    onSuccess: async (_, enabled) => {
-      await refresh();
-      notify.success(
-        t(
-          enabled ? 'services.service.turnedOn' : 'services.service.turnedOff',
-          {
-            title: service.title,
-          },
-        ),
-      );
-    },
-    onError: (error) => notify.error(error),
-  });
-  const remove = useMutation({
-    mutationFn: () => api.deleteService(service.name),
-    onSuccess: async () => {
-      await refresh();
-      notify.success(t('services.service.deleted', { title: service.title }));
-    },
-    onError: (error) => notify.error(error),
-  });
-
+  const title = text(service.titleText, service.title);
   return (
     <TableRow
-      aria-label={service.title}
+      aria-label={title}
       className='cursor-pointer'
       onClick={onEdit}
+      data-testid={`service-${service.name}`}
     >
       <TableCell>
         <div className='min-w-0'>
           <Button
             variant='link'
             className='h-auto max-w-full justify-start px-0 text-left whitespace-normal text-foreground'
-            aria-label={t('services.service.edit', { title: service.title })}
+            aria-label={t('services.readOnly.view', { title })}
             onClick={(event) => {
               event.stopPropagation();
               onEdit();
             }}
           >
-            {service.title}
+            {title}
           </Button>
           <div className='truncate font-mono text-xs text-muted-foreground'>
             {host ?? t('services.service.defaultHost')}
@@ -269,77 +208,16 @@ function ServiceRow({
         </div>
       </TableCell>
       <TableCell>
+        <AgTag tone={service.source === 'config' ? 'blue' : 'slate'}>
+          {service.source === 'config'
+            ? t('agents.config.fromConfig')
+            : t('agents.config.fromDatabase')}
+        </AgTag>
+      </TableCell>
+      <TableCell>
         <Badge variant={STATUS_BADGE[status]}>
           {t(`services.status.${status}`)}
         </Badge>
-      </TableCell>
-      {/* The menu and its confirmation are portalled, but their clicks still bubble to the row through React. */}
-      <TableCell
-        className='text-right'
-        onClick={(event) => event.stopPropagation()}
-      >
-        {canManage ? (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label={t('services.service.actions', {
-                    title: service.title,
-                  })}
-                />
-              }
-            >
-              <MoreHorizontalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align='end' className='w-auto min-w-40'>
-              <DropdownMenuItem onClick={onEdit}>
-                <PencilIcon />
-                {t('actions.edit')}
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={power.isPending}
-                onClick={() => power.mutate(!service.enabled)}
-              >
-                <PowerIcon />
-                {service.enabled
-                  ? t('services.service.turnOff')
-                  : t('services.service.turnOn')}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant='destructive'
-                onClick={() => setDeleting(true)}
-              >
-                <Trash2Icon />
-                {t('services.service.delete')}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        ) : null}
-        <AlertDialog open={deleting} onOpenChange={setDeleting}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>
-                {t('services.service.deleteTitle', { title: service.title })}
-              </AlertDialogTitle>
-              <AlertDialogDescription>
-                {t('services.service.deleteDescription')}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t('actions.cancel')}</AlertDialogCancel>
-              <AlertDialogAction
-                variant='destructive'
-                disabled={remove.isPending}
-                onClick={() => remove.mutate()}
-              >
-                {t('services.service.delete')}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </TableCell>
     </TableRow>
   );

@@ -1,6 +1,6 @@
 /**
- * The model services UI without React: services in list order, a new service's title, a service's models as one list,
- * and the base URL as it is checked, sent and shown.
+ * The model services UI without React: services in list order, a service as configuration to paste, a service's models
+ * as one list, and the base URL as it is sent and shown.
  */
 import { describe, expect, it } from 'vitest';
 
@@ -10,14 +10,13 @@ import {
   hostOf,
   kindCounts,
   modelRows,
-  newServiceTitle,
+  serviceSnippet,
   serviceStatus,
   setModelDimensions,
   setModelKind,
   sortServices,
   testModelOf,
   toggleModel,
-  validBaseUrl,
 } from '../../client/online/model.js';
 import {
   guessModelKind,
@@ -60,15 +59,43 @@ describe('the model services UI model', () => {
     ).toEqual(['ds', 'compat-a', 'compat-b']);
   });
 
-  it('numbers the title of another service of a provider', () => {
-    const compatible = providerOf('openai-compatible')!;
-    expect(newServiceTitle(compatible, [])).toBe('OpenAI-compatible');
+  it('writes a service as configuration, its key only as a variable', () => {
     expect(
-      newServiceTitle(compatible, [
-        service('a', 'openai-compatible', { title: 'OpenAI-compatible' }),
-        service('b', 'openai-compatible', { title: 'OpenAI-compatible 2' }),
-      ]),
-    ).toBe('OpenAI-compatible 3');
+      serviceSnippet(
+        service('acme', 'openai-compatible', {
+          title: 'Acme',
+          baseUrl: 'http://acme.invalid/v1',
+          titleText: {
+            key: 'Acme',
+            ns: '',
+            values: { 'en-US': 'Acme', 'zh-CN': 'Acme 智能' },
+          },
+        }),
+        [
+          { value: 'fast', label: 'Fast', kind: 'chat' },
+          { value: 'vec', label: 'vec', kind: 'embedding', dimensions: 256 },
+        ],
+      ),
+    ).toBe(
+      [
+        'acme:',
+        '  provider: "openai-compatible"',
+        '  title:',
+        '    en-US: "Acme"',
+        '    zh-CN: "Acme 智能"',
+        '  baseUrl: "http://acme.invalid/v1"',
+        '  apiKeyEnv: ACME_API_KEY',
+        '  models:',
+        '    - { value: "fast", label: "Fast" }',
+        '    - { value: "vec", kind: embedding, dimensions: 256 }',
+        '',
+      ].join('\n'),
+    );
+    expect(
+      serviceSnippet(service('ds', 'deepseek', { enabled: false }), []),
+    ).toBe(
+      'ds:\n  provider: "deepseek"\n  apiKeyEnv: DS_API_KEY\n  enabled: false\n',
+    );
   });
 
   it('lists the offered models, then those the provider lists', () => {
@@ -145,11 +172,8 @@ describe('the model services UI model', () => {
     expect(testModelOf(embedding)).toEqual(embedding[0]);
   });
 
-  it('checks, sends and shows a base URL', () => {
+  it('sends and shows a base URL', () => {
     const openai = providerOf('openai');
-    expect(validBaseUrl('')).toBe(true);
-    expect(validBaseUrl('https://api.example.com/v1')).toBe(true);
-    expect(validBaseUrl('api.example.com')).toBe(false);
     expect(baseUrlOf(' https://api.openai.com/v1 ', openai)).toBeNull();
     expect(baseUrlOf('http://127.0.0.1:9/v1', openai)).toBe(
       'http://127.0.0.1:9/v1',

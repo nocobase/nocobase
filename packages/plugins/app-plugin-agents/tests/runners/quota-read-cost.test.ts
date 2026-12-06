@@ -10,7 +10,8 @@ it.each([1, 10, 50])(
   async (n) => {
     const counts = new Map<string, number>([
       // The Agent page no longer reads the retired discovery preferences.
-      ['/agents', 5],
+      // The services are read once more: the Agent page lists the Chat Agents they make.
+      ['/agents', 6],
       ['/agents/available', 5],
       // Native chat also reads model services and the configured default once per catalog.
       ['/agents/chatAgents', 8],

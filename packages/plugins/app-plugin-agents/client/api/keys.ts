@@ -9,6 +9,8 @@ export const agentsKeys: {
   ) => readonly ['agents', 'runners', 'detail', string];
   readonly all: readonly ['agents'];
   readonly agents: readonly ['agents', 'agents'];
+  readonly configStatus: readonly ['agents', 'config-status'];
+  readonly configExport: readonly ['agents', 'config-export'];
   readonly agentNames: readonly ['agents', 'agent-names'];
   readonly agent: (agentId: string) => readonly ['agents', 'agent', string];
   readonly agentHistory: (
@@ -90,6 +92,8 @@ export const agentsKeys: {
   runner: (id) => ['agents', 'runners', 'detail', id],
   all: ['agents'],
   agents: ['agents', 'agents'],
+  configStatus: ['agents', 'config-status'],
+  configExport: ['agents', 'config-export'],
   agentNames: ['agents', 'agent-names'],
   agent: (agentId) => ['agents', 'agent', agentId],
   agentHistory: (agentId) => ['agents', 'agent-history', agentId],

@@ -47,7 +47,15 @@ import {
   PageContextSchema,
 } from '../core/conversations/index.js';
 import { RUN_SELF_ACTION } from '../core/callers/index.js';
-import { findAgent } from '../core/agents/index.js';
+import {
+  findAgent,
+  PANEL_CHAT_SOURCES,
+  usableChatAgent,
+  usableChatAgents,
+} from '../core/agents/index.js';
+import type { Agent } from '../../shared/agents.js';
+import { isReasoningLevel, type ModelRef } from '../../shared/models.js';
+import { CHAT_AGENT_SCOPE } from '../online/agent/chat-agent-scope.js';
 import { findConversation } from '../core/conversations/conversation.store.js';
 import { mayChat } from '../../shared/agents.js';
 import { forbidden, invalid } from '../kernel/errors.js';
@@ -347,6 +355,76 @@ export function createChatRoutes(
     if (!mayChat(agent, await context.get('caller').chatAudience()))
       throw forbidden('You may not chat with this agent.');
   };
+  /**
+   * The Chat Agent a chat-panel conversation answers with: the usable Chat Agent of `ref`, the model it names; without
+   * one, the team default Agent when it is a Chat Agent the caller may use, else the first the caller may use. 400 `CHAT_AGENT_UNAVAILABLE` when the
+   * model has none the caller may use now (removed, disabled, limited to other roles, or its service is unavailable),
+   * `NO_CHAT_AGENT` when there is none at all.
+   */
+  const chatAgentFor = async (
+    context: Context<AdminEnv>,
+    ref: ModelRef | null | undefined,
+  ): Promise<Agent> => {
+    const usable = usableChatAgents(
+      await services.chatAgents.list(),
+      services.models.enabled ? await services.models.services.list() : [],
+      await context.get('caller').chatAudience(),
+    );
+    if (ref) {
+      const agent = usableChatAgent(usable, ref);
+      if (!agent)
+        throw invalid(
+          'This conversation’s agent is no longer available: you can read the conversation, but not continue it. Start a new one with another agent.',
+          { reason: 'CHAT_AGENT_UNAVAILABLE' },
+        );
+      return agent;
+    }
+    const catalog = services.models.enabled
+      ? await services.models.gateway.catalog('chat')
+      : null;
+    // The team default Agent when it is a Chat Agent the caller may use, else the first.
+    const teamDefault = services.definitions.defaultAgentId;
+    const agent = usable.find((item) => item.id === teamDefault) ?? usable[0];
+    // With no chat model at all, the answer stays what it was before Chat Agents.
+    if (!agent && !catalog?.services.some((service) => service.models.length))
+      throw invalid('No enabled chat model is configured.');
+    if (!agent)
+      throw invalid(
+        'No Chat Agent is available to you: ask an administrator to add one on the Agent page.',
+        { reason: 'NO_CHAT_AGENT' },
+      );
+    return agent;
+  };
+  const scopedModel = (record: { metadata?: unknown }): boolean => {
+    const model = (
+      record.metadata as
+        { onlineAgent?: { config?: { model?: unknown } } } | null | undefined
+    )?.onlineAgent?.config?.model;
+    return Array.isArray(model) && model.length > 0;
+  };
+  /** A chat-panel online conversation's Chat Agent must still be usable to continue it. */
+  const requireConversationChatAgent = async (
+    context: Context<AdminEnv>,
+    id: string,
+    selected: ModelRef | undefined,
+  ): Promise<void> => {
+    const record = await findConversation(services.tx.read(), id);
+    if (
+      !record ||
+      record.mode !== 'online' ||
+      !PANEL_CHAT_SOURCES.has(record.source ?? '') ||
+      // A Scope the application registered chose the model, not the person.
+      scopedModel(record)
+    )
+      return;
+    const ref =
+      selected ??
+      (record.modelService && record.model
+        ? { modelService: record.modelService, model: record.model }
+        : null);
+    await chatAgentFor(context, ref ?? { modelService: '', model: '' });
+  };
+
   /** The agent of a conversation the caller owns, read after the service checked the owner. */
   const conversationAgentId = async (id: string): Promise<string | null> =>
     (await findConversation(services.tx.read(), id))?.agentId ?? null;
@@ -460,12 +538,39 @@ export function createChatRoutes(
                 own.defaultAgentId ?? (await chat.settings()).defaultAgentId,
               );
             }
+            const source = request.source ?? 'panel';
+            const online =
+              (request.agentId ?? request.config?.agentId ?? 'online') ===
+              'online';
+            // A chat-panel chat answers with a Chat Agent: its model, thinking level, web search and the default
+            // skills. An application's own chats (other sources) pick their models themselves.
+            const chatAgent =
+              online && PANEL_CHAT_SOURCES.has(source)
+                ? await chatAgentFor(context, request.selectedModel)
+                : null;
+            const chatConfig = chatAgent?.chat
+              ? {
+                  ...(request.config?.thinking === undefined &&
+                  isReasoningLevel(chatAgent.chat.effort)
+                    ? { thinking: chatAgent.chat.effort }
+                    : {}),
+                  ...(chatAgent.chat.webSearch ? {} : { webSearch: false }),
+                  // The team's default skills, through a scope: a request cannot name skills itself.
+                  extraScope: [CHAT_AGENT_SCOPE],
+                }
+              : {};
             const agent = await services.onlineAgent.realtime(
               trusted(context),
               {
                 ...request.config,
+                ...chatConfig,
                 ...(request.agentId ? { agentId: request.agentId } : {}),
-                selectedModel: request.selectedModel,
+                selectedModel: chatAgent?.chat
+                  ? {
+                      modelService: chatAgent.chat.modelService,
+                      model: chatAgent.chat.model,
+                    }
+                  : request.selectedModel,
                 projectId: request.projectId,
                 effort: request.effort,
                 source: request.source ?? 'panel',
@@ -836,6 +941,7 @@ export function createChatRoutes(
         context,
         request.agentId ?? (await conversationAgentId(id)),
       );
+      await requireConversationChatAgent(context, id, request.selectedModel);
       await agent.send([{ role: 'user', content: parts }], {
         agentId: request.agentId,
         runnerId: request.runnerId,
@@ -923,6 +1029,7 @@ export function createChatRoutes(
         { sessionId: id },
       );
       await mayChatWith(context, await conversationAgentId(id));
+      await requireConversationChatAgent(context, id, request.selectedModel);
       const seq = await agent.queue(
         [{ role: 'user', content: request.message.parts }],
         {
@@ -1001,6 +1108,11 @@ export function createChatRoutes(
     conversationParam,
     apiValidator('json', OnlineAgentResendSchema),
     async (context) => {
+      await requireConversationChatAgent(
+        context,
+        conversationId(context),
+        undefined,
+      );
       const agent = await services.onlineAgent.realtime(trusted(context), {
         sessionId: conversationId(context),
       });
@@ -1507,6 +1619,12 @@ export function createChatRoutes(
     ),
     async (context) => {
       const input = context.req.valid('json');
+      if (input.selectedModel)
+        await requireConversationChatAgent(
+          context,
+          conversationId(context),
+          input.selectedModel,
+        );
       const config = await services.onlineAgent.configure(
         trusted(context),
         conversationId(context),
@@ -1622,7 +1740,7 @@ export function createChatRoutes(
         },
       }),
       description:
-        "Sets the team's default chat agent, an enabled agent everyone may chat with (400 `AGENT_CHAT_LIMITED` for one limited to roles). Needs `agents.agents` manage.",
+        "Sets the team's default chat agent, an enabled agent everyone may chat with (400 `AGENT_CHAT_LIMITED` for one limited to roles); 400 `READ_ONLY` while the configuration names it (`agents.defaultAgent`). Needs `agents.agents` manage.",
       responses: {
         200: dataResponse(ChatSettingsSchema),
         ...apiErrorResponses,

@@ -321,3 +321,35 @@ logging:
 #       type: mail-example-microsoft
 #     demo-imap-smtp:
 #       type: mail-example-imap-smtp
+
+# Agents and the model services Chat Agents answer through, read-only in the application: change them here and
+# restart every instance. Each entry is merged by key over server/config/agents.ts. An entry with a problem is skipped
+# with a warning shown on the Agent page; only a section that cannot be read stops the start. Keys come from the
+# environment (apiKeyEnv). Services and agents an earlier version stored keep working, read-only, while
+# legacyDatabase is true; the Agent page's "Export as configuration" writes them in this shape.
+# See node_modules/@nocobase/app-plugin-agents/docs/agents-config.md. Remove the comment markers to use it.
+# agents:
+#   defaultAgent: daily
+#   legacyDatabase: true
+#   modelServices:
+#     services:
+#       deepseek:
+#         provider: deepseek
+#         apiKeyEnv: DEEPSEEK_API_KEY
+#       # A service lists only models no agent names, such as a knowledge base's embeddings.
+#       openai:
+#         provider: openai
+#         apiKeyEnv: OPENAI_API_KEY
+#         models:
+#           - { value: text-embedding-3-small, kind: embedding, dimensions: 1536 }
+#   agents:
+#     daily:
+#       chat: { service: deepseek, model: deepseek-chat }
+#       name: { en-US: Daily assistant, zh-CN: 日常助手 }
+#       description: Answers everyday questions and looks up data
+#       effort: low
+#     reviewer:
+#       coding: { tool: codex, model: gpt-5.5 }
+#       description: Code review and CI failure analysis
+#       permissionMode: plan
+#       chatRoles: [developer]

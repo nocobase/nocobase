@@ -14,6 +14,7 @@ import {
   type AgentName,
   type AgentSource,
   type AgentStatus,
+  type ChatAgentModel,
   type RunnerModelEntry,
 } from '../../../shared/agents.js';
 import type { I18nText } from '../../../shared/i18n.js';
@@ -43,6 +44,8 @@ export interface AgentRecord {
   readonly maxAttempts: number;
   readonly toolPolicy: Readonly<Record<string, unknown>> | null;
   readonly chatRoles: unknown;
+  /** `config` when the configuration defines it; null (or absent before the column) when stored before. */
+  readonly definedBy?: string | null;
   readonly lastClaimAt: string | null;
   readonly lastReportedAt: string | null;
   readonly archivedAt: string | null;
@@ -86,6 +89,30 @@ export function entriesOf(value: unknown): RunnerModelEntry[] {
   return entries;
 }
 
+/** A Chat Agent's stored entry, `{ modelService, model, effort, webSearch }`; null when there is none. */
+export function chatEntryOf(value: unknown): ChatAgentModel | null {
+  let list: unknown = value;
+  if (typeof list === 'string') {
+    try {
+      list = JSON.parse(list) as unknown;
+    } catch {
+      return null;
+    }
+  }
+  const first = Array.isArray(list) ? (list as unknown[])[0] : null;
+  if (first === null || typeof first !== 'object') return null;
+  const raw = first as Record<string, unknown>;
+  const modelService = text(raw.modelService);
+  const model = text(raw.model);
+  if (!modelService || !model) return null;
+  return {
+    modelService,
+    model,
+    effort: text(raw.effort),
+    webSearch: raw.webSearch !== false,
+  };
+}
+
 /** A runner agent is one tool and model; a stored entry may supply its existing reasoning effort. */
 export function runnerModelEntries(
   record: Pick<AgentRecord, 'source' | 'tool' | 'model' | 'modelEntries'>,
@@ -112,9 +139,17 @@ export function runnerModelEntries(
 /** A stored `{ key, ns }` i18n reference, or null. */
 function i18nTextOf(value: unknown): I18nText | null {
   const object = jsonObject(value);
-  return typeof object.key === 'string' && typeof object.ns === 'string'
-    ? { key: object.key, ns: object.ns }
-    : null;
+  if (typeof object.key !== 'string' || typeof object.ns !== 'string')
+    return null;
+  const values = jsonObject(object.values);
+  const texts = Object.fromEntries(
+    Object.entries(values).filter(
+      (entry): entry is [string, string] => typeof entry[1] === 'string',
+    ),
+  );
+  return Object.keys(texts).length
+    ? { key: object.key, ns: object.ns, values: texts }
+    : { key: object.key, ns: object.ns };
 }
 
 /** The stored roles who may chat, or null for everyone (a missing column reads as everyone too). */
@@ -137,7 +172,10 @@ function chatRolesOf(value: unknown): readonly string[] | null {
 export function toAgent(record: AgentRecord): Agent {
   const toolPolicy =
     record.toolPolicy === null ? null : jsonObject(record.toolPolicy);
-  const source: AgentSource = record.source === 'system' ? 'system' : 'runner';
+  const source: AgentSource =
+    record.source === 'system' || record.source === 'service'
+      ? record.source
+      : 'runner';
   const isRunner = record.source === 'runner';
   const status: AgentStatus =
     !isRunner && (record.deletedAt || record.archivedAt)
@@ -154,6 +192,7 @@ export function toAgent(record: AgentRecord): Agent {
     avatar: record.avatar,
     source,
     status,
+    chat: source === 'service' ? chatEntryOf(record.modelEntries) : null,
     tool: isTool(record.tool) ? record.tool : null,
     model: record.model,
     modelEntries: runnerModelEntries(record),
@@ -164,6 +203,9 @@ export function toAgent(record: AgentRecord): Agent {
     toolPolicy,
     chatRoles: chatRolesOf(record.chatRoles),
     lastReportedAt: record.lastReportedAt,
+    ...(source === 'runner'
+      ? { definedBy: record.definedBy === 'config' ? 'config' : 'database' }
+      : {}),
     revision: Number(record.revision),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
@@ -249,8 +291,16 @@ export async function insertAgent(
   conn: DatabaseConnection,
   values: Omit<
     AgentRecord,
-    'lastClaimAt' | 'archivedAt' | 'deletedAt' | 'revision' | 'chatRoles'
-  >,
+    | 'lastClaimAt'
+    | 'archivedAt'
+    | 'deletedAt'
+    | 'revision'
+    | 'chatRoles'
+    | 'definedBy'
+  > & {
+    readonly chatRoles?: readonly string[] | null;
+    readonly definedBy?: string | null;
+  },
 ): Promise<void> {
   await agentsRepo(conn).createOne({
     values: {

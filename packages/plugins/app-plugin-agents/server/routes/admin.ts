@@ -32,6 +32,9 @@ import {
  *   they may see; and `GET /agents/usage/models`, the model use outside runs, rows only for the same readers.
  *   Other reports are the application's: it reads them from `agents.reporting`.
  */
+import { configExport } from '../core/agents/config-export.js';
+import { unregisteredProviders } from '../core/agents/definitions.js';
+import { modelProviderOf } from '../online/provider-registry.js';
 import {
   apiErrorResponse,
   apiErrorResponses,
@@ -90,6 +93,7 @@ import {
   invalid,
   notFound,
   precondition,
+  readOnly,
 } from '../kernel/errors.js';
 import {
   decodePageToken,
@@ -107,13 +111,14 @@ import {
   AgentHistoryQuery,
   AgentParams,
   AgentNameSchema,
-  AgentSchema,
   AgentViewSchema,
   AvailableModelSchema,
   AvailableModelGroupSchema,
   AvailableModelsQuerySchema,
   BriefPreviewSchema,
   RunnerAgentCreateInputSchema,
+  AgentsConfigStatusSchema,
+  AgentsConfigExportSchema,
   ModelUsageReportSchema,
   PageMetaSchema,
   PageTokenMetaSchema,
@@ -557,35 +562,18 @@ export function createAdminRoutes(
     can('agents.agents', 'manage'),
     describeRoute({
       tags,
-      summary: 'Create an agent from an available model',
+      summary: 'Create an agent from an available model (refused)',
       operationId: 'agentsCreateRunnerAgent',
-      ...cliRoute({
-        command: 'agent create',
-        bodyFile: 'input',
-        flags: { description: { name: 'good-at', contentFile: true } },
-        examples: [
-          'agent create --tool gemini --model gemini-2.5-pro --good-at "..."',
-        ],
-      }),
       description:
-        'Creates and enables an agent for an available model. An existing agent for the same tool and model returns `AGENT_EXISTS` and can be enabled from the agent list. Needs `agents.agents` manage.',
+        'Refused with 400 `READ_ONLY`: agents are defined in the configuration (`agents.agents`).',
       responses: {
-        201: dataResponse(AgentSchema),
-        400: apiErrorResponse(
-          400,
-          'An agent for this tool and model already exists (`AGENT_EXISTS`), no description was given (`GOOD_AT_REQUIRED`), or the effort is not one its tool takes (`EFFORT_UNSUPPORTED`).',
-        ),
+        400: apiErrorResponse(400, 'Always: `READ_ONLY`.'),
         ...apiErrorResponses,
       },
     }),
     apiValidator('json', RunnerAgentCreateInputSchema),
-    async (context) => {
-      const data = await services.agents.createFromAvailable(
-        context.req.valid('json'),
-        caller(context).userId,
-      );
-      context.status(201);
-      return context.json({ data });
+    () => {
+      throw readOnly('Agents');
     },
   );
 
@@ -609,6 +597,81 @@ export function createAdminRoutes(
     async (context) => {
       const data = await services.agents.directory(services.tx.read());
       return context.json({ data, meta: { total: data.length } });
+    },
+  );
+
+  // What the configuration defines (`docs/agents-config.md`) and what is wrong in it: the Agent page's notice.
+  router.get(
+    '/configStatus',
+    guard,
+    can('agents.agents', 'read'),
+    describeRoute({
+      tags,
+      summary: 'Read the agents configuration status',
+      operationId: 'agentsConfigStatus',
+      ...cliRoute({ command: 'agent config-status' }),
+      description:
+        'Whether the configuration defines model services and agents, whether those stored before are still read, and each problem found: an item with an `error` is left out. Needs `agents.agents` read.',
+      responses: {
+        200: dataResponse(AgentsConfigStatusSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    (context) =>
+      context.json({
+        data: {
+          problems: [
+            ...services.definitions.problems,
+            ...unregisteredProviders(services.definitions, modelProviderOf),
+          ],
+          agentsConfigured: services.definitions.agentsConfigured,
+          servicesConfigured: services.definitions.servicesConfigured,
+          legacyDatabase: services.definitions.legacyDatabase,
+        },
+      }),
+  );
+
+  // The services and agents in use as config.yml's `agents` section: how an older deployment moves to configuration.
+  router.get(
+    '/configExport',
+    guard,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Export the agents configuration',
+      operationId: 'agentsConfigExport',
+      ...cliRoute({ command: 'agent config-export' }),
+      description:
+        'The model services and agents in use, written as the `agents` section of config.yml. Keys are never written: each service gets an `apiKeyEnv` to set. Needs `agents.agents` manage.',
+      responses: {
+        200: dataResponse(AgentsConfigExportSchema),
+        ...apiErrorResponses,
+      },
+    }),
+    async (context) => {
+      const keys = new Map(
+        services.definitions.agents.map((agent) => [agent.id, agent.key]),
+      );
+      const agents = [
+        ...(services.models.enabled ? await services.chatAgents.list() : []),
+        ...(await services.agents.list()).filter(
+          (agent) => agent.source === 'runner',
+        ),
+      ].map((agent) => {
+        const key = keys.get(agent.id);
+        return key ? { ...agent, configKey: key } : agent;
+      });
+      return context.json({
+        data: {
+          yaml: configExport({
+            services: services.models.enabled
+              ? await services.models.services.list()
+              : [],
+            agents,
+            defaultAgentId: services.definitions.defaultAgentId,
+          }),
+        },
+      });
     },
   );
 
@@ -2084,9 +2147,11 @@ export function createAdminRoutes(
     agentParam,
     async (context) => {
       const who = caller(context);
-      const agent = await services.agents.get(
-        context.req.valid('param').agentId,
-      );
+      const agentId = context.req.valid('param').agentId;
+      // A Chat Agent is not stored: the configuration (or a stored service) makes it.
+      const agent =
+        (await services.chatAgents.get(agentId)) ??
+        (await services.agents.get(agentId));
       const [data] = await agentViews(services.tx.read(), [agent], {
         availability: services.availability,
         suggestion: services.agents.suggestion,
@@ -2094,6 +2159,9 @@ export function createAdminRoutes(
         canEdit: await who.can('agents.agents', 'manage'),
         now: services.clock.now(),
         actionsOf: services.agentActions,
+        modelServices: services.models.enabled
+          ? await services.models.services.list()
+          : [],
       });
       return context.json({ data });
     },
@@ -2205,45 +2273,20 @@ export function createAdminRoutes(
       tags,
       summary: 'Update an agent',
       operationId: 'agentsUpdateAgent',
-      ...cliRoute({
-        command: 'agent update',
-        args: ['agentId'],
-        flags: {
-          agentId: { name: 'agent' },
-          description: { name: 'good-at', contentFile: true },
-        },
-        examples: [
-          'agent update <agent> --good-at "Code review" --enabled --expected-revision 2',
-          'agent update <agent> --no-enabled --expected-revision 3',
-        ],
-      }),
       description:
-        "Writes what an agent discovered from runners is good at, its default reasoning effort, and enables or disables it, against the revision the edit was made from. An agent is enabled only with a description. Disabling withdraws its queued runs. An application's own agent is changed through the application. Needs `agents.agents` manage.",
+        'Refused with 400 `READ_ONLY`: agents are defined in the configuration (`agents.agents`).',
       responses: {
-        200: dataResponse(AgentSchema),
-        400: apiErrorResponse(
-          400,
-          'Enabling without a description (`GOOD_AT_REQUIRED`), an effort its tool does not take (`EFFORT_UNSUPPORTED`), or an application’s own agent (`AGENT_MANAGED`).',
-        ),
-        404: noAgent,
-        409: apiErrorResponse(
-          409,
-          'Someone changed the agent since the revision named (`REVISION_CONFLICT`, `metadata.revision`).',
-        ),
+        400: apiErrorResponse(400, 'Always: `READ_ONLY`.'),
         ...apiErrorResponses,
       },
     }),
     agentParam,
     apiValidator('json', AgentPatchSchema),
-    async (context) =>
-      context.json({
-        data: await services.agents.update(
-          context.req.valid('param').agentId,
-          caller(context).userId,
-          context.req.valid('json'),
-        ),
-      }),
+    () => {
+      throw readOnly('Agents');
+    },
   );
+
   router.get(
     '/:agentId/previewBrief',
     guard,

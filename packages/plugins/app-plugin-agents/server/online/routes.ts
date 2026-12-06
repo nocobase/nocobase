@@ -18,7 +18,8 @@ import type { Hono, MiddlewareHandler } from 'hono';
 
 import type { SettingsAction } from '../../shared/access.js';
 import type { Agents } from '../composition.js';
-import { forbidden } from '../kernel/errors.js';
+import { chatAgentModels, usableChatAgents } from '../core/agents/index.js';
+import { forbidden, readOnly } from '../kernel/errors.js';
 import { domainRouter } from '../kernel/http.js';
 import type { AdminEnv } from '../routes/admin.js';
 import { tags } from '../routes/openapi.js';
@@ -85,7 +86,7 @@ export function createModelRoutes(
         columns: ['name', 'title', 'provider', 'models'],
       }),
       description:
-        'The enabled model services and their models of one kind (`chat` by default), for whoever picks a model; names only, never keys.',
+        'The enabled model services and their models of one kind (`chat` by default), for whoever picks a model; names only, never keys. With `chatAgents`, only the chat models that are enabled Chat Agents the caller may chat with, each labelled with its agent’s name: the chat panel’s list.',
       responses: {
         200: listResponse(ModelCatalogServiceSchema),
         ...apiErrorResponses,
@@ -93,10 +94,35 @@ export function createModelRoutes(
     }),
     apiValidator('query', ModelCatalogQuery),
     async (context) => {
-      const { services } = await online.gateway.catalog(
-        context.req.valid('query').kind,
+      const query = context.req.valid('query');
+      const { services } = await online.gateway.catalog(query.kind);
+      if (!query.chatAgents || query.kind !== 'chat')
+        return context.json({
+          data: services,
+          meta: { total: services.length },
+        });
+      // The chat panel's list: only the models people added as Chat Agents and the caller may talk to.
+      const usable = usableChatAgents(
+        await agents.chatAgents.list(),
+        await online.services.list(),
+        await context.get('caller').chatAudience(),
       );
-      return context.json({ data: services, meta: { total: services.length } });
+      // The team default Agent first, so the panel starts with it.
+      const teamDefault = agents.definitions.defaultAgentId;
+      const first = (service: (typeof services)[number]) =>
+        service.models.some((model) => model.agent?.id === teamDefault);
+      const listed = chatAgentModels(services, usable).map((service) => ({
+        ...service,
+        models: [
+          ...service.models.filter((model) => model.agent?.id === teamDefault),
+          ...service.models.filter((model) => model.agent?.id !== teamDefault),
+        ],
+      }));
+      const data = [
+        ...listed.filter(first),
+        ...listed.filter((service) => !first(service)),
+      ];
+      return context.json({ data, meta: { total: data.length } });
     },
   );
   router.post(
@@ -180,14 +206,8 @@ export function createModelRoutes(
       tags,
       summary: 'Create a model service',
       operationId: 'agentsCreateModelService',
-      ...cliRoute({
-        command: 'service create',
-        bodyFile: 'file',
-        flags: { apiKey: { prompt: true } },
-        examples: ['service create --title OpenAI --provider openai'],
-      }),
       description:
-        'Needs `agents.services` manage. The key is stored encrypted and never answered.',
+        'Refused with 400 `READ_ONLY`: model services are defined in the configuration (`agents.modelServices.services`).',
       responses: {
         201: dataResponse(ModelServiceViewSchema, 'Created.'),
         400: invalidConnection,
@@ -195,11 +215,9 @@ export function createModelRoutes(
       },
     }),
     apiValidator('json', CreateServiceSchema),
-    async (context) =>
-      context.json(
-        { data: await online.services.create(context.req.valid('json')) },
-        201,
-      ),
+    () => {
+      throw readOnly('Model services');
+    },
   );
   // The models a provider lists over a connection being edited or saved.
   router.post(
@@ -259,14 +277,8 @@ export function createModelRoutes(
       tags,
       summary: 'Update a model service',
       operationId: 'agentsUpdateModelService',
-      ...cliRoute({
-        command: 'service update',
-        args: ['serviceName'],
-        bodyFile: 'file',
-        flags: { serviceName: { name: 'service' } },
-      }),
       description:
-        'Needs `agents.services` manage. An omitted key keeps the stored one; `null` removes it.',
+        'Refused with 400 `READ_ONLY`: model services are defined in the configuration (`agents.modelServices.services`).',
       responses: {
         200: dataResponse(ModelServiceViewSchema),
         400: invalidConnection,
@@ -276,13 +288,9 @@ export function createModelRoutes(
     }),
     serviceParam,
     apiValidator('json', UpdateServiceSchema),
-    async (context) =>
-      context.json({
-        data: await online.services.update(
-          context.req.valid('param').serviceName,
-          context.req.valid('json'),
-        ),
-      }),
+    () => {
+      throw readOnly('Model services');
+    },
   );
   router.delete(
     '/services/:serviceName',
@@ -292,13 +300,8 @@ export function createModelRoutes(
       tags,
       summary: 'Delete a model service',
       operationId: 'agentsDeleteModelService',
-      ...cliRoute({
-        command: 'service delete',
-        args: ['serviceName'],
-        flags: { serviceName: { name: 'service' } },
-        confirm: 'Delete this model service? Agents using it stop answering.',
-      }),
-      description: 'Needs `agents.services` manage.',
+      description:
+        'Refused with 400 `READ_ONLY`: model services are defined in the configuration (`agents.modelServices.services`).',
       responses: {
         204: emptyResponse(),
         404: noService,
@@ -306,9 +309,8 @@ export function createModelRoutes(
       },
     }),
     serviceParam,
-    async (context) => {
-      await online.services.remove(context.req.valid('param').serviceName);
-      return context.body(null, 204);
+    () => {
+      throw readOnly('Model services');
     },
   );
   return router;

@@ -41,6 +41,13 @@ import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
 import { agentsSecurityFragment } from '../routes/openapi.js';
 import { agentsToken } from '../tokens.js';
+import {
+  resolveAgentDefinitions,
+  type AgentDefinitionInput,
+  type AgentDefinitions,
+  type ModelServicesInput,
+} from '../core/agents/definitions.js';
+import { modelProviderOf } from '../online/provider-registry.js';
 import { installBusinessActionFallbacks } from './business-actions.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { CommandSurface } from '../online/sandbox/types.js';
@@ -51,8 +58,17 @@ import {
 
 /** `agents` in the application's configuration. */
 export interface AgentsConfig {
-  /** Enable application-hosted model services. Runner models are independent. Defaults to true. */
-  readonly modelServices?: boolean;
+  /**
+   * Application-hosted model services: `false` turns them off, `true` (the default) keeps them on, and an object
+   * defines the services (`services`) as well; see `docs/agents-config.md`. Runner models are independent.
+   */
+  readonly modelServices?: ModelServicesInput;
+  /** The agents, by key: a Chat Agent (`chat`) or a Coding Agent (`coding`); see `docs/agents-config.md`. */
+  readonly agents?: Readonly<Record<string, AgentDefinitionInput>>;
+  /** The key of the team default Agent. */
+  readonly defaultAgent?: string;
+  /** Whether services and agents stored before configuration defined them are still read. Defaults to true. */
+  readonly legacyDatabase?: boolean;
   readonly uiRecovery?: OnlineAgentRecoveryConfig;
   readonly fileInputs?: import('../online/files/types.js').FileInputsConfig;
   /**
@@ -103,6 +119,17 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = ACCESS_NAMESPACE;
   private readonly releases: (() => void)[] = [];
   private surface: CliSurface | undefined;
+
+  /** The configuration's model services and agents, each problem logged once as a warning. */
+  private definitions(config: AgentsConfig | undefined): AgentDefinitions {
+    const definitions = resolveAgentDefinitions(config, {
+      provider: (type) => modelProviderOf(type),
+      env: (name) => process.env[name],
+    });
+    for (const problem of definitions.problems)
+      console.warn(`Agents configuration, ${problem.path}: ${problem.message}`);
+    return definitions;
+  }
 
   /** Historical command surface, with execution-local authentication and cancellation. */
   private commandsOf(
@@ -181,7 +208,8 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     this.app.container.singleton(agentsToken, (resolver) => {
       const config = this.app.config.get<AgentsConfig>('agents');
       return createAgents({
-        modelServices: config?.modelServices,
+        modelServices: config?.modelServices !== false,
+        definitions: this.definitions(config),
         limitForDisk: resolver.has(driveManagerToken)
           ? (disk) => resolver.resolve(driveManagerToken).getUploadLimit(disk)
           : undefined,
@@ -298,8 +326,11 @@ export class AgentsProvider extends ServiceProvider<AppPluginApplication> {
     // Command hosts also start Providers, but do not replace the serving process. Detected by
     // `consoleLogStream`, which `app-cli` sets to `stderr` for a command and leaves unset for
     // `start`/`dev`; a host that changes this logging configuration would need another signal.
-    if (this.app.consoleLogStream !== 'stderr')
+    if (this.app.consoleLogStream !== 'stderr') {
       await services.onlineAgent.recoverAtStartup();
+      // The configuration's Coding Agents get their rows; commands leave them to the serving process.
+      await services.applyConfiguration();
+    }
     this.announce(services);
     // The run token, runner key and registration token as security schemes of the API document.
     if (container.has(apiDocsToken))

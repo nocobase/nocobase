@@ -81,18 +81,14 @@ describe('registered model providers', () => {
         .status,
     ).toBe(403);
 
-    const created = await h.request('POST', '/agents/services', {
-      ...ADMIN,
-      body: {
-        title: 'Acme',
-        provider: 'acme',
-        baseUrl: mock.url,
-        apiKey: 'acme-key',
-        models: [{ value: 'acme-1' }],
-      },
+    const created = await h.services.models.services.create({
+      title: 'Acme',
+      provider: 'acme',
+      baseUrl: mock.url,
+      apiKey: 'acme-key',
+      models: [{ value: 'acme-1' }],
     });
-    expect(created.status).toBe(201);
-    expect(created.body.data).toMatchObject({ name: 'acme', provider: 'acme' });
+    expect(created).toMatchObject({ name: 'acme', provider: 'acme' });
 
     const services = h.services.models.services;
     expect(await services.models({ service: 'acme' })).toEqual({

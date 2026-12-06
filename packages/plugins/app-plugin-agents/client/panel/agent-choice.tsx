@@ -89,6 +89,7 @@ export function NewChatChoice({
       disabled={disabled ?? false}
       showHint={native ? false : undefined}
       appearance='toolbar'
+      flat
       className='h-7 shrink px-1.5 @md:px-2'
       data-testid='chat-agent-picker'
     />

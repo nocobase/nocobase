@@ -38,19 +38,6 @@ export function sortServices(
     .map(({ service }) => service);
 }
 
-/** The title a new service of `provider` is given: the provider's, numbered when a service has it already. */
-export function newServiceTitle(
-  provider: ModelProviderOption,
-  services: readonly ModelServiceView[],
-): string {
-  const taken = new Set(services.map((service) => service.title));
-  if (!taken.has(provider.title)) return provider.title;
-  for (let n = 2; ; n += 1) {
-    const title = `${provider.title} ${n}`;
-    if (!taken.has(title)) return title;
-  }
-}
-
 /** One row of a service's model list: its id, whether the service offers it, and its kind (as set, or as guessed). */
 export interface ModelRow {
   readonly id: string;
@@ -165,12 +152,6 @@ export function testModelOf(
   return models.find((model) => model.kind === 'chat') ?? models[0] ?? null;
 }
 
-/** Whether a base URL can be saved: empty (the provider's default) or an http(s) address. */
-export function validBaseUrl(value: string): boolean {
-  const url = value.trim();
-  return !url || /^https?:\/\/\S+$/iu.test(url);
-}
-
 /** The base URL to send: null when it is empty or the provider's default. */
 export function baseUrlOf(
   value: string,
@@ -210,4 +191,40 @@ export function serviceStatus(
     return 'noKey';
   if (service.models.length === 0) return 'noModels';
   return 'on';
+}
+
+const scalar = (value: string): string => JSON.stringify(value);
+
+/**
+ * A service as `agents.modelServices.services` writes it (`docs/agents-config.md`), with the models ticked: what is
+ * pasted into config.yml to offer them. The key is never written, only the variable to set it in.
+ */
+export function serviceSnippet(
+  service: ModelServiceView,
+  models: readonly ModelOption[],
+): string {
+  const env = `${service.name.toUpperCase().replace(/[^A-Z0-9]+/gu, '_')}_API_KEY`;
+  const lines = [`${service.name}:`, `  provider: ${scalar(service.provider)}`];
+  const values = service.titleText?.values;
+  if (values) {
+    lines.push('  title:');
+    for (const [locale, text] of Object.entries(values))
+      lines.push(`    ${locale}: ${scalar(text)}`);
+  } else if (service.title !== service.name)
+    lines.push(`  title: ${scalar(service.title)}`);
+  if (service.baseUrl) lines.push(`  baseUrl: ${scalar(service.baseUrl)}`);
+  lines.push(`  apiKeyEnv: ${env}`);
+  if (!service.enabled) lines.push('  enabled: false');
+  if (models.length) {
+    lines.push('  models:');
+    for (const model of models) {
+      const fields = [`value: ${scalar(model.value)}`];
+      if (model.label && model.label !== model.value)
+        fields.push(`label: ${scalar(model.label)}`);
+      if (model.kind !== 'chat') fields.push(`kind: ${model.kind}`);
+      if (model.dimensions) fields.push(`dimensions: ${model.dimensions}`);
+      lines.push(`    - { ${fields.join(', ')} }`);
+    }
+  }
+  return `${lines.join('\n')}\n`;
 }

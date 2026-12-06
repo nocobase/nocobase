@@ -21,16 +21,6 @@ const idID: LocaleResource<typeof enUS> = {
       'Perubahan kecil, suntingan mekanis dan pengujian, murah dan cepat; juga analisis kegagalan CI.',
     explanation: 'Memahami kebutuhan, penjelasan dan penulisan usulan.',
   },
-  goodAtTemplates: {
-    fill: 'Isi dari templat',
-    design: 'Desain dan peninjauan',
-    large: 'Implementasi besar',
-    review: 'Peninjauan kode dan CI',
-    routine: 'Implementasi rutin',
-    small: 'Perubahan kecil',
-    explanation: 'Penjelasan dan usulan',
-    undo: 'Urungkan',
-  },
   actions: {
     back: 'Kembali',
     cancel: 'Batal',
@@ -117,7 +107,7 @@ const idID: LocaleResource<typeof enUS> = {
     unavailableNow: 'Tidak tersedia saat ini',
     title: 'Agen',
     description:
-      'Tambahkan Agent dari model yang dilaporkan lingkungan runtime. Lead Agent menyerahkan setiap langkah tugas kepada Agent yang deskripsinya sesuai.',
+      'Chat Agent memakai kunci API penyedia model; Coding Agent memakai alat coding di runtime.',
     fromRunners: 'Agen dari runner',
     display: {
       search: 'Model atau penyedia pencarian',
@@ -183,66 +173,14 @@ const idID: LocaleResource<typeof enUS> = {
       reportedBy_other: 'Dilaporkan oleh runner online {{count}}: {{names}}.',
       noRunnerNow: 'Tidak ada runner yang memilikinya yang online sekarang.',
       goodAtHint:
-        'Lead Agent memutuskan apa yang akan diserahkan kepada Agent ini dengan kata-kata ini. Katakan apa yang cocok dan apa yang tidak.',
+        'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
       goodAtRequired: 'Tulis kelebihannya sebelum mengaktifkannya.',
-      effortHint:
-        'Lead Agent tidak dapat mengubahnya ketika penyerahan pekerjaan.',
+      effortHint: 'Tingkat yang dipakai agen saat bekerja.',
       personalOnly:
-        'Hanya lingkungan runtime pribadi yang memilikinya: Lead Agent hanya menyerahkan tugas yang dimulai pemiliknya.',
+        'Hanya runtime pribadi yang memilikinya: agen ini hanya menerima pekerjaan yang dimulai pemiliknya.',
     },
     edit: {
-      button: 'Edit',
-      buttonFor: 'Sunting {{name}}',
-      title: 'Sunting {{name}}',
       enabled: 'Aktif',
-      done: '{{name}} disimpan',
-      model: 'Model',
-    },
-    available: {
-      open: 'Tambahkan Agent',
-      title: 'Model yang tersedia',
-      description:
-        'Hanya alat yang dicentang di runtime yang akan dideteksi dan ditampilkan di sini. Kombinasi yang direkomendasikan aplikasi akan membuat dan mengaktifkan dirinya sendiri begitu runner melaporkannya; tambahkan Agent dari yang lainnya.',
-      recommended: 'Diaktifkan otomatis saat dilaporkan',
-      added: 'Ditambahkan',
-      add: 'Tambahkan',
-      status: {
-        available: 'Tersedia',
-        needsSetup: 'Perlu disiapkan',
-        versionTooOld: 'Versi terlalu lama',
-        failed: 'Deteksi gagal',
-      },
-      details: 'Detail alat',
-      setupCommand: 'Jalankan {{command}} di runtime.',
-      setupUnknown:
-        'Alat ini perlu disiapkan, tetapi kami tidak tahu perintahnya.',
-      upgradeAdvice:
-        'Perbarui alat dan adaptor ACP ke rilis terbaru di runtime, lalu segarkan deteksi.',
-      minimumVersionUnknown:
-        'Versi minimum alat yang didukung tidak diketahui. Lihat dokumentasi kompatibilitas alat.',
-      noDetail: 'Alat ini tidak memberikan detail lebih lanjut.',
-      showMore: 'Tampilkan lebih banyak',
-      showLess: 'Tampilkan lebih sedikit',
-      groupSearchPlaceholder: 'Cari model alat ini',
-      group_one: '{{tool}} · {{count}} model · {{runners}}',
-      group_other: '{{tool}} · {{count}} model · {{runners}}',
-      runners_one: '{{count}} runner',
-      runners_other: '{{count}} runner',
-      noModels: 'Tidak ada model di sini.',
-      selectedCount_one: '{{count}} dipilih',
-      selectedCount_other: '{{count}} dipilih',
-      addSelected: 'Tambahkan {{count}}',
-      confirmTitle_one: 'Tambahkan {{count}} Agent',
-      confirmTitle_other: 'Tambahkan {{count}} Agent',
-      confirmAction_one: 'Tambahkan {{count}}',
-      confirmAction_other: 'Tambahkan {{count}}',
-      goodAtNeeded: 'Apa keahliannya?',
-      addedCount_one: '{{count}} Agent ditambahkan.',
-      addedCount_other: '{{count}} Agent ditambahkan.',
-      addedPartial:
-        '{{succeeded}} ditambahkan, {{failed}} tidak dapat ditambahkan. Alasan ada di bawah masing-masing.',
-      addFailed:
-        '{{failed}} tidak dapat ditambahkan. Alasan ada di bawah masing-masing; coba lagi.',
     },
     chatRoles: {
       label: 'Siapa yang dapat mengobrol',
@@ -282,11 +220,113 @@ const idID: LocaleResource<typeof enUS> = {
       skillsNone: 'Belum ada keterampilan bawaan tim.',
       skillsUnavailable: 'Anda perlu izin untuk melihat keterampilan.',
     },
+    kinds: {
+      all: 'Semua',
+      chat: 'Chat Agent',
+      coding: 'Coding Agent',
+      filterLabel: 'Filter menurut jenis',
+      badgeChat: 'Chat',
+      badgeCoding: 'Coding',
+      chatHint:
+        'Memakai layanan model yang dikonfigurasi aplikasi. Menjawab pertanyaan, mencari data, dan sesuai izin menjalankan tindakan bisnis, misalnya mengonfigurasi draf persetujuan.',
+      codingHint:
+        'Memakai Codex, Claude Code, atau alat lain di runtime yang terhubung. Membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
+    },
+    search: 'Cari agen',
+    pageDescription:
+      'Chat Agent terhubung melalui kunci API penyedia model: menjawab pertanyaan, mencari data, dan menjalankan tindakan bisnis sesuai izin. Coding Agent memakai alat coding di runtime: membaca dan menulis file, menjalankan perintah dan pengujian di direktori proyek.',
+    goodAtHint:
+      'Tulis untuk apa agen ini cocok dan tidak cocok: teks ini dibaca saat memilih agen.',
+    source: {
+      label: 'Sumber',
+      gone: 'Layanan model dihapus',
+      serviceUnavailable: '{{service}} · tidak tersedia',
+      modelUnavailable: '{{service}} · model tidak tersedia',
+      coding: '{{tool}} · {{where}}',
+      service: 'Penyedia',
+      tool: 'Alat coding',
+      keySet: 'Kunci API sudah diatur',
+      keyMissing: 'Tidak ada kunci API',
+      test: 'Uji koneksi',
+      testOk: 'Koneksi berfungsi',
+      testFailed: 'Koneksi gagal: {{message}}',
+      runners: 'Runtime',
+      chatSubtitle: 'Memakai API {{service}}; tidak perlu runtime',
+      codingSubtitle: 'Disediakan oleh {{tool}} di runtime',
+    },
+    effortModelDefault: 'Bawaan model',
+    settings: {
+      name: 'Nama',
+      capabilities: 'Kemampuan',
+      webSearch: 'Pencarian web',
+      webSearchHint: 'Boleh mencari di web saat menjawab',
+      webSearchUnsupported: 'Model ini tidak dapat mencari di web',
+      sandbox: 'Sandbox',
+      sandboxHint:
+        'Selalu aktif: menjalankan skrip dan menangani file di lingkungan terisolasi, dengan keterampilan bawaan.',
+      permission: 'Izin',
+      permissions: {
+        plan: 'Baca dan rencanakan',
+        acceptEdits: 'Ubah kode',
+        bypass: 'Tanpa batas',
+      },
+      permissionHints: {
+        plan: '“Baca dan rencanakan”: membaca kode dan merencanakan; tidak mengubah file.',
+        acceptEdits:
+          '“Ubah kode”: mengubah file di direktori kerja; perintah mengikuti kebijakan lokal runtime.',
+        bypass:
+          '“Tanpa batas”: menjalankan perintah apa pun tanpa bertanya, dalam kebijakan lokal runtime.',
+      },
+      actionsNote: 'Tindakan bisnis mengikuti izin orang yang mengobrol di',
+      rolesLink: 'Peran & izin',
+      skillsNote: '; keterampilan memakai',
+      skillsLink: 'keterampilan bawaan global',
+      delete: 'Hapus',
+      deleteTitle: 'Hapus {{name}}?',
+      deleteDescription:
+        'Agen ini tidak bisa dipilih lagi. Percakapannya tetap bisa dibaca tetapi tidak bisa dilanjutkan. Anda bisa menambahkannya lagi nanti.',
+      deleted: '{{name}} dihapus',
+    },
     teamDefault: {
       label: 'Agen bawaan tim',
       none: 'Tidak ada',
       hint: 'Percakapan baru dimulai dengan agen ini kecuali pengguna memilih agen bawaannya sendiri. Hanya agen aktif yang dapat diajak mengobrol oleh semua anggota yang dapat menjadi agen bawaan tim.',
       saved: 'Agen bawaan tim disimpan',
+    },
+    config: {
+      source: 'Didefinisikan di',
+      fromConfig: 'Konfigurasi',
+      fromDatabase: 'Basis data (versi lama)',
+      readOnlyHint:
+        'Didefinisikan di config.yml: ubah di sana lalu mulai ulang aplikasi.',
+      legacyHint:
+        'Disimpan oleh versi lama dan hanya baca: ekspor ke config.yml untuk mengubahnya.',
+      whereToChange:
+        'Ubah bagian agents di config.yml, lalu mulai ulang aplikasi.',
+      copy: 'Salin konfigurasi',
+      copied: 'Disalin. Tempelkan ke bagian agents di config.yml.',
+      copyFailed: 'Tidak dapat menyalin. Pilih teks dan salin sendiri.',
+      problemsTitle_one: 'Konfigurasi memiliki {{count}} masalah',
+      problemsTitle_other: 'Konfigurasi memiliki {{count}} masalah',
+      problemsHint:
+        'Setiap entri di bawah dilewati sampai diperbaiki di config.yml dan aplikasi dimulai ulang.',
+      emptyTitle: 'Belum ada agen',
+      emptyHint:
+        'Agen dan layanan model didefinisikan di bagian agents pada config.yml. Mulai dari contoh ini, atur variabel kunci API, lalu mulai ulang aplikasi.',
+      export: 'Ekspor sebagai konfigurasi',
+      exportHint:
+        'Layanan model dan agen yang digunakan, sebagai bagian agents pada config.yml. Kunci API tidak diekspor: atur setiap variabel apiKeyEnv. Mulai ulang aplikasi setelah menempelkannya.',
+      exportFailed: 'Tidak dapat mengekspor konfigurasi',
+    },
+    reported: {
+      open: 'Model yang dilaporkan',
+      title: 'Model yang dilaporkan lingkungan runtime',
+      description:
+        'Model yang dilaporkan alat pemrograman di lingkungan runtime yang terhubung. Untuk menjadikannya Coding Agent, salin konfigurasinya ke bagian agents pada config.yml lalu mulai ulang aplikasi.',
+      declared: 'Dikonfigurasi',
+      none: 'Belum ada lingkungan runtime yang melaporkan model.',
+      runners_one: '{{count}} runner',
+      runners_other: '{{count}} runner',
     },
   },
   agentTypes: {
@@ -1518,15 +1558,9 @@ const idID: LocaleResource<typeof enUS> = {
     loadFailed: 'Tidak dapat memuat layanan model',
     empty: {
       title: 'Belum ada layanan model',
-      description:
-        'Setelah Anda menambahkan layanan model, Agent online dapat menjawabnya.',
-      readOnly: 'Minta administrator untuk menambahkan layanan model.',
     },
     add: {
-      open: 'Tambahkan layanan',
-      title: 'Tambahkan layanan model',
       provider: 'Jenis penyedia',
-      created: '{{title}} ditambahkan.',
     },
     status: {
       on: 'Aktif',
@@ -1535,31 +1569,15 @@ const idID: LocaleResource<typeof enUS> = {
       noModels: 'Tidak ada model yang aktif',
     },
     service: {
-      edit: 'Sunting {{title}}',
       defaultHost: 'Default penyedia',
-      actions: 'Tindakan lainnya untuk {{title}}',
-      turnOn: 'Nyalakan',
-      turnOff: 'Matikan',
-      turnedOn: '{{title}} aktif.',
-      turnedOff: '{{title}} mati.',
       name: 'Nama',
       enabled: 'Aktif',
       enabledHint:
         'Agent online hanya dapat menggunakan modelnya saat modelnya aktif.',
-      saved: '{{title}} disimpan.',
-      delete: 'Hapus',
-      deleteTitle: 'Hapus {{title}}?',
-      deleteDescription:
-        'Agen yang menggunakan modelnya berhenti menjawab sampai mereka diberikan model lain, dan harga modelnya dihapus.',
-      deleted: '{{title}} dihapus.',
     },
     connection: {
       apiKey: 'Kunci API',
-      keyPlaceholder: 'Tempelkan kunci API',
       baseUrl: 'URL dasar',
-      baseUrlHint: 'Kosong menggunakan default penyedia, {{url}}.',
-      baseUrlRequired: 'Alamat API penyedia.',
-      baseUrlInvalid: 'Basis URL dimulai dengan http:// atau https://.',
       test: 'Uji koneksi',
       testing: 'Pengujian…',
       testOk: 'Terhubung: {{model}} menjawab.',
@@ -1608,6 +1626,18 @@ const idID: LocaleResource<typeof enUS> = {
         embedding: 'penyematan {{count}}',
         rerank: 'peringkat ulang {{count}}',
       },
+    },
+    readOnly: {
+      page: 'Layanan model didefinisikan di bagian agents.modelServices pada config.yml. Ubah di sana lalu mulai ulang aplikasi.',
+      config:
+        'Didefinisikan di config.yml: ubah di sana lalu mulai ulang aplikasi.',
+      legacy:
+        'Disimpan oleh versi lama dan hanya baca: ekspor ke config.yml dari halaman Agen untuk mengubahnya.',
+      modelsHint:
+        'Centang model yang akan ditawarkan, lalu salin konfigurasi dan tempelkan ke config.yml.',
+      empty:
+        'Tambahkan layanan di agents.modelServices pada config.yml, lalu mulai ulang aplikasi.',
+      view: 'Lihat {{title}}',
     },
   },
   prices: {

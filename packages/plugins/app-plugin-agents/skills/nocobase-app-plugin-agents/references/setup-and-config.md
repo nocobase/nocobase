@@ -43,7 +43,7 @@ agents:
 
 - `agents.cli.name` defaults to `agents.app.id`; set it to the App's `nocobase.cli.bin` so runs install and call the same CLI the App serves.
 - Moving `agents.skills.disk` does not copy what is stored: copy `skills/blobs/` across first.
-- Model services, for the App's own model calls, are not configured here; they are added on the Models page or through the API.
+- Model services and agents are configured here too (`agents.modelServices`, `agents.agents`, `agents.defaultAgent`, `agents.legacyDatabase`) and are read-only in the App; see the package's `docs/agents-config.md` and the commented example in the template's `config.example.yml`. Restart every instance after changing them.
 - `secrets.keys` (the App's secrets service) must be set before variables or model service keys can be stored. `pnpm nocobase secrets rotate` reseals both stores.
 
 ## Pages and chat

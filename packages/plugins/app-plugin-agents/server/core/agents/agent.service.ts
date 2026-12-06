@@ -13,6 +13,7 @@
  * Disabling an agent withdraws its queued runs and announces `agent.removed`, so the application lets go of the work
  * it gave the agent.
  */
+import type { ConfiguredCodingAgent } from './definitions.js';
 import { createHash } from 'node:crypto';
 
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -27,10 +28,11 @@ import {
   type AgentChange,
   type AgentName,
   type AgentPatch,
+  type ChatAgentModel,
   type RunnerAgentCreateInput,
-  type RunnerModelEntry,
   type SystemAgentInput,
 } from '../../../shared/agents.js';
+import { isReasoningLevel, REASONING_LEVELS } from '../../../shared/models.js';
 import {
   uniqueAgentName,
   agentNameOf,
@@ -68,6 +70,9 @@ import {
 
 /** What changing an agent accepts. */
 export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
+  name: z.string().trim().max(200).optional().meta({
+    description: 'Its name; an empty name restores the generated one.',
+  }),
   description: z.string().max(10_000).nullable().optional().meta({
     description:
       'What it is good at: the project manager hands it work by this. Required to enable it.',
@@ -89,6 +94,13 @@ export const AgentPatchSchema: z.ZodType<AgentPatch> = z.strictObject({
       description:
         'Who may chat with it: null or an empty list for every signed-in person, else the keys of the permission sets (roles) whose members may. Managers of agents always may.',
     }),
+  webSearch: z.boolean().optional().meta({
+    description: 'A Chat Agent: whether it may search the web.',
+  }),
+  permissionMode: z.enum(['plan', 'acceptEdits', 'bypass']).optional().meta({
+    description:
+      'A Coding Agent: `plan` reads only, `acceptEdits` edits its working directory, `bypass` is unrestricted.',
+  }),
   expectedRevision: z
     .number()
     .int()
@@ -142,6 +154,15 @@ const AGENT_ATTEMPTS = 3;
 /** The effort a discovered agent starts with: `medium` when its tool takes it, else the tool's default. */
 function initialEffort(tool: AgentTool): string | null {
   return effortsFor({ tool }).includes('medium') ? 'medium' : null;
+}
+
+/** The fixed id of the Chat Agent of a model service's model: one Chat Agent per service and model. */
+export function chatAgentId(modelService: string, model: string): string {
+  const hash = createHash('sha256')
+    .update(`${modelService}\u0000${model}`)
+    .digest('hex')
+    .slice(0, 24);
+  return `chat-${hash}`;
 }
 
 /** The fixed id of the agent of a tool and model, so two runners reporting it at once create one. */
@@ -237,6 +258,11 @@ export interface AgentService {
   ): Promise<void>;
   /** Whether work may be given to the agent: it is enabled, with a tool and model. Anyone may wake such an agent. */
   mayInvoke(agent: Agent, userId: string): boolean;
+  /**
+   * Writes the configuration's Coding Agents (`definedBy: 'config'`): adds the missing, brings the others to what the
+   * configuration says, and disables one it defined before but no longer names. Each change is in the history.
+   */
+  syncConfigured(agents: readonly ConfiguredCodingAgent[]): Promise<void>;
 }
 
 export interface AgentServiceDeps {
@@ -245,6 +271,11 @@ export interface AgentServiceDeps {
   readonly clock: Clock;
   /** Names of the people in the history. */
   readonly people: People;
+  /**
+   * Whether a runtime's report creates the agents of the application's recommended models; false once the
+   * configuration defines agents (`docs/agents-config.md`).
+   */
+  readonly createFromReports?: boolean;
   /** The agent's runs: disabling it withdraws its queued runs. */
   readonly owned?: {
     readonly withdrawQueued: (
@@ -337,6 +368,13 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     );
   }
 
+  /** The name an agent is given when someone clears theirs: the one it was created with. */
+  async function defaultNameOf(agent: Agent): Promise<string | null> {
+    if (agent.source === 'runner' && agent.tool)
+      return agentNameOf(agent.tool, agent.model ?? '');
+    return null;
+  }
+
   async function createRunnerAgent(
     unit: Tx,
     tool: AgentTool,
@@ -412,18 +450,34 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
     },
     async update(id, byUserId, patch) {
       const current = await require(tx.read(), id);
-      if (current.source !== 'runner')
+      if (current.source === 'system')
         throw invalid(
           'This agent is kept by the application: change it in the application’s settings.',
           { reason: 'AGENT_MANAGED' },
         );
+      const isChat = current.source === 'service';
       const effort = patch.effort === undefined ? undefined : patch.effort;
       const entry = current.modelEntries[0];
-      if (effort && entry && !effortsFor(entry).includes(effort))
+      if (isChat && effort && !isReasoningLevel(effort))
+        throw invalid(
+          `A Chat Agent takes no thinking level ${effort}: use one of ${REASONING_LEVELS.join(', ')}.`,
+          { reason: 'EFFORT_UNSUPPORTED' },
+        );
+      if (!isChat && effort && entry && !effortsFor(entry).includes(effort))
         throw invalid(
           `${entry.tool} takes no reasoning effort ${effort}: use one of ${effortsFor(entry).join(', ')}.`,
           { reason: 'EFFORT_UNSUPPORTED' },
         );
+      if (isChat && patch.permissionMode !== undefined)
+        throw invalid('A Chat Agent has no coding tool permissions.', {
+          reason: 'FIELD_UNSUPPORTED',
+          field: 'permissionMode',
+        });
+      if (!isChat && patch.webSearch !== undefined)
+        throw invalid('A Coding Agent searches the web through its tool.', {
+          reason: 'FIELD_UNSUPPORTED',
+          field: 'webSearch',
+        });
       const description =
         patch.description === undefined
           ? current.description
@@ -436,11 +490,17 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           : patch.enabled
             ? 'enabled'
             : 'disabled';
-      if (status === 'enabled' && !description)
+      // A Chat Agent is picked by people, not handed work by the project manager: it needs no description.
+      if (!isChat && status === 'enabled' && !description)
         throw invalid(
           'Write what the agent is good at before enabling it: the project manager hands it work by this.',
           { reason: 'GOOD_AT_REQUIRED' },
         );
+      // An empty name goes back to the default, read before the transaction: the services are read on their own.
+      const defaultName =
+        patch.name !== undefined && !patch.name.trim()
+          ? await defaultNameOf(current)
+          : null;
       try {
         return await tx.run(async (unit) => {
           const { conn, emit } = unit;
@@ -460,14 +520,38 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
               { field: 'chatRoles', reason: 'AGENT_TEAM_DEFAULT' },
             );
           const now = clock.now().toISOString();
-          const modelEntries: RunnerModelEntry[] =
-            effort === undefined
-              ? [...before.modelEntries]
-              : before.modelEntries.map((item, index) =>
-                  index === 0 ? { ...item, effort } : item,
-                );
+          const modelEntries: readonly unknown[] =
+            isChat && before.chat
+              ? [
+                  {
+                    ...before.chat,
+                    ...(effort === undefined ? {} : { effort }),
+                    ...(patch.webSearch === undefined
+                      ? {}
+                      : { webSearch: patch.webSearch }),
+                  } satisfies ChatAgentModel,
+                ]
+              : (effort === undefined
+                  ? [...before.modelEntries]
+                  : before.modelEntries.map((item, index) =>
+                      index === 0 ? { ...item, effort } : item,
+                    )
+                ).slice(0, MAX_MODEL_ENTRIES);
+          const name =
+            patch.name === undefined
+              ? undefined
+              : patch.name.trim() || defaultName || before.name;
           if (
             !(await reviseAgent(conn, id, before.revision, {
+              ...(name === undefined ? {} : { name, nameText: null }),
+              ...(patch.permissionMode === undefined
+                ? {}
+                : {
+                    toolPolicy: {
+                      ...(before.toolPolicy ?? {}),
+                      permissionMode: patch.permissionMode,
+                    },
+                  }),
               description,
               descriptionText:
                 description === before.description && before.descriptionText
@@ -477,7 +561,7 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
                     }
                   : null,
               status,
-              modelEntries: modelEntries.slice(0, MAX_MODEL_ENTRIES),
+              modelEntries: [...modelEntries],
               ...(patch.chatRoles === undefined
                 ? {}
                 : { chatRoles: normalizeChatRoles(patch.chatRoles) }),
@@ -633,6 +717,8 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
           // Everything else a runner signs in to only joins the available models list (`AgentService.createFromAvailable`
           // builds its rows); creating one per reported model is how one ACP tool once produced hundreds of pending agents.
           if (!recommended.has(`${combo.tool}\u0000${combo.model}`)) continue;
+          // Agents the configuration defines are the only ones: a report creates none.
+          if (deps.createFromReports === false) continue;
           if (
             await createRunnerAgent(
               unit,
@@ -801,5 +887,123 @@ export function createAgentService(deps: AgentServiceDeps): AgentService {
       });
     },
     mayInvoke: (agent) => isWorkable(agent),
+
+    async syncConfigured(defined) {
+      const now = clock.now().toISOString();
+      await tx.run(async (unit) => {
+        const { conn } = unit;
+        const named = new Set(defined.map((agent) => agent.id));
+        for (const agent of defined) {
+          const values = {
+            name: agent.name ?? agentNameOf(agent.tool, agent.model),
+            nameText: agent.nameText ? { ...agent.nameText } : null,
+            description: agent.description,
+            descriptionText: agent.descriptionText
+              ? { ...agent.descriptionText }
+              : null,
+            status: agent.enabled ? 'enabled' : 'disabled',
+            tool: agent.tool,
+            model: agent.model,
+            modelEntries: [
+              {
+                tool: agent.tool,
+                model: agent.model,
+                effort: agent.effort ?? initialEffort(agent.tool),
+              },
+            ],
+            toolPolicy: { permissionMode: agent.permissionMode },
+            chatRoles: agent.chatRoles ? [...agent.chatRoles] : null,
+            definedBy: 'config',
+          };
+          const before = await findAgent(conn, agent.id);
+          if (!before) {
+            const { instructions, actions } = currentDefaults();
+            try {
+              await unit.conn.transaction((inner) =>
+                insertAgent(inner, {
+                  id: agent.id,
+                  ...values,
+                  avatar: null,
+                  type: 'runner',
+                  source: 'runner',
+                  instructions,
+                  runnerIds: [],
+                  actions: [...actions],
+                  access: 'everyone',
+                  ownerUserId: 'system',
+                  maxConcurrentRuns: RUNNER_AGENT_CONCURRENCY,
+                  maxAttempts: AGENT_ATTEMPTS,
+                  lastReportedAt: null,
+                  createdAt: now,
+                  updatedAt: now,
+                }),
+              );
+            } catch (error) {
+              // Another instance starting at once wrote it.
+              if (await findAgent(conn, agent.id)) continue;
+              throw error;
+            }
+            await recordChange(conn, {
+              id: ids.next(),
+              agentId: agent.id,
+              revision: 1,
+              action: 'created',
+              actorUserId: null,
+              changes: [],
+              createdAt: now,
+            });
+            continue;
+          }
+          await updateAgent(conn, agent.id, {
+            ...values,
+            deletedAt: null,
+            updatedAt: now,
+          });
+          const after = await require(conn, agent.id);
+          const changes = diffAgents(before, after);
+          if (changes.length === 0) {
+            // Nothing the history shows changed (only `definedBy`): keep the revision.
+            continue;
+          }
+          await updateAgent(conn, agent.id, { revision: before.revision + 1 });
+          await recordChange(conn, {
+            id: ids.next(),
+            agentId: agent.id,
+            revision: before.revision + 1,
+            action:
+              before.status !== after.status
+                ? after.status === 'enabled'
+                  ? 'enabled'
+                  : 'disabled'
+                : 'updated',
+            actorUserId: null,
+            changes,
+            createdAt: now,
+          });
+          if (before.status === 'enabled' && after.status !== 'enabled') {
+            await deps.owned?.withdrawQueued(unit, agent.id, null);
+            removed(unit, after, null);
+          }
+          unit.emit({ type: 'agent.changed', agentId: agent.id });
+        }
+        // One the configuration defined before but no longer names: disabled, and no longer the configuration's.
+        for (const record of await agentsRepo(conn).findMany({
+          filter: { definedBy: 'config' },
+        })) {
+          if (named.has(record.id)) continue;
+          await updateAgent(conn, record.id, {
+            status: 'disabled',
+            definedBy: null,
+            revision: Number(record.revision) + 1,
+            updatedAt: now,
+          });
+          if (record.status === 'enabled') {
+            await deps.owned?.withdrawQueued(unit, record.id, null);
+            removed(unit, await require(conn, record.id), null);
+          }
+          unit.emit({ type: 'agent.changed', agentId: record.id });
+        }
+      });
+    },
   };
 }
