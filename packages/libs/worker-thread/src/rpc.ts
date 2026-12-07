@@ -20,14 +20,23 @@ export type RemoteApi<T> = {
     : RemoteApi<T[K]>;
 };
 
-export interface WorkerRpc {
+declare const hostContract: unique symbol;
+
+/**
+ * A host method configuration. `THost` records, for type checks only, the
+ * methods it exposes: a `WorkerRpc<A>` is assignable to a `WorkerRpc<B>` when
+ * a Worker expecting `B` can call everything it needs on `A`.
+ */
+export interface WorkerRpc<THost = object> {
   readonly [invokeHost]: (path: string[], args: unknown[]) => unknown;
+  /** Type-only; never present at runtime. */
+  readonly [hostContract]?: RemoteApi<THost>;
 }
 
 /** Snapshot the callbacks exposed to each execution that uses this configuration. */
 export function createWorkerRpc<THost extends object>(
   methods: THost & HostDefinition<THost>,
-): WorkerRpc {
+): WorkerRpc<THost> {
   const exposed = new Map<string, HostMethod>();
   const ancestors = new Set<object>();
 

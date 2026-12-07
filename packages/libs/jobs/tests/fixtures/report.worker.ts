@@ -52,3 +52,12 @@ export class PlainWorker extends WorkerJob<Payload> {
     await act(this.payload, context.signal, context.reportProgress);
   }
 }
+
+/** A job implementing `execute` as a class field rather than a method. */
+export class FieldWorker extends WorkerJob<number> {
+  static readonly jobName = 'field';
+
+  override execute = async (context: JobExecutionContext): Promise<void> => {
+    await context.reportProgress(this.payload);
+  };
+}

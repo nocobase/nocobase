@@ -23,6 +23,7 @@ import type {
   ScheduleJobOption,
 } from './schedule/types.js';
 import { normalizeScheduleJob } from './schedule/validation.js';
+import { isWorkerJobClass } from './worker.js';
 import type {
   JobWorkerTaskInput,
   ScheduleWorkerTaskInput,
@@ -79,7 +80,7 @@ type NeedsRpc<T extends WorkerModuleExport> = 0 extends 1 & WorkerModuleHost<T>
 export type ModuleWorkerOptions<T extends WorkerModuleExport> =
   ModuleWorkerSettings &
     (NeedsRpc<T> extends true
-      ? { readonly rpc: WorkerRpc }
+      ? { readonly rpc: WorkerRpc<WorkerModuleHost<T>> }
       : { readonly rpc?: WorkerRpc });
 
 interface NativeWorkerSettings<TTask> extends WorkerSettings {
@@ -275,13 +276,9 @@ async function createModuleWorker(
   });
 
   if (typeof exported === 'function') {
-    const prototype: unknown = exported.prototype;
-    if (
-      typeof prototype !== 'object' ||
-      prototype === null ||
-      prototype instanceof Job ||
-      typeof (prototype as { execute?: unknown }).execute !== 'function'
-    ) {
+    // `execute` may be an instance field, so the class is recognized by its
+    // base rather than by its prototype's methods.
+    if (!isWorkerJobClass(exported)) {
       throw new TypeError(
         `The export "${exportName}" of ${module} must be a WorkerJob subclass or a WorkerScheduleJob object.`,
       );

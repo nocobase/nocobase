@@ -16,6 +16,10 @@ export interface WorkerContext<THost = object> {
   readonly host: RemoteApi<THost>;
 }
 
+// Shared by every copy of this module, so a subclass is recognized even when
+// the declaring module resolved another copy of the package.
+const workerJobBrand: unique symbol = Symbol.for('@nocobase/jobs.WorkerJob');
+
 /**
  * An ordinary job whose `execute` runs in a worker thread. Subclasses declare
  * a stable `static readonly jobName` and take only their payload. Register the
@@ -32,6 +36,17 @@ export abstract class WorkerJob<TPayload = unknown, THost = object> {
     context: JobExecutionContext,
     worker: WorkerContext<THost>,
   ): Promise<void>;
+}
+
+Object.defineProperty(WorkerJob, workerJobBrand, { value: true });
+
+/** Whether `value` is a class extending `WorkerJob`, other than `WorkerJob` itself. */
+export function isWorkerJobClass(value: unknown): boolean {
+  return (
+    typeof value === 'function' &&
+    value !== WorkerJob &&
+    (value as unknown as Record<symbol, unknown>)[workerJobBrand] === true
+  );
 }
 
 /** A concrete `WorkerJob` subclass with its static `jobName`. */

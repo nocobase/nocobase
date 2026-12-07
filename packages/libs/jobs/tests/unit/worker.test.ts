@@ -42,7 +42,12 @@ import { registerReports } from '../../examples/register.ts';
 import type { Payload } from '../fixtures/actions.ts';
 import type reportSchedule from '../fixtures/report.schedule.worker.ts';
 import type ReportWorker from '../fixtures/report.worker.ts';
-import type { PlainWorker, Seen } from '../fixtures/report.worker.ts';
+import type {
+  FieldWorker,
+  PlainWorker,
+  Recorder,
+  Seen,
+} from '../fixtures/report.worker.ts';
 
 const fixture = (name: string): URL =>
   new URL(`../fixtures/${name}`, import.meta.url);
@@ -98,7 +103,7 @@ function service(attempts = 1, concurrency = 1): ManagedJobExecutorService {
 }
 
 /** Host methods through which module fixtures say what they received. */
-function recorder(): { seen: Seen[]; rpc: WorkerRpc } {
+function recorder(): { seen: Seen[]; rpc: WorkerRpc<Recorder> } {
   const seen: Seen[] = [];
   return {
     seen,
@@ -180,6 +185,10 @@ function settled(events: JobEvent[], count: number): Promise<void> {
     .toBe(count) as Promise<void>;
 }
 
+const importWorkerJob = `import { WorkerJob } from ${JSON.stringify(
+  new URL('../../src/worker.ts', import.meta.url).href,
+)};`;
+
 function moduleUrl(code: string): URL {
   return new URL(`data:text/javascript,${encodeURIComponent(code)}`);
 }
@@ -229,13 +238,21 @@ describe('createWorker with a module', () => {
     await expect(
       createWorker(
         moduleUrl(
-          'export default class { static jobName = "a b"; async execute() {} }',
+          `${importWorkerJob} export default class extends WorkerJob { static jobName = "a b"; async execute() {} }`,
         ),
       ),
     ).rejects.toThrow(/jobName/u);
     await expect(
       createWorker(moduleUrl('export default { name: "x", options: {} }')),
     ).rejects.toThrow(/WorkerJob subclass or a WorkerScheduleJob/u);
+    // A class with an execute method is not a WorkerJob by its shape alone.
+    await expect(
+      createWorker(
+        moduleUrl(
+          'export default class { static jobName = "shaped"; async execute() {} }',
+        ),
+      ),
+    ).rejects.toThrow(/WorkerJob subclass/u);
     await expect(
       createWorker(
         moduleUrl(
@@ -268,7 +285,7 @@ describe('createWorker with a module', () => {
     await expect(
       createWorker(
         moduleUrl(
-          'export class A { static jobName = "a"; async execute() {} } export class B extends A {}',
+          `${importWorkerJob} export class A extends WorkerJob { static jobName = "a"; async execute() {} } export class B extends A {}`,
         ),
         { exportName: 'B' },
       ),
@@ -356,6 +373,25 @@ describe('createWorker with a module', () => {
       ),
     ).resolves.toBeUndefined();
     expect(reports).toEqual([50, 100]);
+  });
+
+  it('runs a job whose execute is a class field', async () => {
+    const Field = await service().createWorker<typeof FieldWorker>(jobModule, {
+      exportName: 'FieldWorker',
+    });
+    expectTypeOf(Field).toEqualTypeOf<JobClass<number>>();
+    expect(Field.jobName).toBe('field');
+    const reports: number[] = [];
+    await expect(
+      new Field(42).execute(
+        context({
+          reportProgress: async (progress) => {
+            reports.push(progress);
+          },
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    expect(reports).toEqual([42]);
   });
 
   it('retries a failed attempt in a new worker', async () => {
@@ -924,3 +960,19 @@ expectTypeOf<
 export const missingRpc = (): unknown =>
   // @ts-expect-error The export needs `rpc`.
   service().createWorker<typeof ReportWorker>(jobModule);
+
+// The rpc must expose every method the export calls, with compatible
+// signatures; methods for other workers may come along.
+export const hostContracts = (): unknown[] => [
+  service().createWorker<typeof ReportWorker>(jobModule, {
+    rpc: createWorkerRpc({ record: (_seen: Seen) => {}, other: () => 1 }),
+  }),
+  service().createWorker<typeof ReportWorker>(jobModule, {
+    // @ts-expect-error `record` is missing.
+    rpc: createWorkerRpc({ other: () => 1 }),
+  }),
+  service().createWorker<typeof ReportWorker>(jobModule, {
+    // @ts-expect-error `record` takes a different argument.
+    rpc: createWorkerRpc({ record: (_value: number) => {} }),
+  }),
+];

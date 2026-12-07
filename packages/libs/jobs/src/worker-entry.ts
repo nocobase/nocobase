@@ -9,20 +9,17 @@ defineModuleWorker<WorkerTaskInput, undefined, object, number>(
   async (exported, input, { signal, host, reportProgress }) => {
     if (input.kind === 'job') {
       const { kind: _kind, payload, ...base } = input;
-      const prototype: unknown =
-        typeof exported === 'function' ? exported.prototype : undefined;
-      if (
-        typeof prototype !== 'object' ||
-        prototype === null ||
-        !('execute' in prototype) ||
-        typeof prototype.execute !== 'function'
-      ) {
+      if (typeof exported !== 'function') {
         throw new TypeError('The worker module no longer exports a WorkerJob.');
       }
-      const JobClass = exported as new (payload: unknown) => {
-        execute(context: unknown, worker: unknown): Promise<void>;
-      };
-      await new JobClass(payload).execute(
+      const job = new (exported as new (payload: unknown) => object)(payload);
+      // Read from the instance: `execute` may be a method or a class field.
+      const execute: unknown = (job as { execute?: unknown }).execute;
+      if (typeof execute !== 'function') {
+        throw new TypeError('A WorkerJob must implement execute.');
+      }
+      await (execute as (...args: unknown[]) => Promise<void>).call(
+        job,
         { ...base, signal, reportProgress },
         { host },
       );
