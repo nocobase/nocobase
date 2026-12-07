@@ -148,51 +148,91 @@ One queue has one backend consumer per service, and `concurrency` counts the mes
 
 ### Running CPU-intensive handlers in Worker threads
 
-`queue.createWorker<T>(entry, options?)` returns a `ConsumeHandler<T>`. Register it with `consume()` like any other handler. Each matching handler starts its own Node.js Worker when a message is dispatched, including on retry. A queue with concurrency 4 and two matching Worker handlers can run eight Worker threads at once. Both Memory and Redis use the queue's existing retry, cancellation and shutdown behavior.
+`queue.createWorker(entry, options?)` returns a regular `ConsumeHandler` for `consume()`. Registration is synchronous. Each matching invocation, including a retry, starts one Worker. A queue with concurrency 4 and two matching Worker handlers can run eight threads. Memory and Redis use the same adapter.
+
+The default mode loads a module's default export when the job runs. Export an async consume function and declare only the positional arguments it uses. The fourth argument is the shared `WorkerContext<THost>`. Its signal is also the third argument, and its `host` exposes the configured methods through `RemoteApi<THost>`.
+
+```ts
+// report-consumer.ts
+import type { WorkerConsumeHandler } from '@nocobase/queue';
+import type { createReportHost } from './report-host.js';
+
+const consume: WorkerConsumeHandler<
+  { projectId: number },
+  ReturnType<typeof createReportHost>
+> = async (_channel, { projectId }, signal, { host }) => {
+  const rows = await host.reports.loadRows(projectId);
+  signal.throwIfAborted();
+  await host.results.save(projectId, calculate(rows));
+};
+
+export default consume;
+```
 
 ```ts
 import { queueServiceToken } from '@nocobase/app-server/queue';
 import { withChannel } from '@nocobase/queue';
+import { createWorkerRpc } from '@nocobase/worker-thread';
+
+import type reportConsumer from './report-consumer.js';
+import { createReportHost } from './report-host.js';
 
 const queue = app.container.resolve(queueServiceToken);
-const handler = queue.createWorker<{ text: string }>(
-  new URL('./report-worker.mjs', import.meta.url),
-  { workerOptions: { workerData: { outputDirectory } } },
+const rpc = createWorkerRpc(createReportHost(app));
+const handler = queue.createWorker<typeof reportConsumer>(
+  new URL('./report-consumer.js', import.meta.url),
+  { rpc },
 );
 const unregister = queue
   .consumer('reports')
-  .consume(withChannel('compress', handler));
+  .consume(withChannel('generate', handler));
 
 // After queue setup:
-await queue.producer('reports').publish('compress', { text: largeReport });
-// When removing the registration, await unregister() to join in-flight handlers.
+await queue.producer('reports').publish('generate', { projectId: 42 });
+// During plugin shutdown, await unregister() to join in-flight calls.
 ```
 
-Declare `@nocobase/worker-thread` as a dependency of the package that defines the Worker entry. In `report-worker.mjs`, register the task with `serveWorkerTask()` and await any required side effects before returning.
+Use the Worker file's actual runtime extension, such as `.js` in a TypeScript build. In module mode, pass an absolute or working-directory-relative filename, or a file or data URL object. The application package that calls `createWorkerRpc` declares `@nocobase/worker-thread` as a dependency. The app composes its own host callbacks and namespaces. Each execution has a separate RPC connection. Omit `rpc` for consumers that need no host methods.
 
-```js
-import { createHash } from 'node:crypto';
-import { writeFile } from 'node:fs/promises';
-import path from 'node:path';
-import { workerData } from 'node:worker_threads';
-import { brotliCompressSync } from 'node:zlib';
+Run the [complete RPC example](./examples/with-rpc.ts) from this checkout with Node.js 24 or later:
 
-import { serveWorkerTask } from '@nocobase/worker-thread/worker';
-
-serveWorkerTask(async ({ channel, message }) => {
-  if (channel !== 'compress') throw new Error('Unexpected report channel.');
-  const compressed = brotliCompressSync(message.text);
-  const digest = createHash('sha256').update(message.text).digest('hex');
-  const filename = path.join(workerData.outputDirectory, `${digest}.br`);
-  await writeFile(filename, compressed);
-});
+```sh
+node --import tsx packages/libs/queue/examples/with-rpc.ts
 ```
 
-- **Entry and options** follow the [Node.js Worker constructor](https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#new-workerfilename-options). Use an absolute path, a path beginning with `./` or `../` relative to the process working directory, a `file:` URL object, a JavaScript `data:` URL object, or source text with `workerOptions: { eval: true }`. Relative file URLs such as `new URL('./report-worker.mjs', import.meta.url)` resolve next to the registering module. Select trusted server-owned entries and options.
-- **Native data and transfers** go to the Worker unchanged. Reuse a plain options object for cloneable configuration. Supply `transferList` through a synchronous `workerOptions(channel, message)` factory so each invocation gets fresh data. For example, allocate `const data = new ArrayBuffer(1024)` inside the factory and return `{ workerData: data, transferList: [data] }`. Node detaches the buffer on transfer. The same rule applies to transferred message ports.
-- **Task input** is `{ channel, message }`, where `message` has gone through the queue's JSON serialization. The Worker receives the task separately from native `workerData`.
-- **Task results** follow the shared `nocobase.worker-task/1` protocol. The `run` message carries `task`, `done` carries `value`, and `fail` carries the serialized `error`. `serveWorkerTask()` handles the exchange. Return to complete or throw to fail. Queue discards the return value and ignores ordinary messages. Startup errors, uncaught exceptions and exits before a result also fail the handler.
-- **Cancellation and cleanup** use the Queue signal to terminate the Worker immediately, including during CPU-bound JavaScript. Worker-side cleanup may be interrupted. The handler always waits for thread exit. Manager cancellation fails the message without retry. During shutdown, Queue gives the handler its configured time to finish, then stops the Worker and returns the interrupted message to waiting. A Worker handler whose result was already accepted before shutdown still completes even if thread exit is in progress.
+#### Native Worker entries
+
+Pass `mode: 'native'` to use a Node.js Worker entry directly. The entry calls `defineWorker` at the top level and receives the same queue input and Worker context. It may import and invoke the same consumer function.
+
+```ts
+// report-worker.ts
+import type { QueueWorkerTask } from '@nocobase/queue';
+import { defineWorker } from '@nocobase/worker-thread/worker';
+
+import consume from './report-consumer.js';
+import type { createReportHost } from './report-host.js';
+
+defineWorker<
+  QueueWorkerTask<{ projectId: number }>,
+  void,
+  ReturnType<typeof createReportHost>
+>(({ channel, message }, context) =>
+  consume(channel, message, context.signal, context),
+);
+```
+
+```ts
+const handler = queue.createWorker<{ projectId: number }>(
+  new URL('./report-worker.js', import.meta.url),
+  { mode: 'native', rpc },
+);
+```
+
+- **Entry** in native mode accepts the [Node.js Worker constructor](https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#new-workerfilename-options) forms, including file paths, file and data URL objects, and source text with `workerOptions: { eval: true }`. Select trusted server-owned entries and options.
+- **Native data and transfers** keep their Node.js behavior in both modes. Reuse a plain options object for cloneable configuration. Use `workerOptions(channel, message)` for a fresh `workerData` and `transferList` on each invocation when transferring buffers or ports.
+- **Task data** is the channel and the message after the queue's JSON round trip. It travels separately from native `workerData`. RPC arguments and results use structured clone. Await RPC writes and other required effects before returning. Queue ignores return values. An invalid export, startup failure, or thrown error fails the invocation.
+- **Cancellation and cleanup** use the Queue signal to terminate a Worker immediately, including during a CPU loop. The handler waits for thread exit. Manager cancellation fails the message without retry. At shutdown, Queue waits for its configured shutdown period before stopping the Worker and returns interrupted messages to waiting. A result already accepted before shutdown stays complete while the Worker exits.
+- **Host side effects** can continue after the RPC connection closes. Use explicit cancellation for host operations that support it, and make retried writes idempotent.
 
 ## Managing a queue
 

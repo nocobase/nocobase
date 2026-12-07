@@ -33,7 +33,6 @@ import type {
   QueueRuntimeOptions,
   QueueService,
   QueueServiceDefaults,
-  QueueWorkerOptions,
   RateLimitOptions,
   UnregisterHandler,
 } from './types.js';
@@ -123,12 +122,8 @@ class DefaultQueueService implements QueueService, QueueHost {
     this.config = config;
   }
 
-  public createWorker<T = unknown>(
-    entry: string | URL,
-    options?: QueueWorkerOptions<T>,
-  ): ConsumeHandler<T> {
-    return createWorkerHandler(entry, options);
-  }
+  public readonly createWorker: QueueService['createWorker'] =
+    createWorkerHandler;
 
   public registerImplementation(
     name: string,

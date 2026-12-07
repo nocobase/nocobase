@@ -40,6 +40,8 @@ export type {
   QueueService,
   QueueServiceDefaults,
   QueueWorkerOptions,
+  QueueWorkerTask,
   RateLimitOptions,
   UnregisterHandler,
+  WorkerConsumeHandler,
 } from './types.js';

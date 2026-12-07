@@ -10,6 +10,16 @@ function: Queue Worker handlers
     "expected": "The report finishes in a Worker thread while the application continues responding to requests."
   },
   {
+    "key": "queue-worker.rpc",
+    "title": "A developer generates reports that use different application services concurrently",
+    "expected": "Each report is saved with the data from its own registered services."
+  },
+  {
+    "key": "queue-worker.native",
+    "title": "A developer generates a report using a native Worker entry",
+    "expected": "The native Worker saves the report using the configuration supplied for that job."
+  },
+  {
     "key": "queue-worker.retry",
     "title": "A developer retries a report after a Worker failure",
     "expected": "The report completes on a later attempt with a fresh Worker."

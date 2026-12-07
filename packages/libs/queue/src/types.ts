@@ -1,5 +1,11 @@
 import type { WorkerOptions } from 'node:worker_threads';
 
+import type {
+  WorkerContext,
+  WorkerEntry,
+  WorkerRpc,
+} from '@nocobase/worker-thread';
+
 import type { QueueImplementation } from './runtime.js';
 
 /** The adapters installed in the application; backend packages augment this map. */
@@ -122,9 +128,17 @@ export interface QueueService {
   producer(queue: string, configKey?: string): QueueProducer;
   consumer(queue: string, configKey?: string): QueueConsumer;
   /** Creates a handler that runs each invocation in its own Node.js Worker. */
+  createWorker<
+    THandler extends WorkerConsumeHandler<never, never> = WorkerConsumeHandler,
+  >(
+    entry: WorkerEntry,
+    options?: QueueWorkerOptions<WorkerConsumeMessage<THandler>> & {
+      readonly mode?: 'module';
+    },
+  ): ConsumeHandler<WorkerConsumeMessage<THandler>>;
   createWorker<T = unknown>(
-    entry: string | URL,
-    options?: QueueWorkerOptions<T>,
+    entry: WorkerEntry,
+    options: QueueWorkerOptions<T> & { readonly mode: 'native' },
   ): ConsumeHandler<T>;
   setup(): Promise<void>;
   /** Stops consuming and releases every queue. Safe to call more than once. */
@@ -234,7 +248,30 @@ export type ConsumeHandler<T = unknown> = (
   signal: AbortSignal,
 ) => Promise<void>;
 
+/** The default export of a queue Worker module. */
+export type WorkerConsumeHandler<T = unknown, THost = object> = (
+  ...args: [...Parameters<ConsumeHandler<T>>, context: WorkerContext<THost>]
+) => ReturnType<ConsumeHandler<T>>;
+
+type WorkerConsumeMessage<THandler> = THandler extends (
+  channel: Channel,
+  message: infer T,
+  ...args: never[]
+) => Promise<void>
+  ? T
+  : never;
+
+/** The input passed to defineWorker() in native mode. */
+export interface QueueWorkerTask<T = unknown> {
+  readonly channel: Channel;
+  readonly message: T;
+}
+
 export interface QueueWorkerOptions<T = unknown> {
+  /** Load a default exported consumer, or start a native defineWorker() entry. */
+  readonly mode?: 'module' | 'native';
+  /** Host capabilities exposed to this worker invocation. */
+  readonly rpc?: WorkerRpc;
   /** Native Worker options. Supply transferList only through a per-invocation factory. */
   readonly workerOptions?:
     WorkerOptions | ((channel: Channel, message: T) => WorkerOptions);

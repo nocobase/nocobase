@@ -1,8 +1,7 @@
 import { parentPort, workerData } from 'node:worker_threads';
 
-import { serveWorkerTask } from '@nocobase/worker-thread/worker';
-
-serveWorkerTask(({ channel, message }) => {
+export default async function consume(channel, message, signal, { host }) {
+  signal.throwIfAborted();
   const { mode, state, attempt, buffer, expected } = workerData ?? {};
   if (
     expected &&
@@ -35,7 +34,11 @@ serveWorkerTask(({ channel, message }) => {
     case 'keepAlive':
       setInterval(() => {}, 1000);
       break;
+    case 'rpc': {
+      const report = await host.reports.load(message.id);
+      await host.results.save(channel, report);
+      break;
+    }
   }
   parentPort.postMessage({ type: 'progress', percent: 100 });
-  return 'report generated';
-});
+}

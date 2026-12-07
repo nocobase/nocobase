@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
+import { createWorkerRpc } from '@nocobase/worker-thread';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
@@ -253,6 +254,57 @@ export function defineQueueContract(target: QueueContractTarget): void {
       await queue.shutdown();
       expect(attempt).toBe(3);
       expect(channels).toEqual(['report', 'report', 'sentinel', 'report']);
+    });
+
+    it('keeps host RPC calls isolated across concurrent Worker consumers', async () => {
+      const queue = service({ concurrency: 2 });
+      const consumer = queue.consumer('reports');
+      const bothLoading = deferred();
+      const loading: string[] = [];
+      const results: Array<{ channel: string; report: string }> = [];
+      const unregister = ['sales', 'stock'].map((channel) => {
+        const rpc = createWorkerRpc({
+          reports: {
+            async load(id: number) {
+              loading.push(channel);
+              if (loading.length === 2) bothLoading.resolve();
+              await bothLoading.promise;
+              return `${channel}:${id}`;
+            },
+          },
+          results: {
+            save(channel: string, report: string) {
+              results.push({ channel, report });
+            },
+          },
+        });
+        return consumer.consume(
+          withChannel(
+            channel,
+            queue.createWorker(workerFixture, {
+              rpc,
+              workerOptions: { workerData: { mode: 'rpc' } },
+            }),
+          ),
+        );
+      });
+      try {
+        await queue.setup();
+        await queue.producer('reports').publishMany([
+          { channel: 'sales', message: { id: 1 } },
+          { channel: 'stock', message: { id: 2 } },
+        ]);
+        await waitFor(() => results.length === 2);
+        await Promise.all(unregister.map((remove) => remove()));
+        expect(results).toEqual(
+          expect.arrayContaining([
+            { channel: 'sales', report: 'sales:1' },
+            { channel: 'stock', report: 'stock:2' },
+          ]),
+        );
+      } finally {
+        bothLoading.resolve();
+      }
     });
 
     it('waits for an active Worker on unregister and cancels it without retrying', async () => {

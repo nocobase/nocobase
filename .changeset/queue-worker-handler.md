@@ -2,4 +2,4 @@
 '@nocobase/queue': minor
 ---
 
-Add `queue.createWorker()` to run CPU-intensive queue handlers in Node.js Worker threads via `@nocobase/worker-thread` while the queue manages retries, cancellation and shutdown.
+Add `queue.createWorker()` for default-exported queue consumers and native Worker entries. Consumers can call host methods through shared Worker RPC while the queue manages retries, cancellation, and shutdown.
