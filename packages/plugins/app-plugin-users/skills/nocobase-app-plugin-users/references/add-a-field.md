@@ -15,7 +15,13 @@ What changes, all application-owned:
 
 ## 1. Store the field
 
-Put the field in an application-owned table keyed by the user's id, not in Authentication's `user` table. The plugin owns and migrates `user`, the Users service writes only the fields it knows (so a column there would need a raw write anyway), and a table of your own takes the next field without touching either plugin. Check that the table name is free: the verification plugin already owns `userPhones`.
+Put the field in an application-owned table keyed by the user's id, not in Authentication's `user` table. The plugin owns and migrates `user`, the Users service writes only the fields it knows (so a column there would need a raw write anyway), and a table of your own takes the next field without touching either plugin. Check that the table name is free, because the installed plugins' tables share the database: the verification plugin already owns `userPhones`, which this command finds:
+
+```bash
+grep -rRl --include='*.ts' --include='*.js' "createCollection('userPhones'" node_modules/@nocobase/*/database node_modules/@nocobase/*/dist/database
+```
+
+Name the migration file with today's date and a sequence number; its exported `name` must equal the file name.
 
 ```ts
 // database/main/migrations/202612070001_create_user_profiles.ts
@@ -41,7 +47,7 @@ const migration: MigrationDefinition = defineMigration({
 export default migration;
 ```
 
-`userId` is `string(64)` because Authentication's user ids are. A foreign key to `user` would make the migration's test depend on locating the authentication plugin's migrations, which sit in `database/migrations` in a workspace and `dist/database/migrations` once published.
+`userId` is `string(64)` because Authentication's user ids are. The table has a row only for users that have a field set. A foreign key to `user` would make the migration's test depend on locating the authentication plugin's migrations, which sit in `database/migrations` in a workspace and `dist/database/migrations` once published.
 
 ## 2. Eject the units
 
@@ -50,11 +56,11 @@ pnpm nocobase plugin eject users --list
 pnpm nocobase plugin eject @nocobase/app-plugin-users settingsUsers settingsUserCreate settingsUserEdit usersListUsers usersGetUser usersCreateUser usersUpdateUser
 ```
 
-It writes six copies (the create and edit routes share `user-form.tsx`) and regenerates `client/overrides/index.ts` and `server/overrides/index.ts`. The copies compile and behave exactly like the plugin's before you change them. Leave the first line of each copy and both `index.ts` files alone.
+It writes six copies (the create and edit routes share `user-form.tsx`) and regenerates `client/overrides/index.ts` and `server/overrides/index.ts`; `--list` then ends each ejected unit's line with `, ejected to <copy path>`. The copies compile and behave exactly like the plugin's before you change them. Leave the first line of each copy and both `index.ts` files alone; if an `index.ts` was edited or lost, `pnpm nocobase plugin eject --sync` regenerates both from the copies.
 
 ## 3. One module for the field
 
-The four routes share the field's schemas and its reads and writes. A copy imports application code by a relative path (the application has no server `#` alias), five levels up from `server/overrides/@nocobase/app-plugin-users/routes/users/`.
+The four routes share the field's schemas and its reads and writes, so they live in one application module that takes the connection to use: the request's for a read, the transaction's for a write. A copy imports application code by a relative path (the application has no server `#` alias), five levels up from `server/overrides/@nocobase/app-plugin-users/routes/users/`.
 
 ```ts
 // server/providers/user-profiles.ts
@@ -126,13 +132,13 @@ export async function writePhone(
 }
 ```
 
-The input accepts `''` because the form sends an empty text field as `''`; do not use a Zod `.transform()` in a route schema, which the API document cannot describe.
+The input accepts `''` because the form sends an empty text field as `''`; `writePhone` stores both `''` and `null` as no phone.
 
 ## 4. The four API routes
 
-Rules for each copy: keep every middleware in place and in order, extend the plugin's schemas with `.extend()` rather than redefining them, declare the added field in the `describeRoute()` response so the API document shows it, and only add to what the endpoint accepts and returns.
+Rules for each copy: keep every middleware in place and in order, extend the plugin's schemas with `.extend()` rather than redefining them, declare the added field in the `describeRoute()` response so the API document shows it, and only add to what the endpoint accepts and returns. Each copy already imports the schemas it extends (`ManagedUserSchema`, `CreateUserInput`, `UpdateUserInput`) from `@nocobase/app-plugin-users/server/route-kit`; add only the imports below.
 
-`list.ts` and `get.ts` read the field for the users they return:
+`list.ts` and `get.ts` read the field for the users they return. In `list.ts`:
 
 ```diff
  import { userManagementServiceToken } from '@nocobase/app-plugin-users/server/tokens';
@@ -166,6 +172,8 @@ Rules for each copy: keep every middleware in place and in order, extend the plu
 +          })),
 ```
 
+In `get.ts`, after the same two imports, the `UserWithPhone` line and the `database` line as `list.ts`:
+
 ```diff
 -          200: dataResponse(ManagedUserSchema),
 +          200: dataResponse(UserWithPhone),
@@ -183,9 +191,7 @@ Rules for each copy: keep every middleware in place and in order, extend the plu
 +      },
 ```
 
-(`get.ts` gets the same imports, `UserWithPhone` and `database` lines as `list.ts`.)
-
-`create.ts` and `update.ts` accept the field and write it with the transaction `submitUserChange(..., { transaction: true })` hands the callback, so the user change and the field commit or roll back together. Pass the whole request body as `submitUserChange`'s third argument, so a retry with the same `Idempotency-Key` but another phone is refused rather than replayed, and give the whole body to `authorizeUserUpdate()`, which counts an added field as a profile field that needs `update`:
+`create.ts` and `update.ts` accept the field and write it with the transaction `submitUserChange(..., { transaction: true })` hands the callback, so the user change and the field commit or roll back together. Pass the whole request body as `submitUserChange`'s third argument, so a retry with the same `Idempotency-Key` but another phone is refused rather than replayed, and give the whole body to `authorizeUserUpdate()`, which counts an added field as a profile field that needs `update`. In `create.ts`:
 
 ```diff
 +import {
@@ -223,6 +229,8 @@ Rules for each copy: keep every middleware in place and in order, extend the plu
 +          { transaction: true },
          );
 ```
+
+In `update.ts`:
 
 ```diff
 +import {
@@ -273,7 +281,7 @@ An update without `phone` keeps the stored one; `phone: null` or `''` removes it
 
 ## 5. The two pages
 
-`users.tsx` widens the row type and adds a column and a card line; `user-form.tsx` declares the field with `extraFields` (its value loads with the user and is sent in the same create or update request), checks it with `validate` so a bad value is marked on the field rather than at form level, and renders it:
+`users.tsx` widens the row type, adds a column before Status and a line to each phone-width card:
 
 ```diff
    UserCard,
@@ -303,6 +311,8 @@ An update without `phone` keeps the stored one; `phone: null` or `''` removes it
 -    [assignedRoles],
 +    [t, assignedRoles],
 ```
+
+`user-form.tsx` declares the field with `extraFields` (its value loads with the user and is sent in the same create or update request), checks it with `validate` so a bad value is marked on the field rather than at form level, and renders it:
 
 ```diff
 -import { useTranslation } from '@nocobase/i18n/client';
@@ -337,7 +347,7 @@ An update without `phone` keeps the stored one; `phone: null` or `''` removes it
 
 ## 6. Translations
 
-A copy renders under the plugin's route and translates in the plugin's namespace (`useTranslation('@nocobase/app-plugin-users')`). Keep the plugin's keys as they are, and look up every key the application adds in the application's namespace with `{ ns: APP_NS }` (`APP_NS` from `@nocobase/i18n/client`), so a key the plugin later adds under the same name cannot take its place. Put the keys in a group of the application's locale files, in every locale the application has:
+A copy renders under the plugin's route and keeps `useTranslation('@nocobase/app-plugin-users')` for the plugin's keys. Every key the application adds is the application's own: call it with `{ ns: APP_NS }` (`APP_NS` from `@nocobase/i18n/client`), as the diffs above do, so a key the plugin later adds under the same name cannot take its place, and put it in a group of the application's locale files, in every locale the application has, inside the exported object after its spreads. `zh-CN.ts` is typed by `en-US.ts`, so a key missing there fails typecheck:
 
 ```ts
 // client/locales/en-US.ts
@@ -354,9 +364,11 @@ A copy renders under the plugin's route and translates in the plugin's namespace
   },
 ```
 
-Do not put new keys in an `overrides['@nocobase/app-plugin-users']` block: overrides reword the plugin's existing keys only. `tests/client/app-locale-coverage.test.ts` does not read files that translate in a plugin's namespace, so the page test below, which renders with the real locale files, is what catches a missing key.
+Do not put new keys in an `overrides['@nocobase/app-plugin-users']` block: overrides reword the plugin's existing keys only. `tests/client/app-locale-coverage.test.ts` checks a copy's own keys (those called with `{ ns: APP_NS }`, and any the plugin's `en-US` lacks) against the application's locale files and leaves the plugin's keys to the plugin.
 
 ## 7. Tests
+
+The template already tests two things for every copy, with no work from you: `tests/server/plugin-route-overrides.test.ts` sends an anonymous request to every overridden endpoint and expects `401`, and `tests/project/plugin-overrides.test.ts` runs the same consistency check as `pnpm nocobase plugin eject --check`. What the application tests itself is what it added: the migration, the field through the four endpoints (including who may change it), and the two pages.
 
 `tests/database/user-profiles-migration.test.ts`:
 
@@ -414,6 +426,9 @@ import { expect } from 'vitest';
 
 import { createStandaloneServer } from '../../server/standalone.js';
 
+// The phone this application adds to the Users plugin's user management, through the ejected copies of
+// `usersListUsers`, `usersGetUser`, `usersCreateUser` and `usersUpdateUser` under `server/overrides/`. That every
+// override refuses an anonymous request is `tests/server/plugin-route-overrides.test.ts`.
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
@@ -433,9 +448,9 @@ const json = (body: unknown, method = 'POST') => ({
 const password = 'Phone-test-123!';
 ```
 
-Its cases, each asserting on the response and then on a fresh `GET /users/:userId`: create with a phone answers `201` with it, and with `phone: ''` answers `phone: null`; the list returns both; `PATCH { name, phone }` changes both, and `PATCH { name }` keeps the phone; `PATCH { name: 'Not saved', phone: 'call me' }` is `400` and leaves the name unchanged; an unknown field (`{ nickname }`) is still `400`; `phone: null` clears it; all four endpoints answer an anonymous request `401`; and a user holding only `read` on `user` (a Permission Set created with `app.container.resolve(authorizationToken).permissionSets.create(...)`, assigned through `roleScopes: { app: ['reader'] }`) reads `phone: null` but gets `403` for `PATCH { phone }`.
+Its two tests, each asserting on the response and then on a fresh `GET /users/:userId`: as the administrator, create with a phone answers `201` with it, and with `phone: ''` answers `phone: null`; the list returns both; `PATCH { name, phone }` changes both, and `PATCH { name }` keeps the phone; `PATCH { name: 'Not saved', phone: 'call me' }` is `400` and leaves the name unchanged; an unknown field (`{ nickname }`) is still `400`; `phone: null` clears it. Then a user holding only `read` on `user` (a Permission Set created with `app.container.resolve(authorizationToken).permissionSets.create({ key: 'reader', grants: [{ resource: { type: 'user', id: '*' }, actions: [{ action: 'read' }] }] })`, assigned through `roleScopes: { app: ['reader'] }` and signed in with `signIn(testApp, { username: 'reader', password })`) reads `phone: null` but gets `403` for `PATCH { phone }`.
 
-`tests/client/user-management-phone.test.tsx` renders the two copies with the real locale files and answers the API with `answerApi()`:
+`tests/client/user-management-phone.test.tsx` renders the two copies with the real locale files and answers the API with `answerApi()`. The copies render in the plugin's namespace, so `namespace` and `namespaces` give the plugin's locales, and `application` gives the application's, which `{ ns: APP_NS }` reads:
 
 ```tsx
 import { apiClientToken, type ClientApplication } from '@nocobase/app-client';
@@ -444,13 +459,16 @@ import {
   authorizationClientToken,
 } from '@nocobase/app-plugin-authorization/client';
 import { answerApi } from '@nocobase/app-testing/client';
-import { BASE_NAMESPACE } from '@nocobase/i18n/client';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
+import { expect, it, vi } from 'vitest';
 
 import UserForm from '../../client/overrides/@nocobase/app-plugin-users/pages/users/user-form.js';
 import UsersPage from '../../client/overrides/@nocobase/app-plugin-users/pages/users/users.js';
+import packageMetadata from '../../package.json' with { type: 'json' };
 import enUS from '../../client/locales/en-US.js';
-import zhCN from '../../client/locales/zh-CN.js';
+import locales from '../../client/locales/index.js';
 import clientPlugins from '../../client/plugins.js';
 import { renderSettingsClient } from '../helpers/settings-client.js';
 
@@ -459,50 +477,100 @@ const usersPlugin = clientPlugins.plugins.find(
   (plugin) => plugin.packageName === namespace,
 )!;
 
-// Inside the test: `calls` is a vi.fn that answers `authorization/permissions`, `users/options`, `users` and
-// `users/alice` the way the server does, `phone` included.
-await renderSettingsClient(
-  <Routes>
-    <Route path='/users' element={<UsersPage />}>
-      <Route path='create' element={<UserForm />} />
-      <Route path=':userId/edit' element={<UserForm />} />
-    </Route>
-  </Routes>,
-  {
-    route,
-    locale,
-    // The copies render under the plugin's route, in its namespace.
-    namespace,
-    namespaces: {
-      [namespace]: usersPlugin.locales!,
-      // The application's copy, which `{ ns: APP_NS }` reads. `renderWithApp` takes no application namespace, and
-      // `APP_NS` resolves to the base namespace without one.
-      [BASE_NAMESPACE]: locale === 'zh-CN' ? zhCN : enUS,
+interface Call {
+  readonly path: string;
+  readonly method?: string;
+  readonly json?: Record<string, unknown>;
+}
+
+async function renderUsers(route: string, locale = 'en-US') {
+  let alice: Record<string, unknown> = {
+    id: 'alice',
+    name: 'Alice',
+    username: 'alice',
+    email: 'alice@example.test',
+    disabledAt: null,
+    roleScopes: {},
+    phone: '+1 555 0100',
+  };
+  const calls = vi.fn(({ path, method, json }: Call) => {
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options') return { data: { roleScopes: [] } };
+    if (path === 'users' && method === 'POST')
+      return { data: { ...json, id: 'bob', disabledAt: null, roleScopes: {} } };
+    if (path === 'users/alice') {
+      if (method === 'PATCH') alice = { ...alice, ...json };
+      return { data: alice };
+    }
+    return { data: [alice], meta: { total: 1 } };
+  });
+  await renderSettingsClient(
+    <Routes>
+      <Route path='/users' element={<UsersPage />}>
+        <Route path='create' element={<UserForm />} />
+        <Route path=':userId/edit' element={<UserForm />} />
+      </Route>
+    </Routes>,
+    {
+      route,
+      locale,
+      // The copies render under the plugin's route, in its namespace.
+      namespace,
+      namespaces: { [namespace]: usersPlugin.locales! },
+      // The application's own locale files, which the keys a copy adds with `{ ns: APP_NS }` come from.
+      application: { namespace: packageMetadata.name, resources: locales },
+      services: (app: ClientApplication) =>
+        app.container.instance(
+          authorizationClientToken,
+          new AuthorizationClient(app.container.resolve(apiClientToken)),
+        ),
+      fetch: answerApi(calls),
     },
-    services: (app: ClientApplication) =>
-      app.container.instance(
-        authorizationClientToken,
-        new AuthorizationClient(app.container.resolve(apiClientToken)),
-      ),
-    fetch: answerApi(calls),
-  },
-);
+  );
+  const writes = () =>
+    calls.mock.calls
+      .map(([call]) => call)
+      .filter((call) => call.method === 'POST' || call.method === 'PATCH');
+  return { writes };
+}
+
+it('shows the phone in the list', async () => {
+  await renderUsers('/users');
+  const table = await screen.findByRole('table');
+  expect(
+    within(table).getByRole('columnheader', { name: 'Phone' }),
+  ).toBeVisible();
+  const row = (
+    await within(table).findByRole('link', { name: 'Alice' })
+  ).closest('tr')!;
+  expect(within(row).getByText('+1 555 0100')).toBeVisible();
+});
+
+it('shows the phone column in Chinese', async () => {
+  await renderUsers('/users', 'zh-CN');
+  expect(
+    await screen.findByRole('columnheader', { name: '电话' }),
+  ).toBeVisible();
+});
 ```
 
-Its cases: the list shows a `Phone` column header and the row's phone, and `电话` with `locale: 'zh-CN'`; New user sends one `POST users` whose body has `phone`; Edit user shows the loaded phone and sends one `PATCH users/alice` with the changed phone; an invalid phone shows `enUS.userManagement.invalidPhone` on the field and sends nothing. The New user password label is the plugin's `Initial password *`.
+Its other cases: New user sends one `POST users` whose body has `phone`; Edit user shows the loaded phone and sends one `PATCH users/alice` with the changed phone; an invalid phone shows `enUS.userManagement.invalidPhone` on the field and sends nothing. The New user password label is the plugin's `Initial password *`.
 
 ## 8. Verify
+
+Run the application's checks, the whole test suite included, since the template's override tests cover every copy:
 
 ```bash
 pnpm typecheck
 pnpm lint
 pnpm format:check
-pnpm exec vitest run tests/database/user-profiles-migration.test.ts tests/server/user-phone.test.ts tests/client/user-management-phone.test.tsx
+pnpm test
+pnpm build
 pnpm nocobase plugin eject --check
 pnpm nocobase plugin eject --status
-pnpm build
 ```
 
-`--check` answers `6 ejected copies, registrations consistent.` and `--status` lists each copy with `upstream unchanged`. Run the application's whole `pnpm test` once before delivering: a template test that starts the server runtime with `{ ...appRuntime, plugins: defineServerPlugins([]) }` now fails with `Service "@nocobase/app/authentication" is not registered.` from `requireSignIn`, because the overrides it inherits replace routes of plugins it removed; add `apiRouteOverrides: []` beside `plugins` in that test (the Default template has two, in `tests/server/app-server.test.ts` and `tests/server/repository-audit.test.ts`).
+`--check` answers `6 ejected copies, registrations consistent.` and `--status` lists each copy with `upstream unchanged`. A test of your own that starts the server runtime with fewer plugins builds it with `runtimeWithoutPlugins()` from `tests/helpers/reduced-runtime.ts`, which also leaves the overrides out; an override whose plugin is missing fails start with `API route override ... could not build its router: ...`.
 
 Then start `pnpm dev`, sign in, and check the real thing: the Phone column on `/settings/users`, the field in New user and Edit user, and the phone in `GET /api/users`, `GET /api/users/:userId`, and the responses of `POST /api/users` and `PATCH /api/users/:userId`. `/api/swagger` documents `phone` on `usersListUsers`, `usersGetUser`, `usersCreateUser` and `usersUpdateUser`.
