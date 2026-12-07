@@ -552,6 +552,10 @@ describe('createWorker', () => {
     await expect(sleeping.execution).rejects.toBeInstanceOf(
       JobInterruptedError,
     );
+    // So does a worker exiting without a result after the abort.
+    const exiting = job('exit-on-abort', 60_000);
+    setTimeout(() => exiting.controller.abort(), 50);
+    await expect(exiting.execution).rejects.toBeInstanceOf(JobInterruptedError);
     // So does an error named JobInterruptedError thrown after the abort.
     const interrupting = job('interrupt', 60_000);
     setTimeout(() => interrupting.controller.abort(), 50);
@@ -595,50 +599,58 @@ describe('createWorker', () => {
     expect(created).toBe(before);
   });
 
-  it('keeps a task interrupted by shutdown for the next start', async () => {
-    const first = service();
-    const Spinning = first.createWorker<Payload>(entry, {
-      type: 'job',
-      name: 'report',
-      abortTimeout: 20,
-    });
-    const executor = first.getJobExecutor('scope');
-    const events: JobEvent[] = [];
-    executor.subscribe((event) => {
-      events.push(event);
-    });
-    executor.registerJob(Spinning);
-    await executor.setup();
-    const { jobId } = await executor.addJob(
-      new Spinning({ action: 'forever' }),
-    );
-    await expect.poll(() => live.size).toBe(1);
-    await first.shutdown();
-    expect(events.at(-1)).toMatchObject({
-      name: 'JobError',
-      reason: 'interrupted',
-    });
+  it.each([
+    ['terminated', 'forever'],
+    ['exiting by itself', 'exit-on-abort'],
+  ])(
+    'keeps a task whose worker is %s at shutdown for the next start',
+    async (_how, action) => {
+      const first = service();
+      const { seen, workerOptions } = reporting();
+      const Spinning = first.createWorker<Payload>(entry, {
+        type: 'job',
+        name: 'report',
+        // Long enough for an entry that exits by itself to do so first.
+        abortTimeout: action === 'forever' ? 20 : 60_000,
+        workerOptions,
+      });
+      const executor = first.getJobExecutor('scope');
+      const events: JobEvent[] = [];
+      executor.subscribe((event) => {
+        events.push(event);
+      });
+      executor.registerJob(Spinning);
+      await executor.setup();
+      const { jobId } = await executor.addJob(new Spinning({ action }));
+      // The handler is running.
+      await expect.poll(() => seen.length).toBe(1);
+      await first.shutdown();
+      expect(events.at(-1)).toMatchObject({
+        name: 'JobError',
+        reason: 'interrupted',
+      });
 
-    // The next start runs the stored task with the handler registered then.
-    const second = service();
-    const Finishing = second.createWorker<Payload>(
-      `require('node:worker_threads').parentPort.on('message', (message) => {
-        if (message.type === 'run' && message.task.payload.action === 'forever') {
+      // The next start runs the stored task with the handler registered then.
+      const second = service();
+      const Finishing = second.createWorker<Payload>(
+        `require('node:worker_threads').parentPort.on('message', (message) => {
+        if (message.type === 'run' && message.task.payload.action === ${JSON.stringify(action)}) {
           require('node:worker_threads').parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'done', value: undefined });
         }
       });`,
-      { type: 'job', name: 'report', workerOptions: { eval: true } },
-    );
-    const next = second.getJobExecutor('scope');
-    const rerun: JobEvent[] = [];
-    next.subscribe((event) => {
-      rerun.push(event);
-    });
-    next.registerJob(Finishing);
-    await next.setup();
-    await settled(rerun, 1);
-    expect(rerun.at(-1)).toMatchObject({ name: 'JobEnd', jobId, attempt: 2 });
-  });
+        { type: 'job', name: 'report', workerOptions: { eval: true } },
+      );
+      const next = second.getJobExecutor('scope');
+      const rerun: JobEvent[] = [];
+      next.subscribe((event) => {
+        rerun.push(event);
+      });
+      next.registerJob(Finishing);
+      await next.setup();
+      await settled(rerun, 1);
+      expect(rerun.at(-1)).toMatchObject({ name: 'JobEnd', jobId, attempt: 2 });
+    },
+  );
 
   it('runs schedule firings in new workers and keeps their failure semantics', async () => {
     const { createWorker, getScheduleExecutor } = service(2);

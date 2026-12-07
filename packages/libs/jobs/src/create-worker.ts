@@ -1,6 +1,7 @@
 import { addAbortListener } from 'node:events';
 
 import {
+  WorkerExitError,
   runWorkerTask,
   type WorkerEntry,
   type WorkerOptionsInput,
@@ -228,6 +229,14 @@ async function runWorker<TTask extends WorkerTaskInput>(
         return write;
       }),
   });
+  // A worker that exits without a result once the execution was aborted
+  // stopped for the abort, as a terminated one did.
+  const result: WorkerTaskOutcome =
+    outcome.status === 'failed' &&
+    outcome.error instanceof WorkerExitError &&
+    signal.aborted
+      ? { status: 'interrupted' }
+      : outcome;
   if (!signal.aborted) {
     let subscription: Disposable | undefined;
     try {
@@ -241,7 +250,7 @@ async function runWorker<TTask extends WorkerTaskInput>(
       subscription?.[Symbol.dispose]();
     }
   }
-  return outcome;
+  return result;
 }
 
 function isProgressRequest(value: unknown): value is JobWorkerProgressRequest {

@@ -31,7 +31,7 @@ serveWorkerTask(async ({ numbers }, { signal, request }) => {
 
 Use the same entries as Node's `new Worker`, including paths relative to the working directory, absolute paths, `file:` and `data:` URL objects, and code strings with `workerOptions: { eval: true }`. Native options can be supplied as an object or a function of the task. Supply `workerData` and `transferList` together from a function when transferring resources so each execution gets fresh objects. Task inputs, results, requests and replies use structured clone.
 
-The outcome is `{ status: 'done', value }`, `{ status: 'failed', error }`, or `{ status: 'interrupted' }`. A worker startup error, clone failure, crash or exit without a result produces a failure. Handler errors preserve their name, message and stack across the thread boundary.
+The outcome is `{ status: 'done', value }`, `{ status: 'failed', error }`, or `{ status: 'interrupted' }`. A worker startup error, clone failure, crash or exit without a result produces a failure; an exit without a result fails with a `WorkerExitError` carrying its `exitCode`, so callers can tell it apart, for example when the worker exits in response to cancellation. Handler errors preserve their name, message and stack across the thread boundary.
 
 ## Cancellation
 

@@ -1,4 +1,4 @@
-export { runWorkerTask } from './run-worker-task.ts';
+export { WorkerExitError, runWorkerTask } from './run-worker-task.ts';
 export type {
   RunWorkerTaskOptions,
   WorkerEntry,

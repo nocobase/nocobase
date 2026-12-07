@@ -34,6 +34,17 @@ export type WorkerTaskOutcome<TResult = unknown> =
   | { readonly status: 'failed'; readonly error: Error }
   | { readonly status: 'interrupted' };
 
+/** The worker exited without reporting a result. */
+export class WorkerExitError extends Error {
+  public readonly exitCode: number;
+
+  public constructor(exitCode: number) {
+    super(`The worker exited with code ${exitCode} before reporting a result.`);
+    this.name = 'WorkerExitError';
+    this.exitCode = exitCode;
+  }
+}
+
 /** Starts one Worker and resolves after its exit. */
 export async function runWorkerTask<
   TTask,
@@ -173,12 +184,7 @@ export async function runWorkerTask<
       worker.off('message', receive);
       worker.off('error', fail);
       worker.off('messageerror', fail);
-      outcome ??= {
-        status: 'failed',
-        error: new Error(
-          `The worker exited with code ${code} before reporting a result.`,
-        ),
-      };
+      outcome ??= { status: 'failed', error: new WorkerExitError(code) };
       resolve(outcome);
     });
 

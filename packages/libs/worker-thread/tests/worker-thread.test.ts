@@ -155,7 +155,12 @@ describe('runWorkerTask', () => {
     ['an invalid entry', 'invalid-path', undefined, 'TypeError'],
     ['a missing file', new URL('./missing.mjs', entry), undefined, 'Error'],
     ['a crash', 'throw new Error("Worker crash");', { eval: true }, 'Error'],
-    ['an exit without a result', 'process.exit(0);', { eval: true }, 'Error'],
+    [
+      'an exit without a result',
+      'process.exit(0);',
+      { eval: true },
+      'WorkerExitError',
+    ],
   ] as const)(
     'settles after %s',
     async (_name, input, workerOptions, errorName) => {

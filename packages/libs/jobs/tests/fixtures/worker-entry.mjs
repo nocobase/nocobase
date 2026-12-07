@@ -54,6 +54,14 @@ runJobWorker(async (task) => {
       task.signal.addEventListener('abort', resolve),
     );
     throw Object.assign(new Error('stopped'), { name: 'JobInterruptedError' });
+  } else if (action === 'exit-on-abort') {
+    // Stops for the abort by exiting, without a result.
+    if (!task.signal.aborted) {
+      await new Promise((resolve) =>
+        task.signal.addEventListener('abort', resolve),
+      );
+    }
+    process.exit(0);
   } else if (action === 'finish-after-abort') {
     await new Promise((resolve) =>
       task.signal.addEventListener('abort', resolve),
