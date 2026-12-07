@@ -1,9 +1,41 @@
-import { isMainThread, parentPort, workerData } from 'node:worker_threads';
+import { parentPort, workerData } from 'node:worker_threads';
 
-parentPort.once('message', ({ channel, message }) => {
-  if (isMainThread || channel !== 'report' || message.id !== 42) {
+import { serveWorkerTask } from '@nocobase/worker-thread/worker';
+
+serveWorkerTask(({ channel, message }) => {
+  const { mode, state, attempt, buffer, expected } = workerData ?? {};
+  if (
+    expected &&
+    (channel !== expected.channel || message.id !== expected.id)
+  ) {
     throw new Error('The Worker did not receive the queue task.');
   }
-  if (workerData !== 7) throw new Error('Unexpected workerData.');
-  parentPort.postMessage({ type: 'nocobase:queue:completed' });
+
+  switch (mode) {
+    case 'cpu':
+      Atomics.store(state, 0, 1);
+      while (Atomics.load(state, 1) === 0) {
+        // Keep computing until the host releases or terminates the thread.
+      }
+      Atomics.store(state, 0, 2);
+      break;
+    case 'retry':
+      if (attempt === 1) throw new RangeError('Retry this report.');
+      break;
+    case 'transfer':
+      if (
+        new Uint8Array(buffer)[0] !== message.id ||
+        process.env.QUEUE_TEST !== channel
+      ) {
+        throw new Error('Unexpected Worker task or options.');
+      }
+      // The shared runner must terminate the Worker even with open handles.
+      setInterval(() => {}, 1000);
+      break;
+    case 'keepAlive':
+      setInterval(() => {}, 1000);
+      break;
+  }
+  parentPort.postMessage({ type: 'progress', percent: 100 });
+  return 'report generated';
 });

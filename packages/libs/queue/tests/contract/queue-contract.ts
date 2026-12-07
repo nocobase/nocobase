@@ -59,13 +59,7 @@ export const silentLogger: QueueLogger = {
   error: () => undefined,
 };
 
-const cpuBoundWorker = `
-  const { parentPort, workerData } = require('node:worker_threads');
-  parentPort.once('message', () => {
-    Atomics.store(workerData, 0, 1);
-    for (;;) {}
-  });
-`;
+const workerFixture = new URL('../fixtures/worker.mjs', import.meta.url);
 
 /**
  * The business contract both implementations satisfy. Each test uses its
@@ -231,17 +225,15 @@ export function defineQueueContract(target: QueueContractTarget): void {
       consumer.consume(
         withChannel(
           'report',
-          queue.createWorker(
-            `
-              const { parentPort, workerData } = require('node:worker_threads');
-              parentPort.once('message', ({ channel, message }) => {
-                if (channel !== 'report' || message.id !== 42) throw new Error('Unexpected task.');
-                if (workerData === 1) throw new Error('Retry this report.');
-                parentPort.postMessage({ type: 'nocobase:queue:completed' });
-              });
-            `,
-            { workerOptions: () => ({ eval: true, workerData: ++attempt }) },
-          ),
+          queue.createWorker(workerFixture, {
+            workerOptions: () => ({
+              workerData: {
+                mode: 'retry',
+                attempt: ++attempt,
+                expected: { channel: 'report', id: 42 },
+              },
+            }),
+          }),
         ),
       );
       const channels: string[] = [];
@@ -265,12 +257,12 @@ export function defineQueueContract(target: QueueContractTarget): void {
 
     it('waits for an active Worker on unregister and cancels it without retrying', async () => {
       const queue = service({ attempts: 3, shutdownTimeoutMs: 100 });
-      const state = new Int32Array(new SharedArrayBuffer(4));
+      const state = new Int32Array(new SharedArrayBuffer(8));
       const unregister = queue.consumer('reports').consume(
         withChannel(
           'report',
-          queue.createWorker(cpuBoundWorker, {
-            workerOptions: { eval: true, workerData: state },
+          queue.createWorker(workerFixture, {
+            workerOptions: { workerData: { mode: 'cpu', state } },
           }),
         ),
       );
@@ -539,10 +531,10 @@ export function defineQueueContract(target: QueueContractTarget): void {
       const namespace = `contract-${randomUUID()}`;
       const options = { shutdownTimeoutMs: 100, cancellationGraceMs: 1000 };
       const first = service(options, namespace);
-      const state = new Int32Array(new SharedArrayBuffer(4));
+      const state = new Int32Array(new SharedArrayBuffer(8));
       first.consumer('reports').consume(
-        first.createWorker(cpuBoundWorker, {
-          workerOptions: { eval: true, workerData: state },
+        first.createWorker(workerFixture, {
+          workerOptions: { workerData: { mode: 'cpu', state } },
         }),
       );
       await first.setup();

@@ -235,7 +235,7 @@ export type ConsumeHandler<T = unknown> = (
 ) => Promise<void>;
 
 export interface QueueWorkerOptions<T = unknown> {
-  /** Native Worker options, or a factory called for each invocation to supply fresh transferable resources. */
+  /** Native Worker options. Supply transferList only through a per-invocation factory. */
   readonly workerOptions?:
     WorkerOptions | ((channel: Channel, message: T) => WorkerOptions);
 }

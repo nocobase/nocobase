@@ -1,5 +1,4 @@
 import { getEventListeners } from 'node:events';
-import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
@@ -16,8 +15,9 @@ const queue = createQueueService(undefined, {
 });
 const fixture = new URL('../fixtures/worker.mjs', import.meta.url);
 const filename = fileURLToPath(fixture);
+const loadFixture = `import(${JSON.stringify(fixture.href)})`;
 const dataUrl = new URL(
-  `data:text/javascript;base64,${readFileSync(fixture).toString('base64')}`,
+  `data:text/javascript,${encodeURIComponent(loadFixture)}`,
 );
 
 it.each([
@@ -27,7 +27,7 @@ it.each([
   ['data URL', dataUrl],
 ] as const)('runs a Worker from a %s', async (_kind, entry) => {
   const handler = queue.createWorker<{ id: number }>(entry, {
-    workerOptions: { workerData: 7 },
+    workerOptions: { workerData: { expected: { channel: 'report', id: 42 } } },
   });
   await expect(
     handler('report', { id: 42 }, new AbortController().signal),
@@ -38,30 +38,18 @@ it('uses fresh native options per run and releases the Worker and abort listener
   const terminate = vi.spyOn(Worker.prototype, 'terminate');
   const buffers: ArrayBuffer[] = [];
   const signal = new AbortController().signal;
-  const handler = queue.createWorker(
-    `
-      const { parentPort, workerData } = require('node:worker_threads');
-      parentPort.once('message', ({ channel, message }) => {
-        if (new Uint8Array(workerData)[0] !== message.id || process.env.QUEUE_TEST !== channel) {
-          throw new Error('Unexpected Worker task or options.');
-        }
-        setInterval(() => {}, 1000);
-        parentPort.postMessage({ type: 'nocobase:queue:completed' });
-      });
-    `,
-    {
-      workerOptions: (channel, message: { id: number }) => {
-        const data = new Uint8Array([message.id]);
-        buffers.push(data.buffer);
-        return {
-          eval: true,
-          env: { QUEUE_TEST: channel },
-          workerData: data.buffer,
-          transferList: [data.buffer],
-        };
-      },
+  const handler = queue.createWorker(loadFixture, {
+    workerOptions: (channel, message: { id: number }) => {
+      const data = new Uint8Array([message.id]);
+      buffers.push(data.buffer);
+      return {
+        eval: true,
+        env: { QUEUE_TEST: channel },
+        workerData: { mode: 'transfer', buffer: data.buffer },
+        transferList: [data.buffer],
+      };
     },
-  );
+  });
   expectTypeOf(handler).toEqualTypeOf<ConsumeHandler<{ id: number }>>();
   expect(buffers).toHaveLength(0);
   try {
@@ -83,18 +71,9 @@ it('uses fresh native options per run and releases the Worker and abort listener
 it('handles a host event while a CPU-bound Worker is running', async () => {
   const state = new Int32Array(new SharedArrayBuffer(8));
   const controller = new AbortController();
-  const handler = queue.createWorker(
-    `
-      const { parentPort, workerData } = require('node:worker_threads');
-      parentPort.once('message', () => {
-        Atomics.store(workerData, 0, 1);
-        while (Atomics.load(workerData, 1) === 0) {}
-        Atomics.store(workerData, 0, 2);
-        parentPort.postMessage({ type: 'nocobase:queue:completed' });
-      });
-    `,
-    { workerOptions: { eval: true, workerData: state } },
-  );
+  const handler = queue.createWorker(fixture, {
+    workerOptions: { workerData: { mode: 'cpu', state } },
+  });
   const running = handler('report', {}, controller.signal);
   try {
     await Promise.race([waitFor(() => Atomics.load(state, 0) === 1), running]);
@@ -117,12 +96,6 @@ it.each([
     'throw new Error("worker failed")',
     true,
     /worker failed/u,
-  ],
-  [
-    'reported failure',
-    'require("node:worker_threads").parentPort.postMessage({ type: "nocobase:queue:failed", message: "bad report" })',
-    true,
-    /bad report/u,
   ],
   [
     'ordinary message and a zero exit code',
@@ -153,4 +126,16 @@ it('does not create native options when the job is already cancelled', async () 
     reason,
   );
   expect(workerOptions).not.toHaveBeenCalled();
+});
+
+it('propagates a serialized failure from the worker handler', async () => {
+  const handler = queue.createWorker(fixture, {
+    workerOptions: { workerData: { mode: 'retry', attempt: 1 } },
+  });
+  await expect(
+    handler('report', {}, new AbortController().signal),
+  ).rejects.toMatchObject({
+    name: 'RangeError',
+    message: 'Retry this report.',
+  });
 });

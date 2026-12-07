@@ -168,37 +168,31 @@ await queue.producer('reports').publish('compress', { text: largeReport });
 // When removing the registration, await unregister() to join in-flight handlers.
 ```
 
-In `report-worker.mjs`, receive the task on `parentPort`. Report completion after the computation and its required side effects finish.
+Declare `@nocobase/worker-thread` as a dependency of the package that defines the Worker entry. In `report-worker.mjs`, register the task with `serveWorkerTask()` and await any required side effects before returning.
 
 ```js
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { parentPort, workerData } from 'node:worker_threads';
+import { workerData } from 'node:worker_threads';
 import { brotliCompressSync } from 'node:zlib';
 
-parentPort.once('message', async ({ channel, message }) => {
-  try {
-    if (channel !== 'compress') throw new Error('Unexpected report channel.');
-    const compressed = brotliCompressSync(message.text);
-    const digest = createHash('sha256').update(message.text).digest('hex');
-    const filename = path.join(workerData.outputDirectory, `${digest}.br`);
-    await writeFile(filename, compressed);
-    parentPort.postMessage({ type: 'nocobase:queue:completed' });
-  } catch (error) {
-    parentPort.postMessage({
-      type: 'nocobase:queue:failed',
-      message: error instanceof Error ? error.message : String(error),
-    });
-  }
+import { serveWorkerTask } from '@nocobase/worker-thread/worker';
+
+serveWorkerTask(async ({ channel, message }) => {
+  if (channel !== 'compress') throw new Error('Unexpected report channel.');
+  const compressed = brotliCompressSync(message.text);
+  const digest = createHash('sha256').update(message.text).digest('hex');
+  const filename = path.join(workerData.outputDirectory, `${digest}.br`);
+  await writeFile(filename, compressed);
 });
 ```
 
 - **Entry and options** follow the [Node.js Worker constructor](https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#new-workerfilename-options). Use an absolute path, a path beginning with `./` or `../` relative to the process working directory, a `file:` URL object, a JavaScript `data:` URL object, or source text with `workerOptions: { eval: true }`. Relative file URLs such as `new URL('./report-worker.mjs', import.meta.url)` resolve next to the registering module. Select trusted server-owned entries and options.
-- **Native data and transfers** go to the Worker unchanged. Reuse a plain options object for cloneable configuration. Use a synchronous `workerOptions(channel, message)` factory for every invocation that needs new one-use values. For example, allocate `const data = new ArrayBuffer(1024)` inside the factory and return `{ workerData: data, transferList: [data] }`. Node detaches the buffer on transfer. The same rule applies to transferred message ports. The handler owns the Worker, so use the default stdio options for inherited output and closed input.
-- **Task input** is one `{ channel, message }` posted to `parentPort`, separately from native `workerData`. The message has already gone through the queue's JSON serialization.
-- **Task result** is the first reserved reply on `parentPort`. Post `{ type: 'nocobase:queue:completed' }` for success or `{ type: 'nocobase:queue:failed', message: 'Reason' }` for failure. Other messages are ignored. Startup errors, uncaught exceptions and any exit before a result report fail the handler. The result carries no return value.
-- **Cancellation and cleanup** use the handler's abort signal to terminate the Worker, including during CPU-bound JavaScript. The Worker can stop at any point during cancellation, so its cleanup code may be interrupted. The handler waits for thread exit before it settles, including after a result. A manager cancellation fails the message without retry. Shutdown first gives the message its usual time to finish, then stops the Worker and returns the interrupted message to waiting.
+- **Native data and transfers** go to the Worker unchanged. Reuse a plain options object for cloneable configuration. Supply `transferList` through a synchronous `workerOptions(channel, message)` factory so each invocation gets fresh data. For example, allocate `const data = new ArrayBuffer(1024)` inside the factory and return `{ workerData: data, transferList: [data] }`. Node detaches the buffer on transfer. The same rule applies to transferred message ports.
+- **Task input** is `{ channel, message }`, where `message` has gone through the queue's JSON serialization. The Worker receives the task separately from native `workerData`.
+- **Task results** follow the shared `nocobase.worker-task/1` protocol. The `run` message carries `task`, `done` carries `value`, and `fail` carries the serialized `error`. `serveWorkerTask()` handles the exchange. Return to complete or throw to fail. Queue discards the return value and ignores ordinary messages. Startup errors, uncaught exceptions and exits before a result also fail the handler.
+- **Cancellation and cleanup** use the Queue signal to terminate the Worker immediately, including during CPU-bound JavaScript. Worker-side cleanup may be interrupted. The handler always waits for thread exit. Manager cancellation fails the message without retry. During shutdown, Queue gives the handler its configured time to finish, then stops the Worker and returns the interrupted message to waiting. A Worker handler whose result was already accepted before shutdown still completes even if thread exit is in progress.
 
 ## Managing a queue
 

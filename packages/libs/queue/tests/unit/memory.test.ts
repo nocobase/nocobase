@@ -173,13 +173,8 @@ describe('in-memory state file', () => {
       });
     try {
       const handler = first.createWorker(
-        `
-          const { parentPort } = require('node:worker_threads');
-          parentPort.on('message', () => {
-            parentPort.postMessage({ type: 'nocobase:queue:completed' });
-          });
-        `,
-        { workerOptions: { eval: true } },
+        new URL('../fixtures/worker.mjs', import.meta.url),
+        { workerOptions: { workerData: { mode: 'keepAlive' } } },
       );
       first.consumer('finished').consume((channel, message, signal) => {
         signal.addEventListener('abort', () => interrupted.resolve(), {
