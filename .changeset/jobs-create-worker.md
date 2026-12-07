@@ -3,4 +3,4 @@
 '@nocobase/app-skills': patch
 ---
 
-Add `createWorker(entry, options)` to the jobs service. It returns a job class or a schedule job whose every execution runs in a new Node.js worker thread through `@nocobase/worker-thread`, so CPU-heavy work no longer blocks the main thread; `@nocobase/jobs/worker` provides the worker-side `runJobWorker` helper.
+Add `createWorker` to the jobs service to run CPU-heavy jobs in Node.js worker threads. Declare an ordinary job as a `WorkerJob` subclass or a schedule job as a `WorkerScheduleJob` object from `@nocobase/jobs/worker`; `await jobs.createWorker<typeof Declaration>(moduleUrl, { rpc })` returns a job class or schedule job for the existing executors, and each execution runs in a new worker thread that can call main-thread methods supplied with `createWorkerRpc`. `mode: 'native'` adapts any `new Worker` entry built with `defineWorker` from `@nocobase/worker-thread`.

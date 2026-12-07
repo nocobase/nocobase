@@ -35,6 +35,8 @@ export type {
   WorkerOptionsInput,
   WorkerRpc,
 } from './create-worker.js';
+// The same copy the adapter uses, so its RPC configuration is recognized.
+export { createWorkerRpc } from '@nocobase/worker-thread';
 export {
   WorkerJob,
   type JobWorkerTaskInput,

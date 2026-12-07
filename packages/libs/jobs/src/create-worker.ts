@@ -69,12 +69,11 @@ interface ModuleWorkerSettings extends WorkerSettings {
 }
 
 /** Whether a module's export calls host methods; unknown exports may not. */
-type NeedsRpc<T extends WorkerModuleExport> =
-  0 extends 1 & WorkerModuleHost<T>
+type NeedsRpc<T extends WorkerModuleExport> = 0 extends 1 & WorkerModuleHost<T>
+  ? false
+  : [keyof WorkerModuleHost<T>] extends [never]
     ? false
-    : [keyof WorkerModuleHost<T>] extends [never]
-      ? false
-      : true;
+    : true;
 
 /** Options of module mode; `rpc` is required when the export uses host methods. */
 export type ModuleWorkerOptions<T extends WorkerModuleExport> =

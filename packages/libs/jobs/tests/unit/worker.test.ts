@@ -11,7 +11,6 @@ import {
   type Worker,
 } from 'node:worker_threads';
 
-import { createWorkerRpc, type WorkerRpc } from '@nocobase/worker-thread';
 import {
   afterEach,
   beforeEach,
@@ -23,6 +22,7 @@ import {
 
 import {
   createJobExecutorService,
+  createWorkerRpc,
   Job,
   JobInterruptedError,
   WorkerJob,
@@ -34,9 +34,11 @@ import {
   type ScheduleExecutionContext,
   type ScheduleJob,
   type WorkerContext,
+  type WorkerRpc,
   type WorkerScheduleJob,
   type WorkerTaskInput,
 } from '../../src/index.js';
+import { registerReports } from '../../examples/register.ts';
 import type { Payload } from '../fixtures/actions.ts';
 import type reportSchedule from '../fixtures/report.schedule.worker.ts';
 import type ReportWorker from '../fixtures/report.worker.ts';
@@ -514,6 +516,35 @@ describe('createWorker with a module', () => {
     await expect(restarted.getJob('forever')).resolves.toMatchObject({
       payload: { action: 'forever' },
     });
+  });
+  it('runs the documented example', async () => {
+    const subject = service();
+    const saved = new Map<string, number>();
+    const reports = await registerReports(subject, {
+      rows: { list: async () => [4, 7, 11] },
+      results: {
+        save: async (projectId, total) => {
+          saved.set(projectId, total);
+        },
+      },
+    });
+    const events: JobEvent[] = [];
+    subject.getJobExecutor('@acme/app-plugin-reports').subscribe((event) => {
+      events.push(event);
+    });
+    await reports.build('p1');
+    await settled(events, 1);
+    expect(events.map(({ name }) => name)).toEqual([
+      'JobStart',
+      'JobProgress',
+      'JobEnd',
+    ]);
+    expect(saved).toEqual(new Map([['p1', 22]]));
+    await expect(
+      subject
+        .getScheduleExecutor('@acme/app-plugin-reports')
+        .getJob('daily-report'),
+    ).resolves.toMatchObject({ payload: { projectId: 'p1' } });
   });
 });
 
