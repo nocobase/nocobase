@@ -22,6 +22,12 @@ map $http_host $final_host {
     ""      $host;
 }
 
+# Preserve the gateway's cache policy for plugin metadata. Keep the existing lifetime for static bundles.
+map $upstream_http_cache_control $plugin_file_expires {
+    default off;
+    ""      365d;
+}
+
 map $request_uri $legacy_file_app {
     default "";
     ~[?&]__appName=(?<legacy_file_app_name>[A-Za-z0-9_-]+)(?:&|$) $legacy_file_app_name;
@@ -116,7 +122,7 @@ server {
         proxy_set_header Host $final_host;
         proxy_set_header X-Forwarded-Proto $upstream_x_forwarded_proto;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        expires 365d;
+        expires $plugin_file_expires;
         access_log off;
     }
 

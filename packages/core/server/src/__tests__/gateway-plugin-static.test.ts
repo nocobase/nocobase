@@ -36,6 +36,8 @@ beforeAll(async () => {
   await writeFile(path.join(plugin, 'README.zh-CN.md'), 'plugin documentation');
   await symlink(path.join(plugin, 'package.json'), path.join(plugin, 'dist/client/config.json'));
   await symlink('index.js', path.join(plugin, 'dist/client/alias.js'));
+  await writeFile(path.join(plugin, 'dist/client/bundle.txt'), 'export default 1;');
+  await symlink('bundle.txt', path.join(plugin, 'dist/client/module.js'));
   await symlink(path.join(plugin, 'dist/client-v2/chunk.js'), path.join(plugin, 'dist/client/wrong-lane.js'));
   await symlink('icon.png', path.join(plugin, 'docs/images/alias.png'));
   const unscoped = path.join(modules, 'example-plugin');
@@ -46,6 +48,11 @@ beforeAll(async () => {
   );
   await mkdir(path.join(unscoped, 'dist/client'), { recursive: true });
   await writeFile(path.join(unscoped, 'dist/client/index.js'), 'custom bundle');
+  const alias = path.join(modules, 'installed-alias');
+  await mkdir(path.join(alias, 'dist/client'), { recursive: true });
+  await writeFile(path.join(alias, 'package.json'), JSON.stringify({ name: 'original-plugin', nocobase: {} }));
+  await writeFile(path.join(alias, 'dist/client/index.js'), 'alias bundle');
+  await writeFile(path.join(alias, 'README.md'), 'alias documentation');
   await writeFile(path.join(unscoped, 'CHANGELOG.md'), 'changes');
   vi.stubEnv('APPEND_PRESET_LOCAL_PLUGINS', 'example-plugin');
   const dayjs = path.join(modules, 'dayjs');
@@ -72,7 +79,7 @@ afterAll(async () => {
 it.each(['dist/client/index.js', 'dist/client-v2/chunk.js', 'README.zh-CN.md', 'docs/images/icon.png'])(
   'resolves the public plugin file %s',
   async (asset) => {
-    expect(await resolvePluginPublicFile('@example/example/' + asset)).toBe(path.join(plugin, asset));
+    expect((await resolvePluginPublicFile('@example/example/' + asset))?.path).toBe(path.join(plugin, asset));
   },
 );
 
@@ -101,6 +108,52 @@ it('serves a configured custom plugin without optional metadata', async () => {
 it('does not expose a dependency merely because it is installed', async () => {
   expect(await resolvePluginPublicFile('ordinary-dependency/README.md')).toBeUndefined();
 });
+
+it('loads public files by their installed alias', async () => {
+  const client = supertest.agent(Gateway.getInstance().getCallback());
+  const prefix = '/console/static/plugins/installed-alias';
+  await client.get(prefix + '/dist/client/index.js').expect(200, 'alias bundle');
+  await client.get(prefix + '/README.md').expect(200, 'alias documentation');
+  await client.get(prefix + '/package.json').expect(404);
+});
+
+it('requires the actual dayjs package for the manifest exception', async () => {
+  const modules = path.join(root, 'aliased-modules');
+  await mkdir(path.join(modules, 'dayjs'), { recursive: true });
+  await writeFile(path.join(modules, 'dayjs/package.json'), JSON.stringify({ name: 'original-plugin' }));
+  const original = process.env.NODE_MODULES_PATH;
+  process.env.NODE_MODULES_PATH = modules;
+  try {
+    expect(await resolvePluginPublicFile('dayjs/package.json')).toBeUndefined();
+  } finally {
+    process.env.NODE_MODULES_PATH = original;
+  }
+});
+
+it('serves public links with the media type of the requested filename', async () => {
+  const url = '/console/static/plugins/@example/example/dist/client/module.js';
+  const client = supertest.agent(Gateway.getInstance().getCallback());
+  await client
+    .get(url)
+    .expect('Content-Type', /javascript/)
+    .expect(200, 'export default 1;');
+  await client
+    .get(url)
+    .set('Range', 'bytes=0-5')
+    .expect('Content-Type', /javascript/)
+    .expect(206, 'export');
+});
+
+it.each(['dayjs/package.json', '@example/example/README.zh-CN.md', 'example-plugin/CHANGELOG.md'])(
+  'requires cache revalidation for %s',
+  async (resource) => {
+    await supertest
+      .agent(Gateway.getInstance().getCallback())
+      .get('/console/static/plugins/' + resource)
+      .expect('Cache-Control', 'no-cache')
+      .expect(200);
+  },
+);
 
 it('rejects invalid package identifiers before accessing the filesystem', async () => {
   expect(await resolvePluginPublicFile('../README.md')).toBeUndefined();
@@ -148,7 +201,7 @@ it('preserves path.join semantics for package file callers', () => {
 it('serves a linked public file using its checked target', async () => {
   const client = supertest.agent(Gateway.getInstance().getCallback());
   await client.get('/console/static/plugins/@example/example/dist/client/alias.js').expect(200, 'client bundle');
-  expect(await resolvePluginPublicFile('@example/example/docs/images/alias.png')).toBe(
+  expect((await resolvePluginPublicFile('@example/example/docs/images/alias.png'))?.path).toBe(
     path.join(plugin, 'docs/images/icon.png'),
   );
 });

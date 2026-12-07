@@ -18,6 +18,7 @@ import { EventEmitter } from 'events';
 import fs from 'fs';
 import http, { IncomingMessage, ServerResponse } from 'http';
 import compose from 'koa-compose';
+import { contentType } from 'mime-types';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
 import { basename, dirname, extname, isAbsolute, resolve } from 'path';
@@ -529,9 +530,17 @@ export class Gateway extends EventEmitter {
         return;
       }
 
+      if (file.revalidate) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+      const headers = [];
+      if (extname(file.name) !== extname(file.path)) {
+        const value = contentType(file.name) || 'application/octet-stream';
+        headers.push({ source: '/**', headers: [{ key: 'Content-Type', value }] });
+      }
       await compress(req, res);
-      req.url = '/' + encodeURIComponent(basename(file));
-      return handler(req, res, { public: dirname(file), directoryListing: false, cleanUrls: false });
+      req.url = '/' + encodeURIComponent(basename(file.path));
+      return handler(req, res, { public: dirname(file.path), directoryListing: false, cleanUrls: false, headers });
     }
 
     const isFilesRequest = Boolean(getFileAccessRestPath(pathname, APP_PUBLIC_PATH));

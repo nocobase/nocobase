@@ -64,7 +64,7 @@ async function configuredPlugin(packageName: string, modulesDir: string) {
   return Boolean(await resolvePluginSourcePath(packageName, resolvePluginStoragePath()));
 }
 
-export async function resolvePluginPublicFile(resource: string): Promise<string | undefined> {
+export async function resolvePluginPublicFile(resource: string) {
   try {
     const parts = resource.split('/').map((part) => decodeURIComponent(part));
     if (parts.some((part) => part.includes('/'))) return;
@@ -88,15 +88,16 @@ export async function resolvePluginPublicFile(resource: string): Promise<string 
       return;
     }
     const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
-    if (manifest?.name !== packageName) {
+    // The installed entry identifies the package, including npm aliases. Only dayjs may expose its manifest.
+    if (!isValidPackageName(manifest?.name) || (dayjsManifest && manifest.name !== 'dayjs')) {
       return;
     }
-    if (!area) return manifestPath;
+    if (!area) return { path: manifestPath, name: 'package.json', revalidate: true };
     // Custom plugins need not use the configured package prefixes or declare plugin metadata.
     if (
       !area.startsWith('dist/') &&
       !manifest.nocobase &&
-      !getPluginPackagePrefixes().some((prefix) => packageName.startsWith(prefix)) &&
+      !getPluginPackagePrefixes().some((prefix) => manifest.name.startsWith(prefix)) &&
       !manifest.peerDependencies?.['@nocobase/server'] &&
       !(await configuredPlugin(packageName, modulesDir))
     ) {
@@ -105,7 +106,7 @@ export async function resolvePluginPublicFile(resource: string): Promise<string 
     const file = await realpath(path.join(packageDir, ...parts));
     const relative = path.relative(packageDir, file);
     if (!path.isAbsolute(relative) && publicArea(relative.split(path.sep)) === area && (await stat(file)).isFile()) {
-      return file;
+      return { path: file, name: parts[parts.length - 1], revalidate: area === 'document' };
     }
   } catch (error) {
     if (
