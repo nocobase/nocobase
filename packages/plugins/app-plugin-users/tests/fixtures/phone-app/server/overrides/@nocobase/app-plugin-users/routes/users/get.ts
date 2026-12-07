@@ -52,7 +52,7 @@ const usersGetUser: AppApiRouteContribution<AppPluginApplication> =
         const user = await users.get(context.req.valid('param').userId);
         const row = await database
           .connection()
-          .query.selectFrom<{ phone: string }>('userPhones')
+          .query.selectFrom<{ phone: string | null }>('userProfiles')
           .select(['phone'])
           .where('userId', '=', user.id)
           .executeTakeFirst();

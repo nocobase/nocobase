@@ -1,5 +1,6 @@
 // An application's ejected copy of client/pages/users/users.tsx with a Phone column and card line. Kept as close to
-// the plugin's page as an application's copy would be: it proves the public surface is enough for that change.
+// the plugin's page as an application's copy would be: it proves the public surface is enough for that change. The
+// Phone label is the application's own key, in the application's locale files, so it is called with `{ ns: APP_NS }`.
 import {
   NewUserButton,
   UserActions,
@@ -16,7 +17,7 @@ import {
   type ManagedUser,
   type UserFormOutletContext,
 } from '@nocobase/app-plugin-users/client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef, Row } from '@tanstack/react-table';
 import { useCallback, useMemo, type ReactElement } from 'react';
 import { Outlet } from 'react-router';
@@ -59,7 +60,7 @@ export default function UsersPage(): ReactElement {
       },
       {
         accessorKey: 'phone',
-        header: 'Phone',
+        header: t('userManagement.phone', { ns: APP_NS }),
         enableSorting: false,
       },
       {
@@ -88,10 +89,12 @@ export default function UsersPage(): ReactElement {
   const renderCard = useCallback(
     (row: Row<User>) => (
       <UserCard user={row.original} roles={assignedRoles(row.original)}>
-        <UserCardField label='Phone'>{row.original.phone}</UserCardField>
+        <UserCardField label={t('userManagement.phone', { ns: APP_NS })}>
+          {row.original.phone}
+        </UserCardField>
       </UserCard>
     ),
-    [assignedRoles],
+    [t, assignedRoles],
   );
   const outlet: UserFormOutletContext<User> = { reload };
   return (

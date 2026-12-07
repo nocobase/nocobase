@@ -184,7 +184,12 @@ async function renderClient(
     namespaces: {
       '@nocobase/app-plugin-users': users().locales!,
       ...options.namespaces,
-      [packageMetadata.name]: {
+    },
+    // The application's namespace, as in the running application: what `APP_NS` names and every other namespace,
+    // including a plugin page this application ejected, falls back to.
+    application: {
+      namespace: packageMetadata.name,
+      resources: {
         'en-US': async () => ({ default: enUS }),
         'zh-CN': async () => ({ default: zhCN }),
       },

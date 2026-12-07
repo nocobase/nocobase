@@ -67,7 +67,9 @@ const usersListUsers: AppApiRouteContribution<AppPluginApplication> =
         const phones = ids.length
           ? await database
               .connection()
-              .query.selectFrom<{ userId: string; phone: string }>('userPhones')
+              .query.selectFrom<{ userId: string; phone: string | null }>(
+                'userProfiles',
+              )
               .select(['userId', 'phone'])
               .where('userId', 'in', ids)
               .execute()

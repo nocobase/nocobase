@@ -1,5 +1,6 @@
 // A copy of @nocobase/app-plugin-users server/routes/users/create.ts as an application ejects it, changed to accept and
-// return `phone`, written in the transaction that creates the user.
+// return `phone`, kept in the application's `userProfiles` table and written in the transaction that creates the user.
+// The form sends what its input holds, so an empty phone is accepted and means none, as `null` does.
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -29,7 +30,7 @@ const PhoneUserSchema = ManagedUserSchema.extend({
   phone: z.string().nullable(),
 });
 const CreatePhoneUserInput = CreateUserInput.extend({
-  phone: z.string().min(1).optional(),
+  phone: z.string().max(32).nullable().optional(),
 });
 
 /** `POST /api/users`: creates a user with their role scopes. */
@@ -70,7 +71,8 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
       apiValidator('header', IdempotencyKeyHeader),
       apiValidator('json', CreatePhoneUserInput),
       async (context) => {
-        const { phone = null, ...input } = context.req.valid('json');
+        const { phone: submitted, ...input } = context.req.valid('json');
+        const phone = submitted || null;
         const user = await submitUserChange(
           container,
           context,
@@ -79,7 +81,7 @@ const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
             const created = await users.create(input);
             if (phone !== null)
               await transaction.query
-                .insertInto('userPhones')
+                .insertInto('userProfiles')
                 .values({ userId: created.id, phone })
                 .execute();
             return { ...created, phone };

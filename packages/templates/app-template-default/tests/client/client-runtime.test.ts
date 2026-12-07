@@ -19,6 +19,8 @@ import { defineAppRoutes } from '@nocobase/app-client/plugins';
 import agents from '@nocobase/app-plugin-agents/client';
 import mail from '@nocobase/app-plugin-mail/client';
 import notificationInApp from '@nocobase/app-plugin-notification-in-app/client';
+import type { AppClientRegisteredRoute } from '@nocobase/app-client/plugins';
+import routeComponentOverrides from '../../client/overrides/index.ts';
 import appRuntime from '../../client/runtime.ts';
 
 describe('app client runtime', () => {
@@ -152,6 +154,36 @@ describe('app client runtime', () => {
       expect.objectContaining({ name: 'toaster', layer: 'application' }),
     );
     await app.shutdown();
+  });
+
+  it('renders every page ejected with `nocobase plugin eject` in place of the plugin page, in the same presentation', async () => {
+    // Empty until the application ejects a page; then each copy listed in `client/overrides/index.ts` is checked.
+    const routesById = async (definition: AppRuntimeDefinition) => {
+      const flatten = (
+        routes: readonly AppClientRegisteredRoute[],
+      ): AppClientRegisteredRoute[] =>
+        routes.flatMap((route) => [route, ...flatten(route.children ?? [])]);
+      const { routes } = await resolveAppRuntime(definition, { rawConfig: {} });
+      return new Map(flatten(routes).map((route) => [route.id, route]));
+    };
+    const pluginRoutes = await routesById({
+      ...appRuntime,
+      routeComponentOverrides: [],
+    });
+    const routes = await routesById(appRuntime);
+
+    for (const { routeId, componentLoader } of routeComponentOverrides) {
+      const route = routes.get(routeId);
+      // A dialog or drawer page stays a dialog or drawer: the generated registration inherits the route's presentation.
+      expect(route?.presentation).toEqual(
+        pluginRoutes.get(routeId)?.presentation,
+      );
+      const [page, copy] = await Promise.all([
+        route!.componentLoader!(),
+        componentLoader(),
+      ]);
+      expect(page.default).toBe(copy.default);
+    }
   });
 
   it('requires a Client config factory in the breaking static Runtime protocol', async () => {

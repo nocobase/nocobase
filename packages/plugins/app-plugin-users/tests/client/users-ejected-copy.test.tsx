@@ -20,6 +20,11 @@ const namespace = '@nocobase/app-plugin-users';
 const namespaces = {
   [namespace]: { 'en-US': async () => ({ default: enUS }) },
 };
+// The application's own translations: the label its copies add, which they call with `{ ns: APP_NS }`.
+const application = {
+  namespace: '@acme/app',
+  resources: { userManagement: { phone: 'Phone' } },
+};
 const services = (app: ClientApplication) =>
   app.container.instance(
     authorizationClientToken,
@@ -61,7 +66,14 @@ async function renderUsers(route: string) {
         <Route path=':userId/edit' element={<UserForm />} />
       </Route>
     </Routes>,
-    { route, namespace, namespaces, services, fetch: answerApi(calls) },
+    {
+      route,
+      namespace,
+      namespaces,
+      application,
+      services,
+      fetch: answerApi(calls),
+    },
   );
   const writes = () =>
     calls.mock.calls

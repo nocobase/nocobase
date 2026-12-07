@@ -1,5 +1,6 @@
 // An application's ejected copy of client/pages/users/user-form.tsx with a Phone field saved with the rest of the
-// form. Kept as close to the plugin's page as an application's copy would be.
+// form. Kept as close to the plugin's page as an application's copy would be. The Phone label is the application's own
+// key, in the application's locale files, so it is called with `{ ns: APP_NS }`.
 import {
   UserFormFrame,
   UserFormRoleFields,
@@ -7,7 +8,7 @@ import {
   useUserForm,
   type ManagedUser,
 } from '@nocobase/app-plugin-users/client';
-import { useTranslation } from '@nocobase/i18n/client';
+import { APP_NS, useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
 import { useParams } from 'react-router';
 
@@ -50,7 +51,12 @@ function UserFormContent(): ReactElement {
           required
         />
       )}
-      <UserFormTextField form={form} name='phone' label='Phone' type='tel' />
+      <UserFormTextField
+        form={form}
+        name='phone'
+        label={t('userManagement.phone', { ns: APP_NS })}
+        type='tel'
+      />
       <UserFormRoleFields form={form} />
     </UserFormFrame>
   );

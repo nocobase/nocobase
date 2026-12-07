@@ -28,6 +28,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import packageMetadata from '../package.json' with { type: 'json' };
 import { createUsersRouter } from './helpers/users-router.js';
+import usersPlugin from '../server/plugin.js';
 import {
   UserManagementError,
   UserRoleScopeError,
@@ -530,11 +531,13 @@ describe('@nocobase/app-plugin-users API routes', () => {
   // An application mounts its copy of an ejectable route in place of the plugin's, so each route stands on its own and
   // authenticates before anything else looks at the request.
   it.each(Object.entries(packageMetadata.nocobase.ejectable.server))(
-    'answers an anonymous, otherwise invalid %s with 401 when mounted on its own',
+    'serves %s from the plugin route that answers an anonymous, otherwise invalid request with 401 when mounted on its own',
     async (operationId, file) => {
       const { default: route } = (await import(`../${file}`)) as {
         default: AppApiRouteContribution<AppPluginApplication>;
       };
+      // The unit's file is the one the plugin mounts, so a copy of it replaces what the plugin serves.
+      expect(usersPlugin.routes).toContain(route);
       const service = userService();
       const router = await createUsersRouter(
         createApplication('anonymous', service),

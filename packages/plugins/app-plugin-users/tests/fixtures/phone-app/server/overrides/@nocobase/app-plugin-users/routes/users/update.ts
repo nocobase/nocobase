@@ -1,5 +1,6 @@
 // A copy of @nocobase/app-plugin-users server/routes/users/update.ts as an application ejects it, changed to accept and
-// return `phone`, written in the transaction that updates the user.
+// return `phone`, kept in the application's `userProfiles` table and written in the transaction that updates the user.
+// An absent phone keeps the stored one; an empty one, as the form sends for a cleared input, and `null` clear it.
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   apiErrorResponse,
@@ -32,7 +33,7 @@ const PhoneUserSchema = ManagedUserSchema.extend({
   phone: z.string().nullable(),
 });
 const UpdatePhoneUserInput = UpdateUserInput.extend({
-  phone: z.string().min(1).nullable().optional(),
+  phone: z.string().max(32).nullable().optional(),
 });
 
 /** `PATCH /api/users/{userId}`: changes a user's profile and role scopes in one transaction. */
@@ -80,24 +81,27 @@ const usersUpdateUser: AppApiRouteContribution<AppPluginApplication> =
           context.req.valid('json'),
           async (users, transaction) => {
             const updated = await users.update(userId, input, actorOf(context));
-            const phones = transaction.query;
-            if (phone !== undefined) {
-              await phones
-                .deleteFrom('userPhones')
-                .where('userId', '=', userId)
-                .execute();
-              if (phone !== null)
-                await phones
-                  .insertInto('userPhones')
-                  .values({ userId, phone })
-                  .execute();
-            }
-            const row = await phones
-              .selectFrom<{ phone: string }>('userPhones')
+            const profiles = transaction.query;
+            const stored = await profiles
+              .selectFrom<{ phone: string | null }>('userProfiles')
               .select(['phone'])
               .where('userId', '=', userId)
               .executeTakeFirst();
-            return { ...updated, phone: row?.phone ?? null };
+            if (phone === undefined)
+              return { ...updated, phone: stored?.phone ?? null };
+            const value = phone || null;
+            if (stored)
+              await profiles
+                .updateTable('userProfiles')
+                .set({ phone: value })
+                .where('userId', '=', userId)
+                .execute();
+            else if (value !== null)
+              await profiles
+                .insertInto('userProfiles')
+                .values({ userId, phone: value })
+                .execute();
+            return { ...updated, phone: value };
           },
           { transaction: true },
         );
