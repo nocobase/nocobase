@@ -22,6 +22,7 @@ import {
   type ApiDocsService,
   type ApiDocument,
 } from '../src/router/index.js';
+import { defineServerPlugin } from '../src/plugins/index.js';
 
 const config = new AppConfig();
 await config.loadAll();
@@ -270,6 +271,78 @@ describe('API document', () => {
         declared: true,
         hidden: false,
         tags: ['Admin'],
+      },
+    ]);
+  });
+
+  it('describes an API route override instead of the plugin endpoint it replaces', async () => {
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    app.addRuntimeContributions({
+      plugins: {
+        appPackageName: '@nocobase/app-test',
+        plugins: [
+          {
+            definition: defineServerPlugin({
+              baseDir: import.meta.dirname,
+              packageName: '@nocobase/app-plugin-shop',
+              routes: [defineApiRoutes(() => shopRouter())],
+            }),
+            metadata: {
+              packageName: '@nocobase/app-plugin-shop',
+              version: 'test',
+              rootDir: '/test/plugins/shop',
+              jobLocations: [],
+            },
+          },
+        ],
+      },
+      serviceProviders: [],
+      routes: [],
+      apiRouteOverrides: [
+        defineApiRoutes(() =>
+          new Hono().get(
+            '/orders/:orderId',
+            describeRoute({
+              tags: ['Shop'],
+              summary: 'Get an order with its notes',
+              operationId: 'shopGetOrder',
+              responses: { '200': dataResponse(Order), ...apiErrorResponses },
+            }),
+            apiValidator('param', z.object({ orderId: z.string() })),
+            apiValidator('query', z.object({ notes: z.string().optional() })),
+            (context) => context.json({ data: null }),
+          ),
+        ),
+      ],
+    });
+    const document = await documentOf(app);
+
+    const operation = document.paths!['/api/orders/{orderId}']!.get!;
+    expect(operation).toMatchObject({
+      operationId: 'shopGetOrder',
+      summary: 'Get an order with its notes',
+    });
+    expect(
+      (operation.parameters as { readonly name: string }[]).map(
+        (parameter) => parameter.name,
+      ),
+    ).toEqual(['orderId', 'notes']);
+    expect(
+      inspectApiRoutes(app).filter(
+        (route) => route.path === '/api/orders/:orderId',
+      ),
+    ).toEqual([
+      {
+        method: 'GET',
+        path: '/api/orders/:orderId',
+        declared: true,
+        hidden: false,
+        operationId: 'shopGetOrder',
+        tags: ['Shop'],
+        summary: 'Get an order with its notes',
       },
     ]);
   });

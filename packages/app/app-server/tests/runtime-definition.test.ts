@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
+import { Hono } from 'hono';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { AppConfig, defineAppConfig } from '../src/config/index.js';
 import { resolveStandaloneAppRuntime } from '../src/node/index.js';
 import { defineServerPlugins } from '../src/plugins/index.js';
+import { defineApiRoutes } from '../src/router/index.js';
 import {
   createAppFromRuntime,
   defineAppRuntime,
@@ -56,6 +58,22 @@ describe('application runtime definition', () => {
       }
     },
   );
+
+  it('carries API route overrides from the definition to the resolved runtime', async () => {
+    const override = defineApiRoutes(() => new Hono());
+    const withOverrides = defineAppRuntime({
+      ...createDefinition(),
+      apiRouteOverrides: [override],
+    });
+    const scope = createScope(createAppRoot());
+
+    expect(
+      (await resolveAppRuntime(withOverrides, scope)).apiRouteOverrides,
+    ).toEqual([override]);
+    expect(
+      (await resolveAppRuntime(createDefinition(), scope)).apiRouteOverrides,
+    ).toBeUndefined();
+  });
 
   it('assembles configuration before application creation and preserves it on reload', async () => {
     let deploymentLabel: string | undefined = 'deployment';

@@ -19,8 +19,12 @@ import {
   defineApiRoutes,
   defineRepositoryApiRoutes,
   defineRootRoutes,
+  type AppApiRouteContribution,
 } from '../src/router/index.js';
-import { defineServerPlugin } from '../src/plugins/index.js';
+import {
+  defineServerPlugin,
+  type ResolvedAppServerPlugins,
+} from '../src/plugins/index.js';
 
 const config = new AppConfig();
 await config.loadAll();
@@ -498,6 +502,254 @@ describe('duplicate API routes', () => {
 
     await expect(app.start()).rejects.toThrow(
       'POST /api/users/findMany from the users exposure and POST /api/users/findMany from @nocobase/app-plugin-users',
+    );
+  });
+});
+
+function resolvedPlugins(
+  plugins: Record<string, readonly AppApiRouteContribution<Application>[]>,
+): ResolvedAppServerPlugins {
+  return {
+    appPackageName: '@nocobase/app-test',
+    plugins: Object.entries(plugins).map(([packageName, routes]) => ({
+      definition: defineServerPlugin({
+        baseDir: import.meta.dirname,
+        packageName,
+        routes,
+      }),
+      metadata: {
+        packageName,
+        version: 'test',
+        rootDir: `/test/plugins/${packageName}`,
+        jobLocations: [],
+      },
+    })),
+  };
+}
+
+/** An application composed the way a runtime definition composes it: plugins, its own routes and its overrides. */
+function createComposedApp(options: {
+  readonly plugins: Record<
+    string,
+    readonly AppApiRouteContribution<Application>[]
+  >;
+  readonly routes?: readonly AppApiRouteContribution<Application>[];
+  readonly apiRouteOverrides: readonly AppApiRouteContribution<Application>[];
+}): Application {
+  const app = createBareApp();
+  app.addRuntimeContributions({
+    plugins: resolvedPlugins(options.plugins),
+    serviceProviders: [],
+    routes: options.routes ?? [],
+    apiRouteOverrides: options.apiRouteOverrides,
+  });
+  return app;
+}
+
+class PluginDomainError extends Error {}
+class OverrideDomainError extends Error {}
+
+/** Shaped like a plugin router: a router-level guard, a fixed segment before a parameter, its own error mapping. */
+const usersPluginRoutes = routesOf((router) => {
+  router.onError((error, context) =>
+    error instanceof PluginDomainError
+      ? context.json({ mappedBy: 'plugin' }, 409)
+      : apiErrorHandler(error, context),
+  );
+  router.use('*', async (context, next) => {
+    context.header('x-plugin-guard', 'ran');
+    await next();
+  });
+  router.get('/users/options', (context) =>
+    context.json({ data: 'plugin options' }),
+  );
+  router.get(
+    '/users/:userId',
+    async (_context, next) => {
+      await next();
+    },
+    (context) => context.json({ data: 'plugin user' }),
+  );
+  router.get('/users/:userId/roles', () => {
+    throw new PluginDomainError('no roles');
+  });
+  // Registered after the parameter route: answering /users/7 instead of the override would mean the override was
+  // mounted after the plugin's routes rather than in place of its endpoint.
+  router.get('/users/*', (context) =>
+    context.json({ data: 'plugin fallback' }),
+  );
+});
+
+const userOverride = routesOf((router) => {
+  router.onError((error, context) =>
+    error instanceof OverrideDomainError
+      ? context.json({ mappedBy: 'override' }, 422)
+      : apiErrorHandler(error, context),
+  );
+  router.get(
+    '/users/:id',
+    async (context, next) => {
+      context.header('x-override-guard', 'ran');
+      await next();
+    },
+    (context) => {
+      if (context.req.param('id') === 'broken') {
+        throw new OverrideDomainError('broken');
+      }
+      return context.json({ data: `override user ${context.req.param('id')}` });
+    },
+  );
+});
+
+describe('API route overrides', () => {
+  it('replace a plugin endpoint in place, keeping the routes registered around it and both routers’ error handling', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      apiRouteOverrides: [userOverride],
+    });
+    await app.start();
+
+    const user = await request(app, '/api/users/7');
+    expect(await user.json()).toEqual({ data: 'override user 7' });
+    // The plugin's router-level middleware still runs ahead of the override, then the override's inline guard.
+    expect(user.headers.get('x-plugin-guard')).toBe('ran');
+    expect(user.headers.get('x-override-guard')).toBe('ran');
+    // The fixed segment registered before the parameter route is still answered by its own handler.
+    expect(await (await request(app, '/api/users/options')).json()).toEqual({
+      data: 'plugin options',
+    });
+    expect(await (await request(app, '/api/users/7/x/y')).json()).toEqual({
+      data: 'plugin fallback',
+    });
+
+    const pluginError = await request(app, '/api/users/7/roles');
+    expect(pluginError.status).toBe(409);
+    expect(await pluginError.json()).toEqual({ mappedBy: 'plugin' });
+    const overrideError = await request(app, '/api/users/broken');
+    expect(overrideError.status).toBe(422);
+    expect(await overrideError.json()).toEqual({ mappedBy: 'override' });
+
+    expect(app.overriddenApiRoutes).toEqual([
+      {
+        method: 'GET',
+        path: '/users/:id',
+        owner: '@nocobase/app-test',
+        plugin: '@nocobase/app-plugin-users',
+      },
+    ]);
+  });
+
+  it('list nothing before start or when the application overrides nothing', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      apiRouteOverrides: [],
+    });
+    expect(app.overriddenApiRoutes).toEqual([]);
+    await app.start();
+    expect(app.overriddenApiRoutes).toEqual([]);
+    expect(await (await request(app, '/api/users/7')).json()).toEqual({
+      data: 'plugin user',
+    });
+  });
+
+  it.each([
+    [
+      'a use()',
+      routesOf((router) => {
+        router.use('*', async (_context, next) => {
+          await next();
+        });
+        router.get('/users/:userId', ok);
+      }),
+      'API route override from @nocobase/app-test registers ALL /api/*, which is not one of its endpoints. An override registers one endpoint per route with all of its middleware inline',
+    ],
+    [
+      'middleware on another path',
+      routesOf((router) => {
+        router.get('/users/options', async (_context, next) => {
+          await next();
+        });
+        router.get('/users/:userId', ok);
+      }),
+      'registers GET /api/users/options, which is not one of its endpoints',
+    ],
+    [
+      'a wildcard all()',
+      routesOf((router) => router.all('*', ok)),
+      'API route override ALL /api/* from @nocobase/app-test answers every method',
+    ],
+    [
+      'no endpoint',
+      routesOf(() => undefined),
+      'API route override from @nocobase/app-test registers no endpoint',
+    ],
+  ])(
+    'fail start on an override router with %s',
+    async (_case, override, message) => {
+      const app = createComposedApp({
+        plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+        apiRouteOverrides: [override],
+      });
+
+      await expect(app.start()).rejects.toThrow(message);
+    },
+  );
+
+  it('fail start when an endpoint overrides nothing', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      apiRouteOverrides: [routesOf((router) => router.post('/users/:id', ok))],
+    });
+
+    await expect(app.start()).rejects.toThrow(
+      'API route override POST /api/users/:id from @nocobase/app-test overrides nothing: no plugin registers POST /api/users/:id.',
+    );
+  });
+
+  it.each([
+    [
+      'one of the application’s own routes',
+      routesOf((router) => router.get('/reports/:id', ok)),
+      "targets GET /api/reports/:reportId from @nocobase/app-test, one of the application's own routes",
+    ],
+    [
+      'a framework route',
+      routesOf((router) => router.get('/swagger', ok)),
+      "targets GET /api/swagger from @nocobase/app-server, which is not a plugin's route",
+    ],
+  ])(
+    'fail start when an endpoint targets %s',
+    async (_case, override, message) => {
+      const app = createComposedApp({
+        plugins: {},
+        routes: [routesOf((router) => router.get('/reports/:reportId', ok))],
+        apiRouteOverrides: [override],
+      });
+
+      await expect(app.start()).rejects.toThrow(message);
+    },
+  );
+
+  it('fail start when two overrides replace the same endpoint', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      apiRouteOverrides: [userOverride, userOverride],
+    });
+
+    await expect(app.start()).rejects.toThrow(
+      'GET /api/users/:userId from @nocobase/app-plugin-users is overridden twice',
+    );
+  });
+
+  it('leave an ordinary duplicate an error that points to plugin eject', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      routes: [routesOf((router) => router.get('/users/:id', ok))],
+      apiRouteOverrides: [],
+    });
+
+    await expect(app.start()).rejects.toThrow(
+      /Duplicate API route: .*To change a plugin's route, take it over with `nocobase plugin eject <package> <operationId>`/,
     );
   });
 });
