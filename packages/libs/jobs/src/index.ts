@@ -28,6 +28,7 @@ export type {
   ModuleWorkerOptions,
   NativeJobWorkerOptions,
   NativeScheduleWorkerOptions,
+  StrictHost,
   WorkerEntry,
   WorkerModuleExport,
   WorkerModuleHost,

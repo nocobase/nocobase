@@ -76,11 +76,26 @@ type NeedsRpc<T extends WorkerModuleExport> = 0 extends 1 & WorkerModuleHost<T>
     ? false
     : true;
 
+/**
+ * The host an export requires, with every method rewritten as a function
+ * property. TypeScript compares method-syntax parameters bivariantly, which
+ * would accept a callback that only handles a narrower argument; function
+ * properties are compared strictly, so the rpc must accept every argument the
+ * export may send.
+ */
+export type StrictHost<THost> = {
+  readonly [K in keyof THost]: THost[K] extends (
+    ...args: infer TArgs
+  ) => infer TResult
+    ? (...args: TArgs) => TResult
+    : StrictHost<THost[K]>;
+};
+
 /** Options of module mode; `rpc` is required when the export uses host methods. */
 export type ModuleWorkerOptions<T extends WorkerModuleExport> =
   ModuleWorkerSettings &
     (NeedsRpc<T> extends true
-      ? { readonly rpc: WorkerRpc<WorkerModuleHost<T>> }
+      ? { readonly rpc: WorkerRpc<StrictHost<WorkerModuleHost<T>>> }
       : { readonly rpc?: WorkerRpc });
 
 interface NativeWorkerSettings<TTask> extends WorkerSettings {

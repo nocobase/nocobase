@@ -976,3 +976,59 @@ export const hostContracts = (): unknown[] => [
     rpc: createWorkerRpc({ record: (_value: number) => {} }),
   }),
 ];
+
+// A host method declared with method syntax still checks its parameters
+// strictly: the rpc callback must accept every argument the job may send.
+interface SaveHost {
+  save(row: { id: number }): string;
+}
+class SaveJob extends WorkerJob<null, SaveHost> {
+  static readonly jobName = 'save';
+  override async execute(
+    _context: JobExecutionContext,
+    { host }: WorkerContext<SaveHost>,
+  ): Promise<void> {
+    await host.save({ id: 1 });
+  }
+}
+const saveSchedule: WorkerScheduleJob<null, SaveHost> = {
+  name: 'save',
+  options: { every: 1000 },
+  payload: null,
+  async execute(_context, { host }) {
+    await host.save({ id: 1 });
+  },
+};
+const narrowed = createWorkerRpc({
+  save: (row: { id: number; title: string }) => row.title.toUpperCase(),
+});
+const narrowedMethod = createWorkerRpc({
+  save(row: { id: number; title: string }) {
+    return row.title.toUpperCase();
+  },
+});
+const compatible = createWorkerRpc({
+  save: async (row: { id: number }) => String(row.id),
+  other: () => 1,
+});
+const wider = createWorkerRpc({ save: (_row: object) => '' });
+export const parameterContracts = (): unknown[] => [
+  // @ts-expect-error `save` needs a `title` the job does not send.
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: narrowed }),
+  // @ts-expect-error The same with method syntax.
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: narrowedMethod }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, {
+    // @ts-expect-error `save` needs a `title` the schedule does not send.
+    rpc: narrowed,
+  }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, {
+    // @ts-expect-error The same with method syntax.
+    rpc: narrowedMethod,
+  }),
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: compatible }),
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: wider }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, {
+    rpc: compatible,
+  }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, { rpc: wider }),
+];
