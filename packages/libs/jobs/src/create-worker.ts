@@ -161,9 +161,19 @@ export const createWorker: CreateWorker = ((
     | NativeScheduleWorkerOptions
     | (ModuleWorkerSettings & { readonly rpc?: WorkerRpc }),
 ): JobClass | ScheduleJob | Promise<JobClass | ScheduleJob> => {
-  if (options !== undefined && (typeof options !== 'object' || !options)) {
-    throw new TypeError('createWorker() options must be an object.');
+  if (
+    typeof options === 'object' &&
+    options !== null &&
+    'mode' in options &&
+    options.mode === 'native'
+  ) {
+    return createNativeWorker(entry, options, abortTimeoutOf(options));
   }
+  // Module mode reports every problem through its promise.
+  return createModuleWorker(entry, options);
+}) as CreateWorker;
+
+function abortTimeoutOf(options: WorkerSettings | undefined): number {
   const abortTimeout = options?.abortTimeout ?? DEFAULT_ABORT_TIMEOUT;
   if (
     !Number.isInteger(abortTimeout) ||
@@ -174,14 +184,8 @@ export const createWorker: CreateWorker = ((
       `abortTimeout must be an integer between 0 and ${MAX_TIMEOUT} milliseconds.`,
     );
   }
-  if (options && 'mode' in options && options.mode === 'native') {
-    return createNativeWorker(entry, options, abortTimeout);
-  }
-  if (options && 'mode' in options) {
-    throw new TypeError('createWorker() mode must be "native" when set.');
-  }
-  return createModuleWorker(entry, options, abortTimeout);
-}) as CreateWorker;
+  return abortTimeout;
+}
 
 function createNativeWorker(
   entry: WorkerEntry,
@@ -238,8 +242,14 @@ function createNativeWorker(
 async function createModuleWorker(
   entry: WorkerEntry,
   options: (ModuleWorkerSettings & { readonly rpc?: WorkerRpc }) | undefined,
-  abortTimeout: number,
 ): Promise<JobClass | ScheduleJob> {
+  if (options !== undefined && (typeof options !== 'object' || !options)) {
+    throw new TypeError('createWorker() options must be an object.');
+  }
+  if (options && 'mode' in options && options.mode !== undefined) {
+    throw new TypeError('createWorker() mode must be "native" when set.');
+  }
+  const abortTimeout = abortTimeoutOf(options);
   const module = moduleSpecifier(entry);
   const exportName = options?.exportName ?? 'default';
   if (typeof exportName !== 'string' || !exportName) {
@@ -276,7 +286,10 @@ async function createModuleWorker(
         `The export "${exportName}" of ${module} must be a WorkerJob subclass or a WorkerScheduleJob object.`,
       );
     }
-    const jobName: unknown = (exported as { jobName?: unknown }).jobName;
+    // An inherited name is not an identity, as for registerJob().
+    const jobName: unknown = Object.hasOwn(exported, 'jobName')
+      ? (exported as { jobName?: unknown }).jobName
+      : undefined;
     assertJobName(jobName);
     return createJobClass(jobName, execution, toTask);
   }

@@ -258,12 +258,21 @@ describe('createWorker with a module', () => {
     );
     await expect(createWorker(ordinary)).rejects.toThrow(/WorkerJob subclass/u);
     expect(Ordinary.jobName).toBe('ordinary');
-    expect(() => createWorker(jobModule, { mode: 'other' } as never)).toThrow(
-      /mode/u,
-    );
-    expect(() => createWorker(jobModule, { abortTimeout: -1 })).toThrow(
+    await expect(
+      createWorker(jobModule, { mode: 'other' } as never),
+    ).rejects.toThrow(/mode/u);
+    await expect(createWorker(jobModule, { abortTimeout: -1 })).rejects.toThrow(
       RangeError,
     );
+    // An inherited name is not an identity.
+    await expect(
+      createWorker(
+        moduleUrl(
+          'export class A { static jobName = "a"; async execute() {} } export class B extends A {}',
+        ),
+        { exportName: 'B' },
+      ),
+    ).rejects.toThrow(/jobName/u);
     expect(created).toBe(0);
   });
 
