@@ -585,9 +585,21 @@ export class Application<
       index,
       { contribution, owner },
     ] of this.apiRouteOverrides.entries()) {
+      const name = `API route override #${index + 1} of ${this.apiRouteOverrides.length}${owner ? ` from ${owner}` : ''}`;
+      let router: Hono;
+      try {
+        router = await contribution.createRouter(this);
+      } catch (error) {
+        // An override's route factory runs before the framework can match it against the plugins, so a factory that
+        // resolves a service of a plugin the application does not register fails here, with nothing naming the override.
+        throw new Error(
+          `${name} could not build its router: ${error instanceof Error ? error.message : String(error)} This most likely means the plugin whose route it overrides is not registered in this application. An application started with a reduced plugin list must also leave that plugin's overrides out of apiRouteOverrides.`,
+          { cause: error },
+        );
+      }
       overrideRouters.push({
         owner: owner ?? `API route override #${index + 1}`,
-        router: await contribution.createRouter(this),
+        router,
       });
     }
     // The API documentation, mounted with the contributions so a plugin route under `/swagger` fails start as a

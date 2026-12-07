@@ -695,6 +695,31 @@ describe('API route overrides', () => {
     },
   );
 
+  it('fail start naming the override when its router cannot be built, keeping the error as the cause', async () => {
+    const missing = new Error(
+      'Service "@nocobase/app/authentication" is not registered.',
+    );
+    const app = createComposedApp({
+      plugins: {},
+      apiRouteOverrides: [
+        userOverride,
+        defineApiRoutes(() => {
+          throw missing;
+        }),
+      ],
+    });
+
+    const failure = await app.start().then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(failure).toBeInstanceOf(Error);
+    expect((failure as Error).message).toBe(
+      'API route override #2 of 2 from @nocobase/app-test could not build its router: Service "@nocobase/app/authentication" is not registered. This most likely means the plugin whose route it overrides is not registered in this application. An application started with a reduced plugin list must also leave that plugin\'s overrides out of apiRouteOverrides.',
+    );
+    expect((failure as Error).cause).toBe(missing);
+  });
+
   it('fail start when an endpoint overrides nothing', async () => {
     const app = createComposedApp({
       plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
