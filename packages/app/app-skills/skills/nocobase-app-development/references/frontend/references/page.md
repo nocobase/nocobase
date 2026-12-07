@@ -444,15 +444,29 @@ When the user asks to disable or hide a feature, make it reversible by default:
 Do not declare a plugin's own page route a second time: registering another `/install` is a conflict, not a customization. Pick one of these, in order of preference:
 
 1. **Plugin options**: when the plugin supports them, pass options where the plugin is registered in `client/plugins.ts`; the plugin's README lists the options it accepts.
-2. **Route override**: explicitly pass `routeComponentOverrides` to `defineAppRuntime()` in `client/runtime.ts`; its `routeId` is `<plugin-package>:<route-name>`. Create a separate override module only when needed, as shown below.
+2. **Eject the page** when the plugin lists it as ejectable: `pnpm nocobase plugin eject <package> --list` shows the plugin's ejectable units (a page is named by its route name, such as `settingsUsers`). This is how to add to a plugin page, such as a column or a form field.
+3. **A hand-written route override**, only for a page the plugin does not make ejectable or one you replace with a different page.
+
+### Eject a plugin page
+
+```bash
+pnpm nocobase plugin eject @nocobase/app-plugin-users --list
+pnpm nocobase plugin eject @nocobase/app-plugin-users settingsUsers
+```
+
+The command copies the page's source file from the installed package to `client/overrides/<package>/<path below the plugin's client/>`, such as `client/overrides/@nocobase/app-plugin-users/pages/users/users.tsx`, and regenerates `client/overrides/index.ts`, which `client/runtime.ts` already passes as `routeComponentOverrides`. The copy is the plugin's file below a one-line header recording the package, version, source path, hash and units; edit the copy, never the header and never `index.ts`, which the command owns. The generated entry declares `presentation: 'inherit'`, so the copy keeps the route's dialog, drawer or child-page container, its path, access and breadcrumb. The copy imports the plugin's building blocks from its public entry and generic UI through `#components/*`, `#hooks/*` and `#lib/*`, which resolve to the application's own copies; the command warns about a `#` import with no file in the application. Change only what the task needs: whatever the copy imports keeps following the plugin's upgrades. A copy translates in the plugin's namespace; look up the keys the application adds with `t('<key>', { ns: APP_NS })` (`APP_NS` from `@nocobase/i18n/client`) and put them in the application's locale files. `pnpm nocobase plugin eject <package> <unit...> --remove` gives the page back to the plugin. A page whose change needs its API to return or accept more ejects the API route too ([taking over a plugin's API route](../../server-routes.md#take-over-a-plugins-api-route)); the plugin's Skill has the worked example, such as `nocobase-app-plugin-users`' "Add a field to user management".
+
+### A hand-written route override
+
+Add an entry to the runtime's `routeComponentOverrides` beside the generated ones; its `routeId` is `<plugin-package>:<route-name>`.
 
 - An override replaces only `componentLoader`. The route identity, path, `auth` and owning plugin stay the same.
 - Route overrides can target registered application or plugin routes.
 - Keep the replacement page lazy, declare `componentEntry` so tools can find the source file, and default-export the component. `componentEntry` is the replacement module's path from the application root, without an extension.
 
-The templates omit `route-overrides.ts` and `source-extensions.ts`. UI Library assets under `client/extensions/` are imported and composed like other application source; adding a file there does not register an extension automatically.
+UI Library assets under `client/extensions/` are imported and composed like other application source; adding a file there does not register an extension automatically.
 
-For example, to replace the Plugins page that `@nocobase/app-plugin-foundation` registers in System settings with an application-owned page, create the following optional module:
+For example, to replace the Plugins page that `@nocobase/app-plugin-foundation` registers in System settings with an application-owned page, create a module of the application's own overrides:
 
 ```ts
 // client/route-overrides.ts
@@ -475,20 +489,21 @@ export default routeComponentOverrides;
 
 A plugin that expects its pages to be replaced exports their route ids, such as `USERS_ROUTE_ID` from `@nocobase/app-plugin-users/client`; use the constant rather than writing the id.
 
-Then explicitly import it in the existing `client/runtime.ts` and add it to the existing declaration, keeping all other runtime options:
+Then pass both lists in the existing `client/runtime.ts`, renaming the import of the generated module and keeping all other runtime options:
 
 ```ts
+import ejectedOverrides from './overrides/index.js';
 import routeComponentOverrides from './route-overrides.js';
 
-// Existing imports and runtime options remain in place.
+// Other imports and runtime options remain in place.
 const appRuntime = defineAppRuntime({
   // …
-  routeComponentOverrides,
+  routeComponentOverrides: [...ejectedOverrides, ...routeComponentOverrides],
 });
 ```
 
-- **An override does not inherit the route's `presentation`.** An override without one builds its own container, as overrides did before presentations existed. When the replacement renders the same `RouteDialog`, `RouteDrawer` or `RouteChildPage` root as the route it replaces, declare that `presentation` on the override too.
-- **A route can be overridden only once across all sources**, including plugin options and any explicitly configured source extensions; a second override raises an error that names the route id.
+- **A hand-written override does not inherit the route's `presentation` unless it says `presentation: 'inherit'`.** An override without one builds its own container, as overrides did before presentations existed. When the replacement renders the same `RouteDialog`, `RouteDrawer` or `RouteChildPage` root as the route it replaces, declare `presentation: 'inherit'` (or that `presentation`) on the override.
+- **A route can be overridden only once across all sources**, including ejected pages, plugin options and any explicitly configured source extensions; a second override raises an error that names the route id.
 - Sign-in, registration, forgot password and reset password are the application's own routes, not the plugin's: edit the matching page in `client/pages/auth/` directly, and do not add another mechanism.
 
 To remove a plugin page or group, set `excludedRouteIds` in the same `defineAppRuntime()` declaration. Excluding a parent removes descendants, their navigation entries, and component overrides over them. The removed routes free their paths for application-owned declarations. For example:

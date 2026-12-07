@@ -95,6 +95,8 @@ Never send a verification code, one-time password or other credential with an or
 
 For notification configuration or sending, follow the notification plugin Skill: `notification.channels` maps each name to one flat channel configuration with `type` (`provider` remains a compatibility alias), and `send({ idempotencyKey, messages })` supplies a complete message per Channel. Use native addresses; email and in-app arrays create independent deliveries, while Webhooks forbid `to`.
 
+To change a page or an API route a plugin provides, such as adding a field to its User management, first check `pnpm nocobase plugin eject <package> --list` and the plugin's Skill: an ejectable unit is copied into `client/overrides/` or `server/overrides/` and changed there ([pages](references/frontend/references/page.md#10-customize-a-plugins-pages), [API routes](references/server-routes.md#take-over-a-plugins-api-route)); never redeclare the plugin's route or rewrite the page from scratch.
+
 Install, update and customize plugins, and remove a direct NocoBase package, as [plugins](references/plugins.md) describes: `pnpm nocobase plugin register`, `plugin update` and `package remove` keep the manifest, the lockfile, the composition roots and the synchronized Skills consistent, so never hand-edit only one of them.
 
 Whenever you add business permissions, fill in `permissionWorkspaceSelection` in `client/pages/settings/permission-workspace.ts`. Use the [three-tab role editor guide](references/authorization.md#configure-the-three-tab-role-editor) to match page and object IDs, translate each action description and scope title, and check the result with an ordinary user.
