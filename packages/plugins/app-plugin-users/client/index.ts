@@ -15,15 +15,60 @@ export type {
   UserScopeCondition,
   UserScopeUser,
   ManagedUser,
+  ManagedUserPage,
+  CreateUserInput,
+  UpdateUserInput,
+  ListUsersInput,
+  UserRoleOption,
   UserRoleScopeOption,
   UserRoleValue,
   UsersOptions,
 } from './user-client.js';
+export { USERS_NAMESPACE } from './namespace.js';
+export { useUserPermission } from './pages/users/hooks.js';
+export {
+  useUsersList,
+  type UserRoleFilterChoice,
+  type UsersList,
+  type UsersListSearch,
+  type UsersListTable,
+} from './pages/users/use-users-list.js';
+export {
+  NewUserButton,
+  UserActions,
+  UserCard,
+  UserCardField,
+  UserName,
+  UserRoleFilter,
+  UserSearch,
+  UserStatus,
+  UserStatusFilter,
+  UsersReturnLink,
+  UsersTable,
+  type UsersTableProps,
+} from './pages/users/user-list-components.js';
+export {
+  useUserForm,
+  type NoExtraUserFields,
+  type UserFormFieldState,
+  type UserFormFrameState,
+  type UserFormOptions,
+  type UserFormOutletContext,
+  type UserFormRoles,
+  type UserFormState,
+  type UserFormTextFieldName,
+  type UserFormValues,
+} from './pages/users/use-user-form.js';
 export {
   RoleSelection,
-  UserForm,
-  type UserFormOutletContext,
-} from './pages/users/user-form.js';
+  UserFormFrame,
+  UserFormRoleFields,
+  UserFormTextField,
+  type UserFormTextFieldProps,
+} from './pages/users/user-form-components.js';
+// The default New user and Edit user page. It imports this entry itself, as an ejectable page does; nothing here
+// runs at module evaluation, so the cycle is harmless.
+export { default as UserForm } from './pages/users/user-form.js';
 export {
   UserScopePicker,
   type UserScopePickerProps,
