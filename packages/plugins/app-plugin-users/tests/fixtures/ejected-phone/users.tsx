@@ -89,9 +89,11 @@ export default function UsersPage(): ReactElement {
   const renderCard = useCallback(
     (row: Row<User>) => (
       <UserCard user={row.original} roles={assignedRoles(row.original)}>
-        <UserCardField label={t('userManagement.phone', { ns: APP_NS })}>
-          {row.original.phone}
-        </UserCardField>
+        {row.original.phone ? (
+          <UserCardField label={t('userManagement.phone', { ns: APP_NS })}>
+            {row.original.phone}
+          </UserCardField>
+        ) : null}
       </UserCard>
     ),
     [t, assignedRoles],

@@ -47,6 +47,16 @@ async function renderUsers(route: string) {
     roleScopes: {},
     phone: '+1 555 0100',
   };
+  // A user without a phone: her card has no Phone line.
+  const carol = {
+    id: 'carol',
+    name: 'Carol',
+    username: 'carol',
+    email: 'carol@example.test',
+    disabledAt: null,
+    roleScopes: {},
+    phone: null,
+  };
   const calls = vi.fn(({ path, method, json }: Call) => {
     if (path === 'authorization/permissions')
       return { data: { unrestricted: true, permissions: [] } };
@@ -57,7 +67,7 @@ async function renderUsers(route: string) {
       if (method === 'PATCH') alice = { ...alice, ...json };
       return { data: alice };
     }
-    return { data: [alice], meta: { total: 1 } };
+    return { data: [alice, carol], meta: { total: 2 } };
   });
   const view = await renderWithApp(
     <Routes>
@@ -96,7 +106,7 @@ it('shows the phone column from the list response', async () => {
   expect(within(row).getByText('+1 555 0100')).toBeVisible();
 });
 
-it('shows the phone line on a phone card', async () => {
+it('shows the phone line on a phone card, only for a user who has a phone', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
     media: query,
@@ -109,6 +119,8 @@ it('shows the phone line on a phone card', async () => {
   )!;
   expect(within(card).getByText('Phone')).toBeVisible();
   expect(within(card).getByText('+1 555 0100')).toBeVisible();
+  const without = screen.getByRole('link', { name: 'Carol' }).closest('li')!;
+  expect(within(without).queryByText('Phone')).toBeNull();
 });
 
 it('sends the phone in the same create request as the other fields', async () => {
