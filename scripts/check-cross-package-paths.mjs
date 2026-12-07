@@ -79,19 +79,13 @@ export const EXEMPTIONS = [
     packageName: '@nocobase/app-testing',
     path: 'tests/project/published-router.test.ts',
     reason:
-      'Reads both templates’ Vitest configurations and client setup for the installed-client regression. Both templates depend on app-testing, so declaring them would create a cycle; scripts/select-quality-scope.mjs maps these files to app-testing instead.',
-  },
-  {
-    packageName: '@nocobase/app-plugin-mail',
-    path: 'tests/fixtures/production-acceptance/',
-    reason:
-      'A manual acceptance harness (see its README) that builds the default template and the examples template into a production bundle. No Vitest project or CI job runs it, and a plugin cannot declare the templates that install it without a dependency cycle.',
+      'Reads the default template’s Vitest configuration and client setup for the installed-client regression. The template depends on app-testing, so declaring it would create a cycle; scripts/select-quality-scope.mjs maps these files to app-testing instead.',
   },
   {
     packageName: '@nocobase/app-plugin-mail',
     path: 'tests/fixtures/workspace-browser/',
     reason:
-      'The browser harness of the same manual acceptance run, which bundles a page with the default template’s stylesheet. No Vitest project or CI job runs it, and a plugin cannot declare the templates that install it without a dependency cycle.',
+      'A manual browser acceptance harness that bundles a page with the default template’s stylesheet. No Vitest project or CI job runs it, and a plugin cannot declare the templates that install it without a dependency cycle.',
   },
 ];
 

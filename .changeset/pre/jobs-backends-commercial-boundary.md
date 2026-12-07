@@ -13,7 +13,6 @@
 '@nocobase/app-plugin-office-flows-example': patch
 '@nocobase/app-plugin-realtime-example': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 **Breaking:** Move ordinary and recurring Redis Jobs out of the open-source runtime into the commercial `@nocobase/app-plugin-jobs-redis` Server plugin. Redis deployments must install and register a compatible plugin on every producer and consumer as part of the framework upgrade; selecting an unregistered backend now fails explicitly instead of falling back to Memory. Move Redis-specific type imports from `@nocobase/jobs` to `@nocobase/app-plugin-jobs-redis/config`.

@@ -1,6 +1,5 @@
 ---
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/app-plugin-jobs-example": patch
 "@nocobase/app-plugin-realtime-example": patch
 "@nocobase/app-skills": patch

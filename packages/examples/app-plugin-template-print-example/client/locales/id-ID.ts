@@ -14,7 +14,7 @@ const idID: LocaleResource<typeof enUS> = {
   empty:
     'Tidak ada faktur yang tersedia dalam cakupan akses penawaran harga Anda.',
   emptyHint:
-    'Jalankan tugas database Contoh dan masuk sebagai sales_manager, atau gunakan akun yang dapat melihat Penawaran Penjualan tertaut.',
+    'Jalankan tugas database aplikasi dan masuk sebagai sales_manager, atau gunakan akun yang dapat melihat Penawaran Penjualan tertaut.',
   loadFailed: 'Tidak dapat memuat faktur.',
   download: 'Unduh DOCX',
   downloading: 'Merender…',

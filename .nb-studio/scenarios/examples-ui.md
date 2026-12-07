@@ -1,12 +1,12 @@
 ---
-function: Examples gallery
+function: Example gallery
 ---
 
 ```json
 [
   {
     "key": "examples-ui.home",
-    "title": "A user opens the Examples home and chooses a demonstration",
+    "title": "A user opens the example gallery home and chooses a demonstration",
     "expected": "The selected example opens from the home navigation."
   },
   {

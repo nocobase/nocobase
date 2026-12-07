@@ -1,6 +1,6 @@
 # UI context, tool cards and AI form adapters
 
-The public entry for all browser APIs below is `@nocobase/app-plugin-agents/client/chat`. The plugin supplies generic JSON context transport, SDK tool renderer registration and local form adapters. The Examples application supplies its `examples_form_proposal` tool, proposal schema, editable card and `/ai-form-fill` page; none is a plugin default. The complete runnable example is described in [Examples OnlineAgent](../../../templates/app-template-examples/online-agent.md#ai-form-fill-browser-drafts-only).
+The public entry for all browser APIs below is `@nocobase/app-plugin-agents/client/chat`. The plugin supplies generic JSON context transport, SDK tool renderer registration and local form adapters. An application supplies its own proposal tool, proposal schema, editable card and page; none is a plugin default.
 
 The Agents client SDK exports `AIFormRegistry`, `AIFormRegistryProvider`, `useAIFormRegistry`, and `useAIForm` from `@nocobase/app-plugin-agents/client/chat`. These are generic browser-draft capabilities, not a built-in form-filling tool, form engine, card renderer, persistence API, or SDK tool continuation. Applications own their fields, tool schemas, proposal cards, validation, and explicit user actions. `useAIForm` returns a ref callback; it does not return `{ ref, context }`.
 
@@ -191,7 +191,7 @@ The form boundary reuses `PAGE_UI_CONTEXT_LIMITS` for JSON depth, bytes, nodes, 
 
 Use the renderer's `context.sourceContext` / `context.sourceMessage` established by the server's durable `message.metadata.sourceUserMessageId` association. Native execution sets this to the admitted user-message id for the response and preserves it through approval revisions and public projection. `getAIToolSourceMessage(message, messages)` returns a source only for an assistant message with both that id and a conversation id, and exactly one loaded user message matching both. The Registry supplies that result and its `metadata.context` to the renderer. It does not accept a model-provided source id or assume Runner/legacy messages have this Native linkage. If history pagination has not loaded that source, disable application until it is available. Never scan for the latest user message, use current composer context, trust the model's allowed ids, or authorize from a bare `registry.locate(id)` result. UI context is browser-supplied data and grants no server resource access.
 
-The following handler belongs inside an application-owned renderer/card. `proposal` must already have passed the application's own strict output schema; `editedValues` must be the user's currently edited and validated values, not the original `part.output`. The caller must require an explicit click, disable the action in read-only/streaming states, and prevent overlapping button handlers. See the Examples application's `form-proposal-card.tsx` for a complete card with editable controls and localized outcomes.
+The following handler belongs inside an application-owned renderer/card. `proposal` must already have passed the application's own strict output schema; `editedValues` must be the user's currently edited and validated values, not the original `part.output`. The caller must require an explicit click, disable the action in read-only/streaming states, and prevent overlapping button handlers.
 
 ```tsx
 const registry = useAIFormRegistry();
@@ -261,7 +261,7 @@ A synchronous/async setter resolving `void` or `{ status: 'applied', message? }`
 
 ## Integrated application wiring
 
-The runnable Examples implementation covers the complete chain without inventing a plugin form tool. The relative Examples source links below are repository-checkout references, not files shipped inside the installed plugin; generated applications should adapt the public contract and own their schema/tool/card. Its application-owned [shared schema](../../../templates/app-template-examples/shared/ai-form-fill.ts), [boot provider](../../../templates/app-template-examples/server/providers/ai-form-fill.ts), [page](../../../templates/app-template-examples/client/pages/ai-form-fill/index.tsx), [card](../../../templates/app-template-examples/client/components/online-agent/form-proposal-card.tsx) and [identity provider](../../../templates/app-template-examples/client/components/online-agent/provider.tsx) are the maintained complete example. The following condensed wiring shows how the pieces fit; the constants, schema and renderer imports are **Examples application modules**, not plugin exports:
+An application covers the complete chain without a plugin form tool: it owns its shared schema, boot provider, page, card and identity provider. The following condensed wiring shows how the pieces fit; the constants, schema and renderer imports are **application modules**, not plugin exports:
 
 ```ts
 // server/providers/ai-form-fill.ts; register after Agents in the application composition.
@@ -269,17 +269,17 @@ import type { Application } from '@nocobase/app-server/application';
 import { ServiceProvider } from '@nocobase/service-provider';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import {
-  EXAMPLES_FORM_SCOPE,
-  EXAMPLES_FORM_TOOL,
+  FORM_FILL_SCOPE,
+  FORM_PROPOSAL_TOOL,
   formProposalSchema,
 } from '../../shared/ai-form-fill.js';
 
 export default class AIFormFillProvider extends ServiceProvider<Application> {
-  public readonly name: string = 'app/examples-ai-form-fill';
+  public readonly name: string = 'app/ai-form-fill';
 
   public override async boot(): Promise<void> {
     const online = this.app.container.resolve(agentsToken).onlineAgent;
-    online.configurator.registerTool(EXAMPLES_FORM_TOOL, {
+    online.configurator.registerTool(FORM_PROPOSAL_TOOL, {
       version: '1',
       definition: {
         description:
@@ -292,14 +292,14 @@ export default class AIFormFillProvider extends ServiceProvider<Application> {
         execute: async (input) => formProposalSchema.parse(input),
       },
     });
-    online.configurator.registerOnlineAgentScope(EXAMPLES_FORM_SCOPE, {
-      tool: [EXAMPLES_FORM_TOOL],
+    online.configurator.registerOnlineAgentScope(FORM_FILL_SCOPE, {
+      tool: [FORM_PROPOSAL_TOOL],
     });
   }
 }
 ```
 
-Keep this tool in an explicitly selected Native scope, not a global tool layer shared with Runner. The real Examples provider additionally supplies task instructions; those instructions are not a substitute for the card/registry's target and field checks. The strict application schema is `{ formId, instance, identity, revision, values }`; only `name`, `priority`, `budget` and `subscribe` can appear in its patch. The tool merely returns the validated proposal. It never invokes a browser adapter or claims a record was saved.
+Keep this tool in an explicitly selected Native scope, not a global tool layer shared with Runner. A provider can additionally supply task instructions; those instructions are not a substitute for the card/registry's target and field checks. The strict application schema is `{ formId, instance, identity, revision, values }`; only the fields the application declares can appear in its patch. The tool merely returns the validated proposal. It never invokes a browser adapter or claims a record was saved.
 
 ```tsx
 // Inside the existing authenticated identity lifetime, covering page AND panel:
@@ -310,10 +310,10 @@ import {
   type AIToolRendererMap,
 } from '@nocobase/app-plugin-agents/client/chat';
 import { FormProposalRenderer } from './form-proposal-card.js';
-import { EXAMPLES_FORM_TOOL } from '../../../shared/ai-form-fill.js';
+import { FORM_PROPOSAL_TOOL } from '../../../shared/ai-form-fill.js';
 
 const toolRenderers: AIToolRendererMap = {
-  [EXAMPLES_FORM_TOOL]: FormProposalRenderer,
+  [FORM_PROPOSAL_TOOL]: FormProposalRenderer,
 };
 
 // Replace/wrap the existing owner's location; do not add a second ChatProvider.
@@ -327,13 +327,13 @@ const toolRenderers: AIToolRendererMap = {
 Keep the application's existing authenticated-lifetime key, cache/panel reset, readiness checks and cleanup around this composition. `children` is the existing page/panel tree. A registry instance shared outside that lifetime would let old local operations outlive the account that created them.
 
 1. On the page, attach `useAIForm`'s returned callback to `<form ref={ref}>`, declare safe readable fields and editable capabilities, and expose `getSnapshot: () => registry.snapshot(id)` with `useChatUIContextSource` as shown above.
-2. Let the user explicitly select the form. Examples combines this intent with opening chat through the AI icon in the draft Card header: after creating the scoped conversation, it calls `sources.selectUI({ kind: 'form', id }, true)` before opening the panel. Registration, visiting the page and the ordinary header chat remain separate from inclusion.
-3. From the existing page's `useChatApi()` and `useChatPanel()` hooks, the Examples form icon calls `api.createConversation({ agentId: 'online', config: { scope: [EXAMPLES_FORM_SCOPE] }, selectedModel: { modelService: service.name, model: model.value } })`, selects the form, then calls `panel.openChat({ conversationId: conversation.id, draft: prompt })`. It does not send automatically. The shared panel's composer chip displays the included form and can remove it.
+2. Let the user explicitly select the form. A page can combine this intent with opening chat through an AI icon in the form's Card header: after creating the scoped conversation, it calls `sources.selectUI({ kind: 'form', id }, true)` before opening the panel. Registration, visiting the page and the ordinary header chat remain separate from inclusion.
+3. From the existing page's `useChatApi()` and `useChatPanel()` hooks, the form icon calls `api.createConversation({ agentId: 'online', config: { scope: [FORM_FILL_SCOPE] }, selectedModel: { modelService: service.name, model: model.value } })`, selects the form, then calls `panel.openChat({ conversationId: conversation.id, draft: prompt })`. It does not send automatically. The shared panel's composer chip displays the included form and can remove it.
 4. The installed composer awaits the selected sources at Send. The server admits and saves that user message and its UI snapshot, executes the application tool and returns the safe SDK tool output with the exact source-message linkage. The registered renderer parses only `output-available` through the application's strict schema; all other states remain non-applying UI.
 5. The card obtains its target only from `context.sourceContext`, checks the proposal's id/instance/identity/revision against that selected source, lets the user edit fields, validates the current editor values and calls `registry.apply` on a click with a stable conversation/message/tool operation key. Its cancel button never invokes the setter. It awaits the result and reports applied/partial/failed/stale honestly, aborting tracked work on unmount.
 6. Only the guarded synchronous adapter commit changes the browser draft. A manual edit after Send, record A→B→A, missing source history, unmounted form or changed account prevents an old proposal from acquiring a new target. Reload/history replay never reapplies a card. No save endpoint, business write, fabricated tool result, `addToolOutput`, continuation or second chat state is involved.
 
-These steps are implemented together in Examples; the generic plugin is not restricted to this form kind, schema or tool name. See [Examples usage and verification](../../../templates/app-template-examples/online-agent.md#ai-form-fill-browser-drafts-only) before running the example.
+The generic plugin is not restricted to this form kind, schema or tool name.
 
 ## Public low-level helpers
 
@@ -343,4 +343,4 @@ These steps are implemented together in Examples; the generic plugin is not rest
 - `registry.snapshot(id)` reads declared safe values with asynchronous stale-read protection, returning a JSON item suitable for explicitly selected UI context.
 - `registry.apply(request)` is the controlled execution boundary. Do not recreate an unchecked `registry.get(id).setValues(...)` route around it.
 
-Related contracts: [UI messages](ui-messages.md), [UI message clients](ui-message-clients.md), and the Examples application's AI form-fill page and application-owned tool/card. The plugin supplies no default form tool or card and does not call `addToolOutput` for local draft application.
+Related contracts: [UI messages](ui-messages.md) and [UI message clients](ui-message-clients.md). The plugin supplies no default form tool or card and does not call `addToolOutput` for local draft application.

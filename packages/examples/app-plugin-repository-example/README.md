@@ -4,11 +4,11 @@ A working Repository API plugin demonstrating `defineRepositoryApiRoutes`, array
 
 ## Open the example
 
-This workspace registers the plugin in `@nocobase/app-template-examples`; the Default template does not include it. `db apply` runs the application's pending migrations and then its seeds.
+The Default template does not include this plugin. An application registers its Client export in `client/plugins.ts` and its Server export in `server/plugins.ts`. `db apply` runs the application's pending migrations and then its seeds.
 
 ```bash
-pnpm --filter @nocobase/app-template-examples exec nocobase db apply
-pnpm --filter @nocobase/app-template-examples dev
+pnpm nocobase db apply
+pnpm dev
 ```
 
 Sign in and expand **CRM example** or **Orders example** in the sidebar. Each child menu opens its own page:
@@ -21,7 +21,7 @@ View details opens the child route `<list-path>/details/:recordId`, for example 
 
 The active child expands its parent group. Each page has a stable URL, so refresh and browser history retain the selected entity.
 
-The Customers toolbar keeps the Search field and Search button together at desktop and narrow widths; auxiliary filter actions may wrap. Its successful-empty state stays concise, while other repository lists retain their application-supplied empty copy. The Examples template includes this maintained plugin package, so new apps receive its version selected by the template. Existing apps pick up a released plugin change through the supported version-selected template update; copied template source still requires the documented three-way reconciliation.
+The Customers toolbar keeps the Search field and Search button together at desktop and narrow widths; auxiliary filter actions may wrap. Its successful-empty state stays concise, while other repository lists retain their application-supplied empty copy.
 
 Paths are relative to the application's mount point. For an application mounted at `/main`, the CRM URL is `/main/repository-example/crm`.
 

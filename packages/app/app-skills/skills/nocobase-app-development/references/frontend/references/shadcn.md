@@ -1,12 +1,12 @@
 # Components from shadcn/ui
 
-`client/components/ui/` holds shadcn/ui primitives in their Base UI version (`style` is `base-nova` in `components.json`). The template ships only the ones its shell and its compositions use, and Examples also the ones its example pages use; every other primitive is added with the CLI when a page first needs it. How to use the primitives — composition rules, the Base UI API, form layout, icons — is in the shadcn/ui skill under [`../shadcn/`](../shadcn/SKILL.md), taken unchanged from shadcn 4.21.0. The CLI the application runs is the version its lockfile holds (`pnpm exec shadcn --version`), which may be older; every command this handbook uses works from 4.18.0. This page says which of its files to read and where this application departs from it; where the two disagree, this page and the rest of this handbook win.
+`client/components/ui/` holds shadcn/ui primitives in their Base UI version (`style` is `base-nova` in `components.json`). The template ships only the ones its shell and its compositions use; every other primitive is added with the CLI when a page first needs it. How to use the primitives — composition rules, the Base UI API, form layout, icons — is in the shadcn/ui skill under [`../shadcn/`](../shadcn/SKILL.md), taken unchanged from shadcn 4.21.0. The CLI the application runs is the version its lockfile holds (`pnpm exec shadcn --version`), which may be older; every command this handbook uses works from 4.18.0. This page says which of its files to read and where this application departs from it; where the two disagree, this page and the rest of this handbook win.
 
 ## 1. What the template ships and how to add the rest
 
 For applying a UI reference or a `DESIGN.md`, use [the shared design contract](../design-contract.md#from-design-to-shadcn-components) before choosing styles. It adapts upstream design-system and state-showcase methods to NocoBase's existing theme and route components; [sources and maintenance](../design-sources.md) records the reviewed revisions separately from the unchanged embedded component Skill. Verify references and footer geometry through [shared acceptance](../ui-acceptance.md). Do not run upstream new-App or preset workflows inside an existing App to implement a reference.
 
-The Default template ships these; Examples adds `badge`, `card`, `field`, `select`, `separator`, `skeleton`, `table`, `textarea`, `toggle` and `toggle-group`.
+The Default template ships these:
 
 | Primitive                                                                             | Used by                                                 |
 | ------------------------------------------------------------------------------------- | ------------------------------------------------------- |

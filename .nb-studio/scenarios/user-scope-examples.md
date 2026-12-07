@@ -6,7 +6,7 @@ function: Choosing people example
 [
   {
     "key": "user-scope-examples.open",
-    "title": "A user opens the Choosing people example from the Examples home",
+    "title": "A user opens the Choosing people example",
     "expected": "The page shows a user picker starting with leaders two levels above the person and the Support department, a Preview as selector set to Jack Lee, and the sample organization: Company led by Grace Chen, Sales led by Henry Wu, the East sales team led by Iris Park with Jack Lee and Kate Moore, and Support led by Liam Zhao with Mia Rossi."
   },
   {

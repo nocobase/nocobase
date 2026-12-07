@@ -156,7 +156,7 @@ PostgreSQL、MySQL、SQL Server、Oracle の利用や、Docker・PM2 を使っ�
 | `packages/app/`       | アプリケーションランタイム（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`）                                                                           |
 | `packages/plugins/`   | 機能プラグイン（認証、認可、ユーザー、ファイル、通知、メール、スケジューラ、エージェント、ナレッジ、リリース管理など）                                                                                   |
 | `packages/libs/`      | スタンドアロンライブラリ（`db` と 5 種類の SQL ダイアレクト、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` など） |
-| `packages/templates/` | `create-app` が生成する実行可能なスターターテンプレート（`app-template-default`、`app-template-examples`）                                                                                               |
+| `packages/templates/` | `create-app` が生成する実行可能なスターターテンプレート（`app-template-default`）                                                                                                                        |
 | `packages/examples/`  | 各 Core 共通機能の使い方を示すリファレンスプラグイン                                                                                                                                                     |
 | `packages/tools/`     | スキャフォールディング、テスト、デプロイ、ビルド用ツール（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`）                                                                  |
 | `ui-library/`         | Tailwind CSS と Base UI / shadcn で構築された共通 React UI コンポーネントレジストリ                                                                                                                      |

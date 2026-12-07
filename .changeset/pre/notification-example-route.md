@@ -1,5 +1,4 @@
 ---
-'@nocobase/app-template-examples': patch
 '@nocobase/app-plugin-notification-example': patch
 ---
 

@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Resolve client chunk URLs at run time so a built application works wherever it is mounted.

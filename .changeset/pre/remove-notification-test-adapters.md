@@ -7,7 +7,6 @@
 "@nocobase/app-plugin-realtime-example": patch
 "@nocobase/app-plugin-users": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Remove the Notification TestAdapter protocol, built-in form descriptors, generic test-send routes and permission, and test client methods. Channel classes now implement only their delivery lifecycle. Existing send/sendTransient contracts, retries, logs, and inbox records remain unchanged.

@@ -4,7 +4,6 @@
 "@nocobase/create-app": patch
 "@nocobase/app-skills": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 "@nocobase/create-plugin": patch
 "@nocobase/dev-config": patch
 "@nocobase/typescript7": patch

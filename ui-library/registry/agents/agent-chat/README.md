@@ -68,7 +68,7 @@ Alibaba can return a source-free answer marked `unverified`. The card retains it
 
 This revision requires the matching Agents feature release with the public `shared/web-search` and `shared/web-search-results` exports. Its declared floor is `^1.0.0-beta.19`; do not deploy the Registry before that feature-bearing package is actually released, and adjust the floor if release sequencing changes. Current local tarball acceptance does not assert that the future npm version exists. See the Agents package's `docs/native-web-search.md` for platform admission and model compatibility, locked SDK evidence, limits, Alibaba's source-free unverified-result policy and the distinction between offline fixtures and paid vendor acceptance.
 
-Merge feature hunks into existing installed copies rather than overwriting application-owned source. In particular preserve conversation actions, input availability, first-create recovery, retry gating, history refresh, pending presentation, custom tool renderers and translations. Default does not preinstall this block; Examples does.
+Merge feature hunks into existing installed copies rather than overwriting application-owned source. In particular preserve conversation actions, input availability, first-create recovery, retry gating, history refresh, pending presentation, custom tool renderers and translations. Default does not preinstall this block.
 
 ## Prerequisites
 

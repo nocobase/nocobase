@@ -5,7 +5,6 @@
 '@nocobase/app-plugin-authz-sharing-rules': minor
 '@nocobase/app-plugin-users': minor
 '@nocobase/app-plugin-authorization-example': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-skills': patch
 ---
 

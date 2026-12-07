@@ -11,7 +11,7 @@ const enUS = {
   loading: 'Loading invoices…',
   empty: 'No invoices are available in your quote access scope.',
   emptyHint:
-    'Run the Examples database tasks and sign in as sales_manager, or use an account that can view the linked Sales Quote.',
+    "Run the application's database tasks and sign in as sales_manager, or use an account that can view the linked Sales Quote.",
   loadFailed: 'Could not load invoices.',
   download: 'Download DOCX',
   downloading: 'Rendering…',
