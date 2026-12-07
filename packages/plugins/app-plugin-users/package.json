@@ -23,6 +23,19 @@
         "settingsUsers": "client/pages/users/users.tsx",
         "settingsUserCreate": "client/pages/users/user-form.tsx",
         "settingsUserEdit": "client/pages/users/user-form.tsx"
+      },
+      "server": {
+        "usersListUserOptions": "server/routes/users/options.ts",
+        "usersListUsers": "server/routes/users/list.ts",
+        "usersCreateUser": "server/routes/users/create.ts",
+        "usersGetUser": "server/routes/users/get.ts",
+        "usersUpdateUser": "server/routes/users/update.ts",
+        "usersDeleteUser": "server/routes/users/delete.ts",
+        "usersDisableUser": "server/routes/users/disable.ts",
+        "usersEnableUser": "server/routes/users/enable.ts",
+        "usersReplaceUserRoleScope": "server/routes/users/replace-role-scope.ts",
+        "usersResetUserPassword": "server/routes/users/reset-password.ts",
+        "usersRevokeUserSessions": "server/routes/users/revoke-sessions.ts"
       }
     }
   },
@@ -39,6 +52,10 @@
     "./server/config": {
       "types": "./server/config.ts",
       "import": "./server/config.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
     },
     "./client": {
       "types": "./client/index.ts",
@@ -94,6 +111,10 @@
       "./server/config": {
         "types": "./dist/server/config.d.ts",
         "import": "./dist/server/config.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
       },
       "./client": {
         "types": "./dist/client/index.d.ts",

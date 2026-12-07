@@ -1,0 +1,78 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  cliRoute,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono } from 'hono';
+import {
+  CreateUserInput,
+  describeUserAudit,
+  handleUsersApiError,
+  IdempotencyKeyHeader,
+  logUserSecurityEvent,
+  ManagedUserSchema,
+  requireSignIn,
+  requireUserPermission,
+  submitUserChange,
+} from '@nocobase/app-plugin-users/server/route-kit';
+
+/** `POST /api/users`: creates a user with their role scopes. */
+const usersCreateUser: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) =>
+    new Hono().onError(handleUsersApiError).post(
+      '/users',
+      requireSignIn(container),
+      describeUserAudit('createUser'),
+      requireUserPermission('create', '*'),
+      requireUserPermission('assign-role', '*'),
+      describeRoute({
+        tags: ['Users'],
+        summary: 'Create a user',
+        operationId: 'usersCreateUser',
+        ...cliRoute({
+          command: 'user create',
+          flags: { password: { prompt: true } },
+          examples: [
+            'user create --name Ann --email ann@example.com --password <password>',
+          ],
+        }),
+        description:
+          'Requires both the `create` and the `assign-role` actions. A role scope marked `requiredOnCreate` must be given in `roleScopes`.',
+        responses: {
+          201: dataResponse(ManagedUserSchema, 'The created user.'),
+          ...apiErrorResponses,
+          400: apiErrorResponse(
+            400,
+            'The password is too short or too long (`PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`), a role scope does not exist or is missing (`ROLE_SCOPE_NOT_FOUND`, `ROLE_SCOPE_REQUIRED`), a role value is invalid (`INVALID_ROLE_SCOPE_VALUE`), or a protected role cannot be assigned here (`PROTECTED_ROLE_ASSIGNMENT`).',
+          ),
+          409: apiErrorResponse(
+            409,
+            'A user with this email or username already exists (`USER_IDENTITY_CONFLICT`).',
+          ),
+        },
+      }),
+      apiValidator('header', IdempotencyKeyHeader),
+      apiValidator('json', CreateUserInput),
+      async (context) => {
+        const input = context.req.valid('json');
+        const user = await submitUserChange(
+          container,
+          context,
+          input,
+          (users) => users.create(input),
+        );
+        logUserSecurityEvent(container, context, 'user.create', user.id, {
+          roleScopes: Object.keys(input.roleScopes ?? {}).sort(),
+        });
+        return context.json({ data: user }, 201);
+      },
+    ),
+  );
+
+export default usersCreateUser;

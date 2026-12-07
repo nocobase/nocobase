@@ -2,7 +2,6 @@ import { auditOperationName } from '../audit-operation-name.js';
 import { auditRecordKey, describeAudit } from '@nocobase/audit';
 import {
   authenticationToken,
-  UserAdministrationError,
   userAdministrationServiceToken,
   type AuthEnv,
 } from '@nocobase/app-plugin-authentication';
@@ -15,8 +14,6 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import {
   ApiError,
   apiErrorHandler,
-  executeIdempotentMutation,
-  repositoryIdempotencyToken,
   apiErrorResponse,
   apiErrorResponses,
   apiValidator,
@@ -26,37 +23,25 @@ import {
   describeRoute,
   emptyResponse,
   listResponse,
-  type ApiErrorStatus,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import { databaseManagerToken } from '@nocobase/db';
-import { AuthorizationDeniedError } from '@nocobase/authorization/core';
-import { PermissionSetLastAssignmentError } from '@nocobase/authorization/permission-sets';
-import { Hono, type Context, type MiddlewareHandler } from 'hono';
+import { Hono, type Context } from 'hono';
 import { getRequestLocale } from '@nocobase/i18n/server';
-import { createMiddleware } from 'hono/factory';
 import { z } from 'zod';
-import { UserPreferenceError } from '../preferences/service.js';
 
 import {
+  handleUsersApiError,
+  logUserSecurityEvent,
+  requireSignIn,
+  requireUserPermission,
+} from '../route-kit.js';
+import {
   UserManagementError,
-  UserRoleScopeError,
-  UserScopeError,
   userManagementServiceToken,
   userPreferencesServiceToken,
   userScopeServiceToken,
 } from '../tokens.js';
 import {
-  CreateUserInput,
-  DeleteUserQuery,
-  ListUsersQuery,
-  ManagedUserSchema,
-  ReplaceUserRoleScopeInput,
-  ResetUserPasswordInput,
-  UpdateUserInput,
-  UserManagementOptionsSchema,
-  UserParams,
-  UserRoleScopeParams,
   AcceptInvitationInput,
   InvitationParams,
   ResendInvitationQuery,
@@ -81,6 +66,23 @@ import {
   UserScopeUserSchema,
   type UserScopeUserView,
 } from './schemas.js';
+import {
+  requireUserAction,
+  toInvitationTokenError,
+  toUserScopeApiError,
+  toUsersApiError,
+} from './support.js';
+import usersCreateUser from './users/create.js';
+import usersDeleteUser from './users/delete.js';
+import usersDisableUser from './users/disable.js';
+import usersEnableUser from './users/enable.js';
+import usersGetUser from './users/get.js';
+import usersListUsers from './users/list.js';
+import usersListUserOptions from './users/options.js';
+import usersReplaceUserRoleScope from './users/replace-role-scope.js';
+import usersResetUserPassword from './users/reset-password.js';
+import usersRevokeUserSessions from './users/revoke-sessions.js';
+import usersUpdateUser from './users/update.js';
 
 const tags = ['Users'];
 
@@ -90,788 +92,43 @@ function inviterLocale(context: Context): { inviterLocale?: string } {
   return locale ? { inviterLocale: locale } : {};
 }
 
+function invitationAudit(
+  operation: Parameters<typeof auditOperationName>[0],
+): ReturnType<typeof describeAudit> {
+  return describeAudit({
+    operationName: auditOperationName(operation),
+    redact: { fields: ['inviteUrl'] },
+    target: (context) => ({
+      collection: 'userInvitations',
+      key: context.req.param('invitationId'),
+    }),
+    resolveTargets: ({ response }, context) => ({
+      collection: 'userInvitations',
+      key:
+        context.req.param('invitationId') ??
+        auditRecordKey(response, 'data', 'id'),
+    }),
+  });
+}
+
+/**
+ * The signed-in person's own preferences, accepting an invitation, and user scopes. None of them is ejectable: the
+ * invitation routes are public, and the others are not part of user management. Mounted first, before every
+ * `/users/:userId` route that would otherwise match their fixed segments.
+ */
 export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes(({ container }) => {
     const router = new Hono();
-    const routes = new Hono<AuthorizationEnv>();
-    const authentication = container.resolve(authenticationToken);
-    const authorization = container.resolve(authorizationToken);
     const users = container.resolve(userManagementServiceToken);
-    const userAudit = (operation: Parameters<typeof auditOperationName>[0]) =>
-      describeAudit({
-        operationName: auditOperationName(operation),
-        resource: 'user',
-        target: (context) => ({
-          collection: 'user',
-          key: context.req.param('userId'),
-        }),
-        resolveTargets: ({ response }, context) => ({
-          collection: 'user',
-          key:
-            context.req.param('userId') ??
-            auditRecordKey(response, 'data', 'id'),
-        }),
-      });
-    const invitationAudit = (
-      operation: Parameters<typeof auditOperationName>[0],
-    ) =>
-      describeAudit({
-        operationName: auditOperationName(operation),
-        redact: { fields: ['inviteUrl'] },
-        target: (context) => ({
-          collection: 'userInvitations',
-          key: context.req.param('invitationId'),
-        }),
-        resolveTargets: ({ response }, context) => ({
-          collection: 'userInvitations',
-          key:
-            context.req.param('invitationId') ??
-            auditRecordKey(response, 'data', 'id'),
-        }),
-      });
-    const submit = async <T>(
-      context: import('hono').Context<AuthorizationEnv>,
-      input: unknown,
-      execute: (service: typeof users) => Promise<T>,
-    ): Promise<T> => {
-      const protection = container.has(repositoryIdempotencyToken)
-        ? container.resolve(repositoryIdempotencyToken)
-        : undefined;
-      const key = context.req.header('Idempotency-Key');
-      if (!protection || (!protection.required && !key)) {
-        if (key)
-          throw new ApiError({
-            status: 'FAILED_PRECONDITION',
-            domain: 'users',
-            reason: 'IDEMPOTENCY_UNAVAILABLE',
-            message: 'Operation receipts are unavailable.',
-          });
-        return execute(users);
-      }
-      if (!key)
-        throw new ApiError({
-          status: 'INVALID_ARGUMENT',
-          domain: 'users',
-          reason: 'OPERATION_KEY_REQUIRED',
-          message: 'Standard writes require an Idempotency-Key header.',
-        });
-      const principal = await protection.principal(context);
-      if (!principal)
-        throw new ApiError({
-          status: 'PERMISSION_DENIED',
-          domain: 'users',
-          reason: 'PRINCIPAL_REQUIRED',
-          message: 'An authenticated principal is required.',
-        });
-      const result = await executeIdempotentMutation({
-        connection: container.resolve(databaseManagerToken).connection(),
-        key,
-        principal,
-        operation: `${context.req.method} ${new URL(context.req.url).pathname}`,
-        input,
-        authorize: () => undefined,
-        authorizeReplay: async () => {
-          const userId = context.req.param('userId');
-          await requireUserAction(context, userId ?? '*', 'read');
-          if (userId && context.req.method !== 'DELETE') {
-            if (context.req.method === 'PATCH') {
-              if (
-                !input ||
-                typeof input !== 'object' ||
-                !('roleScopes' in input) ||
-                Object.keys(input).some((key) => key !== 'roleScopes')
-              )
-                await users.assertCanAdminister(
-                  userId,
-                  actorOf(context),
-                  'update',
-                );
-              if (input && typeof input === 'object' && 'roleScopes' in input)
-                await users.assertCanAdminister(
-                  userId,
-                  actorOf(context),
-                  'assign-role',
-                );
-            } else {
-              const action = context.req.path.includes('/roleScopes/')
-                ? 'assign-role'
-                : context.req.path.endsWith('/resetPassword')
-                  ? 'reset-password'
-                  : context.req.path.endsWith('/revokeSessions')
-                    ? 'revoke-sessions'
-                    : context.req.path.endsWith('/disable')
-                      ? 'disable'
-                      : 'enable';
-              await users.assertCanAdminister(userId, actorOf(context), action);
-            }
-          }
-        },
-        execute: (transaction) => execute(users.withConnection(transaction)),
-      });
-      context.header('Idempotency-Replayed', String(result.replayed));
-      return result.data;
-    };
+    const authentication = container.resolve(authenticationToken);
     const securityLogger = container.has(loggingToken)
       ? container.resolve(loggingToken).getLogger('security')
       : undefined;
 
-    routes.onError((error, context) =>
-      apiErrorHandler(toUsersApiError(error) ?? error, context),
-    );
-
-    routes.use('*', authentication.required(), authorization.middleware());
-
-    // Fixed segments are registered before `/:userId`, which would otherwise match them.
-    routes.get(
-      '/options',
-      allowed('read', '*'),
-      describeRoute({
-        tags,
-        summary: 'List the role scopes and roles a user can be assigned',
-        operationId: 'usersListUserOptions',
-        ...cliRoute({ command: 'user options' }),
-        responses: {
-          200: dataResponse(UserManagementOptionsSchema),
-          ...apiErrorResponses,
-        },
-      }),
-      async (context) => context.json({ data: await users.options() }),
-    );
-    // Pending and expired invitations only, a bounded list: accepted and revoked ones drop out.
-    routes.get(
-      '/invitations',
-      allowed('invite', '*'),
-      describeRoute({
-        tags,
-        summary: 'List pending and expired invitations',
-        operationId: 'usersListInvitations',
-        ...cliRoute({
-          command: 'user invitation list',
-          columns: ['id', 'email', 'status', 'invitedBy.name', 'expiresAt'],
-        }),
-        description:
-          'Accepted and revoked invitations drop out, so the list is bounded and not paged.',
-        responses: {
-          200: listResponse(UserInvitationSchema, InvitationsMeta),
-          ...apiErrorResponses,
-        },
-      }),
-      async (context) => {
-        const data = await users.listInvitations();
-        return context.json({ data, meta: { total: data.length } });
-      },
-    );
-
-    routes.post(
-      '/invitations',
-      invitationAudit('inviteUsers'),
-      allowed('invite', '*'),
-      describeRoute({
-        tags,
-        summary: 'Invite people by email',
-        operationId: 'usersInviteUsers',
-        ...cliRoute({
-          command: 'user invitation create',
-          columns: [
-            'email',
-            'outcome',
-            'invitationId',
-            'emailSent',
-            'inviteUrl',
-          ],
-          examples: ['user invitation create --emails ann@example.com'],
-        }),
-        description:
-          'Requires the `invite` action, and `assign-role` as well when `roleScopes` is given. An address that already has an account gets nothing and is reported as `existingUser`.',
-        responses: {
-          201: dataResponse(
-            z.array(UserInvitationResultSchema),
-            'One result per address.',
-          ),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'An address is invalid (`INVALID_INVITATION`), or a role scope or role value is invalid.',
-          ),
-        },
-      }),
-      apiValidator('json', InviteUsersInput),
-      async (context) => {
-        const { emails, roleScopes, locale } = context.req.valid('json');
-        if (roleScopes) await requireUserAction(context, '*', 'assign-role');
-        const invitedBy = context.get('authz').identity.principal.id;
-        const results = await users.invite({
-          emails,
-          invitedBy,
-          ...(roleScopes ? { roleScopes } : {}),
-          ...(locale ? { locale } : {}),
-          ...inviterLocale(context),
-          origin: new URL(context.req.url).origin,
-        });
-        logSecurityEvent(securityLogger, context, 'user.invite', invitedBy, {
-          invited: results.length,
-        });
-        return context.json({ data: results }, 201);
-      },
-    );
-
-    routes.post(
-      '/invitations/:invitationId/resend',
-      invitationAudit('resendInvitation'),
-      allowed('invite', '*'),
-      describeRoute({
-        tags,
-        summary: 'Send an invitation again',
-        operationId: 'usersResendInvitation',
-        ...cliRoute({
-          command: 'user invitation resend',
-          flags: { invitationId: { name: 'invitation' } },
-        }),
-        responses: {
-          200: dataResponse(UserInvitationResultSchema),
-          ...apiErrorResponses,
-          404: apiErrorResponse(404),
-          409: apiErrorResponse(
-            409,
-            'The invitation is no longer pending (`INVITATION_CLOSED`).',
-          ),
-        },
-      }),
-      apiValidator('param', InvitationParams),
-      apiValidator('query', ResendInvitationQuery),
-      async (context) => {
-        const { invitationId } = context.req.valid('param');
-        const invitation = await users.getInvitation(invitationId);
-        if (!invitation)
-          throw new UserManagementError(
-            'INVITATION_NOT_FOUND',
-            'This invitation does not exist.',
-            404,
-          );
-        const sendEmail = context.req.valid('query').sendEmail !== 'false';
-        const own =
-          invitation.invitedBy.id ===
-          context.get('authz').identity.principal.id;
-        // Plugin-owned credentials must be retrieved through their domain's authorization checks.
-        const canReturnLink = own && Object.keys(invitation.data).length === 0;
-        if (!canReturnLink && !sendEmail)
-          throw new ApiError({
-            status: 'PERMISSION_DENIED',
-            domain: 'users',
-            reason: 'INVITATION_LINK_FORBIDDEN',
-            message:
-              'Only the original inviter can retrieve a link through the originating application.',
-          });
-        if (own && Object.keys(invitation.roleScopes).length > 0)
-          await requireUserAction(context, '*', 'assign-role');
-        const result = await users.resendInvitation(invitationId, {
-          sendEmail,
-          ...inviterLocale(context),
-          origin: new URL(context.req.url).origin,
-        });
-        return context.json({
-          // Failed delivery must not bypass the credential authorization boundary either.
-          data: canReturnLink ? result : { ...result, inviteUrl: undefined },
-        });
-      },
-    );
-
-    routes.delete(
-      '/invitations/:invitationId',
-      allowed('invite', '*'),
-      describeRoute({
-        tags,
-        summary: 'Revoke an invitation',
-        operationId: 'usersRevokeInvitation',
-        ...cliRoute({
-          command: 'user invitation delete',
-          flags: { invitationId: { name: 'invitation' } },
-          confirm: 'Revoke this invitation? Its link stops working.',
-        }),
-        responses: {
-          204: emptyResponse('The invitation was revoked.'),
-          ...apiErrorResponses,
-          404: apiErrorResponse(404),
-          409: apiErrorResponse(
-            409,
-            'The invitation is no longer pending (`INVITATION_CLOSED`).',
-          ),
-        },
-      }),
-      apiValidator('param', InvitationParams),
-      async (context) => {
-        await users.revokeInvitation(context.req.valid('param').invitationId);
-        return context.body(null, 204);
-      },
-    );
-
-    routes.get(
-      '/',
-      allowed('read', '*'),
-      describeRoute({
-        tags,
-        summary: 'List users',
-        operationId: 'usersListUsers',
-        ...cliRoute({
-          command: 'user list',
-          flags: { pageSize: { name: 'limit' } },
-          columns: ['id', 'name', 'email', 'disabledAt', 'createdAt'],
-        }),
-        description:
-          '`q` searches name, username and email. `roleScope` and `role` filter by an assigned role and must be given together.',
-        responses: {
-          200: listResponse(ManagedUserSchema, UsersPageMeta),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'Only one of `roleScope` and `role` is given, or the role scope does not exist (`INVALID_ROLE_SCOPE_VALUE`, `ROLE_SCOPE_NOT_FOUND`).',
-          ),
-        },
-      }),
-      apiValidator('query', ListUsersQuery),
-      async (context) => {
-        const { q, ...filters } = context.req.valid('query');
-        const page = await users.list({
-          ...filters,
-          ...(q === undefined ? {} : { search: q }),
-        });
-        return context.json({
-          data: page.items,
-          meta: { page: page.page, pageSize: page.pageSize, total: page.total },
-        });
-      },
-    );
-
-    routes.post(
-      '/',
-      userAudit('createUser'),
-      allowed('create', '*'),
-      allowed('assign-role', '*'),
-      describeRoute({
-        tags,
-        summary: 'Create a user',
-        operationId: 'usersCreateUser',
-        ...cliRoute({
-          command: 'user create',
-          flags: { password: { prompt: true } },
-          examples: [
-            'user create --name Ann --email ann@example.com --password <password>',
-          ],
-        }),
-        description:
-          'Requires both the `create` and the `assign-role` actions. A role scope marked `requiredOnCreate` must be given in `roleScopes`.',
-        responses: {
-          201: dataResponse(ManagedUserSchema, 'The created user.'),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'The password is too short or too long (`PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`), a role scope does not exist or is missing (`ROLE_SCOPE_NOT_FOUND`, `ROLE_SCOPE_REQUIRED`), a role value is invalid (`INVALID_ROLE_SCOPE_VALUE`), or a protected role cannot be assigned here (`PROTECTED_ROLE_ASSIGNMENT`).',
-          ),
-          409: apiErrorResponse(
-            409,
-            'A user with this email or username already exists (`USER_IDENTITY_CONFLICT`).',
-          ),
-        },
-      }),
-      apiValidator(
-        'header',
-        z.object({
-          'idempotency-key': z
-            .string()
-            .optional()
-            .describe(
-              'Required in strict operation receipt mode; reuse the original key and input for retry.',
-            ),
-        }),
-      ),
-      apiValidator('json', CreateUserInput),
-      async (context) => {
-        const input = context.req.valid('json');
-        const user = await submit(context, input, (service) =>
-          service.create(input),
-        );
-        logSecurityEvent(securityLogger, context, 'user.create', user.id, {
-          roleScopes: Object.keys(input.roleScopes ?? {}).sort(),
-        });
-        return context.json({ data: user }, 201);
-      },
-    );
-
-    routes.get(
-      '/:userId',
-      allowed('read'),
-      describeRoute({
-        tags,
-        summary: 'Get a user',
-        operationId: 'usersGetUser',
-        responses: {
-          200: dataResponse(ManagedUserSchema),
-          ...apiErrorResponses,
-          404: apiErrorResponse(
-            404,
-            'The user does not exist (`USER_NOT_FOUND`).',
-          ),
-        },
-      }),
-      apiValidator('param', UserParams),
-      async (context) =>
-        context.json({
-          data: await users.get(context.req.valid('param').userId),
-        }),
-    );
-
-    routes.patch(
-      '/:userId',
-      userAudit('updateUser'),
-      createMiddleware<AuthorizationEnv>(async (context, next) => {
-        try {
-          await requireUserAction(
-            context,
-            context.req.param('userId') ?? '',
-            'update',
-          );
-        } catch (error) {
-          if (!(error instanceof AuthorizationDeniedError)) throw error;
-          await requireUserAction(
-            context,
-            context.req.param('userId') ?? '',
-            'assign-role',
-          );
-        }
-        await next();
-      }),
-      describeRoute({
-        tags,
-        summary: 'Update a user',
-        operationId: 'usersUpdateUser',
-        ...cliRoute({
-          command: 'user update',
-          flags: { userId: { name: 'user' } },
-        }),
-        description:
-          'Changes name, username or email with `update` permission. `username: null` removes the username. Optional `roleScopes` requires `assign-role`; all submitted profile fields and role scopes commit or roll back together, and omitted scopes stay unchanged.',
-        responses: {
-          200: dataResponse(ManagedUserSchema),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'A role scope refuses the caller acting on this account (`FAILED_PRECONDITION`, the reason the scope chose).',
-          ),
-          404: apiErrorResponse(404),
-          409: apiErrorResponse(
-            409,
-            'Another user already has this email or username (`USER_IDENTITY_CONFLICT`).',
-          ),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({
-          'idempotency-key': z
-            .string()
-            .optional()
-            .describe(
-              'Required in strict operation receipt mode; reuse the original key and input for retry.',
-            ),
-        }),
-      ),
-      apiValidator('json', UpdateUserInput),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        const input = context.req.valid('json');
-        if (
-          input.roleScopes === undefined ||
-          Object.keys(input).some((key) => key !== 'roleScopes')
-        )
-          await requireUserAction(context, userId, 'update');
-        if (input.roleScopes !== undefined)
-          await requireUserAction(context, userId, 'assign-role');
-        const user = await submit(context, input, (service) =>
-          service.update(userId, input, actorOf(context)),
-        );
-        logSecurityEvent(securityLogger, context, 'user.update', userId);
-        for (const [roleScope, value] of Object.entries(input.roleScopes ?? {}))
-          logSecurityEvent(
-            securityLogger,
-            context,
-            'user.role.update',
-            userId,
-            {
-              roleScope,
-              roles: typeof value === 'string' ? [value] : [...value],
-            },
-          );
-        return context.json({ data: user });
-      },
-    );
-
-    routes.delete(
-      '/:userId',
-      userAudit('deleteUser'),
-      allowed('delete'),
-      describeRoute({
-        tags,
-        summary: 'Delete a user',
-        operationId: 'usersDeleteUser',
-        ...cliRoute({
-          command: 'user delete',
-          flags: {
-            userId: { name: 'user' },
-            confirm: { description: '`true`, to confirm deleting the user.' },
-          },
-          examples: ['user delete u-12 --confirm true'],
-        }),
-        description: 'Requires `confirm=true`.',
-        responses: {
-          204: emptyResponse('The user was deleted.'),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'The application has not configured user deletion (`USER_DELETION_NOT_CONFIGURED`), the caller deletes their own account (`SELF_DELETE_NOT_ALLOWED`), a role scope refuses, or the user is the last assignment of a Permission Set that must stay in use (`LAST_ASSIGNMENT`); all `FAILED_PRECONDITION`.',
-          ),
-          404: apiErrorResponse(404),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      apiValidator('query', DeleteUserQuery),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        await submit(context, context.req.valid('query'), async (service) => {
-          await service.remove(userId, actorOf(context));
-          return null;
-        });
-        logSecurityEvent(securityLogger, context, 'user.delete', userId);
-        return context.body(null, 204);
-      },
-    );
-
-    routes.post(
-      '/:userId/disable',
-      userAudit('disableUser'),
-      allowed('disable'),
-      describeRoute({
-        tags,
-        summary: 'Disable a user',
-        operationId: 'usersDisableUser',
-        ...cliRoute({
-          command: 'user disable',
-          flags: { userId: { name: 'user' } },
-          confirm: 'Disable this user? They are signed out everywhere.',
-        }),
-        description: 'A disabled user can no longer sign in.',
-        responses: {
-          200: dataResponse(ManagedUserSchema),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'A role scope refuses, or the user is the last assignment of a Permission Set that must stay in use (`LAST_ASSIGNMENT`); both `FAILED_PRECONDITION`.',
-          ),
-          404: apiErrorResponse(404),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        const user = await submit(context, null, (service) =>
-          service.disable(userId, actorOf(context)),
-        );
-        logSecurityEvent(securityLogger, context, 'user.disable', userId);
-        return context.json({ data: user });
-      },
-    );
-
-    routes.post(
-      '/:userId/enable',
-      userAudit('enableUser'),
-      allowed('enable'),
-      describeRoute({
-        tags,
-        summary: 'Enable a user',
-        operationId: 'usersEnableUser',
-        ...cliRoute({
-          command: 'user enable',
-          flags: { userId: { name: 'user' } },
-        }),
-        responses: {
-          200: dataResponse(ManagedUserSchema),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'A role scope refuses the caller acting on this account (`FAILED_PRECONDITION`, the reason the scope chose).',
-          ),
-          404: apiErrorResponse(404),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        const user = await submit(context, null, (service) =>
-          service.enable(userId, actorOf(context)),
-        );
-        logSecurityEvent(securityLogger, context, 'user.enable', userId);
-        return context.json({ data: user });
-      },
-    );
-
-    // A role scope is a singleton configuration of the user: exactly one value per `(userId, scope)`, which always
-    // exists (unassigned is a value too) and is always written whole. Replacing a singleton is the one case the HTTP
-    // API rules keep PUT for; there are no fields to merge, so PATCH would mean the same thing less precisely.
-    routes.put(
-      '/:userId/roleScopes/:scope',
-      userAudit('replaceUserRoles'),
-      allowed('assign-role'),
-      describeRoute({
-        tags,
-        summary: "Replace a user's roles in one role scope",
-        operationId: 'usersReplaceUserRoleScope',
-        ...cliRoute({
-          command: 'user role-scope set',
-          flags: { userId: { name: 'user' } },
-        }),
-        description:
-          'A `single` scope takes one role; a `multiple` scope takes a list without duplicates, which may be empty for an optional scope.',
-        responses: {
-          200: dataResponse(ManagedUserSchema),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'The value does not fit the scope or names an unknown role (`INVALID_ROLE_SCOPE_VALUE`), a protected role cannot be assigned or removed here (`PROTECTED_ROLE_ASSIGNMENT`), or a role scope refuses the caller acting on this account (`FAILED_PRECONDITION`).',
-          ),
-          404: apiErrorResponse(
-            404,
-            'The user or the role scope does not exist (`USER_NOT_FOUND`, `ROLE_SCOPE_NOT_FOUND`).',
-          ),
-        },
-      }),
-      apiValidator('param', UserRoleScopeParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      apiValidator('json', ReplaceUserRoleScopeInput),
-      async (context) => {
-        const { userId, scope } = context.req.valid('param');
-        const { value } = context.req.valid('json');
-        const user = await submit(context, { scope, value }, (service) =>
-          service.replaceRoleScope(userId, scope, value, actorOf(context)),
-        );
-        logSecurityEvent(securityLogger, context, 'user.role.update', userId, {
-          roleScope: scope,
-          roles: typeof value === 'string' ? [value] : [...value],
-        });
-        return context.json({ data: user });
-      },
-    );
-
-    routes.post(
-      '/:userId/resetPassword',
-      userAudit('resetUserPassword'),
-      allowed('reset-password'),
-      describeRoute({
-        tags,
-        summary: "Reset a user's password",
-        operationId: 'usersResetUserPassword',
-        ...cliRoute({
-          command: 'user reset-password',
-          flags: { userId: { name: 'user' }, password: { prompt: true } },
-        }),
-        responses: {
-          204: emptyResponse('The password was replaced.'),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'The password is too short or too long (`PASSWORD_TOO_SHORT`, `PASSWORD_TOO_LONG`), or a role scope refuses the caller acting on this account (`FAILED_PRECONDITION`).',
-          ),
-          404: apiErrorResponse(404),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      apiValidator('json', ResetUserPasswordInput),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        await submit(context, context.req.valid('json'), async (service) => {
-          await service.resetPassword(
-            userId,
-            context.req.valid('json').password,
-            actorOf(context),
-          );
-          return null;
-        });
-        logSecurityEvent(
-          securityLogger,
-          context,
-          'user.password.reset',
-          userId,
-        );
-        return context.body(null, 204);
-      },
-    );
-
-    routes.post(
-      '/:userId/revokeSessions',
-      userAudit('revokeUserSessions'),
-      allowed('revoke-sessions'),
-      describeRoute({
-        tags,
-        summary: 'Sign a user out of every session',
-        operationId: 'usersRevokeUserSessions',
-        ...cliRoute({
-          command: 'user revoke-sessions',
-          flags: { userId: { name: 'user' } },
-          confirm: 'Sign this user out of every session?',
-        }),
-        responses: {
-          204: emptyResponse('Every session of the user was revoked.'),
-          ...apiErrorResponses,
-          400: apiErrorResponse(
-            400,
-            'A role scope refuses the caller acting on this account (`FAILED_PRECONDITION`, the reason the scope chose).',
-          ),
-          404: apiErrorResponse(404),
-        },
-      }),
-      apiValidator('param', UserParams),
-      apiValidator(
-        'header',
-        z.object({ 'idempotency-key': z.string().optional() }),
-      ),
-      async (context) => {
-        const { userId } = context.req.valid('param');
-        await submit(context, null, async (service) => {
-          await service.revokeSessions(userId, actorOf(context));
-          return null;
-        });
-        logSecurityEvent(
-          securityLogger,
-          context,
-          'user.sessions.revoke',
-          userId,
-        );
-        return context.body(null, 204);
-      },
-    );
-
     // Public on purpose: the invitee has no account yet. The token (32 random
     // bytes, stored only as a hash) is the credential and opens one pending,
     // unexpired invitation; it travels in the body so request logs never
-    // record it. Mounted before `/users`, so the guard above never runs here.
+    // record it. No route here requires a session.
     const invitations = new Hono<AuthEnv>();
     invitations.onError((error, context) =>
       apiErrorHandler(
@@ -1117,8 +374,191 @@ export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
     router.route('/users/me/preferences', preferences);
     router.route('/users/invitations', invitations);
     router.route('/users/scopes', userScopeRoutes(container));
-    router.route('/users', routes);
     return router;
+  });
+
+/**
+ * Managing invitations: listing, sending, resending and revoking them. Not ejectable. Mounted after `GET /users/options`
+ * and before `/users/:userId`, where the routes always were.
+ */
+export const invitationRoutes: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) => {
+    const users = container.resolve(userManagementServiceToken);
+    const invitations = new Hono();
+    invitations.onError(handleUsersApiError);
+
+    // Pending and expired invitations only, a bounded list: accepted and revoked ones drop out.
+    invitations.get(
+      '/users/invitations',
+      requireSignIn(container),
+      requireUserPermission('invite', '*'),
+      describeRoute({
+        tags,
+        summary: 'List pending and expired invitations',
+        operationId: 'usersListInvitations',
+        ...cliRoute({
+          command: 'user invitation list',
+          columns: ['id', 'email', 'status', 'invitedBy.name', 'expiresAt'],
+        }),
+        description:
+          'Accepted and revoked invitations drop out, so the list is bounded and not paged.',
+        responses: {
+          200: listResponse(UserInvitationSchema, InvitationsMeta),
+          ...apiErrorResponses,
+        },
+      }),
+      async (context) => {
+        const data = await users.listInvitations();
+        return context.json({ data, meta: { total: data.length } });
+      },
+    );
+
+    invitations.post(
+      '/users/invitations',
+      requireSignIn(container),
+      invitationAudit('inviteUsers'),
+      requireUserPermission('invite', '*'),
+      describeRoute({
+        tags,
+        summary: 'Invite people by email',
+        operationId: 'usersInviteUsers',
+        ...cliRoute({
+          command: 'user invitation create',
+          columns: [
+            'email',
+            'outcome',
+            'invitationId',
+            'emailSent',
+            'inviteUrl',
+          ],
+          examples: ['user invitation create --emails ann@example.com'],
+        }),
+        description:
+          'Requires the `invite` action, and `assign-role` as well when `roleScopes` is given. An address that already has an account gets nothing and is reported as `existingUser`.',
+        responses: {
+          201: dataResponse(
+            z.array(UserInvitationResultSchema),
+            'One result per address.',
+          ),
+          ...apiErrorResponses,
+          400: apiErrorResponse(
+            400,
+            'An address is invalid (`INVALID_INVITATION`), or a role scope or role value is invalid.',
+          ),
+        },
+      }),
+      apiValidator('json', InviteUsersInput),
+      async (context) => {
+        const { emails, roleScopes, locale } = context.req.valid('json');
+        if (roleScopes) await requireUserAction(context, '*', 'assign-role');
+        const invitedBy = context.get('authz').identity.principal.id;
+        const results = await users.invite({
+          emails,
+          invitedBy,
+          ...(roleScopes ? { roleScopes } : {}),
+          ...(locale ? { locale } : {}),
+          ...inviterLocale(context),
+          origin: new URL(context.req.url).origin,
+        });
+        logUserSecurityEvent(container, context, 'user.invite', invitedBy, {
+          invited: results.length,
+        });
+        return context.json({ data: results }, 201);
+      },
+    );
+
+    invitations.post(
+      '/users/invitations/:invitationId/resend',
+      requireSignIn(container),
+      invitationAudit('resendInvitation'),
+      requireUserPermission('invite', '*'),
+      describeRoute({
+        tags,
+        summary: 'Send an invitation again',
+        operationId: 'usersResendInvitation',
+        ...cliRoute({
+          command: 'user invitation resend',
+          flags: { invitationId: { name: 'invitation' } },
+        }),
+        responses: {
+          200: dataResponse(UserInvitationResultSchema),
+          ...apiErrorResponses,
+          404: apiErrorResponse(404),
+          409: apiErrorResponse(
+            409,
+            'The invitation is no longer pending (`INVITATION_CLOSED`).',
+          ),
+        },
+      }),
+      apiValidator('param', InvitationParams),
+      apiValidator('query', ResendInvitationQuery),
+      async (context) => {
+        const { invitationId } = context.req.valid('param');
+        const invitation = await users.getInvitation(invitationId);
+        if (!invitation)
+          throw new UserManagementError(
+            'INVITATION_NOT_FOUND',
+            'This invitation does not exist.',
+            404,
+          );
+        const sendEmail = context.req.valid('query').sendEmail !== 'false';
+        const own =
+          invitation.invitedBy.id ===
+          context.get('authz').identity.principal.id;
+        // Plugin-owned credentials must be retrieved through their domain's authorization checks.
+        const canReturnLink = own && Object.keys(invitation.data).length === 0;
+        if (!canReturnLink && !sendEmail)
+          throw new ApiError({
+            status: 'PERMISSION_DENIED',
+            domain: 'users',
+            reason: 'INVITATION_LINK_FORBIDDEN',
+            message:
+              'Only the original inviter can retrieve a link through the originating application.',
+          });
+        if (own && Object.keys(invitation.roleScopes).length > 0)
+          await requireUserAction(context, '*', 'assign-role');
+        const result = await users.resendInvitation(invitationId, {
+          sendEmail,
+          ...inviterLocale(context),
+          origin: new URL(context.req.url).origin,
+        });
+        return context.json({
+          // Failed delivery must not bypass the credential authorization boundary either.
+          data: canReturnLink ? result : { ...result, inviteUrl: undefined },
+        });
+      },
+    );
+
+    invitations.delete(
+      '/users/invitations/:invitationId',
+      requireSignIn(container),
+      requireUserPermission('invite', '*'),
+      describeRoute({
+        tags,
+        summary: 'Revoke an invitation',
+        operationId: 'usersRevokeInvitation',
+        ...cliRoute({
+          command: 'user invitation delete',
+          flags: { invitationId: { name: 'invitation' } },
+          confirm: 'Revoke this invitation? Its link stops working.',
+        }),
+        responses: {
+          204: emptyResponse('The invitation was revoked.'),
+          ...apiErrorResponses,
+          404: apiErrorResponse(404),
+          409: apiErrorResponse(
+            409,
+            'The invitation is no longer pending (`INVITATION_CLOSED`).',
+          ),
+        },
+      }),
+      apiValidator('param', InvitationParams),
+      async (context) => {
+        await users.revokeInvitation(context.req.valid('param').invitationId);
+        return context.body(null, 204);
+      },
+    );
+    return invitations;
   });
 
 /**
@@ -1155,7 +595,7 @@ function userScopeRoutes(
 
   routes.get(
     '/types',
-    allowed('read', '*'),
+    requireUserPermission('read', '*'),
     describeRoute({
       tags,
       summary: 'List the condition types a user scope can use',
@@ -1179,7 +619,7 @@ function userScopeRoutes(
   );
   routes.get(
     '/candidates',
-    allowed('read', '*'),
+    requireUserPermission('read', '*'),
     describeRoute({
       tags,
       summary: 'Search the people a user scope can name',
@@ -1228,7 +668,7 @@ function userScopeRoutes(
   );
   routes.post(
     '/resolve',
-    allowed('read', '*'),
+    requireUserPermission('read', '*'),
     describeRoute({
       tags,
       summary: 'Resolve a user scope into the people it names',
@@ -1285,170 +725,25 @@ function userScopeRoutes(
   return routes;
 }
 
-function toUserScopeApiError(error: unknown): ApiError | undefined {
-  if (!(error instanceof UserScopeError)) return undefined;
-  const field =
-    error.index === undefined
-      ? 'conditions'
-      : `conditions.${error.index}${error.field ? `.${error.field}` : ''}`;
-  return new ApiError({
-    status: 'INVALID_ARGUMENT',
-    reason: error.code,
-    domain: 'users',
-    message: error.message,
-    fieldViolations: [{ field, description: error.message }],
-    cause: error,
-  });
-}
-
 /**
- * The standard error for a domain error the user-management API raises, or `undefined` for anything else, which the
- * framework renders when it recognizes it and rethrows otherwise. A defect that surfaces as a `TypeError` therefore
- * reaches the caller as an internal error, never as invalid input.
+ * Every route contribution of the plugin, mounted in this order. Fixed segments, such as `/users/options` and
+ * `/users/invitations`, come before the `/users/:userId` routes, which would otherwise match them. An application that
+ * overrides one of the user-management routes (`./users/*.ts`) has its copy mounted in that route's place.
  */
-function toUsersApiError(error: unknown): ApiError | undefined {
-  if (
-    error instanceof UserManagementError ||
-    error instanceof UserRoleScopeError
-  )
-    return new ApiError({
-      status: statusOf(error.status),
-      reason: error.code,
-      domain: 'users',
-      message: error.message,
-      cause: error,
-    });
-  // Disabling or deleting an account can take away the last assignment of a Permission Set the application must keep
-  // someone able to use.
-  if (error instanceof PermissionSetLastAssignmentError)
-    return new ApiError({
-      status: 'FAILED_PRECONDITION',
-      reason: 'LAST_ASSIGNMENT',
-      domain: 'authorization',
-      message: error.message,
-      cause: error,
-    });
-  if (error instanceof UserPreferenceError)
-    return new ApiError({
-      status: 'INVALID_ARGUMENT',
-      reason: error.code,
-      domain: 'users',
-      message: error.message,
-      cause: error,
-    });
-  if (error instanceof UserAdministrationError)
-    return new ApiError({
-      status:
-        error.code === 'USER_NOT_FOUND'
-          ? 'NOT_FOUND'
-          : error.code.endsWith('_CONFLICT')
-            ? 'ALREADY_EXISTS'
-            : 'INVALID_ARGUMENT',
-      reason: error.code,
-      domain: 'authentication',
-      message: error.message,
-      cause: error,
-    });
-  return undefined;
-}
-
-/** An unknown token names no invitation: the body refers to it, so it is invalid input rather than a missing URL. */
-function toInvitationTokenError(error: unknown): ApiError | undefined {
-  if (
-    !(error instanceof UserManagementError) ||
-    error.code !== 'INVITATION_NOT_FOUND'
-  )
-    return undefined;
-  return new ApiError({
-    status: 'INVALID_ARGUMENT',
-    reason: error.code,
-    domain: 'users',
-    message: error.message,
-    fieldViolations: [{ field: 'token', description: error.message }],
-    cause: error,
-  });
-}
-
-/**
- * `UserManagementError` and `UserRoleScopeError` carry the HTTP-style status a role scope chose. A `409` there means
- * the account's current state forbids the operation, which the standard body reports as `FAILED_PRECONDITION`.
- */
-function statusOf(status: 400 | 404 | 409): ApiErrorStatus {
-  if (status === 404) return 'NOT_FOUND';
-  if (status === 409) return 'FAILED_PRECONDITION';
-  return 'INVALID_ARGUMENT';
-}
-
-function logSecurityEvent(
-  logger:
-    | {
-        info(
-          bindings: Readonly<Record<string, unknown>>,
-          message: string,
-        ): void;
-      }
-    | undefined,
-  context: {
-    readonly res: Response;
-    get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
-  },
-  event: string,
-  targetUserId: string,
-  details: Readonly<Record<string, unknown>> = {},
-): void {
-  if (context.res.headers.get('Idempotency-Replayed') === 'true') return;
-  logger?.info(
-    {
-      event,
-      actorId: context.get('authz').identity.principal.id,
-      targetUserId,
-      ...details,
-    },
-    event,
-  );
-}
-
-/**
- * Authorizes `action` on the user the path names, or on every user, before the request's input is validated: a caller
- * without permission learns nothing about what a valid request looks like or which users exist.
- */
-function allowed(
-  action: string,
-  target: '*' | 'path' = 'path',
-): MiddlewareHandler<AuthorizationEnv> {
-  return createMiddleware<AuthorizationEnv>(async (context, next) => {
-    await requireUserAction(
-      context,
-      target === '*' ? '*' : (context.req.param('userId') ?? ''),
-      action,
-    );
-    await next();
-  });
-}
-
-/** The authenticated principal acting on an account, for the role scopes' target checks. */
-function actorOf(context: {
-  get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
-}): string {
-  return context.get('authz').identity.principal.id;
-}
-
-async function requireUserAction(
-  context: {
-    readonly res: Response;
-    get(key: 'authz'): AuthorizationEnv['Variables']['authz'];
-  },
-  userId: string,
-  action: string,
-): Promise<void> {
-  await context.get('authz').require({
-    resource: { type: 'user', id: userId },
-    action,
-  });
-}
-
 const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
   apiRoutes,
+  usersListUserOptions,
+  invitationRoutes,
+  usersListUsers,
+  usersCreateUser,
+  usersGetUser,
+  usersUpdateUser,
+  usersDeleteUser,
+  usersDisableUser,
+  usersEnableUser,
+  usersReplaceUserRoleScope,
+  usersResetUserPassword,
+  usersRevokeUserSessions,
 ];
 
 export default routes;
