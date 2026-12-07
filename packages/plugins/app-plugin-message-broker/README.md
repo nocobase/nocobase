@@ -1,6 +1,6 @@
 # @nocobase/app-plugin-message-broker
 
-Transactional outbox, inbox and outbox relay for the application's message broker (`@nocobase/message-broker`). Register it with `MessageBrokerServiceProvider`; both templates do. It takes no backend of its own: the `messageBroker` section chooses the middleware, and this plugin makes `publish(message, { transaction })` and subscriptions with `inbox: true` work on any of them. It serves business events within one application as much as messages exchanged with other systems.
+Transactional outbox, inbox and outbox relay for the application's message broker (`@nocobase/message-broker`). Register it with `MessageBrokerServiceProvider`; the Default template does. It takes no backend of its own: the `messageBroker` section chooses the middleware, and this plugin makes `publish(message, { transaction })` and subscriptions with `inbox: true` work on any of them. It serves business events within one application as much as messages exchanged with other systems.
 
 ## What it adds
 

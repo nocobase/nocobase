@@ -2,7 +2,6 @@
 '@nocobase/app-plugin-agents': minor
 '@nocobase/app-client': minor
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 '@nocobase/app-skills': patch
 ---
 

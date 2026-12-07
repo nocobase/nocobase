@@ -33,6 +33,16 @@ function: Application shell and plugin inventory
     "title": "Only a role with Plugins · View sees which plugins the application uses",
     "expected": "An identity holding Plugins · View opens System settings › System › Plugins and its older URLs lead there. A member without it does not see the entry, the page and its older URLs show \"Access denied\", and the plugin list API answers 403.",
     "permission": true
+  },
+  {
+    "key": "examples-ui.content-width",
+    "title": "A user reads ordinary pages and a covering child page on a wide screen",
+    "expected": "With the default theme, on a screen wider than 1440px plus the sidebar, the content of each ordinary page, including plugin pages and their covering child pages, is at most 1440px wide and centered beside the sidebar; on a phone it uses the full width."
+  },
+  {
+    "key": "examples-ui.full-width-page",
+    "title": "A user works on a full-width page and its child page on a wide screen",
+    "expected": "On a screen wider than 1440px plus the sidebar, a page declared full width and the covering child page it opens both span the whole content column beside the sidebar."
   }
 ]
 ```

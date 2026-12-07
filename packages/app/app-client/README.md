@@ -322,9 +322,9 @@ export default defineAppRoutes([
 
 Set `layout: 'none'` on a signed-in App Route to render it without the application header and sidebar. Use `defineAppRoutes(routes, { layout: 'none' })` to set the default for every signed-in route in a contribution. The application still requires sign-in, prepares the session, and checks the route's `authz`. The registered route carries the resolved `layout` value. Omit the option to use the application's standard layout.
 
-The standard layout centers each page within the theme's maximum content width (`--app-content-max-width`, 1440px by default in both templates). Set `layout: 'fullWidth'` on a signed-in App Route or a system settings page whose content needs the whole column beside the sidebar, such as a board or a diagram; it keeps the header and sidebar. A covering child page takes the width of the shell it opens in, so in a `layout: 'none'` page it spans that page's width.
+The standard layout centers each page within the theme's maximum content width (`--app-content-max-width`, 1440px by default in the Default template). Set `layout: 'fullWidth'` on a signed-in App Route or a system settings page whose content needs the whole column beside the sidebar, such as a board or a diagram; it keeps the header and sidebar. A covering child page takes the width of the shell it opens in, so in a `layout: 'none'` page it spans that page's width.
 
-A group can set the layout for its descendants. A page and the children it renders through its `Outlet` share one layout, so declare `layout: 'none'` or `layout: 'fullWidth'` on the parent page for that branch. Guest, optional, and personal settings routes keep their existing layouts, and system settings routes accept only `fullWidth`. The application router in both templates consumes this option.
+A group can set the layout for its descendants. A page and the children it renders through its `Outlet` share one layout, so declare `layout: 'none'` or `layout: 'fullWidth'` on the parent page for that branch. Guest, optional, and personal settings routes keep their existing layouts, and system settings routes accept only `fullWidth`. The application router in the Default template consumes this option.
 
 Locale manifests are static, while each language module remains lazy:
 
@@ -462,7 +462,7 @@ The templates' copied `FeedbackForm` component supplies native field discovery, 
 
 ## Pending feedback
 
-`usePendingFeedback(busy, identity?)` is presentation only. It returns `{ visible, longWaiting }`: visible after 300ms and longWaiting after 10 seconds of actual continuous busy state. Completion clears both immediately. A changed stable identity (compared with `Object.is`) resets the display age; unmount clears timers. No minimum waiting period is imposed. Set locks, request state and `aria-busy` from the real lifecycle, never from this delayed result. Ten seconds is guidance rather than a timeout. The request owner remains responsible for permission boundaries, cancellation and stale responses. The UI Library Loading and PendingButton recipes and both templates provide the default visual adapters.
+`usePendingFeedback(busy, identity?)` is presentation only. It returns `{ visible, longWaiting }`: visible after 300ms and longWaiting after 10 seconds of actual continuous busy state. Completion clears both immediately. A changed stable identity (compared with `Object.is`) resets the display age; unmount clears timers. No minimum waiting period is imposed. Set locks, request state and `aria-busy` from the real lifecycle, never from this delayed result. Ten seconds is guidance rather than a timeout. The request owner remains responsible for permission boundaries, cancellation and stale responses. The UI Library Loading and PendingButton recipes and the Default template provide the default visual adapters.
 
 ## Correlating error notifications
 

@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Guard unrestricted-only pages in the route guard and menus

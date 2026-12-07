@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-skills': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Revert the Settings theme page and the converted theme presets.

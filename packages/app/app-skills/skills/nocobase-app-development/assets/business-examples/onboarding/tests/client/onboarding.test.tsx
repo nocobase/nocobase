@@ -21,7 +21,7 @@ const routes: AppClientRegisteredRoute[] = [
     id: 'onboarding',
     name: 'onboarding',
     path: '/onboarding',
-    packageName: '@nocobase/app-template-examples',
+    packageName: 'onboarding-test',
     source: 'application',
     authz: 'skip',
     componentLoader: async () => ({ default: OnboardingPage }),

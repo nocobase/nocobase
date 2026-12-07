@@ -228,17 +228,14 @@ test('passes when every application is clean', async () => {
   assert.equal(code, 0);
 });
 
-test('checks the two application templates', () => {
+test('checks the default application template', () => {
   const root = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
   assert.deepEqual(
     templateTargets().map(({ name, appDir }) => [
       name,
       path.relative(root, appDir),
     ]),
-    [
-      ['default', 'packages/templates/app-template-default'],
-      ['examples', 'packages/templates/app-template-examples'],
-    ],
+    [['default', 'packages/templates/app-template-default']],
   );
 });
 

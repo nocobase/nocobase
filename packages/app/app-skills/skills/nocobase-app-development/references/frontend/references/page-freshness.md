@@ -10,7 +10,7 @@ Rescan, synchronize, recheck, regenerate and reset sample data are business oper
 
 ## Templates and existing applications
 
-This rule applies to NocoBase 3 Default and Examples templates and `@nocobase/app-skills` releases containing the **No default page Refresh action** R4. It does not change NocoBase 2 guidance. Default starts with its normal Home and settings pages and adds no generic Refresh action; Examples also supplies runnable list/detail examples. The customer-contacts Skill asset and the Examples pages follow the same rule.
+This rule applies to the NocoBase 3 Default template and `@nocobase/app-skills` releases containing the **No default page Refresh action** R4. It does not change NocoBase 2 guidance. Default starts with its normal Home and settings pages and adds no generic Refresh action. The customer-contacts Skill asset follows the same rule.
 
 New applications receive the source included in their selected template version. For existing applications, upgrading a dependency does not rewrite application-owned pages or installed UI Library recipes. Take a template release containing this change through the [template upgrade workflow](../../../../nocobase-app-upgrade/SKILL.md), reconcile copied pages and application customizations, and run `pnpm nocobase skills sync` from compatible installed dependencies. Never edit synchronized Skill copies as the source fix. Merge installed Registry source explicitly; the Registry is a source recipe, not a versioned runtime dependency.
 

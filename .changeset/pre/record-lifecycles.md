@@ -2,7 +2,6 @@
 '@nocobase/lifecycle': minor
 '@nocobase/app-plugin-lifecycle-example': minor
 '@nocobase/app-plugin-office-flows-example': minor
-'@nocobase/app-template-examples': patch
 ---
 
 Add `@nocobase/lifecycle`, record lifecycles for applications: a business record keeps its state in one of its own fields, every change is a transition declared in source, and the effects a transition owes run after it commits

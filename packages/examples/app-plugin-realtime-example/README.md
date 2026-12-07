@@ -4,7 +4,7 @@ Three connected business workflows demonstrate where realtime updates help: coll
 
 ## Open the examples
 
-The examples application registers both the Server and Client exports. Start it with `pnpm --filter @nocobase/app-template-examples dev`, open the application entry URL printed as `Local:`, sign in, and select **Realtime examples** in the sidebar (`/realtime-example`, beneath any application base path). English and Chinese are supported.
+An application registers the Server export in its `server/plugins.ts` and the Client export in its `client/plugins.ts`. Start it with `pnpm dev`, open the application entry URL printed as `Local:`, sign in, and select **Realtime examples** in the sidebar (`/realtime-example`, beneath any application base path). English and Chinese are supported.
 
 The default route opens **Tasks**. The **Inbox**, **Exports**, and **Capability lab** views have their own URLs under `/realtime-example`, so links, refresh and browser history retain the selected view.
 

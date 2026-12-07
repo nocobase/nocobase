@@ -156,7 +156,7 @@ PostgreSQL, MySQL, SQL Server, Oracle 연결이나 Docker, PM2를 이용한 운�
 | `packages/app/`       | 애플리케이션 런타임(`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                          |
 | `packages/plugins/`   | 제품 기능 플러그인(인증, 인가, 사용자, 파일, 알림, 메일, 스케줄러, 에이전트, 지식 베이스, 릴리스 등)                                                                           |
 | `packages/libs/`      | 독립 라이브러리(`db` 및 5개 SQL 방언, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` 등) |
-| `packages/templates/` | `create-app`이 생성하는 실행 가능한 시작 템플릿(`app-template-default`, `app-template-examples`)                                                                               |
+| `packages/templates/` | `create-app`이 생성하는 실행 가능한 시작 템플릿(`app-template-default`)                                                                                                        |
 | `packages/examples/`  | 개별 Core 기능을 시연하는 참고용 예제 플러그인                                                                                                                                 |
 | `packages/tools/`     | 스캐폴딩, 테스트, 배포, 빌드 도구(`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                                                 |
 | `ui-library/`         | Tailwind CSS와 Base UI / shadcn 기반의 공용 React UI 컴포넌트 레지스트리                                                                                                       |

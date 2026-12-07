@@ -28,7 +28,6 @@ export const TEMPLATE_ALIASES: Readonly<Record<string, TemplateAlias>> = {
   default: { packageName: '@nocobase/app-template-default' },
   pro: { packageName: '@nocobase/app-template-pro' },
   enterprise: { packageName: '@nocobase/app-template-enterprise' },
-  examples: { packageName: '@nocobase/app-template-examples' },
   'multi-portal': {
     packageName: '@nocobase/app-template-enterprise',
     preset: 'multi-portal',

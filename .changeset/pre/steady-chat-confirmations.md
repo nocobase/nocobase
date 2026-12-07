@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-plugin-agents': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-template-default': patch
 ---
 
