@@ -9,9 +9,11 @@ import type {
 
 const nonEmpty = z.string().trim().min(1);
 
+/** The path parameters of a route on one user, `/users/:userId`. */
 export const UserParams: z.ZodObject<{ userId: z.ZodString }, z.core.$strip> =
   z.object({ userId: z.string().min(1).describe('The user identifier.') });
 
+/** The path parameters of `/users/:userId/roleScopes/:scope`. */
 export const UserRoleScopeParams: z.ZodObject<
   { userId: z.ZodString; scope: z.ZodString },
   z.core.$strip
@@ -20,6 +22,7 @@ export const UserRoleScopeParams: z.ZodObject<
   scope: z.string().min(1).describe('The role scope identifier.'),
 });
 
+/** The query of the user list: paging, name sorting, a search over name, username and email, status and role filters. */
 export const ListUsersQuery: z.ZodObject<
   {
     page: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
@@ -63,6 +66,7 @@ export const UserRoleValueInput: z.ZodUnion<
   readonly [z.ZodString, z.ZodArray<z.ZodString>]
 > = z.union([z.string().min(1), z.array(z.string().min(1))]);
 
+/** The body of a user creation. A strict object: extend it with `.extend({ ... })` to accept a field of your own. */
 export const CreateUserInput: z.ZodObject<
   {
     name: z.ZodString;
@@ -88,6 +92,10 @@ export const CreateUserInput: z.ZodObject<
     .describe('Role assignments grouped by scope.'),
 });
 
+/**
+ * The body of a user update; every field is optional. A strict object: extend it with `.extend({ ... })` to accept a
+ * field of your own.
+ */
 export const UpdateUserInput: z.ZodObject<
   {
     roleScopes: z.ZodOptional<
@@ -116,6 +124,7 @@ export const UpdateUserInput: z.ZodObject<
   email: nonEmpty.optional().describe('The user’s email address.'),
 });
 
+/** The query of a user deletion, which must confirm it with `confirm=true`. */
 export const DeleteUserQuery: z.ZodObject<
   { confirm: z.ZodLiteral<'true'> },
   z.core.$strip
@@ -125,6 +134,7 @@ export const DeleteUserQuery: z.ZodObject<
   }),
 });
 
+/** The body that replaces a user's roles in one role scope. */
 export const ReplaceUserRoleScopeInput: z.ZodObject<
   { value: z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]> },
   z.core.$strict
@@ -132,6 +142,7 @@ export const ReplaceUserRoleScopeInput: z.ZodObject<
   value: UserRoleValueInput.describe('The value to store.'),
 });
 
+/** The body of a password reset. */
 export const ResetUserPasswordInput: z.ZodObject<
   { password: z.ZodString },
   z.core.$strict
@@ -141,6 +152,28 @@ export const ResetUserPasswordInput: z.ZodObject<
 
 export type CreateUserInput = z.infer<typeof CreateUserInput>;
 export type UpdateUserInput = z.infer<typeof UpdateUserInput>;
+
+/**
+ * The `Idempotency-Key` header of a user change, documented: with operation receipts, a retry reuses the key and the
+ * input of the first attempt and is answered its result.
+ */
+export const IdempotencyKeyHeader: z.ZodObject<
+  { 'idempotency-key': z.ZodOptional<z.ZodString> },
+  z.core.$strip
+> = z.object({
+  'idempotency-key': z
+    .string()
+    .optional()
+    .describe(
+      'Required in strict operation receipt mode; reuse the original key and input for retry.',
+    ),
+});
+
+/** The same `Idempotency-Key` header as `IdempotencyKeyHeader`, without a description in the API document. */
+export const BareIdempotencyKeyHeader: z.ZodObject<
+  { 'idempotency-key': z.ZodOptional<z.ZodString> },
+  z.core.$strip
+> = z.object({ 'idempotency-key': z.string().optional() });
 
 export const InvitationParams: z.ZodObject<
   { invitationId: z.ZodString },
@@ -252,7 +285,27 @@ const roleValue = z.union([z.string(), z.array(z.string())]).meta({
     'A single role for a `single` scope, or a list of roles for a `multiple` scope. An empty string or list means unassigned.',
 });
 
-export const ManagedUserSchema: z.ZodType = z
+/**
+ * A user as the user-management routes return it, documented as `UsersUser`. An object schema: a route that returns a
+ * field of its own documents it with `ManagedUserSchema.extend({ ... })`, which is a new, unnamed schema.
+ */
+export const ManagedUserSchema: z.ZodObject<
+  {
+    id: z.ZodString;
+    name: z.ZodString;
+    username: z.ZodOptional<z.ZodString>;
+    email: z.ZodString;
+    emailVerified: z.ZodBoolean;
+    disabledAt: z.ZodNullable<z.ZodString>;
+    createdAt: z.ZodString;
+    updatedAt: z.ZodString;
+    roleScopes: z.ZodRecord<
+      z.ZodString,
+      z.ZodUnion<readonly [z.ZodString, z.ZodArray<z.ZodString>]>
+    >;
+  },
+  z.core.$strip
+> = z
   .object({
     id: z.string(),
     name: z.string(),
@@ -271,6 +324,7 @@ export const ManagedUserSchema: z.ZodType = z
   })
   .meta({ ref: 'UsersUser' });
 
+/** The `meta` of a page of users. */
 export const UsersPageMeta: z.ZodType = z
   .object({
     page: z.number().int(),
@@ -298,6 +352,7 @@ const RoleOptionSchema = z.object({
   }),
 });
 
+/** The role scopes and roles a user can be assigned, as the user form offers them. */
 export const UserManagementOptionsSchema: z.ZodType = z
   .object({
     roleScopes: z.array(

@@ -15,6 +15,7 @@ import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
 import {
   defineApiRoutes,
   deriveCliCommands,
+  type AppApiRouteContribution,
   findApiDocumentSchemaProblems,
   findUndeclaredApiRoutes,
   generateApiDocument,
@@ -25,7 +26,8 @@ import { PermissionSetLastAssignmentError } from '@nocobase/authorization/permis
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import packageMetadata from '../package.json' with { type: 'json' };
+import { createUsersRouter } from './helpers/users-router.js';
 import {
   UserManagementError,
   UserRoleScopeError,
@@ -68,7 +70,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     });
     app.addRoutes(
       defineApiRoutes(() =>
-        apiRoutes.createRouter(createApplication('allowed', service)),
+        createUsersRouter(createApplication('allowed', service)),
       ),
     );
     try {
@@ -99,9 +101,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     'guards latest user reads for %s callers',
     async (mode) => {
       const service = userService();
-      const router = await apiRoutes.createRouter(
-        createApplication(mode, service),
-      );
+      const router = await createUsersRouter(createApplication(mode, service));
       const response = await router.request('/users/user-1');
       expect(response.status).toBe(
         mode === 'anonymous' ? 401 : mode === 'forbidden' ? 403 : 200,
@@ -119,7 +119,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.get).mockRejectedValue(
       new UserManagementError('USER_NOT_FOUND', 'Unknown user', 404),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
     expect((await router.request('/users/missing')).status).toBe(404);
@@ -143,7 +143,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         };
         vi.mocked(service.invite).mockResolvedValue([result]);
         vi.mocked(service.resendInvitation).mockResolvedValue(result);
-        const router = await apiRoutes.createRouter(
+        const router = await createUsersRouter(
           createApplication('allowed', service, {
             requireAction: async ({ action }) => {
               if (
@@ -181,9 +181,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     'guards link rotation for %s callers',
     async (mode) => {
       const service = userService();
-      const router = await apiRoutes.createRouter(
-        createApplication(mode, service),
-      );
+      const router = await createUsersRouter(createApplication(mode, service));
       const response = await router.request(
         '/users/invitations/invitation-1/resend?sendEmail=false',
         { method: 'POST' },
@@ -208,7 +206,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('defaults to sending mail and rejects invalid sendEmail options', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
     expect(
@@ -251,7 +249,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         emailSent,
         inviteUrl: 'https://example.test/invite/secret',
       });
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', service, {
           requireAction: async ({ action }) => {
             if (action !== 'invite') throw denied();
@@ -293,7 +291,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
       const requireAction = vi.fn(async ({ action }: { action: string }) => {
         if (action === 'assign-role') throw denied();
       });
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', service, { requireAction }),
       );
       const response = await router.request(
@@ -330,7 +328,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         emailSent,
         inviteUrl: 'https://example.test/invite/secret',
       });
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', service),
       );
       const copy = await router.request(
@@ -357,7 +355,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('takes the acceptance identity only from the session', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, {
         authenticatedUserId: 'invited-user',
       }),
@@ -382,7 +380,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('rejects scoped credentials before consuming an invitation', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, {
         authenticatedUserId: 'invited-user',
         scopedSession: true,
@@ -399,7 +397,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('serves the invitee without a session but guards invitation management', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('anonymous', service),
     );
     const post = (path: string, body: unknown) =>
@@ -442,7 +440,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     const requireAction = vi.fn(async (request: { action: string }) => {
       if (request.action === 'assign-role') throw denied();
     });
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, { requireAction }),
     );
 
@@ -464,7 +462,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it("passes the chosen language and the inviter's interface language", async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, { requestLocale: 'zh-CN' }),
     );
     const send = (body: object) =>
@@ -494,7 +492,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         404,
       ),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -519,7 +517,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('rejects anonymous requests before calling the service', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('anonymous', service),
     );
 
@@ -529,9 +527,54 @@ describe('@nocobase/app-plugin-users API routes', () => {
     expect(service.list).not.toHaveBeenCalled();
   });
 
+  // An application mounts its copy of an ejectable route in place of the plugin's, so each route stands on its own and
+  // authenticates before anything else looks at the request.
+  it.each(Object.entries(packageMetadata.nocobase.ejectable.server))(
+    'answers an anonymous, otherwise invalid %s with 401 when mounted on its own',
+    async (operationId, file) => {
+      const { default: route } = (await import(`../${file}`)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      const service = userService();
+      const router = await createUsersRouter(
+        createApplication('anonymous', service),
+        [route],
+      );
+      const [method, path, body] = invalidRequests[operationId] ?? [];
+      if (!method || !path) throw new Error(`No request for ${operationId}`);
+
+      const response = await router.request(path, {
+        method,
+        ...(body === undefined
+          ? {}
+          : {
+              headers: { 'content-type': 'application/json' },
+              body: JSON.stringify(body),
+            }),
+      });
+
+      expect(response.status).toBe(401);
+      expect(
+        Object.values(service)
+          .filter((member) => vi.isMockFunction(member))
+          .flatMap((mock) => mock.mock.calls),
+      ).toEqual([]);
+      const document = await generateApiDocument(router, {
+        info: { title: 'Test', version: '1.0.0' },
+      });
+      expect(
+        Object.values(document.paths ?? {}).flatMap((item) =>
+          Object.values(item ?? {}).map(
+            (operation) => (operation as { operationId?: string }).operationId,
+          ),
+        ),
+      ).toEqual([operationId]);
+    },
+  );
+
   it('rejects authenticated users without the requested action', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('forbidden', service),
     );
 
@@ -546,7 +589,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     const requireAction = vi.fn(async (request: { action: string }) => {
       if (request.action === 'assign-role') throw denied();
     });
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, { requireAction }),
     );
 
@@ -571,7 +614,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   it('writes a safe structured event after account creation', async () => {
     const service = userService();
     const logger = { info: vi.fn() };
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, { logger }),
     );
 
@@ -609,7 +652,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.disable).mockRejectedValue(
       new TypeError("Cannot read properties of undefined (reading 'key')"),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -629,7 +672,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
         'A user with this email already exists',
       ),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -661,7 +704,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.disable).mockRejectedValue(
       new PermissionSetLastAssignmentError('system-administrator'),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -682,7 +725,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('checks permission before validating input', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('forbidden', service),
     );
 
@@ -701,7 +744,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   });
 
   it('answers a denial with the standard error body', async () => {
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('forbidden', userService()),
     );
 
@@ -719,7 +762,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('lists users as data with page-number meta and searches with q', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -744,7 +787,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     'preserves name sorting in %s order through query validation',
     async (order) => {
       const service = userService();
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', service),
       );
       const response = await router.request(`/users?sort=name&order=${order}`);
@@ -757,7 +800,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('rejects an unknown body field and invalid paging before calling the service', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -797,7 +840,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.enable).mockRejectedValue(
       new UserManagementError('USER_NOT_FOUND', 'Unknown user: user-9', 404),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -816,7 +859,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.remove).mockRejectedValue(
       new UserRoleScopeError('USER_HAS_APPS', 'The user owns apps.', 409),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -846,7 +889,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     'checks %s %s with user:%s',
     async (method, path, action, status) => {
       const requireAction = vi.fn(() => Promise.resolve());
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', userService(), { requireAction }),
       );
       const body = path.endsWith('resetPassword')
@@ -877,7 +920,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('hands every account action the authenticated actor', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
     const send = (path: string, method: string, body?: unknown) =>
@@ -924,7 +967,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     vi.mocked(service.resetPassword).mockRejectedValue(
       new UserRoleScopeError('PROTECTED_ACCOUNT', 'Not yours to change', 409),
     );
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
     const response = await router.request('/users/user-1/resetPassword', {
@@ -941,7 +984,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   it('requires explicit deletion confirmation and records the actor after success', async () => {
     const service = userService();
     const logger = { info: vi.fn() };
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service, { logger }),
     );
     for (const query of ['', '?confirm=false', '?confirm=1']) {
@@ -966,7 +1009,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('allows an optional multi-role scope to be cleared', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', service),
     );
 
@@ -1017,7 +1060,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
     'authorizes every part of an atomic update: %j',
     async ({ input, actions, status }) => {
       const service = userService();
-      const router = await apiRoutes.createRouter(
+      const router = await createUsersRouter(
         createApplication('allowed', service, {
           requireAction: async ({ action }) => {
             if (!actions.includes(action)) throw denied();
@@ -1038,7 +1081,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
 
   it('rejects an unauthorized invalid PATCH before validation', async () => {
     const service = userService();
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('forbidden', service),
     );
     const response = await router.request('/users/user-1', {
@@ -1051,7 +1094,7 @@ describe('@nocobase/app-plugin-users API routes', () => {
   });
 
   it('declares every route in the API document', async () => {
-    const router = await apiRoutes.createRouter(
+    const router = await createUsersRouter(
       createApplication('allowed', userService()),
     );
 
@@ -1142,6 +1185,27 @@ describe('@nocobase/app-plugin-users API routes', () => {
     ).toEqual([]);
   });
 });
+
+/** A request to each ejectable route that is invalid apart from lacking a session: bad input, an unknown user. */
+const invalidRequests: Readonly<
+  Record<string, readonly [method: string, path: string, body?: unknown]>
+> = {
+  usersListUserOptions: ['GET', '/users/options'],
+  usersListUsers: ['GET', '/users?page=0&status=unknown'],
+  usersCreateUser: ['POST', '/users', { unknown: true }],
+  usersGetUser: ['GET', '/users/missing'],
+  usersUpdateUser: ['PATCH', '/users/missing', { unknown: true }],
+  usersDeleteUser: ['DELETE', '/users/missing?confirm=false'],
+  usersDisableUser: ['POST', '/users/missing/disable'],
+  usersEnableUser: ['POST', '/users/missing/enable'],
+  usersReplaceUserRoleScope: [
+    'PUT',
+    '/users/missing/roleScopes/missing',
+    { value: 42 },
+  ],
+  usersResetUserPassword: ['POST', '/users/missing/resetPassword', {}],
+  usersRevokeUserSessions: ['POST', '/users/missing/revokeSessions'],
+};
 
 function createApplication(
   mode: 'anonymous' | 'forbidden' | 'allowed',
