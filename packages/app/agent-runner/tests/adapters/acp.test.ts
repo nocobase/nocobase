@@ -742,9 +742,16 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
   },
 );
 
-it.each(['misapply', 'network', 'auth', 'promptAuth'])(
+it.each([
+  ['misapply', 'modelUnavailable'],
+  ['network', 'toolProcess'],
+  ['modelSwitchRejected', 'modelUnavailable'],
+  ['modelServiceOutage', 'toolNetwork'],
+  ['auth', 'toolAuth'],
+  ['promptAuth', 'toolAuth'],
+])(
   'stops %s without a silent model or session fallback',
-  async (variant) => {
+  async (variant, reason) => {
     const f = await fixture(variant);
     const handle = f.adapter.start({
       ...f.session,
@@ -753,14 +760,7 @@ it.each(['misapply', 'network', 'auth', 'promptAuth'])(
     });
     expect(await handle.result).toMatchObject({
       exit: 'error',
-      error: {
-        reason:
-          variant === 'misapply'
-            ? 'modelUnavailable'
-            : variant.includes('Auth') || variant === 'auth'
-              ? 'toolAuth'
-              : 'toolProcess',
-      },
+      error: { reason },
     });
     const methods = (await f.messages()).map((message) => message.method);
     if (variant !== 'promptAuth')

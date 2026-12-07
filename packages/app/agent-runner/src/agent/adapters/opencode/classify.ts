@@ -6,7 +6,7 @@
  * provider types come from its provider error taxonomy (`provider.auth`,
  * `provider.rate-limit`, `provider.quota`, `provider.transport`, ...).
  */
-import { MODEL_UNAVAILABLE_RULE } from '../classify.ts';
+import { classifyProviderAvailability } from '../classify.ts';
 import type { FailureReason } from '../types.ts';
 import { messageOf } from './util.ts';
 
@@ -36,11 +36,9 @@ const ERROR_TYPES: Readonly<Record<string, FailureReason>> = {
   'provider.rate-limit': 'toolRateLimit',
   'provider.transport': 'toolNetwork',
   'provider.internal': 'toolNetwork',
-  aborted: 'cancelled',
 };
 
 const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
-  MODEL_UNAVAILABLE_RULE,
   [
     /context (window|length|overflow)|prompt is too long|too many tokens|maximum context|ContextOverflow/i,
     'contextOverflow',
@@ -55,10 +53,6 @@ const TEXT_RULES: readonly (readonly [RegExp, FailureReason])[] = [
   ],
   [/rate.?limit|\bstatus(?: code)? 429\b|too many requests/i, 'toolRateLimit'],
   [
-    /ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|fetch failed|network error|overloaded|\bstatus(?: code)? 5\d\d\b|internal server error|bad gateway|service unavailable/i,
-    'toolNetwork',
-  ],
-  [
     /ENOENT|EACCES|spawn|exited with code|killed by signal|server (exited|stopped)|event stream/i,
     'toolProcess',
   ],
@@ -70,22 +64,28 @@ function classify(signal: OpencodeFailureSignal): ClassifiedFailure {
     messageOf(signal.error) || signal.errorType || 'OpenCode run failed';
   const text = [message, ...(signal.details ?? [])].filter(Boolean).join('; ');
 
-  if (signal.aborted) return { reason: 'cancelled', message };
-
-  if (signal.errorType && signal.errorType in ERROR_TYPES)
-    return { reason: ERROR_TYPES[signal.errorType], message };
-
-  // A model the account cannot use is often answered 403 or 404: name it before the status does.
-  if (MODEL_UNAVAILABLE_RULE[0].test(text))
-    return { reason: 'modelUnavailable', message };
+  if (signal.aborted || signal.errorType === 'aborted')
+    return { reason: 'cancelled', message };
 
   const status = signal.status;
+  const availability = classifyProviderAvailability(text, status);
+  if (availability === 'toolNetwork') return { reason: availability, message };
+
+  if (signal.errorType && signal.errorType in ERROR_TYPES) {
+    const reason = ERROR_TYPES[signal.errorType];
+    return {
+      reason: reason === 'toolAuth' ? (availability ?? reason) : reason,
+      message,
+    };
+  }
+
+  if (availability) return { reason: availability, message };
+
   if (typeof status === 'number') {
     if (status === 401 || status === 403)
       return { reason: 'toolAuth', message };
     if (status === 429) return { reason: 'toolRateLimit', message };
     if (status === 413) return { reason: 'contextOverflow', message };
-    if (status >= 500) return { reason: 'toolNetwork', message };
   }
 
   for (const [pattern, reason] of TEXT_RULES) {
