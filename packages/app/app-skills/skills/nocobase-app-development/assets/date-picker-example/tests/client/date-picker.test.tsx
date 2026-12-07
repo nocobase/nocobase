@@ -20,7 +20,7 @@ async function view(
   const runtime = await createTestI18nRuntime({
     locale,
     application: {
-      namespace: '@nocobase/app-template-examples',
+      namespace: 'date-picker-test',
       resources: locale === 'en-US' ? enUS : zhCN,
     },
   });

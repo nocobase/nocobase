@@ -6,12 +6,11 @@ Follow the normal version-selected upgrade in [the upgrade Skill](../SKILL.md): 
 
 ## Merge
 
-| Source                                  | Reconciliation                                                                                                                                                                                                                                         |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `client/hooks/use-data-changes.ts`      | Add it unchanged unless the application already has an equivalent bus; then keep one and adapt the other's callers.                                                                                                                                    |
-| `client/hooks/use-list-data.ts`         | Merge the `scopes`/`merge` options and the `useDataChange` subscription into the application's copy. Keep its own changes to request identity, error retention and abort handling; a call without `scopes` must behave exactly as before.              |
-| Business pages                          | Optional, page by page. Existing `<Outlet context>` reload and `onSaved` callbacks keep working. Move a page when its data also appears in another view: declare scopes on its reads, announce from its writes, then remove the callbacks it replaced. |
-| Examples `client/pages/skill-projects/` | Examples applications that kept the demonstration take the target page, `scopes.ts`, route, service, locales and tests; applications that removed or rewrote it keep their version.                                                                    |
+| Source                             | Reconciliation                                                                                                                                                                                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `client/hooks/use-data-changes.ts` | Add it unchanged unless the application already has an equivalent bus; then keep one and adapt the other's callers.                                                                                                                                    |
+| `client/hooks/use-list-data.ts`    | Merge the `scopes`/`merge` options and the `useDataChange` subscription into the application's copy. Keep its own changes to request identity, error retention and abort handling; a call without `scopes` must behave exactly as before.              |
+| Business pages                     | Optional, page by page. Existing `<Outlet context>` reload and `onSaved` callbacks keep working. Move a page when its data also appears in another view: declare scopes on its reads, announce from its writes, then remove the callbacks it replaced. |
 
 Never announce before the server confirms a write, and never hard-code another application's scopes, fields or routes into the shared hooks.
 

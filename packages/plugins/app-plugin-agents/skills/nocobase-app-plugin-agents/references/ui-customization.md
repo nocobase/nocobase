@@ -16,7 +16,7 @@ export default defineClientPlugins([
 ]);
 ```
 
-Register `@nocobase/app-plugin-agents/server` and `/cli` too, and give the server `agents` configuration and a `people` directory (`server/config/agents.ts` and `server/providers/conversation-sharing.ts` in the default template). The App's layout renders `AppLayoutProviders` around the signed-in layout and `AppAsideOutlet` beside `<main>`; both templates do.
+Register `@nocobase/app-plugin-agents/server` and `/cli` too, and give the server `agents` configuration and a `people` directory (`server/config/agents.ts` and `server/providers/conversation-sharing.ts` in the default template). The App's layout renders `AppLayoutProviders` around the signed-in layout and `AppAsideOutlet` beside `<main>`; the Default template does.
 
 ## 2. Options
 

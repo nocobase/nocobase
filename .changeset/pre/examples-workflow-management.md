@@ -1,5 +1,4 @@
 ---
-"@nocobase/app-template-examples": minor
 "@nocobase/app-template-default": patch
 "@nocobase/app-plugin-lifecycle-example": minor
 "@nocobase/app-plugin-office-flows-example": minor

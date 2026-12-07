@@ -83,7 +83,7 @@ export async function readCliPluginRegistrations(
 
 /**
  * The array the module's default export is built from: `export default defineCliPlugins([...])`, or a top-level
- * `const` initialized with that call and exported as the default, as both templates write it. A call anywhere else —
+ * `const` initialized with that call and exported as the default, as the template writes it. A call anywhere else —
  * inside a function, a branch or another variable — registers nothing, since it is not what the CLI loads.
  */
 function registrationArray(program: Program): ArrayExpression | undefined {

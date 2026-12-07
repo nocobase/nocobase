@@ -8,7 +8,7 @@ Every package published from this repository lives here, grouped by what it is r
 | `app/`       | The application runtime itself — what an application is built out of                  |
 | `plugins/`   | Application plugins that ship as product features                                     |
 | `examples/`  | Application plugins that exist to demonstrate a capability                            |
-| `templates/` | Complete applications that `create-app` scaffolds from                                |
+| `templates/` | The complete application that `create-app` scaffolds from                             |
 | `apps/`      | Complete product applications this repository builds and deploys itself               |
 | `tools/`     | Development and build tooling, not shipped inside an application                      |
 
@@ -40,22 +40,15 @@ They are published and installable like any other plugin — the difference is i
 
 Complete, runnable applications. `create-app` downloads one and scaffolds a project from it, so a template is published as its own source rather than as a built library.
 
-`app-template-default` is what `pnpm create @nocobase/app` produces. `app-template-examples` combines application-owned article management with installable capability examples and demonstration data.
+`app-template-default` is what `pnpm create @nocobase/app` produces.
 
-For everyday development and exploring examples in this repository, run `pnpm examples:dev` from the repository root. Each template has explicit root commands:
-
-| Template | Development         | Build                 | Start the built application |
-| -------- | ------------------- | --------------------- | --------------------------- |
-| Examples | `pnpm examples:dev` | `pnpm examples:build` | `pnpm examples:start`       |
-| Default  | `pnpm default:dev`  | `pnpm default:build`  | `pnpm default:start`        |
-
-Inside a template's own directory, use `pnpm dev`, `pnpm build`, and `pnpm start`.
+From the repository root, `pnpm default:dev`, `pnpm default:build` and `pnpm default:start` develop, build and start it. Inside the template's own directory, use `pnpm dev`, `pnpm build`, and `pnpm start`.
 
 ## `apps/`
 
 Complete applications that are products in their own right rather than starting points. No application lives here at the moment: NocoBase Studio, which used to, is maintained in its own repository. An application here is published as its own source, like a template, so it can be installed and built elsewhere, but `create-app` never scaffolds from it and nothing depends on it.
 
-It is not kept in step with the templates: it takes a newer template through its `nocobase-app-upgrade` Skill, as any generated application does. Its migrations are immutable history from the moment they merge, because installations of it keep their data across updates.
+It is not kept in step with the template: it takes a newer template through its `nocobase-app-upgrade` Skill, as any generated application does. Its migrations are immutable history from the moment they merge, because installations of it keep their data across updates.
 
 ## `tools/`
 

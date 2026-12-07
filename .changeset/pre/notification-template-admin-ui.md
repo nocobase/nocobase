@@ -3,7 +3,6 @@
 '@nocobase/app-plugin-users': minor
 '@nocobase/app-plugin-notification-example': minor
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 '@nocobase/app-skills': patch
 ---
 

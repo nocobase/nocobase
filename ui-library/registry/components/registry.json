@@ -43,7 +43,7 @@
       "name": "record-link",
       "type": "registry:component",
       "title": "Record Link",
-      "description": "A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in both application templates.",
+      "description": "A native router link for record names and identifiers in tables and lists: foreground text at rest, underline on hover and visible keyboard focus. Preinstalled in the Default application template.",
       "categories": ["data-display"],
       "meta": {
         "group": "Data display",

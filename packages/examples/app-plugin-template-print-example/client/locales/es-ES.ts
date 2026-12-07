@@ -13,7 +13,7 @@ const esES: LocaleResource<typeof enUS> = {
   loading: 'Cargando facturas…',
   empty: 'No hay facturas disponibles en su alcance de acceso a cotizaciones.',
   emptyHint:
-    'Ejecute las tareas de la base de datos de ejemplos e inicie sesión como sales_manager, o use una cuenta que pueda ver la cotización de ventas vinculada.',
+    'Ejecute las tareas de la base de datos de la aplicación e inicie sesión como sales_manager, o use una cuenta que pueda ver la cotización de ventas vinculada.',
   loadFailed: 'No se pudieron cargar las facturas.',
   download: 'Descargar DOCX',
   downloading: 'Representación…',

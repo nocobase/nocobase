@@ -156,7 +156,7 @@ pnpm dev
 | `packages/app/`       | Среда выполнения приложения (`app-server`, `app-client`, `app-cli`, `app-skills`, `app-websocket`, `app-host`, `agent-runner`)                                                                |
 | `packages/plugins/`   | Функциональные плагины продукта (аутентификация, авторизация, пользователи, файлы, уведомления, почта, планировщик, агенты, база знаний, релизы и другие)                                     |
 | `packages/libs/`      | Автономные библиотеки (`db` + 5 диалектов SQL, `lifecycle`, `authorization`, `secrets`, `audit`, `queue`, `jobs`, `message-broker`, `realtime`, `drive`, `i18n`, `mailer`, `backup` и другие) |
-| `packages/templates/` | Готовые к запуску стартовые шаблоны для `create-app` (`app-template-default`, `app-template-examples`)                                                                                        |
+| `packages/templates/` | Готовый к запуску стартовый шаблон для `create-app` (`app-template-default`)                                                                                                                  |
 | `packages/examples/`  | Понятные эталонные плагины, демонстрирующие отдельные базовые модули Core                                                                                                                     |
 | `packages/tools/`     | Инструменты генерации проектов, тестирования, развёртывания и сборки (`create-app`, `create-plugin`, `app-installer`, `app-testing`, `dev-config`)                                            |
 | `ui-library/`         | Общий реестр React UI-компонентов на основе Tailwind CSS и Base UI / shadcn                                                                                                                   |

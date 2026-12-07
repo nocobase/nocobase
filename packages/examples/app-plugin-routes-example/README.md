@@ -79,8 +79,7 @@ functions with a test container. Complex domains may instead extract a focused
 factory that returns its own `Hono`; do not add a helper that mutates a caller's
 router only to make tests easier.
 
-The Examples template already registers this plugin. To enable it in another
-workspace App, run from the repository root, choosing the target with `--app`:
+To enable this plugin in a workspace App, run from the repository root, choosing the target with `--app`:
 
 ```bash
 pnpm nocobase plugin register @nocobase/app-plugin-routes-example --workspace-root . --app app-template-default --dry-run --json
@@ -96,10 +95,7 @@ The Client entry imports the factory from
 `defineClientPlugins()`. The Server entry imports the definition from
 `@nocobase/app-plugin-routes-example/server` and adds `routesExample` to
 `defineServerPlugins()` without calling it. Keep the App's existing registrations,
-including authentication. See the Examples template's
-[Client registration](../../templates/app-template-examples/client/plugins.ts)
-and [Server registration](../../templates/app-template-examples/server/plugins.ts)
-for complete examples.
+including authentication.
 
 The page URL includes the App's configured basename. For example, with
 `APP_BASE_PATH=/main`, open `/main/routes-example`; its API request is sent to

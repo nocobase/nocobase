@@ -36,13 +36,13 @@ The default directory is the existing `agents.people` provider. Applications can
 
 A successful `conversations.get()` now proves read access, not ownership. Host operations that previously used it as an ownership check must reject detail with `snapshot` before allowing a write or owner-session binding. All conversation write methods retain their independent owner checks.
 
-Applications continue to register business link kinds and page-context resolvers; these receive the actual viewer's ID. A scope provider must return application users who may be selected by that owner. Without a directory or scope, the candidate list is empty and granting arbitrary IDs is refused. The Examples application's provider demonstrates a directory limited to enabled person accounts.
+Applications continue to register business link kinds and page-context resolvers; these receive the actual viewer's ID. A scope provider must return application users who may be selected by that owner. Without a directory or scope, the candidate list is empty and granting arbitrary IDs is refused. The Default template's `server/providers/conversation-sharing.ts` demonstrates a directory limited to enabled person accounts.
 
 ## Browser integration
 
 Update the UI Library `agent-chat` and `agent-chat-details` recipes together with the matching Agents package. They include `ShareConversation` and `SnapshotView`. Configure `ChatProvider.conversationPath` with an application-relative authenticated route for copied links. `resolveAppUrl` preserves the application's deployment base path; copying uses the shared HTTP-compatible copy utility.
 
-The owner's conversation menu opens a recipient picker, the existing list, Update and Revoke, and Copy link. A recipient's `snapshot` detail selects the separate historical view in `ConversationView` and the linked workspace. It renders the cutoff label and saved messages with `readOnly` tool contexts, without a composer, usage query, run state, stream receiver or application timeline hooks. Custom tool renderers must honor their existing `context.readOnly` contract. The shared conversation is never inserted into My sessions. The Examples `/chat/:conversationId` page and panel use these contracts.
+The owner's conversation menu opens a recipient picker, the existing list, Update and Revoke, and Copy link. A recipient's `snapshot` detail selects the separate historical view in `ConversationView` and the linked workspace. It renders the cutoff label and saved messages with `readOnly` tool contexts, without a composer, usage query, run state, stream receiver or application timeline hooks. Custom tool renderers must honor their existing `context.readOnly` contract. The shared conversation is never inserted into My sessions. The plugin's `/chat/:conversationId` page and panel use these contracts.
 
 ## Cost and verification
 

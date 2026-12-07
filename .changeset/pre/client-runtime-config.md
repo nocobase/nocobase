@@ -2,7 +2,6 @@
 '@nocobase/app-client': major
 '@nocobase/app-server': major
 '@nocobase/app-template-default': major
-'@nocobase/app-template-examples': major
 '@nocobase/create-app': patch
 ---
 

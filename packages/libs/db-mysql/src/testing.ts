@@ -6,11 +6,9 @@ import {
 import { mysql, mysqlDriver, type MysqlOptions } from './index.js';
 
 /**
- * The server a test connects to. The defaults are those of the MySQL service
- * in the examples application's `docker-compose.yml`, which honours the same
- * `MYSQL_PORT`. Creating a database needs an account with that privilege, so
- * this reads the administrative account rather than the application user the
- * integration suite connects as.
+ * The server a test connects to. Creating a database needs an account with
+ * that privilege, so this reads the administrative account rather than the
+ * application user the integration suite connects as.
  */
 export function mysqlTestConnection(
   env: TestDatabaseEnvironment,

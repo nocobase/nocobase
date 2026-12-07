@@ -43,8 +43,6 @@ export const packageSuites = [
       'packages/app/app-server/src/router/repository-routes.ts',
       'packages/app/app-server/tests/idempotency.test.ts',
       'packages/templates/app-template-default/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/analytics/migrations/202611020002_create_mutation_receipts.ts',
     ],
     dialect,
     filter: '@nocobase/app-server',
