@@ -1,11 +1,13 @@
 import { addAbortListener } from 'node:events';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import {
-  WorkerExitError,
-  runWorkerTask,
+  runWorker,
   type WorkerEntry,
   type WorkerOptionsInput,
-  type WorkerTaskOutcome,
+  type WorkerOutcome,
+  type WorkerRpc,
 } from '@nocobase/worker-thread';
 
 import {
@@ -14,7 +16,7 @@ import {
   type JobClass,
   type JobExecutionContext,
 } from './job/types.js';
-import { assertJobName } from './job/validation.js';
+import { assertJobName, assertJobProgress } from './job/validation.js';
 import type {
   ScheduleExecutionContext,
   ScheduleJob,
@@ -22,66 +24,148 @@ import type {
 } from './schedule/types.js';
 import { normalizeScheduleJob } from './schedule/validation.js';
 import type {
-  JobWorkerProgressRequest,
   JobWorkerTaskInput,
   ScheduleWorkerTaskInput,
+  WorkerJob,
+  WorkerJobClass,
+  WorkerScheduleJob,
   WorkerTaskInput,
 } from './worker.js';
 
-export type { WorkerEntry, WorkerOptionsInput };
+export type { WorkerEntry, WorkerOptionsInput, WorkerRpc };
 
-interface WorkerSettings<TTask> {
-  /** Native options; `transferList` resources must be created per execution. */
-  readonly workerOptions?: WorkerOptionsInput<TTask>;
+/** What a module may export for `createWorker`. */
+export type WorkerModuleExport =
+  | WorkerJobClass<any, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+  | WorkerScheduleJob<any, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+
+/** The main-thread job `createWorker` returns for a module's export. */
+export type WorkerModuleResult<T extends WorkerModuleExport> =
+  T extends WorkerJobClass<infer TPayload, infer _THost>
+    ? JobClass<TPayload>
+    : T extends WorkerScheduleJob<infer TPayload, infer _THost>
+      ? ScheduleJob<TPayload>
+      : never;
+
+/** The host methods a module's export expects in its `WorkerContext`. */
+export type WorkerModuleHost<T extends WorkerModuleExport> =
+  T extends abstract new (payload: never) => WorkerJob<unknown, infer THost>
+    ? THost
+    : T extends WorkerScheduleJob<unknown, infer THost>
+      ? THost
+      : object;
+
+interface WorkerSettings {
   /**
-   * Milliseconds a worker has to report a result after its execution is
-   * aborted before it is terminated. Defaults to 5000; `0` terminates at once.
+   * Milliseconds a worker has to finish after its execution is aborted before
+   * it is terminated. Defaults to 5000; `0` terminates at once.
    */
   readonly abortTimeout?: number;
 }
 
-export interface JobWorkerOptions<TPayload = unknown> extends WorkerSettings<
-  JobWorkerTaskInput<TPayload>
-> {
+interface ModuleWorkerSettings extends WorkerSettings {
+  /** The export holding the declaration. Defaults to `default`. */
+  readonly exportName?: string;
+}
+
+/** Whether a module's export calls host methods; unknown exports may not. */
+type NeedsRpc<T extends WorkerModuleExport> =
+  0 extends 1 & WorkerModuleHost<T>
+    ? false
+    : [keyof WorkerModuleHost<T>] extends [never]
+      ? false
+      : true;
+
+/** Options of module mode; `rpc` is required when the export uses host methods. */
+export type ModuleWorkerOptions<T extends WorkerModuleExport> =
+  ModuleWorkerSettings &
+    (NeedsRpc<T> extends true
+      ? { readonly rpc: WorkerRpc }
+      : { readonly rpc?: WorkerRpc });
+
+interface NativeWorkerSettings<TTask> extends WorkerSettings {
+  readonly mode: 'native';
+  /** Native options; `transferList` resources must be created per execution. */
+  readonly workerOptions?: WorkerOptionsInput<TTask>;
+  readonly rpc?: WorkerRpc;
+}
+
+export interface NativeJobWorkerOptions<
+  TPayload = unknown,
+> extends NativeWorkerSettings<JobWorkerTaskInput<TPayload>> {
   readonly type: 'job';
   /** The returned class's stable static `jobName`. */
   readonly name: string;
 }
 
-export interface ScheduleWorkerOptions<
+export interface NativeScheduleWorkerOptions<
   TPayload = unknown,
-> extends WorkerSettings<ScheduleWorkerTaskInput<TPayload>> {
+> extends NativeWorkerSettings<ScheduleWorkerTaskInput<TPayload>> {
   readonly type: 'schedule';
   readonly name: string;
   readonly options: ScheduleJobOption;
   readonly payload: TPayload;
 }
 
-/** Creates a job whose `execute` runs `entry` in a new worker thread for each execution. */
+/**
+ * Adapts work that runs in a new worker thread for each execution to the
+ * existing job interfaces.
+ *
+ * Module mode loads a module exporting a `WorkerJob` subclass or a
+ * `WorkerScheduleJob` object and resolves to a `JobClass` or `ScheduleJob`.
+ * Native mode (`mode: 'native'`) takes any `new Worker` entry calling
+ * `defineWorker` from `@nocobase/worker-thread/worker`, with its registration
+ * details, and returns the job at once.
+ */
 export interface CreateWorker {
   <TPayload = unknown>(
     entry: WorkerEntry,
-    options: JobWorkerOptions<TPayload>,
+    options: NativeJobWorkerOptions<TPayload>,
   ): JobClass<TPayload>;
   <TPayload = unknown>(
     entry: WorkerEntry,
-    options: ScheduleWorkerOptions<TPayload>,
+    options: NativeScheduleWorkerOptions<TPayload>,
   ): ScheduleJob<TPayload>;
+  <T extends WorkerModuleExport = WorkerModuleExport>(
+    entry: string | URL,
+    ...options: NeedsRpc<T> extends true
+      ? [options: ModuleWorkerOptions<T>]
+      : [options?: ModuleWorkerOptions<T>]
+  ): Promise<WorkerModuleResult<T>>;
+}
+
+interface ModuleTask {
+  readonly module: string;
+  readonly exportName: string;
+  readonly input: WorkerTaskInput;
+}
+
+interface Execution<TTask> {
+  readonly entry: WorkerEntry;
+  readonly workerOptions?: WorkerOptionsInput<TTask>;
+  readonly abortTimeout: number;
+  readonly rpc?: WorkerRpc;
 }
 
 const DEFAULT_ABORT_TIMEOUT = 5_000;
 const MAX_TIMEOUT = 2_147_483_647;
+// The shared entry loads module-mode declarations inside the worker.
+const moduleEntry = new URL(
+  import.meta.url.endsWith('.ts') ? './worker-entry.ts' : './worker-entry.js',
+  import.meta.url,
+);
 
-export const createWorker: CreateWorker = (<TPayload>(
+export const createWorker: CreateWorker = ((
   entry: WorkerEntry,
-  options: JobWorkerOptions<TPayload> | ScheduleWorkerOptions<TPayload>,
-): JobClass<TPayload> | ScheduleJob<TPayload> => {
-  if (typeof entry !== 'string' && !(entry instanceof URL)) {
-    throw new TypeError('A worker entry must be a string or a URL.');
+  options?:
+    | NativeJobWorkerOptions
+    | NativeScheduleWorkerOptions
+    | (ModuleWorkerSettings & { readonly rpc?: WorkerRpc }),
+): JobClass | ScheduleJob | Promise<JobClass | ScheduleJob> => {
+  if (options !== undefined && (typeof options !== 'object' || !options)) {
+    throw new TypeError('createWorker() options must be an object.');
   }
-  const abortTimeout = options.abortTimeout ?? DEFAULT_ABORT_TIMEOUT;
-  // Checked here as well, so a mistake surfaces at registration, not at the
-  // first execution.
+  const abortTimeout = options?.abortTimeout ?? DEFAULT_ABORT_TIMEOUT;
   if (
     !Number.isInteger(abortTimeout) ||
     abortTimeout < 0 ||
@@ -91,17 +175,24 @@ export const createWorker: CreateWorker = (<TPayload>(
       `abortTimeout must be an integer between 0 and ${MAX_TIMEOUT} milliseconds.`,
     );
   }
-  const workerOptions = options.workerOptions;
-  if (
-    typeof workerOptions === 'object' &&
-    workerOptions !== null &&
-    workerOptions.transferList !== undefined
-  ) {
-    // The first execution detaches transferred values; the next would fail.
-    throw new TypeError(
-      'Static workerOptions must not have a transferList: pass a function that creates workerData and transferList for each execution.',
-    );
+  if (options && 'mode' in options && options.mode === 'native') {
+    return createNativeWorker(entry, options, abortTimeout);
   }
+  if (options && 'mode' in options) {
+    throw new TypeError('createWorker() mode must be "native" when set.');
+  }
+  return createModuleWorker(entry, options, abortTimeout);
+}) as CreateWorker;
+
+function createNativeWorker(
+  entry: WorkerEntry,
+  options: NativeJobWorkerOptions | NativeScheduleWorkerOptions,
+  abortTimeout: number,
+): JobClass | ScheduleJob {
+  if (typeof entry !== 'string' && !(entry instanceof URL)) {
+    throw new TypeError('A worker entry must be a string or a URL.');
+  }
+  const { workerOptions, rpc } = options;
   if (
     workerOptions !== undefined &&
     typeof workerOptions !== 'function' &&
@@ -111,29 +202,128 @@ export const createWorker: CreateWorker = (<TPayload>(
       'workerOptions must be an object or a function returning one.',
     );
   }
+  if (typeof workerOptions === 'object' && workerOptions.transferList) {
+    // The first execution detaches transferred values; the next would fail.
+    throw new TypeError(
+      'Static workerOptions must not have a transferList: pass a function that creates workerData and transferList for each execution.',
+    );
+  }
   if (options.type === 'job') {
-    return createJobClass(entry, options, abortTimeout);
-  }
-  if (options.type === 'schedule') {
-    return createScheduleJob(entry, options, abortTimeout);
-  }
-  throw new TypeError('createWorker() needs type "job" or "schedule".');
-}) as CreateWorker;
-
-function createJobClass<TPayload>(
-  entry: WorkerEntry,
-  options: JobWorkerOptions<TPayload>,
-  abortTimeout: number,
-): JobClass<TPayload> {
-  assertJobName(options.name);
-  const { workerOptions } = options;
-  class WorkerJob extends Job<TPayload> {
-    public async execute(context: JobExecutionContext): Promise<void> {
-      const outcome = await runWorker(
+    assertJobName(options.name);
+    return createJobClass<JobWorkerTaskInput>(
+      options.name,
+      {
         entry,
         workerOptions,
         abortTimeout,
-        {
+        rpc,
+      } as Execution<JobWorkerTaskInput>,
+      (input) => input,
+    );
+  }
+  if (options.type === 'schedule') {
+    return createScheduleJob<ScheduleWorkerTaskInput>(
+      options,
+      {
+        entry,
+        workerOptions,
+        abortTimeout,
+        rpc,
+      } as Execution<ScheduleWorkerTaskInput>,
+      (input) => input,
+    );
+  }
+  throw new TypeError('createWorker() needs type "job" or "schedule".');
+}
+
+async function createModuleWorker(
+  entry: WorkerEntry,
+  options: (ModuleWorkerSettings & { readonly rpc?: WorkerRpc }) | undefined,
+  abortTimeout: number,
+): Promise<JobClass | ScheduleJob> {
+  const module = moduleSpecifier(entry);
+  const exportName = options?.exportName ?? 'default';
+  if (typeof exportName !== 'string' || !exportName) {
+    throw new TypeError('exportName must be a non-empty string.');
+  }
+  // Loading reads the declaration only; nothing executes and no worker starts.
+  const exports = (await import(module)) as Record<string, unknown>;
+  if (!Object.hasOwn(exports, exportName)) {
+    throw new TypeError(
+      `The worker module ${module} has no export named "${exportName}".`,
+    );
+  }
+  const exported = exports[exportName];
+  const execution: Execution<ModuleTask> = {
+    entry: moduleEntry,
+    abortTimeout,
+    rpc: options?.rpc,
+  };
+  const toTask = (input: WorkerTaskInput): ModuleTask => ({
+    module,
+    exportName,
+    input,
+  });
+
+  if (typeof exported === 'function') {
+    const prototype: unknown = exported.prototype;
+    if (
+      typeof prototype !== 'object' ||
+      prototype === null ||
+      prototype instanceof Job ||
+      typeof (prototype as { execute?: unknown }).execute !== 'function'
+    ) {
+      throw new TypeError(
+        `The export "${exportName}" of ${module} must be a WorkerJob subclass or a WorkerScheduleJob object.`,
+      );
+    }
+    const jobName: unknown = (exported as { jobName?: unknown }).jobName;
+    assertJobName(jobName);
+    return createJobClass(jobName, execution, toTask);
+  }
+  if (
+    typeof exported !== 'object' ||
+    exported === null ||
+    typeof (exported as { execute?: unknown }).execute !== 'function'
+  ) {
+    throw new TypeError(
+      `The export "${exportName}" of ${module} must be a WorkerJob subclass or a WorkerScheduleJob object.`,
+    );
+  }
+  const {
+    name,
+    options: scheduleOptions,
+    payload,
+  } = exported as WorkerScheduleJob;
+  return createScheduleJob(
+    { name, options: scheduleOptions, payload },
+    execution,
+    toTask,
+  );
+}
+
+/** A path or URL the main thread and the worker both import the same way. */
+function moduleSpecifier(entry: WorkerEntry): string {
+  if (entry instanceof URL) return entry.href;
+  if (typeof entry !== 'string' || !entry) {
+    throw new TypeError('A worker module must be a path or a URL.');
+  }
+  if (/^[a-z][a-z\d+.-]*:/iu.test(entry) && !path.isAbsolute(entry)) {
+    return new URL(entry).href;
+  }
+  return pathToFileURL(path.resolve(entry)).href;
+}
+
+function createJobClass<TTask>(
+  jobName: string,
+  execution: Execution<TTask>,
+  toTask: (input: JobWorkerTaskInput) => TTask,
+): JobClass {
+  class WorkerJobProxy extends Job {
+    public async execute(context: JobExecutionContext): Promise<void> {
+      const outcome = await execute(
+        execution,
+        toTask({
           kind: 'job',
           payload: this.payload,
           jobId: context.jobId,
@@ -141,7 +331,7 @@ function createJobClass<TPayload>(
           enqueuedAt: context.enqueuedAt,
           runAt: context.runAt,
           attempt: context.attempt,
-        },
+        }),
         context.signal,
         context.reportProgress,
       );
@@ -150,37 +340,34 @@ function createJobClass<TPayload>(
     }
   }
   // An own, read-only identity, as registerJob() requires of every class.
-  Object.defineProperty(WorkerJob, 'jobName', {
-    value: options.name,
+  Object.defineProperty(WorkerJobProxy, 'jobName', {
+    value: jobName,
     enumerable: true,
   });
-  return WorkerJob as unknown as JobClass<TPayload>;
+  return WorkerJobProxy as unknown as JobClass;
 }
 
-function createScheduleJob<TPayload>(
-  entry: WorkerEntry,
-  options: ScheduleWorkerOptions<TPayload>,
-  abortTimeout: number,
-): ScheduleJob<TPayload> {
-  const { name, payload, workerOptions } = options;
-  const job: ScheduleJob<TPayload> = {
-    name,
-    options: options.options,
-    payload,
+function createScheduleJob<TTask>(
+  declaration: Pick<ScheduleJob, 'name' | 'options' | 'payload'>,
+  execution: Execution<TTask>,
+  toTask: (input: ScheduleWorkerTaskInput) => TTask,
+): ScheduleJob {
+  const job: ScheduleJob = {
+    name: declaration.name,
+    options: declaration.options,
+    payload: declaration.payload,
     async execute(context: ScheduleExecutionContext): Promise<void> {
-      const outcome = await runWorker(
-        entry,
-        workerOptions,
-        abortTimeout,
-        {
+      const outcome = await execute(
+        execution,
+        toTask({
           kind: 'schedule',
-          payload,
+          payload: this.payload,
           jobId: context.jobId,
-          jobName: name,
+          jobName: this.name,
           scheduledAt: context.scheduledAt,
           runAt: context.runAt,
           ...(context.nextRunAt ? { nextRunAt: context.nextRunAt } : {}),
-        },
+        }),
         context.signal,
         undefined,
       );
@@ -197,46 +384,41 @@ function createScheduleJob<TPayload>(
   return job;
 }
 
+// The message @nocobase/worker-thread fails an execution with when the
+// thread exits before answering; it carries no other distinguishing field.
+const EXIT_WITHOUT_RESULT =
+  /^The worker exited with code -?\d+ before reporting a result\.$/u;
+
 /**
  * Runs one execution in its own worker and settles once that worker has
  * exited. Reports received before the result are stored first, unless an
  * abort ends the wait, so none reaches subscribers after the attempt settles.
  */
-async function runWorker<TTask extends WorkerTaskInput>(
-  entry: WorkerEntry,
-  workerOptions: WorkerOptionsInput<TTask> | undefined,
-  abortTimeout: number,
+async function execute<TTask>(
+  { entry, workerOptions, abortTimeout, rpc }: Execution<TTask>,
   task: TTask,
   signal: AbortSignal,
   reportProgress: ((progress: number) => Promise<void>) | undefined,
-): Promise<WorkerTaskOutcome> {
+): Promise<WorkerOutcome> {
   let stored: Promise<void> = Promise.resolve();
-  const outcome = await runWorkerTask<TTask, unknown, unknown, void>({
+  const outcome = await runWorker<TTask, unknown, unknown>({
     entry,
     task,
     workerOptions,
     abortTimeout,
     signal,
-    onRequest:
-      reportProgress &&
-      ((request) => {
-        if (!isProgressRequest(request)) {
-          throw new TypeError('A job worker can only request progress.');
-        }
-        // Reports are stored in the order the worker sent them.
-        const write = stored.then(() => reportProgress(request.progress));
-        stored = write.catch(() => {});
-        return write;
-      }),
+    rpc,
+    onProgress: (progress) => {
+      if (!reportProgress) {
+        throw new TypeError('A schedule job has no progress to report.');
+      }
+      assertJobProgress(progress);
+      // Reports are stored in the order the worker sent them.
+      const write = stored.then(() => reportProgress(progress));
+      stored = write.catch(() => {});
+      return write;
+    },
   });
-  // A worker that exits without a result once the execution was aborted
-  // stopped for the abort, as a terminated one did.
-  const result: WorkerTaskOutcome =
-    outcome.status === 'failed' &&
-    outcome.error instanceof WorkerExitError &&
-    signal.aborted
-      ? { status: 'interrupted' }
-      : outcome;
   if (!signal.aborted) {
     let subscription: Disposable | undefined;
     try {
@@ -250,14 +432,17 @@ async function runWorker<TTask extends WorkerTaskInput>(
       subscription?.[Symbol.dispose]();
     }
   }
-  return result;
-}
-
-function isProgressRequest(value: unknown): value is JobWorkerProgressRequest {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    (value as { type?: unknown }).type === 'progress' &&
-    typeof (value as { progress?: unknown }).progress === 'number'
-  );
+  // After an external abort, a worker that exits on its own without a result
+  // or rethrows a Jobs interruption stopped for the abort, as a terminated
+  // one did. Business failures stay failures.
+  if (
+    outcome.status === 'failed' &&
+    signal.aborted &&
+    (outcome.error.name === 'JobInterruptedError' ||
+      (outcome.error.name === 'Error' &&
+        EXIT_WITHOUT_RESULT.test(outcome.error.message)))
+  ) {
+    return { status: 'interrupted' };
+  }
+  return outcome;
 }

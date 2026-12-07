@@ -25,15 +25,25 @@ export type {
 export { createJobExecutorService } from './create.js';
 export type {
   CreateWorker,
-  JobWorkerOptions,
-  ScheduleWorkerOptions,
+  ModuleWorkerOptions,
+  NativeJobWorkerOptions,
+  NativeScheduleWorkerOptions,
   WorkerEntry,
+  WorkerModuleExport,
+  WorkerModuleHost,
+  WorkerModuleResult,
   WorkerOptionsInput,
+  WorkerRpc,
 } from './create-worker.js';
-export type {
-  JobWorkerTaskInput,
-  ScheduleWorkerTaskInput,
-  WorkerTaskInput,
+export {
+  WorkerJob,
+  type JobWorkerTaskInput,
+  type RemoteApi,
+  type ScheduleWorkerTaskInput,
+  type WorkerContext,
+  type WorkerJobClass,
+  type WorkerScheduleJob,
+  type WorkerTaskInput,
 } from './worker.js';
 export {
   JobsBackendNotRegisteredError,

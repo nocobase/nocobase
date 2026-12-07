@@ -6,10 +6,12 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import {
   MessageChannel,
+  threadId,
   type MessagePort,
   type Worker,
 } from 'node:worker_threads';
 
+import { createWorkerRpc, type WorkerRpc } from '@nocobase/worker-thread';
 import {
   afterEach,
   beforeEach,
@@ -23,34 +25,33 @@ import {
   createJobExecutorService,
   Job,
   JobInterruptedError,
+  WorkerJob,
   type JobClass,
   type JobEvent,
   type JobExecutionContext,
-  type JobWorkerTaskInput,
   type ManagedJobExecutorService,
   type ScheduleEvent,
+  type ScheduleExecutionContext,
   type ScheduleJob,
+  type WorkerContext,
+  type WorkerScheduleJob,
   type WorkerTaskInput,
 } from '../../src/index.js';
+import type { Payload } from '../fixtures/actions.ts';
+import type reportSchedule from '../fixtures/report.schedule.worker.ts';
+import type ReportWorker from '../fixtures/report.worker.ts';
+import type { PlainWorker, Seen } from '../fixtures/report.worker.ts';
 
-const entry = fileURLToPath(
-  new URL('../fixtures/worker-entry.mjs', import.meta.url),
-);
-
-interface Payload {
-  readonly action?: string;
-  readonly ms?: number;
-  readonly failUntil?: number;
-}
-
-interface Seen {
-  readonly kind: string;
-  readonly jobId: string;
-  readonly jobName: string;
-  readonly attempt?: number;
-  readonly payload: Payload;
-  readonly token: number;
-}
+const fixture = (name: string): URL =>
+  new URL(`../fixtures/${name}`, import.meta.url);
+const jobModule = fixture('report.worker.ts');
+const scheduleModule = fixture('report.schedule.worker.ts');
+const nativeEntry = fileURLToPath(fixture('native-entry.mjs'));
+// What `@nocobase/worker-thread/worker` resolves to in this workspace.
+const workerThreadUrl = new URL(
+  '../../../worker-thread/src/worker.ts',
+  import.meta.url,
+).href;
 
 let directory: string;
 const services: ManagedJobExecutorService[] = [];
@@ -94,29 +95,47 @@ function service(attempts = 1, concurrency = 1): ManagedJobExecutorService {
   return subject;
 }
 
-/** Gives each execution a fresh transferred port and collects what it reports. */
+/** Host methods through which module fixtures say what they received. */
+function recorder(): { seen: Seen[]; rpc: WorkerRpc } {
+  const seen: Seen[] = [];
+  return {
+    seen,
+    rpc: createWorkerRpc({
+      record: (value: Seen) => {
+        seen.push(value);
+      },
+    }),
+  };
+}
+
+interface Reported {
+  readonly kind: string;
+  readonly jobId: string;
+  readonly attempt?: number;
+  readonly payload: Payload;
+  readonly token: number;
+}
+
+/** Gives each native execution a fresh transferred port and collects its report. */
 function reporting(): {
-  seen: Seen[];
+  seen: Reported[];
   workerOptions: (task: WorkerTaskInput<Payload>) => {
     workerData: { port: MessagePort; token: number };
     transferList: MessagePort[];
   };
 } {
-  const seen: Seen[] = [];
+  const seen: Reported[] = [];
   let token = 0;
   return {
     seen,
     workerOptions: () => {
       const { port1, port2 } = new MessageChannel();
-      port1.once('message', (message: Seen) => {
+      port1.once('message', (message: Reported) => {
         seen.push(message);
         port1.close();
       });
       token += 1;
-      return {
-        workerData: { port: port2, token },
-        transferList: [port2],
-      };
+      return { workerData: { port: port2, token }, transferList: [port2] };
     },
   };
 }
@@ -136,6 +155,18 @@ function context(
   };
 }
 
+function firing(
+  overrides: Partial<ScheduleExecutionContext> = {},
+): ScheduleExecutionContext {
+  return {
+    jobId: 'firing:1',
+    scheduledAt: new Date(),
+    runAt: new Date(),
+    signal: new AbortController().signal,
+    ...overrides,
+  };
+}
+
 function settled(events: JobEvent[], count: number): Promise<void> {
   return expect
     .poll(
@@ -147,12 +178,16 @@ function settled(events: JobEvent[], count: number): Promise<void> {
     .toBe(count) as Promise<void>;
 }
 
-describe('createWorker', () => {
-  it('returns a job class or a schedule job by type, starting no thread', () => {
+function moduleUrl(code: string): URL {
+  return new URL(`data:text/javascript,${encodeURIComponent(code)}`);
+}
+
+describe('createWorker with a module', () => {
+  it('reads declarations on the main thread without starting a thread', async () => {
     const { createWorker } = service();
-    const ReportJob = createWorker<Payload>(entry, {
-      type: 'job',
-      name: 'report',
+    const { rpc } = recorder();
+    const ReportJob = await createWorker<typeof ReportWorker>(jobModule, {
+      rpc,
     });
     expectTypeOf(ReportJob).toEqualTypeOf<JobClass<Payload>>();
     expect(ReportJob.jobName).toBe('report');
@@ -161,90 +196,80 @@ describe('createWorker', () => {
       (ReportJob as { jobName: string }).jobName = 'renamed';
     }).toThrow(TypeError);
     expect(new ReportJob({ ms: 1 })).toBeInstanceOf(Job);
+    expect(new ReportJob({ ms: 1 }).payload).toEqual({ ms: 1 });
 
-    const schedule = createWorker(entry, {
-      type: 'schedule',
+    // A relative path works like an absolute one.
+    const schedule = await createWorker<typeof reportSchedule>(
+      path.relative(process.cwd(), fileURLToPath(scheduleModule)),
+      { rpc },
+    );
+    expectTypeOf(schedule).toEqualTypeOf<ScheduleJob<Payload>>();
+    expect(schedule).toEqual({
       name: 'daily-report',
-      options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
-      payload: { ms: 1 },
+      options: { every: 200, limit: 3 },
+      payload: { ms: 150, tag: 'declared' },
+      execute: expect.any(Function),
     });
-    expectTypeOf(schedule).toEqualTypeOf<ScheduleJob<{ ms: number }>>();
-    expect(schedule).toMatchObject({
-      name: 'daily-report',
-      options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
-      payload: { ms: 1 },
+
+    // Without host methods, rpc and the options are optional.
+    const Plain = await createWorker<typeof PlainWorker>(jobModule, {
+      exportName: 'PlainWorker',
     });
+    expect(Plain.jobName).toBe('plain');
     expect(created).toBe(0);
   });
 
-  it('rejects invalid adapters when they are created', () => {
+  it('rejects what is not a worker declaration', async () => {
     const { createWorker } = service();
-    const { port2 } = new MessageChannel();
-    expect(() =>
-      createWorker(entry, {
-        type: 'job',
-        name: 'report',
-        workerOptions: { workerData: port2, transferList: [port2] },
-      }),
-    ).toThrow(/transferList/u);
-    port2.close();
-    expect(() => createWorker(entry, { type: 'job', name: 'a b' })).toThrow(
-      /jobName/u,
-    );
-    expect(() =>
-      createWorker(entry, {
-        type: 'schedule',
-        name: 'a:b',
-        options: { every: 1000 },
-        payload: null,
-      }),
-    ).toThrow(/without ":"/u);
-    expect(() =>
-      createWorker(entry, {
-        type: 'job',
-        name: 'report',
-        abortTimeout: -1,
-      }),
-    ).toThrow(RangeError);
-    expect(() =>
-      createWorker(entry, { type: 'other', name: 'report' } as never),
-    ).toThrow(/type/u);
-  });
-
-  it('accepts every entry form native Worker accepts', async () => {
-    const { createWorker } = service();
-    const code = (module: boolean): string =>
-      `${module ? "import { parentPort } from 'node:worker_threads';" : "const { parentPort } = require('node:worker_threads');"}
-      parentPort.on('message', (message) => {
-        if (message.type === 'run') parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'done', value: undefined });
-      });`;
-    const entries: [string | URL, object][] = [
-      [entry, {}],
-      [path.relative(process.cwd(), entry).replace(/^(?!\.)/u, './'), {}],
-      [pathToFileURL(entry), {}],
-      [code(false), { eval: true }],
-      [new URL(`data:text/javascript,${encodeURIComponent(code(true))}`), {}],
-    ];
-    for (const [form, workerOptions] of entries) {
-      const Adapter = createWorker<Payload>(form, {
-        type: 'job',
-        name: 'form',
-        workerOptions,
-      });
-      await expect(
-        new Adapter({ ms: 1 }).execute(context()),
-      ).resolves.toBeUndefined();
+    await expect(
+      createWorker(jobModule, { exportName: 'missing' }),
+    ).rejects.toThrow(/no export named "missing"/u);
+    await expect(
+      createWorker(
+        moduleUrl(
+          'export default class { static jobName = "a b"; async execute() {} }',
+        ),
+      ),
+    ).rejects.toThrow(/jobName/u);
+    await expect(
+      createWorker(moduleUrl('export default { name: "x", options: {} }')),
+    ).rejects.toThrow(/WorkerJob subclass or a WorkerScheduleJob/u);
+    await expect(
+      createWorker(
+        moduleUrl(
+          'export default { name: "a:b", options: { every: 1000 }, payload: null, async execute() {} }',
+        ),
+      ),
+    ).rejects.toThrow(/without ":"/u);
+    // An ordinary Job runs on the main thread and is registered as it is.
+    class Ordinary extends Job {
+      static readonly jobName = 'ordinary';
+      public async execute(): Promise<void> {}
     }
-    expect(created).toBe(entries.length);
+    const ordinary = path.join(directory, 'ordinary.mjs');
+    await import('node:fs/promises').then(({ writeFile }) =>
+      writeFile(
+        ordinary,
+        `import { Job } from ${JSON.stringify(new URL('../../src/index.ts', import.meta.url).href)};
+        export default class extends Job { static jobName = 'ordinary'; async execute() {} }`,
+      ),
+    );
+    await expect(createWorker(ordinary)).rejects.toThrow(/WorkerJob subclass/u);
+    expect(Ordinary.jobName).toBe('ordinary');
+    expect(() => createWorker(jobModule, { mode: 'other' } as never)).toThrow(
+      /mode/u,
+    );
+    expect(() => createWorker(jobModule, { abortTimeout: -1 })).toThrow(
+      RangeError,
+    );
+    expect(created).toBe(0);
   });
 
-  it('runs CPU work off the main thread with payload, context and progress', async () => {
+  it('runs CPU work off the main thread with host methods and ordered progress', async () => {
     const { createWorker, getJobExecutor } = service();
-    const { seen, workerOptions } = reporting();
-    const ReportJob = createWorker<Payload>(entry, {
-      type: 'job',
-      name: 'report',
-      workerOptions,
+    const { seen, rpc } = recorder();
+    const ReportJob = await createWorker<typeof ReportWorker>(jobModule, {
+      rpc,
     });
     const executor = getJobExecutor('scope');
     const events: JobEvent[] = [];
@@ -278,7 +303,6 @@ describe('createWorker', () => {
         [second.jobId, 'JobStart', undefined],
         [second.jobId, 'JobEnd', undefined],
       ]);
-      // Each execution received its own transferred port.
       expect(seen).toEqual([
         {
           kind: 'job',
@@ -286,7 +310,7 @@ describe('createWorker', () => {
           jobName: 'report',
           attempt: 1,
           payload: { action: 'progress', ms: 300 },
-          token: 1,
+          thread: expect.any(Number),
         },
         {
           kind: 'job',
@@ -294,18 +318,297 @@ describe('createWorker', () => {
           jobName: 'report',
           attempt: 1,
           payload: { ms: 1 },
-          token: 2,
+          thread: expect.any(Number),
         },
       ]);
+      // Each execution had a thread of its own.
+      expect(
+        new Set([threadId, ...seen.map(({ thread }) => thread)]).size,
+      ).toBe(3);
     } finally {
       clearInterval(interval);
     }
   });
 
-  it('retries a failed attempt in a new worker with new resources', async () => {
+  it('runs a job that takes neither the second parameter nor host methods', async () => {
+    const Plain = await service().createWorker<typeof PlainWorker>(jobModule, {
+      exportName: 'PlainWorker',
+    });
+    const reports: number[] = [];
+    await expect(
+      new Plain({ action: 'progress', ms: 1 }).execute(
+        context({
+          reportProgress: async (progress) => {
+            reports.push(progress);
+          },
+        }),
+      ),
+    ).resolves.toBeUndefined();
+    expect(reports).toEqual([50, 100]);
+  });
+
+  it('retries a failed attempt in a new worker', async () => {
+    const { createWorker, getJobExecutor } = service(2);
+    const { seen, rpc } = recorder();
+    const ReportJob = await createWorker<typeof ReportWorker>(jobModule, {
+      rpc,
+    });
+    const executor = getJobExecutor('scope');
+    const events: JobEvent[] = [];
+    executor.subscribe((event) => {
+      events.push(event);
+    });
+    executor.registerJob(ReportJob);
+    await executor.setup();
+    await executor.addJob(new ReportJob({ failUntil: 1 }));
+    await settled(events, 2);
+    const failure = events.find((event) => event.name === 'JobError');
+    expect(failure).toMatchObject({ reason: 'execute-failed', attempt: 1 });
+    expect(failure && 'error' in failure && failure.error).toMatchObject({
+      name: 'TypeError',
+      message: 'attempt 1 failed',
+    });
+    expect(events.at(-1)).toMatchObject({ name: 'JobEnd', attempt: 2 });
+    expect(seen.map(({ attempt }) => attempt)).toEqual([1, 2]);
+    expect(seen[0]!.thread).not.toBe(seen[1]!.thread);
+  });
+
+  it('turns failures and early exits into ordinary failures', async () => {
+    const { createWorker } = service();
+    const { rpc } = recorder();
+    const ReportJob = await createWorker<typeof ReportWorker>(jobModule, {
+      rpc,
+    });
+    const run = (payload: Payload, overrides?: Partial<JobExecutionContext>) =>
+      new ReportJob(payload).execute(context(overrides));
+    await expect(run({ action: 'fail' })).rejects.toMatchObject({
+      name: 'RangeError',
+      message: 'computation failed',
+      code: 'REPORT_FAILED',
+    });
+    await expect(run({ action: 'exit' })).rejects.toThrow(
+      /exited with code 3 before reporting a result/u,
+    );
+    // Progress is checked on the main thread and rejects in the worker.
+    const reports: number[] = [];
+    await expect(
+      run(
+        { action: 'bad-progress' },
+        {
+          reportProgress: async (progress) => {
+            reports.push(progress);
+          },
+        },
+      ),
+    ).rejects.toMatchObject({ name: 'RangeError' });
+    expect(reports).toEqual([]);
+
+    // Host methods are the consumer's to supply.
+    const WithoutHost = (await createWorker(jobModule)) as JobClass<Payload>;
+    await expect(new WithoutHost({}).execute(context())).rejects.toThrow(
+      'This worker execution has no host RPC methods.',
+    );
+  });
+
+  it('runs schedule firings with the firing payload and no shared state', async () => {
+    const { createWorker, getScheduleExecutor } = service(2);
+    const { seen, rpc } = recorder();
+    const schedule = await createWorker<typeof reportSchedule>(scheduleModule, {
+      rpc,
+    });
+    const executor = getScheduleExecutor('scope');
+    const events: ScheduleEvent[] = [];
+    executor.subscribe(async (event) => {
+      events.push(event);
+    });
+    let ticks = 0;
+    const interval = setInterval(() => (ticks += 1), 10);
+    try {
+      await executor.addJob(schedule);
+      // A copy with its own name and payload runs the same declaration.
+      await executor.addJob({
+        ...schedule,
+        name: 'failing-report',
+        options: { every: 200, limit: 1 },
+        payload: { action: 'fail', tag: 'copy' },
+      });
+      await executor.setup();
+      await expect
+        .poll(
+          () =>
+            events.filter(
+              ({ name, jobName }) =>
+                name === 'ScheduleEnd' && jobName === 'daily-report',
+            ).length,
+          { timeout: 10_000 },
+        )
+        .toBe(3);
+      await expect
+        .poll(
+          () =>
+            events.filter(
+              ({ name, jobName }) =>
+                name === 'ScheduleError' && jobName === 'failing-report',
+            ).length,
+        )
+        .toBe(2);
+      expect(ticks).toBeGreaterThan(20);
+    } finally {
+      clearInterval(interval);
+    }
+    expect(events.find(({ name }) => name === 'ScheduleError')).toMatchObject({
+      reason: 'execute-failed',
+      error: { name: 'RangeError', code: 'REPORT_FAILED' },
+    });
+    const declared = seen.filter(({ name }) => name === 'daily-report');
+    expect(declared).toHaveLength(3);
+    for (const entry of declared) {
+      expect(entry).toMatchObject({
+        payload: { ms: 150, tag: 'declared' },
+        firings: 1,
+      });
+    }
+    expect(new Set(declared.map(({ jobId }) => jobId)).size).toBe(3);
+    expect(new Set(declared.map(({ thread }) => thread)).size).toBe(3);
+    expect(seen.filter(({ name }) => name === 'failing-report')).toEqual([
+      expect.objectContaining({
+        payload: { action: 'fail', tag: 'copy' },
+        firings: 1,
+      }),
+      expect.objectContaining({
+        payload: { action: 'fail', tag: 'copy' },
+        firings: 1,
+      }),
+    ]);
+  });
+
+  it('stops a running schedule worker at shutdown and keeps the rule', async () => {
+    const subject = service();
+    const { rpc } = recorder();
+    const schedule = await subject.createWorker<typeof reportSchedule>(
+      scheduleModule,
+      { rpc, abortTimeout: 20 },
+    );
+    const executor = subject.getScheduleExecutor('scope');
+    const events: ScheduleEvent[] = [];
+    executor.subscribe(async (event) => {
+      events.push(event);
+    });
+    await executor.addJob({
+      ...schedule,
+      name: 'forever',
+      options: { every: 60_000, startDate: new Date(Date.now() - 1) },
+      payload: { action: 'forever' },
+    });
+    await executor.setup();
+    await expect.poll(() => live.size).toBe(1);
+    await subject.shutdown();
+    expect(events.at(-1)).toMatchObject({
+      name: 'ScheduleError',
+      reason: 'execute-failed',
+    });
+
+    const next = service();
+    const restarted = next.getScheduleExecutor('scope');
+    await restarted.setup({ consume: false });
+    await expect(restarted.getJob('forever')).resolves.toMatchObject({
+      payload: { action: 'forever' },
+    });
+  });
+});
+
+describe('createWorker with a native entry', () => {
+  it('returns a job class or a schedule job at once, starting no thread', () => {
+    const { createWorker } = service();
+    const ReportJob = createWorker<Payload>(nativeEntry, {
+      mode: 'native',
+      type: 'job',
+      name: 'report',
+    });
+    expectTypeOf(ReportJob).toEqualTypeOf<JobClass<Payload>>();
+    expect(ReportJob.jobName).toBe('report');
+    expect(new ReportJob({ ms: 1 })).toBeInstanceOf(Job);
+
+    const schedule = createWorker(nativeEntry, {
+      mode: 'native',
+      type: 'schedule',
+      name: 'daily-report',
+      options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
+      payload: { ms: 1 },
+    });
+    expectTypeOf(schedule).toEqualTypeOf<ScheduleJob<{ ms: number }>>();
+    expect(schedule).toMatchObject({
+      name: 'daily-report',
+      options: { cron: '0 2 * * *', tz: 'Asia/Shanghai' },
+      payload: { ms: 1 },
+    });
+    expect(created).toBe(0);
+  });
+
+  it('rejects invalid adapters when they are created', () => {
+    const { createWorker } = service();
+    const { port2 } = new MessageChannel();
+    expect(() =>
+      createWorker(nativeEntry, {
+        mode: 'native',
+        type: 'job',
+        name: 'report',
+        workerOptions: { workerData: port2, transferList: [port2] },
+      }),
+    ).toThrow(/transferList/u);
+    port2.close();
+    expect(() =>
+      createWorker(nativeEntry, { mode: 'native', type: 'job', name: 'a b' }),
+    ).toThrow(/jobName/u);
+    expect(() =>
+      createWorker(nativeEntry, {
+        mode: 'native',
+        type: 'schedule',
+        name: 'a:b',
+        options: { every: 1000 },
+        payload: null,
+      }),
+    ).toThrow(/without ":"/u);
+    expect(() =>
+      createWorker(nativeEntry, {
+        mode: 'native',
+        type: 'other',
+        name: 'report',
+      } as never),
+    ).toThrow(/type/u);
+  });
+
+  it('accepts every entry form native Worker accepts', async () => {
+    const { createWorker } = service();
+    const library = JSON.stringify(workerThreadUrl);
+    const script = `import(${library}).then(({ defineWorker }) => defineWorker(() => {}));`;
+    const module = `import { defineWorker } from ${library}; defineWorker(() => {});`;
+    const entries: [string | URL, object][] = [
+      [nativeEntry, {}],
+      [path.relative(process.cwd(), nativeEntry).replace(/^(?!\.)/u, './'), {}],
+      [pathToFileURL(nativeEntry), {}],
+      [script, { eval: true }],
+      [moduleUrl(module), {}],
+    ];
+    for (const [form, workerOptions] of entries) {
+      const Adapter = createWorker<Payload>(form, {
+        mode: 'native',
+        type: 'job',
+        name: 'form',
+        workerOptions,
+      });
+      await expect(
+        new Adapter({ ms: 1 }).execute(context()),
+      ).resolves.toBeUndefined();
+    }
+    expect(created).toBe(entries.length);
+  });
+
+  it('gives every execution and retry new resources and stores progress', async () => {
     const { createWorker, getJobExecutor } = service(2);
     const { seen, workerOptions } = reporting();
-    const RetryJob = createWorker<Payload>(entry, {
+    const RetryJob = createWorker<Payload>(nativeEntry, {
+      mode: 'native',
       type: 'job',
       name: 'retry',
       workerOptions,
@@ -317,49 +620,28 @@ describe('createWorker', () => {
     });
     executor.registerJob(RetryJob);
     await executor.setup();
-    await executor.addJob(new RetryJob({ failUntil: 1 }));
+    await executor.addJob(
+      new RetryJob({ failUntil: 1, action: 'progress', ms: 1 }),
+    );
     await settled(events, 2);
-    const failure = events.find((event) => event.name === 'JobError');
-    expect(failure).toMatchObject({ reason: 'execute-failed', attempt: 1 });
-    expect(failure && 'error' in failure && failure.error).toMatchObject({
-      name: 'TypeError',
-      message: 'attempt 1 failed',
-    });
-    expect(events.at(-1)).toMatchObject({ name: 'JobEnd', attempt: 2 });
+    expect(events.map(({ name, attempt }) => [name, attempt])).toEqual([
+      ['JobStart', 1],
+      ['JobError', 1],
+      ['JobStart', 2],
+      ['JobProgress', 2],
+      ['JobProgress', 2],
+      ['JobEnd', 2],
+    ]);
     expect(seen.map(({ attempt, token }) => [attempt, token])).toEqual([
       [1, 1],
       [2, 2],
     ]);
   });
 
-  it('turns failures, crashes and early exits into ordinary failures', async () => {
+  it('fails executions that cannot start, receive their task or report', async () => {
     const { createWorker } = service();
-    const Adapter = createWorker<Payload>(entry, {
-      type: 'job',
-      name: 'failing',
-    });
-    const run = (payload: Payload) => new Adapter(payload).execute(context());
-    await expect(run({ action: 'fail' })).rejects.toMatchObject({
-      name: 'RangeError',
-      message: 'computation failed',
-    });
-    await expect(run({ action: 'exit' })).rejects.toThrow(
-      /exited with code 3 before reporting a result/u,
-    );
-    // A rejected report rejects in the worker, which fails the execution.
-    await expect(
-      new Adapter({ action: 'bad-progress' }).execute(
-        context({
-          reportProgress: () =>
-            Promise.reject(new RangeError('Job progress must be a number.')),
-        }),
-      ),
-    ).rejects.toMatchObject({
-      name: 'RangeError',
-      message: 'Job progress must be a number.',
-    });
-
     const Missing = createWorker(path.join(directory, 'missing.mjs'), {
+      mode: 'native',
       type: 'job',
       name: 'missing',
     });
@@ -367,6 +649,7 @@ describe('createWorker', () => {
       /Cannot find module/u,
     );
     const Throwing = createWorker('throw new Error("top level")', {
+      mode: 'native',
       type: 'job',
       name: 'throwing',
       workerOptions: { eval: true },
@@ -374,7 +657,8 @@ describe('createWorker', () => {
     await expect(new Throwing(null).execute(context())).rejects.toThrow(
       'top level',
     );
-    const BadOptions = createWorker(entry, {
+    const BadOptions = createWorker(nativeEntry, {
+      mode: 'native',
       type: 'job',
       name: 'bad-options',
       workerOptions: () => {
@@ -385,83 +669,28 @@ describe('createWorker', () => {
       'no resources',
     );
 
-    // A malformed result fails only this execution, not the main thread.
-    const Malformed = createWorker(
-      `const { parentPort } = require('node:worker_threads');
-      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'fail' }));`,
-      { type: 'job', name: 'malformed', workerOptions: { eval: true } },
-    );
-    await expect(new Malformed(null).execute(context())).rejects.toThrow(
-      'The worker sent an invalid protocol message.',
-    );
-  });
-
-  it('answers only progress requests, and none from schedule workers', async () => {
-    const { createWorker } = service();
-    // The entry fails with the error its request was answered with.
-    const asking = (request: string) =>
-      `const { parentPort } = require('node:worker_threads');
-      const tag = 'nocobase.worker-task/1';
-      parentPort.on('message', (message) => {
-        if (message.type === 'run') {
-          parentPort.postMessage({ protocol: tag, type: 'request', id: 1, request: ${request} });
-        } else if (message.type === 'response') {
-          parentPort.postMessage({ protocol: tag, type: 'fail', error: message.error });
-        }
-      });`;
-    const reports: number[] = [];
-    const Other = createWorker(asking("{ type: 'other' }"), {
-      type: 'job',
-      name: 'other',
-      workerOptions: { eval: true },
-    });
-    await expect(
-      new Other(null).execute(
-        context({
-          reportProgress: async (progress) => {
-            reports.push(progress);
-          },
-        }),
-      ),
-    ).rejects.toThrow('A job worker can only request progress.');
-    expect(reports).toEqual([]);
-
-    const schedule = createWorker(asking("{ type: 'progress', progress: 1 }"), {
-      type: 'schedule',
-      name: 'asking',
-      options: { every: 1000 },
-      payload: null,
-      workerOptions: { eval: true },
-    });
-    await expect(
-      schedule.execute({
-        jobId: 'asking:1',
-        scheduledAt: new Date(),
-        runAt: new Date(),
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toThrow('This worker task does not handle requests.');
-  });
-
-  it('fails an execution whose task cannot be sent, releasing its thread', async () => {
-    const schedule = service().createWorker(entry, {
+    const unclonable = createWorker(nativeEntry, {
+      mode: 'native',
       type: 'schedule',
       name: 'unclonable',
       options: { every: 1000 },
       payload: { compute: () => 1 },
     });
-    await expect(
-      schedule.execute({
-        jobId: 'unclonable:1',
-        scheduledAt: new Date(),
-        runAt: new Date(),
-        signal: new AbortController().signal,
-      }),
-    ).rejects.toMatchObject({
-      message: 'The worker could not receive its task.',
-      cause: { name: 'DataCloneError' },
+    await expect(unclonable.execute(firing())).rejects.toMatchObject({
+      name: 'DataCloneError',
     });
-    expect(created).toBe(1);
+
+    // Schedule jobs have no progress.
+    const reporting = createWorker(nativeEntry, {
+      mode: 'native',
+      type: 'schedule',
+      name: 'reporting',
+      options: { every: 1000 },
+      payload: { action: 'schedule-progress' },
+    });
+    await expect(reporting.execute(firing())).rejects.toThrow(
+      'A schedule job has no progress to report.',
+    );
     expect(live.size).toBe(0);
   });
 
@@ -469,13 +698,14 @@ describe('createWorker', () => {
     // The entry reports without awaiting it and finishes at once: the thread
     // is gone before the report is stored.
     const Reporting = service().createWorker(
-      `const { parentPort } = require('node:worker_threads');
-      const tag = 'nocobase.worker-task/1';
-      parentPort.once('message', () => {
-        parentPort.postMessage({ protocol: tag, type: 'request', id: 1, request: { type: 'progress', progress: 50 } });
-        parentPort.postMessage({ protocol: tag, type: 'done', value: undefined });
-      });`,
-      { type: 'job', name: 'reporting', workerOptions: { eval: true } },
+      `import(${JSON.stringify(workerThreadUrl)}).then(({ defineWorker }) =>
+        defineWorker((task, { reportProgress }) => { void reportProgress(50); }));`,
+      {
+        mode: 'native',
+        type: 'job',
+        name: 'reporting',
+        workerOptions: { eval: true },
+      },
     );
     const run = (signal: AbortSignal) => {
       let store: (() => void) | undefined;
@@ -516,80 +746,76 @@ describe('createWorker', () => {
     await expect(aborted.execution).resolves.toBeUndefined();
     expect(getEventListeners(controller.signal, 'abort')).toEqual([]);
   });
+});
 
-  it('distinguishes interruption from failure when the signal aborts', async () => {
-    const { createWorker } = service();
-    const job = (action: string, abortTimeout: number) => {
-      const Adapter = createWorker<Payload>(entry, {
-        type: 'job',
-        name: action,
+describe.each([
+  [
+    'module',
+    async (subject: ManagedJobExecutorService, abortTimeout: number) =>
+      subject.createWorker<typeof PlainWorker>(jobModule, {
+        exportName: 'PlainWorker',
         abortTimeout,
-      });
+      }),
+  ],
+  [
+    'native',
+    async (subject: ManagedJobExecutorService, abortTimeout: number) =>
+      subject.createWorker<Payload>(nativeEntry, {
+        mode: 'native',
+        type: 'job',
+        name: 'plain',
+        abortTimeout,
+      }),
+  ],
+])('a %s job aborted from outside', (_mode, create) => {
+  it('is interrupted when it stops for the abort and fails otherwise', async () => {
+    const subject = service();
+    // Aborts once the work has started and said so with a first report.
+    const job = async (action: string, abortTimeout: number) => {
+      const Adapter = await create(subject, abortTimeout);
       const controller = new AbortController();
       const execution = new Adapter({ action }).execute(
-        context({ signal: controller.signal }),
+        context({
+          signal: controller.signal,
+          reportProgress: async () => {
+            setTimeout(() => controller.abort(), 10);
+          },
+        }),
       );
       return { controller, execution };
     };
 
-    // A CPU-bound worker cannot read the abort message and is terminated.
-    const spinning = job('forever', 50);
-    setTimeout(() => spinning.controller.abort(), 100);
+    // A CPU-bound worker cannot read the abort and is terminated.
+    const spinning = await job('forever', 50);
     await expect(spinning.execution).rejects.toBeInstanceOf(
       JobInterruptedError,
     );
     expect(getEventListeners(spinning.controller.signal, 'abort')).toEqual([]);
-
-    const cooperating = job('cooperate', 60_000);
-    setTimeout(() => cooperating.controller.abort(), 50);
-    await expect(cooperating.execution).rejects.toBeInstanceOf(
-      JobInterruptedError,
-    );
-
-    // Node APIs given the signal throw an AbortError caused by its reason.
-    const sleeping = job('timer', 60_000);
-    setTimeout(() => sleeping.controller.abort(), 50);
-    await expect(sleeping.execution).rejects.toBeInstanceOf(
-      JobInterruptedError,
-    );
-    // So does a worker exiting without a result after the abort.
-    const exiting = job('exit-on-abort', 60_000);
-    setTimeout(() => exiting.controller.abort(), 50);
-    await expect(exiting.execution).rejects.toBeInstanceOf(JobInterruptedError);
-    // So does an error named JobInterruptedError thrown after the abort.
-    const interrupting = job('interrupt', 60_000);
-    setTimeout(() => interrupting.controller.abort(), 50);
-    await expect(interrupting.execution).rejects.toBeInstanceOf(
-      JobInterruptedError,
-    );
-    // The AbortError of the work's own timeout stays a failure, even when
-    // the execution's signal aborted meanwhile.
-    const timingOut = job('timeout', 60_000);
-    setTimeout(() => timingOut.controller.abort(), 20);
+    // Stopping with the signal's reason, a Node AbortError caused by it, an
+    // exit without a result or a JobInterruptedError all mean interrupted.
+    for (const action of ['cooperate', 'timer', 'exit-on-abort', 'interrupt']) {
+      const { execution } = await job(action, 60_000);
+      await expect(execution).rejects.toBeInstanceOf(JobInterruptedError);
+    }
+    // The AbortError of the work's own timeout stays a failure.
+    const timingOut = await job('timeout', 60_000);
     await expect(timingOut.execution).rejects.toMatchObject({
       name: 'AbortError',
     });
     await expect(timingOut.execution).rejects.not.toBeInstanceOf(
       JobInterruptedError,
     );
-
     // Work that finishes after an abort has completed.
-    const finishing = job('finish-after-abort', 60_000);
-    setTimeout(() => finishing.controller.abort(), 50);
+    const finishing = await job('finish-after-abort', 60_000);
     await expect(finishing.execution).resolves.toBeUndefined();
-
-    // A failure during shutdown stays a failure.
-    const Adapter = createWorker<Payload>(entry, {
-      type: 'job',
-      name: 'fail',
+    // A business failure during shutdown stays a failure.
+    const failing = await job('fail', 60_000);
+    await expect(failing.execution).rejects.toMatchObject({
+      name: 'RangeError',
     });
-    const controller = new AbortController();
-    const failing = new Adapter({ action: 'fail' }).execute(
-      context({ signal: controller.signal }),
-    );
-    controller.abort();
-    await expect(failing).rejects.toMatchObject({ name: 'RangeError' });
+
     // Already aborted before the thread starts: nothing runs.
+    const Adapter = await create(subject, 60_000);
     const before = created;
     await expect(
       new Adapter({ action: 'fail' }).execute(
@@ -603,27 +829,23 @@ describe('createWorker', () => {
     ['terminated', 'forever'],
     ['exiting by itself', 'exit-on-abort'],
   ])(
-    'keeps a task whose worker is %s at shutdown for the next start',
+    'is kept when its worker is %s at shutdown and runs on the next start',
     async (_how, action) => {
       const first = service();
-      const { seen, workerOptions } = reporting();
-      const Spinning = first.createWorker<Payload>(entry, {
-        type: 'job',
-        name: 'report',
-        // Long enough for an entry that exits by itself to do so first.
-        abortTimeout: action === 'forever' ? 20 : 60_000,
-        workerOptions,
-      });
+      // Long enough for a worker that exits by itself to do so first.
+      const Stopping = await create(first, action === 'forever' ? 20 : 60_000);
       const executor = first.getJobExecutor('scope');
       const events: JobEvent[] = [];
       executor.subscribe((event) => {
         events.push(event);
       });
-      executor.registerJob(Spinning);
+      executor.registerJob(Stopping);
       await executor.setup();
-      const { jobId } = await executor.addJob(new Spinning({ action }));
-      // The handler is running.
-      await expect.poll(() => seen.length).toBe(1);
+      const { jobId } = await executor.addJob(new Stopping({ action }));
+      // The work has started.
+      await expect
+        .poll(() => events.some(({ name }) => name === 'JobProgress'))
+        .toBe(true);
       await first.shutdown();
       expect(events.at(-1)).toMatchObject({
         name: 'JobError',
@@ -632,14 +854,12 @@ describe('createWorker', () => {
 
       // The next start runs the stored task with the handler registered then.
       const second = service();
-      const Finishing = second.createWorker<Payload>(
-        `require('node:worker_threads').parentPort.on('message', (message) => {
-        if (message.type === 'run' && message.task.payload.action === ${JSON.stringify(action)}) {
-          require('node:worker_threads').parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'done', value: undefined });
-        }
-      });`,
-        { type: 'job', name: 'report', workerOptions: { eval: true } },
-      );
+      const Finishing = second.createWorker(nativeEntry, {
+        mode: 'native',
+        type: 'job',
+        name: 'plain',
+        workerOptions: { workerData: { finish: true } },
+      });
       const next = second.getJobExecutor('scope');
       const rerun: JobEvent[] = [];
       next.subscribe((event) => {
@@ -651,105 +871,16 @@ describe('createWorker', () => {
       expect(rerun.at(-1)).toMatchObject({ name: 'JobEnd', jobId, attempt: 2 });
     },
   );
-
-  it('runs schedule firings in new workers and keeps their failure semantics', async () => {
-    const { createWorker, getScheduleExecutor } = service(2);
-    const { seen, workerOptions } = reporting();
-    const executor = getScheduleExecutor('scope');
-    const events: ScheduleEvent[] = [];
-    executor.subscribe(async (event) => {
-      events.push(event);
-    });
-    let ticks = 0;
-    const interval = setInterval(() => (ticks += 1), 10);
-    try {
-      await executor.addJob(
-        createWorker<Payload>(entry, {
-          type: 'schedule',
-          name: 'spin',
-          options: { every: 200, limit: 3 },
-          payload: { ms: 150 },
-          workerOptions,
-        }),
-      );
-      await executor.addJob(
-        createWorker<Payload>(entry, {
-          type: 'schedule',
-          name: 'fail',
-          options: { every: 200, limit: 1 },
-          payload: { action: 'fail' },
-        }),
-      );
-      await executor.setup();
-      await expect
-        .poll(
-          () =>
-            events.filter(
-              ({ name, jobName }) =>
-                name === 'ScheduleEnd' && jobName === 'spin',
-            ).length,
-          { timeout: 10_000 },
-        )
-        .toBe(3);
-      await expect
-        .poll(
-          () =>
-            events.filter(
-              ({ name, jobName }) =>
-                name === 'ScheduleError' && jobName === 'fail',
-            ).length,
-        )
-        .toBe(2);
-      expect(ticks).toBeGreaterThan(20);
-    } finally {
-      clearInterval(interval);
-    }
-    expect(events.find(({ name }) => name === 'ScheduleError')).toMatchObject({
-      reason: 'execute-failed',
-      error: { name: 'RangeError', message: 'computation failed' },
-    });
-    expect(
-      seen.map(({ kind, jobName, token }) => [kind, jobName, token]),
-    ).toEqual([
-      ['schedule', 'spin', 1],
-      ['schedule', 'spin', 2],
-      ['schedule', 'spin', 3],
-    ]);
-    expect(new Set(seen.map(({ jobId }) => jobId)).size).toBe(3);
-  });
-
-  it('stops a running schedule worker at shutdown and keeps the rule', async () => {
-    const subject = service();
-    const executor = subject.getScheduleExecutor('scope');
-    const events: ScheduleEvent[] = [];
-    executor.subscribe(async (event) => {
-      events.push(event);
-    });
-    await executor.addJob(
-      subject.createWorker<Payload>(entry, {
-        type: 'schedule',
-        name: 'forever',
-        options: { every: 60_000, startDate: new Date(Date.now() - 1) },
-        payload: { action: 'forever' },
-        abortTimeout: 20,
-      }),
-    );
-    await executor.setup();
-    await expect.poll(() => live.size).toBe(1);
-    await subject.shutdown();
-    expect(events.at(-1)).toMatchObject({
-      name: 'ScheduleError',
-      reason: 'execute-failed',
-    });
-
-    const next = service();
-    const restarted = next.getScheduleExecutor('scope');
-    await restarted.setup({ consume: false });
-    await expect(restarted.getJob('forever')).resolves.toMatchObject({
-      payload: { action: 'forever' },
-    });
-  });
 });
 
-// Keeps the factory input type in sync with what entries receive.
-expectTypeOf<JobWorkerTaskInput<Payload>['payload']>().toEqualTypeOf<Payload>();
+// The declaration types keep the original contexts and add host methods.
+expectTypeOf<
+  Parameters<WorkerJob<Payload, { load(): number }>['execute']>
+>().toEqualTypeOf<[JobExecutionContext, WorkerContext<{ load(): number }>]>();
+expectTypeOf<
+  Parameters<WorkerScheduleJob<Payload>['execute']>[0]
+>().toEqualTypeOf<ScheduleExecutionContext>();
+// A declaration that calls host methods cannot be adapted without them.
+export const missingRpc = (): unknown =>
+  // @ts-expect-error The export needs `rpc`.
+  service().createWorker<typeof ReportWorker>(jobModule);

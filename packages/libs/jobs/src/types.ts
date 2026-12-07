@@ -18,10 +18,12 @@ export interface JobExecutorService {
   getScheduleExecutor(scope: string, name?: string): ScheduleExecutor;
   getJobExecutor(scope: string, name?: string): JobExecutor;
   /**
-   * Adapts a worker thread entry to the existing registration interfaces:
-   * `type: 'job'` returns a class for `registerJob` and `addJob`, and
-   * `type: 'schedule'` a job for `ScheduleExecutor.addJob`. Each execution
-   * starts its own worker; nothing starts when the adapter is created.
+   * Adapts work that runs in a new worker thread per execution to the
+   * existing registration interfaces: a module exporting a `WorkerJob`
+   * subclass resolves to a class for `registerJob` and `addJob`, and one
+   * exporting a `WorkerScheduleJob` object to a job for
+   * `ScheduleExecutor.addJob`. `mode: 'native'` adapts a raw worker entry.
+   * Creating the adapter starts no worker.
    */
   readonly createWorker: CreateWorker;
   /**
