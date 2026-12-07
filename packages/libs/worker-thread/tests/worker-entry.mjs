@@ -20,7 +20,29 @@ defineWorker(
       case 'transfer':
         return new Uint8Array(workerData.buffer)[0];
       case 'error':
-        throw new TypeError('Business failure');
+        throw Object.assign(
+          new TypeError('Business failure', {
+            cause: Object.assign(
+              new Error('Underlying failure', {
+                cause: { projectId: 'p1' },
+              }),
+              { code: 42 },
+            ),
+          }),
+          { code: 'E_CODE' },
+        );
+      case 'uncloneable-error-metadata':
+        throw Object.assign(
+          new Error('Metadata failure', { cause: () => {} }),
+          {
+            code: 'E_METADATA',
+          },
+        );
+      case 'cyclic-error-cause': {
+        const error = new Error('Cyclic cause');
+        error.cause = error;
+        throw error;
+      }
       case 'throw-falsy':
         throw undefined;
       case 'non-cloneable-result':

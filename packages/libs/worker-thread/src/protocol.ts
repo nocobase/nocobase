@@ -1,3 +1,4 @@
+import { isNativeError } from 'node:util/types';
 import type { MessagePort, Worker } from 'node:worker_threads';
 
 import { createBirpc, type BirpcReturn } from 'birpc';
@@ -25,6 +26,9 @@ interface ErrorData {
   name: string;
   message: string;
   stack?: string;
+  code?: unknown;
+  cause?: unknown;
+  causeError?: ErrorData;
 }
 
 function isErrorData(value: unknown): value is ErrorData {
@@ -41,13 +45,36 @@ function isErrorData(value: unknown): value is ErrorData {
   );
 }
 
-function toErrorData(value: unknown): ErrorData {
+function toErrorData(
+  value: unknown,
+  seen: WeakMap<object, ErrorData> = new WeakMap(),
+): ErrorData {
   try {
-    if (isErrorData(value)) {
-      const { name, message, stack } = value;
-      return { name, message, stack };
+    if (!isErrorData(value)) return { name: 'Error', message: String(value) };
+    const existing = seen.get(value);
+    if (existing) return existing;
+
+    const { name, message, stack } = value;
+    const data: ErrorData = { name, message, stack };
+    seen.set(value, data);
+    try {
+      if ('code' in value) data.code = structuredClone(value.code);
+    } catch {
+      // Optional metadata must not prevent delivery of the error.
     }
-    return { name: 'Error', message: String(value) };
+    try {
+      if ('cause' in value) {
+        const cause = value.cause;
+        if (isNativeError(cause)) {
+          data.causeError = toErrorData(cause, seen);
+        } else {
+          data.cause = structuredClone(cause);
+        }
+      }
+    } catch {
+      // Preserve the error and its code if the cause cannot be cloned.
+    }
+    return data;
   } catch {
     return {
       name: 'Error',
@@ -56,17 +83,36 @@ function toErrorData(value: unknown): ErrorData {
   }
 }
 
+function fromErrorData(
+  data: ErrorData,
+  seen: WeakMap<ErrorData, Error> = new WeakMap(),
+): Error {
+  const existing = seen.get(data);
+  if (existing) return existing;
+
+  const error = new Error(data.message);
+  seen.set(data, error);
+  error.name = data.name;
+  if (data.stack !== undefined) error.stack = data.stack;
+  if ('code' in data) Object.assign(error, { code: data.code });
+  const causeError = isErrorData(data.causeError) ? data.causeError : undefined;
+  if (causeError || 'cause' in data) {
+    Object.defineProperty(error, 'cause', {
+      value: causeError ? fromErrorData(causeError, seen) : data.cause,
+      writable: true,
+      configurable: true,
+    });
+  }
+  return error;
+}
+
 export function asError(value: unknown): Error {
   try {
     if (value instanceof Error) return value;
   } catch {
     // A thrown proxy can reject prototype inspection.
   }
-  const data = toErrorData(value);
-  const error = new Error(data.message);
-  error.name = data.name;
-  if (data.stack !== undefined) error.stack = data.stack;
-  return error;
+  return fromErrorData(toErrorData(value));
 }
 
 export function validateTimeout(
@@ -106,7 +152,7 @@ function decode(message: unknown): object {
     }
     if (message.t === 's' && 'i' in message && typeof message.i === 'string') {
       if ('e' in message && !('r' in message) && isErrorData(message.e)) {
-        return { ...message, e: asError(message.e) };
+        return { ...message, e: fromErrorData(message.e) };
       }
       if ('r' in message && !('e' in message)) return message;
     }
@@ -125,8 +171,29 @@ export function connect<TRemote extends object, TLocal extends object>(
   return createBirpc<TRemote, TLocal, false>(methods, {
     proxify: false,
     timeout,
-    post: (data: unknown) => {
-      if (listener) port.postMessage(data);
+    post: (message: unknown) => {
+      if (!listener) return;
+      if (
+        typeof message === 'object' &&
+        message !== null &&
+        't' in message &&
+        message.t === 's' &&
+        'e' in message
+      ) {
+        const error = toErrorData(message.e);
+        try {
+          port.postMessage({ protocol, message: { ...message, e: error } });
+        } catch {
+          // A deep chain can exceed the clone limit when wrapped in the full reply.
+          const { name, message: detail, stack } = error;
+          port.postMessage({
+            protocol,
+            message: { ...message, e: { name, message: detail, stack } },
+          });
+        }
+        return;
+      }
+      port.postMessage({ protocol, message });
     },
     on: (receive) => {
       listener = (data) => {
@@ -144,17 +211,6 @@ export function connect<TRemote extends object, TLocal extends object>(
       if (listener) port.off('message', listener);
       listener = undefined;
     },
-    serialize: (message: unknown) => ({
-      protocol,
-      message:
-        typeof message === 'object' &&
-        message !== null &&
-        't' in message &&
-        message.t === 's' &&
-        'e' in message
-          ? { ...message, e: toErrorData(message.e) }
-          : message,
-    }),
     resolver: (name, method) => {
       if (!Object.hasOwn(methods, name)) return undefined;
       return async (...args: unknown[]) => {

@@ -40,7 +40,7 @@ Build a plain object of callbacks and nested namespaces in the consuming applica
 
 The [RPC example](./examples/with-rpc.ts) composes two application services and uses `ReturnType<typeof createReportHost>` for the host contract. The [Worker entry](./examples/report-worker.ts) imports that contract with `import type`, so the host-side service code stays on the main thread. `WorkerContext<THost>` exposes `host` as `RemoteApi<THost>`. Each remote method accepts the original parameters and returns a promise of the awaited result. Use `reportProgress(payload)` for progress with the main thread's optional `onProgress` callback. Await it when the callback must finish before the task returns. Without a callback, progress is acknowledged and discarded.
 
-Tasks, results, and RPC arguments and replies use structured clone. Send data such as IDs and records. Keep service objects, functions, database connections, and raw HTTP requests on the host. Remote errors carry their name, message, and stack. Await calls whose effects or errors the task needs to observe. Discarded RPC promises are handled by the library, and outstanding calls are rejected when a task ends or its connection closes.
+Tasks, results, and RPC arguments and replies use structured clone. Send data such as IDs and records. Keep service objects, functions, database connections, and raw HTTP requests on the host. Remote errors carry their name, message, stack, and any structured-cloneable code and cause. Error causes preserve their own error details recursively. Await calls whose effects or errors the task needs to observe. Discarded RPC promises are handled by the library, and outstanding calls are rejected when a task ends or its connection closes.
 
 ## Cancellation and deadlines
 

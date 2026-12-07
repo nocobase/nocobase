@@ -20,6 +20,11 @@ function: Worker thread execution
     "expected": "The task runner reports an interruption after the Worker stops."
   },
   {
+    "key": "worker-thread.diagnose-failure",
+    "title": "An application developer diagnoses a failed Worker task",
+    "expected": "The failure returned by the task runner includes the business error code and underlying cause."
+  },
+  {
     "key": "worker-thread.module",
     "title": "An application developer runs a task from a module export",
     "expected": "The task runner returns the result produced by adapting the selected export in the Worker."

@@ -122,15 +122,45 @@ describe('runWorker', () => {
     },
   );
 
-  it('preserves the business error name, message and stack', async () => {
+  it('preserves business error details and nested causes', async () => {
     expect(await runWorker({ entry, task: 'error' })).toMatchObject({
       status: 'failed',
       error: {
         name: 'TypeError',
         message: 'Business failure',
         stack: expect.stringContaining('worker-entry.mjs'),
+        code: 'E_CODE',
+        cause: {
+          name: 'Error',
+          message: 'Underlying failure',
+          code: 42,
+          cause: { projectId: 'p1' },
+        },
       },
     });
+  });
+
+  it('preserves the error and its code when the cause cannot be cloned', async () => {
+    const outcome = await runWorker({
+      entry,
+      task: 'uncloneable-error-metadata',
+    });
+    expect(outcome).toMatchObject({
+      status: 'failed',
+      error: { message: 'Metadata failure', code: 'E_METADATA' },
+    });
+    if (outcome.status === 'failed')
+      expect(outcome.error).not.toHaveProperty('cause');
+  });
+
+  it('preserves a cyclic error cause', async () => {
+    const outcome = await runWorker({ entry, task: 'cyclic-error-cause' });
+    expect(outcome).toMatchObject({
+      status: 'failed',
+      error: { message: 'Cyclic cause' },
+    });
+    if (outcome.status === 'failed')
+      expect(outcome.error.cause).toBe(outcome.error);
   });
 
   it('settles when the task or result cannot be cloned', async () => {
@@ -314,7 +344,12 @@ describe('runWorker', () => {
       deep: {
         rows: {
           load: () => {
-            throw new RangeError('Request failed');
+            throw Object.assign(
+              new RangeError('Request failed', { cause: 'Host failure' }),
+              {
+                code: 'E_HOST',
+              },
+            );
           },
         },
       },
@@ -323,7 +358,12 @@ describe('runWorker', () => {
       await runWorker({ entry, task: 'request-error', rpc: rejected }),
     ).toMatchObject({
       status: 'failed',
-      error: { name: 'RangeError', message: 'Request failed' },
+      error: {
+        name: 'RangeError',
+        message: 'Request failed',
+        code: 'E_HOST',
+        cause: 'Host failure',
+      },
     });
     const uncloneable = createWorkerRpc({
       deep: { rows: { load: () => () => {} } },
