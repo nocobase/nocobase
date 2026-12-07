@@ -48,6 +48,12 @@ runJobWorker(async (task) => {
   } else if (action === 'timeout') {
     // A business timeout of its own stays an ordinary failure.
     await sleep(60_000, undefined, { signal: AbortSignal.timeout(100) });
+  } else if (action === 'interrupt') {
+    // What an entry throws to say it stopped for the abort.
+    await new Promise((resolve) =>
+      task.signal.addEventListener('abort', resolve),
+    );
+    throw Object.assign(new Error('stopped'), { name: 'JobInterruptedError' });
   } else if (action === 'finish-after-abort') {
     await new Promise((resolve) =>
       task.signal.addEventListener('abort', resolve),

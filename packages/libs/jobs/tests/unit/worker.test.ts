@@ -216,7 +216,7 @@ describe('createWorker', () => {
     const code = (module: boolean): string =>
       `${module ? "import { parentPort } from 'node:worker_threads';" : "const { parentPort } = require('node:worker_threads');"}
       parentPort.on('message', (message) => {
-        if (message.type === 'run') parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
+        if (message.type === 'run') parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'done', value: undefined });
       });`;
     const entries: [string | URL, object][] = [
       [entry, {}],
@@ -381,32 +381,66 @@ describe('createWorker', () => {
         throw new Error('no resources');
       },
     });
-    await expect(new BadOptions(null).execute(context())).rejects.toMatchObject(
-      {
-        message: 'The job worker failed to start.',
-        cause: { message: 'no resources' },
-      },
+    await expect(new BadOptions(null).execute(context())).rejects.toThrow(
+      'no resources',
     );
 
     // A malformed result fails only this execution, not the main thread.
     const Malformed = createWorker(
       `const { parentPort } = require('node:worker_threads');
-      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'fail' }));`,
+      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'fail' }));`,
       { type: 'job', name: 'malformed', workerOptions: { eval: true } },
     );
     await expect(new Malformed(null).execute(context())).rejects.toThrow(
-      'The job worker sent an invalid "fail" message.',
+      'The worker sent an invalid protocol message.',
     );
+  });
 
-    // Even a type that cannot be turned into a string.
-    const Untyped = createWorker(
+  it('answers only progress requests, and none from schedule workers', async () => {
+    const { createWorker } = service();
+    // The entry fails with the error its request was answered with.
+    const asking = (request: string) =>
       `const { parentPort } = require('node:worker_threads');
-      parentPort.on('message', () => parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: { toString: 0, valueOf: 0 } }));`,
-      { type: 'job', name: 'untyped', workerOptions: { eval: true } },
-    );
-    await expect(new Untyped(null).execute(context())).rejects.toThrow(
-      'The job worker sent a message with an invalid type.',
-    );
+      const tag = 'nocobase.worker-task/1';
+      parentPort.on('message', (message) => {
+        if (message.type === 'run') {
+          parentPort.postMessage({ protocol: tag, type: 'request', id: 1, request: ${request} });
+        } else if (message.type === 'response') {
+          parentPort.postMessage({ protocol: tag, type: 'fail', error: message.error });
+        }
+      });`;
+    const reports: number[] = [];
+    const Other = createWorker(asking("{ type: 'other' }"), {
+      type: 'job',
+      name: 'other',
+      workerOptions: { eval: true },
+    });
+    await expect(
+      new Other(null).execute(
+        context({
+          reportProgress: async (progress) => {
+            reports.push(progress);
+          },
+        }),
+      ),
+    ).rejects.toThrow('A job worker can only request progress.');
+    expect(reports).toEqual([]);
+
+    const schedule = createWorker(asking("{ type: 'progress', progress: 1 }"), {
+      type: 'schedule',
+      name: 'asking',
+      options: { every: 1000 },
+      payload: null,
+      workerOptions: { eval: true },
+    });
+    await expect(
+      schedule.execute({
+        jobId: 'asking:1',
+        scheduledAt: new Date(),
+        runAt: new Date(),
+        signal: new AbortController().signal,
+      }),
+    ).rejects.toThrow('This worker task does not handle requests.');
   });
 
   it('fails an execution whose task cannot be sent, releasing its thread', async () => {
@@ -424,67 +458,33 @@ describe('createWorker', () => {
         signal: new AbortController().signal,
       }),
     ).rejects.toMatchObject({
-      message: 'The job worker could not receive its task.',
+      message: 'The worker could not receive its task.',
       cause: { name: 'DataCloneError' },
     });
     expect(created).toBe(1);
     expect(live.size).toBe(0);
   });
 
-  it('ends an execution at abort even when a progress write never returns', async () => {
+  it('stores reports sent before the result, unless an abort ends the wait', async () => {
+    // The entry reports without awaiting it and finishes at once: the thread
+    // is gone before the report is stored.
     const Reporting = service().createWorker(
       `const { parentPort } = require('node:worker_threads');
-      parentPort.on('message', (message) => {
-        if (message.type !== 'run') return;
-        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'progress', id: 1, progress: 50 });
-        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
-      });`,
-      {
-        type: 'job',
-        name: 'stuck-progress',
-        abortTimeout: 20,
-        workerOptions: { eval: true },
-      },
-    );
-    const controller = new AbortController();
-    let reported = false;
-    const execution = new Reporting(null).execute(
-      context({
-        signal: controller.signal,
-        reportProgress: () => {
-          reported = true;
-          return new Promise<void>(() => {});
-        },
-      }),
-    );
-    await expect.poll(() => reported).toBe(true);
-    // The result arrived, but the thread waits for the report to be stored.
-    expect(live.size).toBe(1);
-    controller.abort();
-    await expect(execution).resolves.toBeUndefined();
-    expect(live.size).toBe(0);
-    expect(getEventListeners(controller.signal, 'abort')).toEqual([]);
-  });
-
-  it('waits for reports of a worker that exits by itself, unless aborted', async () => {
-    // The entry reports, finishes and closes its port, so the thread exits
-    // on its own before the report is stored.
-    const Exiting = service().createWorker(
-      `const { parentPort } = require('node:worker_threads');
+      const tag = 'nocobase.worker-task/1';
       parentPort.once('message', () => {
-        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'progress', id: 1, progress: 50 });
-        parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
-        parentPort.close();
+        parentPort.postMessage({ protocol: tag, type: 'request', id: 1, request: { type: 'progress', progress: 50 } });
+        parentPort.postMessage({ protocol: tag, type: 'done', value: undefined });
       });`,
-      { type: 'job', name: 'exiting', workerOptions: { eval: true } },
+      { type: 'job', name: 'reporting', workerOptions: { eval: true } },
     );
     const run = (signal: AbortSignal) => {
       let store: (() => void) | undefined;
       let done = false;
-      const execution = new Exiting(null)
+      const execution = new Reporting(null)
         .execute(
           context({
             signal,
+            // A write that returns only when the test lets it.
             reportProgress: () =>
               new Promise<void>((resolve) => {
                 store = resolve;
@@ -505,6 +505,7 @@ describe('createWorker', () => {
     stored.stored()!();
     await expect(stored.execution).resolves.toBeUndefined();
 
+    // A write that never returns cannot hold the execution past an abort.
     const controller = new AbortController();
     const aborted = run(controller.signal);
     await expect
@@ -549,6 +550,12 @@ describe('createWorker', () => {
     const sleeping = job('timer', 60_000);
     setTimeout(() => sleeping.controller.abort(), 50);
     await expect(sleeping.execution).rejects.toBeInstanceOf(
+      JobInterruptedError,
+    );
+    // So does an error named JobInterruptedError thrown after the abort.
+    const interrupting = job('interrupt', 60_000);
+    setTimeout(() => interrupting.controller.abort(), 50);
+    await expect(interrupting.execution).rejects.toBeInstanceOf(
       JobInterruptedError,
     );
     // The AbortError of the work's own timeout stays a failure, even when
@@ -617,7 +624,7 @@ describe('createWorker', () => {
     const Finishing = second.createWorker<Payload>(
       `require('node:worker_threads').parentPort.on('message', (message) => {
         if (message.type === 'run' && message.task.payload.action === 'forever') {
-          require('node:worker_threads').parentPort.postMessage({ protocol: 'nocobase.jobs.worker/1', type: 'done' });
+          require('node:worker_threads').parentPort.postMessage({ protocol: 'nocobase.worker-task/1', type: 'done', value: undefined });
         }
       });`,
       { type: 'job', name: 'report', workerOptions: { eval: true } },

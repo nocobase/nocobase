@@ -3340,6 +3340,9 @@ importers:
 
   packages/libs/jobs:
     dependencies:
+      '@nocobase/worker-thread':
+        specifier: workspace:^
+        version: link:../worker-thread
       cron-parser:
         specifier: ^5.10.0
         version: 5.10.1
