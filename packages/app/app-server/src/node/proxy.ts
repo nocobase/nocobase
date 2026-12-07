@@ -3,11 +3,18 @@ import {
   request as httpRequest,
   type ClientRequest,
   type IncomingMessage,
+  type OutgoingHttpHeaders,
   type RequestOptions,
 } from 'node:http';
-import { Agent as HttpsAgent, request as httpsRequest } from 'node:https';
+import {
+  Agent as HttpsAgent,
+  request as httpsRequest,
+  type RequestOptions as HttpsRequestOptions,
+} from 'node:https';
+import { isIP } from 'node:net';
 import { Duplex, Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
+import { checkServerIdentity } from 'node:tls';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
 
 import {
@@ -16,6 +23,41 @@ import {
 } from '@nocobase/app-websocket';
 import { removeHopByHopHeaders } from '../proxy/http-proxy.js';
 
+/** A destination whose address was resolved and checked by the caller. */
+export interface PinnedProxyTarget {
+  readonly origin: URL;
+  readonly address: string;
+  /** Notify route selection for later requests. The proxy never replays a request. */
+  readonly onConnectionFailure?: () => void;
+}
+
+/** Reuse an address exactly as validated, while keeping the origin's HTTP and TLS identity. */
+export function pinnedUpstreamOptions(
+  origin: URL,
+  address: string,
+  headers: OutgoingHttpHeaders = {},
+): HttpsRequestOptions {
+  if (!isIP(address))
+    throw new Error('The pinned upstream address must be an IP address.');
+  const hostname = origin.hostname.replace(/^\[|\]$/gu, '');
+  return {
+    hostname: address,
+    headers: { ...headers, host: origin.host },
+    // A connection pooled by hostname might predate this address validation.
+    agent: false,
+    ...(origin.protocol === 'https:'
+      ? {
+          servername: isIP(hostname) ? '' : hostname,
+          rejectUnauthorized: true,
+          checkServerIdentity: (_host, cert) =>
+            checkServerIdentity(hostname, cert),
+        }
+      : {}),
+  };
+}
+
+type ProxyTarget = URL | PinnedProxyTarget;
+
 export interface NodeServerProxyOptions {
   readonly match: (pathname: string) => boolean;
   /**
@@ -23,7 +65,9 @@ export interface NodeServerProxyOptions {
    * WebSocket upgrades both pass through here. Route on the method, URL and headers only: the body is forwarded to the
    * upstream afterwards and must not be read.
    */
-  readonly target: (request: Request) => URL | null | Promise<URL | null>;
+  readonly target: (
+    request: Request,
+  ) => ProxyTarget | null | Promise<ProxyTarget | null>;
   /** Customize the upstream headers after target resolution for both HTTP and WebSocket requests. */
   readonly prepareHeaders?: (
     headers: Headers,
@@ -56,9 +100,8 @@ export class NodeServerProxy {
       await this.options.prepareHeaders?.(headers, request);
       if (this.closed) return unavailableResponse();
       return await new Promise<Response>((resolve, reject) => {
-        const outgoing = this.request(target, {
+        const outgoing = this.request(target, headers, {
           method: request.method,
-          headers: Object.fromEntries(headers),
           signal: request.signal,
         });
         outgoing.once('error', reject);
@@ -157,15 +200,17 @@ export class NodeServerProxy {
       headers.set('connection', 'Upgrade');
       headers.set('upgrade', 'websocket');
       await new Promise<void>((resolve) => {
-        const outgoing = this.request(target, {
+        const outgoing = this.request(target, headers, {
           method: req.method ?? 'GET',
-          headers: Object.fromEntries(headers),
           signal: controller.signal,
         });
         const timer = setTimeout(
           () =>
             outgoing.destroy(
-              new Error('Upstream WebSocket handshake timed out.'),
+              Object.assign(
+                new Error('Upstream WebSocket handshake timed out.'),
+                { code: 'ETIMEDOUT' },
+              ),
             ),
           30_000,
         );
@@ -242,22 +287,39 @@ export class NodeServerProxy {
     this.httpsAgent.destroy();
   }
 
-  private request(target: URL, options: RequestOptions): ClientRequest {
-    const outgoing = (
-      target.protocol === 'https:' ? httpsRequest : httpRequest
-    )(target, {
+  private request(
+    target: ProxyTarget,
+    headers: Headers,
+    options: RequestOptions,
+  ): ClientRequest {
+    const url = target instanceof URL ? target : target.origin;
+    const https = url.protocol === 'https:';
+    const forwarded = Object.fromEntries(headers);
+    const outgoing = (https ? httpsRequest : httpRequest)(url, {
       ...options,
-      agent: target.protocol === 'https:' ? this.httpsAgent : this.httpAgent,
+      ...(target instanceof URL
+        ? {
+            headers: forwarded,
+            agent: https ? this.httpsAgent : this.httpAgent,
+          }
+        : pinnedUpstreamOptions(url, target.address, forwarded)),
     });
+    if (!(target instanceof URL) && target.onConnectionFailure) {
+      outgoing.once('error', (error) => {
+        if (!options.signal?.aborted && isConnectionFailure(error))
+          target.onConnectionFailure?.();
+      });
+    }
     this.requests.add(outgoing);
     outgoing.once('close', () => this.requests.delete(outgoing));
     return outgoing;
   }
 
-  private async resolveTarget(request: Request): Promise<URL | null> {
+  private async resolveTarget(request: Request): Promise<ProxyTarget | null> {
     if (this.closed) return null;
-    const origin = await this.options.target(request);
-    if (!origin) return null;
+    const result = await this.options.target(request);
+    if (!result) return null;
+    const origin = result instanceof URL ? result : result.origin;
     if (!['http:', 'https:'].includes(origin.protocol))
       throw new Error('Proxy targets must use HTTP or HTTPS.');
     const target = new URL(origin);
@@ -266,7 +328,7 @@ export class NodeServerProxy {
     target.pathname = original.pathname;
     target.search = original.search;
     target.hash = '';
-    return target;
+    return result instanceof URL ? target : { ...result, origin: target };
   }
 }
 
