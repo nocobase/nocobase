@@ -296,7 +296,6 @@ test('a library many packages depend on selects its dependents and the generated
     '@nocobase/app-server',
     '@nocobase/app-client',
     '@nocobase/app-template-default',
-    '@nocobase/app-template-examples',
   ]) {
     assert.ok(result.packages.includes(name), name);
   }
@@ -309,18 +308,15 @@ test('a library many packages depend on selects its dependents and the generated
 });
 
 test('a template change selects the template, its path consumers and the smoke tests it needs', () => {
-  const examples = plan('packages/templates/app-template-examples/README.MD');
-  assert.deepEqual(examples.packages, [
-    '@nocobase/app-template-examples',
+  const defaults = plan('packages/templates/app-template-default/README.MD');
+  assert.deepEqual(defaults.packages, [
+    '@nocobase/app-plugin-file',
+    '@nocobase/app-template-default',
     '@nocobase/ui-library',
   ]);
-  assert.equal(examples.runCreateApp, true);
-  assert.equal(examples.runAppInstaller, false);
-  assert.equal(examples.buildFull, true);
-
-  const defaults = plan('packages/templates/app-template-default/README.MD');
   assert.equal(defaults.runCreateApp, true);
   assert.equal(defaults.runAppInstaller, true);
+  assert.equal(defaults.buildFull, true);
 
   const installer = plan('packages/tools/app-installer/src/cli.ts');
   assert.deepEqual(installer.packages, ['@nocobase/app-installer']);
@@ -333,19 +329,12 @@ test('a template change selects the template, its path consumers and the smoke t
   assert.equal(createApp.runAppInstaller, false);
 });
 
-for (const template of ['app-template-default', 'app-template-examples']) {
-  for (const file of ['vitest.config.ts', 'tests/setup/client-config.ts']) {
-    test(`${template}'s ${file} selects the installed-client regression`, () => {
-      const result = plan(`packages/templates/${template}/${file}`);
-      assert.equal(result.full, false);
-      assert.ok(result.packages.includes('@nocobase/app-testing'));
-      const otherTemplate =
-        template === 'app-template-default'
-          ? '@nocobase/app-template-examples'
-          : '@nocobase/app-template-default';
-      assert.ok(!result.packages.includes(otherTemplate));
-    });
-  }
+for (const file of ['vitest.config.ts', 'tests/setup/client-config.ts']) {
+  test(`app-template-default's ${file} selects the installed-client regression`, () => {
+    const result = plan(`packages/templates/app-template-default/${file}`);
+    assert.equal(result.full, false);
+    assert.ok(result.packages.includes('@nocobase/app-testing'));
+  });
 }
 
 test('paths read without a declared dependency select their consumers but not the consumers’ dependents', () => {

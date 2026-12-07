@@ -54,8 +54,8 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     return;
   }
   const result = (value) => send({ id, result: value });
-  const error = (code) =>
-    send({ id, error: { code, message: 'Fixture error' } });
+  const error = (code, message = 'Fixture error') =>
+    send({ id, error: { code, message } });
   if (method === 'initialize') {
     if (process.env.ACP_FIXTURE_TRACE)
       appendFileSync(
@@ -167,6 +167,12 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     });
   }
   if (method === 'session/set_config_option') {
+    if (params.configId === 'model-option') {
+      if (variant === 'modelSwitchRejected')
+        return error(-32602, 'Invalid params');
+      if (variant === 'modelServiceOutage')
+        return error(-32603, 'HTTP 503: Model service temporarily unavailable');
+    }
     if (variant !== 'misapply') model = params.value;
     return result({ configOptions: config() });
   }

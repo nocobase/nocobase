@@ -340,28 +340,20 @@ process.stdout.write(require('node:child_process').execFileSync('jq', ['-r', jq]
   const all = {
     Test: passed,
     'Create-app smoke (default)': passed,
-    'Create-app smoke (examples)': passed,
   };
   assert.deepEqual(run(all), {
     passed: 'true',
-    smoke_matrix: [
-      { template: 'default', project: 'none' },
-      { template: 'examples', project: 'none' },
-    ],
+    smoke_matrix: [{ template: 'default', project: 'none' }],
   });
   const full = {
     passed: 'false',
-    smoke_matrix: [
-      { template: 'default', project: 'all' },
-      { template: 'examples', project: 'node' },
-      { template: 'examples', project: 'client' },
-    ],
+    smoke_matrix: [{ template: 'default', project: 'all' }],
   };
   for (const runs of [
     // Quality has not run, or not on this commit.
     {},
     // One check failed, or is still running.
-    { ...all, 'Create-app smoke (examples)': [['nocobase', 'failure', 'x']] },
+    { ...all, 'Create-app smoke (default)': [['nocobase', 'failure', 'x']] },
     { ...all, Test: [['nocobase', null, '2026-11-12T17:20:00Z']] },
     // A check run of the same name from another app does not count.
     { ...all, Test: [['github-actions', 'success', 'x']] },

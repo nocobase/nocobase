@@ -57,7 +57,7 @@ const SKIPPED_DIRECTORIES = new Set([
 ]);
 
 // These examples ship as Skill source material, not code the app-skills package executes.
-// Their workspace fixture or canonical Examples application provides and verifies their dependencies.
+// The application or workspace fixture they are copied into provides their dependencies.
 // Keep exemptions scoped to this package and these directories: executable Skill scripts and other assets
 // still need their runtime dependencies declared.
 const SOURCE_MATERIAL_DIRECTORIES = new Map([

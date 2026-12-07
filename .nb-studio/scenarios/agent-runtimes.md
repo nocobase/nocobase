@@ -62,6 +62,12 @@ function: Agent runtime administration
     "title": "An operator reviews a remote Runner's large run output through a size-limited proxy",
     "expected": "The run history shows the complete output and the finished status even when the uncompressed report exceeds the proxy's upload limit.",
     "requires": ["runner"]
+  },
+  {
+    "key": "agent-runtimes.retry-model-service-outage",
+    "title": "A member's coding run recovers after a temporary model service outage",
+    "expected": "The run history shows the run completed on the same Runner after the temporary model service error cleared.",
+    "requires": ["runner"]
   }
 ]
 ```

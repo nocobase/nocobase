@@ -2,7 +2,7 @@
 
 For parent/child transactions, scoped reference selection, exact amounts and a designated reviewer, see the [business example catalogue](../../business-examples.md). Keep this shared-dataset list/edit example's permission policy distinct from those business record scopes.
 
-Start here for the tested core list/detail/create/edit interaction. The source runs as the `/skill-projects` page in the Examples application. These [published source files](../../../assets/list-edit-example/client/pages/skill-projects/index.tsx) are generated from that application's compiled source, not independently maintained Markdown snippets. Adapt the business names, permission resource, schema and copy to your requirement; the example's page grant allows management of one shared learning dataset, not a production authorization policy.
+Start here for the tested core list/detail/create/edit interaction. The source is a `/skill-projects` application page. These [published source files](../../../assets/list-edit-example/client/pages/skill-projects/index.tsx) are complete tested source, not Markdown snippets. Adapt the business names, permission resource, schema and copy to your requirement; the example's page grant allows management of one shared learning dataset, not a production authorization policy.
 
 ## Source
 
@@ -15,9 +15,9 @@ Start here for the tested core list/detail/create/edit interaction. The source r
 
 ## Run and adapt
 
-In a NocoBase source checkout, the application is `packages/templates/app-template-examples`. Follow its normal configuration, database apply and `pnpm dev` instructions, then sign in and open `skill-projects` under the printed application entry URL. Use the existing root administrator or explicitly assign its page permission; never broaden all members' access just to run an example. No extra database service is required for the default SQLite configuration.
+Once the example is integrated as described below, follow the application's normal configuration, database apply and `pnpm dev` instructions, then sign in and open `skill-projects` under the printed application entry URL. Use the existing root administrator or explicitly assign its page permission; never broaden all members' access just to run an example. No extra database service is required for the default SQLite configuration.
 
-In an existing application, copy the required source files into the matching application-owned directories, merge `enUS`/`zhCN` from the example's `locales.ts` as `skillProjects` in your locale resources, and register `skillProjectsRoutes` in `server/routes/index.ts`. Register a parent page named `skill-projects` at `/skill-projects`, requiring authentication and `{ resource: { type: 'page', id: 'skill-projects' }, action: 'access' }`, loading `client/pages/skill-projects/index.tsx`. Its `new` and `:projectId/edit` child routes both load `edit.tsx`. Add the `:projectId/details` child loading `detail.tsx`, with `breadcrumb: { title: 'skillProjects.detail' }`, and its `edit` child loading `edit.tsx`. The detail inherits the parent page grant; its edit is a dialog and declares no breadcrumb. Give the parent navigation the `skillProjects.title` key, and give the overlay permission titles the `skillProjects.create` and `skillProjects.edit` keys, including the detail's edit child. Use your own feature's identifiers when adapting it. The source imports template components through `#components` and hooks through `#hooks`; it is application code, not a standalone React package. The client tests use the Examples template's authenticated rendering helper and locale resources; adapt those imports to your application's test harness.
+In an existing application, copy the required source files into the matching application-owned directories, merge `enUS`/`zhCN` from the example's `locales.ts` as `skillProjects` in your locale resources, and register `skillProjectsRoutes` in `server/routes/index.ts`. Register a parent page named `skill-projects` at `/skill-projects`, requiring authentication and `{ resource: { type: 'page', id: 'skill-projects' }, action: 'access' }`, loading `client/pages/skill-projects/index.tsx`. Its `new` and `:projectId/edit` child routes both load `edit.tsx`. Add the `:projectId/details` child loading `detail.tsx`, with `breadcrumb: { title: 'skillProjects.detail' }`, and its `edit` child loading `edit.tsx`. The detail inherits the parent page grant; its edit is a dialog and declares no breadcrumb. Give the parent navigation the `skillProjects.title` key, and give the overlay permission titles the `skillProjects.create` and `skillProjects.edit` keys, including the detail's edit child. Use your own feature's identifiers when adapting it. The source imports template components through `#components` and hooks through `#hooks`; it is application code, not a standalone React package. The client tests use the template's authenticated rendering helper and locale resources; adapt those imports to your application's test harness.
 
 ```ts
 // Children of the protected skill-projects list route.
@@ -50,7 +50,7 @@ children: [
 
 The list's record link opens `:projectId/details`; the detail supplies the edit dialog's refresh/save outlet context. Its breadcrumb returns to the list's recorded query, including a safe empty default on direct entry or reload. Keep these routes together when copying the published files. For an independent edit page instead of this dialog, follow the [detail → edit navigation pattern](navigation.md).
 
-From the Examples application, run the behavior and database checks with:
+From the application, run the behavior and database checks with:
 
 ```bash
 pnpm exec vitest run tests/client/skill-projects.test.tsx tests/server/skill-projects.test.ts tests/database/skill-projects-migration.test.ts
@@ -62,7 +62,7 @@ Client tests use the real application client and controlled HTTP responses to ex
 
 ## Maintain the contract
 
-In the source repository, edit the Examples implementation and its tests first. Run `node scripts/sync-app-skill-examples.mjs` from the repository root to refresh the published resources. `node scripts/sync-app-skill-examples.mjs --check` rejects missing, changed or obsolete copies. The root script test suite runs that check, while the existing Examples `test`, `typecheck` and `build` commands exercise the actual implementation in CI. Do not edit a generated resource alone or remove a failing assertion to make documentation drift pass.
+These published resources are the maintained source of the example. Change the implementation and its tests together; do not remove a failing assertion to make documentation drift pass.
 
 The [expanded worked example](example.md) covers further patterns such as detail drawers, delete recovery and server pagination. Those additional Markdown examples are not included in this first executable contract.
 

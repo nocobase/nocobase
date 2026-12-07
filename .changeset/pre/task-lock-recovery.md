@@ -4,7 +4,6 @@
 "@nocobase/app-cli": minor
 "@nocobase/app-skills": patch
 "@nocobase/app-template-default": patch
-"@nocobase/app-template-examples": patch
 ---
 
 Expire a task lock whose holder was killed, and add `nocobase app db unlock` to inspect and release one.

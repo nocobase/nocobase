@@ -49,7 +49,7 @@ function: Table settings
   {
     "key": "table-settings.not-registered",
     "title": "An application that has not turned table settings on works as before",
-    "expected": "In a new or upgraded application, the procurement list keeps its own search box and status filter with no Table settings or Export button, and editing a role on Roles and permissions shows no Table settings object.",
+    "expected": "In a new or upgraded application, a list such as Users keeps its own search, Filters and Sort with no Table settings or Export button, and editing a role on Roles and permissions shows no Table settings object.",
     "permission": false
   }
 ]

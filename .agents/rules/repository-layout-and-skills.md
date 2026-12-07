@@ -12,7 +12,7 @@ Every published package lives under `packages/`, grouped into seven directories 
 | `packages/app/`       | The application runtime itself — what an application is built out of, such as `app-server`, `app-client`, and `app-cli`       |
 | `packages/plugins/`   | Application plugins that ship as product features, such as `app-plugin-authentication`                                        |
 | `packages/examples/`  | Application plugins that exist to demonstrate a capability, such as `app-plugin-routes-example`                               |
-| `packages/templates/` | Complete applications that `create-app` scaffolds from: `app-template-default` and `app-template-examples`                    |
+| `packages/templates/` | The complete application that `create-app` scaffolds from: `app-template-default`                                             |
 | `packages/apps/`      | Complete product applications this repository builds and deploys itself; none at present                                      |
 | `packages/tools/`     | Development and build tooling that never ships inside an application, such as `dev-config`, `create-app`, and `create-plugin` |
 

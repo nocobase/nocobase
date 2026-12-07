@@ -1,7 +1,7 @@
 name: Verify create-app
 description: >-
-  Publishes packages to a throwaway registry, generates Default and Examples applications with create-app, and checks test,
-  dev, build, and production start. Fails the run before anything reaches the real registry.
+  Publishes packages to a throwaway registry, generates a Default application with create-app, and checks test, dev,
+  build, and production start. Fails the run before anything reaches the real registry.
 
 inputs:
   port:
@@ -14,7 +14,7 @@ inputs:
     description: Disable upstream resolution for workspace packages so PRs test their own artifacts at committed versions.
     default: 'false'
   template-kind:
-    description: Template to verify (default, examples, or all).
+    description: Template to verify (default; all is accepted and means the same).
     default: all
   test-project:
     description: Complete Vitest project to verify (all, node, client, or none to skip pnpm test). All other lifecycle checks always run.
@@ -41,9 +41,9 @@ runs:
       run: |
         set -euo pipefail
         case "$TEMPLATE_KIND" in
-          all|default|examples) ;;
+          all|default) ;;
           *)
-            echo "::error::template-kind must be all, default, or examples; received '$TEMPLATE_KIND'"
+            echo "::error::template-kind must be all or default; received '$TEMPLATE_KIND'"
             exit 2
             ;;
         esac
@@ -248,9 +248,9 @@ runs:
         # Outside the checkout on purpose. The generated application writes its own pnpm-workspace.yaml, which would
         # make pnpm treat it as a workspace root nested inside this one, and the release commit stages everything in
         # the working tree — a generated application there would be committed and published.
-        # Each template has its own dependency graph: workspace tests cannot prove that its published declarations resolve.
+        # The template has its own dependency graph: workspace tests cannot prove that its published declarations resolve.
         if [ "$TEMPLATE_KIND" = 'all' ]; then
-          TEMPLATE_KINDS=(default examples)
+          TEMPLATE_KINDS=(default)
         else
           TEMPLATE_KINDS=("$TEMPLATE_KIND")
         fi

@@ -138,8 +138,8 @@ describe('scaffoldFromTemplate', () => {
 
   /**
    * A template upgrade diffs two releases of the template the application came from, so it has to know which one that
-   * was. `name` has become the application's own by then, and `templateKind` is `app` for both Default and Examples,
-   * which leaves nothing to resolve without this field.
+   * was. `name` has become the application's own by then, and `templateKind` is `app` for every edition's
+   * template, which leaves nothing to resolve without this field.
    */
   it('records the template package the app was generated from', async () => {
     const templateDirectory = await createTemplate();

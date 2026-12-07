@@ -7,7 +7,6 @@
 '@nocobase/db-mssql': patch
 '@nocobase/app-server': minor
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Add the destructive `pnpm migrate --fresh --force` workflow for managed

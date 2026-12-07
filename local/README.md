@@ -1,6 +1,6 @@
 # Develop with a local Default app
 
-Use `pnpm dev:default` from the repository root to try plugins and application changes in a private workspace app. To change the distributed Default template itself, use `pnpm default:dev` and edit `packages/templates/app-template-default/`. Use `pnpm examples:dev` to work on the Examples template.
+Use `pnpm dev:default` from the repository root to try plugins and application changes in a private workspace app. To change the distributed Default template itself, use `pnpm default:dev` and edit `packages/templates/app-template-default/`.
 
 ## Start the app
 
