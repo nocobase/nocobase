@@ -1,0 +1,13 @@
+{
+  "name": "eject-fixture-app",
+  "private": true,
+  "type": "module",
+  "nocobase": {
+    "templateKind": "app"
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js",
+    "#hooks/*": "./client/hooks/*.js",
+    "#lib/*": "./client/lib/*.js"
+  }
+}
