@@ -1,57 +1,59 @@
 # Worker thread
 
-Use `@nocobase/worker-thread` to run one task per Node.js worker thread. Each call to `runWorkerTask` starts its own thread and returns an outcome after the thread exits. The caller controls concurrency.
+`@nocobase/worker-thread` runs one task in a new Node.js worker thread. `runWorker` returns `{ status: 'done', value }`, `{ status: 'failed', error }`, or `{ status: 'interrupted' }` after the thread exits and the library releases its listeners, timers, and RPC connection. The caller controls concurrency.
 
 ## Run a task
 
-```js
-// host.mjs
-import { runWorkerTask } from '@nocobase/worker-thread';
+In this checkout, run the standalone and RPC examples with Node.js 24 or later.
 
-const controller = new AbortController();
-const outcome = await runWorkerTask({
-  entry: new URL('./worker.mjs', import.meta.url),
-  task: { numbers: [1, 2, 3] },
-  signal: controller.signal,
-  onRequest: (progress) => console.log(progress),
+```sh
+node packages/libs/worker-thread/examples/standalone.mjs
+node packages/libs/worker-thread/examples/with-rpc.ts
+```
+
+```js
+// main.mjs
+import { runWorker } from '@nocobase/worker-thread';
+
+const outcome = await runWorker({
+  entry: new URL('./sum-worker.mjs', import.meta.url),
+  task: [1, 2, 3],
+  taskTimeout: 10_000,
 });
 ```
 
 ```js
-// worker.mjs
-import { serveWorkerTask } from '@nocobase/worker-thread/worker';
+// sum-worker.mjs
+import { defineWorker } from '@nocobase/worker-thread/worker';
 
-serveWorkerTask(async ({ numbers }, { signal, request }) => {
+defineWorker((numbers, { signal }) => {
   signal.throwIfAborted();
-  const sum = numbers.reduce((total, number) => total + number, 0);
-  await request({ percent: 100 });
-  return sum;
+  return numbers.reduce((sum, value) => sum + value, 0);
 });
 ```
 
-Use the same entries as Node's `new Worker`, including paths relative to the working directory, absolute paths, `file:` and `data:` URL objects, and code strings with `workerOptions: { eval: true }`. Native options can be supplied as an object or a function of the task. Supply `workerData` and `transferList` together from a function when transferring resources so each execution gets fresh objects. Task inputs, results, requests and replies use structured clone.
+Call `defineWorker` once at the top level of a Worker entry. The handler can return a value or a promise. `entry` accepts the same forms as Node's `new Worker`, including absolute paths, paths relative to the working directory, `file:` and `data:` URL objects, and a code string with `workerOptions: { eval: true }`. Use a file entry or an absolute module URL to import the library from a data URL. `workerOptions` accepts a native options object or a function of the task. Supply `workerData` and `transferList` from the function when transferring resources so every run gets fresh objects. The library keeps user-supplied `workerData` intact.
 
-The outcome is `{ status: 'done', value }`, `{ status: 'failed', error }`, or `{ status: 'interrupted' }`. A worker startup error, clone failure, crash or exit without a result produces a failure. Handler errors preserve their name, message and stack across the thread boundary.
+## Expose host methods
 
-## Cancellation
+Build a plain object of callbacks and nested namespaces in the consuming application and pass it to `createWorkerRpc`. Bind services in those callbacks and validate their inputs and permissions there. The configuration can be shared across concurrent executions. Each execution creates its own birpc connection and request state. Only the configuration's own enumerable function properties are callable, and the namespace key `then` is reserved.
 
-An already-aborted signal skips thread creation. Aborting an active task sends an abort message to the worker, which aborts the handler's signal and rejects any pending worker-side requests. Give that signal to cancellable APIs or call `signal.throwIfAborted()` when the handler can stop. Throwing the worker signal's reason or a Node `AbortError` caused by it produces `interrupted`. A business failure, including an unrelated abort or timeout, still produces `failed`. A valid result sent during the grace period can still complete the task.
+The [RPC example](./examples/with-rpc.ts) composes two application services and uses `ReturnType<typeof createReportHost>` for the host contract. The [Worker entry](./examples/report-worker.ts) imports that contract with `import type`, so the host-side service code stays on the main thread. `WorkerContext<THost>` exposes `host` as `RemoteApi<THost>`. Each remote method accepts the original parameters and returns a promise of the awaited result. Use `reportProgress(payload)` for progress with the main thread's optional `onProgress` callback. Await it when the callback must finish before the task returns. Without a callback, progress is acknowledged and discarded.
 
-The host terminates a worker that provides no result before `abortTimeout` elapses after cancellation. The default is 5000 ms, and zero terminates immediately. CPU-bound handlers need to yield to the worker's event loop to receive the abort message. The host also terminates the worker after any accepted result to release handles the handler left open.
+Tasks, results, and RPC arguments and replies use structured clone. Send data such as IDs and records. Keep service objects, functions, database connections, and raw HTTP requests on the host. Remote errors carry their name, message, and stack. Await calls whose effects or errors the task needs to observe. Discarded RPC promises are handled by the library, and outstanding calls are rejected when a task ends or its connection closes.
 
-## Protocol
+## Cancellation and deadlines
 
-The `/worker` subpath depends only on Node built-ins. It exports `serveWorkerTask`, the protocol tag `WORKER_TASK_PROTOCOL` (`nocobase.worker-task/1`), and message types for custom entries.
+An already-aborted `signal` skips Worker creation. Aborting a running task signals the handler and rejects its pending host and progress calls. Use the Worker signal with cancellable APIs or check it with `signal.throwIfAborted()`. Throwing the signal's reason, or a Node.js `AbortError` caused by it, yields `interrupted`. A valid result or an unrelated business error during the grace period still yields `done` or `failed`, respectively.
 
-| Direction     | Type       | Fields                             |
-| ------------- | ---------- | ---------------------------------- |
-| Host → worker | `run`      | `task`                             |
-| Host → worker | `abort`    |                                    |
-| Host → worker | `response` | `id` and either `value` or `error` |
-| Worker → host | `request`  | `id` and `request`                 |
-| Worker → host | `done`     | `value` (may be `undefined`)       |
-| Worker → host | `fail`     | `error` and optional `interrupted` |
+A synchronous CPU loop cannot process cancellation messages. The host terminates the thread when the `abortTimeout` grace period expires. It defaults to 5 seconds, with zero terminating immediately. The host also terminates the Worker after receiving its result to release handles that the entry left open.
 
-Every protocol message has a `protocol` field with the versioned tag. Messages without the matching tag are ignored. A malformed message with the matching tag from the worker fails the execution. Request IDs are positive safe integers scoped to one execution. Error records carry `name`, `message` and optional `stack`.
+`startupTimeout` defaults to 30 seconds for the entry to finish its handshake. Optional `taskTimeout` starts after the handshake and stops the thread on expiry. `defineWorker(handler, { rpcTimeout })` sets the per-call host and progress deadline, which defaults to 30 seconds. Startup, task, and uncaught RPC timeouts yield `failed`.
 
-Host callbacks can run concurrently and reply in any order. Await `request()` in the worker when a host operation must finish before the task reports its result or when the handler needs to observe request errors. Cancellation or thread exit can settle the task independently of outstanding host callbacks. A callback that has already started keeps its own lifecycle, so callers should manage cancellation of any host-side work they start.
+An RPC timeout, abort, or closed connection only ends the remote wait. An already-started host operation can finish and commit. Bind the caller's `AbortSignal` to host operations that support cancellation, and make retried writes idempotent using a stable operation key or application transaction rules. For example, construct a per-execution RPC configuration with `load: (id) => service.load(id, { signal: controller.signal })` and pass that same controller's signal to `runWorker`. Keep the host-side deadline explicit when an operation must end independently of the Worker.
+
+## Adapt a module export
+
+Use a dedicated Worker entry that calls `defineModuleWorker(adapter)` when a consumer needs to load a task module. Pass `{ module: absoluteFileUrl.href, exportName: 'name', input }` as the task. Use a trusted module specifier. The export name defaults to `default`. The adapter receives `(exported, input, context)` inside the Worker and can invoke a function, instantiate a class, or call a method on an exported object. The adapter owns the input mapping, instance lifecycle, and application-specific validation. It receives the same signal, host proxy, and progress function as a native entry.
+
+The library uses a private, versioned birpc transport for task execution, cancellation, progress, and host capabilities. Both ends should use the same library version. Custom Worker messages are ignored. Call `defineWorker` or `defineModuleWorker` to participate in the task protocol.

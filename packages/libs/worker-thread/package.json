@@ -54,5 +54,8 @@
     "prettier": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "birpc": "4.2.0"
   }
 }
