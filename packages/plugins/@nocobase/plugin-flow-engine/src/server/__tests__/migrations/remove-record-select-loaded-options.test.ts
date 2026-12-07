@@ -112,6 +112,28 @@ describe('remove record select loaded options migration', () => {
     });
   });
 
+  it('removes only the record-select options in approval form fields', async () => {
+    const relationField = {
+      use: 'PatternFormFieldModel',
+      stepParams: { fieldBinding: { use: 'RecordSelectFieldModel' } },
+      props: { allowClear: true, options: [{ id: 1, name: 'Record 1' }] },
+    };
+    const staticField = {
+      use: 'PatternFormFieldModel',
+      stepParams: { fieldBinding: { use: 'SelectFieldModel' } },
+      props: { options: [{ label: 'A', value: 'a' }] },
+    };
+    await createNode('approval-relation', relationField);
+    await createNode('approval-static', staticField);
+
+    await runMigration();
+
+    const relation = await repository.model.findByPk('approval-relation');
+    const select = await repository.model.findByPk('approval-static');
+    expect(relation?.get('options')).toEqual({ ...relationField, props: { allowClear: true } });
+    expect(select?.get('options')).toEqual(staticField);
+  });
+
   it('keeps props.options on other models', async () => {
     const staticOptions = [
       { label: 'A', value: 'a' },

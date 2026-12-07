@@ -31,10 +31,13 @@ export default class extends Migration {
       callback: async (rows) => {
         for (const row of rows) {
           const options = row.get('options');
-          if (!_.isPlainObject(options) || !RECORD_SELECT_MODEL_USES.has(options.use)) {
+          if (!_.isPlainObject(options) || !_.isPlainObject(options.props) || !Array.isArray(options.props.options)) {
             continue;
           }
-          if (!_.isPlainObject(options.props) || !Array.isArray(options.props.options)) {
+          const isApprovalRecordSelect =
+            options.use === 'PatternFormFieldModel' &&
+            options.stepParams?.fieldBinding?.use === 'RecordSelectFieldModel';
+          if (!RECORD_SELECT_MODEL_USES.has(options.use) && !isApprovalRecordSelect) {
             continue;
           }
 
