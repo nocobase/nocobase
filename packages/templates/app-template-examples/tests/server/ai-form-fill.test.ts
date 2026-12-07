@@ -107,6 +107,18 @@ test('delivers selected UI data to the model and persists a safe, completed draf
     );
     expect(configured.status).toBe(201);
     const serviceName: string = (await configured.json()).data.name;
+    // The chat panel answers only through a Chat Agent: add one for the fixture model.
+    expect(
+      (
+        await admin.fetch(
+          '/agents/chatAgents',
+          write({
+            modelService: serviceName,
+            agents: [{ model: 'fixture-chat' }],
+          }),
+        )
+      ).status,
+    ).toBe(201);
     const ordinary = await admin.fetch(
       '/agents/conversations',
       write({ agentId: 'online' }),
@@ -117,7 +129,9 @@ test('delivers selected UI data to the model and persists a safe, completed draf
       await (
         await admin.fetch(`/agents/conversations/${ordinaryId}/config`)
       ).json(),
-    ).toMatchObject({ data: { tool: ['bash', 'skill'], scope: [] } });
+    ).toMatchObject({
+      data: { tool: ['bash', 'skill'], scope: ['agents.chatAgent'] },
+    });
     const created = await admin.fetch(
       '/agents/conversations',
       write({
@@ -136,7 +150,7 @@ test('delivers selected UI data to the model and persists a safe, completed draf
     const config = await admin.fetch(`${endpoint}/config`);
     expect(await config.json()).toMatchObject({
       data: {
-        scope: [EXAMPLES_FORM_SCOPE],
+        scope: [EXAMPLES_FORM_SCOPE, 'agents.chatAgent'],
         tool: [EXAMPLES_FORM_TOOL],
       },
     });

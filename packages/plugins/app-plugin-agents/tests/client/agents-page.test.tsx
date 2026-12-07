@@ -1,7 +1,7 @@
 /**
  * The Agent page: agents filtered by state (enabled by default, disabled shown alongside once toggled on), an
- * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; one or several
- * models added through the available models drawer's two-step select-then-confirm flow (`available-models-drawer.tsx`).
+ * enabled or disabled one edited (`agent-dialog.tsx`), only readable for who does not manage agents; Chat Agents
+ * and Coding Agents added by checking models in one drawer (`add-agent.tsx`).
  */
 import {
   act,
@@ -11,13 +11,14 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { vi } from 'vitest';
-import userEvent from '@testing-library/user-event';
 import { QueryClient } from '@tanstack/react-query';
 
 import { agentsKeys } from '../../client/api/keys.js';
 
+import type { RunnerSummary } from '../../shared/runners.js';
 import type {
   AgentView,
   AvailableModel,
@@ -28,10 +29,11 @@ import {
   callsTo,
   clientMocks,
   FakeApiError,
+  granted,
   resetApi,
   toasts,
 } from './fake-client.js';
-import { agent } from './fixtures.js';
+import { agent, runner } from './fixtures.js';
 import { renderPage } from './render.js';
 
 vi.mock('@nocobase/app-client', () => clientMocks.appClient());
@@ -47,18 +49,6 @@ const { useNotify } = await import('../../client/hooks/use-notify.js');
 let agents: AgentView[] = [];
 let availableGroups: AvailableModelGroup[] = [];
 let availableRows: Record<string, AvailableModel[]> = {};
-
-async function chooseTemplate(container: HTMLElement, template: string) {
-  const user = userEvent.setup();
-  await user.click(
-    within(container).getByRole('button', { name: 'goodAtTemplates.fill' }),
-  );
-  await user.click(
-    await screen.findByRole('menuitem', {
-      name: `goodAtTemplates.${template}`,
-    }),
-  );
-}
 
 describe('the Agent page', () => {
   it('错误提示保留真实 API 请求 ID，本地错误不带请求 ID', async () => {
@@ -153,7 +143,10 @@ describe('the Agent page', () => {
                 ((!status || group.status === status) &&
                   (!q || group.tool.includes(q))),
             );
-          return { data, meta: { total: data.length, page: 1, pageSize: 18 } };
+          return {
+            data,
+            meta: { total: data.length, page: 1, pageSize: 18 },
+          };
         }
         const rows = matchingRows(tool);
         const page = Number(request.query.page ?? 1);
@@ -181,7 +174,20 @@ describe('the Agent page', () => {
         };
       },
     });
+    granted.add('agents.agents/manage');
   });
+
+  async function openMenu(id: string) {
+    await userEvent.click(await screen.findByTestId(`agent-actions-${id}`));
+    return screen.findByRole('menu');
+  }
+
+  async function editAgent(id: string) {
+    const menu = await openMenu(id);
+    await userEvent.click(
+      within(menu).getByRole('menuitem', { name: 'actions.edit' }),
+    );
+  }
 
   it('lists the enabled agents, and the disabled ones under Disabled', async () => {
     renderPage(<AgentsPage />);
@@ -191,12 +197,23 @@ describe('the Agent page', () => {
       'unreported',
     ]);
     expect(screen.queryByTestId('agent-old')).not.toBeInTheDocument();
-    // Who may chat with each: everyone until limited to roles.
+    // Each row says its kind and where it answers from; who may chat is in its settings, not a column.
+    expect(screen.getByTestId('agent-sonnet')).toHaveAttribute(
+      'data-kind',
+      'coding',
+    );
     expect(
-      within(screen.getByTestId('agent-sonnet')).getByTestId(
-        'agent-chat-roles-cell',
-      ),
-    ).toHaveTextContent('agents.chatRoles.everyone');
+      within(screen.getByTestId('agent-sonnet')).getByTestId('agent-source'),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId('agent-chat-roles-cell')).toBeNull();
+    expect(screen.queryByTestId('agents-team-default')).toBeNull();
+    // What an agent is good at is edited in its settings only: the list has no column for it.
+    expect(
+      screen.queryByRole('columnheader', { name: 'agents.columns.goodAt' }),
+    ).toBeNull();
+    expect(screen.getByTestId('agent-sonnet')).not.toHaveTextContent(
+      'Small changes',
+    );
     fireEvent.click(screen.getByTestId('agents-filter-disabled'));
     await waitFor(() =>
       expect(screen.getByTestId('agent-old')).toBeInTheDocument(),
@@ -210,7 +227,7 @@ describe('the Agent page', () => {
 
   it('edits an enabled agent', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const dialog = await screen.findByTestId('agent-dialog');
     fireEvent.change(within(dialog).getByTestId('agent-good-at'), {
       target: { value: 'Updated description' },
@@ -236,7 +253,7 @@ describe('the Agent page', () => {
         'agent-model',
       ).textContent,
     ).toBe('claude-sonnet-5');
-    fireEvent.click(screen.getByTestId('agent-edit-kimi'));
+    await editAgent('kimi');
     const dialog = await screen.findByTestId('agent-dialog');
     expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
       'moonshotai/kimi-k2',
@@ -257,7 +274,7 @@ describe('the Agent page', () => {
 
   it('shows a Claude agent’s whole model id when editing it', async () => {
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+    await editAgent('sonnet');
     const dialog = await screen.findByTestId('agent-dialog');
     expect(within(dialog).getByTestId('agent-dialog-model').textContent).toBe(
       'claude-sonnet-5',
@@ -299,7 +316,7 @@ describe('the Agent page', () => {
     });
     const page = renderPage(<AgentsPage />, client);
     try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       const saved = {
         ...agents[0]!,
         description: 'Saved immediately',
@@ -319,7 +336,7 @@ describe('the Agent page', () => {
         expect(screen.queryByTestId('agent-good-at')).not.toBeInTheDocument(),
       );
       expect(client.isFetching({ queryKey: agentsKeys.agents })).toBe(1);
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       expect(await screen.findByTestId('agent-good-at')).toHaveValue(
         saved.description,
       );
@@ -358,7 +375,7 @@ describe('the Agent page', () => {
     });
     const page = renderPage(<AgentsPage />, client);
     try {
-      fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       const draft = 'Draft kept across background changes';
       fireEvent.change(screen.getByTestId('agent-good-at'), {
         target: { value: draft },
@@ -387,7 +404,7 @@ describe('the Agent page', () => {
       await act(async () => {
         resolveStale(stale);
       });
-      fireEvent.click(screen.getByTestId('agent-edit-sonnet'));
+      await editAgent('sonnet');
       expect(await screen.findByTestId('agent-good-at')).toHaveValue(draft);
       await act(async () => {
         finishStale([saved]);
@@ -396,217 +413,6 @@ describe('the Agent page', () => {
       page.unmount();
       client.clear();
     }
-  });
-
-  it('adds one model from the available models drawer through the confirm step, starting from the suggestion', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    // The claude group has one model, at or under the default-expand threshold, so it opens without a click.
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    const goodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-opus-5-5',
-    );
-    expect(goodAt).toHaveValue('modelSuggestions.design');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
-      ).toEqual([
-        {
-          tool: 'claude',
-          model: 'claude-opus-5-5',
-          description: 'modelSuggestions.design',
-        },
-      ]),
-    );
-  });
-
-  it('prefills an out-of-catalog model and replaces or undoes its draft without saving', async () => {
-    availableRows.claude = [
-      {
-        ...availableRows.claude![0]!,
-        model: 'claude-haiku-5-5',
-        suggestion: null,
-      },
-    ];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-haiku-5-5',
-      ),
-    );
-    const input = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-haiku-5-5',
-    );
-    expect(input).toHaveValue('modelSuggestions.small');
-    await chooseTemplate(drawer, 'routine');
-    expect(input).toHaveValue('modelSuggestions.routine');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
-    fireEvent.click(
-      within(drawer).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue('modelSuggestions.small');
-    await chooseTemplate(drawer, 'review');
-    expect(input).toHaveValue('modelSuggestions.review');
-    fireEvent.change(input, { target: { value: 'Edited template' } });
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')[0]?.json).toMatchObject({
-        model: 'claude-haiku-5-5',
-        description: 'Edited template',
-      }),
-    );
-  });
-
-  it('restores the exact pre-replacement text and keeps only one undo step while editing', async () => {
-    const original = '  Original description\n原文  ';
-    agents[0] = { ...agents[0]!, description: original };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const input = within(dialog).getByTestId('agent-good-at');
-    expect(input).toHaveValue(original);
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.change(input, { target: { value: 'Edited after selection' } });
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue(original);
-    expect(callsTo('PATCH', 'agents/sonnet')).toHaveLength(0);
-    await chooseTemplate(dialog, 'routine');
-    await chooseTemplate(dialog, 'large');
-    expect(input).toHaveValue('modelSuggestions.large');
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(input).toHaveValue('modelSuggestions.routine');
-    expect(
-      within(dialog).queryByRole('button', { name: 'goodAtTemplates.undo' }),
-    ).not.toBeInTheDocument();
-    fireEvent.click(within(dialog).getByTestId('agent-dialog-save'));
-    await waitFor(() =>
-      expect(callsTo('PATCH', 'agents/sonnet')[0]?.json).toMatchObject({
-        description: 'modelSuggestions.routine',
-      }),
-    );
-  });
-
-  it('keeps an existing empty description empty and lets a template fill it immediately', async () => {
-    agents[0] = { ...agents[0]!, description: null };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-    await chooseTemplate(dialog, 'explanation');
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.explanation',
-    );
-    fireEvent.click(
-      within(dialog).getByRole('button', { name: 'goodAtTemplates.undo' }),
-    );
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue('');
-  });
-
-  it('fills and undoes a template using the keyboard without opening another dialog', async () => {
-    const user = userEvent.setup();
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agent-edit-sonnet'));
-    const dialog = await screen.findByTestId('agent-dialog');
-    const trigger = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.fill',
-    });
-    trigger.focus();
-    await user.keyboard('{ArrowDown}');
-    await screen.findByRole('menuitem', { name: 'goodAtTemplates.design' });
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'modelSuggestions.design',
-    );
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    const undo = within(dialog).getByRole('button', {
-      name: 'goodAtTemplates.undo',
-    });
-    undo.focus();
-    await user.keyboard('{Enter}');
-    expect(within(dialog).getByTestId('agent-good-at')).toHaveValue(
-      'Small changes',
-    );
-    expect(trigger).toHaveFocus();
-  });
-
-  it('shows a group’s setup guidance even when it already has a model with an agent', async () => {
-    availableGroups = [
-      {
-        tool: 'goose',
-        modelCount: 1,
-        runnerCount: 1,
-        status: 'needsSetup',
-        statusDetail: 'No provider configured; run `goose configure`.',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.goose = [
-      {
-        tool: 'goose',
-        model: 'already-added',
-        agentId: 'goose-already-added',
-        status: 'enabled',
-        recommended: false,
-        suggestion: null,
-        availability: 'needsSetup',
-        runners: { ready: 0, total: 1, names: [] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-needsSetup'),
-    );
-    expect(
-      within(drawer).getByTestId('available-models-filter-available'),
-    ).toHaveAttribute('aria-pressed', 'true');
-    expect(
-      within(drawer).getByTestId('available-models-filter-needsSetup'),
-    ).toHaveAttribute('aria-pressed', 'true');
-    // One model is at or under the default-expand threshold, so the group opens without a click.
-    expect(
-      await within(drawer).findByText('goose configure', { selector: 'code' }),
-    ).toBeInTheDocument();
-    expect(
-      await within(drawer).findByTestId('available-model-goose-already-added'),
-    ).toBeInTheDocument();
-  });
-
-  it('uses catalog names and secondary ids without repeating a matching group status', async () => {
-    availableRows.claude![0] = {
-      ...availableRows.claude![0]!,
-      displayModel: 'claude-opus-5-5',
-    };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const row = await screen.findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    expect(within(row).getByText('Claude · Opus 5.5')).toBeInTheDocument();
-    expect(within(row).getByText('claude-opus-5-5')).toBeInTheDocument();
-    expect(
-      within(row).queryByText('agents.available.status.available'),
-    ).toBeNull();
   });
 
   it('marks an enabled historical agent with no fitting runtime as currently unavailable', async () => {
@@ -619,613 +425,57 @@ describe('the Agent page', () => {
     const row = await screen.findByTestId('agent-sonnet');
     expect(within(row).getByText('agents.state.enabled')).toBeInTheDocument();
     expect(within(row).getByText('agents.unavailableNow')).toBeVisible();
+    // Why, in the tooltip, not a native title: keyboard focus shows it, as a tap does on a phone.
+    const tag = within(row).getByTestId('agent-unavailable-sonnet');
+    expect(row.querySelector('[title="agents.where.noneOnline"]')).toBeNull();
+    await userEvent.tab();
+    while (document.activeElement !== tag) await userEvent.tab();
+    expect(
+      await screen.findByTestId('agent-unavailable-reason'),
+    ).toHaveTextContent('agents.enable.noRunnerNow');
   });
 
-  it('filters mixed model states and counts through single, multiple, all and within-group searches', async () => {
-    const base = availableRows.claude![0]!;
-    availableRows.claude = [
-      ...Array.from({ length: 11 }, (_, index) => ({
-        ...base,
-        model: 'online-' + index,
-      })),
-      {
-        ...base,
-        model: 'historical-model',
-        agentId: 'historical-agent',
-        status: 'enabled',
-        availability: 'failed',
-        runners: { ready: 0, total: 1, names: [] },
+  it('says in the Source column and the tooltip why a Chat Agent cannot answer', async () => {
+    agents[0] = {
+      ...agents[0]!,
+      source: 'service',
+      tool: null,
+      chat: {
+        modelService: 'acme',
+        model: 'fast',
+        effort: null,
+        webSearch: true,
       },
-    ];
-    availableGroups[0] = { ...availableGroups[0]!, modelCount: 12 };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const group = () =>
-      within(drawer).getByTestId('available-models-group-claude');
-    const count = async (n: number): Promise<void> => {
-      await waitFor(() =>
-        expect(group()).toHaveTextContent('count=' + n + ','),
-      );
+      serviceTitle: 'Acme AI',
+      serviceProblem: 'off',
+      unusable: 'serviceUnavailable',
     };
-    const filter = (name: string): void =>
-      fireEvent.click(
-        within(drawer).getByTestId('available-models-filter-' + name),
-      );
-    // A ready sibling must not hide the historical model when only failure is selected.
-    filter('failed');
-    filter('available');
-    const historical = await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    await count(1);
-    expect(
-      within(historical).getByText('agents.available.status.failed'),
-    ).toBeInTheDocument();
-    expect(
-      within(drawer).queryByTestId('available-model-claude-online-0'),
-    ).toBeNull();
-    filter('available');
-    await count(12);
-    // The bigger group collapses by default; expand it to verify both actual rows and their different badges.
-    if (group().getAttribute('aria-expanded') === 'false')
-      fireEvent.click(group());
-    await within(drawer).findByTestId('available-model-claude-online-0');
-    await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    expect(
-      within(drawer).getAllByTestId(/^available-model-claude-/u),
-    ).toHaveLength(12);
-    const search = () =>
-      within(drawer).getByTestId('available-models-group-search-claude');
-    fireEvent.change(search(), { target: { value: 'historical' } });
-    await count(1);
-    await waitFor(() =>
-      expect(
-        within(drawer).getAllByTestId(/^available-model-claude-/u),
-      ).toHaveLength(1),
-    );
-    fireEvent.change(search(), { target: { value: 'online' } });
-    await count(11);
-    await waitFor(() =>
-      expect(
-        within(drawer).queryByTestId('available-model-claude-historical-model'),
-      ).toBeNull(),
-    );
-    fireEvent.change(search(), { target: { value: '' } });
-    await count(12);
-    // Clear both choices: this means no status restriction, not an empty result.
-    filter('available');
-    filter('failed');
-    await count(12);
-    await within(drawer).findByTestId(
-      'available-model-claude-historical-model',
-    );
-    fireEvent.change(search(), { target: { value: 'historical' } });
-    await count(1);
-    await waitFor(() =>
-      expect(
-        within(drawer).getAllByTestId(/^available-model-claude-/u),
-      ).toHaveLength(1),
-    );
-    filter('available');
-    await count(0);
-    expect(search()).toHaveValue('historical');
-    expect(
-      within(drawer).getByText('agents.available.noModels'),
-    ).toBeInTheDocument();
-  });
-
-  it('retains no-model setup guidance with no status filter and avoids a row request', async () => {
-    availableGroups = [
-      {
-        tool: 'goose',
-        modelCount: 0,
-        runnerCount: 1,
-        status: 'needsSetup',
-        statusDetail: 'Configure a provider.',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows = {};
     renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-available'),
+    const row = await screen.findByTestId('agent-sonnet');
+    expect(within(row).getByTestId('agent-source')).toHaveTextContent(
+      'agents.source.serviceOff(service=Acme AI)',
     );
-    await within(drawer).findByTestId('available-models-group-goose');
+    await userEvent.click(within(row).getByTestId('agent-unavailable-sonnet'));
     expect(
-      await within(drawer).findByText('goose configure', { selector: 'code' }),
-    ).toBeInTheDocument();
-    expect(
-      callsTo('GET', 'agents/availableModels').filter(
-        (call) => call.query?.tool === 'goose',
-      ),
-    ).toHaveLength(0);
-  });
-
-  it('keeps merged status pagination complete when one status runs out of pages sooner', async () => {
-    const base = availableRows.claude![0]!;
-    availableRows.claude = [
-      ...Array.from({ length: 51 }, (_, index) => ({
-        ...base,
-        model: 'online-' + index,
-      })),
-      { ...base, model: 'historical-model', availability: 'failed' },
-    ];
-    availableGroups[0] = { ...availableGroups[0]!, modelCount: 52 };
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-filter-failed'),
-    );
-    const group = await within(drawer).findByTestId(
-      'available-models-group-claude',
-    );
-    await waitFor(() => expect(group).toHaveTextContent('count=52,'));
-    fireEvent.click(group);
-    const more = await within(drawer).findByRole('button', {
-      name: 'agents.loadMore',
-    });
-    fireEvent.click(more);
-    await waitFor(() =>
-      expect(
-        within(drawer).queryByRole('button', { name: 'agents.loadMore' }),
-      ).toBeNull(),
-    );
-    const queries = callsTo('GET', 'agents/availableModels').filter(
-      (call) => call.query?.tool === 'claude',
-    );
-    expect(
-      queries.some(
-        (call) => call.query?.page === 2 && call.query.status === 'available',
-      ),
-    ).toBe(true);
-    expect(
-      queries.some(
-        (call) => call.query?.page === 2 && call.query.status === 'failed',
-      ),
-    ).toBe(true);
-    expect(group).toHaveTextContent('count=52,');
-  });
-
-  it('selects several models across the group, edits one good-at, and adds them at once from the confirm step', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'unknown-model',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-unknown-model',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    // Unknown families stay empty until the admin writes a description or chooses a template.
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-unknown-model',
-    );
-    expect(fableGoodAt).toHaveValue('');
-    expect(fableGoodAt).toHaveAttribute('aria-invalid', 'true');
-    expect(
-      within(drawer).getByText('agents.enable.goodAtRequired'),
-    ).toBeVisible();
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeDisabled();
-    fireEvent.change(fableGoodAt, { target: { value: '   ' } });
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeDisabled();
-    fireEvent.change(fableGoodAt, { target: { value: 'Fable good at' } });
-    expect(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    ).toBeEnabled();
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2),
-    );
-    const bodies = callsTo('POST', 'agents/runnerAgents').map(
-      (call) => call.json as { model: string; description: string },
-    );
-    expect(new Set(bodies.map((body) => body.model))).toEqual(
-      new Set(['claude-opus-5-5', 'unknown-model']),
-    );
-    expect(
-      bodies.find((body) => body.model === 'unknown-model')?.description,
-    ).toBe('Fable good at');
-  });
-
-  it('keeps a failed row’s typed text and real error on screen instead of closing when every add fails', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    api.routes['POST agents/runnerAgents'] = () => {
-      throw new FakeApiError(409, 'AGENT_NAME_TAKEN');
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    // The drawer stays open at the confirm step, with the typed text and the real reason still showing, instead of
-    // being discarded by a close that assumed the failure meant the agent already existed.
-    await waitFor(() =>
-      expect(
-        screen.getByTestId('available-model-error-claude-claude-opus-5-5'),
-      ).toHaveTextContent('errors.AGENT_NAME_TAKEN'),
-    );
-    expect(
-      await within(drawer).findByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('modelSuggestions.design');
-    expect(screen.queryByTestId('available-models-drawer')).toBeInTheDocument();
-  });
-
-  it('owns delayed submissions across both steps, blocks dismissal and preserves failed drafts until retry succeeds', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    const input = within(drawer).getByTestId(
-      'available-model-good-at-claude-claude-opus-5-5',
-    );
-    fireEvent.change(input, {
-      target: { value: 'Preserved custom description' },
-    });
-    let reject!: (reason: unknown) => void;
-    api.routes['POST agents/runnerAgents'] = () =>
-      new Promise((_resolve, fail) => {
-        reject = fail;
-      });
-    const submit = within(drawer).getByTestId(
-      'available-models-confirm-submit',
-    );
-    const form = submit.getAttribute('form')!;
-    fireEvent.submit(document.getElementById(form)!);
-    fireEvent.submit(document.getElementById(form)!);
-    await waitFor(() =>
-      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(1),
-    );
-    expect(submit).toBeDisabled();
-    const back = within(drawer).getByRole('button', { name: 'actions.back' });
-    expect(back).toBeDisabled();
-    fireEvent.click(back);
-    fireEvent.keyDown(drawer, { key: 'Escape' });
-    expect(drawer).toBeInTheDocument();
-    expect(drawer).toHaveAttribute('aria-busy', 'true');
-    expect(
-      within(drawer).queryByRole('button', { name: 'actions.close' }),
-    ).not.toBeInTheDocument();
-    await act(async () => {
-      reject(new FakeApiError(409, 'AGENT_NAME_TAKEN'));
-    });
-    await waitFor(() => expect(submit).toBeEnabled());
-    fireEvent.click(back);
-    fireEvent.click(
-      await within(drawer).findByTestId('available-models-add-selected'),
-    );
-    expect(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('Preserved custom description');
-    expect(
-      within(drawer).getByTestId(
-        'available-model-error-claude-claude-opus-5-5',
-      ),
-    ).toHaveTextContent('errors.AGENT_NAME_TAKEN');
-    api.routes['POST agents/runnerAgents'] = () => {
-      agents.push(agent('created', { name: 'Added from retry' }));
-      return { id: 'created' };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    expect(await screen.findByTestId('agent-created')).toHaveTextContent(
-      'Added from retry',
-    );
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2);
-    fireEvent.click(screen.getByTestId('agents-available-open'));
-    expect(
-      await screen.findByTestId('available-models-add-selected'),
-    ).toBeDisabled();
-  });
-
-  it('discards cancelled selections and drafts when closing and entering the flow again', async () => {
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    fireEvent.click(
-      await within(drawer).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    fireEvent.change(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-      { target: { value: 'Cancelled draft' } },
-    );
-    fireEvent.click(
-      within(drawer).getByRole('button', { name: 'actions.back' }),
-    );
-    fireEvent.click(
-      within(drawer).getAllByRole('button', { name: 'actions.close' }).at(-1)!,
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    fireEvent.click(screen.getByTestId('agents-available-open'));
-    const reopened = await screen.findByTestId('available-models-drawer');
-    expect(
-      within(reopened).getByTestId('available-models-add-selected'),
-    ).toBeDisabled();
-    fireEvent.click(
-      await within(reopened).findByTestId(
-        'available-model-create-claude-claude-opus-5-5',
-      ),
-    );
-    expect(
-      within(reopened).getByTestId(
-        'available-model-good-at-claude-claude-opus-5-5',
-      ),
-    ).toHaveValue('modelSuggestions.design');
-    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
-  });
-
-  it('drops only the models that were added after a partial failure, keeping the failed one selected with its own error', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'claude-fable-5-1',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-claude-fable-5-1',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-fable-5-1',
-    );
-    fireEvent.change(fableGoodAt, { target: { value: 'Fable good at' } });
-    // Opus succeeds; Fable fails with a real, specific reason.
-    api.routes['POST agents/runnerAgents'] = (request) => {
-      const body = request.json as { model: string; description: string };
-      if (body.model === 'claude-fable-5-1')
-        throw new FakeApiError(400, 'GOOD_AT_REQUIRED');
-      return {
-        id: `claude-${body.model}`,
-        name: `Created · ${body.model}`,
-        status: 'enabled',
-        description: body.description,
-      };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    // Opus is gone from the confirm step (it succeeded); Fable remains, with its typed text and its own real error.
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-model-good-at-claude-claude-opus-5-5'),
-      ).not.toBeInTheDocument(),
-    );
-    expect(
-      within(drawer).getByTestId(
-        'available-model-good-at-claude-claude-fable-5-1',
-      ),
-    ).toHaveValue('Fable good at');
-    expect(
-      within(drawer).getByTestId(
-        'available-model-error-claude-claude-fable-5-1',
-      ),
-    ).toHaveTextContent('errors.GOOD_AT_REQUIRED');
-    // Retrying submits only what remains (Fable), and it now succeeds.
-    api.routes['POST agents/runnerAgents'] = (request) => {
-      const body = request.json as { model: string; description: string };
-      return {
-        id: `claude-${body.model}`,
-        name: `Created · ${body.model}`,
-        status: 'enabled',
-        description: body.description,
-      };
-    };
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-confirm-submit'),
-    );
-    await waitFor(() =>
-      expect(
-        screen.queryByTestId('available-models-drawer'),
-      ).not.toBeInTheDocument(),
-    );
-    const bodies = callsTo('POST', 'agents/runnerAgents').map(
-      (call) => (call.json as { model: string }).model,
-    );
-    expect(bodies.filter((model) => model === 'claude-fable-5-1')).toHaveLength(
-      2,
-    );
-    expect(bodies.filter((model) => model === 'claude-opus-5-5')).toHaveLength(
-      1,
-    );
-  });
-
-  it('keeps the selection and typed good-at text when going back from the confirm step', async () => {
-    availableGroups = [
-      {
-        tool: 'claude',
-        modelCount: 2,
-        runnerCount: 1,
-        status: 'available',
-        recommendedCount: 0,
-      },
-    ];
-    availableRows.claude = [
-      ...availableRows.claude!,
-      {
-        tool: 'claude',
-        model: 'claude-fable-5-1',
-        agentId: null,
-        status: null,
-        recommended: false,
-        suggestion: null,
-        availability: 'available',
-        runners: { ready: 1, total: 1, names: ['runner-1'] },
-      },
-    ];
-    renderPage(<AgentsPage />);
-    fireEvent.click(await screen.findByTestId('agents-available-open'));
-    const drawer = await screen.findByTestId('available-models-drawer');
-    const opus = await within(drawer).findByTestId(
-      'available-model-claude-claude-opus-5-5',
-    );
-    fireEvent.click(within(opus).getByRole('checkbox'));
-    const fable = await within(drawer).findByTestId(
-      'available-model-claude-claude-fable-5-1',
-    );
-    fireEvent.click(within(fable).getByRole('checkbox'));
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    const fableGoodAt = await within(drawer).findByTestId(
-      'available-model-good-at-claude-claude-fable-5-1',
-    );
-    fireEvent.change(fableGoodAt, { target: { value: 'Draft text' } });
-    fireEvent.click(within(drawer).getByText('actions.back'));
-    // Both checkboxes are still checked after going back to the selection step.
-    expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-opus-5-5',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    expect(
-      within(
-        await within(drawer).findByTestId(
-          'available-model-claude-claude-fable-5-1',
-        ),
-      ).getByRole('checkbox'),
-    ).toBeChecked();
-    fireEvent.click(
-      within(drawer).getByTestId('available-models-add-selected'),
-    );
-    expect(
-      await within(drawer).findByTestId(
-        'available-model-good-at-claude-claude-fable-5-1',
-      ),
-    ).toHaveValue('Draft text');
+      await screen.findByTestId('agent-unavailable-reason'),
+    ).toHaveTextContent('agents.unusable.serviceOff(service=Acme AI)');
   });
 
   it('offers no change to who does not manage agents', async () => {
+    granted.delete('agents.agents/manage');
     agents = agents.map((each) => ({ ...each, canEdit: false }));
     renderPage(<AgentsPage />);
-    await screen.findByTestId('agent-sonnet');
-    expect(screen.queryByTestId('agent-edit-sonnet')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('agent-edit-kimi')).not.toBeInTheDocument();
+    await screen.findByTestId('agent-view-sonnet');
+    expect(
+      screen.queryByTestId('agent-actions-sonnet'),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('agents-available-open'),
+    ).not.toBeInTheDocument();
   });
 
-  it('shows a reader an agent’s settings, business actions, default skills and runs without a way to change them', async () => {
-    agents = agents.map((each) => ({
-      ...each,
-      canEdit: false,
-      actions: ['crm.deals/comment'],
-    }));
-    api.routes['agents/actions'] = () => [
-      {
-        key: 'crm.deals/comment',
-        group: 'crm.deals',
-        title: { key: 'Comment on deals', ns: 'crm' },
-      },
-      { key: 'crm.deals/delete', group: 'crm.deals' },
-      {
-        key: 'crm.deals/purge',
-        group: 'crm.deals',
-        title: { key: 'Purge deals', ns: 'crm' },
-        grantable: false,
-        reason: { key: 'Only a person purges deals', ns: 'crm' },
-      },
-    ];
-    api.routes['agents/users'] = () => [{ id: 'bob', name: 'Bob' }];
-    api.routes['agents/sonnet/reach'] = () => ({ userId: 'bob', actions: [] });
-    api.routes['agents/skillAttachments/global/default'] = () => ({
-      skillIds: ['s1'],
-    });
-    api.routes['agents/skills'] = () => [
-      { id: 's1', name: 'reviewing', description: 'Review changes.' },
-      { id: 's2', name: 'unused', description: 'Not a default.' },
-    ];
-    api.routes['agents/runs'] = () => [];
+  it('shows a reader an agent’s settings on one page without a way to change them', async () => {
+    agents = agents.map((each) => ({ ...each, canEdit: false }));
     renderPage(<AgentsPage />);
     fireEvent.click(await screen.findByTestId('agent-view-sonnet'));
     const sheet = await screen.findByTestId('agent-dialog');
@@ -1233,42 +483,1548 @@ describe('the Agent page', () => {
       await within(sheet).findByTestId('agent-summary'),
     ).toBeInTheDocument();
     expect(within(sheet).queryByTestId('agent-dialog-save')).toBeNull();
-    const user = userEvent.setup();
-    await user.click(within(sheet).getByTestId('agent-tab-actions'));
-    const actions = await within(sheet).findByTestId('agent-actions');
-    expect(within(actions).getByText('Comment on deals')).toBeInTheDocument();
-    expect(within(actions).queryByText('crm.deals/delete')).toBeNull();
-    // What no agent takes is listed apart, with why.
-    const human = within(actions).getByTestId('agent-actions-human-only');
-    expect(within(human).getByText('Purge deals')).toHaveAttribute(
-      'title',
-      'Only a person purges deals',
+    // Settings only: no business actions, skills or runs pages.
+    expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
+    expect(within(sheet).queryByTestId('agent-tab-runs')).toBeNull();
+    expect(within(sheet).getByTestId('agent-good-at')).toBeDisabled();
+    expect(within(sheet).getByTestId('agent-name')).toBeDisabled();
+  });
+
+  const chatAgent = (id: string, overrides: Partial<AgentView> = {}) =>
+    agent(id, {
+      name: `DeepSeek · ${id}`,
+      source: 'service',
+      tool: null,
+      model: id,
+      modelEntries: [],
+      chat: {
+        modelService: 'deepseek',
+        model: id,
+        effort: 'low',
+        webSearch: true,
+      },
+      effort: 'low',
+      efforts: ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'],
+      runners: { team: 0, personal: 0, mine: 0, names: [] },
+      serviceTitle: 'DeepSeek',
+      canDelete: true,
+      ...overrides,
+    });
+  const deepseek = {
+    name: 'deepseek',
+    title: 'DeepSeek',
+    provider: 'deepseek',
+    baseUrl: null,
+    apiKeySet: true,
+    enabled: true,
+    models: [
+      { value: 'flash', label: 'flash', kind: 'chat', dimensions: null },
+      { value: 'reasoner', label: 'reasoner', kind: 'chat', dimensions: null },
+      { value: 'embed', label: 'embed', kind: 'embedding', dimensions: null },
+    ],
+  };
+
+  it('lists Chat Agents and Coding Agents together, filtered by type and search', async () => {
+    agents = [...agents, chatAgent('flash', { description: 'Quick answers' })];
+    renderPage(<AgentsPage />);
+    const row = await screen.findByTestId('agent-flash');
+    expect(row).toHaveAttribute('data-kind', 'chat');
+    expect(within(row).getByTestId('agent-source')).toHaveTextContent(
+      'DeepSeek',
     );
-    // A person's preview: struck through where their roles grant nothing, with the way to grant it.
-    await user.click(
-      within(actions).getByRole('combobox', {
-        name: 'agents.detail.reachPick',
+    expect(within(row).getByTestId('agent-model')).toHaveTextContent('flash');
+    fireEvent.click(screen.getByTestId('agents-kind-chat'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-sonnet')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('agents-kind-coding'));
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-flash')).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByTestId('agents-kind-all'));
+    // The search matches what the list shows: a name, a model id or a source, not the hidden good-at text.
+    fireEvent.change(screen.getByTestId('agents-search'), {
+      target: { value: 'quick' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-flash')).not.toBeInTheDocument(),
+    );
+    fireEvent.change(screen.getByTestId('agents-search'), {
+      target: { value: 'deepseek' },
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId('agent-sonnet')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByTestId('agent-flash')).toBeInTheDocument();
+  });
+
+  it('edits a Chat Agent on one settings page with read-only source and web search', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['PATCH agents/flash'] = () => chatAgent('flash');
+    renderPage(<AgentsPage />);
+    await editAgent('flash');
+    const sheet = await screen.findByTestId('agent-dialog');
+    expect(within(sheet).getByTestId('agent-dialog-source')).toHaveTextContent(
+      'DeepSeek',
+    );
+    expect(within(sheet).queryByTestId('agent-tab-actions')).toBeNull();
+    expect(within(sheet).queryByTestId('agent-permission-plan')).toBeNull();
+    expect(within(sheet).getByText('agents.menu.statusHint')).toBeVisible();
+    expect(
+      within(sheet).queryByRole('button', { name: 'agents.settings.delete' }),
+    ).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('agent-web-search'));
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(callsTo('PATCH', 'agents/flash').map((call) => call.json)).toEqual(
+        [
+          expect.objectContaining({
+            webSearch: false,
+            effort: 'low',
+            chatRoles: null,
+            expectedRevision: 1,
+          }),
+        ],
+      ),
+    );
+  });
+
+  it.each(['sonnet', 'flash'])(
+    'changes %s status in the row menu using the current revision',
+    async (id) => {
+      agents = [...agents, chatAgent('flash')];
+      api.routes[`PATCH agents/${id}`] = (request) => {
+        const { enabled, expectedRevision } = request.json as {
+          enabled: boolean;
+          expectedRevision: number;
+        };
+        const current = agents.find((item) => item.id === id)!;
+        expect(expectedRevision).toBe(current.revision);
+        const saved: AgentView = {
+          ...current,
+          status: enabled ? 'enabled' : 'disabled',
+          revision: current.revision + 1,
+        };
+        agents = agents.map((item) => (item.id === id ? saved : item));
+        return saved;
+      };
+      renderPage(<AgentsPage />);
+      let menu = await openMenu(id);
+      if (id === 'sonnet') {
+        expect(
+          within(menu).queryByRole('menuitem', {
+            name: 'agents.settings.delete',
+          }),
+        ).toBeNull();
+      }
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.menu.disable' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId(`agent-${id}`)).toBeNull(),
+      );
+      expect(screen.queryByRole('dialog')).toBeNull();
+      expect(toasts.at(-1)?.title).toContain('agents.menu.disabled');
+      fireEvent.click(screen.getByTestId('agents-filter-disabled'));
+      menu = await openMenu(id);
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.menu.enable' }),
+      );
+      await waitFor(() =>
+        expect(screen.queryByTestId(`agent-${id}`)).toBeNull(),
+      );
+      expect(toasts.at(-1)?.title).toContain('agents.menu.enabled');
+      fireEvent.click(screen.getByTestId('agents-filter-enabled'));
+      expect(await screen.findByTestId(`agent-${id}`)).toHaveAttribute(
+        'data-state',
+        'enabled',
+      );
+    },
+  );
+
+  it('deletes a Chat Agent only after confirmation and makes its model selectable again', async () => {
+    agents = [...agents, chatAgent('flash')];
+    granted.add('agents.services/read');
+    api.routes['agents/services'] = () => [deepseek];
+    api.routes['DELETE agents/flash'] = () => {
+      agents = agents.filter((item) => item.id !== 'flash');
+      return undefined;
+    };
+    renderPage(<AgentsPage />);
+    const confirmDelete = async () => {
+      const menu = await openMenu('flash');
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'agents.settings.delete' }),
+      );
+      return screen.findByRole('alertdialog');
+    };
+    let confirmation = await confirmDelete();
+    await userEvent.click(
+      within(confirmation).getByRole('button', { name: 'actions.cancel' }),
+    );
+    expect(callsTo('DELETE', 'agents/flash')).toHaveLength(0);
+    confirmation = await confirmDelete();
+    await userEvent.click(
+      within(confirmation).getByRole('button', {
+        name: 'agents.settings.delete',
       }),
     );
-    await user.click(await screen.findByRole('option', { name: 'Bob' }));
-    const reach = within(actions).getByTestId('agent-reach');
-    expect(
-      await within(reach).findByText(/agents\.detail\.reachNone/u),
-    ).toBeInTheDocument();
-    expect(within(reach).getByText('Comment on deals')).not.toHaveAttribute(
-      'data-held',
+    await waitFor(() => expect(screen.queryByTestId('agent-flash')).toBeNull());
+    expect(callsTo('DELETE', 'agents/flash')).toHaveLength(1);
+    const drawer = await openAdd();
+    const model = await within(drawer).findByTestId('add-agent-model-flash');
+    expect(within(model).getByRole('checkbox')).toBeEnabled();
+    expect(within(model).getByRole('checkbox')).not.toBeChecked();
+  });
+
+  it('sets a Coding Agent’s permission level', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['PATCH agents/sonnet'] = () => agents[0];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const sheet = await screen.findByTestId('agent-dialog');
+    expect(within(sheet).queryByTestId('agent-web-search')).toBeNull();
+    fireEvent.click(within(sheet).getByTestId('agent-permission-plan'));
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
+      ).toEqual([expect.objectContaining({ permissionMode: 'plan' })]),
     );
-    expect(callsTo('GET', 'agents/sonnet/reach')[0]?.query).toMatchObject({
-      userId: 'bob',
+  });
+  /** "Add agent", on the type given. */
+  async function openAdd(kind: 'chat' | 'coding' = 'chat') {
+    fireEvent.click(await screen.findByTestId('agents-available-open'));
+    const sheet = await screen.findByTestId('add-agent');
+    if (kind === 'coding')
+      fireEvent.click(within(sheet).getByTestId('agents-add-coding'));
+    return sheet;
+  }
+  const sectionOpen = (sheet: HTMLElement, testId: string) =>
+    within(sheet).getByTestId(testId).hasAttribute('data-open');
+
+  it('adds Chat Agents by checking models across a service, turning the models on in the service', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/services'] = () => [deepseek];
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: true,
+      items: [
+        { id: 'flash', kind: 'chat' },
+        { id: 'v4-pro', kind: 'chat' },
+        { id: 'embed-2', kind: 'embedding' },
+      ],
     });
-    await user.click(within(sheet).getByTestId('agent-tab-skills'));
-    const skills = await within(sheet).findByTestId('agent-skills');
-    expect(within(skills).getByText('reviewing')).toBeInTheDocument();
-    expect(within(skills).queryByText('unused')).toBeNull();
-    await user.click(within(sheet).getByTestId('agent-tab-runs'));
-    expect(await within(sheet).findByText('runs.empty')).toBeInTheDocument();
-    expect(callsTo('GET', 'agents/runs')[0]?.query).toMatchObject({
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    // The first source with models to add starts open; embedding models are not offered, and an added model stays in
+    // its source, checked and locked, naming its agent.
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    await within(source).findByTestId('add-agent-model-v4-pro');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(within(source).queryByTestId('add-agent-model-flash')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-model-embed')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-model-embed-2')).toBeNull();
+    const added = within(source).getByTestId('add-agent-added-flash');
+    expect(added).toHaveTextContent('agents.add.addedAs DeepSeek · flash');
+    expect(within(added).getByRole('checkbox')).toBeChecked();
+    expect(within(added).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent(
+      'agents.add.addedCount(count=1) / agents.add.total(count=3)',
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toBeDisabled();
+    fireEvent.click(
+      within(within(source).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(
+      within(within(source).getByTestId('add-agent-model-v4-pro')).getByRole(
+        'checkbox',
+      ),
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent('agents.add.chosen(count=2)');
+    // The defaults appear once a model is checked.
+    expect(within(sheet).getByTestId('add-agent-defaults')).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(
+      callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+    ).toEqual([
+      {
+        // Only what is new: the server adds it to what the service offers then.
+        addModels: [
+          { value: 'v4-pro', label: 'v4-pro', kind: 'chat', dimensions: null },
+        ],
+      },
+    ]);
+    expect(callsTo('POST', 'agents/chatAgents')[0]!.json).toEqual({
+      modelService: 'deepseek',
+      agents: ['reasoner', 'v4-pro'].map((model) => ({
+        model,
+        description: null,
+        effort: null,
+        chatRoles: null,
+        enabled: true,
+      })),
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId('add-agent')).not.toBeInTheDocument(),
+    );
+    expect(toasts.at(-1)).toMatchObject({
+      type: 'success',
+      title: 'agents.add.done(count=2)',
+    });
+  });
+
+  it('enables a disabled Chat Agent with its settings kept while adding a new one', async () => {
+    agents = [
+      ...agents,
+      chatAgent('flash'),
+      chatAgent('reasoner', {
+        status: 'disabled',
+        description: 'Long answers',
+        revision: 4,
+      }),
+    ];
+    const service = {
+      ...deepseek,
+      models: [
+        ...deepseek.models,
+        { value: 'v4', label: 'v4', kind: 'chat', dimensions: null },
+      ],
+    };
+    api.routes['agents/services'] = () => [service];
+    api.routes['PATCH agents/reasoner'] = () =>
+      chatAgent('reasoner', { revision: 5 });
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    // The enabled agent's model stays locked; the disabled one's can be checked, unchecked at first.
+    const disabled = await within(source).findByTestId(
+      'add-agent-disabled-reasoner',
+    );
+    expect(disabled).toHaveTextContent(
+      'agents.add.existingAgent DeepSeek · reasoneragents.add.existingDisabled',
+    );
+    expect(disabled).toHaveTextContent('agents.add.disabledTag');
+    expect(within(disabled).getByRole('checkbox')).not.toBeChecked();
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).toHaveTextContent(
+      'agents.add.addedCountDisabled(count=2,disabled=1) / agents.add.total(count=3)',
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-deepseek-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    // Selecting every addable model includes the disabled one.
+    fireEvent.click(
+      within(source).getByTestId('add-agent-select-all-deepseek'),
+    );
+    expect(within(disabled).getByRole('checkbox')).toBeChecked();
+    expect(disabled).toHaveTextContent(
+      'agents.add.willEnable DeepSeek · reasoneragents.add.keepSettings',
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitMixed(create=1,enable=1)',
+    );
+    expect(sheet).toHaveTextContent(
+      'agents.add.selectedMixed(count=2,create=1,enable=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'agents.add.doneMixed(create=1,enable=1)',
+      }),
+    );
+    // The disabled agent is enabled as it was, not created again; only the new model becomes an agent.
+    expect(
+      callsTo('PATCH', 'agents/reasoner').map((call) => call.json),
+    ).toEqual([{ enabled: true, expectedRevision: 4 }]);
+    expect(callsTo('POST', 'agents/chatAgents')[0]!.json).toMatchObject({
+      modelService: 'deepseek',
+      agents: [expect.objectContaining({ model: 'v4' })],
+    });
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+  });
+
+  it('enables a disabled Coding Agent instead of adding another, and counts only enabled ones as all added', async () => {
+    agents = [
+      ...agents,
+      agent('opus', {
+        name: 'Claude Code · Opus 5.5',
+        model: 'claude-opus-5-5',
+        status: 'disabled',
+        description: 'My own words',
+        revision: 7,
+      }),
+    ];
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      agentId: 'opus',
+      status: 'disabled',
+    };
+    api.routes['PATCH agents/opus'] = () =>
+      agent('opus', { status: 'enabled', revision: 8 });
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const row = await within(source).findByTestId('add-agent-disabled-opus');
+    // A source whose only model has a disabled agent still has a model to add: it opens, not marked all added.
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(
+      within(source).getByTestId('add-agent-source-claude-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitEnable(count=1)',
+    );
+    expect(sheet).toHaveTextContent(
+      'agents.add.selectedEnable(count=1,enable=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'success',
+        title: 'agents.add.doneEnable(count=1)',
+      }),
+    );
+    expect(callsTo('PATCH', 'agents/opus').map((call) => call.json)).toEqual([
+      { enabled: true, expectedRevision: 7 },
+    ]);
+    expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(0);
+  });
+
+  it('leaves a checked disabled Coding Agent disabled when its only runtime goes away before adding', async () => {
+    agents = [
+      ...agents,
+      agent('opus', {
+        name: 'Claude Code · Opus 5.5',
+        model: 'claude-opus-5-5',
+        status: 'disabled',
+        revision: 7,
+      }),
+    ];
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      agentId: 'opus',
+      status: 'disabled',
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const row = await within(source).findByTestId('add-agent-disabled-opus');
+    fireEvent.click(within(row).getByRole('checkbox'));
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitEnable(count=1)',
+    );
+    // The drawer stays open while the only runtime offering the model is revoked.
+    availableRows.claude![0] = {
+      ...availableRows.claude![0]!,
+      availability: 'unavailable',
+      runners: { ready: 0, total: 0, names: [] },
+    };
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        type: 'error',
+        title: expect.stringContaining('agents.add.notOfferedNow'),
+      }),
+    );
+    expect(callsTo('PATCH', 'agents/opus')).toHaveLength(0);
+    // The row is read again: no longer checkable, and nothing is left to add.
+    await waitFor(() =>
+      expect(
+        within(within(sheet).getByTestId('add-agent-disabled-opus')).getByRole(
+          'checkbox',
+        ),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toBeDisabled();
+  });
+
+  it('keeps a disabled Coding Agent whose model no runtime offers now out of reach, while another model of the tool is online', async () => {
+    agents = [
+      ...agents,
+      agent('offline', {
+        name: 'Claude Code · Offline',
+        model: 'claude-offline',
+        status: 'disabled',
+        revision: 3,
+      }),
+    ];
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-offline',
+      agentId: 'offline',
+      status: 'disabled',
+      availability: 'failed',
+      runners: { ready: 0, total: 1, names: [] },
+    });
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 2 };
+    api.routes['agents/chatRoles'] = () => [];
+    api.routes['POST agents/runnerAgents'] = () => agent('opus-new');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const offline = await within(source).findByTestId(
+      'add-agent-disabled-offline',
+    );
+    // Listed with its agent, marked unavailable now, but cannot be checked.
+    expect(offline).toHaveTextContent('agents.unavailableNow');
+    expect(within(offline).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    // It is neither counted as addable nor taken by Select all addable, and the tool is not all added.
+    expect(within(sheet).getByTestId('add-agent-search')).toHaveAttribute(
+      'placeholder',
+      'agents.add.search(count=1)',
+    );
+    expect(
+      within(source).getByTestId('add-agent-source-claude-header'),
+    ).not.toHaveTextContent('agents.add.allAdded');
+    fireEvent.click(
+      within(
+        within(source).getByTestId('add-agent-model-claude-opus-5-5'),
+      ).getByRole('checkbox'),
+    );
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitCount(count=1)',
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(1),
+    );
+    expect(callsTo('PATCH', 'agents/offline')).toHaveLength(0);
+  });
+
+  it('opens a disabled agent from a source that cannot be used now', async () => {
+    agents = [...agents, chatAgent('flash', { status: 'disabled' })];
+    api.routes['agents/services'] = () => [{ ...deepseek, apiKeySet: false }];
+    api.routes['agents/chatRoles'] = () => [];
+    granted.add('agents.services/read');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-source-deepseek-header'),
+    );
+    const row = await within(sheet).findByTestId('add-agent-disabled-flash');
+    expect(within(row).getByRole('checkbox')).toHaveAttribute(
+      'aria-disabled',
+      'true',
+    );
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'DeepSeek · flash' }),
+    );
+    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+      'DeepSeek · flash',
+    );
+  });
+
+  it('adds Coding Agents with the suggested good-at, or none, at the model default effort', async () => {
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-next-preview',
+      suggestion: null,
+    });
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 2 };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const source = await within(sheet).findByTestId('add-agent-source-claude');
+    const opus = await within(source).findByTestId(
+      'add-agent-model-claude-opus-5-5',
+    );
+    expect(opus).toHaveTextContent(
+      'agents.add.goodAt(text=modelSuggestions.design)',
+    );
+    const preview = within(source).getByTestId(
+      'add-agent-model-claude-next-preview',
+    );
+    expect(preview).not.toHaveTextContent('agents.add.goodAt');
+    fireEvent.click(within(source).getByTestId('add-agent-select-all-claude'));
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/runnerAgents')).toHaveLength(2),
+    );
+    expect(
+      callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
+    ).toEqual([
+      {
+        tool: 'claude',
+        model: 'claude-opus-5-5',
+        description: 'modelSuggestions.design',
+        effort: null,
+      },
+      {
+        tool: 'claude',
+        model: 'claude-next-preview',
+        description: null,
+        effort: null,
+      },
+    ]);
+  });
+
+  it('keeps one section open, opens every match while searching, and shows six models before more', async () => {
+    availableRows.claude = Array.from({ length: 8 }, (_, index) => ({
+      ...availableRows.claude![0]!,
+      model: `claude-model-${index + 1}`,
+      suggestion: null,
+    }));
+    availableGroups = [
+      { ...availableGroups[0]!, modelCount: 8 },
+      {
+        tool: 'codex',
+        modelCount: 1,
+        runnerCount: 2,
+        status: 'available',
+        recommendedCount: 0,
+      },
+    ];
+    availableRows.codex = [
+      {
+        ...availableRows.claude[0]!,
+        tool: 'codex',
+        model: 'gpt-6-luna-model-9',
+      },
+    ];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const claude = await within(sheet).findByTestId('add-agent-source-claude');
+    await within(claude).findByTestId('add-agent-model-claude-model-6');
+    expect(
+      within(claude).queryByTestId('add-agent-model-claude-model-7'),
+    ).toBeNull();
+    fireEvent.click(within(claude).getByTestId('add-agent-more-claude'));
+    expect(
+      within(claude).getByTestId('add-agent-model-claude-model-8'),
+    ).toBeInTheDocument();
+    // Opening another source closes the first.
+    fireEvent.click(within(sheet).getByTestId('add-agent-source-codex-header'));
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(false);
+    // A search opens every source with a match and hides the others.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'model' },
+    });
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true);
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'luna' },
+    });
+    expect(within(sheet).queryByTestId('add-agent-source-claude')).toBeNull();
+    // Clearing it goes back to the default.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: '' },
+    });
+    expect(sectionOpen(sheet, 'add-agent-source-claude')).toBe(true);
+    expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(false);
+  });
+
+  it('keeps a tool that needs sign-in and a service without a key in their own sections, fixing the key in place', async () => {
+    // As the server answers: a tool that is not signed in counts no models, so they come from the runtime's report.
+    availableGroups.push({
+      tool: 'gemini',
+      modelCount: 0,
+      runnerCount: 1,
+      status: 'needsSetup',
+      recommendedCount: 0,
+    });
+    // The runtime list carries no models; the runtime's own report does.
+    const reported = runner('r1', {
+      name: 'dev-2',
+      tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
+    });
+    api.routes['agents/runners'] = () => [reported];
+    api.routes['agents/runners/r1'] = () => ({
+      ...reported,
+      tools: [
+        {
+          kind: 'gemini',
+          version: '1.4.0',
+          authenticated: false,
+          status: 'needsLogin',
+          statusReason: 'notLoggedIn',
+          models: [{ id: 'gemini-3-pro', name: 'Gemini 3 Pro' }],
+        },
+      ],
+    });
+    let keyWorks = false;
+    api.routes['agents/services'] = () => [
+      { ...deepseek, apiKeySet: keyWorks },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      keyWorks
+        ? { ok: true, items: [{ id: 'reasoner', kind: 'chat' }] }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    let sheet = await openAdd('coding');
+    // Listed after the tools with models to add, in its own order, closed, with its status in the header.
+    const gemini = await within(sheet).findByTestId('add-agent-source-gemini');
+    expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(false);
+    expect(
+      within(gemini).getByTestId('add-agent-source-gemini-header'),
+    ).toHaveTextContent('agents.add.runtime.signIn');
+    fireEvent.click(
+      within(sheet).getByTestId('add-agent-source-gemini-header'),
+    );
+    expect(
+      within(gemini).getByTestId('add-agent-fix-gemini'),
+    ).toHaveTextContent('agents.add.why.signIn');
+    // Its models are listed but cannot be checked.
+    expect(
+      within(
+        within(gemini).getByTestId('add-agent-model-gemini-3-pro'),
+      ).getByRole('checkbox'),
+    ).toHaveAttribute('aria-disabled', 'true');
+
+    fireEvent.click(within(sheet).getByTestId('agents-add-chat'));
+    sheet = screen.getByTestId('add-agent');
+    const service = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    // With nothing to add anywhere, the form that adds a service opens instead.
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(false);
+    fireEvent.click(
+      within(sheet).getByTestId('add-agent-source-deepseek-header'),
+    );
+    expect(
+      within(service).getByTestId('add-agent-fix-deepseek'),
+    ).toHaveTextContent('agents.add.why.keyMissing');
+    expect(
+      within(within(service).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    ).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.change(within(sheet).getByTestId('add-agent-fix-key-deepseek'), {
+      target: { value: 'sk-wrong' },
+    });
+    fireEvent.click(within(sheet).getByTestId('add-agent-fix-save-deepseek'));
+    expect(await within(sheet).findByRole('alert')).toHaveTextContent(
+      '401 Unauthorized',
+    );
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(within(sheet).getByTestId('add-agent-fix-save-deepseek'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+      ).toEqual([{ apiKey: 'sk-wrong' }]),
+    );
+    // Fixed, it stays open and its models can be checked.
+    await waitFor(() =>
+      expect(
+        within(
+          within(service).getByTestId('add-agent-model-reasoner'),
+        ).getByRole('checkbox'),
+      ).not.toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(within(service).queryByTestId('add-agent-fix-deepseek')).toBeNull();
+  });
+
+  it('marks a service without models as connected, not all added, with adding by id open', async () => {
+    api.routes['agents/services'] = () => [{ ...deepseek, models: [] }];
+    api.routes['POST agents/discoverModels'] = () => ({ ok: true, items: [] });
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const header = await within(sheet).findByTestId(
+      'add-agent-source-deepseek-header',
+    );
+    expect(header).toHaveTextContent('agents.add.connected');
+    expect(header).not.toHaveTextContent('agents.add.allAdded');
+    const source = within(sheet).getByTestId('add-agent-source-deepseek');
+    expect(source).toHaveTextContent('agents.add.noModels');
+    // Typing an id is the only way here, so its input is open already.
+    expect(
+      within(source).getByTestId('add-agent-by-id-input-deepseek'),
+    ).toBeInTheDocument();
+  });
+
+  it('adds a chat model by its id, turning it on in the service only once checked and added', async () => {
+    agents = [...agents, chatAgent('flash')];
+    api.routes['agents/services'] = () => [
+      deepseek,
+      { ...deepseek, name: 'moonshot', title: 'Moonshot', models: [] },
+    ];
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: true,
+      items: [{ id: 'flash', kind: 'chat' }],
+    });
+    api.routes['PATCH agents/services/deepseek'] = () => deepseek;
+    api.routes['POST agents/chatAgents'] = (request) =>
+      (request.json as { agents: { model: string }[] }).agents.map((item) =>
+        chatAgent(item.model),
+      );
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    // Searching unmounts the section, so it is looked up again each time.
+    await within(sheet).findByTestId('add-agent-model-reasoner');
+    const source = () => within(sheet).getByTestId('add-agent-source-deepseek');
+    fireEvent.click(within(source()).getByTestId('add-agent-by-id-deepseek'));
+    const note = () =>
+      within(source()).getByTestId('add-agent-by-id-note-deepseek');
+    const typeId = (value: string) => {
+      fireEvent.change(
+        within(source()).getByTestId('add-agent-by-id-input-deepseek'),
+        { target: { value } },
+      );
+      fireEvent.submit(
+        within(source()).getByTestId('add-agent-by-id-form-deepseek'),
+      );
+    };
+    typeId('  ');
+    expect(note()).toHaveTextContent('agents.add.byId.empty');
+    // A model with an enabled agent is named, not added twice; a listed one is checked where it is.
+    typeId('flash');
+    expect(note()).toHaveTextContent(
+      'agents.add.byId.added(title=DeepSeek,agent=DeepSeek · flash)',
+    );
+    typeId('reasoner');
+    expect(note()).toHaveTextContent('agents.add.byId.listed(title=DeepSeek)');
+    expect(
+      within(
+        within(source()).getByTestId('add-agent-model-reasoner'),
+      ).getByRole('checkbox'),
+    ).toBeChecked();
+    // Ids are case-sensitive: "Reasoner" is another model, listed checked and marked as added by id.
+    typeId('Reasoner');
+    const typed = within(source()).getByTestId('add-agent-model-Reasoner');
+    expect(typed).toHaveTextContent('agents.add.byId.tag');
+    expect(within(typed).getByRole('checkbox')).toBeChecked();
+    expect(within(sheet).getByTestId('add-agent-hint')).toHaveTextContent(
+      'agents.add.selected(count=2)agents.add.byId.count(n=1)',
+    );
+    // Removed, it is gone and unchecked; a search that matches nothing adds the query to a service of choice.
+    fireEvent.click(within(source()).getByTestId('add-agent-remove-Reasoner'));
+    expect(
+      within(source()).queryByTestId('add-agent-model-Reasoner'),
+    ).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'r2-preview' },
+    });
+    const noMatch = within(sheet).getByTestId('add-agent-no-match');
+    expect(
+      within(noMatch).getByTestId('add-agent-no-match-moonshot'),
+    ).toBeInTheDocument();
+    fireEvent.click(within(noMatch).getByTestId('add-agent-no-match-deepseek'));
+    expect(within(sheet).getByTestId('add-agent-search')).toHaveValue('');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+    expect(
+      within(
+        within(source()).getByTestId('add-agent-model-r2-preview'),
+      ).getByRole('checkbox'),
+    ).toBeChecked();
+    // Another id, left unchecked, does not join the service.
+    fireEvent.click(within(source()).getByTestId('add-agent-by-id-deepseek'));
+    typeId('unused');
+    fireEvent.click(
+      within(within(source()).getByTestId('add-agent-model-unused')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(
+      callsTo('PATCH', 'agents/services/deepseek').map((call) => call.json),
+    ).toEqual([
+      {
+        addModels: [
+          {
+            value: 'r2-preview',
+            label: 'r2-preview',
+            kind: 'chat',
+            dimensions: null,
+          },
+        ],
+      },
+    ]);
+    expect(
+      (
+        callsTo('POST', 'agents/chatAgents')[0]!.json as {
+          agents: { model: string }[];
+        }
+      ).agents.map((item) => item.model),
+    ).toEqual(['reasoner', 'r2-preview']);
+  });
+
+  it('opens a source whose models arrive after the search was typed', async () => {
+    let answer: (value: unknown) => void = () => {};
+    api.routes['agents/services'] = () => [
+      {
+        ...deepseek,
+        models: deepseek.models.filter((m) => m.value === 'embed'),
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      new Promise((resolve) => {
+        answer = resolve;
+      });
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    await within(sheet).findByTestId('add-agent-source-deepseek');
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'v4' },
+    });
+    expect(within(sheet).queryByTestId('add-agent-source-deepseek')).toBeNull();
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/discoverModels')).toHaveLength(1),
+    );
+    answer({ ok: true, items: [{ id: 'v4-pro', kind: 'chat' }] });
+    await within(sheet).findByTestId('add-agent-model-v4-pro');
+    expect(sectionOpen(sheet, 'add-agent-source-deepseek')).toBe(true);
+  });
+
+  it('adds the first model service in place, saving nothing when the key fails', async () => {
+    let services: (typeof deepseek)[] = [];
+    let keyWorks = false;
+    api.routes['agents/services'] = () => services;
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    api.routes['POST agents/discoverModels'] = () =>
+      keyWorks
+        ? { ok: true, items: [{ id: 'deepseek-v4-pro', kind: 'chat' }] }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['POST agents/services'] = () => {
+      services = [{ ...deepseek, models: [] }];
+      return services[0];
+    };
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    expect(sectionOpen(sheet, 'add-agent-add-source')).toBe(true);
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-wrong' },
+    });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('401 Unauthorized');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    await within(source).findByTestId('add-agent-model-deepseek-v4-pro');
+    expect(source).toHaveTextContent('agents.add.new');
+    expect(callsTo('POST', 'agents/services')[0]!.json).toMatchObject({
+      provider: 'deepseek',
+      apiKey: 'sk-wrong',
+      models: [],
+    });
+  });
+
+  it('connects a service that lists no models through a model id, saving nothing when the model does not answer', async () => {
+    let services: (typeof deepseek)[] = [];
+    let keyWorks = false;
+    api.routes['agents/services'] = () => services;
+    api.routes['agents/modelProviders'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        defaultBaseUrl: 'https://api.deepseek.com',
+        keyRequired: true,
+        kinds: ['chat'],
+      },
+    ];
+    // The provider has no model list at all; its chat endpoint answers only with the right key.
+    api.routes['POST agents/discoverModels'] = () => ({
+      ok: false,
+      message: 'Listing unsupported',
+    });
+    api.routes['POST agents/checkConnection'] = () =>
+      keyWorks
+        ? { ok: true, message: null }
+        : { ok: false, message: '401 Unauthorized' };
+    api.routes['POST agents/services'] = () => {
+      services = [{ ...deepseek, models: [] }];
+      return services[0];
+    };
+    granted.add('agents.services/read');
+    granted.add('agents.services/manage');
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const form = await within(sheet).findByTestId('add-agent-service-form');
+    fireEvent.change(within(form).getByTestId('add-agent-service-key'), {
+      target: { value: 'sk-key' },
+    });
+    fireEvent.click(within(form).getByTestId('add-agent-service-connect'));
+    expect(
+      await within(form).findByTestId('add-agent-service-error'),
+    ).toHaveTextContent('Listing unsupported');
+    fireEvent.change(within(form).getByTestId('add-agent-service-model-id'), {
+      target: { value: 'private-chat' },
+    });
+    fireEvent.click(
+      within(form).getByTestId('add-agent-service-connect-by-id'),
+    );
+    expect(
+      await within(form).findByTestId('add-agent-service-by-id-error'),
+    ).toHaveTextContent('401 Unauthorized');
+    expect(callsTo('POST', 'agents/services')).toHaveLength(0);
+    keyWorks = true;
+    fireEvent.click(
+      within(form).getByTestId('add-agent-service-connect-by-id'),
+    );
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    const row = await within(source).findByTestId(
+      'add-agent-model-private-chat',
+    );
+    expect(within(row).getByRole('checkbox')).toBeChecked();
+    expect(row).toHaveTextContent('agents.add.byId.tag');
+    expect(callsTo('POST', 'agents/checkConnection')[0]!.json).toMatchObject({
+      provider: 'deepseek',
+      apiKey: 'sk-key',
+      model: 'private-chat',
+      kind: 'chat',
+    });
+    // Saved with no models: the checked id joins the service only when its agent is added.
+    expect(callsTo('POST', 'agents/services')[0]!.json).toMatchObject({
+      models: [],
+    });
+    expect(within(sheet).getByTestId('add-agent-submit')).toHaveTextContent(
+      'agents.add.submitCount(count=1)',
+    );
+  });
+
+  it('adds from the model catalog for who cannot read model services, without their management actions', async () => {
+    api.routes['agents/services'] = () => {
+      throw new FakeApiError(403, 'FORBIDDEN');
+    };
+    api.routes['agents/models'] = () => [
+      {
+        name: 'deepseek',
+        title: 'DeepSeek',
+        provider: 'deepseek',
+        models: [
+          {
+            value: 'reasoner',
+            label: 'reasoner',
+            kind: 'chat',
+            dimensions: null,
+          },
+        ],
+      },
+    ];
+    api.routes['POST agents/chatAgents'] = () => [chatAgent('reasoner')];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    const source = await within(sheet).findByTestId(
+      'add-agent-source-deepseek',
+    );
+    await within(source).findByTestId('add-agent-model-reasoner');
+    expect(callsTo('GET', 'agents/services')).toHaveLength(0);
+    // Testing the connection and the Model services page need rights this person lacks.
+    expect(within(source).queryByTestId('add-agent-test-deepseek')).toBeNull();
+    expect(within(source).queryByText('agents.add.editService')).toBeNull();
+    // Adding a service or a model by its id changes model services, which this person may not.
+    expect(within(sheet).queryByTestId('add-agent-add-source')).toBeNull();
+    expect(within(source).queryByTestId('add-agent-by-id-deepseek')).toBeNull();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'r2-preview' },
+    });
+    expect(within(sheet).getByTestId('add-agent-no-match')).toHaveTextContent(
+      'agents.add.noMatchAsk(query=r2-preview)',
+    );
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: '' },
+    });
+    fireEvent.click(
+      within(within(sheet).getByTestId('add-agent-model-reasoner')).getByRole(
+        'checkbox',
+      ),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(callsTo('POST', 'agents/chatAgents')).toHaveLength(1),
+    );
+    expect(callsTo('PATCH', 'agents/services/deepseek')).toHaveLength(0);
+  });
+
+  it('keeps the add-service form reachable when the services cannot be read', async () => {
+    granted.add('agents.services/read');
+    api.routes['agents/services'] = () => {
+      throw new FakeApiError(500, 'BOOM');
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd();
+    expect(
+      await within(sheet).findByText('agents.loadFailed'),
+    ).toBeInTheDocument();
+    expect(
+      within(sheet).getByTestId('add-agent-add-source'),
+    ).toBeInTheDocument();
+  });
+
+  it('searches and adds a Coding Agent from past a tool’s first page of models', async () => {
+    availableRows.claude = Array.from({ length: 201 }, (_, index) => ({
+      ...availableRows.claude![0]!,
+      model: index === 200 ? 'claude-deep-page' : `claude-model-${index + 1}`,
+      suggestion: null,
+    }));
+    availableRows.claude[150] = {
+      ...availableRows.claude[150]!,
       agentId: 'sonnet',
+      status: 'enabled',
+    };
+    availableGroups[0] = { ...availableGroups[0]!, modelCount: 201 };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    await within(sheet).findByTestId('add-agent-source-claude');
+    // Read page by page: the first holds 200 models.
+    await waitFor(() =>
+      expect(
+        callsTo('GET', 'agents/availableModels').filter(
+          (call) => call.query.tool === 'claude',
+        ),
+      ).toHaveLength(2),
+    );
+    // A search finds added models too.
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'model-151' },
     });
+    expect(
+      await within(sheet).findByTestId('add-agent-added-sonnet'),
+    ).toBeInTheDocument();
+    fireEvent.change(within(sheet).getByTestId('add-agent-search'), {
+      target: { value: 'deep-page' },
+    });
+    fireEvent.click(
+      within(
+        await within(sheet).findByTestId('add-agent-model-claude-deep-page'),
+      ).getByRole('checkbox'),
+    );
+    fireEvent.click(within(sheet).getByTestId('add-agent-submit'));
+    await waitFor(() =>
+      expect(
+        callsTo('POST', 'agents/runnerAgents').map((call) => call.json),
+      ).toEqual([
+        expect.objectContaining({ tool: 'claude', model: 'claude-deep-page' }),
+      ]),
+    );
+  });
+
+  it('asks the runtimes that report a tool to detect it again, and opens it once it is ready', async () => {
+    let signedIn = false;
+    availableGroups.push({
+      tool: 'gemini',
+      modelCount: 1,
+      runnerCount: 1,
+      status: 'needsSetup',
+      statusReason: 'notLoggedIn',
+      recommendedCount: 0,
+    });
+    availableRows.gemini = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'gemini',
+        model: 'gemini-3-pro',
+        suggestion: null,
+        availability: 'needsSetup',
+      },
+    ];
+    const dev = runner('r1', {
+      name: 'dev-2',
+      canManage: true,
+      tools: [{ kind: 'gemini', version: '1.4.0', authenticated: false }],
+    });
+    api.routes['agents/runners'] = () => [dev];
+    api.routes['PATCH agents/runners/r1'] = () => {
+      signedIn = true;
+      return dev;
+    };
+    api.routes['agents/runners/r1'] = () =>
+      signedIn
+        ? {
+            ...dev,
+            tools: [
+              {
+                kind: 'gemini',
+                version: '1.4.0',
+                authenticated: true,
+                status: 'ready',
+              },
+            ],
+          }
+        : dev;
+    const routes = api.routes['agents/availableModels']!;
+    api.routes['agents/availableModels'] = (request) => {
+      if (signedIn) {
+        availableGroups[1] = { ...availableGroups[1]!, status: 'available' };
+        availableRows.gemini = [
+          { ...availableRows.gemini![0]!, availability: 'available' },
+        ];
+      }
+      return routes(request);
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-source-gemini-header'),
+    );
+    const fix = within(sheet).getByTestId('add-agent-fix-gemini');
+    expect(fix.querySelector('[data-problem="signIn"]')).not.toBeNull();
+    // The sign-in command says which machine to run it on.
+    await waitFor(() =>
+      expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=dev-2)'),
+    );
+    fireEvent.click(await within(fix).findByTestId('add-agent-recheck-gemini'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/runners/r1').map((call) => call.json),
+      ).toEqual([{ redetectTools: true }]),
+    );
+    await waitFor(() =>
+      expect(sectionOpen(sheet, 'add-agent-source-gemini')).toBe(true),
+    );
+    expect(
+      within(
+        within(sheet).getByTestId('add-agent-model-gemini-3-pro'),
+      ).getByRole('checkbox'),
+    ).not.toHaveAttribute('aria-disabled', 'true');
+    // An available tool offers detecting it again in its toolbar too.
+    expect(
+      await within(
+        within(sheet).getByTestId('add-agent-source-gemini'),
+      ).findByTestId('add-agent-recheck-gemini'),
+    ).toBeInTheDocument();
+  });
+
+  it('tells each tool a new runtime found apart: sign-in, too old, or failed detection', async () => {
+    const fresh = runner('r9', {
+      name: 'zhou-mbp',
+      canManage: true,
+      tools: [
+        {
+          kind: 'claude',
+          version: '2.3.1',
+          authenticated: false,
+          status: 'needsLogin',
+          statusReason: 'notLoggedIn',
+        },
+        {
+          kind: 'codex',
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+        {
+          kind: 'gemini',
+          version: '1.4.0',
+          authenticated: false,
+          status: 'failed',
+          statusReason: 'timeout',
+          statusDetail: 'Handshake timed out after 30 s',
+        },
+      ],
+    });
+    let registered = false;
+    availableGroups = [];
+    availableRows = {};
+    granted.add('agents.runners/manage');
+    api.routes['agents/runners'] = () => (registered ? [fresh] : []);
+    api.routes['agents/runners/r9'] = () => fresh;
+    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+      registered = true;
+      return {
+        id: 't1',
+        token: 'fgreg_secret',
+        trust: 'ownerOnly',
+        enabledTools: (request.json as { enabledTools: unknown }).enabledTools,
+        slots: 3,
+        toolSlots: null,
+        expiresAt: '2026-10-01T09:00:00.000Z',
+      };
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const form = await within(sheet).findByTestId('add-agent-runtime-form');
+    fireEvent.click(
+      within(form).getByText('agents.add.runtime.moreTools(count=14)'),
+    );
+    fireEvent.click(within(form).getByTestId('add-agent-tool-gemini'));
+    fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    const row = (tool: string) =>
+      within(result).getByTestId(`add-agent-found-${tool}`);
+    expect(row('claude')).toHaveAttribute('data-problem', 'signIn');
+    expect(row('claude')).toHaveTextContent('claude');
+    expect(row('codex')).toHaveAttribute('data-problem', 'tooOld');
+    expect(row('codex')).toHaveTextContent('agents.available.upgradeAdvice');
+    expect(row('codex')).not.toHaveTextContent('agents.add.runtime.runOn');
+    expect(row('gemini')).toHaveAttribute('data-problem', 'failed');
+    expect(row('gemini')).toHaveTextContent('Handshake timed out after 30 s');
+    expect(row('gemini')).toHaveTextContent('agents.available.status.failed');
+    expect(
+      within(result).getByTestId('add-agent-runtime-go'),
+    ).toHaveTextContent('agents.add.runtime.later');
+  });
+
+  /** Generates the install command in the drawer and lets runtime `r9` connect with `tools`, as `tools()` answers. */
+  async function connectRuntime(
+    tools: () => RunnerSummary['tools'],
+    chosen: readonly string[] = [],
+  ) {
+    let registered = false;
+    availableGroups = [];
+    availableRows = {};
+    granted.add('agents.runners/manage');
+    const reported = () =>
+      runner('r9', { name: 'zhou-mbp', canManage: true, tools: tools() });
+    api.routes['agents/runners'] = () => (registered ? [reported()] : []);
+    api.routes['agents/runners/r9'] = () => reported();
+    api.routes['POST agents/runners/registrationTokens'] = (request) => {
+      registered = true;
+      return {
+        id: 't1',
+        token: 'fgreg_secret',
+        trust: 'ownerOnly',
+        enabledTools: (request.json as { enabledTools: unknown }).enabledTools,
+        slots: 3,
+        toolSlots: null,
+        expiresAt: '2026-10-01T09:00:00.000Z',
+      };
+    };
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const form = await within(sheet).findByTestId('add-agent-runtime-form');
+    for (const tool of chosen)
+      fireEvent.click(within(form).getByTestId(`add-agent-tool-${tool}`));
+    fireEvent.click(within(form).getByTestId('add-agent-runtime-generate'));
+    return { sheet, form };
+  }
+
+  it('sums up a runtime whose only tool is too old as needing a fix, not a sign-in', async () => {
+    const { sheet, form } = await connectRuntime(
+      () => [
+        {
+          kind: 'codex',
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+      ],
+      ['claude'],
+    );
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    expect(result).toHaveTextContent('agents.add.runtime.fixHint');
+    expect(result).not.toHaveTextContent('agents.add.runtime.loginHint');
+    availableGroups = [
+      {
+        tool: 'codex',
+        modelCount: 0,
+        runnerCount: 1,
+        status: 'needsSetup',
+        statusReason: 'versionTooOld',
+        recommendedCount: 0,
+      },
+    ];
+    fireEvent.click(within(result).getByTestId('add-agent-runtime-go'));
+    await waitFor(() =>
+      expect(toasts.at(-1)).toMatchObject({
+        title: 'agents.add.runtime.joinedNoneFix(name=zhou-mbp,needs=Codex)',
+      }),
+    );
+    // "Later" opens the tool's own section, its fix on top.
+    await waitFor(() =>
+      expect(sectionOpen(sheet, 'add-agent-source-codex')).toBe(true),
+    );
+    expect(within(sheet).getByTestId('add-agent-fix-codex')).toHaveTextContent(
+      'agents.add.why.tooOld',
+    );
+  });
+
+  it('detects again on a runtime that found none of the chosen tools until one appears with models', async () => {
+    let installed = false;
+    const { form } = await connectRuntime(() =>
+      installed
+        ? [
+            {
+              kind: 'claude',
+              version: '2.3.1',
+              authenticated: true,
+              status: 'ready',
+              models: [{ id: 'claude-opus-5-5' }],
+            },
+          ]
+        : [{ kind: 'claude', authenticated: false, status: 'notInstalled' }],
+    );
+    api.routes['PATCH agents/runners/r9'] = () => {
+      installed = true;
+      return runner('r9');
+    };
+    const none = await within(form).findByTestId(
+      'add-agent-runtime-none',
+      {},
+      { timeout: 8000 },
+    );
+    fireEvent.click(await within(none).findByTestId('add-agent-recheck-codex'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/runners/r9').map((call) => call.json),
+      ).toEqual([{ redetectTools: true }]),
+    );
+    const result = await within(form).findByTestId(
+      'add-agent-runtime-result',
+      {},
+      { timeout: 8000 },
+    );
+    expect(
+      within(result).getByTestId('add-agent-found-claude'),
+    ).toHaveTextContent('agents.add.runtime.newTool(count=1)');
+  });
+
+  it('names only the machines that need signing in when another has the same tool too old', async () => {
+    availableGroups.push({
+      tool: 'codex',
+      modelCount: 1,
+      runnerCount: 2,
+      status: 'needsSetup',
+      statusReason: 'notLoggedIn',
+      recommendedCount: 0,
+    });
+    availableRows.codex = [
+      {
+        ...availableRows.claude![0]!,
+        tool: 'codex',
+        model: 'gpt-6-luna',
+        suggestion: null,
+        availability: 'needsSetup',
+      },
+    ];
+    const listed = [
+      { kind: 'codex' as const, version: '0.98.0', authenticated: false },
+    ];
+    const alpha = runner('ra', { name: 'alpha', tools: listed });
+    const beta = runner('rb', { name: 'beta', tools: listed });
+    api.routes['agents/runners'] = () => [alpha, beta];
+    api.routes['agents/runners/ra'] = () => ({
+      ...alpha,
+      tools: [
+        { ...listed[0]!, status: 'needsLogin', statusReason: 'notLoggedIn' },
+      ],
+    });
+    api.routes['agents/runners/rb'] = () => ({
+      ...beta,
+      tools: [
+        {
+          ...listed[0]!,
+          version: '0.20.0',
+          authenticated: true,
+          status: 'needsLogin',
+          statusReason: 'versionTooOld',
+        },
+      ],
+    });
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    fireEvent.click(
+      await within(sheet).findByTestId('add-agent-source-codex-header'),
+    );
+    const fix = within(sheet).getByTestId('add-agent-fix-codex');
+    await waitFor(() =>
+      expect(fix).toHaveTextContent('agents.add.runtime.runOn(name=alpha)'),
+    );
+    expect(fix).not.toHaveTextContent('beta');
+  });
+
+  it('opens an added agent’s settings from its model in the source', async () => {
+    availableRows.claude!.push({
+      ...availableRows.claude![0]!,
+      model: 'claude-sonnet-5',
+      agentId: 'sonnet',
+      status: 'enabled',
+      recommended: true,
+    });
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    const sheet = await openAdd('coding');
+    const row = await within(sheet).findByTestId('add-agent-added-sonnet');
+    expect(row).toHaveTextContent('agents.add.autoAdded');
+    expect(row).toHaveTextContent('agents.add.addedTag');
+    fireEvent.click(
+      within(row).getByRole('button', { name: 'Claude · Sonnet 5' }),
+    );
+    expect(await screen.findByTestId('agent-dialog')).toHaveTextContent(
+      'Claude · Sonnet 5',
+    );
+  });
+
+  it('saves a Coding Agent with what it is good at cleared, still enabled', async () => {
+    api.routes['agents/chatRoles'] = () => [];
+    renderPage(<AgentsPage />);
+    await editAgent('sonnet');
+    const sheet = await screen.findByTestId('agent-dialog');
+    fireEvent.change(within(sheet).getByTestId('agent-good-at'), {
+      target: { value: '' },
+    });
+    fireEvent.click(within(sheet).getByTestId('agent-dialog-save'));
+    await waitFor(() =>
+      expect(
+        callsTo('PATCH', 'agents/sonnet').map((call) => call.json),
+      ).toEqual([
+        expect.objectContaining({ description: null, enabled: true }),
+      ]),
+    );
   });
 });

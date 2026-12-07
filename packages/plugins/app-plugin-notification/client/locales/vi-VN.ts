@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const viVN: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Mẫu mặc định của ứng dụng',
+    inheritHint: 'Để trống trường để dùng mẫu tích hợp.',
+    messageTitle: 'Tiêu đề',
+    messageBody: 'Nội dung',
+    save: 'Lưu',
+    invalidTemplate: 'Mẫu không hợp lệ hoặc có biến không xác định.',
+    templateChanged: 'Mẫu đã thay đổi. Hãy tải lại.',
     title: 'Mẫu thông báo',
     coverage:
-      'Các thông báo hệ thống tự động gửi và nội dung của chúng. Thông báo do quy trình làm việc hoặc mã tùy chỉnh gửi có thể không được liệt kê. Trang này chỉ để xem.',
+      'Các thông báo hệ thống tự động gửi và nội dung của chúng. Thông báo do quy trình làm việc hoặc mã tùy chỉnh gửi có thể không được liệt kê.',
     filters: 'Lọc mẫu',
     search: 'Tìm kiếm mẫu',
     category: 'Danh mục',
@@ -127,7 +134,7 @@ const viVN: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Thông báo',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',
@@ -205,6 +212,7 @@ const viVN: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Do người gửi chọn',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

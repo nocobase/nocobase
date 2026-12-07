@@ -175,7 +175,7 @@ describe('replaceable components', () => {
     ).toBeInTheDocument();
     expect(composer.at(-1)).toMatchObject({
       conversationId: 'release-plan',
-      agentId: 'online',
+      agentId: 'chat-fast',
       running: false,
     });
     expect(typeof composer.at(-1)?.onSend).toBe('function');

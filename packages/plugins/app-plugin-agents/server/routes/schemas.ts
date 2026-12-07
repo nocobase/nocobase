@@ -51,6 +51,7 @@ import {
   AGENT_SOURCES,
   AGENT_STATUSES,
   AGENT_UNUSABLE_REASONS,
+  CHAT_SERVICE_PROBLEMS,
   MODEL_AVAILABILITY_STATUSES,
   type Agent,
   type ChatRole,
@@ -99,6 +100,7 @@ import {
   type ModelKind,
   type ModelService,
   type ModelProviderOption,
+  type ModelServiceSaved,
   type ModelServiceView,
   type ProviderModels,
 } from '../../shared/models.js';
@@ -465,7 +467,7 @@ export const ConversationListQuerySchema: z.ZodType<
     .enum(['online', 'runner'])
     .optional()
     .describe(
-      'online: conversations with the online agent; runner: conversations with every other agent.',
+      'online: conversations with Chat Agents; runner: conversations with Coding Agents.',
     ),
   source: z
     .string()
@@ -509,11 +511,19 @@ export const MessageListQuerySchema: z.ZodType<
   ),
 });
 
-export const ModelCatalogQuery: z.ZodType<{ kind: ModelKind }> = z.object({
+export const ModelCatalogQuery: z.ZodType<{
+  kind: ModelKind;
+  chatAgents?: boolean | undefined;
+}> = z.object({
   kind: z
     .enum(MODEL_KINDS)
     .default('chat')
     .describe('The model capability: chat, embedding, or rerank.'),
+  chatAgents: queryBoolean
+    .optional()
+    .describe(
+      'Only the chat models that are enabled Chat Agents the caller may chat with, each named as its agent.',
+    ),
 });
 
 export const ClaimQuery: z.ZodType<{ wait?: boolean | undefined }> = z.object({
@@ -687,8 +697,25 @@ const agentObject = z.object({
     .meta({ description: 'An image URL; null shows the bot icon.' }),
   source: z.enum(AGENT_SOURCES).meta({
     description:
-      '`runner`: one of the coding tools and models runners report; `system`: kept by the application.',
+      '`runner`: one of the coding tools and models runners report (a Coding Agent); `system`: kept by the application; `service`: a model service’s chat model (a Chat Agent).',
   }),
+  chat: z
+    .object({
+      modelService: z.string().meta({ description: 'Its model service.' }),
+      model: z.string().meta({ description: 'The service’s chat model.' }),
+      effort: z.string().nullable().meta({
+        description:
+          "Its default thinking level; null for the provider's default.",
+      }),
+      webSearch: z
+        .boolean()
+        .meta({ description: 'Whether it may search the web.' }),
+    })
+    .nullable()
+    .meta({
+      description:
+        'A Chat Agent: the model it answers with, fixed when it was added; null for any other agent.',
+    }),
   status: z.enum(AGENT_STATUSES).meta({
     description: 'Enabled or disabled; only `enabled` agents are offered work.',
   }),
@@ -775,6 +802,18 @@ export const AgentViewSchema: z.ZodType<AgentView> = agentObject
         'What the model catalog says it is good at, to start from when enabling it.',
     }),
     canEdit: z.boolean(),
+    canDelete: z.boolean().optional().meta({
+      description:
+        'Whether the caller may remove it: a Chat Agent only; a Coding Agent is disabled instead.',
+    }),
+    serviceTitle: z.string().nullable().optional().meta({
+      description:
+        "A Chat Agent's model service title, null when the service is gone; absent for other agents.",
+    }),
+    serviceProblem: z.enum(CHAT_SERVICE_PROBLEMS).nullable().optional().meta({
+      description:
+        "Why a Chat Agent's model service cannot answer when `unusable` is `serviceUnavailable`: `gone` (deleted), `off` (turned off) or `noKey` (no API key); null otherwise, absent for other agents.",
+    }),
   })
   .meta({ ref: 'AgentsAgentView' });
 
@@ -888,9 +927,9 @@ export const RunnerAgentCreateInputSchema: z.ZodType<RunnerAgentCreateInput> =
       description:
         'As the tool names it (`AvailableModel.displayModel`), for the agent’s name; `model` itself when absent.',
     }),
-    description: z.string().min(1).max(10_000).meta({
+    description: z.string().max(10_000).nullable().optional().meta({
       description:
-        'What it is good at: the project manager hands it work by this.',
+        'What it is good at, shown to people choosing an agent; optional, empty or absent for none.',
     }),
     effort: z.string().trim().max(32).nullable().optional().meta({
       description:
@@ -1126,7 +1165,7 @@ const skillObject = z.object({
     .meta({ description: 'The bytes of SKILL.md and every file.' }),
   scriptCount: z.number().int().meta({
     description:
-      'Files that are scripts (executable, or under `scripts/`); an online agent never runs them.',
+      'Files that are scripts (executable, or under `scripts/`); a Chat Agent never runs them.',
   }),
   scripts: z
     .array(z.string())
@@ -1476,6 +1515,20 @@ export const SeqPageMetaSchema: z.ZodType<{
   .meta({ ref: 'AgentsSeqPageMeta' });
 
 /** The `meta` of a list read a page at a time: a token for the next page, absent on the last one. */
+export const ChatAgentsMetaSchema: z.ZodType<{
+  total: number;
+  chatAgentsAvailable: boolean;
+}> = z
+  .object({
+    total: z.number().int(),
+    chatAgentsAvailable: z
+      .boolean()
+      .describe(
+        "Whether the caller can start a Chat Agent conversation now: a chat model is configured and at least one Chat Agent is usable by them. The chat panel offers Chat Agent conversations only then; they are created with `agentId: 'online'`.",
+      ),
+  })
+  .meta({ ref: 'AgentsChatAgentsMeta' });
+
 export const PageTokenMetaSchema: z.ZodType<{
   nextPageToken?: string | undefined;
 }> = z
@@ -1576,6 +1629,18 @@ const modelKind = z.enum(MODEL_KINDS as [ModelKind, ...ModelKind[]]);
 const modelOption = z.object({
   value: z.string(),
   label: z.string(),
+  agent: z
+    .object({
+      id: z.string(),
+      description: z.string().nullable(),
+      effort: z.string().nullable(),
+      webSearch: z.boolean(),
+    })
+    .optional()
+    .meta({
+      description:
+        'With `chatAgents`, the Chat Agent the model stands for; `label` is then its name.',
+    }),
   kind: modelKind,
   dimensions: z.number().int().nullable(),
   capabilities: z.object({
@@ -1617,7 +1682,7 @@ export const DefaultModelsSchema: z.ZodType<DefaultModels> = z
       .nullable()
       .meta({
         description:
-          'The chat model online agents with no models of their own use now: the one set while an enabled service offers it, else the first chat model offered; null when none is.',
+          'The chat model a chat that names no model answers with now (a new chat starts with its Chat Agent): the one set while an enabled service offers it, else the first chat model offered; null when none is.',
       }),
   })
   .meta({ ref: 'AgentsDefaultModels' });
@@ -1657,6 +1722,45 @@ export const ModelServiceViewSchema: z.ZodType<ModelServiceView> = z
     models: z.array(modelOption),
   })
   .meta({ ref: 'AgentsModelService' });
+
+export const ModelServiceSavedSchema: z.ZodType<ModelServiceSaved> = z
+  .intersection(
+    ModelServiceViewSchema,
+    z.object({
+      chatAgents: z
+        .object({
+          status: z.enum(['done', 'forbidden', 'serviceOff']).meta({
+            description:
+              '`done` when agents were added; `forbidden` adds none without `agents.agents` manage, `serviceOff` none for a service saved off.',
+          }),
+          added: z.array(z.string()).meta({
+            description: 'The models a Chat Agent was added for.',
+          }),
+          existing: z.array(z.string()).meta({
+            description:
+              'The models that had a Chat Agent already, enabled or disabled: left as they are.',
+          }),
+          failed: z
+            .array(
+              z.object({
+                model: z.string(),
+                reason: z.string().nullable(),
+                message: z.string(),
+              }),
+            )
+            .meta({
+              description:
+                'The models whose agent could not be added, and why.',
+            }),
+        })
+        .optional()
+        .meta({
+          description:
+            'What saving did about Chat Agents, when asked with `addChatAgents`.',
+        }),
+    }),
+  )
+  .meta({ ref: 'AgentsModelServiceSaved' });
 
 export const ProviderModelsSchema: z.ZodType<ProviderModels> =
   z.discriminatedUnion('ok', [
@@ -2046,8 +2150,25 @@ export const ChatAgentSchema: z.ZodType<ChatAgent> = z.object({
   nameText: I18nTextSchema.nullable(),
   descriptionText: I18nTextSchema.nullable(),
   avatar: z.string().nullable(),
-  isSystemDefault: z.boolean(),
-  isMyDefault: z.boolean(),
+  mode: z
+    .enum(['online', 'runner'])
+    .describe(
+      "`online` for a Chat Agent, answering through a model service; `runner` for a Coding Agent. A chat-panel conversation with a Chat Agent is created with `agentId: 'online'` and its `chatModel` as `selectedModel`.",
+    ),
+  chatModel: z
+    .object({ modelService: z.string(), model: z.string() })
+    .optional()
+    .describe("A Chat Agent's model service and model."),
+  isSystemDefault: z
+    .boolean()
+    .describe(
+      'The team default: the one set, else the first Chat Agent; a default saved as `online` reads as the first Chat Agent.',
+    ),
+  isMyDefault: z
+    .boolean()
+    .describe(
+      "The caller's own default; one saved as `online` reads as the first Chat Agent.",
+    ),
   quota: z.array(QuotaLocationSchema).optional(),
   availability,
   personalOnly: z.boolean().meta({
@@ -2679,3 +2800,4 @@ export const RunnerRunsPageMetaSchema: z.ZodType<RunnerRunsPage['meta']> =
         'Opaque continuation for the next twenty runs; null at the end.',
       ),
   });
+export { modelFailureDetailsSchema } from '../../shared/model-failure.js';

@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const idID: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Templat tidak valid atau variabel tidak dikenal.',
+    templateChanged: 'Templat telah berubah. Muat ulang.',
     logNotFound: 'Log notifikasi tidak ditemukan.',
     kindNotFound: 'Jenis notifikasi tidak ditemukan.',
     channelNotFound: 'Tidak ada saluran notifikasi aktif bernama "{{name}}".',

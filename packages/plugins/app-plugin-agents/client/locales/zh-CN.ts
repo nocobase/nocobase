@@ -117,9 +117,6 @@ const zhCN: AgentsResource = {
   agents: {
     unavailableNow: '当前不可用',
     title: 'Agent',
-    description:
-      '从运行环境上报的模型中添加 Agent。Lead Agent按「擅长什么」把任务的每一步派给它们。',
-    fromRunners: '来自运行环境的 Agent',
     display: {
       search: '搜索模型或服务商',
       select: '选择 {{name}}',
@@ -135,12 +132,7 @@ const zhCN: AgentsResource = {
     loadFailed: '无法加载 Agent',
     loadMore: '加载更多',
     emptyTitle: '还没有 Agent',
-    emptyDescription:
-      '连接一台登录了编码工具的运行环境，再从「可用模型」添加 Agent。',
     noneInFilter: '这里没有 Agent。',
-    howToAdd:
-      '想加一个 Agent：在某个运行环境上装好工具、登录可用的模型，运行环境上报后，从「可用模型」写好「擅长什么」即可添加并启用。只有个人运行环境能跑的 Agent，只有运行环境的主人自己发起的任务能用。',
-    goodAtMissing: '还没写',
     columns: {
       agent: 'Agent',
       goodAt: '擅长什么',
@@ -180,16 +172,11 @@ const zhCN: AgentsResource = {
       reportedBy_one: '由 {{count}} 个在线运行环境上报：{{names}}。',
       reportedBy_other: '由 {{count}} 个在线运行环境上报：{{names}}。',
       noRunnerNow: '现在没有在线的运行环境有它。',
-      goodAtHint:
-        'Lead Agent靠这段话决定派什么活给它。写清楚适合做什么、不适合做什么。',
-      goodAtRequired: '先写好擅长什么，再启用。',
-      effortHint: 'Lead Agent派活时不能调。',
+      effortHint: 'Agent 执行任务时使用的推理强度。',
       personalOnly:
-        '只有个人运行环境能跑：只有这些运行环境的主人自己发起的任务，Lead Agent才会派给它。',
+        '只有个人运行环境能跑：只接这些运行环境的主人自己发起的任务。',
     },
     edit: {
-      button: '编辑',
-      buttonFor: '编辑 {{name}}',
       title: '编辑 {{name}}',
       enabled: '启用',
       done: '{{name}} 已保存',
@@ -197,61 +184,19 @@ const zhCN: AgentsResource = {
     },
     available: {
       open: '添加 Agent',
-      title: '可用模型',
-      description:
-        '只检测、上报运行环境勾选的工具，未勾选的工具不会出现在这里。应用常用清单里的组合在上报时自动创建并启用；其余的可以从这里选中添加。',
-      recommended: '上报后自动启用',
-      added: '已添加',
-      add: '添加',
       status: {
         available: '可用',
         needsSetup: '需要设置',
         versionTooOld: '版本过低',
         failed: '检测失败',
       },
-      details: '工具详情',
-      setupCommand: '需要设置：在运行环境上运行 {{command}}。',
       setupUnknown: '这个工具需要设置，但我们不知道对应的命令。',
       upgradeAdvice:
         '在运行环境上将工具及其 ACP 适配器升级至最新版，然后刷新检测。',
-      minimumVersionUnknown:
-        '最低支持的工具发布版本未知，请查阅工具的兼容性文档。',
       noDetail: '工具没有提供更多信息。',
-      showMore: '展开',
-      showLess: '收起',
-      groupSearchPlaceholder: '搜索这个工具的模型',
-      group_one: '{{tool}} · {{count}} 个模型 · {{runners}}',
-      group_other: '{{tool}} · {{count}} 个模型 · {{runners}}',
       runners_one: '{{count}} 个运行环境',
       runners_other: '{{count}} 个运行环境',
-      noModels: '没有匹配的模型。',
-      selectedCount_one: '已选 {{count}} 个',
-      selectedCount_other: '已选 {{count}} 个',
-      addSelected: '添加 {{count}} 个',
-      confirmTitle_one: '添加 {{count}} 个 Agent',
-      confirmTitle_other: '添加 {{count}} 个 Agent',
-      confirmAction_one: '添加 {{count}} 个',
-      confirmAction_other: '添加 {{count}} 个',
-      goodAtNeeded: '擅长什么？',
-      addedCount_one: '已添加 {{count}} 个 Agent。',
-      addedCount_other: '已添加 {{count}} 个 Agent。',
-      addedPartial:
-        '已添加 {{succeeded}} 个，{{failed}} 个未能添加，原因见各自下方。',
-      addFailed: '{{failed}} 个未能添加，原因见各自下方，请重试。',
     },
-  },
-  agentTypes: {
-    label: 'Agent 类型',
-    question: '要创建哪种 Agent？',
-    online: '在线',
-    runner: 'Runner',
-    onlineHint: '在服务端通过模型服务秒级回答。不需要运行环境，不能改代码。',
-    runnerHint:
-      '在运行环境中驱动编码工具，在工作目录里干活：代码、文件、命令。',
-    immutable: 'Agent 的类型创建后不能更改；需要另一种时请另建一个 Agent。',
-    onServer: '在服务端运行',
-    filterAll: '全部类型',
-    noneOfType: '没有这种类型的 Agent。',
   },
   agentSkills: {
     title: '技能',

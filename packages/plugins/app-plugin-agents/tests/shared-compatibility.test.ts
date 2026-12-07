@@ -52,7 +52,7 @@ it('exports typed chat model catalog and optional native selection through the p
     Promise<ModelService[]>
   >();
   expectTypeOf<Parameters<typeof useChatModels>>().toEqualTypeOf<
-    [enabled?: boolean]
+    [enabled?: boolean, options?: { readonly chatAgents?: boolean }]
   >();
   expectTypeOf<ReturnType<typeof useChatModels>>().toEqualTypeOf<
     UseQueryResult<ModelService[]>

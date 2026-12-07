@@ -16,7 +16,7 @@ const L = (en: string, cn: string): string => (zh ? cn : en);
 
 const agentName = (agentId: string | undefined): string =>
   agentId === 'online'
-    ? L('Online agent', '在线 Agent')
+    ? L('Fast model', '快速模型')
     : L('Coding agent', '编码 Agent');
 
 async function noApproval(): Promise<void> {}
@@ -62,7 +62,6 @@ function Frame({
               {...(entry.failure
                 ? {
                     failure: {
-                      started: entry.failure.started,
                       ...(entry.failure.retry ? { onRetry: noRetry } : {}),
                       ...(entry.failure.sendAgain ? { sendAgain: true } : {}),
                     },

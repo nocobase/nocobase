@@ -587,6 +587,14 @@ export function useTableViewsWith<TData>(
       if (failed.current === config) failed.current = undefined;
       if (queued.current === config) queued.current = undefined;
       if (view) {
+        const pending = queued.current;
+        if (pending) {
+          // The previous save advances the baseline underneath the newer draft.
+          setLocal({
+            base: reconcileConfig(view.config, ownDefault, source),
+            config: pending,
+          });
+        }
         updateSettings((old) => (old ? { ...old, personal: view } : old));
         setSaveError(undefined);
         setSaveState(queued.current || failed.current ? 'saving' : 'saved');

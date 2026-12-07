@@ -2,9 +2,16 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   templates: {
+    applicationDefault: 'Application default',
+    inheritHint: 'Leave a field empty to use its built-in template.',
+    messageTitle: 'Title',
+    messageBody: 'Body',
+    save: 'Save',
+    invalidTemplate: 'Unknown variable or invalid template.',
+    templateChanged: 'This template changed. Reload before saving.',
     title: 'Notification kinds',
     coverage:
-      'Notifications the system sends automatically, and what they look like. Notifications sent by workflows or custom code may not be listed. This page is read-only.',
+      'Notifications the system sends automatically, and what they look like. Notifications sent by workflows or custom code may not be listed.',
     filters: 'Filter templates',
     search: 'Search notification kinds',
     category: 'Category',
@@ -123,7 +130,7 @@ const enUS = {
   settings: {
     title: 'Notifications',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',
@@ -201,6 +208,7 @@ const enUS = {
   },
   kinds: {
     policies: {
+      sender: 'Selected by sender',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

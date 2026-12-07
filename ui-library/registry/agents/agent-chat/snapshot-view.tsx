@@ -83,6 +83,15 @@ export function SnapshotView({
               timeStyle: 'short',
             }).format(new Date(snapshot.snapshotAt)),
           })}
+          {/* The agent is disabled or removed since: said once, as the owner sees it. */}
+          {conversation.agent.archived ? (
+            <span data-testid='snapshot-agent-unavailable'>
+              {' · '}
+              {t('chat.sharing.agentUnavailable', {
+                name: agent.name(conversation.agent) ?? t('chat.agentGone'),
+              })}
+            </span>
+          ) : null}
         </p>
         <div
           className='min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-y-contain p-4'

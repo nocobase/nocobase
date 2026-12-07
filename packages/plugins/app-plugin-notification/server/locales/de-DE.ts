@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const deDE: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Ungültige Vorlage oder unbekannte Variable.',
+    templateChanged: 'Die Vorlage wurde geändert. Bitte neu laden.',
     logNotFound: 'Benachrichtigungsprotokoll nicht gefunden.',
     kindNotFound: 'Benachrichtigungsart nicht gefunden.',
     channelNotFound:

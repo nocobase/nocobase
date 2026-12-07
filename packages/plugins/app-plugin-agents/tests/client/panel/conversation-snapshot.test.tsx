@@ -37,7 +37,7 @@ it.each([
   ['en-US', enUS],
   ['zh-CN', zhCN],
 ] as const)(
-  'shows the %s cutoff and the conversation agent, including its deleted fallback',
+  'shows the %s cutoff and the conversation agent, whether it is still available, and its deleted fallback',
   async (locale, resources) => {
     const runtime = await createTestI18nRuntime({
       locale,
@@ -74,6 +74,28 @@ it.each([
     expect(
       within(log).queryByText(resources.chat.title),
     ).not.toBeInTheDocument();
+    // An available agent: no notice.
+    expect(
+      screen.queryByTestId('snapshot-agent-unavailable'),
+    ).not.toBeInTheDocument();
+    // Disabled or removed since: the recipient reads it once, beside the cutoff, still by its name.
+    view.rerender(
+      <TestI18nProvider runtime={runtime}>
+        <SnapshotView
+          conversation={{
+            ...conversation,
+            agent: { ...conversation.agent, archived: true },
+          }}
+        />
+      </TestI18nProvider>,
+    );
+    expect(screen.getByTestId('snapshot-agent-unavailable')).toHaveTextContent(
+      resources.chat.sharing.agentUnavailable.replace(
+        '{{name}}',
+        'Research assistant',
+      ),
+    );
+    expect(screen.getAllByText(/Research assistant/u)).toHaveLength(2);
     view.rerender(
       <TestI18nProvider runtime={runtime}>
         <SnapshotView

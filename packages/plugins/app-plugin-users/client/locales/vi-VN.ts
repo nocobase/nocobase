@@ -178,11 +178,9 @@ const viVN: LocaleResource<typeof enUS> = {
     empty:
       'Chưa có điều kiện nào. Thêm một điều kiện để chọn những ai được bao gồm.',
     addCondition: 'Thêm điều kiện',
-    or: 'hoặc',
     anyCondition:
       'Bất kỳ ai khớp với một điều kiện bất kỳ đều được chọn; người khớp nhiều điều kiện chỉ được tính một lần.',
-    moveUp: 'Di chuyển {{label}} lên',
-    moveDown: 'Di chuyển {{label}} xuống',
+    reorder: 'Sắp xếp lại {{label}}',
     remove: 'Xóa {{label}}',
     unknownType:
       'Loại điều kiện “{{type}}” không có trong ứng dụng này. Hãy xóa nó hoặc cài plugin cung cấp loại này.',

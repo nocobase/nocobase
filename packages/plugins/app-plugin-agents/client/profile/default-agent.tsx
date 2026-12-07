@@ -1,6 +1,6 @@
 /**
- * "My default chat agent", for the person's preferences: which agent their new conversations go to (any agent they may
- * chat with, or the system default), chosen with the agent picker as a form field. The application places the field
+ * "My default chat agent", for the person's preferences: which agent their new conversations go to (any Chat Agent or
+ * Coding Agent they may chat with, or the system default), chosen with the agent picker as a form field. The application places the field
  * (for example, its Preferences page).
  */
 import { useTranslation } from '@nocobase/i18n/client';
@@ -86,12 +86,11 @@ function DefaultAgentField({
   const systemLabel = system
     ? t('chatProfile.systemDefaultNamed', { name: text.name(system) })
     : t('chatProfile.systemDefault');
-  // An agent the list no longer holds reads as the system default, which is what the person gets.
-  const current =
-    preferences.defaultAgentId &&
-    agents.some((agent) => agent.id === preferences.defaultAgentId)
-      ? preferences.defaultAgentId
-      : null;
+  // The list marks the person's own (one saved as `online` reads as the first Chat Agent); an agent it no longer holds
+  // reads as the system default, which is what the person gets.
+  const current = preferences.defaultAgentId
+    ? (agents.find((agent) => agent.isMyDefault)?.id ?? null)
+    : null;
   const chosen = agents.find((agent) => agent.id === current) ?? system;
 
   return (

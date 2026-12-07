@@ -5,6 +5,7 @@ import type { AuthorizationContext } from '@nocobase/authorization/core';
 import type { ServiceResolver } from '@nocobase/service-provider';
 import type { ZodObject } from 'zod';
 import type { ModelRef, ReasoningLevel } from '../../../shared/models.js';
+import type { ModelFailureDetails } from '../../../shared/model-failure.js';
 import type { ResolvedPageContext } from '../../../shared/conversations.js';
 import type {
   AppUIMessage,
@@ -124,6 +125,11 @@ export type OnlineAgentSendOptions = {
   selectedModel?: ModelRef;
 };
 export type OnlineAgentRealtimeOptions = OnlineAgentOptions & {
+  /**
+   * Registered scopes the application adds after the selected ones (or the defaults), from code only: the chat panel
+   * adds a Chat Agent's (`agents.chatAgent`). Never taken from a request.
+   */
+  extraScope?: string[];
   projectId?: string | null;
   effort?: string | null;
   sessionId?: string;
@@ -154,6 +160,7 @@ export type OnlineAgentSafeError = {
 export type NativeApproval = AppUIToolApprovalInput;
 export type NativeSnapshot = {
   message: NativeMessage;
+  modelFailureDetails?: ModelFailureDetails;
 };
 export type NativeHistoryQuery = {
   ids?: string[];

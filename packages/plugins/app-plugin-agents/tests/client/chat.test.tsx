@@ -796,6 +796,47 @@ describe('profile and presets', () => {
     await waitFor(() => expect(preferences.defaultAgentId).toBeNull());
   });
 
+  it('shows a default saved as `online` as the Chat Agent it reads as, among the real agents only', async () => {
+    let preferences = { defaultAgentId: 'online' as string | null };
+    resetApi(
+      routes({
+        // The server marks the first Chat Agent as the default saved as `online`, and as the team default.
+        'agents/chatAgents': () => [
+          chatAgent('coder', { name: 'Coder', mode: 'runner' }),
+          chatAgent('chat-fast', {
+            name: 'Acme · Fast',
+            mode: 'online',
+            chatModel: { modelService: 'acme', model: 'fast' },
+            isSystemDefault: true,
+            isMyDefault: true,
+          }),
+        ],
+        'agents/chatPreferences': () => preferences,
+        'PATCH agents/chatPreferences': (request) => {
+          preferences = { ...preferences, ...(request.json as object) };
+          return preferences;
+        },
+      }),
+    );
+    const { DefaultAgentPreference } =
+      await import('../../client/profile/default-agent.js');
+    renderChat('/profile', <DefaultAgentPreference />);
+    const picker = await screen.findByTestId('profile-default-agent');
+    await waitFor(() => expect(picker).toHaveTextContent('Acme · Fast'));
+    expect(picker).not.toHaveTextContent('chatProfile.systemDefaultNamed');
+    await userEvent.click(picker);
+    const items = await screen.findAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([
+      expect.stringContaining('chatProfile.systemDefaultNamed'),
+      expect.stringContaining('Coder'),
+      expect.stringContaining('Acme · Fast'),
+    ]);
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: /^Acme · Fast/ }),
+    );
+    await waitFor(() => expect(preferences.defaultAgentId).toBe('chat-fast'));
+  });
+
   it('saves the person’s own reasoning effort and shows it again after a reload', async () => {
     let preferences = {
       defaultAgentId: null as string | null,

@@ -23,6 +23,17 @@ function: Agent model services
     "permission": true
   },
   {
+    "key": "model-services.add-agents",
+    "title": "An operator adds agents for the chat models newly checked in a model service",
+    "expected": "The saved message says how many agents were added and names their models, and each newly checked chat model without an agent appears as an enabled Chat Agent in the agent list.",
+    "permission": true
+  },
+  {
+    "key": "model-services.add-agents-retry",
+    "title": "An operator retries the agents a model service save could not add",
+    "expected": "The service stays saved, the message names each model whose agent could not be added and why, and Retry adds only those agents."
+  },
+  {
     "key": "model-services.discover",
     "title": "An operator refreshes the models from a configured provider",
     "expected": "The returned model choices include models offered by that provider.",

@@ -19,7 +19,10 @@ import type {
 } from '../server/preferences.js';
 import { createNotificationRegistry } from '../server/registry.js';
 import { DatabaseNotificationStore } from '../server/store.js';
-import { NotificationTemplateRegistry } from '../server/templates.js';
+import {
+  NotificationTemplateRegistry,
+  type NotificationChannelPolicy,
+} from '../server/templates.js';
 import { notificationUserLocalesToken } from '../server/tokens.js';
 import { ServiceContainer } from '@nocobase/service-provider';
 import type { ProviderSendResult } from '../server/types.js';
@@ -64,6 +67,7 @@ class MemoryPreferenceStore implements NotificationPreferenceStore {
 function harness(
   options: {
     readonly emailOnly?: boolean;
+    readonly senderManaged?: boolean;
     readonly database?: DatabaseManager;
     readonly initializeInbox?: () => Promise<void>;
     /** Each person's chosen language. */
@@ -131,6 +135,9 @@ function harness(
     (recipient) => (recipient as { id: string }).id,
   );
   const kinds = new NotificationTemplateRegistry();
+  const policies: Record<string, NotificationChannelPolicy> = options.emailOnly
+    ? { email: 'on' }
+    : { 'in-app': 'on', email: 'on', 'web-push': 'off' };
   kinds.register({
     id: 'approval.requested',
     contributor: '@example/approvals',
@@ -142,9 +149,12 @@ function harness(
     locales: ['en-US', 'zh-CN'],
     languagePolicy: 'The application language',
     variables: [{ name: 'title', description: 'Request title' }],
-    channels: options.emailOnly
-      ? { email: 'on' }
-      : { 'in-app': 'required', email: 'on', 'web-push': 'off' },
+    ...(options.senderManaged
+      ? {
+          channelSelection: 'sender' as const,
+          channels: ['in-app', 'email', 'web-push'],
+        }
+      : { channels: policies }),
     content: ({ locale, data }) => ({
       title: `${locale}: ${String(data.title)}`,
       body: 'Please review.',
@@ -235,6 +245,97 @@ describe('notify()', () => {
     } finally {
       await h.manager.close();
     }
+  });
+
+  it('rejects per-event channel selection for a kind with personal preferences', async ({
+    onTestFinished,
+  }) => {
+    const h = harness();
+    onTestFinished(() => h.manager.close());
+    for (const channelTypes of [[], ['email']]) {
+      await expect(
+        h.manager.notify('approval.requested', { to: ['alice'], channelTypes }),
+      ).rejects.toThrow('Only a sender-managed');
+    }
+  });
+
+  it('delivers exactly the sender selection when every channel is available', async ({
+    onTestFinished,
+  }) => {
+    const h = harness({ senderManaged: true, devices: { alice: ['mobile'] } });
+    onTestFinished(() => h.manager.close());
+    for (const [channelTypes, names] of [
+      [['email'], ['mail']],
+      [
+        ['in-app', 'email', 'web-push'],
+        ['inbox', 'mail', 'push'],
+      ],
+    ] as const) {
+      const result = await h.manager.notify('approval.requested', {
+        to: ['alice'],
+        channelTypes,
+      });
+      expect(
+        result.send?.deliveries.map((delivery) => delivery.channelName).sort(),
+      ).toEqual(names);
+      expect(result.skipped).toEqual([]);
+    }
+  });
+
+  it('delivers a sender-managed kind without consulting or offering personal subscriptions', async ({
+    onTestFinished,
+  }) => {
+    const h = harness({
+      senderManaged: true,
+      initializeInbox: async () => {
+        throw new Error('Inbox offline');
+      },
+    });
+    onTestFinished(() => h.manager.close());
+    const kind = 'approval.requested';
+    await h.preferences.save('alice', [
+      { kind, channelType: 'email', enabled: false },
+    ]);
+    expect(await h.manager.preferencesFor('alice')).toMatchObject({
+      kinds: [],
+      categories: [{ categoryKey: 'approvals', category: 'Approvals' }],
+    });
+    await expect(
+      h.manager.savePreferences('alice', [
+        { kind, channelType: 'email', enabled: false },
+      ]),
+    ).rejects.toBeInstanceOf(NotificationPreferenceError);
+    const send = (channelTypes: string[], idempotencyKey?: string) =>
+      h.manager.notify(kind, { to: ['alice'], channelTypes, idempotencyKey });
+    await expect(h.manager.notify(kind, { to: ['alice'] })).rejects.toThrow(
+      'requires channelTypes',
+    );
+    await expect(send(['sms'])).rejects.toThrow('channelTypes');
+    expect((await send([], 'none')).send).toBeUndefined();
+    expect((await send([], 'none')).send).toBeUndefined();
+    await expect(send(['email'], 'none')).rejects.toMatchObject({
+      code: 'IDEMPOTENCY_KEY_CONFLICT',
+    });
+    await send(['email', 'web-push'], 'subset');
+    expect(
+      (await send(['web-push', 'email', 'email'], 'subset')).send?.deduplicated,
+    ).toBe(true);
+    const result = await h.manager.notify(kind, {
+      to: ['alice'],
+      channelTypes: ['email'],
+    });
+    expect(result.send?.deliveries.map((d) => d.channelName)).toEqual(['mail']);
+    const both = await h.manager.notify(kind, {
+      to: ['alice'],
+      channelTypes: ['in-app', 'email', 'web-push'],
+    });
+    expect(both.send?.deliveries.map((d) => d.channelName)).toEqual(['mail']);
+    expect(both.skipped).toContainEqual({
+      userId: 'alice',
+      channelType: 'in-app',
+      reason: 'no_channel',
+    });
+    expect(h.preferences.listForKind).not.toHaveBeenCalled();
   });
 
   it('honours a turned-off adjustable channel and never drops a required one', async () => {
@@ -561,6 +662,7 @@ describe('notify()', () => {
       ]);
       await expect(h.manager.preferencesFor('alice')).resolves.toEqual({
         channelTypes: ['in-app', 'email', 'web-push'],
+        categories: [{ categoryKey: 'approvals', category: 'Approvals' }],
         kinds: [
           expect.objectContaining({
             id: 'approval.requested',
