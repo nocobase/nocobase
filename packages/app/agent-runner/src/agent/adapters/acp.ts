@@ -721,7 +721,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
         availability ??
         (isAuthRequired(error)
           ? 'toolAuth'
-          : providerError instanceof ModelSelectionError
+          : error instanceof ModelSelectionError
             ? 'modelUnavailable'
             : 'toolProcess');
       return {

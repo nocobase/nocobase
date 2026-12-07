@@ -745,6 +745,7 @@ it.each(['', 'legacy', 'resume', 'unsupported', 'usage'])(
 it.each([
   ['misapply', 'modelUnavailable'],
   ['network', 'toolProcess'],
+  ['modelSwitchRejected', 'modelUnavailable'],
   ['modelServiceOutage', 'toolNetwork'],
   ['auth', 'toolAuth'],
   ['promptAuth', 'toolAuth'],

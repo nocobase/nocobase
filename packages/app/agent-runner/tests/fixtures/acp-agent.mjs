@@ -167,11 +167,11 @@ readline.createInterface({ input: process.stdin }).on('line', async (line) => {
     });
   }
   if (method === 'session/set_config_option') {
-    if (
-      params.configId === 'model-option' &&
-      variant === 'modelServiceOutage'
-    ) {
-      return error(-32603, 'HTTP 503: Model service temporarily unavailable');
+    if (params.configId === 'model-option') {
+      if (variant === 'modelSwitchRejected')
+        return error(-32602, 'Invalid params');
+      if (variant === 'modelServiceOutage')
+        return error(-32603, 'HTTP 503: Model service temporarily unavailable');
     }
     if (variant !== 'misapply') model = params.value;
     return result({ configOptions: config() });
