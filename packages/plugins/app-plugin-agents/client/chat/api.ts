@@ -14,6 +14,7 @@ import { ApiClientError, type ApiClient } from '@nocobase/app-client';
 import {
   chatPath,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationShare,
   type ConversationAttentionCounts,
   type ConversationLink,
@@ -36,6 +37,7 @@ import {
 } from '../../shared/conversations.js';
 
 import type { ModelService } from '../../shared/models.js';
+import type { ModelFailureDetails } from '../../shared/model-failure.js';
 
 type Query = Readonly<Record<string, string | number | boolean | undefined>>;
 
@@ -66,6 +68,18 @@ export class ChatApi {
 
   public conversationLinks(id: string): Promise<ConversationLink[]> {
     return this.get(`${chatPath('conversation', id)}/links`);
+  }
+
+  public modelFailureDetails(
+    conversationId: string,
+    messageId: string,
+    signal: AbortSignal,
+  ): Promise<ModelFailureDetails> {
+    return this.get(
+      `${chatPath('messages', conversationId)}/${encodeURIComponent(messageId)}/modelFailure`,
+      undefined,
+      signal,
+    );
   }
 
   public async shareCandidates(
@@ -339,12 +353,33 @@ export class ChatApi {
   }
 
   public async agents(): Promise<ChatAgent[]> {
-    return (await this.page<ChatAgent>(chatPath('agents'))).data;
+    return [...(await this.agentCatalog()).agents];
   }
 
-  /** The public catalog of enabled chat models, never the service-management resource. */
-  public models(signal?: AbortSignal): Promise<ModelService[]> {
-    return this.get('agents/models', { kind: 'chat' }, signal);
+  /** The agents with whether the caller can start a Chat Agent conversation (`meta.chatAgentsAvailable`). */
+  public async agentCatalog(): Promise<ChatAgentCatalog> {
+    const page = await this.page<ChatAgent>(chatPath('agents'));
+    return {
+      agents: page.data,
+      chatAgentsAvailable: page.meta.chatAgentsAvailable === true,
+    };
+  }
+
+  /**
+   * The public catalog of enabled chat models, never the service-management resource. With `chatAgents`, only the
+   * models of the Chat Agents the caller may chat with, each labelled with its agent's name: the chat panel's list.
+   */
+  public models(
+    signal?: AbortSignal,
+    options: { readonly chatAgents?: boolean } = {},
+  ): Promise<ModelService[]> {
+    return this.get(
+      'agents/models',
+      options.chatAgents
+        ? { kind: 'chat', chatAgents: 'true' }
+        : { kind: 'chat' },
+      signal,
+    );
   }
 
   public preferences(): Promise<ChatPreferences> {

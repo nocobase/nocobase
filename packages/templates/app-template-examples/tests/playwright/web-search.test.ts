@@ -35,6 +35,7 @@ for (const viewport of [
     page.on('pageerror', (error) => errors.push(error.message));
     const headers = { origin: new URL(app).origin };
     let serviceName: string | undefined;
+    let chatAgentIds: string[] = [];
     const stats = async () =>
       z
         .object({ main: z.number(), search: z.number(), closed: z.number() })
@@ -82,19 +83,26 @@ for (const viewport of [
       serviceName = z
         .object({ data: z.object({ name: z.string() }) })
         .parse(await service.json()).data.name;
+      // The chat panel answers only through Chat Agents: add one for each chat model.
+      const chatAgents = await page.request.post(
+        app + '/api/agents/chatAgents',
+        {
+          headers,
+          data: { modelService: serviceName, agents: [{ model: model }] },
+        },
+      );
+      expect(chatAgents.status()).toBe(201);
+      chatAgentIds = (await chatAgents.json()).data.map(
+        (agent: { id: string }) => agent.id,
+      );
       await page.reload();
       await page.getByTestId('chat-header-button').click();
       const panel = page.getByTestId('chat-panel');
       const toggle = panel.getByTestId('chat-web-search-toggle');
-      await expect(toggle).toBeDisabled();
-      await panel
-        .getByRole('button', { name: 'Default model', exact: true })
-        .click();
-      await page
-        .locator(
-          `[role="menuitem"][data-model-service="${serviceName}"][data-model="${model}"]`,
-        )
-        .click();
+      // A new chat starts with the first Chat Agent, whose model can search the web.
+      await expect(panel.getByTestId('chat-agent-picker')).toContainText(
+        `Offline browser search · ${model}`,
+      );
       await expect(toggle).toBeEnabled();
       await expect(toggle).toHaveAttribute('aria-pressed', 'false');
       await panel.locator('textarea').fill('First turn without search.');
@@ -199,6 +207,8 @@ for (const viewport of [
       expect((await stats()).search).toBe(2);
       expect(errors).toEqual([]);
     } finally {
+      for (const id of chatAgentIds)
+        await page.request.delete(app + '/api/agents/' + id, { headers });
       if (serviceName)
         await page.request.delete(app + '/api/agents/services/' + serviceName, {
           headers,

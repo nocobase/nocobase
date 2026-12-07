@@ -42,6 +42,7 @@ import { ACCESS_NAMESPACE } from '../../shared/access.js';
 import {
   CONVERSATIONS_TOPIC,
   type ChatAgent,
+  type ChatAgentCatalog,
   type ConversationChanged,
   type ConversationDetail,
   type ConversationListQuery,
@@ -100,31 +101,59 @@ export function isChatPayload(
   );
 }
 
-/** The agents the viewer may chat with, with whether each can answer now. */
-export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+const catalogAgents = (catalog: ChatAgentCatalog): ChatAgent[] => [
+  ...catalog.agents,
+];
+const catalogChatAvailable = (catalog: ChatAgentCatalog): boolean =>
+  catalog.chatAgentsAvailable;
+
+/** The agent catalog (`GET agents/chatAgents`), shared by the hooks below. */
+function useChatAgentCatalog<T>(
+  enabled: boolean,
+  select: (catalog: ChatAgentCatalog) => T,
+): UseQueryResult<T> {
   const api = useChatApi();
-  const query = useQuery(
+  return useQuery(
     {
       queryKey: chatKeys.agents,
-      queryFn: () => api.agents(),
+      queryFn: () => api.agentCatalog(),
+      select,
       enabled,
       staleTime: 15_000,
       retry: notRetriedOnClientErrors,
     },
     agentsQueryClient(),
   );
+}
+
+/** The agents the viewer may chat with, with whether each can answer now. */
+export function useChatAgents(enabled = true): UseQueryResult<ChatAgent[]> {
+  const query = useChatAgentCatalog(enabled, catalogAgents);
   useQuotaExpiry(query.data ?? []);
   return query;
 }
 
-/** Public native chat models; revalidated while open, without turning a failed read into an empty catalog. */
-export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
+/** Whether the viewer can start a Chat Agent conversation now (`meta.chatAgentsAvailable`); undefined while loading. */
+export function useChatAgentsAvailable(enabled = true): boolean | undefined {
+  return useChatAgentCatalog(enabled, catalogChatAvailable).data;
+}
+
+/**
+ * Public native chat models; revalidated while open, without turning a failed read into an empty catalog. With
+ * `chatAgents`, only the Chat Agents' models the caller may chat with, named as the agents (the chat panel's list).
+ */
+export function useChatModels(
+  enabled = true,
+  options: { readonly chatAgents?: boolean } = {},
+): UseQueryResult<ModelService[]> {
   const api = useChatApi();
   const client = agentsQueryClient();
+  const chatAgents = options.chatAgents === true;
+  const key = chatAgents ? chatKeys.chatAgentModels : chatKeys.models;
   const query = useQuery(
     {
-      queryKey: chatKeys.models,
-      queryFn: ({ signal }) => api.models(signal),
+      queryKey: key,
+      queryFn: ({ signal }) => api.models(signal, { chatAgents }),
       enabled,
       staleTime: 15_000,
       retry: false,
@@ -137,7 +166,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     if (!enabled) {
       // Closing the last consumer abandons stale revalidation; active consumers keep their request.
       void client.cancelQueries({
-        queryKey: chatKeys.models,
+        queryKey: key,
         exact: true,
         type: 'inactive',
       });
@@ -148,7 +177,7 @@ export function useChatModels(enabled = true): UseQueryResult<ModelService[]> {
     const refresh = () => void refetch({ cancelRefetch: false });
     window.addEventListener('focus', refresh);
     return () => window.removeEventListener('focus', refresh);
-  }, [client, enabled, refetch]);
+  }, [client, enabled, key, refetch]);
   return query;
 }
 

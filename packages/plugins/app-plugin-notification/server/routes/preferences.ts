@@ -81,7 +81,7 @@ export function createPreferenceRoutes(
         200: dataResponse(preferencesSchema),
         400: apiErrorResponse(
           400,
-          'An item names an unknown kind or channel type (`NOTIFICATION_PREFERENCE_UNKNOWN`), or one that is always sent (`NOTIFICATION_PREFERENCE_REQUIRED`).',
+          'An item names a sender-managed kind or an unknown kind or channel type (`NOTIFICATION_PREFERENCE_UNKNOWN`), or one that is always sent (`NOTIFICATION_PREFERENCE_REQUIRED`).',
         ),
         ...errorResponses,
       },

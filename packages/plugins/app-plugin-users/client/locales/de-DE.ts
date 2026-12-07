@@ -184,11 +184,9 @@ const deDE: LocaleResource<typeof enUS> = {
     empty:
       'Noch keine Bedingungen. Fügen Sie eine hinzu, um festzulegen, wer einbezogen wird.',
     addCondition: 'Bedingung hinzufügen',
-    or: 'oder',
     anyCondition:
       'Alle, die eine der Bedingungen erfüllen, werden einbezogen; wer mehrere erfüllt, zählt einmal.',
-    moveUp: '{{label}} nach oben verschieben',
-    moveDown: '{{label}} nach unten verschieben',
+    reorder: '{{label}} verschieben',
     remove: '{{label}} entfernen',
     unknownType:
       'Der Bedingungstyp „{{type}}“ ist in dieser Anwendung nicht verfügbar. Entfernen Sie die Bedingung oder installieren Sie das Plugin, das ihn bereitstellt.',

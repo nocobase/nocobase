@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import enUS from '../../client/locales/en-US.js';
 import { NotificationPreferencesPage } from '../../client/preferences/notification-preferences-page.js';
 import { createNotificationRoutes } from '../../client/routes.js';
+import { TemplateEditor } from '../../client/components/template-editor.js';
 import { DeliveriesTab } from '../../client/settings/deliveries-tab.js';
 import { NotificationSettingsPage } from '../../client/settings/notification-settings-page.js';
 import type { NotificationPreferencesView } from '../../shared/preferences.js';
@@ -317,5 +318,46 @@ describe('notification settings page', () => {
     expect(
       within(guide).getByRole('button', { name: 'Copy prompt' }),
     ).toBeVisible();
+  });
+});
+
+describe('application template settings', () => {
+  it('saves independent parts for the chosen language and clears a stored override', async () => {
+    const calls: Call[] = [];
+    await render(
+      <TemplateEditor
+        id='approvalFlows.todo'
+        locale='en-US'
+        edition={{
+          revision: 2,
+          defaults: { title: 'Task', body: 'Review' },
+          overrides: { title: 'Old' },
+        }}
+        reload={() => {}}
+      />,
+      ({ path }) =>
+        path === 'authorization/permissions'
+          ? { data: { unrestricted: true, permissions: [] } }
+          : { data: true },
+      calls,
+    );
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Title' }), {
+      target: { value: '' },
+    });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Body' }), {
+      target: { value: 'Please review' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(calls).toContainEqual({
+        method: 'PUT',
+        path: 'notifications/kinds/approvalFlows.todo/template',
+        json: {
+          locale: 'en-US',
+          revision: 2,
+          overrides: { body: 'Please review' },
+        },
+      }),
+    );
   });
 });

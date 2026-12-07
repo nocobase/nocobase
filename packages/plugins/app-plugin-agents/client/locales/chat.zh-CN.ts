@@ -18,8 +18,6 @@ const chatZhCN: ChatLocale = {
         '当前模型不支持「{{requested}}」思考等级，本次回复使用了厂商默认设置。',
       warning: '模型可能未在本次回复中应用「{{level}}」思考等级。',
     },
-    executionFailed:
-      '执行失败。再次执行前请查看已保存历史，核对可能已完成的操作。',
     untitled: '未命名对话',
     renamed: '标题已修改',
     archivedNamed: '已归档“{{title}}”',
@@ -70,7 +68,7 @@ const chatZhCN: ChatLocale = {
       switchedToOnline:
         '{{own}} 现在没有你能用的运行环境，先由 {{name}} 回答，等 {{own}} 恢复后可以切回。',
       onlineFallbackUnavailable:
-        '在线兜底 Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
+        '兜底的 Chat Agent 暂时无法回答（{{reason}}），这条对话仍由 {{own}} 等待可用的运行环境。',
       switchedAgent: '已切换到 {{name}}，保留此对话的历史。',
       switchedBack: '已切回 {{name}}。',
       runFailed: 'Agent 没有回复就停止了。',

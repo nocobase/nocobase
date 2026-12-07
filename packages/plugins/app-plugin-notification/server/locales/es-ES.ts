@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const esES: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Plantilla no válida o variable desconocida.',
+    templateChanged: 'La plantilla ha cambiado. Vuelve a cargarla.',
     logNotFound: 'No se encontró el registro de notificación.',
     kindNotFound: 'No se encontró el tipo de notificación.',
     channelNotFound:

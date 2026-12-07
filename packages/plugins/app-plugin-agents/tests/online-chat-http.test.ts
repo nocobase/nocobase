@@ -10,6 +10,7 @@ import type { Knex } from 'knex';
 import { z } from 'zod';
 import { createSandboxProvider } from '../server/online/sandbox/provider.js';
 import { claim, createHarness, type Harness } from './harness.js';
+import { addFixtureChatAgent } from './helpers/chat-agents.js';
 import { createChatRoutes } from '../server/routes/chat.js';
 import type { AdminEnv } from '../server/routes/admin.js';
 import { OnlineAgentService } from '../server/online/agent/service.js';
@@ -34,6 +35,7 @@ const finish = (reason = 'stop') => ({
 });
 async function fixture() {
   h = await createHarness();
+  await addFixtureChatAgent(h);
   let counter = 0,
     step = 0;
   const sql: string[] = [];
@@ -344,6 +346,14 @@ it.each(['absent', 'empty'] as const)(
       service.configurator.registerOnlineAgentScope('unrestricted', {
         model: [],
       });
+    // The person picks Chat Agents in the panel: the model changed to must be one.
+    await h.services.models.services.create({
+      title: 'alternate',
+      provider: 'openai-compatible',
+      baseUrl: 'http://alternate.invalid/v1',
+      apiKey: 'alternate-key',
+      models: [{ value: 'second' }],
+    });
     const creation = await f.request(
       '/conversations',
       'POST',

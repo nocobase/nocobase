@@ -151,7 +151,7 @@ export class OnlineAgentService {
       (!initial.config.agentId || initial.config.agentId === 'online')
     )
       throw invalid(
-        'Online agents do not support conversation reasoning effort.',
+        'Chat Agents do not support conversation reasoning effort.',
         { reason: 'EFFORT_UNSUPPORTED' },
       );
     return this.selectedBackend(initial).createRealtime(
@@ -159,6 +159,22 @@ export class OnlineAgentService {
       initial,
       options,
       boundary,
+    );
+  }
+
+  /**
+   * Whether a new conversation with these options would have its models given by a scope (the resolved `model`
+   * list), so that the caller's own model choice does not apply. Resolves the configuration as `realtime` would,
+   * without creating anything.
+   */
+  async scopesModel(
+    context: OnlineAgentContext,
+    options: OnlineAgentRealtimeOptions = {},
+    boundary?: OnlineAgentBoundary,
+  ): Promise<boolean> {
+    this.trusted(context);
+    return Boolean(
+      (await this.initial(context, options, boundary)).config.model?.length,
     );
   }
 
@@ -196,12 +212,19 @@ export class OnlineAgentService {
     boundary?: OnlineAgentBoundary,
   ): Promise<OnlineAgentInitialConfiguration> {
     const defaults = await this.deps.sessions.defaults(context.user.id);
+    const { extraScope: requested, ...selected } = options;
+    const scope = selected.scope ?? defaults.scope;
+    // A trusted caller's extra scopes apply where they are registered; an application may leave them out.
+    const extraScope = requested?.filter(
+      (name) =>
+        this.configurator.hasScope(name) && !(scope ?? []).includes(name),
+    );
     // Backend selection precedes Native model lookup and validation.
     const resolved = await this.configurator.resolveSelection(
       context,
       {
-        ...options,
-        scope: options.scope ?? defaults.scope,
+        ...selected,
+        scope: extraScope?.length ? [...(scope ?? []), ...extraScope] : scope,
       },
       undefined,
       boundary === 'http',

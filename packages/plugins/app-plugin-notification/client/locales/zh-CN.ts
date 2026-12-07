@@ -2,9 +2,16 @@ import type { NotificationResource } from './en-US.js';
 
 const zhCN: NotificationResource = {
   templates: {
+    applicationDefault: '应用默认模板',
+    inheritHint: '清空字段可恢复该项的内置模板。',
+    messageTitle: '标题',
+    messageBody: '正文',
+    save: '保存',
+    invalidTemplate: '模板含有未知变量或格式错误。',
+    templateChanged: '模板已更改，请重新加载后保存。',
     title: '通知类型',
     coverage:
-      '系统会自动发送的通知及其内容。工作流或自定义代码发出的通知可能不在此列。此页面仅供查看。',
+      '系统会自动发送的通知及其内容。工作流或自定义代码发出的通知可能不在此列。',
     filters: '筛选模板',
     search: '搜索通知类型',
     category: '分类',
@@ -118,7 +125,7 @@ const zhCN: NotificationResource = {
   settings: {
     title: '通知',
     description:
-      '通知使用的渠道、系统发送的通知类型以及每一次投递。渠道在 config.yml 中配置；本页除测试发送和重试外只读。',
+      '通知使用的渠道、系统发送的通知类型以及每一次投递。渠道在 config.yml 中配置。',
     tabs: {
       channels: '渠道',
       kinds: '通知类型',
@@ -192,6 +199,7 @@ const zhCN: NotificationResource = {
   },
   kinds: {
     policies: {
+      sender: '由发送方选择',
       required: '必发',
       on: '默认开',
       off: '默认关',

@@ -1006,6 +1006,7 @@ export class NativeSessionStore {
         searchText: appUIMessageText(publicMessage),
         metadata: asJson({
           nativeOutcome: call.outcome,
+          modelFailureDetails: snapshot.modelFailureDetails,
         }),
         updatedAt: this.deps.now(),
       };

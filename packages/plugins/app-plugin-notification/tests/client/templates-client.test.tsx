@@ -108,7 +108,7 @@ async function renderPage({
           return {
             data: {
               synthetic: true,
-              requestedLocale: 'en-US',
+              requestedLocale: (json as { locale: string }).locale,
               effectiveLocale: 'en-US',
               definition: { title: '{{title}}', body: 'Template' },
               content: {

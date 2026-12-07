@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
-import { textTokensOf } from '../../gateway.js';
+import { modelFailureDiagnostic, textTokensOf } from '../../gateway.js';
 import type { NativeExecutionRequest } from './types.js';
 import { WebSearchBudget } from '../../search/budget.js';
 import { validateWebSearch, type OnlineAgentWebSearch } from '../web-search.js';
@@ -54,6 +54,7 @@ import type { ModelRef, ReasoningLevel } from '../../../../shared/models.js';
 import { conflict, invalid } from '../../../kernel/errors.js';
 import type { IdSource } from '../../../kernel/ids.js';
 import type { OnlineAgentConfigurator } from '../configuration.js';
+import { CHAT_AGENT_SCOPE } from '../chat-agent-scope.js';
 import type { OnlineAgentSessionManager } from '../contracts.js';
 import type { OnlineAgentCall } from '../persistence/types.js';
 import type {
@@ -62,9 +63,11 @@ import type {
 } from './types.js';
 
 function usageSource(
-  scopes: readonly string[],
+  selected: readonly string[],
   conversationSource: string,
 ): string {
+  // A Chat Agent's default skills are not a behavior of their own: its usage stays the panel's.
+  const scopes = selected.filter((scope) => scope !== CHAT_AGENT_SCOPE);
   // Application-defined native assistants share the built-in agent ID and select their behavior by scope.
   const source = scopes.length
     ? `agents.online:${scopes.map((scope) => scope.replaceAll('%', '%25').replaceAll('+', '%2B')).join('+')}`
@@ -440,6 +443,7 @@ export class NativeOnlineAgent {
     let outcome: 'completed' | 'cancelled' | 'failed' = 'completed';
     let preparingFiles = false;
     let fileInputFailure: FileInputFailureReason | undefined;
+    let modelFailure: ReturnType<typeof modelFailureDiagnostic>;
     let finishChunk: NativeUIChunk = { type: 'finish' };
     const modelUsage = this.deps.modelUsage;
     let usage: ReturnType<typeof textTokensOf> | undefined;
@@ -539,7 +543,10 @@ export class NativeOnlineAgent {
         },
         onError: ({ error }) => {
           sdkFailure = true;
-          this.deps.onError(error);
+          if (!execution.abort.signal.aborted) {
+            this.deps.onError(error);
+            modelFailure ??= modelFailureDiagnostic(error);
+          }
         },
       });
       const stream = toUIMessageStream({
@@ -608,8 +615,8 @@ export class NativeOnlineAgent {
           isFileInputFailureReason(error.fileInputReason)
             ? error.fileInputReason
             : 'preparationFailed';
-      execution.abort.abort();
       this.deps.onError(error);
+      execution.abort.abort();
       accepted.resolve(afterSeq);
     }
     if (modelUsage && usage)
@@ -667,6 +674,14 @@ export class NativeOnlineAgent {
       privateMessage.parts.some(
         (part) => isToolUIPart(part) && part.state === 'approval-requested',
       );
+    const noticeParams: Record<string, string> | undefined = fileInputFailure
+      ? { fileInputReason: fileInputFailure }
+      : outcome === 'failed' && modelFailure
+        ? {
+            modelFailureReason: modelFailure.reason,
+            ...(modelFailure.details ? { hasModelFailureDetails: 'true' } : {}),
+          }
+        : undefined;
     const notice = {
       type: 'data-notice' as const,
       id: 'execution-status',
@@ -681,9 +696,7 @@ export class NativeOnlineAgent {
               : fileInputFailure
                 ? fileInputFailureTitles[fileInputFailure]
                 : 'Interrupted',
-        ...(fileInputFailure
-          ? { params: { fileInputReason: fileInputFailure } }
-          : {}),
+        ...(noticeParams ? { params: noticeParams } : {}),
       },
     };
     let snapshot: NativeSnapshot | undefined;
@@ -712,7 +725,12 @@ export class NativeOnlineAgent {
             },
           ])
         )[0];
-        snapshot = { message };
+        snapshot = {
+          message,
+          ...(outcome === 'failed' && modelFailure?.details
+            ? { modelFailureDetails: modelFailure.details }
+            : {}),
+        };
       }
       const call: OnlineAgentCall = {
         actorId: context.user.id,

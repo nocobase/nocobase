@@ -122,6 +122,8 @@ export interface NotificationSendInput<
 }
 
 export interface NotificationNotifyInput {
+  /** Required for sender-managed kinds. Select from the declared types, or pass [] for no delivery. Omit for recipient-managed kinds. */
+  readonly channelTypes?: readonly string[];
   /** Application user ids. Duplicates are sent once. */
   readonly to: readonly string[];
   /**

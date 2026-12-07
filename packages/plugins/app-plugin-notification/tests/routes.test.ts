@@ -140,6 +140,11 @@ describe('API document', () => {
       ['GET /api/notifications/kinds', 'notificationsListKinds', tags],
       ['GET /api/notifications/kinds/{kindId}', 'notificationsGetKind', tags],
       [
+        'PUT /api/notifications/kinds/{kindId}/template',
+        'notificationsUpdateKindTemplate',
+        tags,
+      ],
+      [
         'POST /api/notifications/kinds/{kindId}/preview',
         'notificationsPreviewKind',
         tags,

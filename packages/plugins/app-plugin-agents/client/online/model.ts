@@ -2,6 +2,7 @@
  * The model services UI without React: the services in list order, a new service's title, a service's models as one
  * list, and the base URL as it is checked, saved and shown.
  */
+import type { Agent } from '../../shared/agents.js';
 import {
   guessModelKind,
   MODEL_KINDS,
@@ -210,4 +211,41 @@ export function serviceStatus(
     return 'noKey';
   if (service.models.length === 0) return 'noModels';
   return 'on';
+}
+
+/** Whether a model of a service has a Chat Agent: `on` while it is enabled, `off` once it is disabled. */
+export type ModelAgent = 'on' | 'off';
+
+/** The Chat Agents of the service `name`, by model. */
+export function modelAgentsOf(
+  agents: readonly Pick<Agent, 'chat' | 'status'>[],
+  name: string,
+): ReadonlyMap<string, ModelAgent> {
+  return new Map(
+    agents.flatMap((agent) =>
+      agent.chat?.modelService === name
+        ? [[agent.chat.model, agent.status === 'disabled' ? 'off' : 'on']]
+        : [],
+    ),
+  );
+}
+
+/**
+ * The chat models saving `models` may add a Chat Agent for: those checked now that the service did not offer before
+ * (`before`) and that have no Chat Agent yet, enabled or not.
+ */
+export function chatModelsToAdd(
+  models: readonly ModelOption[],
+  before: readonly ModelOption[],
+  agents: ReadonlyMap<string, ModelAgent>,
+): string[] {
+  const offered = new Set(before.map((model) => model.value));
+  return models
+    .filter(
+      (model) =>
+        model.kind === 'chat' &&
+        !offered.has(model.value) &&
+        !agents.has(model.value),
+    )
+    .map((model) => model.value);
 }

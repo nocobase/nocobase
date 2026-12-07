@@ -182,11 +182,9 @@ const frFR: LocaleResource<typeof enUS> = {
     empty:
       'Aucune condition pour l’instant. Ajoutez-en une pour choisir qui est inclus.',
     addCondition: 'Ajouter une condition',
-    or: 'ou',
     anyCondition:
       'Toute personne qui remplit l’une des conditions est incluse ; une personne qui en remplit plusieurs n’est comptée qu’une fois.',
-    moveUp: 'Monter {{label}}',
-    moveDown: 'Descendre {{label}}',
+    reorder: 'Réordonner {{label}}',
     remove: 'Supprimer {{label}}',
     unknownType:
       'Le type de condition « {{type}} » n’est pas disponible dans cette application. Supprimez-la ou installez le plugin qui le fournit.',

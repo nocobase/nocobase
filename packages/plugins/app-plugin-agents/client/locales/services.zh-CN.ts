@@ -4,16 +4,37 @@ const servicesZhCN: ServicesLocale = {
   models: {
     title: '模型服务',
     description:
-      '在线 Agent 调用的模型服务，以及每个服务提供的模型：对话模型供 Agent 使用，向量模型和重排序模型供搜索使用。',
+      'Chat Agent 调用的模型服务，以及每个服务提供的模型：对话模型供 Chat Agent 使用，向量模型和重排序模型供搜索使用。',
   },
   defaultModel: {
     title: '默认对话模型',
     description:
-      '没有指定模型的在线 Agent 使用它回答，例如新建的 Agent 或应用自带的 Agent。',
+      '没有指定模型的对话使用它回答：新对话默认使用它的 Chat Agent，应用自带的 AI 功能也使用它。',
     none: '还没有启用的对话模型。添加模型服务并启用一个对话模型后，第一个会成为默认模型。',
     saved: '默认对话模型已改为 {{model}}。',
   },
   services: {
+    agents: {
+      option: '为新勾选的对话模型添加 Agent（{{count}} 个）',
+      optionHint:
+        '每个模型建一个 Chat Agent，之后可以在 Agent 列表里修改或停用。',
+      has: '已有 Agent',
+      hasOff: '已有 Agent（已停用）',
+      saved_one: '已保存 {{title}}，已添加 {{count}} 个 Agent',
+      saved_other: '已保存 {{title}}，已添加 {{count}} 个 Agent',
+      added_one: '已添加 {{count}} 个 Agent',
+      added_other: '已添加 {{count}} 个 Agent',
+      failed_one: '{{count}} 个 Agent 添加失败：',
+      failed_other: '{{count}} 个 Agent 添加失败：',
+      failedModel: '{{model}}（{{reason}}）',
+      retry: '重试',
+      view: '查看',
+      viewAgents: '查看 Agent',
+      existing: '已有 Agent，未重复添加：',
+      checking: '正在核对哪些模型已有 Agent…',
+      checkFailed:
+        '无法核对哪些模型已有 Agent；保存时会跳过已有 Agent 的模型。',
+    },
     list: '模型服务',
     columns: {
       name: '名称',
@@ -23,7 +44,7 @@ const servicesZhCN: ServicesLocale = {
     loadFailed: '无法加载模型服务',
     empty: {
       title: '还没有模型服务',
-      description: '添加模型服务后，在线 Agent 就能通过它回答。',
+      description: '添加模型服务后，Chat Agent 就能通过它回答。',
       readOnly: '请联系管理员添加模型服务。',
     },
     add: {
@@ -48,7 +69,7 @@ const servicesZhCN: ServicesLocale = {
       turnedOff: '已停用 {{title}}。',
       name: '名称',
       enabled: '启用',
-      enabledHint: '只有启用时，在线 Agent 才能使用它的模型。',
+      enabledHint: '只有启用时，Chat Agent 才能使用它的模型。',
       saved: '已保存 {{title}}。',
       delete: '删除',
       deleteTitle: '删除 {{title}}？',

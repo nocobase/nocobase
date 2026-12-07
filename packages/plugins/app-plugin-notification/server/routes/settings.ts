@@ -319,6 +319,61 @@ export function createSettingsRoutes(
       }),
   );
 
+  router.put(
+    '/kinds/:kindId/template',
+    access('manage'),
+    describeRoute({
+      tags,
+      summary:
+        'Update application defaults for a notification kind and language',
+      operationId: 'notificationsUpdateKindTemplate',
+      description: manageAccess,
+      responses: {
+        200: dataResponse(z.literal(true)),
+        409: apiErrorResponse(409, 'The default changed since it was read.'),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', kindParams),
+    apiValidator(
+      'json',
+      z.strictObject({
+        locale: z.string().min(1).max(50),
+        revision: z.number().int().nonnegative(),
+        overrides: z.strictObject({
+          title: z.string().min(1).max(2000).optional(),
+          body: z.string().min(1).max(16000).optional(),
+        }),
+      }),
+    ),
+    async (context) => {
+      const { locale, revision, overrides } = context.req.valid('json');
+      const result = await kinds().saveTemplate(
+        context.req.valid('param').kindId,
+        locale,
+        overrides,
+        revision,
+      );
+      if (result === 'unavailable') return kindNotFound(context as Context);
+      if (result !== 'saved')
+        throw notificationApiError(
+          context as Context,
+          result === 'conflict'
+            ? {
+                status: 'ABORTED',
+                reason: 'TEMPLATE_CHANGED',
+                key: 'errors.templateChanged',
+              }
+            : {
+                status: 'INVALID_ARGUMENT',
+                reason: 'INVALID_TEMPLATE',
+                key: 'errors.invalidTemplate',
+              },
+        );
+      return context.json({ data: true });
+    },
+  );
+
   router.post(
     '/kinds/:kindId/preview',
     access('read'),

@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const zhCN: NotificationServerResource = {
   errors: {
+    invalidTemplate: '模板含有未知变量或格式错误。',
+    templateChanged: '模板已更改，请重新加载后保存。',
     logNotFound: '未找到通知日志。',
     kindNotFound: '未找到通知类型。',
     channelNotFound: '没有名为“{{name}}”的已启用通知渠道。',

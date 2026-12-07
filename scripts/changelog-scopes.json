@@ -114,6 +114,11 @@
     "zh": "后台任务",
     "ja": "バックグラウンドジョブ"
   },
+  "worker-thread": {
+    "en": "Background jobs",
+    "zh": "后台任务",
+    "ja": "バックグラウンドジョブ"
+  },
   "realtime": {
     "en": "Realtime updates",
     "zh": "实时更新",

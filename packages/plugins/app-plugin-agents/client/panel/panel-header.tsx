@@ -1,3 +1,4 @@
+import { cn } from 'cn';
 import { useContext, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { ShareConversation } from './share-conversation.js';
@@ -55,6 +56,7 @@ export function DefaultPanelHeader(): ReactElement {
   const [deleting, setDeleting] = useState(false);
   const [sharing, setSharing] = useState(false);
   const store = useContext(PageDraftStoreContext);
+  const chatMode = useChatMode();
   const { chatPath } = useContext(AgentsOptionsContext);
   // The draft opens the conversation list, which the application may have left out.
   const { list: hasChatList } = useChatPages(chatPath);
@@ -128,6 +130,8 @@ export function DefaultPanelHeader(): ReactElement {
         metadata={
           conversation && !conversation.snapshot ? (
             <ConversationMetadata conversation={conversation} />
+          ) : !conversation && chatMode.switchable ? (
+            <ModeSwitch />
           ) : null
         }
         menuItems={
@@ -200,6 +204,7 @@ export function PanelHistoryHeader(): ReactElement {
       <h2 className='min-w-0 flex-1 truncate text-sm font-semibold'>
         {t('chat.list.label')}
       </h2>
+      <ModeSwitch />
       <NewConversationButton />
       {!(!phone && panel.mode === 'expanded' && panel.view !== 'history') && (
         <Button
@@ -214,6 +219,60 @@ export function PanelHistoryHeader(): ReactElement {
     </header>
   );
 }
+/**
+ * The switch between Chat Agents and Coding Agents, each with its own conversations: shown only when both are
+ * configured. Choosing the other one opens its new conversation, or its history when the history is shown.
+ */
+export function ModeSwitch(): ReactElement | null {
+  const chat = useChatMode();
+  const { t } = useChatTranslation();
+  if (!chat.switchable || !chat.mode) return null;
+  return (
+    <div
+      role='group'
+      aria-label={t('chat.modes.label')}
+      data-testid='chat-mode-switch'
+      data-mode={chat.mode}
+      className='inline-flex shrink-0 items-center gap-1'
+    >
+      {chat.modes.map((mode) => {
+        const current = mode === chat.mode;
+        const label = t(
+          mode === 'online' ? 'chat.modes.online' : 'chat.modes.runner',
+        );
+        return (
+          <button
+            key={mode}
+            type='button'
+            aria-pressed={current}
+            title={
+              current
+                ? label
+                : t(
+                    mode === 'online'
+                      ? 'chat.modes.switchToOnline'
+                      : 'chat.modes.switchToRunner',
+                  )
+            }
+            data-testid={`chat-mode-${mode}`}
+            onClick={() => {
+              if (!current) chat.switchTo(mode);
+            }}
+            className={cn(
+              'h-7 rounded-full border px-2.5 text-xs whitespace-nowrap',
+              current
+                ? 'border-transparent bg-accent font-medium text-accent-foreground'
+                : 'text-muted-foreground hover:text-foreground',
+            )}
+          >
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Compatibility for page titles; all editing UI lives in ConversationHeading. */
 export function ConversationTitle({
   conversation,

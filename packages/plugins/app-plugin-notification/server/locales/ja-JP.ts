@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const jaJP: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'テンプレートの形式または変数が正しくありません。',
+    templateChanged: 'テンプレートが変更されました。再読み込みしてください。',
     logNotFound: '通知ログが見つかりません。',
     kindNotFound: '通知の種類が見つかりません。',
     channelNotFound: '「{{name}}」という有効な通知チャネルはありません。',
