@@ -44,6 +44,27 @@ describe('workflow > tasks', () => {
 
   afterEach(() => app.destroy());
 
+  it('publishes task changes after commit and skips rolled-back changes', async () => {
+    const messages = [];
+    app.on('ws:sendToUser', ({ message }) => {
+      if (message.type === 'workflow:tasks:updated') messages.push(message.payload);
+    });
+    const userId = users[0].id;
+    const stats = { pending: 1, all: 1 };
+    const rolledBack = await db.sequelize.transaction();
+    try {
+      await plugin.updateTasksStats(userId, 'test', stats, { transaction: rolledBack });
+    } finally {
+      await rolledBack.rollback();
+    }
+    expect(messages).toHaveLength(0);
+    await db.sequelize.transaction(async (transaction) => {
+      await plugin.updateTasksStats(userId, 'test', stats, { transaction });
+      expect(messages).toHaveLength(0);
+    });
+    expect(messages).toEqual([expect.objectContaining({ userId, type: 'test', stats })]);
+  });
+
   describe('filter', () => {
     it('only count current user tasks', async () => {
       const workflow = await WorkflowModel.create({

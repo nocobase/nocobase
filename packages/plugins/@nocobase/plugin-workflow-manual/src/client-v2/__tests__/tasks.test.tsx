@@ -210,6 +210,18 @@ describe('workflow-manual v2 task type', () => {
 
   it.each([
     {
+      basename: '/nocobase/v',
+      publicPath: '/nocobase/v/',
+      currentPath: '/nocobase/v/mobile/tab123/workflow-tasks/manual/completed/9?foo=bar#manual-detail',
+      expectedPath: '/nocobase/admin/workflow/tasks/manual/completed/9?foo=bar#manual-detail',
+    },
+    {
+      basename: '/v/apps/demo',
+      publicPath: '/v/',
+      currentPath: '/v/apps/demo/mobile/page/workflow-tasks/manual/all/9',
+      expectedPath: '/apps/demo/admin/workflow/tasks/manual/all/9',
+    },
+    {
       basename: '/v',
       publicPath: '/v/',
       currentPath: '/v/admin/workflow/tasks/manual/pending/9?foo=bar#manual-detail',

@@ -315,18 +315,12 @@ function getLegacyWorkflowTaskDetailPath(basename: string | undefined, recordKey
   }
 
   const routerPath = stripRouterBasename(window.location.pathname, basename);
-  const taskRoutePrefix = '/admin/workflow/tasks/';
-  if (routerPath.startsWith(taskRoutePrefix)) {
-    const [currentTaskType, status, currentRecordKey, ...rest] = routerPath.slice(taskRoutePrefix.length).split('/');
-    const matchesCurrentRecord =
-      rest.length === 0 &&
-      Boolean(status) &&
-      currentTaskType === TASK_TYPE_MANUAL &&
-      (currentRecordKey === String(recordKey) || currentRecordKey === encodedRecordKey);
-    if (matchesCurrentRecord) {
-      const routePath = `${legacyBasename}/admin/workflow/tasks/${TASK_TYPE_MANUAL}/${status}/${encodedRecordKey}`;
-      return `${routePath}${window.location.search}${window.location.hash}`;
-    }
+  const match =
+    /^\/(?:admin\/workflow\/tasks|mobile\/[^/]+\/workflow-tasks)\/manual\/(pending|completed|all)\/([^/]+)$/.exec(
+      routerPath,
+    );
+  if (match && (match[2] === String(recordKey) || match[2] === encodedRecordKey)) {
+    return `${legacyBasename}/admin/workflow/tasks/${TASK_TYPE_MANUAL}/${match[1]}/${encodedRecordKey}${window.location.search}${window.location.hash}`;
   }
 
   return fallbackPath;
