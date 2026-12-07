@@ -47,17 +47,23 @@ The copy must compile unchanged inside an application and stay thin, so the file
 `validateEjectableManifest(packageDirectory)` from `@nocobase/app-testing/cli` (also `@nocobase/app-cli/testing`) checks the manifest statically, without running plugin code: every listed file exists, no listed file has a relative import other than one of the package's own public entry files, and no server file calls `use()`. It returns the problems as a list:
 
 ```ts
+// tests/plugin.test.ts of @nocobase/app-plugin-users
 import path from 'node:path';
-import { validateEjectableManifest } from '@nocobase/app-testing/cli';
-import { expect, it } from 'vitest';
 
-it('keeps its ejectable units ejectable', async () => {
-  expect(
-    await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
-  ).toEqual([]);
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import { describe, expect, it } from 'vitest';
+
+describe('@nocobase/app-plugin-users', () => {
+  // `nocobase plugin eject` reads `nocobase.ejectable`: every listed file exists and a copy of it compiles in an
+  // application unchanged (no relative imports, a server route with no use()).
+  it('declares a manifest of ejectable units the eject command accepts', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+  });
 });
 ```
 
-Also test an ejected copy the way an application changes it: the users plugin keeps one in `tests/fixtures/ejected-phone/` and `tests/fixtures/phone-app/`, rendered and mounted by its tests, which is what proves the public surface is enough. Document the units, what each file is and a worked example in the plugin's Skill.
+Also test an ejected copy the way an application changes it: the users plugin keeps a copy of each page and of four routes with a `phone` added in `tests/fixtures/ejected-phone/` and `tests/fixtures/phone-app/`, rendered and mounted by its tests, which is what proves the public surface is enough. Document the units, what each file is and a worked example in the plugin's Skill.
 
 Renaming or removing an ejectable unit, its route or its endpoint breaks every application that ejected it: `--check` reports a unit the plugin no longer declares, and the server refuses to start with an override that `overrides nothing`. Treat the manifest, the file's exports in use and the endpoint's method and path as public contract.

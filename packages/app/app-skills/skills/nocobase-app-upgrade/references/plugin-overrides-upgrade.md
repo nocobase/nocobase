@@ -9,7 +9,9 @@ A TARGET that ships `client/overrides/index.ts` and `server/overrides/index.ts` 
 1. Take the TARGET lines of `client/runtime.ts` and `server/runtime.ts` that import `./overrides/index.js` and pass it to `defineAppRuntime()`: `routeComponentOverrides` on the client and `apiRouteOverrides` on the server. Keep every other option the application has.
 2. Run `pnpm nocobase plugin eject --sync`. It creates both modules, empty, or regenerates them from copies already on disk; do not copy TARGET's `index.ts` files by hand.
 3. If the application already passes its own `routeComponentOverrides` (a hand-written `client/route-overrides.ts`), pass both lists: `routeComponentOverrides: [...ejectedOverrides, ...routeComponentOverrides]`, importing the generated module as `ejectedOverrides`. A hand-written replacement of a page the plugin now makes ejectable can stay; convert it to an ejected copy only when the user wants the plugin's page with changes rather than a page of their own.
-4. `pnpm nocobase plugin eject --check` answers `0 ejected copies, registrations consistent.` or the count of copies, and `pnpm typecheck` passes.
+4. Take TARGET's `tests/server/plugin-route-overrides.test.ts` (every override answers an anonymous request `401`), `tests/project/plugin-overrides.test.ts` (the copies and the index files agree) and `tests/helpers/reduced-runtime.ts`. A test of the application's own that starts the server runtime with a reduced plugin list builds it with that helper's `runtimeWithoutPlugins()`, which leaves the overrides out with the plugins; one that spreads `appRuntime` itself fails to start as soon as a server unit is ejected, with `API route override ... could not build its router`.
+5. TARGET's `.agents/rules/plugin-overrides.md` and its entry in `AGENTS.md` are template guidance: take them with the rest of the rules files.
+6. `pnpm nocobase plugin eject --check` answers `0 ejected copies, registrations consistent.` or the count of copies, and `pnpm typecheck` passes.
 
 ## After upgrading a plugin with ejected copies
 

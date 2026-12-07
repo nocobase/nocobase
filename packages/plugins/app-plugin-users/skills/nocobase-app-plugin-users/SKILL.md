@@ -70,8 +70,8 @@ A client copy lands in `client/overrides/@nocobase/app-plugin-users/pages/users/
 4. In the four route copies, `.extend()` the input and response schemas, return the field from all four, and in create and update write it inside `submitUserChange(container, context, body, (users, transaction) => ..., { transaction: true })` with that `transaction`, passing the whole body to `submitUserChange` and to `authorizeUserUpdate`.
 5. In `users.tsx`, widen `User`, add a column and a `UserCardField` in `UserCard`; in `user-form.tsx`, pass `extraFields` (and `validate`) to `useUserForm` and render a `UserFormTextField` for it.
 6. Translate the added labels with `t('<group>.<key>', { ns: APP_NS })` (`APP_NS` from `@nocobase/i18n/client`) and add the keys to every application locale file.
-7. Test the migration, the four endpoints through the started application (signed-in, anonymous `401`, `403` without `update`, an unknown field still `400`), and the two pages with the real locale files.
-8. Run typecheck, lint, the tests, `pnpm nocobase plugin eject --check`, `--status` and the build, then look at `/settings/users` in `pnpm dev`.
+7. Test what you added: the migration, the field through the four endpoints in the started application (`403` without `update`, an unknown field still `400`), and the two pages with the real locale files (`renderWithApp`'s `application` option). The template's own tests already check that every override answers an anonymous request `401` and that the copies and registrations agree.
+8. Run typecheck, lint, format check, the whole test suite, the build, `pnpm nocobase plugin eject --check` and `--status`, then look at `/settings/users` in `pnpm dev`.
 
 ### Do not
 
@@ -83,11 +83,9 @@ A client copy lands in `client/overrides/@nocobase/app-plugin-users/pages/users/
 
 ### Known limits
 
-- A filter the application adds in its list copy cannot join the phone-width filter sheet, and the list cannot sort by an added column (the server sorts by `name` only).
+- `useUsersList()` builds `GET /api/users` from its own parameters only (search, status, role, paging and sort), so a filter the application adds in its list copy cannot reach the request, and the server sorts by `name` only: give an added column `enableSorting: false`.
 - A server error on an added form field shows at form level; check the field in `useUserForm`'s `validate` so it is marked on the field.
 - An anonymous request to a path under `/api/users/` that no route answers is `404`, not `401`; existing endpoints answer `401`.
-- `tests/client/app-locale-coverage.test.ts` does not read files that translate in a plugin's namespace, so it does not check the keys a copy adds; the page test with the real locale files does.
-- A test that starts the server runtime with `{ ...appRuntime, plugins: defineServerPlugins([]) }` also needs `apiRouteOverrides: []`, or start fails with `Service "@nocobase/app/authentication" is not registered.`
 
 ## Choose people with a user scope
 
