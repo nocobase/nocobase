@@ -291,7 +291,7 @@ A handler runs on the main thread, so a long synchronous computation there delay
 
 ### Declaring the work
 
-Declare the work in its own module, imported from `@nocobase/jobs/worker`. An ordinary job extends `WorkerJob<TPayload, THost>` instead of `Job`: it keeps only its payload, declares its own `static readonly jobName`, and its `execute` receives the usual `JobExecutionContext` and a `WorkerContext<THost>` whose `host` calls methods on the main thread.
+Declare the work in its own module, imported from `@nocobase/jobs/worker`. An ordinary job extends `WorkerJob<TPayload, THost>` instead of `Job`: it keeps only its payload, declares its own `static readonly jobName`, and its `execute`, a method or a class field, receives the usual `JobExecutionContext` and a `WorkerContext<THost>` whose `host` calls methods on the main thread. The class is recognized by extending `WorkerJob`, not by its shape.
 
 ```ts
 // report.worker.ts
