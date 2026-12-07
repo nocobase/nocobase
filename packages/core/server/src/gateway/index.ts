@@ -18,15 +18,16 @@ import { EventEmitter } from 'events';
 import fs from 'fs';
 import http, { IncomingMessage, ServerResponse } from 'http';
 import compose from 'koa-compose';
+import { contentType } from 'mime-types';
 import { promisify } from 'node:util';
 import { homedir } from 'node:os';
-import { extname, isAbsolute, resolve } from 'path';
+import { basename, dirname, extname, isAbsolute, resolve } from 'path';
 import qs from 'qs';
 import handler from 'serve-handler';
 import { parse } from 'url';
 import { AppSupervisor } from '../app-supervisor';
 import { ApplicationOptions, Application } from '../application';
-import { getPackageDirByExposeUrl, getPackageNameByExposeUrl } from '../plugin-manager';
+import { resolvePluginPublicFile } from './plugin-public-file';
 import { applyErrorWithArgs, getErrorWithCode, InvalidAppNameError } from './errors';
 import { IPCSocketClient } from './ipc-socket-client';
 import { IPCSocketServer } from './ipc-socket-server';
@@ -511,30 +512,35 @@ export class Gateway extends EventEmitter {
       });
     }
 
-    // pathname example: /static/plugins/@nocobase/plugins-acl/README.md
-    // protect server files
-    if (pathname.startsWith(PLUGIN_STATICS_PATH) && !pathname.includes('/server/')) {
-      if (handleApp !== 'main') {
-        const isProxy = await this.proxyRequestToSubApp(supervisor, handleApp, req, res);
-        if (isProxy) {
-          return;
-        }
+    if (PLUGIN_STATICS_PATH && pathname.startsWith(PLUGIN_STATICS_PATH)) {
+      const rawPath = req.url.split('?', 1)[0];
+      if (/\\|%5c/i.test(rawPath) || /(?:^|\/)(?:\.|%2e){1,2}(?:\/|$)/i.test(rawPath)) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      if (handleApp !== 'main' && (await this.proxyRequestToSubApp(supervisor, handleApp, req, res))) {
+        return;
+      }
+
+      const file = await resolvePluginPublicFile(pathname.slice(PLUGIN_STATICS_PATH.length));
+      if (!file) {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+
+      if (file.revalidate) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+      const headers = [];
+      if (extname(file.name) !== extname(file.path)) {
+        const value = contentType(file.name) || 'application/octet-stream';
+        headers.push({ source: '/**', headers: [{ key: 'Content-Type', value }] });
       }
       await compress(req, res);
-      const packageName = getPackageNameByExposeUrl(pathname);
-      // /static/plugins/@nocobase/plugins-acl/README.md => /User/projects/nocobase/plugins/acl
-      const publicDir = getPackageDirByExposeUrl(pathname);
-      // /static/plugins/@nocobase/plugins-acl/README.md => README.md
-      const destination = pathname.replace(PLUGIN_STATICS_PATH, '').replace(packageName, '');
-      return handler(req, res, {
-        public: publicDir,
-        rewrites: [
-          {
-            source: pathname,
-            destination,
-          },
-        ],
-      });
+      req.url = '/' + encodeURIComponent(basename(file.path));
+      return handler(req, res, { public: dirname(file.path), directoryListing: false, cleanUrls: false, headers });
     }
 
     const isFilesRequest = Boolean(getFileAccessRestPath(pathname, APP_PUBLIC_PATH));

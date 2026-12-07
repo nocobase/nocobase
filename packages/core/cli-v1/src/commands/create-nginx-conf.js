@@ -60,6 +60,9 @@ module.exports = (cli) => {
     }
     const replaced = data
       .replace(/\{\{cwd\}\}/g, posix.resolve(process.cwd()))
+      .replace(/\{\{pluginAssetsPrefix\}\}/g, () =>
+        `${appPublicPath}static/plugins/`.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+      )
       .replace(/\{\{publicPath\}\}/g, appPublicPath)
       .replace(/\{\{distPath\}\}/g, distPath)
       .replace(/\{\{v2PublicPath\}\}/g, v2PublicPath)
