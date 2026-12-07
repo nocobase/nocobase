@@ -47,7 +47,7 @@ export interface PluginEjectListedUnit {
   readonly side: EjectSide;
   /** The file in the package, relative to the package root. */
   readonly source: string;
-  /** Where its copy goes, relative to the application root. */
+  /** Its copy, relative to the application root: where it is when `ejected`, otherwise where ejecting puts it. */
   readonly copy: string;
   readonly ejected: boolean;
 }
@@ -302,7 +302,7 @@ export default class PluginEject extends AppCommand {
       name: unit.name,
       side: unit.side,
       source: unit.source,
-      copy: copyFileFor(packageName, unit),
+      copy: ejected.get(unit.name)?.file ?? copyFileFor(packageName, unit),
       ejected: ejected.has(unit.name),
     }));
     this.log(
@@ -310,10 +310,9 @@ export default class PluginEject extends AppCommand {
     );
     for (const unit of units) {
       this.log(
-        `  ${unit.ejected ? '*' : ' '} ${unit.name} (${unit.side}) ${unit.source}`,
+        `  ${unit.name} (${unit.side}) ${unit.source}${unit.ejected ? `, ejected to ${unit.copy}` : ''}`,
       );
     }
-    if (units.some((unit) => unit.ejected)) this.log('  * ejected');
     for (const problem of ejectable.problems) this.warn(problem.message);
     return {
       mode: 'list',

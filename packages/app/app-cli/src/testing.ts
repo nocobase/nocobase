@@ -20,6 +20,13 @@ export {
   type EjectableManifestProblem,
   type EjectableManifestProblemCode,
 } from './lib/plugin-eject-manifest.ts';
+// An application's tests fail with this when `nocobase plugin eject --check` would.
+export {
+  checkEjectedCopies,
+  type EjectCheckProblem,
+  type EjectCheckProblemCode,
+  type EjectCheckReport,
+} from './lib/plugin-eject-check.ts';
 
 export interface BindAppCommandOptions extends AppCommandContextOptions {
   /**

@@ -219,6 +219,17 @@ describe('plugin eject --list', () => {
     await ejectResult(appRoot, [PACKAGE, 'contactEdit']);
 
     const { result } = await ejectResult(appRoot, [PACKAGE, '--list']);
+    const text = await runAppCommand(
+      bindAppCommand(PluginEject, { rootDir: appRoot, id: 'plugin:eject' }),
+      [PACKAGE, '--list', '--dir', appRoot],
+    );
+    expect(text.stdout.trimEnd().split('\n')).toEqual([
+      '@acme/app-plugin-crm@1.2.0: 4 ejectable units',
+      '  contactCreate (client) client/pages/contacts/contact-form.tsx',
+      `  contactEdit (client) client/pages/contacts/contact-form.tsx, ejected to ${FORM_COPY}`,
+      '  contacts (client) client/pages/contacts/contacts.tsx',
+      '  contactsListContacts (server) server/routes/contacts/list.ts',
+    ]);
 
     expect(result).toMatchObject({
       mode: 'list',
