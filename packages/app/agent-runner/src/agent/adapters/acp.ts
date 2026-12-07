@@ -20,6 +20,7 @@ import {
   sessionModels,
 } from '@nocobase/acp-bridge/client';
 import type { SessionNotification } from '@nocobase/acp-bridge/client';
+import { classifyProviderAvailability } from './classify.ts';
 import { programFingerprint } from './program-fingerprint.ts';
 import { withDetectionEnvironment } from './detection.ts';
 import { detectExec } from './detect-exec.ts';
@@ -711,22 +712,29 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       const unavailable = sessionUnavailable(error);
       if (unavailable) return unavailable;
       if (session.outputBlocks && cancelled) flushStreamChunk();
+      const providerError =
+        error instanceof ModelSelectionError ? (error.cause ?? error) : error;
+      const availability = classifyProviderAvailability(
+        errorMessage(providerError),
+      );
+      const reason =
+        availability ??
+        (isAuthRequired(error)
+          ? 'toolAuth'
+          : providerError instanceof ModelSelectionError
+            ? 'modelUnavailable'
+            : 'toolProcess');
       return {
         exit: cancelled ? 'aborted' : 'error',
         usage: [],
         ...(sessionId ? { sessionId } : {}),
         error: {
-          reason: isAuthRequired(error)
-            ? 'toolAuth'
-            : error instanceof ModelSelectionError
-              ? 'modelUnavailable'
-              : 'toolProcess',
-          message: isAuthRequired(error)
-            ? `${spec.name} requires login on the runner. Run ${spec.signIn} there, then detect again. (${runFailureMessage(error, 'no further detail from the tool.')})`
-            : error instanceof ModelSelectionError
-              ? error.message
+          reason,
+          message:
+            reason === 'toolAuth'
+              ? `${spec.name} requires login on the runner. Run ${spec.signIn} there, then detect again. (${runFailureMessage(error, 'no further detail from the tool.')})`
               : runFailureMessage(
-                  error,
+                  providerError,
                   'The ACP agent could not complete the request.',
                 ),
         },
