@@ -58,7 +58,12 @@ describe('mobile user menu block', () => {
     const location = { ...window.location, pathname: '/v/mobile/account', reload: vi.fn(), replace: vi.fn() };
     vi.stubGlobal('location', location);
     render(<FlowEngineProvider engine={engine}>{block.renderComponent()}</FlowEngineProvider>);
-    fireEvent.mouseDown(await screen.findByRole('combobox', { name: 'Switch role' }));
+    const roleSelect = await screen.findByRole('combobox', { name: 'Switch role' });
+    fireEvent.mouseDown(screen.getByText('member'));
+    expect(roleSelect).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.keyDown(roleSelect, { key: 'Escape', keyCode: 27 });
+    expect(roleSelect).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.mouseDown(screen.getByText('Switch role'));
     fireEvent.click(await screen.findByText('editor'));
     await waitFor(() => expect(location.reload).toHaveBeenCalledOnce());
     expect(auth.setRole).toHaveBeenCalledWith('editor');

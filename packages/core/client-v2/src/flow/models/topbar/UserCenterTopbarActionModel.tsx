@@ -132,14 +132,19 @@ const userCenterDropdownClassName = css`
   }
 
   .nb-user-center-item-select .ant-select {
-    min-width: 100px;
+    width: 100%;
     color: var(--nb-user-center-text);
     text-align: right;
   }
 
   .nb-user-center-item-select .ant-select-selector {
-    padding: 0 11px !important;
+    padding-inline-start: 0 !important;
     text-align: right;
+  }
+
+  .nb-user-center-item-select .ant-select-prefix {
+    max-width: 60%;
+    text-align: start;
   }
 
   .nb-user-center-item-select .ant-select-selection-item {
@@ -344,16 +349,18 @@ const UserCenterSelectItemView = observer(
 
     return (
       <div className="nb-user-center-item nb-user-center-item-select">
-        <div className="nb-user-center-item-main">
-          <span id={labelId} className="nb-user-center-item-label">
-            {model.getLabelNode()}
-          </span>
-          {model.description ? (
-            <span className="nb-user-center-item-description">{model.getDescriptionNode()}</span>
-          ) : null}
-        </div>
         <Select
           aria-labelledby={labelId}
+          prefix={
+            <span className="nb-user-center-item-main">
+              <span id={labelId} className="nb-user-center-item-label">
+                {model.getLabelNode()}
+              </span>
+              {model.description ? (
+                <span className="nb-user-center-item-description">{model.getDescriptionNode()}</span>
+              ) : null}
+            </span>
+          }
           variant="borderless"
           value={model.value}
           popupMatchSelectWidth={false}
