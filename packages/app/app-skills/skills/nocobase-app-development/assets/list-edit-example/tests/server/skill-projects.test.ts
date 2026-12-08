@@ -78,8 +78,6 @@ test('persists validated projects, replays receipts and gates reads and writes w
   expect(created.status).toBe(200);
   const body = (await created.json()) as { data: { id: string; name: string } };
   expect(body.data.name).toBe('Alpha');
-  // A create without a status starts at the column's default.
-  expect(body.data).toMatchObject({ status: 'planning' });
   const replay = await admin.fetch(
     '/skillProjects',
     write(' Alpha ', 'POST', operation),
@@ -251,20 +249,6 @@ test('searches, sorts, counts and deletes projects with replayable receipts', as
     await (await admin.fetch(`/skillProjects?q=${tag}%20Gam`)).json(),
   ).toMatchObject({ meta: { total: 1 } });
   expect((await admin.fetch('/skillProjects?sort=id')).status).toBe(400);
-  const activated = await admin.fetch(`/skillProjects/${ids.Beta}`, {
-    ...write(`${tag} Beta`, 'PATCH'),
-    body: JSON.stringify({ name: `${tag} Beta`, status: 'active' }),
-  });
-  expect(await activated.json()).toMatchObject({ data: { status: 'active' } });
-  expect(await names(`q=${tag}&status=active`)).toEqual(['Beta']);
-  expect(await names(`q=${tag}&status=planning&sort=name`)).toEqual([
-    'Alpha',
-    'Gamma',
-    'Other',
-  ]);
-  expect((await admin.fetch('/skillProjects?status=archived')).status).toBe(
-    400,
-  );
   expect(await (await admin.fetch('/skillProjects/summary')).json()).toEqual({
     data: { total: before + 4 },
   });

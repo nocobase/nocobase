@@ -9,7 +9,7 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router';
-import { useForm, useWatch } from 'react-hook-form';
+import { useForm } from 'react-hook-form';
 import { FeedbackForm } from '#components/feedback-form';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
@@ -18,22 +18,10 @@ import { Button } from '#components/ui/button';
 import { Skeleton } from '#components/ui/skeleton';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import type { SkillProject } from './index.js';
 import { projectScope, projectsScope } from './scopes.js';
-import {
-  PROJECT_STATUSES,
-  parseProjectStatus,
-  useProjectStatusLabel,
-} from './status.js';
 
 export default function SkillProjectEditPage(): ReactElement {
   const { projectId } = useParams();
@@ -127,20 +115,11 @@ function ProjectEditor({
   // draft starts from it (`defaultValues: draft ?? saved`) and keeps this as `savedValues`, so leaving with the draft
   // still asks (mobile.md M7.4).
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [saved] = useState(() => ({
-    name: project?.name ?? '',
-    status: project?.status ?? 'planning',
-  }));
-  const statusLabel = useProjectStatusLabel();
-  const statusItems = PROJECT_STATUSES.map((value) => ({
-    value,
-    label: statusLabel(value),
-  }));
+  const [saved] = useState(() => ({ name: project?.name ?? '' }));
   const form = useForm({
     defaultValues: saved,
     shouldFocusError: false,
   });
-  const status = useWatch({ control: form.control, name: 'status' });
   const navigate = useNavigate();
   const location = useLocation();
   const toaster = useToaster();
@@ -171,11 +150,7 @@ function ProjectEditor({
     if (!session || busyRef.current) return;
     busyRef.current = true;
     const recovering = submission.pending;
-    const snapshot = {
-      name: form.getValues('name'),
-      status: form.getValues('status'),
-      id: project?.id,
-    };
+    const snapshot = { name: form.getValues('name'), id: project?.id };
     let saved: { data: SkillProject } | undefined;
     const changedScope = project ? projectScope(project.id) : projectsScope;
     try {
@@ -194,7 +169,7 @@ function ProjectEditor({
           method: input.id ? 'PATCH' : 'POST',
           headers: { 'Idempotency-Key': key },
           signal,
-          json: { name: input.name.trim(), status: input.status },
+          json: { name: input.name.trim() },
         });
       });
     } catch (failure) {
@@ -339,28 +314,6 @@ function ProjectEditor({
               {form.formState.errors.name.message}
             </p>
           ) : null}
-          <Label htmlFor={`${formId}-status`} className='mt-2'>
-            {t('skillProjects.status')}
-          </Label>
-          <Select
-            items={statusItems}
-            value={status}
-            onValueChange={(value) => {
-              const next = parseProjectStatus(value);
-              if (next) form.setValue('status', next, { shouldDirty: true });
-            }}
-          >
-            <SelectTrigger id={`${formId}-status`} className='w-full'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {statusItems.map((item) => (
-                <SelectItem key={item.value} value={item.value}>
-                  {item.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </fieldset>
       </FeedbackForm>
     </RouteDialog>

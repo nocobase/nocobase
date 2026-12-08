@@ -4,7 +4,7 @@ The [index](INDEX.md) says which page shows which pattern and component. This fi
 
 ## Files
 
-Copy each directory into the matching application directory: `client/pages/ui-reference/`, `server/routes/ui-reference.ts`, `server/providers/ui-reference.ts` and `ui-reference-exports.ts`, `database/main/migrations/202612080003_create_ui_reference.ts`, the sample seed in `database/main/seeds/`, and the tests. Give the migration and the seed a new, unused name and filename before their first application.
+Copy each directory into the matching application directory: `client/pages/ui-reference/`, `server/routes/ui-reference.ts`, `server/providers/ui-reference.ts` and `ui-reference-exports.ts`, `database/main/migrations/202612080001_create_ui_reference.ts`, the sample seed in `database/main/seeds/`, and the tests. Give the migration and the seed a new, unused name and filename before their first application.
 
 The pages also use three shared pieces an application adds once: the [`DatePicker`](../date-picker-example/client/components/date-picker.tsx) and its [`date-only` helpers](../date-picker-example/client/lib/date-only.ts) (copy them to `client/components/date-picker.tsx` and `client/lib/date-only.ts` unless the application already composes its own), and `client/hooks/use-url-search.ts` from [`url-search.md`](../../references/frontend/references/example/url-search.md).
 

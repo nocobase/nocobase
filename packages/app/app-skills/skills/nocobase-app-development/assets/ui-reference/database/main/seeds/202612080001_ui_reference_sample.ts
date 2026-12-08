@@ -35,7 +35,7 @@ const LONG =
   'This project replaces the current process end to end. It covers discovery interviews with every team that uses it, a written proposal with costs and risks, a pilot with two teams, training material, and the rollout plan. Each phase ends with a review, and the steering group decides whether to continue.';
 
 export default defineSeed({
-  name: '202612080003_ui_reference_sample',
+  name: '202612080001_ui_reference_sample',
   sample: true,
   async run(task) {
     const projects = task.repository('uiReferenceProjects');

@@ -5,7 +5,7 @@ import { defineMigration } from '@nocobase/db';
  * date, amount, long text), their attached files, the export tasks a project's page starts, and the module settings.
  */
 export default defineMigration({
-  name: '202612080003_create_ui_reference',
+  name: '202612080001_create_ui_reference',
   async up({ builder }) {
     await builder.createCollection('uiReferenceProjects', (collection) => {
       collection.string('id', { length: 64 }).primary().notNull();

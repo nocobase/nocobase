@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { describeMigration } from '@nocobase/app-testing/server';
 
-describeMigration('202612080003_create_ui_reference', {
+describeMigration('202612080001_create_ui_reference', {
   sources: [
     {
       packageName: 'ui-reference-test',
