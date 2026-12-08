@@ -43,8 +43,6 @@ export const packageSuites = [
       'packages/app/app-server/src/router/repository-routes.ts',
       'packages/app/app-server/tests/idempotency.test.ts',
       'packages/templates/app-template-default/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/main/migrations/202611020002_create_mutation_receipts.ts',
-      'packages/templates/app-template-examples/database/analytics/migrations/202611020002_create_mutation_receipts.ts',
     ],
     dialect,
     filter: '@nocobase/app-server',
@@ -80,6 +78,16 @@ export const packageSuites = [
     dialect: 'postgres',
     filter: '@nocobase/app-plugin-agents',
     tests: ['tests/chat-roles-race.test.ts'],
+  },
+  {
+    // Adding models to one model service at the same moment locks its row before reading, so neither drops the other's.
+    paths: [
+      'packages/plugins/app-plugin-agents/server/online/services.ts',
+      'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
+    ],
+    dialect: 'postgres',
+    filter: '@nocobase/app-plugin-agents',
+    tests: ['tests/services-race.test.ts'],
   },
   {
     // Candidate pagination must preserve cursor order and avoid duplicate claims on PostgreSQL.

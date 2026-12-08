@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-plugin-database-explorer': minor
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Add a read-only Database Explorer plugin and enable it in the Default and Examples templates.

@@ -530,8 +530,25 @@ test('the action validates and forwards the complete test project before registr
     const result = spawnSync('bash', ['-c', validate.run], {
       env: {
         ...process.env,
-        TEMPLATE_KIND: 'examples',
+        TEMPLATE_KIND: 'default',
         TEST_PROJECT: project,
+        ARTIFACTS: '',
+      },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, code, result.stderr);
+  }
+  for (const [kind, code] of [
+    ['all', 0],
+    ['default', 0],
+    ['examples', 2],
+    ['', 2],
+  ]) {
+    const result = spawnSync('bash', ['-c', validate.run], {
+      env: {
+        ...process.env,
+        TEMPLATE_KIND: kind,
+        TEST_PROJECT: 'all',
         ARTIFACTS: '',
       },
       encoding: 'utf8',
@@ -548,7 +565,7 @@ test('the action validates and forwards the complete test project before registr
   t.after(() => fs.rmSync(fixture, { recursive: true, force: true }));
   for (const directory of [
     'packages/tools/create-app',
-    'packages/templates/app-template-examples',
+    'packages/templates/app-template-default',
   ]) {
     fs.mkdirSync(path.join(fixture, directory), { recursive: true });
     fs.writeFileSync(
@@ -568,7 +585,7 @@ test('the action validates and forwards the complete test project before registr
       env: {
         ...process.env,
         TEST_PROJECT: project,
-        TEMPLATE_KIND: 'examples',
+        TEMPLATE_KIND: 'all',
         PORT: '4873',
         TIMEOUT: '420',
         GITHUB_WORKSPACE: fixture,
@@ -582,7 +599,7 @@ test('the action validates and forwards the complete test project before registr
     assert.equal(args[args.indexOf('--test-project') + 1], project);
     assert.equal(
       args[args.indexOf('--template') + 1],
-      '@nocobase/app-template-examples@0.0.0-test',
+      '@nocobase/app-template-default@0.0.0-test',
     );
   }
   const logs = action.runs.steps.find(

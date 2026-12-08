@@ -2,6 +2,54 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
+
+### 🎉 新特性
+
+- **[表格设置]** 新增表格设置插件：每个人可以自行设置列表的列、列宽、排序、默认筛选和每页条数并导出当前数据，管理员可以设置所有人的默认表格设置。 ([#11852](https://github.com/nocobase/nocobase/pull/11852))
+
+### 🚀 优化
+
+- **[开发工具]** 测试中只伪造部分时钟的写法（如 `vi.spyOn(Date, 'now')`）会被 lint 报出，并提示改用 `vi.useFakeTimers({ toFake: ['Date'] })`。 ([#11849](https://github.com/nocobase/nocobase/pull/11849))
+- **[Agent]** 首次打开 Agent 面板不再卡顿：登录后会在后台预先加载面板，仍在加载时也会立即显示占位框。 ([#11859](https://github.com/nocobase/nocobase/pull/11859))
+
+### 🐛 修复
+
+- **[界面]** 更新 Agent 组件依赖至已发布且兼容的 agents 插件版本，恢复 UI Library 发布。 ([#11857](https://github.com/nocobase/nocobase/pull/11857))
+
+## [nocobase-v3-beta/2026-12-03.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-03.1)
+
+### 🎉 新特性
+
+- **[服务端]** 插件可以在服务端按应用的构建编译以数据形式保存的前端代码（如审批的环节界面），与应用共享 React、主题和界面组件。 ([#11772](https://github.com/nocobase/nocobase/pull/11772))
+- **[用户]** 新增通用选人组件：可组合指定用户、一个或多个角色以及其他插件提供的方式（如部门或某人的上级领导），预览选中的人，并按配置顺序解析为已启用的用户。 ([#11817](https://github.com/nocobase/nocobase/pull/11817))
+- **[应用托管]** App Host 可以恢复集合中的合格部署，并逐个报告未通过前置检查的部署。 ([#11820](https://github.com/nocobase/nocobase/pull/11820))
+- **[Agent]** Agent 可以使用插件声明的默认业务操作，范围不超过唤起它的人的权限；「角色与权限」会列出插件的业务，管理员可以直接授权。 ([#11835](https://github.com/nocobase/nocobase/pull/11835))
+
+### 🚀 优化
+
+- **[Agent 运行器]** Runner 压缩运行与构建任务上报，减少上传流量，并降低大批量上报触及代理请求体大小上限的概率。 ([#11834](https://github.com/nocobase/nocobase/pull/11834))
+- **[应用模板]** 宽屏下，应用布局中的页面（包括插件页面和子页面）居中显示并限制最大宽度（默认 1440px，可在主题中配置）；看板、流程图等页面可在路由上声明全宽。 ([#11836](https://github.com/nocobase/nocobase/pull/11836))
+- **[界面]** 项目管理、发布和 Agent 会话由 Studio 维护，Core UI Library 移除了项目和任务组件。 ([#11843](https://github.com/nocobase/nocobase/pull/11843))
+- **[测试工具]** 应用或插件每次运行测试后列出最慢的测试文件，并把耗时 30 秒及以上的文件写入 GitHub Actions 的任务摘要。 ([#11845](https://github.com/nocobase/nocobase/pull/11845))
+
+### 🐛 修复
+
+- **[通知]** 渠道故障导致所有必发投递都无法进行时，渠道恢复后可用同一幂等键重试 `notify()`，通知只会投递一次。 ([#11807](https://github.com/nocobase/nocobase/pull/11807))
+- **[用户]** 在手机上，用户设置页将每个用户显示为一张带状态和操作的卡片，搜索、筛选和排序保持在同一行。 ([#11814](https://github.com/nocobase/nocobase/pull/11814))
+- **[应用模板]**
+  - 生命周期示例的报销页在手机上不用滚动，第一屏即可看到报销列表的开头。 ([#11815](https://github.com/nocobase/nocobase/pull/11815))
+  - 生命周期示例的工单页在手机上第一屏即可看到工单列表的开头。 ([#11816](https://github.com/nocobase/nocobase/pull/11816))
+- **[项目]**
+  - 手机上项目列表改为每个项目一张卡片并可通过排序菜单排序，「新建项目」与标题同一行，分页文字不再断行，搜索框写明按项目名称搜索。 ([#11819](https://github.com/nocobase/nocobase/pull/11819))
+  - 手机上的项目列表保持表格显示，不再改为卡片。 ([#11821](https://github.com/nocobase/nocobase/pull/11821))
+  - 新建任务表单的标题显示必填标记，未填标题提交时焦点回到标题，刷新页面后保留已填写的内容和粘贴的图片。 ([#11824](https://github.com/nocobase/nocobase/pull/11824))
+- **[界面]** 手机上列表页的新建操作显示为标题旁的“+”图标，读屏软件会读出每个标签移除按钮的名称。 ([#11825](https://github.com/nocobase/nocobase/pull/11825))
+- **[Agent 运行器]**
+  - 降低共享机器清理开发服务器时误停 Runner 的风险。 ([#11830](https://github.com/nocobase/nocobase/pull/11830))
+  - 网关拒绝上报时，Runner 日志会显示 HTTP 状态、响应服务器和简短的脱敏摘要。 ([#11831](https://github.com/nocobase/nocobase/pull/11831))
+- **[文件]** 集群就绪检查现在能更快报告各类数据库中的本地文件使用情况。 ([#11839](https://github.com/nocobase/nocobase/pull/11839))
+
 ## [nocobase-v3-beta/2026-12-01.2](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-01.2)
 
 ### 🐛 修复

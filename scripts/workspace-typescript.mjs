@@ -37,7 +37,6 @@ const wrappedBuilds = new Map([
 const separateBuilds = new Set([
   '@nocobase/dev-config',
   '@nocobase/app-template-default',
-  '@nocobase/app-template-examples',
   '@nocobase/docs',
   '@nocobase/ui-library',
 ]);

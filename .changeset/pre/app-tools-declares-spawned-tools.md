@@ -2,7 +2,6 @@
 '@nocobase/app-cli': minor
 '@nocobase/app-host': patch
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 ---
 
 Declare `tsx` and `typescript` as peer dependencies of `@nocobase/app-tools`, and stop loading the TypeScript compiler on every `pnpm dev`.

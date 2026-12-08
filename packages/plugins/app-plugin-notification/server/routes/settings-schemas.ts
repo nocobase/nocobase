@@ -136,6 +136,11 @@ export const preferencesSchema: z.ZodType = z
       description:
         'The channel types an enabled channel can reach the person on.',
     }),
+    categories: z
+      .array(
+        z.object({ categoryKey: z.string(), category: templateTextSchema }),
+      )
+      .optional(),
     kinds: z.array(
       z.object({
         id: z.string(),

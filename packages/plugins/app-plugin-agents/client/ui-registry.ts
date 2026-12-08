@@ -73,34 +73,76 @@ function component(what: string, value: unknown): void {
 export interface AgentToolRendererRegistration {
   /** The SDK tool name the card renders (`tool-<name>` parts and dynamic tools of that name). */
   readonly name: string;
-  readonly component: ComponentType<AIToolRendererProps>;
+  /**
+   * The tool's own card, shown in place of its calls, outside the reply's process group. Without one, the tool's calls
+   * are steps of the process group, named by `label` and `summary`.
+   */
+  readonly component?: ComponentType<AIToolRendererProps>;
+  /** The tool's name as a person reads it ("Query orders"), wherever the panel names the tool. */
+  readonly label?: string;
+  /**
+   * One line about a call, from its input and (once it returned) its output: "ACME · this month". Without it the
+   * step shows the tool's name, and opens to its input and output as formatted JSON.
+   */
+  readonly summary?: (input: unknown, output: unknown) => string | null;
 }
 
-const toolRendererStore = new Store<ComponentType<AIToolRendererProps>>();
+/** What is registered for a tool: its card, or how its calls read as steps. */
+export interface AgentToolRegistration {
+  readonly component?: ComponentType<AIToolRendererProps>;
+  readonly label?: string;
+  readonly summary?: (input: unknown, output: unknown) => string | null;
+}
+
+const toolRendererStore = new Store<AgentToolRegistration>();
 
 export interface AgentToolRenderers {
-  /** Renders a tool's calls with `component`; a renderer given through `AIToolRendererProvider` still wins. */
+  /**
+   * Renders a tool's calls with `component`, or names them in the process with `label` and `summary`; a renderer given
+   * through `AIToolRendererProvider` still wins.
+   */
   add(registration: AgentToolRendererRegistration): () => void;
 }
 
 const toolRenderers: AgentToolRenderers = {
-  add({ name, component: renderer }) {
+  add({ name, component: renderer, label, summary }) {
     const key = nonEmpty('A tool renderer name', name);
-    component(`Tool renderer "${key}"`, renderer);
-    return toolRendererStore.set(key, renderer);
+    if (renderer !== undefined) component(`Tool renderer "${key}"`, renderer);
+    if (label !== undefined) nonEmpty(`The label of tool "${key}"`, label);
+    if (summary !== undefined && typeof summary !== 'function')
+      throw new Error(`The summary of tool "${key}" must be a function.`);
+    if (renderer === undefined && label === undefined && summary === undefined)
+      throw new Error(`Tool "${key}" needs a component, a label or a summary.`);
+    return toolRendererStore.set(key, {
+      ...(renderer ? { component: renderer } : {}),
+      ...(label ? { label: label.trim() } : {}),
+      ...(summary ? { summary } : {}),
+    });
   },
 };
 
-/** The renderer registered for a tool, following registrations (`agents.toolRenderers.add`). */
-export function useRegisteredToolRenderer(
-  toolName: string,
-): ComponentType<AIToolRendererProps> | undefined {
+function useToolRegistrations(): void {
   useSyncExternalStore(
     toolRendererStore.subscribe,
     toolRendererStore.version,
     toolRendererStore.version,
   );
-  return toolRendererStore.get(toolName);
+}
+
+/** The renderer registered for a tool, following registrations (`agents.toolRenderers.add`). */
+export function useRegisteredToolRenderer(
+  toolName: string,
+): ComponentType<AIToolRendererProps> | undefined {
+  useToolRegistrations();
+  return toolRendererStore.get(toolName)?.component;
+}
+
+/** Every tool's registration by name, following registrations; for a view that looks up many tools at once. */
+export function useRegisteredTools(): (
+  toolName: string,
+) => AgentToolRegistration | undefined {
+  useToolRegistrations();
+  return (toolName) => toolRendererStore.get(toolName);
 }
 
 // --- Slots ------------------------------------------------------------------------------------------------------

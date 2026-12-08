@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const ptBR: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: 'Modelo padrão do aplicativo',
+    inheritHint: 'Deixe o campo vazio para usar o modelo integrado.',
+    messageTitle: 'Título',
+    messageBody: 'Corpo',
+    save: 'Salvar',
+    invalidTemplate: 'Modelo inválido ou variável desconhecida.',
+    templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
     title: 'Modelos de notificação',
     coverage:
-      'Notificações que o sistema envia automaticamente e como elas são. Notificações enviadas por fluxos de trabalho ou código personalizado podem não aparecer aqui. Esta página é somente para leitura.',
+      'Notificações que o sistema envia automaticamente e como elas são. Notificações enviadas por fluxos de trabalho ou código personalizado podem não aparecer aqui.',
     filters: 'Filtrar modelos',
     search: 'Pesquisar modelos',
     category: 'Categoria',
@@ -127,7 +134,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   settings: {
     title: 'Notificações',
     description:
-      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml; this page is read-only apart from test sends and retries.',
+      'The channels notifications go out on, the kinds the system sends, and every delivery. Channels are set in config.yml.',
     tabs: {
       channels: 'Channels',
       kinds: 'Notification kinds',
@@ -205,6 +212,7 @@ const ptBR: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: 'Selecionado pelo remetente',
       required: 'Always',
       on: 'On by default',
       off: 'Off by default',

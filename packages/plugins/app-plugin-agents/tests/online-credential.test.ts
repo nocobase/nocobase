@@ -3,17 +3,21 @@ import { HEADERS } from '@nocobase/agent-protocol';
 import { OnlineAgentCredentials } from '../server/cli/online-credential.js';
 import { hashCredential } from '../server/kernel/crypto.js';
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
 
 describe('OnlineAgent credential cleanup', () => {
   it('removes expired entries on issue without scheduling timers or removing live entries', async () => {
-    const now = vi.spyOn(Date, 'now').mockReturnValue(100);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(100);
     const timeout = vi.spyOn(globalThis, 'setTimeout');
     const credentials = new OnlineAgentCredentials(100);
     const expired = credentials.issue('alice', 'first');
-    now.mockReturnValue(150);
+    vi.setSystemTime(150);
     const live = credentials.issue('bob', 'second');
-    now.mockReturnValue(200);
+    vi.setSystemTime(200);
     const headers = new Headers({ [HEADERS.runToken]: expired.token });
     expect(() => credentials.resolve(headers)).toThrow();
     expect(credentials['entries'].has(hashCredential(expired.token))).toBe(

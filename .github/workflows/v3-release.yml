@@ -124,7 +124,7 @@ jobs:
         id: base
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
-      # Quality (nocobase3-quality.yml in chenos/nocobase-ci) runs everything for each push to v3 that does not say [skip ci], and nocobase-bot mirrors its jobs as check runs of the nocobase GitHub App on the pushed commit. Its Test runs the same suites as the test shards here, and its create-app smoke tests run the template suites in applications generated from packed packages, as the smoke tests here do. Versioning changes manifests and changelogs, not what those suites run, so when all three passed on the release base the release skips test and its smoke tests skip the template suites; they still generate, install, build, and start applications from this release's own tarballs. Anything else, such as Quality still running or a [skip ci] merge back on top, runs the tests here as before.
+      # Quality (nocobase3-quality.yml in chenos/nocobase-ci) runs everything for each push to v3 that does not say [skip ci], and nocobase-bot mirrors its jobs as check runs of the nocobase GitHub App on the pushed commit. Its Test runs the same suites as the test shards here, and its create-app smoke tests run the template suites in applications generated from packed packages, as the smoke tests here do. Versioning changes manifests and changelogs, not what those suites run, so when both passed on the release base the release skips test and its smoke tests skip the template suites; they still generate, install, build, and start applications from this release's own tarballs. Anything else, such as Quality still running or a [skip ci] merge back on top, runs the tests here as before.
       - name: Check Quality on the release base
         id: quality
         env:
@@ -133,7 +133,7 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           PASSED=true
-          for NAME in 'Test' 'Create-app smoke (default)' 'Create-app smoke (examples)'; do
+          for NAME in 'Test' 'Create-app smoke (default)'; do
             CONCLUSION=$(gh api --method GET "repos/$REPO/commits/$BASE_SHA/check-runs" -f check_name="$NAME" -f filter=latest \
               --jq '[.check_runs[] | select(.app.slug == "nocobase")] | sort_by(.started_at) | last | .conclusion // "missing"') \
               || CONCLUSION=unavailable
@@ -141,11 +141,11 @@ jobs:
             [ "$CONCLUSION" = success ] || PASSED=false
           done
           echo "passed=$PASSED" >> "$GITHUB_OUTPUT"
-          # Without Quality the examples template suites are the longest smoke step, so its node and client projects get a runner each; the default suites stay in one.
+          # Without Quality the smoke test also runs the default template suites, all projects on one runner.
           if [ "$PASSED" = true ]; then
-            MATRIX='[{"template":"default","project":"none"},{"template":"examples","project":"none"}]'
+            MATRIX='[{"template":"default","project":"none"}]'
           else
-            MATRIX='[{"template":"default","project":"all"},{"template":"examples","project":"node"},{"template":"examples","project":"client"}]'
+            MATRIX='[{"template":"default","project":"all"}]'
           fi
           echo "smoke_matrix=$MATRIX" >> "$GITHUB_OUTPUT"
           {
@@ -433,7 +433,7 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # --no-sort starts each package's tests as soon as a slot is free. Tests do not depend on one another, and the
-      # default topological order made every level wait for its slowest package. Generated applications run the three
+      # default topological order made every level wait for its slowest package. Generated applications run the
       # template suites again against packed packages, so those suites run here only when the smoke test is skipped.
       - name: Test
         env:

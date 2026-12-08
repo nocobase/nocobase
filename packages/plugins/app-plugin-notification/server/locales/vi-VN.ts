@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const viVN: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Mẫu không hợp lệ hoặc có biến không xác định.',
+    templateChanged: 'Mẫu đã thay đổi. Hãy tải lại.',
     logNotFound: 'Không tìm thấy nhật ký thông báo.',
     kindNotFound: 'Không tìm thấy loại thông báo.',
     channelNotFound: 'Không có kênh thông báo đang bật nào tên "{{name}}".',

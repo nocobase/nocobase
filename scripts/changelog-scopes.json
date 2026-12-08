@@ -49,6 +49,11 @@
   "auth": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "session": { "en": "Authentication", "zh": "认证", "ja": "認証" },
   "api-keys": { "en": "API keys", "zh": "API 密钥", "ja": "API キー" },
+  "table-views": {
+    "en": "Table settings",
+    "zh": "表格设置",
+    "ja": "テーブル設定"
+  },
   "authorization": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "authz": { "en": "Permissions", "zh": "权限", "ja": "権限" },
   "acl": { "en": "Permissions", "zh": "权限", "ja": "権限" },
@@ -105,6 +110,11 @@
     "ja": "バックグラウンドジョブ"
   },
   "queue": {
+    "en": "Background jobs",
+    "zh": "后台任务",
+    "ja": "バックグラウンドジョブ"
+  },
+  "worker-thread": {
     "en": "Background jobs",
     "zh": "后台任务",
     "ja": "バックグラウンドジョブ"
@@ -215,16 +225,6 @@
     "ja": "アプリテンプレート"
   },
   "app-template-default": {
-    "en": "App templates",
-    "zh": "应用模板",
-    "ja": "アプリテンプレート"
-  },
-  "app-template-examples": {
-    "en": "App templates",
-    "zh": "应用模板",
-    "ja": "アプリテンプレート"
-  },
-  "examples": {
     "en": "App templates",
     "zh": "应用模板",
     "ja": "アプリテンプレート"

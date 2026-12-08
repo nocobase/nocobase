@@ -3,13 +3,14 @@ import { fileURLToPath } from 'node:url';
 import type { ViteUserConfig } from 'vitest/config';
 import { mergeConfig } from 'vitest/config';
 
+import { slowFilesPlugin } from './slow-files.js';
 import { sharedHookTimeout, sharedTestTimeout } from './timeouts.js';
 
 const reactSetupFile: string = fileURLToPath(
   new URL('./react-setup.js', import.meta.url),
 );
 const reactConfig: ViteUserConfig = {
-  plugins: [react()],
+  plugins: [react(), slowFilesPlugin()],
   // Match native Node 24 package exports instead of selecting a separate module entry.
   resolve: { conditions: ['node', 'module-sync'] },
   test: {

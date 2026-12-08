@@ -4,7 +4,7 @@ The UI Library publishes NocoBase business components as a [shadcn registry](htt
 
 ## Before you start
 
-- **Declare the registry in `components.json`.** The three application templates and newly generated plugins with client code contain this entry. Add it to an older plugin when missing:
+- **Declare the registry in `components.json`.** The application templates and newly generated plugins with client code contain this entry. Add it to an older plugin when missing:
 
   ```json
   {

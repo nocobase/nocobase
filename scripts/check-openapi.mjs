@@ -1,7 +1,7 @@
-// Builds the API document of each application template and fails when it is incomplete: a `/api` route that declares
-// neither `describeRoute({...})` nor `describeRoute({ hide: true })` (as `findUndeclaredApiRoutes` reports it), a
-// documented operation without `tags`, `summary` or `operationId`, an `operationId` two operations share, and a schema
-// reference `findApiDocumentSchemaProblems` cannot resolve.
+// Builds the API document of the default application template and fails when it is incomplete: a `/api` route that
+// declares neither `describeRoute({...})` nor `describeRoute({ hide: true })` (as `findUndeclaredApiRoutes` reports
+// it), a documented operation without `tags`, `summary` or `operationId`, an `operationId` two operations share, and a
+// schema reference `findApiDocumentSchemaProblems` cannot resolve.
 //
 // Each application starts the way its tests start it — its own runtime, providers and plugins on SQLite test
 // databases, so no database server is needed — in a child process that `scripts/check-openapi-app.mjs` runs under tsx.
@@ -45,16 +45,7 @@ const httpMethods = [
 export function templateTargets(root = repositoryRoot) {
   const template = (name) =>
     path.join(root, 'packages/templates', `app-template-${name}`);
-  return [
-    { name: 'default', appDir: template('default') },
-    // `externalCrm` is an external connection: the application reads it but does not own it, so it keeps the
-    // configuration the template gives it.
-    {
-      name: 'examples',
-      appDir: template('examples'),
-      connections: ['main', 'analytics'],
-    },
-  ];
+  return [{ name: 'default', appDir: template('default') }];
 }
 
 /**
@@ -266,7 +257,7 @@ export async function runOpenApiCheck(
   {
     inspect = inspectApplication,
     log = console.log,
-    rerun = 'node scripts/check-openapi.mjs <default|examples>',
+    rerun = 'node scripts/check-openapi.mjs default',
     error = console.error,
   } = {},
 ) {

@@ -2,7 +2,7 @@
 
 Applications mounted at different public paths need distinct language-session and authentication cookie names, including when one application is mounted at `/` or beneath another. The defaults use the full public path, preserve case and punctuation, and normalize leading/trailing slashes. Authentication also retains its public-port or standalone-listen-port distinction. An internal proxy path or the last path segment is not an application identity.
 
-Updating dependencies alone does not update the template source copied into an existing application. Merge the following edits into each application's source, keeping its unrelated configuration. Apply them in both Default-derived and Examples-derived applications; do not copy one application's live configuration or keys into another.
+Updating dependencies alone does not update the template source copied into an existing application. Merge the following edits into each application's source, keeping its unrelated configuration. Do not copy one application's live configuration or keys into another.
 
 ## Apply the source changes
 

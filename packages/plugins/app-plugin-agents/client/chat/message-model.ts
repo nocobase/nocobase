@@ -498,7 +498,7 @@ export function noticeText(
           `chat.fileInputFailures.${isFileInputFailureReason(reason) ? reason : 'preparationFailed'}`,
         );
       if (notice.type === 'failed' && notice.title === 'Interrupted')
-        return t('chat.executionFailed');
+        return t('chat.failure.failed');
       if (notice.type === 'thinkingAdjusted' && notice.params?.requested) {
         const used = notice.params.used ?? 'default';
         return used === 'default'

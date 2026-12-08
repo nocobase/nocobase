@@ -43,11 +43,6 @@ function: Application setup and operations
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."
-  },
-  {
-    "key": "application-tools.template-print",
-    "title": "A user prints an application document using a saved template",
-    "expected": "The rendered output contains the intended record fields in their configured positions."
   }
 ]
 ```

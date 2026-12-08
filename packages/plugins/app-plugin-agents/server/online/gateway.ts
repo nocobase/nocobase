@@ -46,6 +46,11 @@ import {
   type ModelRef,
   type ReasoningLevel,
 } from '../../shared/models.js';
+import {
+  modelFailureDetailsSchema,
+  type ModelFailureDetails,
+  type ModelFailureReason,
+} from '../../shared/model-failure.js';
 import type {
   WebSearchItem,
   WebSearchResult,
@@ -325,7 +330,10 @@ function bodyCodes(body: string | undefined): {
     const parsed = JSON.parse(body ?? '') as unknown;
     const error =
       isRecord(parsed) && isRecord(parsed.error) ? parsed.error : {};
-    return { code: text(error.code), type: text(error.type) };
+    return {
+      code: text(error.code) || text(error.status),
+      type: text(error.type),
+    };
   } catch {
     return { code: '', type: '' };
   }
@@ -394,6 +402,72 @@ export function classify(error: unknown, signal?: AbortSignal): ModelError {
   )
     return of('network');
   return of('unknown');
+}
+
+/** Safe to save in conversation history. Never copy a provider's free-form error text or response body. */
+export function modelFailureDiagnostic(error: unknown):
+  | {
+      reason: ModelFailureReason;
+      details?: ModelFailureDetails;
+    }
+  | undefined {
+  const failure = classify(error);
+  const cause: unknown = failure.cause ?? error;
+  if (failure.code === 'unknown' && !APICallError.isInstance(cause))
+    return undefined;
+  const { code, type } = APICallError.isInstance(cause)
+    ? bodyCodes(cause.responseBody)
+    : { code: '', type: '' };
+  const approvedCode = modelFailureDetailsSchema.safeParse({
+    code: code || type,
+  });
+  const status = modelFailureDetailsSchema.safeParse({
+    status: failure.status ?? undefined,
+  });
+  const details = {
+    ...(approvedCode.success ? approvedCode.data : {}),
+    ...(status.success ? status.data : {}),
+  };
+  const transportCode = isRecord(cause)
+    ? text(cause.code) || (isRecord(cause.cause) ? text(cause.cause.code) : '')
+    : '';
+  let reason: ModelFailureReason = 'unavailable';
+  if (failure.code === 'contextOverflow') reason = 'contextOverflow';
+  else if (failure.code === 'quota') reason = 'quota';
+  else if (
+    failure.code === 'auth' ||
+    [
+      'invalid_api_key',
+      'authentication_error',
+      'permission_error',
+      'UNAUTHENTICATED',
+      'PERMISSION_DENIED',
+    ].includes(code || type)
+  )
+    reason = 'authentication';
+  else if (
+    failure.code === 'rateLimit' ||
+    ['rate_limit_exceeded', 'rate_limit_error', 'RESOURCE_EXHAUSTED'].includes(
+      code || type,
+    )
+  )
+    reason = 'rateLimit';
+  else if (
+    failure.status === 408 ||
+    failure.status === 504 ||
+    (cause instanceof Error && cause.name === 'TimeoutError') ||
+    [
+      'ETIMEDOUT',
+      'UND_ERR_CONNECT_TIMEOUT',
+      'UND_ERR_HEADERS_TIMEOUT',
+      'UND_ERR_BODY_TIMEOUT',
+    ].includes(transportCode) ||
+    ['request_timeout', 'timeout_error', 'DEADLINE_EXCEEDED'].includes(
+      code || type,
+    )
+  )
+    reason = 'timeout';
+  return { reason, ...(details.code || details.status ? { details } : {}) };
 }
 
 /**

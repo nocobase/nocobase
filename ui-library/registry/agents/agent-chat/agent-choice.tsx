@@ -38,6 +38,8 @@ function modelSettings(
 
 export interface NewChatChoiceProps {
   readonly agents: readonly ChatAgent[];
+  /** Whether a Chat Agent conversation can be started (the catalog's `chatAgentsAvailable`): its models are offered. */
+  readonly chatAgentsAvailable: boolean;
   readonly agent: ChatAgent | null;
   readonly services: readonly ModelService[];
   readonly model: ModelRef | null;
@@ -48,9 +50,10 @@ export interface NewChatChoiceProps {
   readonly disabled?: boolean;
 }
 
-/** Native choices are models; Runner choices retain the existing Agent row and all its metadata. */
+/** Chat Agents are chosen by their models; Coding Agents retain the existing Agent row and all its metadata. */
 export function NewChatChoice({
   agents,
+  chatAgentsAvailable,
   agent,
   services,
   model,
@@ -63,17 +66,19 @@ export function NewChatChoice({
   const labels = useAgentPickerLabels();
   const { t } = useChatTranslation();
   const text = useAgentText();
-  const native = agents.some((item) => item.id === 'online');
+  // Chat Agents are offered as the models they stand for; the picker's agents are the Coding Agents.
+  const native = chatAgentsAvailable;
+  const chatAgent = agent?.mode === 'online';
   return (
     <AgentPicker
-      agents={agents.filter((item) => item.id !== 'online')}
-      value={agent?.id === 'online' ? null : (agent?.id ?? null)}
+      agents={agents.filter((item) => item.mode !== 'online')}
+      value={chatAgent ? null : (agent?.id ?? null)}
       onSelect={onAgentChange}
       {...(native
         ? {
             models: {
               services,
-              value: agent?.id === 'online' ? model : null,
+              value: chatAgent ? model : null,
               onSelect: onModelChange,
               disabled: modelsDisabled ?? false,
               renderSettings: modelSettings(thinking),
@@ -92,6 +97,7 @@ export function NewChatChoice({
       disabled={disabled ?? false}
       showHint={native ? false : undefined}
       appearance='toolbar'
+      flat
       className='h-7 shrink px-1.5 @md:px-2'
       data-testid='chat-agent-picker'
     />

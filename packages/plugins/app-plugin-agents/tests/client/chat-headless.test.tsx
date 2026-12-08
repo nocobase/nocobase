@@ -477,9 +477,11 @@ describe('headless chat hooks', () => {
   it('read this plugin’s cache without a QueryClientProvider', async () => {
     const { result } = renderHook(() => chat.useChatAgents());
     await waitFor(() => expect(result.current.data).toHaveLength(1));
-    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual(
-      result.current.data,
-    );
+    // The cache holds the catalog: the agents and whether Chat Agent conversations can start.
+    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual({
+      agents: result.current.data,
+      chatAgentsAvailable: false,
+    });
   });
 
   it('ignore another cache above them', async () => {
@@ -491,9 +493,10 @@ describe('headless chat hooks', () => {
     });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(other.getQueryData(chat.chatKeys.agents)).toBeUndefined();
-    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual([
-      agent('pm'),
-    ]);
+    expect(agentsQueryClient().getQueryData(chat.chatKeys.agents)).toEqual({
+      agents: [agent('pm')],
+      chatAgentsAvailable: false,
+    });
   });
 
   it('page the conversation list by its next page token', async () => {

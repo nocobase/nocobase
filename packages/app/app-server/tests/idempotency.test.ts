@@ -136,11 +136,12 @@ describe('transactional operation receipts', () => {
   it('rejects expired keys even after bounded cleanup and future or malformed keys', async () => {
     const issuedAt = Date.now() - 86_400_001;
     const request = operation(`${issuedAt}.${randomUUID()}`);
-    const clock = vi.spyOn(Date, 'now').mockReturnValue(issuedAt);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(issuedAt);
     try {
       await executeIdempotentMutation(request);
     } finally {
-      clock.mockRestore();
+      vi.useRealTimers();
     }
     // Expire and clean the actual committed receipt, then retry its original key.
     expect(await pruneMutationReceipts(connection, 1)).toBe(1);

@@ -1,17 +1,28 @@
 /**
- * An agent's details, in a sheet the Agent page opens from its row: its settings (the saved description, default
- * reasoning effort, who may chat with it and enabled state, edited by who manages agents and only read by everyone
- * else), the business actions it may perform, the team's default skills it gets and its recent runs. Enabling needs a
- * description; the server refuses one without it too.
+ * An agent's settings, in a sheet the Agent page opens from its row: one page, the same for both kinds. Its name,
+ * what it is good at (optional, and shown and edited only here, not in the list), its source (read-only: a Chat
+ * Agent's model service, model, API key state and a connection test; a Coding Agent's tool, model and the runtimes it
+ * can run on now), its reasoning effort and who may chat with it, then what only its kind has (web search for a Chat
+ * Agent, whose sandbox is always on; the three permission levels for a Coding Agent), whether it is enabled, and
+ * the list menu shortcut for changing its status. Viewers can read those settings.
  */
 import { useTranslation } from '@nocobase/i18n/client';
+import { SYSTEM_SETTINGS_ROUTE_PATH } from '@nocobase/app-client/plugins';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactElement } from 'react';
+import { Link } from 'react-router';
 
-import type { AgentView } from '../../../shared/agents.js';
-import { agentModelOf } from '../../../shared/model-catalog.js';
+import { DEFAULT_TOOL_POLICY, type AgentView } from '../../../shared/agents.js';
+import type { ModelCheck } from '../../../shared/models.js';
 import { agentsKeys } from '../../api/keys.js';
 import { Button } from '../../components/ui/button.js';
+import {
+  Field,
+  FieldDescription,
+  FieldGroup,
+  FieldLabel,
+} from '../../components/ui/field.js';
+import { Input } from '../../components/ui/input.js';
 import {
   Sheet,
   SheetContent,
@@ -19,43 +30,27 @@ import {
   SheetHeader,
   SheetTitle,
 } from '../../components/ui/sheet.js';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../../components/ui/tabs.js';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '../../components/ui/field.js';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../components/ui/select.js';
-import { AgMultiSelect } from '../../components/ag-multi-select.js';
-import { RadioGroup, RadioGroupItem } from '../../components/ui/radio-group.js';
 import { Switch } from '../../components/ui/switch.js';
+import { Tabs, TabsList, TabsTrigger } from '../../components/ui/tabs.js';
 import { Textarea } from '../../components/ui/textarea.js';
 import { useAgentsApi } from '../../hooks/use-agents-api.js';
 import { useNotify } from '../../hooks/use-notify.js';
-import { useChatRoles, useRoleTitle } from './chat-roles.js';
+import { ChatRolesField, EffortField } from './agent-fields.js';
+import { KindBadge } from './agent-kind.js';
 import {
-  AgentActionsTab,
-  AgentRunsTab,
-  AgentSkillsTab,
-  AgentSummary,
-} from './agent-detail-tabs.js';
+  kindOf,
+  modelIdOf,
+  sourceTitle,
+  useWhere,
+} from './agent-kind-utils.js';
+import {
+  chatRolesMissing,
+  chatRolesValue,
+  DEFAULT_EFFORT,
+  type ChatRolesValue,
+} from './agent-settings.js';
 import { GoodAtTemplates } from './good-at-templates.js';
-
-/** The value the effort select holds for the tool's default. */
-const DEFAULT_EFFORT = '__default__';
+import { unusableReasonText } from './unusable-reason.js';
 
 export interface AgentDialogProps {
   readonly agent: AgentView | null;
@@ -78,7 +73,7 @@ export function AgentDialog({
         data-testid='agent-dialog'
       >
         {agent ? (
-          <AgentDetail key={agent.id} agent={agent} onClose={onClose} />
+          <AgentForm key={agent.id} agent={agent} onClose={onClose} />
         ) : (
           <SheetTitle className='sr-only'>Agent</SheetTitle>
         )}
@@ -87,77 +82,20 @@ export function AgentDialog({
   );
 }
 
-const TABS = ['settings', 'actions', 'skills', 'runs'] as const;
+type PermissionMode = 'plan' | 'acceptEdits' | 'bypass';
+const PERMISSION_MODES: readonly PermissionMode[] = [
+  'plan',
+  'acceptEdits',
+  'bypass',
+];
 
-function AgentDetail({
-  agent,
-  onClose,
-}: {
-  readonly agent: AgentView;
-  readonly onClose: () => void;
-}): ReactElement {
-  const { t } = useTranslation();
-  const [tab, setTab] = useState<string>('settings');
-  const { runners } = agent;
-  return (
-    <>
-      <SheetHeader className='shrink-0 border-b'>
-        <SheetTitle>{agent.name}</SheetTitle>
-        <SheetDescription>
-          {runners.team + runners.personal > 0
-            ? t('agents.enable.reportedBy', {
-                count: runners.team + runners.personal,
-                names: runners.names.join(', '),
-              })
-            : t('agents.enable.noRunnerNow')}
-        </SheetDescription>
-      </SheetHeader>
-      <Tabs
-        value={tab}
-        onValueChange={setTab}
-        className='flex min-h-0 flex-1 flex-col gap-0'
-      >
-        <div className='shrink-0 overflow-x-auto border-b px-4'>
-          <TabsList variant='line' className='w-max'>
-            {TABS.map((value) => (
-              <TabsTrigger
-                key={value}
-                value={value}
-                data-testid={`agent-tab-${value}`}
-              >
-                {t(`agents.detail.tabs.${value}`)}
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </div>
-        <TabsContent
-          keepMounted
-          value='settings'
-          className='flex min-h-0 flex-1 flex-col'
-        >
-          {agent.canEdit ? (
-            <AgentForm agent={agent} onClose={onClose} />
-          ) : (
-            <div className='min-h-0 flex-1 overflow-y-auto p-4'>
-              <AgentSummary agent={agent} />
-            </div>
-          )}
-        </TabsContent>
-        <TabsContent value='actions' className='min-h-0 overflow-y-auto p-4'>
-          <AgentActionsTab agent={agent} />
-        </TabsContent>
-        <TabsContent value='skills' className='min-h-0 overflow-y-auto p-4'>
-          <AgentSkillsTab />
-        </TabsContent>
-        <TabsContent value='runs' className='min-h-0 overflow-y-auto p-4'>
-          <AgentRunsTab agentId={agent.id} />
-        </TabsContent>
-      </Tabs>
-    </>
-  );
+function permissionOf(agent: AgentView): PermissionMode {
+  const mode: string =
+    agent.toolPolicy?.permissionMode ?? DEFAULT_TOOL_POLICY.permissionMode;
+  return PERMISSION_MODES.find((item) => item === mode) ?? 'acceptEdits';
 }
 
-/** The dialog's content for one agent, its fields starting from what the agent has. */
+/** The sheet's content for one agent, its fields starting from what the agent has. */
 function AgentForm({
   agent,
   onClose,
@@ -169,26 +107,40 @@ function AgentForm({
   const api = useAgentsApi();
   const notify = useNotify();
   const queryClient = useQueryClient();
+  const kind = kindOf(agent);
+  const readOnly = !agent.canEdit;
+  const [name, setName] = useState(agent.name);
   const [goodAt, setGoodAt] = useState(() => agent.description ?? '');
   const [effort, setEffort] = useState<string>(agent.effort ?? DEFAULT_EFFORT);
   const [enabled, setEnabled] = useState(agent.status !== 'disabled');
-  const [audience, setAudience] = useState<'everyone' | 'roles'>(
-    agent.chatRoles?.length ? 'roles' : 'everyone',
+  const [roles, setRoles] = useState<ChatRolesValue>(() =>
+    chatRolesValue(agent.chatRoles),
   );
-  const [chatRoles, setChatRoles] = useState<readonly string[]>(
-    agent.chatRoles ?? [],
+  const [webSearch, setWebSearch] = useState(agent.chat?.webSearch ?? true);
+  const [permission, setPermission] = useState<PermissionMode>(() =>
+    permissionOf(agent),
   );
-  const roles = useChatRoles();
-  const roleTitle = useRoleTitle(roles.data);
   const [submitted, setSubmitted] = useState(false);
+
+  const refresh = async () => {
+    await queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
+    // The chat panel's lists of agents.
+    void queryClient.invalidateQueries({ queryKey: ['agents', 'chat'] });
+  };
 
   const save = useMutation({
     mutationFn: (target: AgentView) =>
       api.updateAgent(target.id, {
+        ...(name.trim() !== target.name ? { name: name.trim() } : {}),
         description: goodAt.trim() || null,
         effort: effort === DEFAULT_EFFORT ? null : effort,
         enabled,
-        chatRoles: audience === 'roles' ? [...chatRoles] : null,
+        chatRoles: roles.audience === 'roles' ? [...roles.roles] : null,
+        ...(kind === 'chat'
+          ? { webSearch }
+          : permission !== permissionOf(target)
+            ? { permissionMode: permission }
+            : {}),
         expectedRevision: target.revision,
       }),
     onSuccess: async (saved) => {
@@ -199,185 +151,372 @@ function AgentForm({
           item.id === saved.id ? { ...item, ...saved } : item,
         ),
       );
-      notify.success(
-        t('agents.edit.done', {
-          name: saved.name,
-        }),
-      );
-      void queryClient.invalidateQueries({ queryKey: agentsKeys.agents });
+      notify.success(t('agents.edit.done', { name: saved.name }));
+      void refresh();
       onClose();
     },
     onError: (error) => notify.error(error),
   });
 
-  const missing = enabled && goodAt.trim() === '';
-  const rolesMissing = audience === 'roles' && chatRoles.length === 0;
-  // Every agent shows its whole model id here.
-  const qualifiedModel = agentModelOf(agent).model ?? null;
+  const rolesMissing = chatRolesMissing(roles);
+  const subtitle =
+    kind === 'chat'
+      ? t('agents.source.chatSubtitle', { service: sourceTitle(agent) })
+      : t('agents.source.codingSubtitle', { tool: sourceTitle(agent) });
 
   return (
     <>
+      <SheetHeader className='shrink-0 border-b'>
+        <SheetTitle className='flex min-w-0 items-center gap-2 pr-8'>
+          <span className='truncate'>{agent.name}</span>
+          <KindBadge kind={kind} />
+        </SheetTitle>
+        <SheetDescription>{subtitle}</SheetDescription>
+      </SheetHeader>
       <form
         id='agent-dialog-form'
         className='min-h-0 flex-1 overflow-y-auto p-4'
         onSubmit={(event) => {
           event.preventDefault();
+          if (readOnly) return;
           setSubmitted(true);
-          if (missing || rolesMissing) return;
+          if (rolesMissing) return;
           save.mutate(agent);
         }}
       >
-        <FieldGroup>
-          {qualifiedModel ? (
-            <Field>
-              <FieldLabel htmlFor='agent-model'>
-                {t('agents.edit.model')}
-              </FieldLabel>
+        <fieldset disabled={readOnly} className='contents'>
+          <FieldGroup>
+            {readOnly ? (
               <p
-                id='agent-model'
-                className='font-mono text-sm break-words [overflow-wrap:anywhere]'
-                data-testid='agent-dialog-model'
+                className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'
+                data-testid='agent-summary'
               >
-                {qualifiedModel}
+                {t('agents.detail.readOnly')}
               </p>
-            </Field>
-          ) : null}
-          <Field data-invalid={submitted && missing ? true : undefined}>
-            <div className='flex flex-wrap items-center justify-between gap-2'>
-              <FieldLabel htmlFor='agent-good-at'>
-                {t('agents.columns.goodAt')}
+            ) : null}
+            <Field>
+              <FieldLabel htmlFor='agent-name'>
+                {t('agents.settings.name')}
               </FieldLabel>
-              <GoodAtTemplates
+              <Input
+                id='agent-name'
+                value={name}
+                maxLength={200}
+                onChange={(event) => setName(event.target.value)}
+                data-testid='agent-name'
+              />
+            </Field>
+            <Field>
+              <div className='flex flex-wrap items-center justify-between gap-2'>
+                <FieldLabel htmlFor='agent-good-at'>
+                  {t('agents.columns.goodAt')}
+                </FieldLabel>
+                {kind === 'coding' && !readOnly ? (
+                  <GoodAtTemplates
+                    value={goodAt}
+                    onChange={setGoodAt}
+                    disabled={save.isPending}
+                  />
+                ) : null}
+              </div>
+              <Textarea
+                id='agent-good-at'
+                rows={3}
                 value={goodAt}
-                onChange={setGoodAt}
-                disabled={save.isPending}
+                onChange={(event) => setGoodAt(event.target.value)}
+                data-testid='agent-good-at'
+              />
+              <FieldDescription>{t('agents.goodAtHint')}</FieldDescription>
+            </Field>
+            <Field>
+              <FieldLabel>{t('agents.source.label')}</FieldLabel>
+              {kind === 'chat' ? (
+                <ChatSource agent={agent} />
+              ) : (
+                <CodingSource agent={agent} />
+              )}
+              <FieldDescription>{t('agents.source.readOnly')}</FieldDescription>
+            </Field>
+            <div className='grid gap-4 sm:grid-cols-2'>
+              {agent.efforts.length > 0 ? (
+                <EffortField
+                  id='agent-effort'
+                  efforts={agent.efforts}
+                  value={effort}
+                  onChange={setEffort}
+                  defaultLabel={
+                    kind === 'chat'
+                      ? t('agents.effortModelDefault')
+                      : t('agents.effort.default')
+                  }
+                  disabled={readOnly}
+                />
+              ) : null}
+              <ChatRolesField
+                id='agent-chat-roles-select'
+                value={roles}
+                onChange={setRoles}
+                showError={submitted}
+                disabled={readOnly}
               />
             </div>
-            <Textarea
-              id='agent-good-at'
-              rows={4}
-              value={goodAt}
-              onChange={(event) => setGoodAt(event.target.value)}
-              aria-invalid={submitted && missing ? true : undefined}
-              data-testid='agent-good-at'
-            />
-            <FieldDescription>{t('agents.enable.goodAtHint')}</FieldDescription>
-            {submitted && missing ? (
-              <FieldError>{t('agents.enable.goodAtRequired')}</FieldError>
-            ) : null}
-          </Field>
-          {agent.efforts.length > 0 ? (
-            <Field>
-              <FieldLabel htmlFor='agent-effort'>
-                {t('agents.columns.effort')}
-              </FieldLabel>
-              <Select
-                items={[
-                  {
-                    value: DEFAULT_EFFORT,
-                    label: t('agents.effort.default'),
-                  },
-                  ...agent.efforts.map((value) => ({
-                    value,
-                    label: t(`agents.effort.${value}`, {
-                      defaultValue: value,
-                    }),
-                  })),
-                ]}
-                value={effort}
-                onValueChange={(next: string | null) =>
-                  setEffort(next ?? DEFAULT_EFFORT)
-                }
+            {kind === 'chat' ? (
+              <Field>
+                <FieldLabel>{t('agents.settings.capabilities')}</FieldLabel>
+                <div className='divide-y rounded-lg border'>
+                  <label className='flex items-center gap-3 px-3 py-2.5'>
+                    <span className='min-w-0 flex-1'>
+                      <span className='block'>
+                        {t('agents.settings.webSearch')}
+                      </span>
+                      <span className='block text-xs text-muted-foreground'>
+                        {t('agents.settings.webSearchHint')}
+                      </span>
+                    </span>
+                    <Switch
+                      checked={webSearch}
+                      disabled={readOnly}
+                      onCheckedChange={(checked: boolean) =>
+                        setWebSearch(checked)
+                      }
+                      aria-label={t('agents.settings.webSearch')}
+                      data-testid='agent-web-search'
+                    />
+                  </label>
+                  <div className='px-3 py-2.5'>
+                    <span className='block'>
+                      {t('agents.settings.sandbox')}
+                    </span>
+                    <span className='block text-xs text-muted-foreground'>
+                      {t('agents.settings.sandboxHint')}
+                    </span>
+                  </div>
+                </div>
+              </Field>
+            ) : (
+              <Field>
+                <FieldLabel id='agent-permission-label'>
+                  {t('agents.settings.permission')}
+                </FieldLabel>
+                <Tabs
+                  value={permission}
+                  onValueChange={(value) => {
+                    if (
+                      !readOnly &&
+                      PERMISSION_MODES.includes(value as PermissionMode)
+                    )
+                      setPermission(value as PermissionMode);
+                  }}
+                >
+                  <TabsList aria-labelledby='agent-permission-label'>
+                    {PERMISSION_MODES.map((mode) => (
+                      <TabsTrigger
+                        key={mode}
+                        value={mode}
+                        disabled={readOnly}
+                        data-testid={`agent-permission-${mode}`}
+                      >
+                        {t(`agents.settings.permissions.${mode}`)}
+                      </TabsTrigger>
+                    ))}
+                  </TabsList>
+                </Tabs>
+                <FieldDescription>
+                  {t(`agents.settings.permissionHints.${permission}`)}
+                </FieldDescription>
+              </Field>
+            )}
+            <p className='text-sm text-muted-foreground'>
+              {t('agents.settings.actionsNote')}{' '}
+              <Link
+                to={`${SYSTEM_SETTINGS_ROUTE_PATH}/roles`}
+                className='text-primary underline-offset-4 hover:underline'
               >
-                <SelectTrigger id='agent-effort' className='w-full'>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={DEFAULT_EFFORT}>
-                    {t('agents.effort.default')}
-                  </SelectItem>
-                  {agent.efforts.map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {t(`agents.effort.${value}`, { defaultValue: value })}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldDescription>
-                {t('agents.enable.effortHint')}
-              </FieldDescription>
-            </Field>
-          ) : null}
-          <Field
-            data-invalid={submitted && rolesMissing ? true : undefined}
-            data-testid='agent-chat-roles'
-          >
-            <FieldLabel id='agent-chat-roles-label'>
-              {t('agents.chatRoles.label')}
-            </FieldLabel>
-            <RadioGroup
-              aria-labelledby='agent-chat-roles-label'
-              value={audience}
-              onValueChange={(value) =>
-                setAudience(value === 'roles' ? 'roles' : 'everyone')
-              }
-            >
-              <label className='flex items-center gap-2 text-sm'>
-                <RadioGroupItem value='everyone' />
-                {t('agents.chatRoles.everyone')}
-              </label>
-              <label className='flex items-center gap-2 text-sm'>
-                <RadioGroupItem value='roles' />
-                {t('agents.chatRoles.roles')}
-              </label>
-            </RadioGroup>
-            {audience === 'roles' ? (
-              <AgMultiSelect
-                aria-label={t('agents.chatRoles.roles')}
-                options={(roles.data ?? []).map((role) => ({
-                  value: role.key,
-                  label: roleTitle(role.key),
-                }))}
-                value={chatRoles}
-                onChange={setChatRoles}
-                placeholder={t('agents.chatRoles.placeholder')}
-              />
-            ) : null}
-            <FieldDescription>{t('agents.chatRoles.hint')}</FieldDescription>
-            {submitted && rolesMissing ? (
-              <FieldError>{t('agents.chatRoles.required')}</FieldError>
-            ) : null}
-          </Field>
-          <Field orientation='horizontal'>
-            <Switch
-              id='agent-enabled'
-              checked={enabled}
-              onCheckedChange={(checked: boolean) => setEnabled(checked)}
-            />
-            <FieldLabel htmlFor='agent-enabled'>
-              {t('agents.edit.enabled')}
-            </FieldLabel>
-          </Field>
-          {agent.personalOnly ? (
-            <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
-              {t('agents.enable.personalOnly')}
+                {t('agents.settings.rolesLink')}
+              </Link>
+              {t('agents.settings.skillsNote')}{' '}
+              <Link
+                to={`${SYSTEM_SETTINGS_ROUTE_PATH}/skills`}
+                className='text-primary underline-offset-4 hover:underline'
+              >
+                {t('agents.settings.skillsLink')}
+              </Link>
             </p>
-          ) : null}
-        </FieldGroup>
+            <Field className='gap-2'>
+              <div className='flex items-center gap-2'>
+                <Switch
+                  id='agent-enabled'
+                  checked={enabled}
+                  disabled={readOnly}
+                  aria-describedby={readOnly ? undefined : 'agent-enabled-hint'}
+                  onCheckedChange={(checked: boolean) => setEnabled(checked)}
+                />
+                <FieldLabel htmlFor='agent-enabled'>
+                  {t('agents.edit.enabled')}
+                </FieldLabel>
+              </div>
+              {readOnly ? null : (
+                <FieldDescription id='agent-enabled-hint'>
+                  {t('agents.menu.statusHint')}
+                </FieldDescription>
+              )}
+            </Field>
+            {agent.personalOnly ? (
+              <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
+                {t('agents.enable.personalOnly')}
+              </p>
+            ) : null}
+          </FieldGroup>
+        </fieldset>
       </form>
-      <div className='flex shrink-0 justify-end gap-2 border-t p-4'>
-        <Button variant='outline' type='button' onClick={onClose}>
-          {t('actions.cancel')}
-        </Button>
+      {readOnly ? null : (
+        <div className='flex shrink-0 items-center justify-end gap-2 border-t p-4'>
+          <Button variant='outline' type='button' onClick={onClose}>
+            {t('actions.cancel')}
+          </Button>
+          <Button
+            type='submit'
+            form='agent-dialog-form'
+            disabled={save.isPending}
+            data-testid='agent-dialog-save'
+          >
+            {t('actions.save')}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function SourceBox({
+  label,
+  title,
+  model,
+  children,
+}: {
+  readonly label: string;
+  readonly title: string;
+  readonly model: string | null;
+  readonly children?: ReactElement | null;
+}): ReactElement {
+  return (
+    <div
+      className='divide-y rounded-lg border bg-muted/30'
+      data-testid='agent-dialog-source'
+    >
+      <div className='flex min-w-0 flex-wrap items-baseline gap-x-4 gap-y-1 px-3 py-2.5'>
+        <span className='text-muted-foreground'>{label}</span>
+        <span className='font-medium'>{title}</span>
+        {model ? (
+          <span
+            className='font-mono text-sm break-all text-muted-foreground'
+            data-testid='agent-dialog-model'
+          >
+            {model}
+          </span>
+        ) : null}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ChatSource({ agent }: { readonly agent: AgentView }): ReactElement {
+  const { t } = useTranslation();
+  const api = useAgentsApi();
+  const [result, setResult] = useState<ModelCheck | null>(null);
+  const check = useMutation({
+    mutationFn: () =>
+      api.checkConnection({
+        service: agent.chat?.modelService ?? '',
+        model: agent.chat?.model ?? '',
+        kind: 'chat',
+      }),
+    onSuccess: setResult,
+    onError: (error) =>
+      setResult({
+        ok: false,
+        message: error instanceof Error ? error.message : String(error),
+      }),
+  });
+  const unavailable = unusableReasonText(agent, sourceTitle(agent))?.short;
+  const state = result
+    ? result.ok
+      ? { ok: true, text: t('agents.source.testOk') }
+      : {
+          ok: false,
+          text: t('agents.source.testFailed', {
+            message: result.message ?? '',
+          }),
+        }
+    : unavailable
+      ? { ok: false, text: t(unavailable.key, unavailable.values) }
+      : { ok: true, text: t('agents.source.keySet') };
+  return (
+    <SourceBox
+      label={t('agents.source.service')}
+      title={sourceTitle(agent)}
+      model={agent.chat?.model ?? null}
+    >
+      <div className='flex flex-wrap items-center gap-3 px-3 py-2'>
+        <span className='flex min-w-0 flex-1 items-center gap-2 text-sm'>
+          <span
+            aria-hidden='true'
+            className={
+              state.ok
+                ? 'size-1.5 shrink-0 rounded-full bg-[oklch(0.65_0.16_150)]'
+                : 'size-1.5 shrink-0 rounded-full bg-orange-500'
+            }
+          />
+          <span className='break-words' data-testid='agent-connection'>
+            {state.text}
+          </span>
+        </span>
         <Button
-          type='submit'
-          form='agent-dialog-form'
-          disabled={save.isPending}
-          data-testid='agent-dialog-save'
+          variant='outline'
+          size='sm'
+          type='button'
+          disabled={check.isPending || agent.serviceTitle === null}
+          onClick={() => check.mutate()}
+          data-testid='agent-test-connection'
         >
-          {t('actions.save')}
+          {t('agents.source.test')}
         </Button>
       </div>
-    </>
+    </SourceBox>
+  );
+}
+
+function CodingSource({ agent }: { readonly agent: AgentView }): ReactElement {
+  const { t } = useTranslation();
+  const where = useWhere();
+  const { runners } = agent;
+  const online = runners.team + runners.personal > 0;
+  return (
+    <SourceBox
+      label={t('agents.source.tool')}
+      title={sourceTitle(agent)}
+      model={modelIdOf(agent)}
+    >
+      <div className='flex flex-wrap items-center gap-2 px-3 py-2 text-sm'>
+        <span
+          aria-hidden='true'
+          className={
+            online
+              ? 'size-1.5 shrink-0 rounded-full bg-[oklch(0.65_0.16_150)]'
+              : 'size-1.5 shrink-0 rounded-full bg-muted-foreground/50'
+          }
+        />
+        <span className='text-muted-foreground'>
+          {t('agents.source.runners')}
+        </span>
+        <span>{where(agent)}</span>
+        {runners.names.length ? (
+          <span className='min-w-0 break-words text-muted-foreground'>
+            {runners.names.join(', ')}
+          </span>
+        ) : null}
+      </div>
+    </SourceBox>
   );
 }

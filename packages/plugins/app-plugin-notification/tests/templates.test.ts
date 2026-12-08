@@ -62,6 +62,25 @@ describe('source-owned template directory', () => {
     expect(await registry.preview('example.assigned', 'en-US')).toBeUndefined();
   });
 
+  it('publishes sender-selectable channels and rejects invalid declarations', () => {
+    const registry = new NotificationTemplateRegistry();
+    const sender = {
+      ...definition(),
+      channelSelection: 'sender' as const,
+      channels: ['in-app', 'email'],
+      content: () => ({ title: 'A task', body: 'Please review.' }),
+    };
+    for (const channels of [[], [''], ['email', 'email']])
+      expect(() => registry.register({ ...sender, channels })).toThrow(
+        'distinct channel types',
+      );
+    registry.register(sender);
+    expect(registry.get(sender.id)?.policies).toEqual([
+      { type: 'in-app', policy: 'sender', adjustable: false },
+      { type: 'email', policy: 'sender', adjustable: false },
+    ]);
+  });
+
   it('uses fixed synthetic inputs, reports fallback and allowlists returned fields', async () => {
     const registry = new NotificationTemplateRegistry();
     const render = vi.fn((locale: string, sample: string) => ({

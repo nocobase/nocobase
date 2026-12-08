@@ -15,8 +15,8 @@ export type { OnlineAgentResendOptions } from '../shared/resend.js';
  * - for pages: `useChatPanel().openChat(…)`, and `useChatContextSource` / `useChatFilterSource` to tell the panel what
  *   the page shows (the chips above the composer);
  * - `ChatExtensionsContext`: what the application adds among a conversation's messages, and how it words its news;
- * - `resolveChatAgentMode` and the helpers beside it: the two kinds of agent a panel switches between (`online`, the
- *   application's model agent, and `runner`), and the agent last used for a new conversation;
+ * - `resolveChatAgentMode` and the helpers beside it: the two kinds of agent a panel switches between (`online`, Chat
+ *   Agents, and `runner`, Coding Agents), and the agent last used for a new conversation;
  * - the data hooks (`useChatAgents`, `useChatModels`, `useConversation`, `useConversationMessages`, `useConversationList`,
  *   `useConsultationIdentity` for current consultation labels without rewriting loaded messages, `useSendMessage`, `useConversationActions`, keyed by `chatKeys`, and `useLiveRunEvents`, `useConversationSources`),
  *   the pure models of the timeline and the context chips, the panel's state helpers, and `ChatPanelScope` /
@@ -42,7 +42,9 @@ export { appUIMessageText } from '../shared/online-agent.js';
 export {
   AIToolRendererProvider,
   useAIToolRenderer,
+  useAIToolLookup,
   getAIToolSourceMessage,
+  type AIToolLookup,
   type AIToolPart,
   type AIToolRendererContext,
   type AIToolRendererMap,
@@ -98,6 +100,7 @@ export {
 export {
   CHAT_POLL_MS,
   useChatAgents,
+  useChatAgentsAvailable,
   useChatModels,
   useChatApi,
   useChatRealtime,
@@ -115,6 +118,11 @@ export {
 } from './chat/use-chat.js';
 export { ChatApi } from './chat/api.js';
 export {
+  modelFailureReasons,
+  type ModelFailureReason,
+  type ModelFailureDetails,
+} from '../shared/model-failure.js';
+export {
   useConversationModel,
   type ConversationModel,
   type ConversationModelChange,
@@ -122,8 +130,18 @@ export {
 export {
   useConversationSources,
   useLiveRunEvents,
+  useRetryCarries,
+  useRetryRun,
+  useRunToolActivity,
+  useSavedToolOutput,
   type ConversationSourceOption,
 } from './chat/ui-hooks.js';
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from './chat/run-tool-activity.js';
 /** The kit's agent avatar, names and formatters, for a chat UI that imports this entry alone. */
 export {
   AgentAvatar,

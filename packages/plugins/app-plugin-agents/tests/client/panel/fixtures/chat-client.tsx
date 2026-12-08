@@ -13,9 +13,11 @@ export { appUIMessageText };
 import {
   AIToolRendererProvider as ToolRendererProvider,
   useAIToolRenderer as useToolRenderer,
+  useAIToolLookup as useToolLookup,
   getAIToolSourceMessage as toolSourceMessage,
 } from '../../../../client/chat/tool-renderer.js';
 export type {
+  AIToolLookup,
   AIToolPart,
   AIToolRendererContext,
   AIToolRendererMap,
@@ -27,6 +29,7 @@ export type {
 export const AIToolRendererProvider: typeof Chat.AIToolRendererProvider =
   ToolRendererProvider;
 export const useAIToolRenderer: typeof Chat.useAIToolRenderer = useToolRenderer;
+export const useAIToolLookup: typeof Chat.useAIToolLookup = useToolLookup;
 export const getAIToolSourceMessage: typeof Chat.getAIToolSourceMessage =
   toolSourceMessage;
 export { chatMessageSegments } from '../../../../client/chat/message-model.js';
@@ -60,6 +63,10 @@ import type {
 } from '../../../../shared/conversations.js';
 import type { ModelService } from '../../../../shared/models.js';
 import { BotIcon } from 'lucide-react';
+import {
+  NO_RUN_TOOL_ACTIVITY as NO_TOOL_ACTIVITY,
+  runToolActivity as toolActivityOf,
+} from '../../../../client/chat/run-tool-activity.js';
 import {
   type ContextType,
   createContext,
@@ -102,75 +109,6 @@ const zh =
   new URLSearchParams(window.location.search).get('lang') === 'zh-CN';
 const L = (en: string, cn: string): string => (zh ? cn : en);
 
-const AGENTS: readonly ChatAgent[] = [
-  {
-    id: 'assistant',
-    name: L('Assistant', '助手'),
-    description: 'Everyday coding and writing.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: true,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'coder',
-    name: L('Coding agent', '编码 Agent'),
-    description: 'Works in a repository on a runner.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: true,
-    isMyDefault: false,
-    runnerNames: [L('Dev machine', '开发机')],
-    availability: online,
-    personalOnly: false,
-  },
-  {
-    id: 'release',
-    name: L('Release manager', '发布经理'),
-    description: null,
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
-    personalOnly: true,
-  },
-  {
-    id: 'online',
-    name: L('Online agent', '在线 Agent'),
-    description: 'Chat with a configured model and registered tools.',
-    nameText: null,
-    descriptionText: null,
-    avatar: null,
-    isSystemDefault: false,
-    isMyDefault: false,
-    runnerNames: [],
-    availability: { online: true, reason: null, onlineRunners: 0 },
-    personalOnly: false,
-  },
-];
-
-/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
-function configuredAgents(): readonly ChatAgent[] {
-  const only =
-    typeof window === 'undefined'
-      ? null
-      : new URLSearchParams(window.location.search).get('agents');
-  if (only === 'none') return [];
-  return only === 'online'
-    ? AGENTS.filter((agent) => agent.id === 'online')
-    : only === 'runner'
-      ? AGENTS.filter((agent) => agent.id !== 'online')
-      : AGENTS;
-}
-
 const MODELS: readonly ModelService[] = [
   {
     name: 'demo',
@@ -202,6 +140,85 @@ const MODELS: readonly ModelService[] = [
     ],
   },
 ];
+
+/** A Chat Agent for each demo model, named as the model. */
+const CHAT_AGENTS: readonly ChatAgent[] = MODELS.flatMap((service) =>
+  service.models.map((model): ChatAgent => ({
+    id: `chat-${model.value}`,
+    name: model.label ?? model.value,
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'online',
+    chatModel: { modelService: service.name, model: model.value },
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: true, reason: null, onlineRunners: 0 },
+    personalOnly: false,
+  })),
+);
+
+const AGENTS: readonly ChatAgent[] = [
+  {
+    id: 'assistant',
+    name: L('Assistant', '助手'),
+    description: 'Everyday coding and writing.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: true,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'coder',
+    name: L('Coding agent', '编码 Agent'),
+    description: 'Works in a repository on a runner.',
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: true,
+    isMyDefault: false,
+    runnerNames: [L('Dev machine', '开发机')],
+    availability: online,
+    personalOnly: false,
+  },
+  {
+    id: 'release',
+    name: L('Release manager', '发布经理'),
+    description: null,
+    nameText: null,
+    descriptionText: null,
+    avatar: null,
+    mode: 'runner',
+    isSystemDefault: false,
+    isMyDefault: false,
+    runnerNames: [],
+    availability: { online: false, reason: 'noRunner', onlineRunners: 0 },
+    personalOnly: true,
+  },
+  ...CHAT_AGENTS,
+];
+
+/** `?agents=online` or `?agents=runner` shows the panel with one kind of agent configured, and no switch. */
+function configuredAgents(): readonly ChatAgent[] {
+  const only =
+    typeof window === 'undefined'
+      ? null
+      : new URLSearchParams(window.location.search).get('agents');
+  if (only === 'none') return [];
+  return only === 'online'
+    ? AGENTS.filter((agent) => agent.mode === 'online')
+    : only === 'runner'
+      ? AGENTS.filter((agent) => agent.mode !== 'online')
+      : AGENTS;
+}
 
 function agentRef(id: string): ConversationDetail['agent'] {
   const agent = AGENTS.find((candidate) => candidate.id === id);
@@ -584,10 +601,10 @@ function initialStore(): Store {
           lastMessageAt: ago(2),
         },
       ),
-      // Online agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
+      // Chat Agent, idle: its last messages offer edit, copy and regenerate on hover; it consulted a runner agent.
       conversation(
         'release-plan',
-        'online',
+        'chat-fast',
         L('Plan the onboarding release', '规划新手引导发布'),
         {
           lastMessageAt: ago(3),
@@ -595,10 +612,10 @@ function initialStore(): Store {
           execution: { status: 'idle' },
         },
       ),
-      // Online agent, archived.
+      // Chat Agent, archived.
       conversation(
         'naming',
-        'online',
+        'chat-deep',
         L('Name the onboarding checklist', '给新手清单起名'),
         {
           lastMessageAt: ago(300),
@@ -674,7 +691,7 @@ function initialStore(): Store {
           'assistant',
           'Here are three: **First steps**, **Getting started** and **Welcome checklist**.',
           {
-            metadata: { agentId: 'online', sourceUserMessageId: 'naming-1' },
+            metadata: { agentId: 'chat-deep', sourceUserMessageId: 'naming-1' },
           },
         ),
       ],
@@ -749,7 +766,7 @@ function initialStore(): Store {
           ),
           {
             metadata: {
-              agentId: 'online',
+              agentId: 'chat-fast',
               sourceUserMessageId: 'release-plan-1',
             },
           },
@@ -1697,9 +1714,12 @@ function query<T>(data: T | undefined): never {
 export const useChatAgents: typeof Chat.useChatAgents = () =>
   query([...configuredAgents()]);
 
+export const useChatAgentsAvailable: typeof Chat.useChatAgentsAvailable = () =>
+  configuredAgents().some((agent) => agent.mode === 'online');
+
 export const useChatModels: typeof Chat.useChatModels = () =>
   query(
-    configuredAgents().some((agent) => agent.id === 'online')
+    configuredAgents().some((agent) => agent.mode === 'online')
       ? [...MODELS]
       : [],
   );
@@ -1816,7 +1836,7 @@ export const useConversationList: typeof Chat.useConversationList = (
           Boolean(item.archivedAt) === Boolean(filter.archived)) &&
         (!filter.agentId || item.agent.id === filter.agentId) &&
         (!filter.mode ||
-          (item.agent.id === 'online') === (filter.mode === 'online')) &&
+          (item.mode === 'online') === (filter.mode === 'online')) &&
         (!filter.source || item.source === filter.source) &&
         (!q ||
           (item.title ?? '').toLowerCase().includes(q) ||
@@ -1861,18 +1881,27 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
   conversationId,
   agentId,
   source,
+  selectedModel,
   onCreated,
 }) =>
   useCallback(
     (input) => {
       let id = conversationId;
-      const agent = AGENTS.find((candidate) => candidate.id === agentId);
+      // A Chat Agent's chat is created as `online`, with the agent's model.
+      const agent = AGENTS.find((candidate) =>
+        agentId === 'online'
+          ? candidate.chatModel?.model === selectedModel?.model
+          : candidate.id === agentId,
+      );
       if (!id) {
         if (!agent) return false;
         id = `new-${Date.now().toString(36)}`;
         const created = conversation(id, agent.id, input.content.slice(0, 30), {
           source,
           lastMessageAt: new Date().toISOString(),
+          ...(agent.mode === 'online'
+            ? { mode: 'online', execution: { status: 'idle' } }
+            : {}),
         });
         update((current) => ({
           ...current,
@@ -1895,7 +1924,7 @@ export const useSendMessage: typeof Chat.useSendMessage = ({
       if (detail) void sdk.sendMessage(saved);
       return true;
     },
-    [conversationId, agentId, source, onCreated],
+    [conversationId, agentId, source, selectedModel, onCreated],
   );
 /** Preview-only destructive resend, using the same official SDK entry points as production. */
 export const useResendMessage: typeof Chat.useResendMessage = (
@@ -2061,6 +2090,26 @@ export const useConversationActions: typeof Chat.useConversationActions =
 export const useLiveRunEvents: typeof Chat.useLiveRunEvents = (runId) =>
   useStore().events[runId] ?? [];
 
+// The run's tool activity from the same in-memory events, through the plugin's own model.
+export const useRunToolActivity: typeof Chat.useRunToolActivity = (runId) => {
+  const stored = useStore().events;
+  const events = runId === null ? undefined : stored[runId];
+  return useMemo(
+    () => (events ? toolActivityOf(events) : NO_TOOL_ACTIVITY),
+    [events],
+  );
+};
+// The preview has no run inputs to read: whether a retry repeats the message is unknown, so the card says to send it.
+export const useRetryCarries: typeof Chat.useRetryCarries = () => 'unknown';
+// Retrying a run is the server's; the preview has nothing to start again.
+export const useRetryRun: typeof Chat.useRetryRun = () => async () => {};
+export {
+  NO_RUN_TOOL_ACTIVITY,
+  runToolActivity,
+  type RunToolActivity,
+  type RunToolCall,
+} from '../../../../client/chat/run-tool-activity.js';
+
 const SOURCES: readonly Chat.ConversationSourceOption[] = [
   { key: 'askAgent', label: 'Ask agent' },
   { key: 'home', label: 'Home page' },
@@ -2080,6 +2129,7 @@ export const useChatController: typeof Chat.useChatController = () =>
     resume: async () => {},
     finalize: async () => {},
     approve: async () => {},
+    withdraw: async () => {},
     isStopping: () => false,
     submissions: {
       blocked: () => false,

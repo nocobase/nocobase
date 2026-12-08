@@ -58,10 +58,9 @@ export interface MissingDatabaseDriver {
 /**
  * Every configured connection whose driver is missing, reported at once.
  *
- * Stopping at the first one turned a configuration with two missing drivers — the Examples template on PostgreSQL
- * still needs SQLite for its analytics connection — into two failed starts, each naming half the problem. The
- * connections are listed so tooling can point at each one, and the message carries the single command that installs
- * all of them.
+ * Stopping at the first one turned a configuration with two missing drivers — an application on PostgreSQL whose
+ * second connection still needs SQLite — into two failed starts, each naming half the problem. The connections are
+ * listed so tooling can point at each one, and the message carries the single command that installs all of them.
  *
  * The remedy names the application rather than "here" on purpose: in a deployment this runs from a built `dist`, where
  * installing a driver is undone by the next build. The driver has to reach the application's dependencies, and a

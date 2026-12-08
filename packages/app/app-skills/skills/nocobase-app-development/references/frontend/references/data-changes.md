@@ -1,6 +1,6 @@
 # Keeping views current after a write
 
-One record often appears at once in a list, its detail, a dashboard card and a count. After a create, edit or delete the server confirmed, every view that reads it shows the new data the next time it is visible. Default and Examples ship the mechanism as application source: `client/hooks/use-data-changes.ts` and the `scopes`/`merge` options of `client/hooks/use-list-data.ts`. The Examples Projects page (`client/pages/skill-projects/`, published as the [executable list and edit example](executable-list-edit.md)) is the runnable reference.
+One record often appears at once in a list, its detail, a dashboard card and a count. After a create, edit or delete the server confirmed, every view that reads it shows the new data the next time it is visible. Default ships the mechanism as application source: `client/hooks/use-data-changes.ts` and the `scopes`/`merge` options of `client/hooks/use-list-data.ts`. The Projects page of the [executable list and edit example](executable-list-edit.md) (`client/pages/skill-projects/`) is the runnable reference.
 
 ## The contract
 

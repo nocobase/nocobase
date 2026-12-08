@@ -82,7 +82,7 @@
         "iframeHeight": 520
       },
       "dependencies": [
-        "@nocobase/app-plugin-agents@^0.1.0-beta.0",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "cn@^0.4.0",
         "lucide-react@^0.487.0",
         "@nocobase/app-plugin-file@^1.0.0-beta.30"
@@ -114,7 +114,7 @@
         "iframeHeight": 480
       },
       "dependencies": [
-        "@nocobase/app-plugin-agents@^0.1.0-beta.0",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "cn@^0.4.0",
         "lucide-react@^0.487.0"
       ],
@@ -142,7 +142,7 @@
         "@nocobase/app-client@^4.0.0-beta.2",
         "@ai-sdk/react@4.0.131",
         "ai@7.0.128",
-        "@nocobase/app-plugin-agents@^2.0.0-beta.4",
+        "@nocobase/app-plugin-agents@^2.0.0-beta.25",
         "@nocobase/app-plugin-authorization@^1.0.0-beta.38",
         "@nocobase/i18n@^1.0.0-beta.4",
         "@nocobase/markdown-mermaid@^0.1.0-beta.2",
@@ -200,9 +200,24 @@
           "target": "client/extensions/nocobase-agent-chat/conversation-view.tsx"
         },
         {
-          "path": "agent-chat/reasoning-part.tsx",
+          "path": "agent-chat/process-steps.ts",
           "type": "registry:component",
-          "target": "client/extensions/nocobase-agent-chat/reasoning-part.tsx"
+          "target": "client/extensions/nocobase-agent-chat/process-steps.ts"
+        },
+        {
+          "path": "agent-chat/process-group.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/process-group.tsx"
+        },
+        {
+          "path": "agent-chat/clamped.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/clamped.tsx"
+        },
+        {
+          "path": "agent-chat/run-failure-card.tsx",
+          "type": "registry:component",
+          "target": "client/extensions/nocobase-agent-chat/run-failure-card.tsx"
         },
         {
           "path": "agent-chat/message-item.tsx",

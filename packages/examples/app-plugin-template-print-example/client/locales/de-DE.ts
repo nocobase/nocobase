@@ -13,7 +13,7 @@ const deDE: LocaleResource<typeof enUS> = {
   loading: 'Rechnungen werden geladen…',
   empty: 'In Ihrem Angebotszugriffsbereich sind keine Rechnungen verfügbar.',
   emptyHint:
-    'Führen Sie die Beispieldatenbankaufgaben aus und melden Sie sich als sales_manager an oder verwenden Sie ein Konto, das das verknüpfte Verkaufsangebot anzeigen kann.',
+    'Führen Sie die Datenbankaufgaben der Anwendung aus und melden Sie sich als sales_manager an oder verwenden Sie ein Konto, das das verknüpfte Verkaufsangebot anzeigen kann.',
   loadFailed: 'Rechnungen konnten nicht geladen werden.',
   download: 'DOCX herunterladen',
   downloading: 'Rendern…',

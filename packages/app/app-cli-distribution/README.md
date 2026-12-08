@@ -4,7 +4,7 @@ Server-side artifact distribution and CLI installation without registering Agent
 
 ## Mounting a CLI-only host
 
-Create one artifact store per host configuration so its manifest cache is retained. Mount both routers at `/api/agents/dist` (below the application's base path): existing installed CLIs use these paths for `update`. Build artifacts with `nocobase cli build --universal --out <artifact-directory>`, or platform-specific targets. The layout is `<directory>/<channel>/<product>/manifest.json` and the files that manifest lists.
+Create one artifact store per host configuration so its manifest cache is retained. Mount both routers at `/api/agents/dist` below the application's base path by default. To mount a separate product under a custom prefix, pass the same `distBase` as the artifact store's second argument and as an option to the install router, then mount both routers at that prefix. Keep the application's base path, such as `/main`, separate from `distBase`. Build artifacts with `nocobase cli build --universal --out <artifact-directory>`. Add `--package <name>` to package an installed CLI product or choose platform-specific targets with `--targets`. The layout is `<directory>/<channel>/<product>/manifest.json` and the files that manifest lists.
 
 ```ts
 import { Hono } from 'hono';
@@ -14,7 +14,8 @@ import {
   createInstallRoutes,
 } from '@nocobase/app-cli-distribution';
 
-const artifacts = createArtifactStore({ dir: artifactDirectory });
+const distBase = '/api/tools/dist';
+const artifacts = createArtifactStore({ dir: artifactDirectory }, distBase);
 const distribution = new Hono()
   .route(
     '/',
@@ -30,11 +31,12 @@ const distribution = new Hono()
     '/',
     createInstallRoutes({
       cli: () => 'acme',
+      distBase,
       publicOrigin: () => publicOrigin,
       publicBasePath: '/main',
     }),
   );
-app.route('/api/agents/dist', distribution);
+app.route(distBase, distribution);
 ```
 
 `app` is the host's Hono API router. A NocoBase host contributes this router through its normal server routes declaration; it does not register the Agents plugin. `products` restricts manifest entries, resolution and file requests, including npm resolution. It is required: pass the CLI allowlist, or explicitly pass `'all'` to serve every configured product as Agents does. Omitting it throws when the router is created. A request for another product receives 404 after authorization. The artifact directory and manifests are trusted deployment inputs; isolate them from user uploads and untrusted filesystem writers. Files cannot escape their product directory through a manifest path.
@@ -61,19 +63,21 @@ import {
 const script = publicInstallScript({
   cli: 'acme',
   server: 'https://example.com/platform/main',
+  distBase: '/api/tools/dist',
 });
 // Or mount this router alongside that host's public artifact router:
 const installation = createPublicInstallRoutes({
   cli: () => 'acme',
   publicBasePath: '/platform/main',
+  distBase: '/api/tools/dist',
 });
 ```
 
-Mount the router at the host's existing `/api/agents/dist` prefix, choosing one installation router. This script has no token parsing, credential header, Runner registration, service installation or extension hooks. It independently handles server/prefix/bin-dir/dry-run, platform/tool checks, anonymous resolution/download, SHA-256 verification, installation metadata, version activation, command links and the next login instruction. It requires Node.js 24+, curl, tar and a SHA-256 tool on macOS/Linux (Windows through WSL); npm is required only for an npm resolution. It reuses the stateless npm launcher and requested-server helper, not the protected script's text. Relative installation paths become absolute, and metadata remains valid for paths containing quotes. Dry-run resolves metadata but performs no download or installation writes. Exit 0 indicates success/help/dry-run, 2 invalid usage/address and 1 runtime/prerequisite/resolution/checksum failures; a failing external install tool may retain its own nonzero code.
+Mount one installation router at the same prefix as the artifact router. This script handles server/prefix/bin-dir/dry-run, platform and tool checks, anonymous resolution and download, SHA-256 verification, installation metadata, version activation, command links and the next login instruction. It requires Node.js 24+, curl, tar and a SHA-256 tool on macOS/Linux (Windows through WSL). npm is required only for an npm resolution. Relative installation paths become absolute, and metadata remains valid for paths containing quotes. Dry-run resolves metadata and prints the download URL without downloading or writing an installation. Exit 0 indicates success/help/dry-run, 2 invalid usage/address and 1 runtime/prerequisite/resolution/checksum failures. A failing external install tool may retain its own nonzero code.
 
 The host must separately configure anonymous artifact admission, restricted to its CLI product, for example `products: ['acme']` with `admissions: [async () => true]`. The new script does not change artifact authorization. A protected response fails even if an older CLI is present. Keep deployment configuration, database files and credentials out of the public archive.
 
-Existing `<cli> update` already consumes the same resolution/file endpoints after selecting its signed-in profile, and needs no download token when those endpoints are public. No `publicUpdates` brand option or `update --server` extension is provided. A never-signed-in installation can rerun the public installer; normal business use still begins with native login. The old update command, protected distribution targets and Runner ownership remain unchanged.
+The built-in `<cli> update` uses the default `/api/agents/dist` prefix after selecting its signed-in profile. A product with its own update command can pass the custom base as the fourth argument to `latestArtifact` or `latestResolution` from `@nocobase/app-cli-client/install`. An installation without a signed-in profile can rerun the public installer.
 
 ## Optional stateful download tokens
 

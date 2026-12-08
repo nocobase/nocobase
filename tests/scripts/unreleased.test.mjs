@@ -17,15 +17,15 @@ import {
   readMainConfig,
 } from '../../scripts/smoke-database-config.mjs';
 
-test('unreleased arguments select templates and reject incomplete database configuration', () => {
+test('unreleased arguments accept the default template and reject incomplete database configuration', () => {
   assert.equal(parseArgs(['smoke']).template, 'default');
   assert.equal(
     parseArgs(['smoke', '--internal-packages']).internalPackages,
     true,
   );
   assert.equal(
-    parseArgs(['smoke', '--template', 'examples']).template,
-    'examples',
+    parseArgs(['smoke', '--template', 'default']).template,
+    'default',
   );
   assert.equal(parseArgs(['prepare', '--port', '4874']).port, 4874);
   assert.equal(
@@ -35,6 +35,7 @@ test('unreleased arguments select templates and reject incomplete database confi
   );
   for (const args of [
     ['smoke', '--template', 'bad'],
+    ['smoke', '--template', 'examples'],
     ['smoke', '--dialect', 'postgres'],
     ['prepare', '--port', '65536'],
     ['smoke', '--timeout', '0'],
@@ -199,7 +200,7 @@ test('create accepts a name and creation options without requiring database cred
     'create',
     'crm',
     '--template',
-    'examples',
+    'default',
     '--dialect',
     'postgres',
     '--json',
@@ -208,7 +209,7 @@ test('create accepts a name and creation options without requiring database cred
     '/tmp/apps',
   ]);
   assert.equal(options.name, 'crm');
-  assert.equal(options.template, 'examples');
+  assert.equal(options.template, 'default');
   assert.equal(options.dialect, 'postgres');
   assert.equal(options.json, true);
   assert.equal(options['no-install'], true);

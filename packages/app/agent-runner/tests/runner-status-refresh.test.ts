@@ -27,9 +27,7 @@ it('reports a changed program on heartbeats while a running task remains active'
     await writeFile(cli, "process.stdout.write('appcli');\n");
     await registerRunner(server.url, cliEnv(home), ['--cli', `appcli=${cli}`]);
     const paths = runnerPaths(home, workRootOf(home));
-    const realNow = Date.now;
-    let elapsed = 0;
-    vi.spyOn(Date, 'now').mockImplementation(() => realNow() + elapsed);
+    vi.useFakeTimers({ toFake: ['Date'], shouldAdvanceTime: true });
     let version = '2.0.28';
     const adaptersFor = vi.fn(() => {
       let cached:
@@ -91,7 +89,7 @@ it('reports a changed program on heartbeats while a running task remains active'
     await daemon.heartbeat(link);
     expect(server.lastHeartbeat()?.tools[0]?.version).toBe('2.0.28');
     version = '2.0.29';
-    elapsed += MODEL_REFRESH_INTERVAL_MS;
+    vi.setSystemTime(Date.now() + MODEL_REFRESH_INTERVAL_MS);
     await daemon.heartbeat(link);
     await (
       await link.detection?.capabilities
@@ -105,6 +103,7 @@ it('reports a changed program on heartbeats while a running task remains active'
     expect(run.complete).toBeUndefined();
     expect(adaptersFor.mock.calls.length).toBe(3);
   } finally {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     await daemon?.stop();
     vi.unstubAllEnvs();

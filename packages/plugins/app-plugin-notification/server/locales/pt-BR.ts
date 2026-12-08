@@ -2,6 +2,8 @@ import type { NotificationServerResource } from './en-US.js';
 
 const ptBR: NotificationServerResource = {
   errors: {
+    invalidTemplate: 'Modelo inválido ou variável desconhecida.',
+    templateChanged: 'O modelo mudou. Recarregue antes de salvar.',
     logNotFound: 'Registro de notificação não encontrado.',
     kindNotFound: 'Tipo de notificação não encontrado.',
     channelNotFound: 'Não há canal de notificação ativado chamado "{{name}}".',

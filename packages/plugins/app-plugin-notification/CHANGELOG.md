@@ -1,5 +1,23 @@
 # @nocobase/app-plugin-notification
 
+## 2.0.0-beta.14
+
+### Patch Changes
+
+- 446e66c: When a channel outage prevents all required deliveries, `notify()` throws `NOTIFICATION_TRANSPORT_UNAVAILABLE` before saving the notification. Retry with the same idempotency key after the channel recovers to deliver the notification once.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/jobs@1.0.0-beta.8
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 2.0.0-beta.13
 
 ### Patch Changes

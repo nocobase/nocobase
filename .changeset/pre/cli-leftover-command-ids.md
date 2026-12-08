@@ -1,6 +1,5 @@
 ---
 '@nocobase/app-template-default': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/create-app': patch
 '@nocobase/app-client': patch
 ---

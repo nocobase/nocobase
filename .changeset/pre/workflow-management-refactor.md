@@ -1,7 +1,6 @@
 ---
 '@nocobase/app-plugin-lifecycle-example': patch
 '@nocobase/app-plugin-office-flows-example': patch
-'@nocobase/app-template-examples': patch
 '@nocobase/app-skills': patch
 ---
 

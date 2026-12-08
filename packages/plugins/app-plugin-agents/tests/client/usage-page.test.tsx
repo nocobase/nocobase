@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UsageReport, UsageRow } from '../../shared/reports.js';
-import { callsTo, clientMocks, resetApi } from './fake-client.js';
+import { api, callsTo, clientMocks, resetApi } from './fake-client.js';
 import { renderRoute } from './render.js';
 import { AgentsMountContext, settingsMount } from '../../client/mount.js';
 
@@ -258,6 +258,20 @@ describe('Agent management › Usage', () => {
     expect(
       screen.getByRole('row', { name: /agents\.online:docs-helper/u }),
     ).toHaveTextContent('$30');
+  });
+
+  it('names the agent types Chat and Coding, as the Agent list does', async () => {
+    api.routes['agents/usage'] = () => ({
+      ...report('type'),
+      rows: [row('online', { name: null }), row('runner', { name: null })],
+    });
+    renderRoute(<UsagePage />, '/usage', '/usage?groupBy=type');
+    expect(
+      await screen.findByRole('cell', { name: 'agents.kinds.badgeChat' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('cell', { name: 'agents.kinds.badgeCoding' }),
+    ).toBeInTheDocument();
   });
 
   it('changes the grouping from the select, keeping it in the URL', async () => {

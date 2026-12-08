@@ -4,9 +4,16 @@ import type enUS from './en-US.js';
 
 const zhTW: LocaleResource<typeof enUS> = {
   templates: {
+    applicationDefault: '應用程式預設範本',
+    inheritHint: '清空欄位可恢復內建範本。',
+    messageTitle: '標題',
+    messageBody: '內文',
+    save: '儲存',
+    invalidTemplate: '範本格式錯誤或包含未知變數。',
+    templateChanged: '範本已變更，請重新載入。',
     title: '通知範本',
     coverage:
-      '系統會自動傳送的通知及其內容。由工作流程或自訂程式碼傳送的通知可能不在此列。此頁面僅供檢視。',
+      '系統會自動傳送的通知及其內容。由工作流程或自訂程式碼傳送的通知可能不在此列。',
     filters: '篩選範本',
     search: '搜尋範本',
     category: '分類',
@@ -119,7 +126,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   settings: {
     title: '通知',
     description:
-      '通知使用的管道、系統傳送的通知類型以及每一次投遞。管道在 config.yml 中設定；本頁除測試傳送和重試外唯讀。',
+      '通知使用的管道、系統傳送的通知類型以及每一次投遞。管道在 config.yml 中設定。',
     tabs: {
       channels: '管道',
       kinds: '通知類型',
@@ -193,6 +200,7 @@ const zhTW: LocaleResource<typeof enUS> = {
   },
   kinds: {
     policies: {
+      sender: '由傳送方選擇',
       required: '必發',
       on: '預設開',
       off: '預設關',

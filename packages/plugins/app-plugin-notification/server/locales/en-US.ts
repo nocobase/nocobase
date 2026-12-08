@@ -2,6 +2,8 @@ import type { LocaleResource } from '@nocobase/i18n';
 
 const enUS = {
   errors: {
+    invalidTemplate: 'Unknown variable or invalid template.',
+    templateChanged: 'This template changed. Reload before saving.',
     logNotFound: 'Notification log not found.',
     kindNotFound: 'Notification kind not found.',
     channelNotFound: 'No enabled notification channel is named "{{name}}".',

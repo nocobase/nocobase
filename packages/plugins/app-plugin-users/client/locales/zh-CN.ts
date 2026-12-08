@@ -164,10 +164,8 @@ const zhCN: UsersResource = {
     conditionLabel: '条件 {{position}}：{{title}}',
     empty: '还没有条件。添加一条条件来选择包含哪些人。',
     addCondition: '添加条件',
-    or: '或',
     anyCondition: '满足任一条件的用户都会入选，重复用户只计一次。',
-    moveUp: '上移{{label}}',
-    moveDown: '下移{{label}}',
+    reorder: '调整{{label}}顺序',
     remove: '删除{{label}}',
     unknownType:
       '此应用中没有“{{type}}”这种条件类型。请删除它，或安装提供它的插件。',

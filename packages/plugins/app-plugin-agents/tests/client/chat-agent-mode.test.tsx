@@ -25,6 +25,7 @@ function agent(id: string, extra: Partial<ChatAgent> = {}): ChatAgent {
     nameText: null,
     descriptionText: null,
     avatar: null,
+    mode: 'runner',
     isSystemDefault: false,
     isMyDefault: false,
     availability: { online: true, reason: null, onlineRunners: 1 },
@@ -34,7 +35,11 @@ function agent(id: string, extra: Partial<ChatAgent> = {}): ChatAgent {
   };
 }
 
-const ONLINE = agent('online', { isSystemDefault: true });
+const ONLINE = agent('chat-deep', {
+  mode: 'online',
+  chatModel: { modelService: 'acme', model: 'deep' },
+  isSystemDefault: true,
+});
 const CODER = agent('coder');
 const WRITER = agent('writer', { isMyDefault: true });
 
@@ -53,6 +58,14 @@ describe('agent modes', () => {
       'online',
       'runner',
     ]);
+    // The catalog's own field decides whether Chat Agent conversations can start.
+    expect(chat.configuredChatModes([CODER, ONLINE], false)).toEqual([
+      'runner',
+    ]);
+    expect(chat.configuredChatModes([CODER], true)).toEqual([
+      'online',
+      'runner',
+    ]);
     expect(chat.agentsOfMode([ONLINE, CODER, WRITER], 'runner')).toEqual([
       CODER,
       WRITER,
@@ -65,7 +78,7 @@ describe('agent modes', () => {
       chat.resolveChatAgentMode({
         agents,
         chosen: 'online',
-        conversationAgent: { id: 'coder' },
+        conversationMode: 'runner',
       }),
     ).toBe('runner');
     expect(chat.resolveChatAgentMode({ agents, chosen: 'online' })).toBe(
@@ -90,14 +103,21 @@ describe('agent modes', () => {
       chat.resolveChatAgentMode({ agents: [CODER], chosen: 'online' }),
     ).toBe('runner');
     expect(chat.resolveChatAgentMode({ agents: undefined })).toBeNull();
+    // A default Chat Agent no one can start a conversation with now falls to the configured mode.
+    expect(
+      chat.resolveChatAgentMode({
+        agents: [ONLINE, CODER],
+        chatAgentsAvailable: false,
+      }),
+    ).toBe('runner');
   });
 
   it('starts a new conversation with the agent last used, before the defaults', () => {
     const agents = [ONLINE, CODER, WRITER];
     expect(chat.newConversationAgent(agents, null)?.id).toBe('writer');
     expect(chat.newConversationAgent(agents, null, 'coder')?.id).toBe('coder');
-    expect(chat.newConversationAgent(agents, 'online', 'coder')?.id).toBe(
-      'online',
+    expect(chat.newConversationAgent(agents, 'chat-deep', 'coder')?.id).toBe(
+      'chat-deep',
     );
     expect(chat.newConversationAgent(agents, null, 'gone')?.id).toBe('writer');
   });

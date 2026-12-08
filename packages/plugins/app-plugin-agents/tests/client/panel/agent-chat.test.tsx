@@ -306,6 +306,17 @@ describe('ChatPanel', () => {
       ).toBeNull(),
     );
     expect(screen.getByLabelText('Message to the agent')).toBeEnabled();
+    // The cancelled turn is said once, by a card in the log where its reply would be; nothing repeats it below.
+    const log = screen.getByRole('log', { name: 'Messages' });
+    const cards = document.querySelectorAll('[data-chat-part="reply-status"]');
+    expect(cards).toHaveLength(1);
+    const card = cards[0]!;
+    expect(log).toContainElement(card as HTMLElement);
+    expect(card).toHaveAttribute('data-status', 'cancelled');
+    expect(card).toHaveTextContent(
+      'CancelledSome actions may have completed. Check them before sending again.',
+    );
+    expect(document.querySelector('[data-chat-feedback]')).toBeNull();
   });
 
   it('includes explicitly requested page context as removable chips after New', async () => {
@@ -393,9 +404,13 @@ describe('ChatPanel', () => {
     expect(
       await screen.findByRole('heading', { name: 'Release notes draft' }),
     ).toBeVisible();
-    // The run failed: a notice in place of a reply, and the agent cannot answer now.
+    // The run failed before replying: a card in place of a reply, and the agent cannot answer now.
+    const failure = screen
+      .getByText('Reply failed')
+      .closest<HTMLElement>('[data-chat-part="run-failure"]')!;
+    expect(failure).toHaveTextContent('Reply failed');
     expect(
-      screen.getByText(/The agent stopped before answering\./u),
+      within(failure).getByRole('button', { name: 'View run log' }),
     ).toBeVisible();
     expect(screen.getByTestId('chat-offline')).toHaveTextContent(
       'Release manager has no runtime online right now',
@@ -414,14 +429,14 @@ describe('ChatPanel', () => {
     // Before the first message the header names no agent: the picker chooses it.
     expect(screen.queryByTestId('chat-agent')).toBeNull();
     await userEvent.click(picker);
-    // Every enabled agent; one that cannot answer now says why and cannot be picked.
-    const release = await screen.findByRole('menuitem', {
-      name: /Release manager/u,
+    // A flat list of the agents that can answer now, by name: one that cannot is left out.
+    const coding = await screen.findByRole('menuitem', {
+      name: /Coding agent/u,
     });
-    expect(release).toHaveTextContent('No runtime online, cannot be chosen');
-    expect(release).toHaveTextContent('Personal runtimes only');
-    expect(release).toHaveAttribute('aria-disabled', 'true');
-    fireEvent.click(screen.getByRole('menuitem', { name: /Coding agent/u }));
+    expect(
+      screen.queryByRole('menuitem', { name: /Release manager/u }),
+    ).toBeNull();
+    fireEvent.click(coding);
     await waitFor(() =>
       expect(screen.getByTestId('chat-agent-picker')).toHaveTextContent(
         'Coding agent',
@@ -483,6 +498,36 @@ describe('ChatPanel modes and layout', () => {
       ),
     );
     expect(box).toHaveValue('Review this change');
+  });
+
+  it('switches a new conversation between Chat Agents and Coding Agents', async () => {
+    renderPanel(null);
+    const panel = await screen.findByTestId('chat-panel');
+    const modes = await within(panel).findByTestId('chat-mode-switch');
+    expect(modes).toHaveAccessibleName('Agent type');
+    // The person's default is a Coding Agent.
+    expect(within(modes).getByTestId('chat-mode-runner')).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    const picker = within(panel).getByTestId('chat-agent-picker');
+    expect(picker).toHaveTextContent('Assistant');
+    const chat = within(modes).getByRole('button', { name: 'Chat Agent' });
+    expect(chat).toHaveAttribute('title', 'Switch to Chat Agent');
+    fireEvent.click(chat);
+    await waitFor(() => expect(picker).toHaveTextContent('Fast model'));
+    expect(within(panel).getByTestId('chat-mode-switch')).toHaveAttribute(
+      'data-mode',
+      'online',
+    );
+    fireEvent.click(
+      within(panel).getByRole('button', { name: 'Coding Agent' }),
+    );
+    await waitFor(() => expect(picker).toHaveTextContent('Assistant'));
+    // The conversation list offers it too.
+    fireEvent.click(within(panel).getByTestId('chat-history-button'));
+    const header = await within(panel).findByTestId('chat-history-header');
+    expect(within(header).getByTestId('chat-mode-switch')).toBeInTheDocument();
   });
 
   it('hides the switch while only one kind of agent is configured', async () => {

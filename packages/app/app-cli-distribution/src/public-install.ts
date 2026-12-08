@@ -1,4 +1,4 @@
-import { DIST_PRODUCT_PATTERN } from '@nocobase/agent-protocol';
+import { DIST_PRODUCT_PATTERN, distRoutes } from '@nocobase/agent-protocol';
 import { npmLauncherScript } from '@nocobase/app-cli-client/install';
 import {
   apiErrorResponse,
@@ -14,6 +14,7 @@ const SAFE_SERVER = /^https?:\/\/[A-Za-z0-9.:[\]_-]+(?:\/[A-Za-z0-9._~/-]*)?$/u;
 export interface PublicInstallScriptOptions {
   readonly cli: string;
   readonly server?: string;
+  readonly distBase?: string;
 }
 
 /** A separate CLI-only installer. It neither changes nor extends the protected installation protocol. */
@@ -26,14 +27,20 @@ export function publicInstallScript(
   )
     throw new Error(`Not a CLI command name: ${options.cli}`);
   const server = options.server ?? '';
-  return PUBLIC_INSTALL_SCRIPT.replaceAll('@CLI@', options.cli).replace(
-    '@DEFAULT_SERVER@',
-    SAFE_SERVER.test(server) ? server.replace(/\/+$/u, '') : '',
-  );
+  const { resolve } = distRoutes(options.distBase);
+  return PUBLIC_INSTALL_SCRIPT.replaceAll('@CLI@', options.cli)
+    .replace(
+      '@DEFAULT_SERVER@',
+      SAFE_SERVER.test(server) ? server.replace(/\/+$/u, '') : '',
+    )
+    .replace('@DIST_RESOLVE@', () =>
+      resolve.replace(':product', '$cli').replace(':target', '$target'),
+    );
 }
 
 export interface PublicInstallRoutesOptions {
   readonly cli: () => string;
+  readonly distBase?: string;
   readonly publicOrigin?: () => string | undefined;
   readonly publicBasePath?: string;
   readonly openapi?: DescribeRouteOptions;
@@ -66,6 +73,9 @@ export function createPublicInstallRoutes(
         publicInstallScript({
           cli: options.cli(),
           server: requestedServer(context, options),
+          ...(options.distBase === undefined
+            ? {}
+            : { distBase: options.distBase }),
         }),
         200,
         {
@@ -145,7 +155,7 @@ fi
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT INT TERM
 field() { sed -n "s/^$1=//p" "$tmp/resolve" | head -n 1; }
-status="$(curl -sS -o "$tmp/resolve" -w '%{http_code}' "$server/api/agents/dist/products/$cli/targets/$target?format=env&accept=npm")" || fail 'Could not reach the application.'
+status="$(curl -sS -o "$tmp/resolve" -w '%{http_code}' "$server@DIST_RESOLVE@?format=env&accept=npm")" || fail 'Could not reach the application.'
 [ "$status" = 200 ] || fail "The application answered $status while resolving the CLI."
 version="$(field version)"
 case "$version" in ''|.|..|*[!0-9A-Za-z.+-]*) fail 'The application named an unexpected version.' ;; esac

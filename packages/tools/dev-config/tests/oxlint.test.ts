@@ -90,6 +90,25 @@ export const color = \`\${colorName(payload.color)} \${{ tone: 'blue' }}\`;
 const indexedKeys = `
 export const Rows = ({ rows }) => rows.map((row, index) => <span key={index}>{row}</span>);
 `;
+const clock = `
+import { vi } from 'vitest';
+const realNow = Date.now;
+vi.spyOn(Date, 'now').mockReturnValue(0);
+vi.spyOn(globalThis.Date, 'now');
+vi.spyOn(globalThis, 'Date');
+Date.now = () => 0;
+Date['now'] = realNow;
+globalThis.Date = class extends Date {};
+vi.stubGlobal('Date', class extends Date {});
+Object.defineProperty(Date, 'now', { value: () => 0 });
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+const startedAt = Date.now();
+vi.spyOn(Date, 'parse');
+vi.spyOn(performance, 'now');
+vi.useRealTimers();
+export const elapsed = Date.now() - startedAt;
+`;
 const nodeTest = `
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -174,6 +193,8 @@ export const unsafe = () => [
   );
   write('tests/checks/health.test.mjs', nodeTest + nodeGlobals);
   write('tests/server/node.spec.js', nodeTest);
+  write('tests/server/clock.test.js', clock);
+  write('server/clock.js', clock.replace("import { vi } from 'vitest';", ''));
   write(
     'server/optional.mjs',
     'export const use = (value) => (value?.call)();\n',
@@ -278,9 +299,30 @@ describe('Oxlint application preset', () => {
     expect(diagnostics).toHaveLength(13);
   });
 
-  it('keeps the Vitest exception narrow and still lints Node build tests', () => {
+  it('refuses a partial clock fake in tests and allows faking the whole clock', () => {
     const diagnostics = allDiagnostics.filter(({ filename }) =>
-      filename.startsWith('tests/'),
+      filename.endsWith('clock.test.js'),
+    );
+    expect(diagnostics).toHaveLength(8);
+    expect(
+      diagnostics.every(
+        ({ code, filename }) =>
+          code === 'nocobase(no-partial-clock-fake)' &&
+          filename === 'tests/server/clock.test.js',
+      ),
+    ).toBe(true);
+    expect(
+      allDiagnostics.filter(
+        ({ code }) => code === 'nocobase(no-partial-clock-fake)',
+      ),
+    ).toHaveLength(8);
+  });
+
+  it('keeps the Vitest exception narrow and still lints Node build tests', () => {
+    const diagnostics = allDiagnostics.filter(
+      ({ filename }) =>
+        filename.startsWith('tests/') &&
+        filename !== 'tests/server/clock.test.js',
     );
     expect(diagnostics).toEqual(
       expect.arrayContaining([
@@ -322,7 +364,7 @@ describe('Oxlint application preset', () => {
   });
 });
 
-it('retains legacy rules with a native equivalent and scopes both policy rules', async () => {
+it('retains legacy rules with a native equivalent and scopes the policy rules', async () => {
   const legacy = new ESLint({
     cwd: root,
     overrideConfigFile: true,
@@ -331,7 +373,7 @@ it('retains legacy rules with a native equivalent and scopes both policy rules',
   expect(config.jsPlugins).toBeUndefined();
   const overrides = config.overrides ?? [];
   expect(overrides.filter(({ jsPlugins }) => jsPlugins?.length)).toHaveLength(
-    2,
+    3,
   );
   const typescript = overrides.find(({ files }) =>
     files.includes('**/*.{ts,tsx,mts,cts}'),
@@ -402,4 +444,15 @@ it('retains legacy rules with a native equivalent and scopes both policy rules',
       ).toBe(severity === 2 ? 'error' : 'warn');
     }
   }
+  const clockResults = await legacy.lintFiles([
+    'tests/server/clock.test.js',
+    'server/clock.js',
+  ]);
+  expect(
+    clockResults.flatMap(({ filePath, messages }) =>
+      messages
+        .filter(({ ruleId }) => ruleId === 'nocobase/no-partial-clock-fake')
+        .map(() => path.relative(root, filePath)),
+    ),
+  ).toEqual(Array<string>(8).fill('tests/server/clock.test.js'));
 });

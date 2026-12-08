@@ -6,7 +6,7 @@ Only `default` and `backends` are accepted at the section root. Move every legac
 
 ## Application integration
 
-Register the default `/server` export before business plugins in `server/plugins.ts`. Register `defineConcurrencyConfig()` from `/config` under `concurrency` in the application's configuration aggregator. Both application templates include these registrations and production dependencies.
+Register the default `/server` export before business plugins in `server/plugins.ts`. Register `defineConcurrencyConfig()` from `/config` under `concurrency` in the application's configuration aggregator. The Default template includes these registrations and production dependencies.
 
 ```ts
 import concurrency from '@nocobase/app-plugin-concurrency/server';
@@ -61,4 +61,4 @@ Implementations register in Provider `register()` through the original service. 
 
 ## Verification
 
-Run scoped `fix`, `lint`, `typecheck`, `test` and `build`. Tests use real async-mutex competition, controlled release/Promise faults and small public lifecycle implementations. Both templates exercise the real host container. `node tests/verify-packed.mjs <artifact-directory> <host-cohort.json>` verifies installed compiled exports and declarations using a fixed host tarball cohort outside the workspace. Local and extension-fixture checks do not establish Redis or cross-process correctness.
+Run scoped `fix`, `lint`, `typecheck`, `test` and `build`. Tests use real async-mutex competition, controlled release/Promise faults and small public lifecycle implementations. The Default template exercises the real host container. `node tests/verify-packed.mjs <artifact-directory> <host-cohort.json>` verifies installed compiled exports and declarations using a fixed host tarball cohort outside the workspace. Local and extension-fixture checks do not establish Redis or cross-process correctness.

@@ -39,7 +39,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'beta',
     version: '2026-11-12.1',
     date: '2026-11-12',
-    title: 'NocoBase v3 Beta · 2026-11-12.1',
+    title: 'NocoBase Core · 2026-11-12.1',
     id: 'beta-2026-11-12.1',
   });
   assert.equal(
@@ -55,7 +55,7 @@ test('names and titles beta, legacy beta and stable entries', () => {
     channel: 'stable',
     version: '2026-12-01.1',
     date: '2026-12-01',
-    title: 'NocoBase v3 · 2026-12-01.1',
+    title: 'NocoBase Core · 2026-12-01.1',
     id: 'stable-2026-12-01.1',
   });
   assert.deepEqual(
@@ -86,7 +86,7 @@ test('builds the entry from each language section without its heading', () => {
     tag,
     channel: 'beta',
     version: '2026-11-12.1',
-    title: 'NocoBase v3 Beta · 2026-11-12.1',
+    title: 'NocoBase Core · 2026-11-12.1',
     date: '2026-11-12',
     publishedAt: '2026-11-12T08:31:00Z',
     url: 'https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1',
@@ -101,7 +101,7 @@ test('builds the entry from each language section without its heading', () => {
     `tag: "${tag}"`,
     'channel: "beta"',
     'version: "2026-11-12.1"',
-    'title: "NocoBase v3 Beta · 2026-11-12.1"',
+    'title: "NocoBase Core · 2026-11-12.1"',
     'date: "2026-11-12"',
     'publishedAt: "2026-11-12T08:31:00Z"',
     'url: "https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-11-12.1"',
@@ -271,8 +271,8 @@ test('the GitHub Release workflow publishes the entry to website-v3 as a best-ef
   );
   const job = source.split('\n  website-changelog:\n')[1];
   assert.ok(job, 'v3-github-release.yml has a website-changelog job');
-  assert.match(job, /^    needs: publish$/mu);
-  assert.match(job, /^    continue-on-error: true$/mu);
+  assert.match(job, /^ {4}needs: publish$/mu);
+  assert.match(job, /^ {4}continue-on-error: true$/mu);
   assert.match(job, /repositories: website-v3\n\s+permission-contents: write/u);
   assert.match(job, /node scripts\/website-changelog\.mjs/u);
   assert.match(job, /git push origin HEAD:main/u);
@@ -298,7 +298,7 @@ test('the GitHub Release workflow publishes the entry to website-v3 as a best-ef
   );
   assert.match(
     source,
-    /    secrets:\n      NOCOBASE_APP_PRIVATE_KEY:\n        required: true\n(?:      #.*\n)?      RELEASE_RESULT_FEISHU_WEBHOOK_URL:\n        required: false/u,
+    / {4}secrets:\n {6}NOCOBASE_APP_PRIVATE_KEY:\n {8}required: true\n(?: {6}#.*\n)? {6}RELEASE_RESULT_FEISHU_WEBHOOK_URL:\n {8}required: false/u,
   );
   for (const name of ['v3-release.yml']) {
     const caller = readFileSync(
@@ -308,7 +308,7 @@ test('the GitHub Release workflow publishes the entry to website-v3 as a best-ef
       'utf8',
     )
       .split('\n  github-release:')[1]
-      .split(/\n  [a-z][\w-]*:/u)[0];
+      .split(/\n {2}[a-z][\w-]*:/u)[0];
     assert.match(
       caller,
       /RELEASE_RESULT_FEISHU_WEBHOOK_URL: \$\{\{ secrets\.RELEASE_RESULT_FEISHU_WEBHOOK_URL \}\}/u,

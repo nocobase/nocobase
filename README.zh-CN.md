@@ -156,7 +156,7 @@ pnpm dev
 | `packages/app/`       | 应用运行时（`app-server`、`app-client`、`app-cli`、`app-skills`、`app-websocket`、`app-host`、`agent-runner`）                                                                |
 | `packages/plugins/`   | 产品功能插件（认证、授权、用户、文件、通知、邮件、定时任务、Agent、知识库、发布管理等）                                                                                       |
 | `packages/libs/`      | 独立基础库（`db` 及 5 种数据库方言、`lifecycle`、`authorization`、`secrets`、`audit`、`queue`、`jobs`、`message-broker`、`realtime`、`drive`、`i18n`、`mailer`、`backup` 等） |
-| `packages/templates/` | `create-app` 生成项目使用的完整应用模板（`app-template-default`、`app-template-examples`）                                                                                    |
+| `packages/templates/` | `create-app` 生成项目使用的完整应用模板（`app-template-default`）                                                                                                             |
 | `packages/examples/`  | 用于演示各项基础能力用法的参考示例插件                                                                                                                                        |
 | `packages/tools/`     | 脚手架、测试、安装部署与构建工具（`create-app`、`create-plugin`、`app-installer`、`app-testing`、`dev-config`）                                                               |
 | `ui-library/`         | 基于 Tailwind CSS 和 Base UI / shadcn 的 React UI 组件库                                                                                                                      |

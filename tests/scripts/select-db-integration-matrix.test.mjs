@@ -143,6 +143,12 @@ const chatRolesRace = {
   tests: 'tests/chat-roles-race.test.ts',
 };
 
+const servicesRace = {
+  dialect: 'postgres',
+  filter: '@nocobase/app-plugin-agents',
+  tests: 'tests/services-race.test.ts',
+};
+
 const claimPagination = {
   dialect: 'postgres',
   filter: '@nocobase/app-plugin-agents',
@@ -184,6 +190,16 @@ test('the team default and chat role saves select their PostgreSQL lock race', (
     'packages/plugins/app-plugin-agents/tests/chat-roles-race.test.ts',
   ]) {
     assert.deepEqual(selectPackageSuites([file]), [chatRolesRace], file);
+    assert.deepEqual(selectDatabases([file]), [], file);
+  }
+});
+
+test('model service updates select their PostgreSQL lock race', () => {
+  for (const file of [
+    'packages/plugins/app-plugin-agents/server/online/services.ts',
+    'packages/plugins/app-plugin-agents/tests/services-race.test.ts',
+  ]) {
+    assert.deepEqual(selectPackageSuites([file]), [servicesRace], file);
     assert.deepEqual(selectDatabases([file]), [], file);
   }
 });
@@ -244,7 +260,6 @@ test('receipt writes select PostgreSQL and MySQL concurrency checks without char
     'packages/app/app-server/src/router/repository-routes.ts',
     'packages/app/app-server/tests/idempotency.test.ts',
     'packages/templates/app-template-default/database/main/migrations/202611020002_create_mutation_receipts.ts',
-    'packages/templates/app-template-examples/database/analytics/migrations/202611020002_create_mutation_receipts.ts',
   ])
     assert.deepEqual(selectPackageSuites([file]), receiptConcurrency, file);
   assert.deepEqual(
@@ -360,6 +375,7 @@ test('missing or unavailable comparison commits conservatively select every data
       ...receiptConcurrency,
       claimConcurrency,
       chatRolesRace,
+      servicesRace,
       claimPagination,
       ...replacementRace,
     ]);

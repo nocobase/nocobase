@@ -7,6 +7,7 @@ export interface AgentChatLocale {
       readonly description: string;
       readonly sensitive: string;
       readonly asOf: string;
+      readonly agentUnavailable: string;
       readonly recipient: string;
       readonly share: string;
       readonly update: string;
@@ -57,13 +58,11 @@ export interface AgentChatLocale {
       readonly noEvidence: string;
       readonly sources: string;
     };
-    readonly retrySaving: string;
     readonly cancel: string;
     readonly editMessage: string;
     readonly copyMessage: string;
     readonly refreshReply: string;
     readonly copyFailed: string;
-    readonly resendConfirm: string;
     readonly resend: {
       readonly rejected: string;
       readonly unknown: string;
@@ -71,6 +70,9 @@ export interface AgentChatLocale {
     };
     readonly contextFailed: string;
     readonly approval: {
+      readonly denyReason: string;
+      readonly confirmDeny: string;
+      readonly cancelDeny: string;
       readonly request: string;
       readonly approve: string;
       readonly deny: string;
@@ -82,13 +84,7 @@ export interface AgentChatLocale {
       readonly waiting: string;
       readonly thinking: string;
       readonly stopping: string;
-      readonly completed: string;
-      readonly cancelled: string;
-      readonly failed: string;
-      readonly unknown: string;
-      readonly effectReview: string;
     };
-    readonly executionFailed: string;
     readonly historicalReadOnly: string;
     readonly connectionUnknown: string;
     readonly allowAnother: string;
@@ -112,6 +108,7 @@ export interface AgentChatLocale {
     readonly unarchive: string;
     readonly you: string;
     readonly agentGone: string;
+    readonly chatAgentGone: string;
     readonly anyAgent: string;
     readonly loadFailed: string;
     readonly notFound: string;
@@ -138,6 +135,161 @@ export interface AgentChatLocale {
     readonly reasoning: {
       readonly title: string;
       readonly thinking: string;
+    };
+    readonly clamp: {
+      readonly more: string;
+      readonly less: string;
+    };
+    readonly process: {
+      readonly separator: string;
+      readonly plan: string;
+      readonly inProgress: string;
+      readonly thinking: string;
+      readonly failed_one: string;
+      readonly failed_other: string;
+      readonly counts: {
+        readonly think_one: string;
+        readonly think_other: string;
+        readonly execute_one: string;
+        readonly execute_other: string;
+        readonly read_one: string;
+        readonly read_other: string;
+        readonly skill_one: string;
+        readonly skill_other: string;
+        readonly edit_one: string;
+        readonly edit_other: string;
+        readonly search_one: string;
+        readonly search_other: string;
+        readonly fetch_one: string;
+        readonly fetch_other: string;
+        readonly other_one: string;
+        readonly other_other: string;
+      };
+      readonly kinds: {
+        readonly think: string;
+        readonly execute: string;
+        readonly read: string;
+        readonly skill: string;
+        readonly edit: string;
+        readonly search: string;
+        readonly fetch: string;
+        readonly other: string;
+      };
+      readonly actions: {
+        readonly write: string;
+        readonly create: string;
+        readonly delete: string;
+        readonly move: string;
+      };
+      readonly status: {
+        readonly running: string;
+        readonly stopped: string;
+        readonly interrupted: string;
+        readonly noOutput: string;
+        readonly exitCode: string;
+      };
+      readonly meta: {
+        readonly lines_one: string;
+        readonly lines_other: string;
+        readonly results_one: string;
+        readonly results_other: string;
+      };
+      readonly output: {
+        readonly full: string;
+        readonly hideFull: string;
+        readonly truncated: string;
+        readonly unavailable: string;
+        readonly loading: string;
+        readonly omitted: string;
+        readonly tail: string;
+      };
+      readonly input: string;
+      readonly result: string;
+      readonly subAgent: {
+        readonly title: string;
+        readonly untitled: string;
+        readonly running: string;
+        readonly done: string;
+        readonly failed: string;
+        readonly interrupted: string;
+        readonly steps_one: string;
+        readonly steps_other: string;
+      };
+      readonly turn: {
+        readonly cancelled: string;
+        readonly failed: string;
+        readonly seconds_one: string;
+        readonly seconds_other: string;
+        readonly minutes: string;
+        readonly input: string;
+        readonly cached: string;
+        readonly output: string;
+      };
+      readonly phase: {
+        readonly waiting: string;
+        readonly preparing: string;
+        readonly starting: string;
+        readonly thinking: string;
+      };
+      readonly stages: {
+        readonly waiting: string;
+        readonly preparing: string;
+        readonly starting: string;
+        readonly thinking: string;
+      };
+    };
+    readonly review: {
+      readonly waiting: string;
+      readonly actions: {
+        readonly execute: string;
+        readonly edit: string;
+        readonly read: string;
+        readonly other: string;
+      };
+      readonly approved: string;
+      readonly denied: string;
+      readonly reason: string;
+    };
+    readonly queue: {
+      readonly queued: string;
+      readonly withdrawn: string;
+      readonly unanswered: string;
+      readonly withdraw: string;
+      readonly taken: string;
+    };
+    readonly failure: {
+      /** A reply's card titles: it failed, its result is not confirmed, or it was cancelled. */
+      readonly failed: string;
+      readonly unknown: string;
+      readonly cancelled: string;
+      /** What a reply that did not finish means when there is no reason to give. */
+      readonly check: string;
+      readonly disconnected: string;
+      readonly unconfirmed: string;
+      readonly resend: string;
+      readonly details: string;
+      readonly hideDetails: string;
+      readonly detailsUnavailable: string;
+      readonly detailsLoading: string;
+      readonly providerCode: string;
+      readonly providerStatus: string;
+      readonly model: {
+        readonly quota: string;
+        readonly rateLimit: string;
+        readonly authentication: string;
+        readonly timeout: string;
+        readonly contextOverflow: string;
+        readonly unavailable: string;
+      };
+      readonly retry: string;
+      readonly log: string;
+      readonly hideLog: string;
+      readonly retryFailed: string;
+      readonly sendAgain: string;
+    };
+    readonly code: {
+      readonly copy: string;
+      readonly copied: string;
     };
     readonly reply: {
       readonly writing: string;
@@ -251,6 +403,7 @@ export interface AgentChatLocale {
       readonly preview: string;
     };
     readonly modes: {
+      readonly label: string;
       readonly online: string;
       readonly runner: string;
       readonly switchToOnline: string;
@@ -401,6 +554,7 @@ export interface AgentChatLocale {
 const agentChatEnUS: AgentChatLocale = {
   openAgentSettings: 'Open agent settings',
   chat: {
+    clamp: { more: 'Show more', less: 'Show less' },
     sharing: {
       related: 'Related records',
       title: 'Share snapshot',
@@ -409,6 +563,7 @@ const agentChatEnUS: AgentChatLocale = {
       sensitive:
         'This conversation may contain sensitive information. Share only with people who should see it.',
       asOf: 'Shared as of {{time}}',
+      agentUnavailable: '{{name}} is no longer available.',
       recipient: 'Select application users',
       share: 'Share',
       update: 'Update',
@@ -464,13 +619,11 @@ const agentChatEnUS: AgentChatLocale = {
       noEvidence: 'No verified web evidence was returned.',
       sources: 'Sources',
     },
-    retrySaving: 'Retry saving',
     cancel: 'Cancel',
     editMessage: 'Edit',
     copyMessage: 'Copy',
     refreshReply: 'Regenerate',
     copyFailed: 'Could not copy the message.',
-    resendConfirm: 'Resend',
     resend: {
       rejected: 'The message was not resent. Your edit has been kept.',
       unknown:
@@ -481,6 +634,9 @@ const agentChatEnUS: AgentChatLocale = {
     contextFailed:
       'Could not read the selected context or send the message. Check the current page and try again.',
     approval: {
+      denyReason: 'Reason (optional)',
+      confirmDeny: 'Confirm denial',
+      cancelDeny: 'Cancel',
       request: 'This tool needs your approval before it runs.',
       approve: 'Approve',
       deny: 'Deny',
@@ -493,18 +649,7 @@ const agentChatEnUS: AgentChatLocale = {
       waiting: 'Waiting for the agent…',
       thinking: 'Thinking…',
       stopping: 'Stop requested. Waiting for the agent to finish…',
-      completed: 'Completed.',
-      cancelled:
-        'Cancelled. Check possibly completed actions before repeating them.',
-      failed:
-        'The response failed. Check history before deciding whether to send again.',
-      unknown:
-        'The result or its saved history is not confirmed. Refresh history before deciding whether to send again.',
-      effectReview:
-        'Some actions may have completed. Check their results before repeating them.',
     },
-    executionFailed:
-      'Execution failed. Check saved history and possibly completed actions before repeating them.',
     historicalReadOnly:
       'This historical conversation is read-only. Start a new chat to continue.',
     connectionUnknown:
@@ -529,6 +674,8 @@ const agentChatEnUS: AgentChatLocale = {
     unarchive: 'Unarchive',
     you: 'You',
     agentGone: 'Deleted agent',
+    chatAgentGone:
+      'This conversation’s agent is no longer available: you can read the conversation, but not continue it. Start a new one with another agent.',
     anyAgent: 'Agent',
     loadFailed: 'Could not load the conversation',
     notFound: 'This conversation cannot be opened',
@@ -559,6 +706,165 @@ const agentChatEnUS: AgentChatLocale = {
     reasoning: {
       title: 'Reasoning',
       thinking: 'Thinking…',
+    },
+    process: {
+      separator: ' · ',
+      plan: 'Plan {{done}}/{{total}}',
+      inProgress: 'In progress…',
+      thinking: 'Thinking…',
+      failed_one: '{{count}} failed',
+      failed_other: '{{count}} failed',
+      counts: {
+        think_one: 'Thought',
+        think_other: 'Thought {{count}} times',
+        execute_one: 'Ran {{count}} command',
+        execute_other: 'Ran {{count}} commands',
+        read_one: 'Read {{count}} file',
+        read_other: 'Read {{count}} files',
+        skill_one: 'Read {{count}} skill',
+        skill_other: 'Read {{count}} skills',
+        edit_one: 'Edited {{count}} file',
+        edit_other: 'Edited {{count}} files',
+        search_one: 'Searched once',
+        search_other: 'Searched {{count}} times',
+        fetch_one: 'Fetched {{count}} page',
+        fetch_other: 'Fetched {{count}} pages',
+        other_one: 'Used {{count}} tool',
+        other_other: 'Used {{count}} tools',
+      },
+      kinds: {
+        think: 'Think',
+        execute: 'Run',
+        read: 'Read',
+        skill: 'Skill',
+        edit: 'Edit',
+        search: 'Search',
+        fetch: 'Fetch',
+        other: 'Tool',
+      },
+      actions: {
+        write: 'Write',
+        create: 'Create',
+        delete: 'Delete',
+        move: 'Move',
+      },
+      status: {
+        running: 'Running',
+        stopped: 'Stopped',
+        interrupted: 'Interrupted',
+        noOutput: 'No output',
+        exitCode: 'Exit code {{code}}',
+      },
+      meta: {
+        lines_one: '{{count}} line',
+        lines_other: '{{count}} lines',
+        results_one: '{{count}} result',
+        results_other: '{{count}} results',
+      },
+      output: {
+        full: 'View full output',
+        hideFull: 'Hide full output',
+        truncated: 'Output exceeded 64 KB and was truncated.',
+        unavailable: 'Could not read the saved output.',
+        loading: 'Loading saved output…',
+        omitted: '… {{count}} earlier lines omitted',
+        tail: '{{total}} lines · showing the last {{shown}}',
+      },
+      input: 'Input',
+      result: 'Result',
+      subAgent: {
+        title: 'Sub-agent · {{task}}',
+        untitled: 'Sub-agent',
+        running: 'Working…',
+        done: 'Done',
+        failed: 'Failed',
+        interrupted: 'Interrupted',
+        steps_one: '{{count}} step',
+        steps_other: '{{count}} steps',
+      },
+      turn: {
+        cancelled: 'Stopped',
+        failed: 'Failed',
+        seconds_one: 'Took {{count}} second',
+        seconds_other: 'Took {{count}} seconds',
+        minutes: 'Took {{minutes}} min {{seconds}} s',
+        input: 'Input {{count}}',
+        cached: 'Cached {{count}}',
+        output: 'Output {{count}}',
+      },
+      phase: {
+        waiting: 'Waiting for a runtime to pick this up…',
+        preparing: 'Preparing the workspace…',
+        starting: 'Starting the agent…',
+        thinking: 'Thinking…',
+      },
+      stages: {
+        waiting: 'Runtime picks up',
+        preparing: 'Prepare workspace',
+        starting: 'Start agent',
+        thinking: 'Think',
+      },
+    },
+    review: {
+      waiting: 'Waiting for your approval · {{action}}',
+      actions: {
+        execute: 'Run a command',
+        edit: 'Change a file',
+        read: 'Read a file',
+        other: 'Use {{tool}}',
+      },
+      approved: 'You approved',
+      denied: 'You denied',
+      reason: 'Reason: {{reason}}',
+    },
+    queue: {
+      queued: 'Queued · handled after this turn',
+      withdrawn: 'Withdrawn',
+      unanswered: 'Not answered: the turn ended first',
+      withdraw: 'Withdraw',
+      taken: 'The agent already has it',
+    },
+    failure: {
+      failed: 'Reply failed',
+      unknown: 'Result not confirmed',
+      cancelled: 'Cancelled',
+      check:
+        'Some actions may have completed. Check them before sending again.',
+      disconnected:
+        'The connection was interrupted, and this reply may have finished. Refresh history to check it before deciding whether to send again.',
+      unconfirmed:
+        'Some actions may have completed. Refresh history to check them before deciding whether to send again.',
+      resend: 'Resend',
+      details: 'View details',
+      hideDetails: 'Hide details',
+      detailsUnavailable: 'Could not read the model failure details.',
+      detailsLoading: 'Loading details…',
+      providerCode: 'Provider error code: {{code}}',
+      providerStatus: 'Provider HTTP status: {{status}}',
+      model: {
+        quota:
+          'The model service quota is exhausted. Check the account quota or spending limit.',
+        rateLimit:
+          'The model service received too many requests. Try again later.',
+        authentication:
+          'Model service authentication failed. Ask an administrator to check the configuration.',
+        timeout: 'The request timed out. Try again.',
+        contextOverflow:
+          'The conversation exceeded the model’s context limit. Start a new conversation.',
+        unavailable:
+          'The model service is temporarily unavailable. Try again later.',
+      },
+      retry: 'Retry',
+      log: 'View run log',
+      hideLog: 'Hide run log',
+      retryFailed:
+        'Could not start the run again. Refresh the conversation; it may already have been retried.',
+      sendAgain:
+        'A retry might not give the agent your message again. Send it again to continue, or check the run log.',
+    },
+    code: {
+      copy: 'Copy',
+      copied: 'Copied',
     },
     reply: {
       writing: 'Writing…',
@@ -616,7 +922,7 @@ const agentChatEnUS: AgentChatLocale = {
       switchedToOnline:
         '{{own}} has no runtime for you now, so {{name}} answers until {{own}} is back.',
       onlineFallbackUnavailable:
-        'The online fallback agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
+        'The fallback Chat Agent cannot answer ({{reason}}). This conversation stays with {{own}} while it waits for a runtime.',
       switchedBack: 'Back with {{name}}.',
       runFailed: 'The agent stopped before answering.',
       runFailedReason: 'The agent stopped before answering: {{reason}}',
@@ -692,10 +998,11 @@ const agentChatEnUS: AgentChatLocale = {
       preview: 'Context: {{label}}',
     },
     modes: {
-      online: 'Online agent',
-      runner: 'Runtime agents',
-      switchToOnline: 'Switch to the online agent',
-      switchToRunner: 'Switch to runtime agents',
+      label: 'Agent type',
+      online: 'Chat Agent',
+      runner: 'Coding Agent',
+      switchToOnline: 'Switch to Chat Agent',
+      switchToRunner: 'Switch to Coding Agent',
     },
     agents: {
       models: 'Models',
@@ -729,7 +1036,7 @@ const agentChatEnUS: AgentChatLocale = {
       personal: 'Personal runtimes only',
       temporary: 'Temporary',
       chatHint:
-        'Lists the enabled agents and says why one cannot answer you now. Online replies use an application model; other agents wait for an available runtime.',
+        'Lists the enabled agents and says why one cannot answer you now. Chat Agents answer with a model service; Coding Agents wait for an available runtime.',
     },
     history: {
       title: 'Conversations',

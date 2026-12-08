@@ -24,19 +24,13 @@ import {
 const execute = promisify(execFile);
 const packageRoot = fileURLToPath(new URL('../..', import.meta.url));
 const require = createRequire(import.meta.url);
-// Explicit paths keep these reads visible to the cross-package dependency check.
-const templateRoots = {
-  'app-template-default': path.resolve(
-    packageRoot,
-    '../../templates/app-template-default',
-  ),
-  'app-template-examples': path.resolve(
-    packageRoot,
-    '../../templates/app-template-examples',
-  ),
-};
+// An explicit path keeps these reads visible to the cross-package dependency check.
+const templateRoot = path.resolve(
+  packageRoot,
+  '../../templates/app-template-default',
+);
 
-it.each(['shared', 'app-template-default', 'app-template-examples'] as const)(
+it.each(['shared', 'app-template-default'] as const)(
   'shares installed client contexts with the %s configuration',
   async (configuration) => {
     const cache = path.join(tmpdir(), 'nocobase-vitest-regressions');
@@ -146,7 +140,6 @@ it.each(['shared', 'app-template-default', 'app-template-examples'] as const)(
           "import {createReactVitestConfig} from '@nocobase/dev-config/vitest/react'; export default createReactVitestConfig();",
         );
       } else {
-        const templateRoot = templateRoots[configuration];
         // Exercise the configuration shipped to generated applications, including its local inline rules and setup.
         for (const file of [
           'vitest.config.ts',

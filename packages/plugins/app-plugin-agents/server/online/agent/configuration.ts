@@ -99,6 +99,11 @@ export class OnlineAgentConfigurator {
     this.scopes.set(name, scope);
   }
 
+  /** Whether a scope of that name is registered. */
+  hasScope(name: string): boolean {
+    return this.scopes.has(name);
+  }
+
   registerTool<I, O extends OnlineAgentJson, C = OnlineAgentToolContext>(
     name: string,
     options: {

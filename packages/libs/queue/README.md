@@ -168,7 +168,7 @@ Each queue reads `<persistence.path>/queue.<base64url(JSON.stringify([namespace,
 
 ## Redis migration
 
-Install and explicitly register `@nocobase/app-plugin-queue-redis/server` in the application's Server plugin composition. Its `./config` entry supplies typed Redis queue configuration; merge it into the existing `queue` section. The OSS templates deliberately declare Memory only and never import the commercial package. Existing unselected Redis declarations do not require the plugin until selected.
+Install and explicitly register `@nocobase/app-plugin-queue-redis/server` in the application's Server plugin composition. Its `./config` entry supplies typed Redis queue configuration; merge it into the existing `queue` section. The OSS template deliberately declares Memory only and never imports the commercial package. Existing unselected Redis declarations do not require the plugin until selected.
 
 Keep the Redis connection target, namespace, logical queue names and BullMQ version unchanged. Do not drain, rename or recreate historical queues. Redis identity/envelope and global rate-limit rules are owned by the commercial plugin. Rollback requires a compatible OSS/plugin/composition set; uninstalling the plugin alone on this final OSS version cannot restore Redis. There is no exactly-once guarantee.
 

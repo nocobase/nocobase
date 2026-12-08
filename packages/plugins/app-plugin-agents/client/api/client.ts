@@ -22,6 +22,7 @@ import type {
   AvailableModelsPage,
   ModelAvailabilityStatus,
   RunnerAgentCreateInput,
+  ChatAgentCreateInput,
   UserRef,
 } from '../../shared/agents.js';
 import type { AgentTool } from '@nocobase/agent-protocol';
@@ -36,6 +37,7 @@ import type {
   ModelKind,
   ModelRef,
   ModelProviderOption,
+  ModelServiceSaved,
   ModelServiceView,
   ProviderModels,
   UpdateModelServiceRequest,
@@ -150,14 +152,14 @@ export class AgentsApi {
 
   public createService(
     input: CreateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send('services', 'POST', input);
   }
 
   public updateService(
     name: string,
     input: UpdateModelServiceRequest,
-  ): Promise<ModelServiceView> {
+  ): Promise<ModelServiceSaved> {
     return this.send(`services/${id(name)}`, 'PATCH', input);
   }
 
@@ -237,6 +239,16 @@ export class AgentsApi {
   /** Creates and enables an agent for a tool and model from the available models list. */
   public createRunnerAgent(input: RunnerAgentCreateInput): Promise<Agent> {
     return this.send('runnerAgents', 'POST', input);
+  }
+
+  /** Adds a Chat Agent for each listed chat model of a model service. */
+  public createChatAgents(input: ChatAgentCreateInput): Promise<Agent[]> {
+    return this.send<Agent[]>('chatAgents', 'POST', input);
+  }
+
+  /** Removes a Chat Agent; its conversations stay readable. */
+  public deleteAgent(agentId: string): Promise<void> {
+    return this.send(id(agentId), 'DELETE');
   }
 
   public agent(agentId: string): Promise<AgentView> {

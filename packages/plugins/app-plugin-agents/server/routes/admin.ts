@@ -69,6 +69,7 @@ import type { Agents } from '../composition.js';
 import type { SkillPolicy, UsagePolicy } from '../tokens.js';
 import {
   AgentPatchSchema,
+  ChatAgentCreateSchema,
   agentViews,
   availableModelGroups,
   availableModelRows,
@@ -573,7 +574,7 @@ export function createAdminRoutes(
         201: dataResponse(AgentSchema),
         400: apiErrorResponse(
           400,
-          'An agent for this tool and model already exists (`AGENT_EXISTS`), no description was given (`GOOD_AT_REQUIRED`), or the effort is not one its tool takes (`EFFORT_UNSUPPORTED`).',
+          'An agent for this tool and model already exists (`AGENT_EXISTS`), or the effort is not one its tool takes (`EFFORT_UNSUPPORTED`).',
         ),
         ...apiErrorResponses,
       },
@@ -586,6 +587,41 @@ export function createAdminRoutes(
       );
       context.status(201);
       return context.json({ data });
+    },
+  );
+
+  router.post(
+    '/chatAgents',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: "Add Chat Agents from a model service's chat models",
+      operationId: 'agentsCreateChatAgents',
+      ...cliRoute({
+        command: 'agent create-chat',
+        bodyFile: 'input',
+        examples: ['agent create-chat --input agents.json'],
+      }),
+      description:
+        "Adds a Chat Agent for each listed chat model of a model service: it answers through the service's API, in the application. A model that already has one returns `AGENT_EXISTS`. Needs `agents.agents` manage.",
+      responses: {
+        201: listResponse(AgentSchema),
+        400: apiErrorResponse(
+          400,
+          'The service does not exist or is off (`SERVICE_UNAVAILABLE`), a model is not one of its chat models (`MODEL_UNAVAILABLE`), is listed twice (`MODEL_DUPLICATE`) or already has a Chat Agent (`AGENT_EXISTS`).',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('json', ChatAgentCreateSchema),
+    async (context) => {
+      const data = await services.agents.createChatAgents(
+        context.req.valid('json'),
+        caller(context).userId,
+      );
+      context.status(201);
+      return context.json({ data, meta: { total: data.length } });
     },
   );
 
@@ -1897,7 +1933,7 @@ export function createAdminRoutes(
     },
   );
 
-  // Model use outside runs, including native online agent turns.
+  // Model use outside runs, including Chat Agent turns.
   router.get(
     '/usage/models',
     scoped,
@@ -1907,7 +1943,7 @@ export function createAdminRoutes(
       operationId: 'agentsGetModelUsage',
       ...cliRoute({ command: 'model usage' }),
       description:
-        "Model use outside runs, including native online agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
+        "Model use outside runs, including Chat Agent turns, over `from` to `to`. Rows only for a reader of usage (`agents.prices` read, or whom the application's usage policy admits).",
       responses: {
         200: dataResponse(ModelUsageReportSchema),
         400: apiErrorResponse(
@@ -2094,6 +2130,9 @@ export function createAdminRoutes(
         canEdit: await who.can('agents.agents', 'manage'),
         now: services.clock.now(),
         actionsOf: services.agentActions,
+        modelServices: services.models.enabled
+          ? await services.models.services.list()
+          : [],
       });
       return context.json({ data });
     },
@@ -2223,7 +2262,7 @@ export function createAdminRoutes(
         200: dataResponse(AgentSchema),
         400: apiErrorResponse(
           400,
-          'Enabling without a description (`GOOD_AT_REQUIRED`), an effort its tool does not take (`EFFORT_UNSUPPORTED`), or an application’s own agent (`AGENT_MANAGED`).',
+          'An effort its tool does not take (`EFFORT_UNSUPPORTED`), or an application’s own agent (`AGENT_MANAGED`).',
         ),
         404: noAgent,
         409: apiErrorResponse(
@@ -2243,6 +2282,40 @@ export function createAdminRoutes(
           context.req.valid('json'),
         ),
       }),
+  );
+  router.delete(
+    '/:agentId',
+    scoped,
+    can('agents.agents', 'manage'),
+    describeRoute({
+      tags,
+      summary: 'Remove a Chat Agent',
+      operationId: 'agentsDeleteAgent',
+      ...cliRoute({
+        command: 'agent remove',
+        args: ['agentId'],
+        flags: { agentId: { name: 'agent' } },
+      }),
+      description:
+        'Removes a Chat Agent: people can no longer pick it, and its conversations stay readable. A Coding Agent is disabled instead (`AGENT_MANAGED`). Needs `agents.agents` manage.',
+      responses: {
+        204: emptyResponse('Removed.'),
+        400: apiErrorResponse(
+          400,
+          'Not a Chat Agent (`AGENT_MANAGED`), or it is the team default (`AGENT_TEAM_DEFAULT`).',
+        ),
+        404: noAgent,
+        ...apiErrorResponses,
+      },
+    }),
+    agentParam,
+    async (context) => {
+      await services.agents.remove(
+        context.req.valid('param').agentId,
+        caller(context).userId,
+      );
+      return context.body(null, 204);
+    },
   );
   router.get(
     '/:agentId/previewBrief',

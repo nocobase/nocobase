@@ -7,19 +7,85 @@ function: Agent configuration and runs
   {
     "key": "agents.list",
     "title": "An administrator opens the Agents list",
-    "expected": "The list shows configured agents and opens the selected agent's details.",
+    "expected": "Chat Agents and Coding Agents appear in one table, each with its kind badge, model, source and state but no Good at column, and the type and state filters and the search narrow the list.",
     "permission": true
   },
   {
     "key": "agents.create",
-    "title": "An administrator creates an agent configuration",
-    "expected": "The new agent appears with the selected tool and model in Agents.",
+    "title": "An administrator adds Coding Agents by checking models",
+    "expected": "After choosing Coding Agent under Add agent and checking two models of an available coding tool, Add 2 closes the drawer and both appear in Agents as enabled, named \"tool · model\", with the suggested good-at text or none.",
     "permission": true
   },
   {
     "key": "agents.edit",
-    "title": "An administrator updates an agent configuration",
-    "expected": "The detail page shows the saved instructions and model selection.",
+    "title": "An administrator updates an agent's settings",
+    "expected": "Edit in the row menu opens settings with Cancel and Save. Reopening shows the saved name, Good at text, reasoning effort, audience, and the setting for its kind (web search or coding permissions). A viewer opens the same settings with View and sees them as read-only.",
+    "permission": true
+  },
+  {
+    "key": "agents.toggle-status",
+    "title": "An administrator changes an agent's status from the list",
+    "expected": "After choosing Disable or Enable in a Chat or Coding Agent's row menu, a banner names the agent and its new status, and the row appears under the matching status filter.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-chat-agent",
+    "title": "An administrator adds Chat Agents by checking models",
+    "expected": "After choosing Chat Agent under Add agent and checking two chat models of a model service, Add 2 closes the drawer and both appear in Agents as enabled Chat Agents named \"service · model\" with no good-at text; a model whose agent is enabled stays in its service checked and locked, reading \"Added as\" with the agent's name, which opens that agent's settings. A manager of agents who cannot read model services still checks and adds the services' enabled chat models, sees no Test connection or Model services link, and no Add model service or Add by model ID.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-chat-by-id",
+    "title": "An administrator adds a Chat Agent for a model the service does not list",
+    "expected": "Under a connected service, Add by model ID with a new case-sensitive ID lists it checked and marked Added by ID, and the footer counts it as added by ID; an empty ID asks for one, an ID whose agent is enabled names that agent, and a listed ID checks its row instead. A search that matches nothing offers Add <ID> to <service> for each connected service. After Add 1 the model appears on the Model services page under that service and as an enabled Chat Agent, while an unchecked or removed ID changes nothing. A service whose provider lists no models shows the ID input open. When two people add different IDs to the same service from their own drawers, the service keeps both models. A member without model service management sees no ID entry and is told to ask an administrator when the search matches nothing.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-enable-disabled",
+    "title": "An administrator enables disabled agents again from Add agent",
+    "expected": "A Chat or Coding model whose agent is disabled stays in its source unchecked, marked Disabled and naming the existing agent; checking it with a new model makes the button read Add 1, enable 1. Afterwards the disabled agent is enabled with its name and Good at text unchanged, only the new model becomes a new agent, and the source reads All added once every model's agent is enabled. A disabled agent whose source cannot be used now, or whose model no runtime offers now, cannot be checked, but its name still opens its settings; if its only runtime goes away after it was checked, adding says no runtime offers it any more and leaves the agent disabled.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-fix-source",
+    "title": "An administrator fixes an unavailable model service from Add agent",
+    "expected": "A model service without an API key keeps its place among the services, marked No API key, with the key field above its chat models, which cannot be checked; pasting a wrong key shows the connection error and saves nothing, and a working key leaves the service open, marked Connected, with its chat models ready to check.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-service-inline",
+    "title": "An administrator adds the first model service from Add agent",
+    "expected": "With no model service yet, choosing a provider, pasting an API key and connecting in the drawer, without opening another dialog, shows the new service marked New with its chat models, and the service also appears on the Model services page. A provider that offers no model list is connected by entering a model ID that answers with the key, which then appears checked under the new service; with a wrong key the drawer shows the connection error and no service is saved.",
+    "permission": true
+  },
+  {
+    "key": "agents.add-runtime-inline",
+    "title": "An administrator connects a runtime from Add agent",
+    "expected": "After generating the install command in the drawer and running it on a machine, the drawer lists each coding tool the runtime found as new, already listed with one more runtime, needing sign-in with its command, too old with upgrade advice, or failed with what the tool said; Choose models then shows the ready tool's models to check. When none of the chosen tools is ready the summary names what to fix (sign in, upgrade or look at the failure) and the button reads Later and opens that tool's own section with its fix on top; when none was found the drawer says to install them on the PATH and offers Choose other tools, and Check again shows the tools once the runtime detects them.",
+    "permission": true,
+    "requires": ["runner"]
+  },
+  {
+    "key": "agents.good-at-optional",
+    "title": "An administrator clears what an agent is good at",
+    "expected": "Saving a Coding Agent or Chat Agent with an empty good-at field keeps it enabled, and reopening its settings shows the Good at field empty.",
+    "permission": true
+  },
+  {
+    "key": "agents.unavailable-reason",
+    "title": "An administrator finds out why an agent is unavailable now",
+    "expected": "Hovering, focusing or tapping the agent's Unavailable now tag shows a tooltip naming the reason and where to fix it: its model not checked as a chat model in its model service, the service turned off, without an API key or deleted, or no runtime online for a Coding Agent; the Source column gives the same reason in short."
+  },
+  {
+    "key": "agents.delete-chat-agent",
+    "title": "An administrator deletes a Chat Agent",
+    "expected": "After confirming Delete from the Chat Agent's row menu, the agent disappears from the list and the chat picker, and its earlier conversations remain readable. Coding Agents offer Disable in their menu.",
+    "permission": true
+  },
+  {
+    "key": "agents.readd-chat-model",
+    "title": "An administrator selects a deleted Chat Agent's model again",
+    "expected": "Add agent accepts the model selection again under its original service after the corresponding Chat Agent is deleted.",
     "permission": true
   },
   {
@@ -58,7 +124,7 @@ function: Agent configuration and runs
   {
     "key": "agents.settings-read-vs-manage",
     "title": "AI settings pages open read-only for viewers and editable for managers",
-    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills or Usage sees that page under System settings with its content but without create, edit, delete or set-default controls, and such a change sent directly is refused with 403. The matching Manage action adds those controls. A member without any of these grants sees none of the AI settings entries but can still open Chat and Personal settings › Agent.",
+    "expected": "An identity holding only the View action of Agent, Model services, Runtimes, Skills, or Usage sees that page under System settings in read-only mode. Agent rows offer View, and the matching Manage action adds the row menu and Add agent. Direct writes with View alone return 403. A member without any of these grants sees none of the AI settings entries and can still open Chat and Personal settings › Agent.",
     "permission": true
   },
   {
@@ -102,6 +168,13 @@ function: Agent configuration and runs
     "title": "A member sees the usage of their own runs and only Usage viewers see everyone's",
     "expected": "Without Usage · View, a member sees usage only for runs they started or own and no Prices tab. An identity holding Usage · View sees every run's usage and the prices, but cannot change prices without Usage · Manage.",
     "permission": true
+  },
+  {
+    "key": "agents.add-redetect-tool",
+    "title": "An administrator detects a coding tool again after signing it in",
+    "expected": "In the section of a tool that needs sign-in, Check again names the runtimes it asks and, once they report it ready, leaves the tool open, marked Available, with its models to check.",
+    "permission": true,
+    "requires": ["runner"]
   }
 ]
 ```

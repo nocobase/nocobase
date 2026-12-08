@@ -122,6 +122,10 @@ export const commandOutputMessages: Readonly<Record<string, string>> = {
     'Return the result from run(); AppCommand prints the --json document.',
 };
 
+// Libraries read the time through both `Date.now()` and `new Date()`, so replacing one leaves two clocks.
+export const partialClockFakeMessage =
+  "Fake the whole clock with vi.useFakeTimers({ toFake: ['Date'] }) and vi.setSystemTime(), and call vi.useRealTimers() in afterEach. Replacing only Date.now or the Date constructor leaves code that reads the other on the real clock.";
+
 export const commandSyntaxRestrictions: SyntaxRestriction[] = [
   {
     selector: `ImportExpression[source.value='${appServerNode}']`,

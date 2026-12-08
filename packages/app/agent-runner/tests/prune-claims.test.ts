@@ -42,6 +42,7 @@ describe('claiming and pruning the shared store', () => {
 
   afterEach(async () => {
     for (const runner of daemons.splice(0)) await runner.stop();
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await server.close();
@@ -387,8 +388,7 @@ describe('claiming and pruning the shared store', () => {
   it.each(['false', 'rejection'] as const)(
     'retains cleanup after %s, backs off, and retries without removing another directory',
     async (failure) => {
-      let now = Date.now();
-      vi.spyOn(Date, 'now').mockImplementation(() => now);
+      vi.useFakeTimers({ toFake: ['Date'] });
       const prune = vi.fn(async () => true);
       if (failure === 'false') prune.mockResolvedValueOnce(false);
       else prune.mockRejectedValueOnce(new Error('prune unavailable'));
@@ -399,10 +399,10 @@ describe('claiming and pruning the shared store', () => {
       await runner.pruneStore();
       await runner['collectGarbage']();
       expect(prune).toHaveBeenCalledTimes(1);
-      now += 5 * 60_000;
+      vi.setSystemTime(Date.now() + 5 * 60_000);
       await runner['collectGarbage']();
       expect(prune).toHaveBeenCalledTimes(2);
-      now += 5 * 60_000;
+      vi.setSystemTime(Date.now() + 5 * 60_000);
       await runner['collectGarbage']();
       expect(prune).toHaveBeenCalledTimes(2);
     },

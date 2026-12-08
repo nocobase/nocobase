@@ -1791,7 +1791,8 @@ describe('[SRV][DATA] mail runtime, synchronization, sending, and consistency', 
     'uses config interval $intervalMs instead of the stored account interval $legacyMinutes',
     async ({ intervalMs, legacyMinutes, elapsedMs, expected }) => {
       const now = Date.parse('2026-09-15T00:00:00.000Z');
-      vi.spyOn(Date, 'now').mockReturnValue(now);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(now);
       await store.saveAccount({
         ...account(),
         automaticSyncIntervalMinutes: legacyMinutes,

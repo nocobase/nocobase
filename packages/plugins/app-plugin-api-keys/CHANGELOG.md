@@ -1,5 +1,27 @@
 # @nocobase/app-plugin-api-keys
 
+## 1.0.0-beta.32
+
+### Patch Changes
+
+- bba3c5b: On phones, the primary "New" action beside a list page's title (users and API keys) shows as a plus icon that keeps its full accessible name. The remove button on each chip of a multi-select is now named after the option it removes.
+- Updated dependencies [047b455]
+- Updated dependencies [35b5b3d]
+- Updated dependencies [446e66c]
+- Updated dependencies [dbf19f9]
+- Updated dependencies [dbf19f9]
+  - @nocobase/authorization@1.0.0-beta.19
+  - @nocobase/app-plugin-authorization@1.0.0-beta.44
+  - @nocobase/app-client@4.0.0-beta.17
+  - @nocobase/app-plugin-notification@2.0.0-beta.14
+  - @nocobase/app-server@5.0.0-beta.15
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+  - @nocobase/app-plugin-authentication@2.0.0-beta.28
+  - @nocobase/audit@0.1.0-beta.1
+  - @nocobase/db@1.0.0-beta.32
+  - @nocobase/i18n@2.0.0-beta.3
+  - @nocobase/service-provider@0.0.2-beta.2
+
 ## 1.0.0-beta.31
 
 ### Patch Changes

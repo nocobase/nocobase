@@ -1,0 +1,113 @@
+import type { TableViewsResource } from './en-US.js';
+
+const koKR: TableViewsResource = {
+  tableViews: {
+    permissions: {
+      section: '표 설정',
+      title: '표 설정',
+      description:
+        '표 설정을 제공하는 목록에서 개인 열, 정렬, 기본 필터, 내보내기를 사용합니다.',
+      customize: '표 설정 사용',
+      publish: '모든 사용자의 표 기본값 설정',
+    },
+    settings: '표 설정',
+    settingsCustomized: '표 설정 (내 설정 적용 중)',
+    search: '검색',
+    export: '내보내기',
+    exporting: '내보내는 중…',
+    exportFailed: '내보내기를 완료하지 못했습니다. 다시 시도하세요.',
+    loadFailed: '표 설정을 불러오지 못했습니다.',
+    retry: '다시 시도',
+    defaultRange: '기본 범위: {{conditions}}',
+    and: '; ',
+    me: '나',
+    ops: {
+      eq: '같음',
+      ne: '같지 않음',
+      contains: '포함',
+      gte: '이상',
+      lte: '이하',
+      empty: '비어 있음',
+      notEmpty: '비어 있지 않음',
+      within: '기간',
+    },
+    ranges: {
+      today: '오늘',
+      thisWeek: '이번 주',
+      thisMonth: '이번 달',
+      lastNDays: '최근 N일',
+      lastDays_one: '최근 {{count}}일',
+      lastDays_other: '최근 {{count}}일',
+    },
+    errors: {
+      pending:
+        '이전 저장이 완료되지 않았을 수 있습니다. 다시 시도하거나 페이지를 새로 고쳐 확인하세요.',
+      forbidden: '이 변경을 할 권한이 없습니다.',
+      notFound: '이 표는 더 이상 설정을 제공하지 않습니다.',
+      fieldNotAllowed: '이 표는 그 방식으로 필터링하거나 정렬할 수 없습니다.',
+      failed: '설정을 저장하지 못했습니다. 다시 시도하세요.',
+    },
+    drawer: {
+      title: '표 설정',
+      description:
+        '나에게만 적용됩니다. 변경 사항은 즉시 적용되고 자동으로 저장됩니다.',
+      saving: '저장 중…',
+      saved: '저장됨',
+      tabs: {
+        columns: '열',
+        sort: '정렬',
+        filters: '기본 필터',
+        display: '표시',
+      },
+      show: '{{name}} 표시',
+      label: '{{name}}의 표시 이름',
+      rename: '{{name}} 이름 바꾸기',
+      confirmLabel: '이름 저장',
+      originalName: '원래 이름: {{name}}',
+      drag: '끌어서 {{name}}의 순서를 바꾸거나 화살표 키를 사용하세요',
+      freeze: '앞쪽 열 고정',
+      freezeNone: '없음',
+      freezeCount_one: '처음 {{count}}개 열',
+      freezeCount_other: '처음 {{count}}개 열',
+      widthHint:
+        '표 머리글에서 열 가장자리를 끌어 너비를 바꾸고, 두 번 클릭하면 내용에 맞춥니다.',
+      addSort: '정렬 필드 추가',
+      noSort: '정렬 필드가 없습니다. 표의 기본 순서가 적용됩니다.',
+      sortField: '정렬 필드',
+      direction: '방향',
+      ascending: '오름차순',
+      descending: '내림차순',
+      remove: '제거',
+      filtersHint:
+        '표를 열 때 보이는 행입니다. 행은 모든 조건을 충족해야 합니다. 표의 필터는 이 범위 안에서 더 좁힙니다.',
+      addFilter: '조건 추가',
+      noFilters: '조건이 없습니다. 모든 행이 표시됩니다.',
+      filterField: '필드',
+      operator: '조건',
+      value: '값',
+      days: '일수',
+      density: '행 높이',
+      densities: {
+        compact: '좁게',
+        standard: '보통',
+        comfortable: '넓게',
+      },
+      pageSize: '페이지당 행 수',
+      reset: '기본값 복원',
+      done: '완료',
+      cancel: '취소',
+      setEveryoneDefault: '모든 사용자의 기본값으로 설정',
+      publishTitle: '이 설정을 모든 사용자의 기본값으로 할까요?',
+      publishDescription:
+        '자신의 설정이 없는 모든 사용자는 이 열, 정렬, 기본 필터, 표시로 표를 보게 됩니다. 이미 자신의 설정이 있는 사용자는 영향을 받지 않습니다.',
+      publishConfirm: '기본값으로 설정',
+      restoreOwnDefault: '표 기본값 복원',
+      restoreTitle: '모든 사용자에게 표 본래의 기본값을 복원할까요?',
+      restoreDescription:
+        '자신의 설정이 없는 사용자는 애플리케이션이 정의한 표를 다시 보게 됩니다. 자신의 설정이 있는 사용자는 영향을 받지 않습니다.',
+      restoreConfirm: '복원',
+    },
+  },
+};
+
+export default koKR;

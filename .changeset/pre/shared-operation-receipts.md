@@ -3,7 +3,6 @@
 '@nocobase/app-server': minor
 '@nocobase/api-client': minor
 '@nocobase/app-template-default': minor
-'@nocobase/app-template-examples': minor
 '@nocobase/app-skills': patch
 '@nocobase/app-plugin-repository-example': patch
 "@nocobase/app-plugin-users": minor
