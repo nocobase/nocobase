@@ -20,7 +20,6 @@ const TABS = ['menus', 'objects', 'settings'] as const;
  * The review before a role is saved: every change, by tab, with high-risk ones marked. Members are not listed: they
  * change at once in their own tab.
  */
-/** Presents a role draft’s permission changes before saving. */
 export function RoleReview({
   changes,
   notes,
