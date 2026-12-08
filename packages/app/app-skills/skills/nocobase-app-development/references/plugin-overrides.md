@@ -20,7 +20,7 @@ pnpm nocobase plugin eject users --list                        # what the plugin
 pnpm nocobase plugin eject users settingsUsers usersListUsers  # a page by its route name, an endpoint by its operationId
 ```
 
-The command copies each unit's source file to the path it has in the plugin and registers it. A copy starts out identical to the plugin's file, so change only what the task needs: what it imports from the plugin keeps following upgrades, and the plugin's Skill says what those imports offer. `--remove` gives a unit back to the plugin.
+The command copies each unit's source file to the path it has in the plugin and registers it. A copy starts out identical to the plugin's file, so change only what the task needs: what it imports from the plugin keeps following upgrades. The plugin's Skill says what those imports offer, and the plugin's source is under `node_modules/<package>/client` and `server`: read it for what an export takes and returns, and as the starting point when the application replaces something a page uses with a component of its own. `--remove` gives a unit back to the plugin.
 
 In a copy:
 
@@ -28,6 +28,7 @@ In a copy:
 - A page keeps `useTranslation('<package>')` for the plugin's text. Text the application adds is a key of the application's own, called as `t('orders.phone', { ns: APP_NS })` with `APP_NS` from `@nocobase/i18n/client`.
 - A route keeps its method, its path and the order of its middleware, sign-in and permission first, and registers nothing else. Add to what it accepts and returns by extending the plugin's schemas with `.extend()`, and write added data in the same transaction as the plugin's change.
 - A page that shows or saves more needs its endpoints to return and accept more: eject those too.
+- What several copies share is ordinary application code under `server/` or `client/`. A route copy imports it by a relative path, because the server has no `#` aliases.
 
 ## Write a route override by hand
 
@@ -42,3 +43,4 @@ A page that cannot be ejected, or one replaced by a different page, takes a hand
 - Start fails when an override `overrides nothing`, which means the route it replaced was renamed or removed, and when a route `is overridden twice`.
 - After a plugin upgrade, `pnpm nocobase plugin eject --status` lists the copies whose plugin file changed. Merge each change into the copy, then record it with `--merged`: [upgrading](../../nocobase-app-upgrade/references/plugin-overrides-upgrade.md).
 - A test that starts the server without its plugins leaves the overrides out too: `runtimeWithoutPlugins()` in `tests/helpers/reduced-runtime.ts`.
+- A page test renders a copy with `namespace` set to the plugin's package name and `application: { namespace: packageMetadata.name, resources: locales }` in `renderWithApp()`, so that `APP_NS` reaches the application's translations.
