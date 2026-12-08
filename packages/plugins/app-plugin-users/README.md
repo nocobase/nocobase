@@ -18,11 +18,15 @@ users();
 users;
 ```
 
-The plugin contributes no user management page: an application that manages users builds that page on `UsersClient` and declares it among its own routes. Its only client route is the public invitation page at `/invite/:token`; `inviteComponentLoader` replaces its implementation without changing its identity or path.
+The plugin contributes User management under System settings (`/settings/users`, with the New user dialog and the Edit user drawer) and the public invitation page at `/invite/:token`; `inviteComponentLoader` replaces the invitation page's implementation without changing its identity or path.
 
 The application must grant the required `user`
 actions on `{ type: 'user', id: '*' }`.
 Users does not create roles or grant access by itself.
+
+## Customizing User management
+
+Every page of User management and every API route of the plugin can be ejected into an application and changed there: `pnpm nocobase plugin eject users --list` names them. The plugin Skill's "Customize the User management pages" says what a copy is changed through.
 
 ## Server contracts
 

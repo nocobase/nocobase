@@ -72,6 +72,7 @@ describe('built-in commands by location', () => {
     expect(none).toEqual([
       'commands',
       'package:remove',
+      'plugin:eject',
       'plugin:inspect',
       'plugin:register',
       'plugin:remove',

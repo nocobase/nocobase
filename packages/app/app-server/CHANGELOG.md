@@ -1,5 +1,21 @@
 # @nocobase/app-server
 
+## 5.0.0-beta.16
+
+### Minor Changes
+
+- 246e624: Allow plugins to register WebSocket handlers by path alongside the built-in realtime endpoint.
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [d42346c]
+  - @nocobase/db-mssql@0.1.0-beta.9
+  - @nocobase/db-mysql@0.1.0-beta.8
+  - @nocobase/db-oracle@0.1.0-beta.6
+  - @nocobase/db-postgres@0.1.0-beta.7
+  - @nocobase/realtime@1.0.0-beta.3
+
 ## 5.0.0-beta.15
 
 ### Minor Changes

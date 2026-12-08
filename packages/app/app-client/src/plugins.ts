@@ -426,13 +426,20 @@ export type AppClientRouteContribution =
 
 export interface AppClientRouteComponentOverrideDefinition {
   readonly routeId: string;
+  /** Loads the replacement page, whose default export is the component. The only field the runtime uses to load it. */
   readonly componentLoader: AppClientRouteComponentLoader;
+  /**
+   * The same path `componentLoader` imports, as a string, so the source can be found without calling the loader.
+   * Informational: nothing loads from it.
+   */
   readonly componentEntry?: string;
   /**
-   * The replacement component's presentation. An override never inherits the route's: one that omits it builds its
+   * The replacement component's presentation. `'inherit'` keeps the presentation the overridden route declares (dialog,
+   * drawer, child page, content, or none), for a replacement that renders the same root as the page it replaces, such
+   * as a copy written by `nocobase plugin eject`. An override that omits it never inherits the route's: it builds its
    * own container, as overrides did before presentations existed, so an older override is not wrapped in a second one.
    */
-  readonly presentation?: AppClientRoutePresentation;
+  readonly presentation?: AppClientRoutePresentation | 'inherit';
 }
 
 export interface AppClientSourceExtension {
@@ -1368,15 +1375,18 @@ export function applyClientRouteComponentOverrides(
       );
     }
     loadersByRouteId.set(routeId, override.componentLoader);
+    const target = routesById.get(routeId)!;
     presentationsByRouteId.set(
       routeId,
-      override.presentation === undefined
-        ? undefined
-        : normalizePresentation(
-            override.presentation,
-            routeId,
-            routesById.get(routeId)!.packageName,
-          ),
+      override.presentation === 'inherit'
+        ? target.presentation
+        : override.presentation === undefined
+          ? undefined
+          : normalizePresentation(
+              override.presentation,
+              routeId,
+              target.packageName,
+            ),
     );
   }
 

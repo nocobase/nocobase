@@ -51,7 +51,7 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-it('shows users as cards with their actions and puts search, filters and sort on one row on a phone', async () => {
+it('keeps the users table on a phone and puts its filters in the filter sheet', async () => {
   const user = userEvent.setup();
   const calls = vi.fn(({ path }: { path: string }) =>
     path === 'authorization/permissions'
@@ -68,17 +68,25 @@ it('shows users as cards with their actions and puts search, filters and sort on
     fetch: answerApi(calls),
   });
 
-  expect(screen.queryByRole('table')).not.toBeInTheDocument();
-  const card = (await screen.findByRole('link', { name: 'Alice' })).closest(
-    'li',
-  )!;
-  const scope = within(card);
+  const table = await screen.findByRole('table');
+  for (const name of [
+    enUS.management.name,
+    enUS.management.email,
+    enUS.management.status,
+    enUS.management.assignedRoles,
+  ])
+    expect(within(table).getByRole('columnheader', { name })).toBeVisible();
+  const tableRow = (
+    await within(table).findByRole('link', { name: 'Alice' })
+  ).closest('tr')!;
+  const scope = within(tableRow);
   expect(scope.getByText(enUS.management.enabled)).toBeVisible();
   expect(scope.getByText('alice@example.test')).toBeVisible();
   expect(scope.getByText('Sales team')).toBeVisible();
   expect(
     scope.getByRole('button', { name: 'Actions for Alice' }),
   ).toBeVisible();
+  expect(screen.queryByRole('listitem')).not.toBeInTheDocument();
 
   const toolbar = screen
     .getByRole('textbox', { name: enUS.management.userSearch })
@@ -87,16 +95,22 @@ it('shows users as cards with their actions and puts search, filters and sort on
   expect(
     bar.queryByRole('combobox', { name: enUS.management.status }),
   ).not.toBeInTheDocument();
-  expect(bar.getByRole('button', { name: 'Filters · 1' })).toBeVisible();
-  await user.click(bar.getByRole('button', { name: 'Sort' }));
+  expect(bar.queryByRole('button', { name: 'Sort' })).not.toBeInTheDocument();
+  await user.click(bar.getByRole('button', { name: 'Filters · 1' }));
   await user.click(
-    await screen.findByRole('menuitemradio', { name: /Name.*Desc/ }),
+    await screen.findByRole('combobox', {
+      name: enUS.management.status,
+      expanded: false,
+    }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: enUS.management.disabled }),
   );
   await waitFor(() =>
     expect(calls).toHaveBeenCalledWith(
       expect.objectContaining({
         path: 'users',
-        query: expect.objectContaining({ sort: 'name', order: 'desc' }),
+        query: expect.objectContaining({ status: 'disabled' }),
       }),
     ),
   );
