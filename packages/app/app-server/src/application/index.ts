@@ -30,7 +30,6 @@ import {
 } from '../router/duplicate-routes.js';
 import {
   planApiRouteOverrides,
-  type ApiRouterOrigin,
   type MountedApiRouter,
   type OverriddenApiRoute,
 } from '../router/api-route-overrides.js';
@@ -118,7 +117,7 @@ export interface ApplicationRuntimeContributions<
   readonly plugins: ResolvedAppServerPlugins;
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<Application<TConfig>>[];
-  /** The application's API route overrides, each replacing plugin endpoints; see `addApiRouteOverride()`. */
+  /** The application's API route overrides; see `addApiRouteOverride()`. */
   readonly apiRouteOverrides?: readonly AppApiRouteContribution<
     Application<TConfig>
   >[];
@@ -172,7 +171,8 @@ export class Application<
   private readonly routes: {
     readonly contribution: AppRouteContribution<Application<TConfig>>;
     readonly owner: string | undefined;
-    readonly origin: ApiRouterOrigin;
+    /** True for the application's own routes. */
+    readonly own?: boolean;
   }[] = [];
   private readonly apiRouteOverrides: {
     readonly contribution: AppApiRouteContribution<Application<TConfig>>;
@@ -262,8 +262,8 @@ export class Application<
   }
 
   /**
-   * The plugin endpoints the application's API route overrides replace, with the override's path below the API prefix,
-   * what registered it and the plugin it replaces. Empty until the application has started and registered its routes.
+   * The endpoints the application's API route overrides took over, each with the override's path below the API prefix,
+   * what registered it and what provides the route it took over. Empty until the application has started.
    */
   public get overriddenApiRoutes(): readonly OverriddenApiRoute[] {
     return this.overriddenApiRoutesValue;
@@ -326,7 +326,6 @@ export class Application<
         this.routes.push({
           contribution: routes,
           owner: plugin.definition.packageName,
-          origin: 'plugin',
         });
       }
       if (plugin.definition.queue) {
@@ -352,7 +351,7 @@ export class Application<
     const owner = this.appPackageName ?? 'the application';
     for (const routes of runtime.routes) {
       this.assertRoutesMutable();
-      this.routes.push({ contribution: routes, owner, origin: 'application' });
+      this.routes.push({ contribution: routes, owner, own: true });
     }
     for (const overrides of runtime.apiRouteOverrides ?? []) {
       this.addApiRouteOverride(overrides, { owner });
@@ -372,25 +371,19 @@ export class Application<
     options: AddRoutesOptions = {},
   ): void {
     this.assertRoutesMutable();
-    this.routes.push({
-      contribution: routes,
-      owner: options.owner,
-      origin: 'other',
-    });
+    this.routes.push({ contribution: routes, owner: options.owner });
   }
 
   /**
-   * Adds an API route override: a contribution whose router registers one or more endpoints, each replacing the
-   * endpoint a plugin registers with the same method and path (parameter names aside). The override is mounted where
-   * the plugin's endpoint was, so the order routes are matched in does not change, and everything else the plugin
-   * registers stays as it is. Its router registers nothing but its endpoints, with their middleware inline on each
-   * route; a router-level `onError` is kept for its handlers.
+   * Adds an API route override: a contribution whose router registers one or more endpoints, each taking over the route
+   * a plugin or the framework registers with the same method and path (parameter names aside), in place, so the order
+   * routes are matched in does not change. Under a catch-all route such as `/auth/*` an override takes a single path.
+   * Its router registers nothing but its endpoints, with their middleware inline on each route.
    *
-   * Start fails when the override registers anything else, when one of its endpoints matches no plugin endpoint (as
-   * after a plugin upgrade renamed or removed the route), when it matches one of the application's own routes or a
-   * framework route, and when two overrides replace the same endpoint. `overriddenApiRoutes` lists what was replaced.
-   * `nocobase plugin eject` writes such overrides; an application lists them under `apiRouteOverrides` in its runtime
-   * definition rather than calling this directly.
+   * Start fails when the override registers anything else, when one of its endpoints overrides nothing (as after a
+   * plugin upgrade renamed or removed the route), when it targets one of the application's own routes, and when two
+   * overrides take over the same endpoint. `overriddenApiRoutes` lists what was taken over. An application lists its
+   * overrides under `apiRouteOverrides` in its runtime definition rather than calling this directly.
    */
   public addApiRouteOverride(
     routes: AppApiRouteContribution<Application<TConfig>>,
@@ -567,16 +560,13 @@ export class Application<
     );
     const apiRouters: MountedApiRouter[] = [];
     const roots: Hono[] = [];
-    for (const [
-      index,
-      { contribution, owner, origin },
-    ] of this.routes.entries()) {
+    for (const [index, { contribution, owner, own }] of this.routes.entries()) {
       const router = await contribution.createRouter(this);
       if (contribution.scope === 'api') {
         apiRouters.push({
           owner: owner ?? `route contribution #${index + 1}`,
           router,
-          origin,
+          own,
         });
       } else roots.push(router);
     }
@@ -590,8 +580,7 @@ export class Application<
       try {
         router = await contribution.createRouter(this);
       } catch (error) {
-        // An override's route factory runs before the framework can match it against the plugins, so a factory that
-        // resolves a service of a plugin the application does not register fails here, with nothing naming the override.
+        // The factory runs before the override is matched against any route, so nothing else would name it.
         throw new Error(
           `${name} could not build its router: ${error instanceof Error ? error.message : String(error)} This most likely means the plugin whose route it overrides is not registered in this application. An application started with a reduced plugin list must also leave that plugin's overrides out of apiRouteOverrides.`,
           { cause: error },
@@ -611,13 +600,11 @@ export class Application<
       apiRouters.push({
         owner: '@nocobase/app-server',
         router: createApiDocsRouter(apiDocs),
-        origin: 'other',
       });
       if (this.container.has(cliToken))
         apiRouters.push({
           owner: '@nocobase/app-server',
           router: createCliRouter(this.container.resolve(cliToken), apiDocs),
-          origin: 'other',
         });
     }
     // Routers a runtime dispatcher forwards to are checked with the rest, at the paths they answer below `/api`. Only
@@ -635,9 +622,8 @@ export class Application<
     // path would be dead code nobody notices. Checked before anything mounts, so a failed start leaves no half-built
     // router behind.
     assertNoDuplicateApiRoutes([...apiRouters, ...forwardedRouters]);
-    // Each override replaces one plugin endpoint in place, so the documentation, the CLI manifest and route inspection,
-    // all read from the mounted router, describe the override and never the plugin's endpoint. Resolved before anything
-    // mounts, for the same reason as the duplicate check.
+    // Overrides are mounted in place of the routes they take over, so the documentation, the CLI manifest and route
+    // inspection, all read from the mounted router, describe the override. Resolved before anything mounts.
     const overrides = planApiRouteOverrides({
       routers: apiRouters,
       forwarded: forwardedRouters,

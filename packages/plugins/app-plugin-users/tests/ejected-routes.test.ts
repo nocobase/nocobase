@@ -315,7 +315,7 @@ describe.each([
         method,
         path,
         owner: '@acme/app',
-        plugin: '@nocobase/app-plugin-users',
+        provider: '@nocobase/app-plugin-users',
       })),
     );
     // Registered before `/users/:userId` by the plugin: still matched first, so it is not read as a user named options.

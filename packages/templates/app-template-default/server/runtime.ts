@@ -18,7 +18,7 @@ const appRuntime: AppRuntimeDefinition = defineAppRuntime({
   plugins,
   serviceProviders,
   routes,
-  // Plugin API routes this application took over with `nocobase plugin eject`; the module is generated.
+  // Routes this application took over from plugins or the framework; the module is generated.
   apiRouteOverrides,
   // The application's own server locale files, which are what decides the languages the server offers.
   locales,

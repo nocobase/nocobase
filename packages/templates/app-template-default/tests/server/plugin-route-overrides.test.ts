@@ -5,8 +5,7 @@ import {
 } from '@nocobase/app-testing/server';
 import { createStandaloneServer } from '../../server/standalone.js';
 
-// The plugin API routes this application took over with `nocobase plugin eject` (`server/overrides/`), started the way
-// `pnpm start` starts them. Every override listed in `server/overrides/index.ts` is covered as soon as it is ejected.
+// Every route under `server/overrides/`, started the way `pnpm start` starts it.
 const test = createAppTest({
   createServer: createStandaloneServer,
   config: {
@@ -15,9 +14,16 @@ const test = createAppTest({
   },
 });
 
-test('every overridden plugin route requires sign-in', async ({ testApp }) => {
-  // An ejected route authenticates first, so an anonymous request is refused whatever else is wrong with it. A copy
-  // that moved or dropped its `requireSignIn` is listed here with the status it answered instead.
+// Overrides that answer without sign-in on purpose, such as a sign-up route: `'POST /auth/sign-up/email'`.
+const publicRoutes: readonly string[] = [];
+
+test('every overridden route requires sign-in', async ({ testApp }) => {
+  // An override authenticates before anything else, so an anonymous request is refused whatever else is wrong with it.
   const answered = await requestOverriddenApiRoutesAnonymously(testApp);
-  expect(answered.filter(({ status }) => status !== 401)).toEqual([]);
+  expect(
+    answered.filter(
+      ({ method, path, status }) =>
+        status !== 401 && !publicRoutes.includes(`${method} ${path}`),
+    ),
+  ).toEqual([]);
 });

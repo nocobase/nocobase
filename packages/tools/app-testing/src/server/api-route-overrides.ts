@@ -22,10 +22,10 @@ export interface OverriddenApiRoutesTarget {
 const PARAMETER_PLACEHOLDER = '1';
 
 /**
- * Sends one anonymous request, without a body, to every plugin endpoint the application overrides
+ * Sends one anonymous request, without a body, to every endpoint the application overrides
  * (`application.overriddenApiRoutes`, filled once it has started), with each path parameter replaced by a placeholder,
- * and returns what each was answered with. An ejected route authenticates before anything else, so every status is
- * `401`; a test asserts it in one line, and an application that overrides nothing passes it vacuously:
+ * and returns what each was answered with. An override authenticates before anything else, so a test expects `401`
+ * from every one that is not public on purpose:
  *
  * ```ts
  * expect((await requestOverriddenApiRoutesAnonymously(testApp)).filter(({ status }) => status !== 401)).toEqual([]);

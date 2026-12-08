@@ -116,7 +116,7 @@ describe('requestOverriddenApiRoutesAnonymously', () => {
       method,
       path,
       owner: '@acme/app',
-      plugin: '@nocobase/app-plugin-users',
+      provider: '@nocobase/app-plugin-users',
     });
 
     const responses = await requestOverriddenApiRoutesAnonymously({

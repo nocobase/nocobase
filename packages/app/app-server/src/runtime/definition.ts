@@ -63,9 +63,8 @@ export interface AppRuntimeDefinition {
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor[];
   readonly routes: readonly AppRouteContribution<Application>[];
   /**
-   * API routes that replace a plugin's endpoints in place, each listed module being a `defineApiRoutes()` contribution
-   * registering the endpoints it takes over. `nocobase plugin eject` writes them under `server/overrides/` and lists them
-   * in `server/overrides/index.ts`, whose default export goes here. See `Application.addApiRouteOverride()`.
+   * API routes that take over routes a plugin or the framework provides: the default export of the generated
+   * `server/overrides/index.ts`. See `Application.addApiRouteOverride()`.
    */
   readonly apiRouteOverrides?: readonly AppApiRouteContribution<Application>[];
   readonly locales?: AppServerPluginLocales;

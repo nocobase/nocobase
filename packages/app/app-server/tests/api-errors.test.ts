@@ -634,7 +634,7 @@ describe('API route overrides', () => {
         method: 'GET',
         path: '/users/:id',
         owner: '@nocobase/app-test',
-        plugin: '@nocobase/app-plugin-users',
+        provider: '@nocobase/app-plugin-users',
       },
     ]);
   });
@@ -727,33 +727,107 @@ describe('API route overrides', () => {
     });
 
     await expect(app.start()).rejects.toThrow(
-      'API route override POST /api/users/:id from @nocobase/app-test overrides nothing: no plugin registers POST /api/users/:id.',
+      'API route override POST /api/users/:id from @nocobase/app-test overrides nothing: no route answers POST /api/users/:id.',
     );
   });
 
-  it.each([
-    [
-      'one of the application’s own routes',
-      routesOf((router) => router.get('/reports/:id', ok)),
-      "targets GET /api/reports/:reportId from @nocobase/app-test, one of the application's own routes",
-    ],
-    [
-      'a framework route',
-      routesOf((router) => router.get('/swagger', ok)),
-      "targets GET /api/swagger from @nocobase/app-server, which is not a plugin's route",
-    ],
-  ])(
-    'fail start when an endpoint targets %s',
-    async (_case, override, message) => {
-      const app = createComposedApp({
-        plugins: {},
-        routes: [routesOf((router) => router.get('/reports/:reportId', ok))],
-        apiRouteOverrides: [override],
-      });
+  it('fail start when an endpoint targets one of the application’s own routes', async () => {
+    const app = createComposedApp({
+      plugins: {},
+      routes: [routesOf((router) => router.get('/reports/:reportId', ok))],
+      apiRouteOverrides: [routesOf((router) => router.get('/reports/:id', ok))],
+    });
 
-      await expect(app.start()).rejects.toThrow(message);
-    },
-  );
+    await expect(app.start()).rejects.toThrow(
+      "targets GET /api/reports/:reportId from @nocobase/app-test, one of the application's own routes",
+    );
+  });
+
+  it('replace a framework route', async () => {
+    const app = createComposedApp({
+      plugins: {},
+      apiRouteOverrides: [
+        routesOf((router) =>
+          router.get('/swagger', (context) => context.json({ data: 'ours' })),
+        ),
+      ],
+    });
+    await app.start();
+
+    expect(await (await request(app, '/api/swagger')).json()).toEqual({
+      data: 'ours',
+    });
+    expect(app.overriddenApiRoutes).toEqual([
+      {
+        method: 'GET',
+        path: '/swagger',
+        owner: '@nocobase/app-test',
+        provider: '@nocobase/app-server',
+      },
+    ]);
+  });
+
+  it('take a single path from a catch-all route, ahead of its inline middleware', async () => {
+    const app = createComposedApp({
+      plugins: {
+        '@nocobase/app-plugin-authentication': [
+          routesOf((router) =>
+            router.on(
+              ['GET', 'POST'],
+              '/auth/*',
+              async (context, next) => {
+                context.header('x-catch-all-guard', 'ran');
+                await next();
+              },
+              (context) => context.json({ data: 'catch-all' }),
+            ),
+          ),
+        ],
+      },
+      apiRouteOverrides: [
+        routesOf((router) =>
+          router.post('/auth/sign-up/email', (context) =>
+            context.json({ data: 'ours' }),
+          ),
+        ),
+      ],
+    });
+    await app.start();
+
+    const ours = await request(app, '/api/auth/sign-up/email', {
+      method: 'POST',
+    });
+    expect(await ours.json()).toEqual({ data: 'ours' });
+    expect(ours.headers.get('x-catch-all-guard')).toBeNull();
+    // Another method on the same path, and every other path, still reach the catch-all.
+    for (const [path, method] of [
+      ['/api/auth/sign-up/email', 'GET'],
+      ['/api/auth/sign-in/email', 'POST'],
+    ]) {
+      const response = await request(app, path, { method });
+      expect(await response.json()).toEqual({ data: 'catch-all' });
+      expect(response.headers.get('x-catch-all-guard')).toBe('ran');
+    }
+    expect(app.overriddenApiRoutes).toEqual([
+      {
+        method: 'POST',
+        path: '/auth/sign-up/email',
+        owner: '@nocobase/app-test',
+        provider: '@nocobase/app-plugin-authentication',
+      },
+    ]);
+  });
+
+  it('fail start when another route answers the path before any catch-all', async () => {
+    const app = createComposedApp({
+      plugins: { '@nocobase/app-plugin-users': [usersPluginRoutes] },
+      apiRouteOverrides: [routesOf((router) => router.get('/users/me', ok))],
+    });
+
+    await expect(app.start()).rejects.toThrow(
+      'API route override GET /api/users/me from @nocobase/app-test overrides nothing: GET /api/users/me is answered by GET /api/users/:userId from @nocobase/app-plugin-users, a route with another path.',
+    );
+  });
 
   it('fail start when two overrides replace the same endpoint', async () => {
     const app = createComposedApp({

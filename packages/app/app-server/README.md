@@ -300,13 +300,13 @@ Every Server plugin declares an absolute `baseDir`. In `server/plugin.ts`, use `
 
 `rootDir` remains the package root: the resolver walks upward from `baseDir` to a `package.json` whose name matches `packageName`. Inspection includes both directories and the resolved contribution paths, so an installed copy cannot silently borrow another copy's metadata. Missing `baseDir` is an API error; update all Server plugin declarations when upgrading.
 
-## Overriding a plugin's API routes
+## Overriding API routes
 
-An application replaces a plugin's endpoint by listing a `defineApiRoutes()` contribution under `apiRouteOverrides` in its server runtime definition (`defineAppRuntime({ ..., apiRouteOverrides })`, or `app.addApiRouteOverride(routes, { owner })` on a hand-composed application). `nocobase plugin eject` writes these contributions under `server/overrides/` and lists them in `server/overrides/index.ts`; nobody declares the route again by hand, which fails start as a duplicate API route.
+An application takes over a route a plugin or the framework provides by listing a `defineApiRoutes()` contribution under `apiRouteOverrides` in its server runtime definition; registering the route again fails start as a duplicate. `nocobase plugin eject` generates that list in `server/overrides/index.ts`.
 
-Every endpoint an override router registers replaces the one plugin endpoint with the same method and path, parameter names aside. The override is mounted where the plugin's endpoint was, so matching order is unchanged (a plugin's `/users/options` registered before `/users/:userId` still answers first), and everything else the plugin registers, router-level middleware included, stays as it is. Each router keeps its own `onError` for its own handlers. The API document, the CLI manifest and `inspectApiRoutes(app)` describe the override, and `app.overriddenApiRoutes` lists each replaced endpoint with its method, path below `/api`, the override's owner and the plugin it replaces, once the application has started.
+Each endpoint an override registers takes the place of the route with the same method and path, parameter names aside, where that route was mounted, so matching order does not change and everything else its provider registers stays as it is. When no route has that path but a catch-all route such as `/auth/*` answers it, the override is mounted ahead of the catch-all and takes that one path. The API document, the CLI manifest and `inspectApiRoutes(app)` describe the override, and `app.overriddenApiRoutes` lists each one with its method, path, owner and the provider of the route it took over.
 
-An override router registers its endpoints and nothing else, with all middleware inline on each route: a `use()`, a wildcard `all()` or middleware on another path fails start. Start also fails when an endpoint overrides nothing (as when a plugin upgrade renamed or removed the route), when it targets one of the application's own routes, a framework route or a route behind a plugin's dispatcher, and when two overrides replace the same endpoint.
+An override router registers its endpoints and nothing else, with all middleware inline on each route. Start fails when it registers anything else, when an endpoint overrides nothing (as after a plugin upgrade renamed or removed the route), when it targets one of the application's own routes or a route behind a plugin's dispatcher, and when two overrides take over the same endpoint.
 
 ## Request constraints for Repository routes
 
