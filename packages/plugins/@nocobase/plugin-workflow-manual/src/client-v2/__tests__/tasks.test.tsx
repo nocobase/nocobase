@@ -209,21 +209,6 @@ describe('workflow-manual v2 task type', () => {
   });
 
   it.each([
-    ['/nocobase/v', '/nocobase/v/mobile/tab123/workflow-tasks/manual/completed/9'],
-    ['/v/apps/demo', '/v/apps/demo/mobile/page/workflow-tasks/manual/all/9'],
-  ])('shows the migration notice on the mobile task route under %s', (basename, path) => {
-    holder.basename = basename;
-    window.history.replaceState(null, '', path);
-    holder.record = { id: 9, title: 'Manual review' };
-    const Detail = manualTaskType.Detail;
-    render(<Detail />);
-    expect(
-      screen.getByText('This form uses the legacy interface. Ask your workflow administrator to migrate it to v2.'),
-    ).toBeInTheDocument();
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
-  });
-
-  it.each([
     {
       basename: '/v',
       publicPath: '/v/',

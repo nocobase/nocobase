@@ -743,9 +743,4 @@ export const manualTodo = {
   Actions: TodoExtraActions,
   Item: TaskItem,
   Detail: Drawer,
-  getPopupRecord: (apiClient, { params }) =>
-    apiClient.resource('workflowManualTasks').get({
-      ...params,
-      appends: ['workflow.title', 'node.title', 'node.id'],
-    }),
 };
