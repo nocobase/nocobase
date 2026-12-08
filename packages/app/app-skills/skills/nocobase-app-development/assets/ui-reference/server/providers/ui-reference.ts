@@ -44,6 +44,8 @@ export interface ProjectListQuery {
   status?: string;
   /** Only projects a picker may offer: cancelled ones are left out. */
   selectable?: boolean;
+  /** Comma-separated project ids: only these, such as a batch edit's selection. */
+  ids?: string;
   sort?: 'name' | 'dueDate' | 'amount';
   order?: 'asc' | 'desc';
 }
@@ -151,7 +153,7 @@ export class UiReferenceService {
 
   async list(query: ProjectListQuery = {}) {
     const filter =
-      query.q || query.status || query.selectable
+      query.q || query.status || query.selectable || query.ids
         ? {
             filter: (f: FilterBuilder) =>
               f.and([
@@ -159,6 +161,13 @@ export class UiReferenceService {
                 ...(query.status ? [f.string('status').eq(query.status)] : []),
                 ...(query.selectable
                   ? [f.string('status').ne('cancelled')]
+                  : []),
+                ...(query.ids
+                  ? [
+                      f.or(
+                        query.ids.split(',').map((id) => f.string('id').eq(id)),
+                      ),
+                    ]
                   : []),
               ]),
           }

@@ -48,7 +48,6 @@ import {
   type Project,
   type ProjectList,
 } from './model.js';
-import type { BatchSelection } from './batch-edit.js';
 import { ProjectSetupHint } from './setup-hint.js';
 import { ProjectStatusBadge } from './status-badge.js';
 
@@ -353,7 +352,13 @@ export default function UiReferenceListPage(): ReactElement {
                 variant='outline'
                 size='sm'
                 render={
-                  <Link to={{ pathname: 'batch', search: location.search }} />
+                  <Link
+                    to={{
+                      pathname: 'batch',
+                      // The selection goes in the URL, so the dialog survives a reload or a shared link.
+                      search: `?${batchSearch(location.search, [...selected.keys()])}`,
+                    }}
+                  />
                 }
                 nativeButton={false}
               >
@@ -474,14 +479,7 @@ export default function UiReferenceListPage(): ReactElement {
           </div>
         )}
       />
-      {/* The batch dialog reads the selection from here. */}
-      <Outlet
-        context={
-          {
-            selected: [...selected].map(([id, name]) => ({ id, name })),
-          } satisfies BatchSelection
-        }
-      />
+      <Outlet />
     </PageContainer>
   );
 }
@@ -493,4 +491,11 @@ function Value({ children }: { readonly children: ReactNode }): ReactElement {
   ) : (
     <>{children}</>
   );
+}
+
+/** The list's query plus the selected ids, for the batch dialog's URL. */
+function batchSearch(search: string, ids: readonly string[]): URLSearchParams {
+  const params = new URLSearchParams(search);
+  params.set('ids', ids.join(','));
+  return params;
 }

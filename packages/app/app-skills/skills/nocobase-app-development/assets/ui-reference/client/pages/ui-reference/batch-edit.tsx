@@ -1,6 +1,7 @@
 // Batch edit pattern: when people change the same field on several records at once, picked with checkboxes in a list.
 // The list (list.tsx) adds a selection column and, while rows are selected, the count and "Edit selected" in
-// DataTable's `toolbar`; it hands the selected rows to this RouteDialog through the Outlet context. Uses RouteDialog +
+// DataTable's `toolbar`; its link carries the selected ids as `?ids=`, so a reload, a shared link or browser back and
+// forward reopen this dialog with the same projects, which it reads by those ids. Uses RouteDialog +
 // FeedbackForm (the field to change, then its value: Input or DatePicker), one bulk request, a PendingButton, and a toast
 // that says how many changed and how many no longer existed.
 import {
@@ -13,10 +14,11 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type ReactElement } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
-import { useLocation, useNavigate, useOutletContext } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { DatePicker } from '#components/date-picker';
 import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
+import { Loading } from '#components/loading';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Alert, AlertDescription } from '#components/ui/alert';
@@ -38,12 +40,18 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
+import { useListData } from '#hooks/use-list-data';
 import { formatDateOnly, parseDateOnly } from '#lib/date-only';
-import { API, projectsScope } from './model.js';
+import { API, projectsScope, type ProjectList } from './model.js';
 
-/** What the list hands to this dialog through `<Outlet context>`. */
-export interface BatchSelection {
-  readonly selected: readonly { readonly id: string; readonly name: string }[];
+/** The projects a batch edit changes, as the dialog shows them. */
+type BatchSelection = readonly { readonly id: string; readonly name: string }[];
+
+/** The list's own query, without the dialog's `ids`: where closing and saving return. */
+function withoutIds(search: string): string {
+  const params = new URLSearchParams(search);
+  params.delete('ids');
+  return params.size ? `?${params}` : '';
 }
 
 /** The fields a batch edit may set. Status is not one: each project moves through its own status flow. */
@@ -51,16 +59,33 @@ type BatchField = 'owner' | 'dueDate';
 
 export default function UiReferenceBatchDialog(): ReactElement {
   const { t } = useTranslation();
-  const context = useOutletContext<BatchSelection | undefined>();
-  // The selection as it was when the dialog opened; a list refresh behind it does not change what is edited.
-  // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
-  const [selected] = useState(() => context?.selected ?? []);
-  if (!selected.length)
-    // Opened from a link or after a reload: the selection lived in the list, so there is nothing to edit.
+  const location = useLocation();
+  const ids = new URLSearchParams(location.search).get('ids') ?? '';
+  // The selection lives in the URL: read those projects, so a reload edits the same ones.
+  const request = useListData<ProjectList>(
+    `${API}?${new URLSearchParams({ ids })}`,
+    { active: Boolean(ids) },
+  );
+  const selected: BatchSelection =
+    request.data?.data.map(({ id, name }) => ({ id, name })) ?? [];
+  if (ids && !request.data && !request.error)
     return (
       <RouteDialog
         title={t('uiReference.batchTitle')}
         className='sm:max-w-md'
+        closeTo={{ pathname: '..', search: withoutIds(location.search) }}
+        footer={<CancelButton />}
+      >
+        <Loading label={t('uiReference.loading')} className='min-h-24' />
+      </RouteDialog>
+    );
+  if (!selected.length)
+    // No ids, or none of them exists any more: there is nothing to edit.
+    return (
+      <RouteDialog
+        title={t('uiReference.batchTitle')}
+        className='sm:max-w-md'
+        closeTo={{ pathname: '..', search: withoutIds(location.search) }}
         footer={<CancelButton />}
       >
         <Alert>
@@ -68,7 +93,7 @@ export default function UiReferenceBatchDialog(): ReactElement {
         </Alert>
       </RouteDialog>
     );
-  return <BatchForm selected={selected} />;
+  return <BatchForm key={ids} selected={selected} />;
 }
 
 function CancelButton({ disabled = false }: { readonly disabled?: boolean }) {
@@ -84,7 +109,7 @@ function CancelButton({ disabled = false }: { readonly disabled?: boolean }) {
 function BatchForm({
   selected,
 }: {
-  readonly selected: BatchSelection['selected'];
+  readonly selected: BatchSelection;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -148,7 +173,7 @@ function BatchForm({
             })
           : undefined,
       });
-      await navigate({ pathname: '..', search: location.search });
+      await navigate({ pathname: '..', search: withoutIds(location.search) });
     } catch (failure) {
       setError(failure);
     }
@@ -157,6 +182,7 @@ function BatchForm({
     <RouteDialog
       title={t('uiReference.batchTitle')}
       className='sm:max-w-md'
+      closeTo={{ pathname: '..', search: withoutIds(location.search) }}
       beforeClose={() => !submission.submitting}
       footer={
         <>

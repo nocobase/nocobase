@@ -12,7 +12,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolveAppClientContributions } from '@nocobase/app-client/plugins';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import applicationRoutes from '../../client/routes.js';
@@ -536,12 +536,17 @@ it('edits the selected rows together: the count and Edit selected appear with a 
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    api(({ path, method, json }) => {
+    api(({ path, method, json, query }) => {
       if (method === 'POST' && path === 'uiReferenceProjects/batch') {
         writes.push(json);
         return { data: { updated: 1, missing: [projects[1]!.id] } };
       }
-      return { data: projects, meta: { total: projects.length } };
+      // The dialog reads the selected projects by the ids in its URL.
+      const ids = String(query?.ids ?? '');
+      const data = ids
+        ? projects.filter((row) => ids.split(',').includes(row.id))
+        : projects;
+      return { data, meta: { total: data.length } };
     }),
   );
   const table = await screen.findByRole('table');
@@ -977,7 +982,7 @@ it('moves a project along its status flow from the detail page: only the next st
     within(status).queryByRole('button', { name: copy.transition_start }),
   ).not.toBeInTheDocument();
   // The history lists each change with who made it.
-  expect(within(status).getAllByText(/Alex Chen/u)).toHaveLength(2);
+  expect(await within(status).findAllByText(/Alex Chen/u)).toHaveLength(2);
   // Completing asks first; Cancel in the question changes nothing.
   await user.click(
     within(status).getByRole('button', { name: copy.transition_complete }),
@@ -1008,4 +1013,209 @@ it('points to the settings from the list while a setting new projects need is mi
   expect(
     screen.getByRole('button', { name: copy.openSettings }),
   ).toHaveAttribute('href', expect.stringContaining('/ui-reference/settings'));
+});
+
+// Every page pattern on a phone: the same business actions by tap, and its state in the URL so a reload, a shared link
+// and the browser's back and forward bring it back (mobile.md).
+describe('on a phone', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: true,
+      media: query,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+  });
+
+  it('selects projects on their cards, and the batch dialog keeps them in its URL', async () => {
+    const user = userEvent.setup();
+    const answer = api(({ query }) => {
+      const ids = String(query?.ids ?? '');
+      const data = ids
+        ? projects.filter((row) => ids.split(',').includes(row.id))
+        : projects;
+      return { data, meta: { total: data.length } };
+    });
+    const view = await mount(<UiReferencePrintPage />, '/ui-reference', answer);
+    const cards = await screen.findAllByRole('listitem');
+    await user.click(within(cards[0]!).getByRole('checkbox'));
+    await user.click(within(cards[1]!).getByRole('checkbox'));
+    expect(
+      screen.getByRole('button', { name: copy.batchAction }),
+    ).toHaveAttribute(
+      'href',
+      `/ui-reference/batch?ids=${encodeURIComponent(`${id},${projects[1]!.id}`)}`,
+    );
+    view.unmount();
+    // Opening that URL directly, as a reload does, edits the same two projects.
+    await mount(
+      <UiReferencePrintPage />,
+      `/ui-reference/batch?ids=${id},${projects[1]!.id}`,
+      answer,
+    );
+    // The dialog shows Loading while it reads the projects, then the form.
+    expect(
+      await screen.findByRole('button', { name: 'Apply to 2' }),
+    ).toBeVisible();
+    expect(screen.getByText(/Website redesign, Project 2/u)).toBeVisible();
+  });
+
+  it('walks the wizard forward and back with its buttons', async () => {
+    const user = userEvent.setup();
+    await mount(
+      <UiReferencePrintPage />,
+      '/ui-reference/wizard',
+      api(({ path }) =>
+        path === 'uiReferenceProjects/drafts/current'
+          ? { data: null }
+          : { data: [], meta: { total: 0 } },
+      ),
+    );
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    await user.type(screen.getByRole('textbox', { name: copy.name }), 'Pilot');
+    await user.click(screen.getByRole('button', { name: copy.next }));
+    expect(await screen.findByText('Step 2 of 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: copy.back }));
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: copy.name })).toHaveValue(
+      'Pilot',
+    );
+  });
+
+  it('edits budget lines stacked one per line, each with its own labels', async () => {
+    const user = userEvent.setup();
+    await mount(
+      <UiReferencePrintPage />,
+      `/ui-reference/${id}/budget`,
+      api(({ path }) => {
+        if (path.endsWith('/attachments') || path.endsWith('/exports'))
+          return { data: [] };
+        if (path.endsWith('/budget'))
+          return {
+            data: {
+              project,
+              lines: [
+                { id: 'a', item: 'Licences', quantity: 2, unitPrice: 100.5 },
+              ],
+              total: 201,
+            },
+          };
+        if (path === 'uiReferenceProjects')
+          return { data: [project], meta: { total: 1 } };
+        return { data: project };
+      }),
+    );
+    expect(
+      await screen.findByRole('textbox', { name: 'Item, line 1' }),
+    ).toHaveValue('Licences');
+    await user.click(screen.getByRole('button', { name: copy.addLine }));
+    expect(screen.getByRole('textbox', { name: 'Item, line 2' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove line 2' })).toBeVisible();
+  });
+
+  it('opens a task from its card by link, keeps it in the URL, and returns to the queue', async () => {
+    const user = userEvent.setup();
+    await mount(
+      <UiReferencePrintPage />,
+      `/ui-reference-tasks?task=${task.id}`,
+      api(({ path }) =>
+        path === 'uiReferenceTasks'
+          ? { data: [task], meta: { total: 1 } }
+          : { data: task },
+      ),
+    );
+    // A shared link opens the task straight away, with the way back to the queue.
+    expect(await screen.findByText(task.notes)).toBeVisible();
+    await user.click(screen.getByRole('button', { name: copy.backToQueue }));
+    expect(await screen.findByText(copy.noTaskSelected)).toBeVisible();
+    const card = (await screen.findAllByRole('listitem'))[0]!;
+    expect(
+      within(card).getByRole('link', { name: task.title }),
+    ).toHaveAttribute('href', expect.stringContaining(`task=${task.id}`));
+  });
+
+  it('picks a project in the task dialog from a searchable list', async () => {
+    const user = userEvent.setup();
+    await mount(
+      <UiReferencePrintPage />,
+      '/ui-reference-tasks/new',
+      api(({ path, query }) => {
+        if (path === 'uiReferenceTasks/assignees') return { data: [] };
+        if (path === 'uiReferenceProjects') {
+          const q = typeof query?.q === 'string' ? query.q : '';
+          const matches = projects.filter((item) => item.name.includes(q));
+          return { data: matches, meta: { total: matches.length } };
+        }
+        return { data: [], meta: { total: 0 } };
+      }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: copy.createTask });
+    await user.click(
+      within(dialog).getByRole('combobox', { name: copy.project }),
+    );
+    await user.click(await screen.findByRole('option', { name: project.name }));
+    expect(
+      within(dialog).getByRole('combobox', { name: copy.project }),
+    ).toHaveValue(project.name);
+  });
+
+  it('shows the projects due next as cards whose names open the drawer', async () => {
+    await mount(
+      <UiReferencePrintPage />,
+      '/ui-reference-overview',
+      api(() => ({
+        data: {
+          projects: [{ status: 'active', count: 1, amount: 100 }],
+          tasks: [],
+          dueNext: [project],
+        },
+      })),
+    );
+    const card = (await screen.findAllByRole('listitem'))[0]!;
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      within(card).getByRole('link', { name: project.name }),
+    ).toHaveAttribute('href', `/ui-reference-overview/${id}`);
+  });
+
+  it('offers the status actions in the drawer and reopens a file preview from its URL', async () => {
+    const view = await mount(
+      <UiReferencePrintPage />,
+      `/ui-reference/${id}/drawer?file=f1`,
+      api(
+        ({ path }) =>
+          path === 'uiReferenceProjects'
+            ? { data: [project], meta: { total: 1 } }
+            : { data: project },
+        {
+          files: [
+            {
+              id: 'f1',
+              filename: 'site-photo.png',
+              ext: 'png',
+              mimeType: 'image/png',
+              size: 2048,
+              contentUrl: '/uploads/ui-reference/f1.png',
+            },
+          ],
+        },
+      ),
+    );
+    const drawer = await screen.findByRole('dialog', { name: project.name });
+    expect(
+      await within(drawer).findByRole('button', {
+        name: copy.transition_complete,
+      }),
+    ).toBeVisible();
+    // The preview the link names is open over the drawer.
+    await waitFor(() =>
+      expect(
+        screen
+          .getAllByRole('dialog')
+          .some((dialog) => dialog.textContent?.includes('site-photo.png')),
+      ).toBe(true),
+    );
+    // The status diagram observes its size: unmount it while the test's ResizeObserver stand-in is still in place.
+    view.unmount();
+  });
 });

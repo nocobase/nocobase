@@ -4,7 +4,8 @@
 // buttons opening FilePreviewDialog. They take file records with a `contentUrl`, which the server adds. Files the
 // system attaches itself, such as an export's CSV, show in AttachmentList instead (project-files.tsx).
 import { useTranslation } from '@nocobase/i18n/client';
-import { useState, type ReactElement } from 'react';
+import type { ReactElement } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   FileList,
   FilePreviewDialog,
@@ -76,7 +77,10 @@ export function ProjectUploads({
   );
 }
 
-/** The drawer's compact row: one thumbnail button per file, opening the preview at that file. */
+/**
+ * The drawer's compact row: one thumbnail button per file, opening the preview at that file. The open preview is
+ * `?file=` in the URL, so a reload or a shared link reopens it and the browser's back closes it.
+ */
 export function ProjectUploadThumbnails({
   projectId,
 }: {
@@ -84,9 +88,32 @@ export function ProjectUploadThumbnails({
 }): ReactElement | null {
   const { t } = useTranslation();
   const request = useProjectUploads(projectId);
-  const [preview, setPreview] = useState<number>();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const files = request.error ? undefined : request.data?.data;
   if (!files?.length) return null;
+  const index = files.findIndex((file) => file.id === params.get('file'));
+  const preview = index >= 0 ? index : undefined;
+  const setPreview = (next: number | undefined) => {
+    // Closing a preview this page opened goes back in history, so Back afterwards does not reopen it; a preview opened
+    // from a link closes by removing `file` in place.
+    if (next === undefined && (location.state as PreviewState)?.preview) {
+      void navigate(-1);
+      return;
+    }
+    setParams(
+      (current) => {
+        const result = new URLSearchParams(current);
+        if (next === undefined) result.delete('file');
+        else result.set('file', files[next]?.id ?? '');
+        return result;
+      },
+      next === undefined
+        ? { replace: true }
+        : { state: { preview: true } satisfies PreviewState },
+    );
+  };
   return (
     <section className='flex flex-col gap-2'>
       <h3 className='text-sm text-muted-foreground'>
@@ -115,4 +142,9 @@ export function ProjectUploadThumbnails({
       />
     </section>
   );
+}
+
+/** History state of an entry that opened a preview. */
+interface PreviewState {
+  readonly preview?: boolean;
 }

@@ -310,6 +310,28 @@ function DueNextCard({
             getRowId={(project) => project.id}
             pagination={false}
             showSelectedCount={false}
+            // On a phone the rows are cards, as in every list: the name opens the drawer, then its status and date.
+            renderCard={(row) => (
+              <div className='flex flex-col items-start gap-1.5 rounded-lg border p-3'>
+                <RecordLink
+                  to={row.original.id}
+                  className='max-w-full break-words'
+                >
+                  {row.original.name}
+                </RecordLink>
+                <div className='flex flex-wrap items-center gap-2 text-sm tabular-nums'>
+                  <ProjectStatusBadge status={row.original.status} size='sm' />
+                  {format.date(row.original.dueDate!)}
+                  {row.original.dueDate! < today ? (
+                    <StatusBadge tone='warning' size='sm'>
+                      {t('uiReference.overdue')}
+                    </StatusBadge>
+                  ) : null}
+                </div>
+              </div>
+            )}
+            // A list without row actions: its cards only open the record (mobile.md M3.1, case a).
+            actionsColumnId={null}
           />
         )}
       </CardContent>

@@ -1,24 +1,24 @@
 # UI reference index
 
-One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Setup and the coverage of every template component: [README.md](README.md).
+One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Every page works by tap at 390 and 375 px, and its search, filters, sort, page, selection and open dialog, drawer or preview are in the URL, so a reload, a shared link and the browser's back and forward bring them back. Setup and the coverage of every template component: [README.md](README.md).
 
 ## Page patterns
 
-| Page pattern                        | File                                                                                          | Route                                            |
-| ----------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
-| List                                | [`list.tsx`](client/pages/ui-reference/list.tsx)                                              | `/ui-reference`                                  |
-| Detail, independent page            | [`detail-page.tsx`](client/pages/ui-reference/detail-page.tsx)                                | `/ui-reference/:id`                              |
-| Detail, drawer                      | [`detail-drawer.tsx`](client/pages/ui-reference/detail-drawer.tsx)                            | `/ui-reference/:id/drawer`                       |
-| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)                                | `/ui-reference/new`, `/ui-reference/:id/edit`    |
-| Settings page                       | [`settings.tsx`](client/pages/ui-reference/settings.tsx)                                      | `/ui-reference/settings`                         |
-| Standalone page (no shell)          | [`print-page.tsx`](client/pages/ui-reference/print-page.tsx)                                  | `/ui-reference/:id/print`                        |
-| Multi-step wizard with a draft      | [`wizard.tsx`](client/pages/ui-reference/wizard.tsx)                                          | `/ui-reference/wizard`                           |
-| Master–detail (lines with a total)  | [`master-detail.tsx`](client/pages/ui-reference/master-detail.tsx)                            | `/ui-reference/:id/budget`                       |
-| Relation picker (search and choose) | [`relation-picker.tsx`](client/pages/ui-reference/relation-picker.tsx)                        | `/ui-reference-tasks/new`, `…/:taskId/edit`      |
-| Batch edit of selected rows         | [`batch-edit.tsx`](client/pages/ui-reference/batch-edit.tsx)                                  | `/ui-reference/batch`, from the list's selection |
-| Queue + detail split                | [`queue-split.tsx`](client/pages/ui-reference/queue-split.tsx)                                | `/ui-reference-tasks`                            |
-| Overview (dashboard)                | [`dashboard.tsx`](client/pages/ui-reference/dashboard.tsx)                                    | `/ui-reference-overview`                         |
-| Record with a status flow           | [`status-flow.tsx`](client/pages/ui-reference/status-flow.tsx), in the detail page and drawer | `/ui-reference/:id`, `/ui-reference/:id/drawer`  |
+| Page pattern                        | File                                                                                          | Route                                             |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| List                                | [`list.tsx`](client/pages/ui-reference/list.tsx)                                              | `/ui-reference`                                   |
+| Detail, independent page            | [`detail-page.tsx`](client/pages/ui-reference/detail-page.tsx)                                | `/ui-reference/:id`                               |
+| Detail, drawer                      | [`detail-drawer.tsx`](client/pages/ui-reference/detail-drawer.tsx)                            | `/ui-reference/:id/drawer`                        |
+| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)                                | `/ui-reference/new`, `/ui-reference/:id/edit`     |
+| Settings page                       | [`settings.tsx`](client/pages/ui-reference/settings.tsx)                                      | `/ui-reference/settings`                          |
+| Standalone page (no shell)          | [`print-page.tsx`](client/pages/ui-reference/print-page.tsx)                                  | `/ui-reference/:id/print`                         |
+| Multi-step wizard with a draft      | [`wizard.tsx`](client/pages/ui-reference/wizard.tsx)                                          | `/ui-reference/wizard`                            |
+| Master–detail (lines with a total)  | [`master-detail.tsx`](client/pages/ui-reference/master-detail.tsx)                            | `/ui-reference/:id/budget`                        |
+| Relation picker (search and choose) | [`relation-picker.tsx`](client/pages/ui-reference/relation-picker.tsx)                        | `/ui-reference-tasks/new`, `…/:taskId/edit`       |
+| Batch edit of selected rows         | [`batch-edit.tsx`](client/pages/ui-reference/batch-edit.tsx)                                  | `/ui-reference/batch?ids=…`, the list's selection |
+| Queue + detail split                | [`queue-split.tsx`](client/pages/ui-reference/queue-split.tsx)                                | `/ui-reference-tasks`                             |
+| Overview (dashboard)                | [`dashboard.tsx`](client/pages/ui-reference/dashboard.tsx)                                    | `/ui-reference-overview`                          |
+| Record with a status flow           | [`status-flow.tsx`](client/pages/ui-reference/status-flow.tsx), in the detail page and drawer | `/ui-reference/:id`, `/ui-reference/:id/drawer`   |
 
 ## Components
 

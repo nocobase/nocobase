@@ -128,6 +128,11 @@ const ListQuery = z.object({
   status: Status.optional(),
   // The relation pickers pass it: a cancelled project cannot be chosen.
   selectable: z.literal('true').optional(),
+  // The batch dialog passes the selected projects, so a reload or a shared link keeps them.
+  ids: z
+    .string()
+    .regex(/^[0-9a-f-]{36}(,[0-9a-f-]{36}){0,99}$/u)
+    .optional(),
   sort: z.enum(['name', 'dueDate', 'amount']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
 });
@@ -325,7 +330,7 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'uiReferenceProjectsList',
       summary: 'List projects',
       description:
-        'Requires ui-reference page access. Returns at most 100 projects whose name contains `q` and whose status equals `status`, ordered by ID or by `sort` (`name`, `dueDate` or `amount`) and `order`, with the matching total.',
+        'Requires ui-reference page access. Returns at most 100 projects (only `ids`, comma-separated, when given) whose name contains `q` and whose status equals `status`, ordered by ID or by `sort` (`name`, `dueDate` or `amount`) and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('query', ListQuery),
