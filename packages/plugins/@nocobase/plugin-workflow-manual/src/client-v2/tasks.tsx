@@ -337,20 +337,26 @@ function WorkflowManualTaskDetail() {
       }
     | undefined;
   const basename = context?.router?.getBasename?.() ?? context?.router?.basename;
-  const href = getLegacyWorkflowTaskDetailPath(basename, getWorkflowTaskRecordKey(record));
   const t = useT();
+  const mobile =
+    typeof window !== 'undefined' && /^\/mobile(?:\/|$)/.test(stripRouterBasename(window.location.pathname, basename));
+  const href = getLegacyWorkflowTaskDetailPath(basename, getWorkflowTaskRecordKey(record));
 
   return (
     <Result
       status="info"
       title={t('Manual task cannot be processed on the new page')}
-      subTitle={t(
-        'Manual tasks are not yet supported on the new page. Return to the legacy page to process this task.',
-      )}
+      subTitle={
+        mobile
+          ? t('This form uses the legacy interface. Ask your workflow administrator to migrate it to v2.')
+          : t('Manual tasks are not yet supported on the new page. Return to the legacy page to process this task.')
+      }
       extra={
-        <Button type="primary" href={href} icon={<ArrowRightOutlined aria-hidden />}>
-          {t('Return to legacy page')}
-        </Button>
+        !mobile && (
+          <Button type="primary" href={href} icon={<ArrowRightOutlined aria-hidden />}>
+            {t('Return to legacy page')}
+          </Button>
+        )
       }
     />
   );
