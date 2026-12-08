@@ -1,5 +1,19 @@
 # @nocobase/app-plugin-api-keys
 
+## 1.0.0-beta.33
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [dd350ad]
+- Updated dependencies [f9cda9a]
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-plugin-notification@2.0.0-beta.15
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+  - @nocobase/app-plugin-scheduler@1.0.0-beta.30
+
 ## 1.0.0-beta.32
 
 ### Patch Changes

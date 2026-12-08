@@ -1,4 +1,6 @@
 const invokeHost: unique symbol = Symbol('invokeHost');
+declare const hostMethods: unique symbol;
+declare const hostSignatures: unique symbol;
 
 type HostMethod = (...args: unknown[]) => unknown;
 
@@ -20,18 +22,38 @@ export type RemoteApi<T> = {
     : RemoteApi<T[K]>;
 };
 
-declare const hostContract: unique symbol;
+// Rotate each extracted overload to the front so inference can see the others.
+// A generic signature can infer the same arguments and result on each rotation.
+type AwaitedOverloads<T, Seen = unknown, Repeated = false> = T extends (
+  ...args: infer TArgs
+) => infer TResult
+  ? | ((...args: TArgs) => Promise<Awaited<TResult>>)
+    | (Seen extends (...args: TArgs) => TResult
+        ? Repeated extends true
+          ? never
+          : AwaitedOverloads<
+              Seen & T,
+              Seen & ((...args: TArgs) => TResult),
+              true
+            >
+        : AwaitedOverloads<Seen & T, Seen & ((...args: TArgs) => TResult)>)
+  : never;
 
-/**
- * A host method configuration. `THost` records, for type checks only, the
- * methods it exposes: a `WorkerRpc<A>` is assignable to a `WorkerRpc<B>` when
- * a Worker expecting `B` can call everything it needs on `A`.
- */
-export interface WorkerRpc<THost = object> {
+type UnionToIntersection<T> = (
+  T extends unknown ? (value: T) => void : never
+) extends (value: infer TIntersection) => void
+  ? TIntersection
+  : never;
+
+type HostCallSignatures<T> = T extends (...args: infer _Args) => unknown
+  ? UnionToIntersection<AwaitedOverloads<T>>
+  : { readonly [K in keyof T]: HostCallSignatures<T[K]> };
+
+export type WorkerRpc<THost = object> = {
   readonly [invokeHost]: (path: string[], args: unknown[]) => unknown;
-  /** Type-only; never present at runtime. */
-  readonly [hostContract]?: RemoteApi<THost>;
-}
+  // The generic default retains THost for inference without comparing raw returns.
+  readonly [hostMethods]?: <TMethods = THost>() => TMethods;
+} & HostCallSignatures<{ readonly [hostSignatures]?: THost }>;
 
 /** Snapshot the callbacks exposed to each execution that uses this configuration. */
 export function createWorkerRpc<THost extends object>(

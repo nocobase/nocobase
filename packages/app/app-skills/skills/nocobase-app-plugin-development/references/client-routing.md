@@ -183,11 +183,11 @@ When the App needs different UI for a plugin page, override only the component l
 const override = {
   routeId: '@nocobase/app-plugin-orders:orders',
   componentLoader: () => import('./pages/custom-orders-page.js'),
-  componentEntry: './client/pages/custom-orders-page',
+  componentEntry: './pages/custom-orders-page.js',
 };
 ```
 
-The target ID must resolve to a page rather than a group, and a route may have only one final override. Include `componentEntry` so later maintainers can locate App-owned source. If an overridden parent page owns children, the replacement must preserve its `Outlet`.
+The target ID must resolve to a page rather than a group, and a route may have only one final override. Include `componentEntry`, the same path the loader imports, so later maintainers can locate App-owned source. If an overridden parent page owns children, the replacement must preserve its `Outlet`.
 
 ## Publish stable route and toolbar action IDs
 

@@ -364,6 +364,7 @@ These `/api` routes keep their own shape. Nothing else is exempt, and code you w
 - An invalid body is `400` with the offending field in `fieldViolations`, and an unknown body field is rejected.
 - A `GET` changes nothing, not even expired rows, the session or its cookies.
 - A caller without permission gets `403` before any input validation and before anything is written.
+- A write to a route that keeps operation receipts needs an `Idempotency-Key` header of the form `<13-digit Unix milliseconds>.<UUID v4>`, with a time less than a day old and no more than a minute ahead of the server's; see [submission](submission.md#server-contract-and-custom-actions).
 - Where a route sets a body limit, a body over it is `413` with reason `BODY_TOO_LARGE`.
 - A list returns `{ data, meta }`, and its paging parameters are honored and capped.
 - Every route is declared: it appears in `GET /api/swagger` with its tags, summary, operationId, inputs and responses, or declares `describeRoute({ hide: true })` for one of the reasons above. In a test, after `app.start()`: `findUndeclaredApiRoutes(app)` from `@nocobase/app-server/router` lists the application's undeclared routes, `findApiDocumentSchemaProblems(document)` lists every `$ref` the generated document cannot resolve and every component a converter named instead of a declaration. A test expects both to be empty and the document to contain the route's `operationId`.

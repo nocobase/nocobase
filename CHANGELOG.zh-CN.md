@@ -2,6 +2,38 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
+
+### 🎉 新特性
+
+- **[Agent]**
+  - Agent 面板把回复中的推理和工具调用合成可折叠的一行概要，命令输出可读、文件改动显示 diff，等待确认单独成卡，运行失败时用卡片说明原因。 ([#11856](https://github.com/nocobase/nocobase/pull/11856))
+  - 新增 Chat Agent：模型服务的对话模型可作为 Agent，在对话面板中按名称选择；在同一个抽屉里勾选模型即可添加 Chat Agent 和 Coding Agent，也可按模型 ID 添加对话模型；保存模型服务时可为新勾选的对话模型自动添加 Chat Agent；Agent 列表中「当前不可用」的提示会说明具体原因和处理位置。 ([#11879](https://github.com/nocobase/nocobase/pull/11879))
+- **[服务端]** 服务端插件可以注册自己的 WebSocket 端点，与内置实时端点同时使用。 ([#11861](https://github.com/nocobase/nocobase/pull/11861))
+- **[命令行]** 支持在自定义路径提供 CLI 下载，并通过 `nocobase cli build --package` 打包已安装的 Node.js 命令。 ([#11862](https://github.com/nocobase/nocobase/pull/11862))
+- **[通知]**
+  - 发送方可以为每次通知选择发送渠道，管理员可以查看哪些渠道由发送方选择。 ([#11931](https://github.com/nocobase/nocobase/pull/11931))
+  - 管理员可以按语言编辑、预览支持自定义的通知标题和正文，也可以恢复默认文案。 ([#11932](https://github.com/nocobase/nocobase/pull/11932))
+- **[后台任务]** 支持在独立的 Node.js 工作线程中执行任务，并提供取消和请求应答能力。 ([#11934](https://github.com/nocobase/nocobase/pull/11934))
+
+### 🚀 优化
+
+- **[Agent]**
+  - Agent 会话现在显示模型失败原因与处理建议，保留选填的拒绝理由，并支持查看全部已保存的工具输出。 ([#11877](https://github.com/nocobase/nocobase/pull/11877))
+  - Agent 回复失败、已取消或结果未确认时，只在该轮回复的位置显示一张状态卡片，最后一轮可直接重新发送或刷新历史。 ([#11925](https://github.com/nocobase/nocobase/pull/11925))
+  - Chat Agent 会话和默认 Agent 设置显示 Chat Agent 的真实名称，不再显示「在线 Agent」，改名、停用或删除后也是如此。 ([#11930](https://github.com/nocobase/nocobase/pull/11930))
+- **[用户]** 选人条件支持拖动排序，启用固定多选的页面可以直接选择多个角色。 ([#11880](https://github.com/nocobase/nocobase/pull/11880))
+- **[应用模板]** Examples 应用模板已停用：`create-app` 不再提供 `--template examples`，Default 是唯一的开源模板。 ([#11935](https://github.com/nocobase/nocobase/pull/11935))
+- **[后台任务]** 在线程中执行任务时，可调用带类型的主线程方法、上报进度并取消任务。 ([#11939](https://github.com/nocobase/nocobase/pull/11939))
+
+### 🐛 修复
+
+- **[Agent]** 侧边面板和会话工作台中的 Agent 会话滚动条现在贴住右边缘，消息与滚动条之间留有间距。 ([#11917](https://github.com/nocobase/nocobase/pull/11917))
+- **[命令行]** 修复 Windows 上运行 `pnpm dev` 时可能因等待 Vite 超时而无法打开应用的问题。 ([#11926](https://github.com/nocobase/nocobase/pull/11926))
+- **[Agent 运行器]**
+  - 工具标题过长时，运行事件会继续上报；如果服务端拒收事件，Runner 会停止 Agent 并显示原因。 ([#11929](https://github.com/nocobase/nocobase/pull/11929))
+  - 编码智能体遇到模型服务暂时故障时可以重试，执行机上的模型仍可继续接单。 ([#11938](https://github.com/nocobase/nocobase/pull/11938))
+
 ## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
 
 ### 🎉 新特性

@@ -15,6 +15,10 @@ pnpm nocobase plugin register audit-log --workspace-root . --app app-template-de
 
 Select the intended App explicitly; `app-template-default` is only the default. Review actual exports, existing composition entries and Client options. Use `--no-install` only when installation is coordinated separately. Skills synchronization does not prove runtime behavior.
 
+## Ejectable units
+
+A plugin writes every endpoint as one route file and lists its endpoints and changeable pages under `nocobase.ejectable`, as the shared Skill's `references/ejectable-units.md` describes. `packages/plugins/app-plugin-users` follows it; the other plugins are converted in a later change. `scripts/pack-check.mjs` lets a package with a manifest publish its `server/` source, never `database/`.
+
 ## Dependencies, UI and validation
 
 Use `workspace:` for internal packages and `catalog:` for catalog dependencies, following `.agents/rules/package-dependencies.md`. Follow repository publishing and changeset rules for packages under `packages/`; independent App-local plugins can remain private.

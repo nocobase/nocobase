@@ -162,6 +162,8 @@ When TARGET preinstalls `@nocobase/app-plugin-table-views`, follow [table settin
 
 When the template adds or changes cross-view updates after writes (`client/hooks/use-data-changes.ts` and the `scopes`/`merge` options of `useListData`), follow [data change upgrades](references/data-change-upgrade.md). Merge both hooks together, keep application changes to `useListData`, and migrate business pages one at a time; existing `Outlet` reload callbacks keep working until a page moves.
 
+When TARGET adds `client/overrides/` and `server/overrides/`, or the upgrade moves a plugin the application has ejected pages or API routes of, follow [plugin overrides](references/plugin-overrides-upgrade.md). A dependency update never changes the copies.
+
 Then ask the project which of those files it has also touched:
 
 ```bash
@@ -222,6 +224,8 @@ pnpm typecheck && pnpm test && pnpm lint && pnpm build
 ```
 
 `pnpm install` can retain older transitive dependencies in `pnpm-lock.yaml` even after the template raises a direct dependency. Run `pnpm dedupe` to refresh compatible resolutions before synchronizing Skills from the final `node_modules`. Review and include the resulting lockfile changes in the upgrade. If type checking still reports incompatible types from two versions of the same package, follow [dependency resolution conflicts](references/edge-cases.md#dependency-resolution-conflicts) before changing application code.
+
+When the application has ejected copies, `pnpm nocobase plugin eject --status` shows no unmerged upstream change and `pnpm nocobase plugin eject --check` passes before the application starts.
 
 For changes to preinstalled packages, verify the [plugin and driver dependency placements](references/edge-cases.md#preinstalled-plugins-and-database-drivers) against the installed CLI and the built application.
 
