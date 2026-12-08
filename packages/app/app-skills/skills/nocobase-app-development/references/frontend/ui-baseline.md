@@ -1,6 +1,6 @@
 # UI baseline (every frontend page must meet it)
 
-Read this file before starting any page. Then open the UI reference file named for your page type below and copy it, changing only the model and fields; do not write a page from scratch. The [index](../../assets/ui-reference/INDEX.md) lists every pattern and component. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`, pages in `client/pages/ui-reference/`. Older examples (`business-examples/`, `customer-contacts-example/`, `list-edit-example/`) are business scenarios only: never copy their screens.
+Read this file before starting any page. Then open the UI reference file named for your page type below and copy it, changing only the model and fields; do not write a page from scratch. The [index](../../assets/ui-reference/INDEX.md) lists every pattern and component. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`, pages in `client/pages/ui-reference/`.
 
 ## Lists: open `list.tsx`
 
