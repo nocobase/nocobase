@@ -196,7 +196,14 @@ function DiscardGuard({
     readonly resolve: (discard: boolean) => void;
   } | null>(null);
   const [asking, setAsking] = useState(false);
-  useNavigationGuard(() => {
+  useNavigationGuard((attempt) => {
+    // While a FeedbackForm's save runs, browser back and the phone's back gesture stay: leaving now could lose the
+    // input if the save fails. The save's own navigation (a push or replace) still goes ahead.
+    if (
+      attempt.action === 'pop' &&
+      [...savingRef.current].some((form) => form.isConnected)
+    )
+      return false;
     if (!isDirty()) return true;
     if (promptRef.current) return promptRef.current.promise;
     let resolve!: (discard: boolean) => void;

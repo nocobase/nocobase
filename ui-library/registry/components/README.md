@@ -315,10 +315,12 @@ Default list states use a compact themed treatment with a neutral icon, a short 
 
 Add these keys to the application namespace. Device approval exports them with its block locales; installing the component itself does not merge application translations.
 
-| Key                    | English                                                                           | Chinese                                      |
-| ---------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
-| `formFeedback.field`   | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
-| `formFeedback.invalid` | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
-| `formFeedback.failed`  | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
-| `formFeedback.network` | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
-| `formFeedback.denied`  | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| Key                         | English                                                                           | Chinese                                      |
+| --------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
+| `formFeedback.field`        | This value was rejected. Check it and try again.                                  | 此字段的值未通过校验，请检查并修改后重试。   |
+| `formFeedback.invalid`      | Check the highlighted fields and try again.                                       | 请检查标记的字段后重试。                     |
+| `formFeedback.failed`       | Unable to save. Your input has been kept. Try again.                              | 保存失败，已保留您的输入，请重试。           |
+| `formFeedback.network`      | Unable to connect. Check your connection and try again. Your input has been kept. | 无法连接，请检查网络后重试。已保留您的输入。 |
+| `formFeedback.denied`       | You cannot submit this form with your current access. Your input has been kept.   | 当前权限无法提交此表单。已保留您的输入。     |
+| `formFeedback.required`     | Fill in this field.                                                               | 请填写此字段。                               |
+| `formFeedback.invalidValue` | Check this value.                                                                 | 请检查此值。                                 |

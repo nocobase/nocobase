@@ -82,6 +82,8 @@ const systemEnUS = {
   ...deviceApprovalEnUS,
   // Shared form wording overrides the defaults included by composed blocks.
   formFeedback: {
+    required: 'Fill in this field.',
+    invalidValue: 'Check this value.',
     field: 'This value was rejected. Check it and try again.',
     invalid: 'Check the highlighted fields and try again.',
     failed: 'Unable to save. Your input has been kept. Try again.',
