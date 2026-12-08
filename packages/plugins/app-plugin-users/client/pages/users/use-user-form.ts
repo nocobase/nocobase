@@ -1,0 +1,522 @@
+import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
+import {
+  ApiClientError,
+  useApiClient,
+  useSubmission,
+  useToaster,
+} from '@nocobase/app-client';
+import { useTranslation } from '@nocobase/i18n/client';
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from 'react';
+import {
+  useLocation,
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useResolvedPath,
+  type To,
+} from 'react-router';
+
+import { USERS_NAMESPACE } from '../../namespace.js';
+import {
+  UsersClient,
+  type CreateUserInput,
+  type ManagedUser,
+  type UpdateUserInput,
+  type UserRoleScopeOption,
+  type UserRoleValue,
+  type UsersOptions,
+} from '../../user-client.js';
+import {
+  useSettingsData,
+  useSettingsLeave,
+  useUserPermission,
+} from './hooks.js';
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const OWN_FIELDS: ReadonlySet<string> = new Set([
+  'name',
+  'username',
+  'email',
+  'password',
+]);
+
+/** A text field's value; a field still holding `null` or `undefined` shows as empty. */
+function textValue(value: unknown): string {
+  return typeof value === 'string' ? value : '';
+}
+
+/** What a list route passes its user form through `<Outlet context>`. */
+export interface UserFormOutletContext<
+  TUser extends ManagedUser = ManagedUser,
+> {
+  /** Refreshes the list, showing `updated` in place at once when given. */
+  readonly reload: (updated?: TUser) => void;
+}
+
+/** The form's own fields. `password` is sent only when creating. */
+export interface UserFormValues {
+  readonly name: string;
+  readonly username: string;
+  readonly email: string;
+  readonly password: string;
+}
+
+/** No fields beyond the plugin's own. */
+export type NoExtraUserFields = Readonly<Record<never, never>>;
+
+/** The names of a form's fields whose values are text, which `UserFormTextField` can edit. */
+export type UserFormTextFieldName<TValues> = {
+  [K in keyof TValues]: TValues[K] extends string ? K : never;
+}[keyof TValues] &
+  string;
+
+export interface UserFormOptions<
+  TUser extends ManagedUser = ManagedUser,
+  TExtra extends object = NoExtraUserFields,
+> {
+  /**
+   * The initial values of fields an application adds, from the user being edited (`undefined` while creating, or
+   * before the user has loaded). Their current values are sent with the rest of the form, in the same create or update
+   * request; an update sends them whenever it sends the name and email.
+   */
+  readonly extraFields?: (user: TUser | undefined) => TExtra;
+  /** Checks the added fields before saving: a message for each invalid one. The plugin checks its own fields. */
+  readonly validate?: (
+    values: UserFormValues & TExtra,
+  ) => Partial<Record<keyof TExtra & string, string>> | undefined;
+}
+
+/** What a text control needs to edit one field of the form. */
+export interface UserFormFieldState {
+  /** The control's id, `<formId>-<name>`. */
+  readonly id: string;
+  readonly name: string;
+  readonly value: string;
+  readonly disabled: boolean;
+  /** Shown once the viewer tried to save: the plugin's check, `validate`'s, or the server's. */
+  readonly error: string | undefined;
+  /** The id of the error message, for `aria-describedby`. */
+  readonly errorId: string;
+  readonly onChange: (value: string) => void;
+}
+
+/** The role scopes the form offers and their selection, which `UserFormRoleFields` renders. */
+export interface UserFormRoles {
+  readonly scopes: readonly UserRoleScopeOption[];
+  /** The scope's current selection: the user's, a creation default, or what the viewer chose. */
+  readonly value: (scope: UserRoleScopeOption) => UserRoleValue;
+  readonly set: (scopeKey: string, value: UserRoleValue) => void;
+  readonly error: (scopeKey: string) => string | undefined;
+  /** The id of the scope's control. */
+  readonly fieldId: (scopeKey: string) => string;
+  /** The viewer may not assign roles, or the form is saving. */
+  readonly disabled: boolean;
+}
+
+/** What `UserFormFrame` renders around the fields: the dialog or drawer, its states, footer and confirmations. */
+export interface UserFormFrameState {
+  /** Where closing goes: the list, with its query. */
+  readonly closeTo: To;
+  /** Runs before every way out; asks "Discard changes?" while the form has unsaved input. */
+  readonly beforeClose: () => boolean | Promise<boolean>;
+  /** The "Discard changes?" dialog while it is open. */
+  readonly leaveDialog: ReactElement | null;
+  /** The user being edited is loading. */
+  readonly loading: boolean;
+  readonly loadError: unknown;
+  readonly reloadUser: () => void;
+  readonly optionsError: unknown;
+  readonly reloadOptions: () => void;
+  /** A save is running. */
+  readonly busy: boolean;
+  /** Why the last save failed, when it was not a field's fault. */
+  readonly error: unknown;
+  /** The viewer may save this form at all. */
+  readonly allowed: boolean;
+  readonly submitDisabled: boolean;
+  readonly formRef: RefObject<HTMLFormElement | null>;
+  /** Validates and saves; the form element is where an invalid field is focused. */
+  readonly submit: (form: HTMLFormElement) => void;
+  readonly cancel: () => void;
+  /** Saving removes roles from the user, which the viewer confirms first. */
+  readonly roleRemoval: {
+    readonly open: boolean;
+    /** The removed roles' names. */
+    readonly roles: readonly string[];
+    readonly confirm: () => void;
+    readonly cancel: () => void;
+  };
+}
+
+/** The New user or Edit user form's state, from {@link useUserForm}. */
+export interface UserFormState<
+  TUser extends ManagedUser = ManagedUser,
+  TExtra extends object = NoExtraUserFields,
+> {
+  /** The route has no `:userId`: the New user dialog. */
+  readonly creating: boolean;
+  readonly userId: string | undefined;
+  /** The form element's id, and the prefix of its controls' ids. */
+  readonly formId: string;
+  /** The user being edited, as `GET /users/:userId` returned it, extra fields included. */
+  readonly user: TUser | undefined;
+  /** The current values: the plugin's fields and those `extraFields` adds. */
+  readonly values: UserFormValues & TExtra;
+  /** Changes one field, as a control does, which makes the form unsaved. */
+  readonly setValue: <K extends keyof (UserFormValues & TExtra) & string>(
+    name: K,
+    value: (UserFormValues & TExtra)[K],
+  ) => void;
+  /** Binds a text control to a field. */
+  readonly field: (
+    name: UserFormTextFieldName<UserFormValues & TExtra>,
+  ) => UserFormFieldState;
+  readonly roles: UserFormRoles;
+  readonly frame: UserFormFrameState;
+}
+
+/**
+ * The New user form (a route without `:userId`) or the Edit user form (a route with `:userId`): loads the user and
+ * the role scopes, checks the viewer's permissions, validates, asks before removing roles, saves once per submission
+ * with an idempotency key, maps the server's field errors, guards unsaved input, closes back to the list and refreshes it
+ * through the list's `<Outlet context={{ reload }} />` when one is given.
+ *
+ * `extraFields` adds fields of an application's own, which load with the user and are saved in the same request:
+ * `useUserForm<ManagedUser & { phone: string | null }, { phone: string }>({ extraFields: (user) => ({ phone: user?.phone ?? '' }) })`.
+ * Mount the form under a `key` of the user id so that each user starts from a fresh state.
+ */
+export function useUserForm<
+  TUser extends ManagedUser = ManagedUser,
+  TExtra extends object = NoExtraUserFields,
+>(options: UserFormOptions<TUser, TExtra> = {}): UserFormState<TUser, TExtra> {
+  type Values = UserFormValues & TExtra;
+  const { userId } = useParams();
+  const creating = !userId;
+  const { t } = useTranslation(USERS_NAMESPACE);
+  const api = useApiClient();
+  const toaster = useToaster();
+  const client = useMemo(() => new UsersClient(api), [api]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The list's `<Outlet context={{ reload }} />`. A replacement list may pass no context, or a context of its own
+  // without `reload`; the form then saves and closes without refreshing it.
+  const outlet: unknown = useOutletContext();
+  const reloadParent =
+    outlet &&
+    typeof outlet === 'object' &&
+    typeof (outlet as Partial<UserFormOutletContext<TUser>>).reload ===
+      'function'
+      ? (outlet as UserFormOutletContext<TUser>).reload
+      : undefined;
+  const data = useSettingsData<{ data: TUser }>(
+    userId ? `users/${encodeURIComponent(userId)}` : 'users/options',
+  );
+  const missingRef = useRef<unknown>(undefined);
+  useEffect(() => {
+    if (
+      data.error instanceof ApiClientError &&
+      data.error.status === 404 &&
+      missingRef.current !== data.error
+    ) {
+      missingRef.current = data.error;
+      reloadParent?.();
+    }
+  }, [data.error, reloadParent]);
+  const usersOptions = useSettingsData<{ data: UsersOptions }>('users/options');
+  const canCreate = useUserPermission('create');
+  const canAssign = useUserPermission('assign-role', userId ?? '*');
+  const canUpdate = useUserPermission('update', userId ?? '*');
+  const [draftFields, setDraftFields] = useState<Values>();
+  const initial = !creating ? data.data?.data : undefined;
+  const fields: Values =
+    draftFields ??
+    ({
+      ...options.extraFields?.(initial),
+      name: initial?.name ?? '',
+      username: initial?.username ?? '',
+      email: initial?.email ?? '',
+      password: '',
+    } as Values);
+  const [roleDraft, setRoleDraft] = useState<Record<string, UserRoleValue>>({});
+  const roleScopes = usersOptions.data?.data.roleScopes ?? [];
+  const defaults = creating
+    ? Object.fromEntries(
+        roleScopes
+          .filter((scope) => scope.defaultValue !== undefined)
+          .map((scope) => [scope.key, scope.defaultValue!]),
+      )
+    : {};
+  const roles = { ...defaults, ...(initial?.roleScopes ?? {}), ...roleDraft };
+  const changedRoles = Object.fromEntries(
+    Object.entries(roleDraft).filter(
+      ([key, value]) =>
+        JSON.stringify(value) !==
+        JSON.stringify(
+          initial?.roleScopes[key] ?? (typeof value === 'string' ? '' : []),
+        ),
+    ),
+  );
+  const removedRoles = roleScopes.flatMap((scope) => {
+    const before = initial?.roleScopes[scope.key] ?? [];
+    const after = roles[scope.key] ?? [];
+    return (typeof before === 'string' ? [before] : before)
+      .filter(
+        (key) => !(typeof after === 'string' ? [after] : after).includes(key),
+      )
+      .map((key) => {
+        const option = scope.options.find((item) => item.value === key);
+        return option?.labelI18nKey
+          ? t(option.labelI18nKey, {
+              ns: option.labelI18nNs,
+              defaultValue: option.label,
+            })
+          : (option?.label ?? key);
+      });
+  });
+  const [confirmRoles, setConfirmRoles] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [dirty, setDirty] = useState(false);
+  const { session } = useAuthentication();
+  const submission = useSubmission({
+    scope: `${session?.user.id}:settings:user:${userId}`,
+  });
+  const [requestBusy, setRequestBusy] = useState(false);
+  const busy = requestBusy || submission.submitting;
+  const leave = useSettingsLeave(dirty, busy);
+  const [error, setError] = useState<unknown>();
+  const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const formId = creating ? 'new-user' : 'edit-user';
+  const allowed = creating ? canCreate && canAssign : canUpdate || canAssign;
+
+  const listPath = useResolvedPath('..').pathname;
+  const closeTo = { pathname: listPath, search: location.search };
+  const clientErrors = (values: Values): Record<string, string> => {
+    const errors: Record<string, string> = {};
+    for (const [name, message] of Object.entries(
+      options.validate?.(values) ?? {},
+    ))
+      if (typeof message === 'string' && message) errors[name] = message;
+    if (!values.name.trim()) errors.name = t('management.required');
+    if (!EMAIL.test(values.email)) errors.email = t('management.invalidEmail');
+    if (creating && !values.password.trim())
+      errors.password = t('management.required');
+    return errors;
+  };
+  const fieldError = (name: string): string | undefined => {
+    if (!submitted) return;
+    return serverErrors[name] || clientErrors(fields)[name] || undefined;
+  };
+  const save = async (form: HTMLFormElement, confirmed = false) => {
+    if (busy || !allowed) return;
+    setSubmitted(true);
+    const invalid = clientErrors(fields);
+    if (Object.keys(invalid).length) {
+      // The first invalid control in the order the page lays them out.
+      for (const element of Array.from(form.elements))
+        if (
+          element instanceof HTMLElement &&
+          Object.hasOwn(invalid, element.getAttribute('name') ?? '')
+        ) {
+          element.focus();
+          break;
+        }
+      return;
+    }
+    if (
+      data.error ||
+      data.loading ||
+      (canAssign &&
+        (usersOptions.loading || usersOptions.error || !usersOptions.data))
+    )
+      return;
+    if (creating) {
+      const missing = roleScopes.filter(
+        (scope) => scope.requiredOnCreate && !roles[scope.key]?.length,
+      );
+      if (missing.length) {
+        setServerErrors(
+          Object.fromEntries(
+            missing.map((scope) => [scope.key, t('management.required')]),
+          ),
+        );
+        document
+          .getElementById(
+            `${formId}-roles-${encodeURIComponent(missing[0].key)}`,
+          )
+          ?.focus();
+        return;
+      }
+    }
+    if (!creating && !canUpdate && Object.keys(changedRoles).length === 0)
+      return;
+    if (!creating && removedRoles.length > 0 && !confirmed) {
+      setConfirmRoles(true);
+      return;
+    }
+    setRequestBusy(true);
+    setError(undefined);
+    setServerErrors({});
+    try {
+      const { name, username, email } = fields;
+      const extra = Object.fromEntries(
+        Object.entries(fields).filter(([key]) => !OWN_FIELDS.has(key)),
+      );
+      const input = creating
+        ? {
+            ...fields,
+            name: name.trim(),
+            email: email.trim(),
+            ...(username.trim()
+              ? { username: username.trim() }
+              : { username: undefined }),
+            roleScopes: roles,
+          }
+        : {
+            ...(canUpdate
+              ? {
+                  ...extra,
+                  name: name.trim(),
+                  email: email.trim(),
+                  username: username.trim() || null,
+                }
+              : {}),
+            ...(canAssign && Object.keys(changedRoles).length
+              ? { roleScopes: changedRoles }
+              : {}),
+          };
+      const updated = await submission.run(
+        { userId, creating, input },
+        (idempotencyKey) =>
+          creating
+            ? client.create<TUser>(input as CreateUserInput, idempotencyKey)
+            : client.update<TUser>(
+                userId,
+                input as UpdateUserInput,
+                idempotencyKey,
+              ),
+      );
+      if (!updated) return;
+      setDirty(false);
+      reloadParent?.(updated);
+      toaster.show({
+        type: 'success',
+        title: t(creating ? 'management.created' : 'management.saved', {
+          name: fields.name,
+        }),
+      });
+      setConfirmRoles(false);
+      leave.allow();
+      void navigate(closeTo, { replace: true });
+    } catch (next) {
+      setConfirmRoles(false);
+      if (
+        next instanceof ApiClientError &&
+        [
+          'PASSWORD_TOO_SHORT',
+          'PASSWORD_TOO_LONG',
+          'USER_IDENTITY_CONFLICT',
+        ].includes(next.reason ?? '')
+      ) {
+        const field =
+          next.reason === 'USER_IDENTITY_CONFLICT' ? 'email' : 'password';
+        setServerErrors({
+          [field]: t(
+            field === 'password'
+              ? 'management.passwordPolicy'
+              : 'management.identityConflict',
+          ),
+        });
+        form.querySelector<HTMLInputElement>(`[name="${field}"]`)?.focus();
+      } else {
+        setError(next);
+      }
+    } finally {
+      setRequestBusy(false);
+    }
+  };
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (creating || data.loading || data.error || focusedRef.current) return;
+    focusedRef.current = true;
+    const frame = requestAnimationFrame(() =>
+      document.getElementById(`${formId}-name`)?.focus(),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [creating, data.error, data.loading, formId]);
+  const change = (name: string, value: unknown) => {
+    setDraftFields(() => ({ ...fields, [name]: value }));
+    setServerErrors((old) => ({ ...old, [name]: '' }));
+    setDirty(true);
+  };
+  const optionsUnavailable =
+    usersOptions.loading || Boolean(usersOptions.error) || !usersOptions.data;
+  return {
+    creating,
+    userId,
+    formId,
+    user: initial,
+    values: fields,
+    setValue: change,
+    field: (name) => ({
+      id: `${formId}-${name}`,
+      name,
+      value: textValue((fields as Record<string, unknown>)[name]),
+      disabled: !(creating ? allowed : canUpdate) || busy,
+      error: fieldError(name),
+      errorId: `${formId}-${name}-error`,
+      onChange: (value) => change(name, value),
+    }),
+    roles: {
+      scopes: roleScopes,
+      value: (scope) =>
+        roles[scope.key] ?? (scope.selection === 'single' ? '' : []),
+      set: (scopeKey, value) => {
+        setRoleDraft((old) => ({ ...old, [scopeKey]: value }));
+        setServerErrors((old) => ({ ...old, [scopeKey]: '' }));
+        setDirty(true);
+      },
+      error: (scopeKey) => serverErrors[scopeKey] || undefined,
+      fieldId: (scopeKey) => `${formId}-roles-${encodeURIComponent(scopeKey)}`,
+      disabled: !canAssign || busy,
+    },
+    frame: {
+      closeTo,
+      beforeClose: leave.guard,
+      leaveDialog: leave.dialog,
+      loading: !creating && data.loading,
+      loadError: data.error,
+      reloadUser: data.reload,
+      optionsError: usersOptions.error,
+      reloadOptions: usersOptions.reload,
+      busy,
+      error,
+      allowed,
+      submitDisabled:
+        busy ||
+        (!creating &&
+          (!dirty || (!canUpdate && Object.keys(changedRoles).length === 0))) ||
+        Boolean(data.error) ||
+        (!creating && (data.loading || (canAssign && optionsUnavailable))) ||
+        (creating && optionsUnavailable),
+      formRef,
+      submit: (form) => void save(form),
+      cancel: () => void navigate(closeTo, { replace: true }),
+      roleRemoval: {
+        open: confirmRoles,
+        roles: removedRoles,
+        confirm: () => {
+          if (formRef.current) void save(formRef.current, true);
+        },
+        cancel: () => setConfirmRoles(false),
+      },
+    },
+  };
+}

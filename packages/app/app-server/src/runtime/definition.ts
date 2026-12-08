@@ -22,7 +22,10 @@ import {
   type AppServerPlugins,
   type ResolvedAppServerPlugins,
 } from '../plugins/index.js';
-import type { AppRouteContribution } from '../router/index.js';
+import type {
+  AppApiRouteContribution,
+  AppRouteContribution,
+} from '../router/index.js';
 import {
   resolveAppScopeRuntime,
   type ResolvedAppScopeRuntime,
@@ -59,6 +62,11 @@ export interface AppRuntimeDefinition {
   readonly plugins: AppServerPlugins;
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor[];
   readonly routes: readonly AppRouteContribution<Application>[];
+  /**
+   * API routes that take over routes a plugin or the framework provides: the default export of the generated
+   * `server/overrides/index.ts`. See `Application.addApiRouteOverride()`.
+   */
+  readonly apiRouteOverrides?: readonly AppApiRouteContribution<Application>[];
   readonly locales?: AppServerPluginLocales;
 }
 
@@ -69,6 +77,7 @@ export interface AppRuntimeContext extends ResolvedAppScopeRuntime {
   readonly plugins: ResolvedAppServerPlugins;
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor[];
   readonly routes: readonly AppRouteContribution<Application>[];
+  readonly apiRouteOverrides?: readonly AppApiRouteContribution<Application>[];
   readonly config: AppConfig;
   readonly locales?: AppServerPluginLocales;
 }
@@ -82,6 +91,11 @@ export function defineAppRuntime(
     ...definition,
     serviceProviders: Object.freeze([...definition.serviceProviders]),
     routes: Object.freeze([...definition.routes]),
+    ...(definition.apiRouteOverrides
+      ? {
+          apiRouteOverrides: Object.freeze([...definition.apiRouteOverrides]),
+        }
+      : {}),
   });
 }
 
@@ -107,6 +121,9 @@ export async function resolveAppRuntime(
     plugins: context.plugins,
     serviceProviders: definition.serviceProviders,
     routes: definition.routes,
+    ...(definition.apiRouteOverrides
+      ? { apiRouteOverrides: definition.apiRouteOverrides }
+      : {}),
     config: appConfig,
     locales: definition.locales,
   };

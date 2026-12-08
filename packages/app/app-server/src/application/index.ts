@@ -15,6 +15,7 @@ import {
   apiErrorHandler,
   apiNotFoundHandler,
   type ApiConfig,
+  type AppApiRouteContribution,
   type AppHttpMiddleware,
   installApiLimits,
   type AppRouteContribution,
@@ -27,6 +28,11 @@ import {
   assertNoDuplicateApiRoutes,
   type OwnedApiRouter,
 } from '../router/duplicate-routes.js';
+import {
+  planApiRouteOverrides,
+  type MountedApiRouter,
+  type OverriddenApiRoute,
+} from '../router/api-route-overrides.js';
 import { createApiDocsRouter } from '../router/openapi/docs-routes.js';
 import { createCliRouter } from '../router/cli/routes.js';
 import { cliToken } from '../router/cli/service.js';
@@ -67,6 +73,7 @@ export {
   type AppWebSocketRegistry,
 } from './websocket.js';
 export type { AppWebSocketHandler } from '@nocobase/app-websocket';
+export type { OverriddenApiRoute } from '../router/api-route-overrides.js';
 
 export type ApplicationFetchHandler = (
   request: Request,
@@ -110,6 +117,10 @@ export interface ApplicationRuntimeContributions<
   readonly plugins: ResolvedAppServerPlugins;
   readonly serviceProviders: readonly ApplicationServiceProviderConstructor<TConfig>[];
   readonly routes: readonly AppRouteContribution<Application<TConfig>>[];
+  /** The application's API route overrides; see `addApiRouteOverride()`. */
+  readonly apiRouteOverrides?: readonly AppApiRouteContribution<
+    Application<TConfig>
+  >[];
   readonly locales?: AppServerPluginLocales;
 }
 
@@ -160,7 +171,14 @@ export class Application<
   private readonly routes: {
     readonly contribution: AppRouteContribution<Application<TConfig>>;
     readonly owner: string | undefined;
+    /** True for the application's own routes. */
+    readonly own?: boolean;
   }[] = [];
+  private readonly apiRouteOverrides: {
+    readonly contribution: AppApiRouteContribution<Application<TConfig>>;
+    readonly owner: string | undefined;
+  }[] = [];
+  private overriddenApiRoutesValue: readonly OverriddenApiRoute[] = [];
   private releaseStorage: ReleaseStorageLock | undefined;
   private startPromise: Promise<void> | undefined;
   private shutdownPromise: Promise<void> | undefined;
@@ -243,6 +261,14 @@ export class Application<
       : { routers: [], undeclared: [] };
   }
 
+  /**
+   * The endpoints the application's API route overrides took over, each with the override's path below the API prefix,
+   * what registered it and what provides the route it took over. Empty until the application has started.
+   */
+  public get overriddenApiRoutes(): readonly OverriddenApiRoute[] {
+    return this.overriddenApiRoutesValue;
+  }
+
   public addServiceProvider<TArguments extends readonly unknown[]>(
     Provider: ApplicationServiceProviderConstructor<TConfig, TArguments>,
     ...args: TArguments
@@ -296,7 +322,11 @@ export class Application<
         this.addServiceProvider(Provider);
       }
       for (const routes of plugin.definition.routes) {
-        this.addRoutes(routes, { owner: plugin.definition.packageName });
+        this.assertRoutesMutable();
+        this.routes.push({
+          contribution: routes,
+          owner: plugin.definition.packageName,
+        });
       }
       if (plugin.definition.queue) {
         this.queueJobPlugins.push(plugin.definition.packageName);
@@ -318,10 +348,13 @@ export class Application<
       this.addApplicationLocales(runtime.locales);
     }
     this.addServiceProviders(runtime.serviceProviders);
+    const owner = this.appPackageName ?? 'the application';
     for (const routes of runtime.routes) {
-      this.addRoutes(routes, {
-        owner: this.appPackageName ?? 'the application',
-      });
+      this.assertRoutesMutable();
+      this.routes.push({ contribution: routes, owner, own: true });
+    }
+    for (const overrides of runtime.apiRouteOverrides ?? []) {
+      this.addApiRouteOverride(overrides, { owner });
     }
   }
 
@@ -339,6 +372,30 @@ export class Application<
   ): void {
     this.assertRoutesMutable();
     this.routes.push({ contribution: routes, owner: options.owner });
+  }
+
+  /**
+   * Adds an API route override: a contribution whose router registers one or more endpoints, each taking over the route
+   * a plugin or the framework registers with the same method and path (parameter names aside), in place, so the order
+   * routes are matched in does not change. Under a catch-all route such as `/auth/*` an override takes a single path.
+   * Its router registers nothing but its endpoints, with their middleware inline on each route.
+   *
+   * Start fails when the override registers anything else, when one of its endpoints overrides nothing (as after a
+   * plugin upgrade renamed or removed the route), when it targets one of the application's own routes, and when two
+   * overrides take over the same endpoint. `overriddenApiRoutes` lists what was taken over. An application lists its
+   * overrides under `apiRouteOverrides` in its runtime definition rather than calling this directly.
+   */
+  public addApiRouteOverride(
+    routes: AppApiRouteContribution<Application<TConfig>>,
+    options: AddRoutesOptions = {},
+  ): void {
+    this.assertRoutesMutable();
+    if ((routes.scope as string) !== 'api') {
+      throw new Error(
+        'An API route override must be an API route contribution, defined with defineApiRoutes().',
+      );
+    }
+    this.apiRouteOverrides.push({ contribution: routes, owner: options.owner });
   }
 
   public addHttpMiddleware(
@@ -501,16 +558,38 @@ export class Application<
     api.onError((error, context) =>
       apiErrorHandler(toApiError(error), context),
     );
-    const apiRouters: OwnedApiRouter[] = [];
+    const apiRouters: MountedApiRouter[] = [];
     const roots: Hono[] = [];
-    for (const [index, { contribution, owner }] of this.routes.entries()) {
+    for (const [index, { contribution, owner, own }] of this.routes.entries()) {
       const router = await contribution.createRouter(this);
       if (contribution.scope === 'api') {
         apiRouters.push({
           owner: owner ?? `route contribution #${index + 1}`,
           router,
+          own,
         });
       } else roots.push(router);
+    }
+    const overrideRouters: OwnedApiRouter[] = [];
+    for (const [
+      index,
+      { contribution, owner },
+    ] of this.apiRouteOverrides.entries()) {
+      const name = `API route override #${index + 1} of ${this.apiRouteOverrides.length}${owner ? ` from ${owner}` : ''}`;
+      let router: Hono;
+      try {
+        router = await contribution.createRouter(this);
+      } catch (error) {
+        // The factory runs before the override is matched against any route, so nothing else would name it.
+        throw new Error(
+          `${name} could not build its router: ${error instanceof Error ? error.message : String(error)} This most likely means the plugin whose route it overrides is not registered in this application. An application started with a reduced plugin list must also leave that plugin's overrides out of apiRouteOverrides.`,
+          { cause: error },
+        );
+      }
+      overrideRouters.push({
+        owner: owner ?? `API route override #${index + 1}`,
+        router,
+      });
     }
     // The API documentation, mounted with the contributions so a plugin route under `/swagger` fails start as a
     // duplicate rather than shadowing it.
@@ -543,7 +622,17 @@ export class Application<
     // path would be dead code nobody notices. Checked before anything mounts, so a failed start leaves no half-built
     // router behind.
     assertNoDuplicateApiRoutes([...apiRouters, ...forwardedRouters]);
-    for (const { router } of apiRouters) api.route('/', router);
+    // Overrides are mounted in place of the routes they take over, so the documentation, the CLI manifest and route
+    // inspection, all read from the mounted router, describe the override. Resolved before anything mounts.
+    const overrides = planApiRouteOverrides({
+      routers: apiRouters,
+      forwarded: forwardedRouters,
+      overrides: overrideRouters,
+    });
+    overrides.mount(api);
+    this.overriddenApiRoutesValue = Object.freeze(
+      overrides.overridden.map((route) => Object.freeze({ ...route })),
+    );
     api.all('*', apiNotFoundHandler);
     this.router.route('/api', api);
     for (const router of roots) this.router.route('/', router);

@@ -280,6 +280,10 @@ export default routes;
 
 Declaration modules must not connect to the database, start workers, or execute route factories at import time.
 
+## Replace a route the application does not own
+
+Never register a plugin's or the framework's endpoint again in `server/routes/`: start fails with `Duplicate API route`. Eject it, or write the replacement under `server/overrides/_app/`, as [plugin overrides](plugin-overrides.md) describes. An override takes the place of the route with the same method and path, so matching order does not change and the plugin's other routes stay its own; under a catch-all route such as `/auth/*` it takes that one path. The API document and `app.overriddenApiRoutes` describe the override.
+
 ## Calling from the browser
 
 In React components and custom Hooks, use `useApiClient()` from `@nocobase/app-client` to obtain the application's HTTP client so requests follow the configured `api.baseURL`. Outside React, resolve `apiClientToken` from the application's services or pass the client explicitly. Request paths are relative to that base; do not hardcode `/api` or the deployment mount path. See [client API requests](frontend/references/api.md) for client resolution, custom requests, uploads, cancellation, errors and remote Repository operations.

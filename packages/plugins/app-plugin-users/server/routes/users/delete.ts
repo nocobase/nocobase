@@ -1,0 +1,77 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  cliRoute,
+  defineApiRoutes,
+  describeRoute,
+  emptyResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono } from 'hono';
+import {
+  actorOf,
+  BareIdempotencyKeyHeader,
+  DeleteUserQuery,
+  describeUserAudit,
+  handleUsersApiError,
+  logUserSecurityEvent,
+  requireSignIn,
+  requireUserPermission,
+  submitUserChange,
+  UserParams,
+} from '@nocobase/app-plugin-users/server/route-kit';
+
+/** `DELETE /api/users/{userId}`: deletes a user, when the application has configured deletion. */
+const usersDeleteUser: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) =>
+    new Hono().onError(handleUsersApiError).delete(
+      '/users/:userId',
+      requireSignIn(container),
+      describeUserAudit('deleteUser'),
+      requireUserPermission('delete'),
+      describeRoute({
+        tags: ['Users'],
+        summary: 'Delete a user',
+        operationId: 'usersDeleteUser',
+        ...cliRoute({
+          command: 'user delete',
+          flags: {
+            userId: { name: 'user' },
+            confirm: { description: '`true`, to confirm deleting the user.' },
+          },
+          examples: ['user delete u-12 --confirm true'],
+        }),
+        description: 'Requires `confirm=true`.',
+        responses: {
+          204: emptyResponse('The user was deleted.'),
+          ...apiErrorResponses,
+          400: apiErrorResponse(
+            400,
+            'The application has not configured user deletion (`USER_DELETION_NOT_CONFIGURED`), the caller deletes their own account (`SELF_DELETE_NOT_ALLOWED`), a role scope refuses, or the user is the last assignment of a Permission Set that must stay in use (`LAST_ASSIGNMENT`); all `FAILED_PRECONDITION`.',
+          ),
+          404: apiErrorResponse(404),
+        },
+      }),
+      apiValidator('param', UserParams),
+      apiValidator('header', BareIdempotencyKeyHeader),
+      apiValidator('query', DeleteUserQuery),
+      async (context) => {
+        const { userId } = context.req.valid('param');
+        await submitUserChange(
+          container,
+          context,
+          context.req.valid('query'),
+          async (users) => {
+            await users.remove(userId, actorOf(context));
+            return null;
+          },
+        );
+        logUserSecurityEvent(container, context, 'user.delete', userId);
+        return context.body(null, 204);
+      },
+    ),
+  );
+
+export default usersDeleteUser;

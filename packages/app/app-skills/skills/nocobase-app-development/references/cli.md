@@ -33,12 +33,16 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 | Add, remove or update a plugin                                        | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update` |
 | Check a plugin's registration without changing anything               | `pnpm nocobase plugin inspect <name> --json`                                           |
 | Remove a direct NocoBase package that is not a plugin                 | `pnpm nocobase package remove <package>`                                               |
+| Change a page or an API route a plugin provides                       | `pnpm nocobase plugin eject`; see [plugin overrides](plugin-overrides.md)              |
+| Check the overrides, also after a plugin upgrade                      | `pnpm nocobase plugin eject --check`, `plugin eject --status`                          |
 | Refresh `.agents/skills/` after an install or upgrade                 | `pnpm nocobase skills sync`                                                            |
 | Build for another platform, or re-check an existing `dist/`           | `pnpm build --target <platform>`; `pnpm nocobase dist retarget`, `dist check`          |
 | Give the application a command line of its own, for people and agents | declare `nocobase.cli` in `package.json`, then `pnpm nocobase cli link`; see below     |
 | Pack that CLI, or the agent runner, for the application to serve      | `pnpm nocobase cli build`, `pnpm nocobase cli build --runner`, `--universal`           |
 
 Every command listed takes `--connection <name>` or `--all` where connections apply; without either it acts on the default connection.
+
+`plugin eject` takes the short plugin name (`users`) like `plugin register` and never runs plugin code. Its modes are `--list`, `<package> <unit...>`, `--remove`, `--status`, `--merged`, `--check` and `--sync`, with `--dry-run` to preview a change; `pnpm nocobase plugin eject --help` describes each.
 
 ## Conventions an agent relies on
 

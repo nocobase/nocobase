@@ -37,6 +37,7 @@ Preinstalled plugins belong in devDependencies and provide Skills. Run `pnpm noc
 | `dist retarget`, `dist check`                                              | no              |                                                                                                                          |
 | `cli build`, `cli link`                                                    | no              | Pack or link the application's own CLI (`nocobase.cli`); `cli build --runner` packs `nocobase-runner`                    |
 | `plugin register`, `plugin unregister`, `plugin remove`, `plugin inspect`  | no              | Take `--dir`, or `--workspace-root` with `--app` in this repository                                                      |
+| `plugin eject`                                                             | no              | Takes `--dir`, or `--workspace-root` with `--app`; copies a plugin's page or API route into the application              |
 | `plugin update`                                                            | no              | Takes `--dir`; no `--workspace-root` or `--app`                                                                          |
 | `package remove`, `skills sync`                                            | no              |                                                                                                                          |
 | `app <name>`                                                               | yes             | The application's own commands, from `cli/commands/`                                                                     |
@@ -136,6 +137,26 @@ A command name nested with `:`, such as `export:csv`, sits in a nested topic, `a
 `plugin register` places enabled plugins in `dependencies`. With `--disabled` it installs the plugin in `devDependencies` and synchronizes Skills. Registering again moves an old `devDependencies` declaration into `dependencies`; without `--version` an ordinary application keeps the declared range. `--no-install` fixes the manifest without running the package manager, leaving the lockfile to the caller. The CLI parses and edits the client, server and CLI composition roots and formats them with the application's Prettier when available. Registration works without an application TypeScript installation.
 
 `plugin update` upgrades one plugin, given by full name or short name, or every registered plugin when no name is given, and then synchronizes its Skills.
+
+`plugin eject` copies one page or API endpoint of an installed plugin into the application, where the copy takes the place of the plugin's. A plugin lists what can be ejected under `nocobase.ejectable` in its `package.json`, `{ "client": { "<route name>": "client/<file>" }, "server": { "<operationId>": "server/<file>" } }`; the command reads that manifest and the listed files and never runs plugin code. A copy goes to `client/overrides/<package>/` or `server/overrides/<package>/` at the path it has in the plugin, below a first line recording its origin:
+
+```ts
+// Ejected from @nocobase/app-plugin-users@2.0.0-beta.26: client/pages/users/user-form.tsx (sha256:1a2b3c4d5e6f) units: settingsUserCreate, settingsUserEdit
+```
+
+The command generates `client/overrides/index.ts` and `server/overrides/index.ts` from what is on disk: the copies, and the route overrides an application writes by hand under `server/overrides/_app/`.
+
+| Mode                           | Does                                                                                                  |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `<package> --list`             | Lists the units, and where each ejected one was copied                                                |
+| `<package> <unit...>`          | Ejects the units                                                                                      |
+| `<package> <unit...> --remove` | Deletes a copy, saying when it had local changes                                                      |
+| `--status`                     | Compares each copy with the installed plugin's file                                                   |
+| `<package> <unit...> --merged` | Records that an upstream change was merged into the copy                                              |
+| `--check`                      | Fails, one line per problem, when the directories, the registrations and the installed plugins differ |
+| `--sync`                       | Regenerates the registrations                                                                         |
+
+`--dry-run` previews a change. `validateEjectableManifest(packageDirectory)` and `checkEjectedCopies(appRoot)` from `@nocobase/app-cli/testing` give a plugin's and an application's tests the same checks.
 
 `skills sync` scans the `@nocobase/*` packages the application declares directly in `dependencies`, `devDependencies` and `optionalDependencies`, plus the registered plugins, and copies their Skills into `.agents/skills/`. `--package @nocobase/app-skills` limits it to one package and `--plugin workflow` to one registered plugin. It records which package each Skill came from in `.agents/.skills-sync.json`, so a Skill whose package is gone is removed, and mirrors each Skill into `.claude/skills/` as a relative symbolic link, because Claude Code reads only `.claude/skills/`. A Skill an application wrote itself, without the `nocobase-` prefix, is never touched, and a `nocobase-` name already taken by a real directory is an error rather than an overwrite. A packaged application CLI (a package declaring `nocobase.cli`, such as `@nocobase/studio-cli`) contributes no Skills: its `skills/` is for the people and agents who use that command, not for developing the application that depends on it.
 

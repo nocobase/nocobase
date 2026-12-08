@@ -1,6 +1,6 @@
 ---
 name: nocobase-app-plugin-users
-description: Integrate the Users plugin into a NocoBase App, use or replace its User management pages under System settings, configure their permissions, add an application-owned role scope through the public Server contracts, or let people choose a set of users (approvers, recipients) with the user scope picker and resolution service, including registering a new way to choose people such as by department.
+description: Integrate the Users plugin into a NocoBase App, use, change or replace its User management pages and API routes under System settings, configure their permissions, add an application-owned role scope through the public Server contracts, or let people choose a set of users (approvers, recipients) with the user scope picker and resolution service, including registering a new way to choose people such as by department.
 metadata:
   short-description: Integrate reusable user administration
 ---
@@ -14,26 +14,13 @@ user, account, or Session storage.
 
 ## Public surfaces
 
-- Client registration factory and `UsersClientOptions`:
-  `@nocobase/app-plugin-users/client`. It contributes the User management
-  pages under System settings and the public invitation page at
-  `/invite/:token`.
-- Route ids of the User management pages, from
-  `@nocobase/app-plugin-users/client`: `USERS_ROUTE_ID` (the list at
-  `/settings/users`), `USER_CREATE_ROUTE_ID` (the New user dialog at
-  `/settings/users/create`) and `USER_EDIT_ROUTE_ID` (the Edit user drawer at
-  `/settings/users/:userId/edit`).
-- `UserForm`, the page component behind both the New user dialog and the Edit
-  user drawer, and `RoleSelection`, its searchable role picker, from
-  `@nocobase/app-plugin-users/client`, for a replacement page that keeps the
-  plugin's validation and role selection.
-- Typed API client: `UsersClient` and its types from
-  `@nocobase/app-plugin-users/client/user-client`.
-- Server contracts: `userManagementServiceToken`,
-  `userRoleScopeRegistryToken`, `UserRoleScope`, and related types from
-  `@nocobase/app-plugin-users/server/tokens`.
+- Client registration factory and `UsersClientOptions`: `@nocobase/app-plugin-users/client`. It contributes the User management pages under System settings and the public invitation page at `/invite/:token`.
+- Route ids of the User management pages, from `@nocobase/app-plugin-users/client`: `USERS_ROUTE_ID` (the list at `/settings/users`), `USER_CREATE_ROUTE_ID` (the New user dialog at `/settings/users/create`) and `USER_EDIT_ROUTE_ID` (the Edit user drawer at `/settings/users/:userId/edit`).
+- What the pages and the API routes are built from, each export with a doc comment: the hooks and components of `@nocobase/app-plugin-users/client`, and the guards, helpers and schemas of `@nocobase/app-plugin-users/server/route-kit`. See [Customize the User management pages](#customize-the-user-management-pages).
+- Typed API client: `UsersClient` and its types from `@nocobase/app-plugin-users/client` (also `@nocobase/app-plugin-users/client/user-client`).
+- Server contracts: `userManagementServiceToken`, `userRoleScopeRegistryToken`, `UserRoleScope`, and related types from `@nocobase/app-plugin-users/server/tokens`.
 - Accounts from server code, such as demo accounts in sample data: `container.resolve(userManagementServiceToken).create({ name, email, password, username?, roleScopes? })` returns the managed user with its `id`. `roleScopes: { app: ['<permission set id>'] }` assigns the direct roles in the same call, and the permission sets must already exist. Register the work on `sampleDataToken` from `@nocobase/app-server/sample-data`: a seed's restricted database context cannot reach the service.
-- HTTP API: `GET /api/users` (`page`, `pageSize`, `q`, `status`, `roleScope`, `role`, `sort=name`, `order=asc|desc`; answers `{ data, meta: { page, pageSize, total } }`), `GET /api/users/options`, `GET /api/users/:userId` (latest managed profile and role scopes, requires `user/read`, 404 for absent accounts), `POST /api/users`, `PATCH /api/users/:userId`, `DELETE /api/users/:userId?confirm=true`, `POST /api/users/:userId/disable|enable|resetPassword|revokeSessions`, and `PUT /api/users/:userId/roleScopes/:scope`. The running application documents each one, with request and response schemas, at `/api/swagger/docs` (JSON at `/api/swagger`) under the `Users` tag. Failures use the standard error body; branch on `error.reason`, such as `USER_NOT_FOUND`, `SELF_DELETE_NOT_ALLOWED`, `LAST_ASSIGNMENT` or `USER_EMAIL_CONFLICT`.
+- HTTP API: `GET /api/users` (`page`, `pageSize`, `q`, `status`, `roleScope`, `role`, `sort=name`, `order=asc|desc`; answers `{ data, meta: { page, pageSize, total } }`), `GET /api/users/options`, `GET /api/users/:userId` (latest managed profile and role scopes, requires `user/read`, 404 for absent accounts), `POST /api/users`, `PATCH /api/users/:userId`, `DELETE /api/users/:userId?confirm=true`, `POST /api/users/:userId/disable|enable|resetPassword|revokeSessions`, and `PUT /api/users/:userId/roleScopes/:scope`. The running application documents each one, with request and response schemas, at `/api/swagger/docs` (JSON at `/api/swagger`) under the `Users` tag. Failures use the standard error body; branch on `error.reason`, such as `USER_NOT_FOUND`, `SELF_DELETE_NOT_ALLOWED`, `LAST_ASSIGNMENT` or `USER_EMAIL_CONFLICT`. A write takes an `Idempotency-Key` header, required when the application keeps operation receipts, of the form `<13-digit Unix milliseconds>.<UUID v4>`; the `nocobase-app-development` Skill's `references/submission.md` describes it.
 
 `UsersClient.update(userId, { name?, username?, email?, roleScopes? })` supports one atomic editor Save. Profile fields require `update`; submitted `roleScopes` additionally require `assign-role`. A roles-only payload requires `assign-role` without `update`. The service validates scope values, runs each applicable target-account guard, and commits profile changes and all submitted scope replacements in the caller-owned transaction, notifying permission clients only after commit. Omitted scopes are preserved. Keep the existing per-scope PUT for callers needing only one scope. Do not implement a combined Save as sequential profile and role requests: a later failure would leave a partially saved account.
 
@@ -47,37 +34,29 @@ Every HTTP route requires Authentication and Authorization. Routes check the `us
 2. Grant only the `user` actions those roles need, on `{ type: 'user', id: '*' }` because `user` is a record type. The plugin creates no roles and grants no access by itself.
 3. User management is ready once the plugin is registered: `users()` adds it to the Accounts and permissions category of System settings at `/settings/users`, with its page access (`read` on `user`, and `create` for the New user dialog). Do not declare another `/settings/users` route in the App; a duplicate path is a conflict.
 
-## Replace a User management page
-
-Replace a page, not the route: pass `routeComponentOverrides` to `defineAppRuntime()` in the App's `client/runtime.ts`, keyed by the exported route ids, as section 10 of the `nocobase-app-development` Skill's pages and routes reference (`references/frontend/references/page.md`) describes. The path, page access, navigation, dialog or drawer presentation and breadcrumb stay the plugin's, and the pages that are not replaced stay the plugin's own; replacing only the list keeps the plugin's New user dialog and Edit user drawer.
-
-```ts
-// client/route-overrides.ts
-import { USERS_ROUTE_ID } from '@nocobase/app-plugin-users/client';
-import {
-  defineClientRouteComponentOverrides,
-  type AppClientRouteComponentOverrideDefinition,
-} from '@nocobase/app-client/plugins';
-
-const routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinition[] =
-  defineClientRouteComponentOverrides([
-    {
-      routeId: USERS_ROUTE_ID,
-      componentEntry: './client/pages/members/index',
-      componentLoader: () => import('./pages/members/index.js'),
-    },
-  ]);
-
-export default routeComponentOverrides;
-```
-
-Import it in `client/runtime.ts` and add `routeComponentOverrides` to the existing `defineAppRuntime({ … })`, keeping every other option. Add `USER_CREATE_ROUTE_ID` or `USER_EDIT_ROUTE_ID` entries to replace those pages as well.
-
-Build a replacement on `UsersClient`; a replacement form can render `UserForm` or `RoleSelection` rather than repeating the validation and role picker. A replaced list keeps linking to `create` and `:userId/edit` under its own path and renders `<Outlet />` where the plugin's dialog and drawer should mount; without it they never open. To refresh the list after a save, pass `<Outlet context={{ reload }} />` (the `UserFormOutletContext` type), where `reload(updated?)` re-fetches the list or shows `updated` in place; without `reload` the form still saves and closes, and the list refreshes on its next load. To change wording only, override the plugin's translations instead of replacing a page.
-
 The invitation page reports results through `useToaster()` from `@nocobase/app-client`, so the App needs the `@nocobase/app-client` that exports it and registers a toaster service, as the templates do: `client/lib/toaster.ts` from the template, and `this.app.container.instance(toasterToken, createToaster())` in the `register()` of `client/service-provider.ts`, with the `Toaster` component mounted in `client/react-providers.ts`. Without the registration nothing throws, but its toasts are only logged to the browser console.
 
 The default `app` permission-set scope is supplied by Users whenever the Authorization plugin's `authorizationToken` is available. Do not copy a user-roles Provider into an application. Set `users.permissionSets: false` to replace the default with an application-owned scope.
+
+## Customize the User management pages
+
+Pick the first that does the job:
+
+1. **Wording only**: override the plugin's translations in the application's locale files (`overrides['@nocobase/app-plugin-users']`).
+2. **The plugin's page or endpoint with changes**, such as a column, a form field or another rule: eject it and edit the copy, as the `nocobase-app-development` Skill's `references/plugin-overrides.md` describes. `pnpm nocobase plugin eject users --list` names every page and endpoint.
+3. **A different page**: write it on `UsersClient` and register it with a hand-written `routeComponentOverrides` entry, as section 10 of that Skill's `references/frontend/references/page.md` describes. A replaced list keeps linking to `create` and `:userId/edit` and renders `<Outlet context={{ reload }} />` (`UserFormOutletContext`) where the dialog and drawer mount.
+
+What a copy is changed through:
+
+| Copy                                                                         | Change it through                                                                                                                                                                |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The list, `settingsUsers`                                                    | Its `columns` array; `useUsersList<TUser>()` holds loading, filters, paging and sorting, typed by the row the list endpoint returns                                              |
+| The form, `settingsUserCreate` and `settingsUserEdit` (one file; eject both) | `useUserForm<TUser, TExtra>({ extraFields, validate })` carries added fields through validation and saving; render each with `UserFormTextField`                                 |
+| An endpoint, such as `usersListUsers` or `usersUpdateUser`                   | The schemas of `@nocobase/app-plugin-users/server/route-kit`, extended with `.extend()`, and `submitUserChange(..., { transaction: true })`, whose callback gets the transaction |
+
+Data an application adds about a user lives in a table of its own keyed by the user's id, created by an application migration; never alter Authentication's `user` table. A page that shows or saves that data needs the endpoints to return and accept it, so eject `usersListUsers`, `usersGetUser`, `usersCreateUser` and `usersUpdateUser` as the change requires, and write the data with the transaction `submitUserChange()` hands over, so it commits or rolls back with the user.
+
+Limits: the list request carries only the plugin's own filters and sorts by name only, so give an added column `enableSorting: false`; a server error on an added form field shows at form level unless `validate` catches it first.
 
 ## Choose people with a user scope
 
@@ -218,7 +197,7 @@ New accounts register directly from the invitation link with a name and password
 - A plugin that owns organizational data, such as departments or a reporting
   line, owns the user scope types built on it, on both server and client.
 - The App or business plugin owns role definitions, role grants, assignments,
-  any replacement of a User management page, and role-specific invariants.
+  its ejected copies and any replacement of a User management page, and role-specific invariants.
 - The plugin's `skills/` source is authoritative. `.agents/skills/` is a
   synchronized copy and must not be edited.
 
