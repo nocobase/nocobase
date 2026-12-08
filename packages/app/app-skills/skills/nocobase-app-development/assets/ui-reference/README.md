@@ -8,10 +8,12 @@ Copy each directory into the matching application directory: `client/pages/ui-re
 
 ## Dependencies
 
-The example brings everything it uses beyond the Default template, except two shadcn primitives the template does not ship. Add them once, format the files they create, and move the packages they install from `dependencies` to `devDependencies`, since client code is bundled:
+The example brings everything it uses beyond the Default template, except two shadcn primitives the template does not ship. Add them once, fix and format the files they create (the generated `chart.tsx` carries two type assertions the template's `pnpm lint` rejects), and move the packages they install from `dependencies` to `devDependencies`, since client code is bundled:
 
 ```bash
 yes n | pnpm exec shadcn add calendar chart
+pnpm exec oxlint --type-aware --fix client/components/ui/calendar.tsx client/components/ui/chart.tsx
+pnpm exec prettier --write client/components/ui/calendar.tsx client/components/ui/chart.tsx
 ```
 
 - `calendar` (`react-day-picker`, `date-fns`): the `DatePicker` in `client/components/date-picker.tsx` composes it in the template's `Popover`, and `client/lib/date-only.ts` converts its dates to `'yyyy-MM-dd'`.

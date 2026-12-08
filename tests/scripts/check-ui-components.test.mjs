@@ -550,7 +550,7 @@ test('rejects a plain form that bypasses the route overlay discard question, a F
   );
   assert.match(
     result.findings[1].replacement,
-    /FeedbackForm.*savedValues.*M7\.4/,
+    /FeedbackForm.*savedValues.*T3\.9/,
   );
   assert.match(
     result.findings[2].replacement,
