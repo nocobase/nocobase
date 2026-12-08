@@ -2,12 +2,12 @@ import type { AuthEnv } from '@nocobase/app-plugin-authentication';
 import { Hono, type MiddlewareHandler } from 'hono';
 import type { InAppRouterEnv } from './route-kit/messages.js';
 import type { InAppStore } from './store.js';
-import { notificationInAppListMessagesRoute } from './route-kit/messages.js';
-import { notificationInAppCountUnreadMessagesRoute } from './route-kit/messages.js';
-import { notificationInAppMarkAllMessagesReadRoute } from './route-kit/messages.js';
-import { notificationInAppMarkMessageReadRoute } from './route-kit/messages.js';
-import { notificationInAppMarkMessageUnreadRoute } from './route-kit/messages.js';
-import { notificationInAppDeleteMessageRoute } from './route-kit/messages.js';
+import { notificationInAppListMessagesRoute } from './routes/messages/list.js';
+import { notificationInAppCountUnreadMessagesRoute } from './routes/messages/count-unread.js';
+import { notificationInAppMarkAllMessagesReadRoute } from './routes/messages/mark-all-read.js';
+import { notificationInAppMarkMessageReadRoute } from './routes/messages/mark-read.js';
+import { notificationInAppMarkMessageUnreadRoute } from './routes/messages/mark-unread.js';
+import { notificationInAppDeleteMessageRoute } from './routes/messages/delete.js';
 export interface CreateInAppRouterOptions {
   /**
    * Authenticates every inbox request and sets `auth` on the context, answering 401 itself when nobody is signed in.

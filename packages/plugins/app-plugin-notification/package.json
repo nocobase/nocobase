@@ -209,11 +209,11 @@
     },
     "#lib/*": {
       "development": "./client/lib/*.js",
-      "default": "./dist/client/lib/*.js"
+      "default": "./client/lib/*.js"
     },
     "#hooks/*": {
       "development": "./client/hooks/*.js",
-      "default": "./dist/client/hooks/*.js"
+      "default": "./client/hooks/*.js"
     }
   }
 }

@@ -1,6 +1,6 @@
 import { Hono, type MiddlewareHandler } from 'hono';
-import { notificationsListLogsRoute } from './route-kit/logs.js';
-import { notificationsGetLogRoute } from './route-kit/logs.js';
+import { notificationsListLogsRoute } from './routes/logs/list.js';
+import { notificationsGetLogRoute } from './routes/logs/get.js';
 import type { NotificationRouterOptions } from './route-kit/logs.js';
 
 const passThrough: MiddlewareHandler = async (_context, next) => {

@@ -1,12 +1,72 @@
-import { inAppNotificationStoreToken } from '@nocobase/app-plugin-notification-in-app/server/route-kit/messages';
-import { Hono } from 'hono';
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authenticationToken,
+  type AuthEnv,
+} from '@nocobase/app-plugin-authentication';
+import {
+  inAppNotificationErrorHandler,
+  InboxMessageParams,
+  InboxMessageSchema,
+  inboxDescription,
+  inboxErrorResponses,
+  messageNotFound,
+  messageNotFoundResponse,
+  requireInboxUser,
+  tags,
+  inAppNotificationStoreToken,
+  type InAppRouterEnv,
+  type InAppStore,
+} from '@nocobase/app-plugin-notification-in-app/server/route-kit/messages';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
+  apiValidator,
+  cliRoute,
+  dataResponse,
   defineApiRoutes,
+  describeRoute,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import { notificationInAppMarkMessageUnreadRoute } from '@nocobase/app-plugin-notification-in-app/server/route-kit/messages';
+import { Hono, type MiddlewareHandler } from 'hono';
+
+/** Build the endpoint for the plugin and its standalone router. */
+export function notificationInAppMarkMessageUnreadRoute(
+  store: InAppStore,
+  authenticate: MiddlewareHandler<AuthEnv>,
+  path: string,
+): Hono<InAppRouterEnv> {
+  const router = new Hono<InAppRouterEnv>();
+
+  return router.onError(inAppNotificationErrorHandler).post(
+    path,
+    authenticate,
+    requireInboxUser,
+    describeRoute({
+      tags,
+      summary: 'Mark a message unread',
+      operationId: 'notificationInAppMarkMessageUnread',
+      description: inboxDescription,
+      ...cliRoute({
+        command: 'inbox mark-unread',
+        flags: { messageId: { name: 'message' } },
+      }),
+      responses: {
+        200: dataResponse(InboxMessageSchema, 'The message after the change.'),
+        ...inboxErrorResponses,
+        404: messageNotFoundResponse,
+      },
+    }),
+    apiValidator('param', InboxMessageParams),
+    async (context) => {
+      const { messageId } = context.req.valid('param');
+      const updated = await store.update({
+        id: messageId,
+        userId: context.var.notificationUserId,
+        action: 'unread',
+      });
+      if (!updated) throw messageNotFound(context);
+      return context.json({ data: updated });
+    },
+  );
+}
 
 const route: AppApiRouteContribution<AppPluginApplication> =
   defineApiRoutes<AppPluginApplication>(({ container }) =>
