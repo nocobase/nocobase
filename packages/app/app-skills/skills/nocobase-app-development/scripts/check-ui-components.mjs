@@ -306,8 +306,8 @@ export function inspectSource(parser, text, file, root) {
   }
 
   /**
-   * An element out of sight: a `hidden` attribute, or a static `sr-only` class that no variant reverses
-   * (`sm:not-sr-only` shows the native control from that width on).
+   * An element out of sight: a `hidden` attribute, or a static `sr-only` class that no `not-sr-only` reverses, whatever
+   * its variants or important modifier (`sm:not-sr-only`, `sm:not-sr-only!`, `!not-sr-only` show the native control).
    */
   function concealed(node) {
     const hidden = attribute(node, 'hidden');
@@ -318,7 +318,7 @@ export function inspectSource(parser, text, file, root) {
     );
     return (
       classes.includes('sr-only') &&
-      !classes.some((name) => /(^|:)not-sr-only$/.test(name))
+      !classes.some((name) => name.includes('not-sr-only'))
     );
   }
 

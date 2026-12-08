@@ -102,10 +102,22 @@ test('accepts a concealed file input opened by a Button, but not a visible one',
     <input type="file"/><input type="file" hidden={false}/><input type="file" className="not-sr-only"/>
     <input type="text" className="sr-only"/>
     <input type="file" className="sr-only sm:not-sr-only"/><input type="file" className="not-sr-only sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only!"/><input type="file" className="sr-only !not-sr-only"/>
+    <input type="file" className="sr-only md:hover:not-sr-only!"/>
   </>`);
   assert.deepEqual(
     result.findings.map((item) => `${item.tag}:${item.line}`),
-    ['input:3', 'input:3', 'input:3', 'input:4', 'input:5', 'input:5'],
+    [
+      'input:3',
+      'input:3',
+      'input:3',
+      'input:4',
+      'input:5',
+      'input:5',
+      'input:6',
+      'input:6',
+      'input:7',
+    ],
   );
 });
 
