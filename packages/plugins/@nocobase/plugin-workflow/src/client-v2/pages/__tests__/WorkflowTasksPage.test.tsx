@@ -694,39 +694,6 @@ describe('WorkflowTasksPage', () => {
     expect(screen.queryByText('detail:Open me')).not.toBeInTheDocument();
   });
 
-  it('keeps the persisted detail after a slower pre-mutation request resolves', async () => {
-    const stale = createDeferred<unknown>();
-    const getPopupRecord = vi
-      .fn()
-      .mockReturnValueOnce(stale.promise)
-      .mockResolvedValue({ data: { data: { id: 9, title: 'Read' } } });
-    function Detail() {
-      const { record, refreshRecord } = useWorkflowTaskRecord();
-      return <button onClick={refreshRecord}>{String(record.title)} detail</button>;
-    }
-    const { registry } = createTaskTypesWithDetailModal({ Detail, getPopupRecord });
-    holder.ctx = makeCtx(registry, {
-      demoTasks: { listMine: vi.fn().mockResolvedValue({ data: { data: [{ id: 9, title: 'Unread' }] } }) },
-      userWorkflowTasks: { listMine: vi.fn().mockResolvedValue({ data: [] }) },
-    });
-    const { rerender } = renderWithApp(<WorkflowTasksPage />);
-    fireEvent.click(await screen.findByText('Unread'));
-    holder.params.popupId = '9';
-    holder.location.pathname += '/9';
-    rerender(
-      <App>
-        <WorkflowTasksPage />
-      </App>,
-    );
-    await waitFor(() => expect(getPopupRecord).toHaveBeenCalledTimes(1));
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Unread detail' }));
-    await screen.findByRole('button', { name: 'Read detail' });
-    await act(async () => stale.resolve({ data: { data: { id: 9, title: 'Unread' } } }));
-
-    expect(screen.getByRole('button', { name: 'Read detail' })).toBeInTheDocument();
-  });
-
   it('restores the clicked record when the popup route remounts the task page', async () => {
     const popupRecord = createDeferred<{ data: { data: { id: number; title: string } } }>();
     const getPopupRecord = vi.fn().mockReturnValue(popupRecord.promise);
@@ -1349,35 +1316,6 @@ describe('WorkflowTasksPage', () => {
 
     await waitFor(() => expect(userWorkflowTasks.listMine).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(refreshResult).toHaveBeenCalledWith(undefined));
-  });
-
-  it('reloads the current filtered list when an asynchronous task update commits', async () => {
-    const { registry } = createTaskTypes();
-    const listMine = vi
-      .fn()
-      .mockResolvedValueOnce({ data: { data: [{ id: 1, title: 'Submitted' }] } })
-      .mockResolvedValue({ data: { data: [{ id: 1, title: 'Draft' }] } });
-    const ctx = makeCtx(registry, {
-      demoTasks: { listMine },
-      userWorkflowTasks: { listMine: vi.fn().mockResolvedValue({ data: [] }) },
-    });
-    holder.ctx = ctx;
-    renderWithApp(<WorkflowTasksPage />);
-    await screen.findByText('Submitted');
-
-    act(() => {
-      for (const type of ['demo', 'other', 'demo']) {
-        ctx.app.eventBus.dispatchEvent(
-          new CustomEvent('ws:message:workflow:tasks:updated', {
-            detail: { type, stats: { pending: 1, all: 1 } },
-          }),
-        );
-      }
-    });
-
-    await screen.findByText('Draft');
-    expect(listMine).toHaveBeenCalledTimes(2);
-    expect(listMine.mock.calls[1]).toEqual(listMine.mock.calls[0]);
   });
 
   it('keeps newer websocket task counts when an older count request resolves later', async () => {

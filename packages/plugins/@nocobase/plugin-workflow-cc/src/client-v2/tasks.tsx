@@ -304,9 +304,7 @@ function WorkflowCcTaskItem() {
   const { record } = useWorkflowTaskRecord();
   const { nodes, tempAssociationSources, workflow } = useCcTaskFlowModelContext(record);
   const taskCardUid = getStringValue(record, 'node.config.taskCardUid');
-  const taskCardReloadKey = [record.id, record.status, record.updatedAt, getStringValue(record, 'node.updatedAt')].join(
-    '|',
-  );
+  const taskCardReloadKey = getStringValue(record, 'node.updatedAt');
 
   const handleModelLoaded = useCallback(
     (model: FlowModel) => {
@@ -345,7 +343,7 @@ function WorkflowCcTaskItem() {
 }
 
 function WorkflowCcTaskDetailActions() {
-  const { record, refresh, refreshRecord, openRecord } = useWorkflowTaskRecord();
+  const { record, refresh, openRecord } = useWorkflowTaskRecord();
   const ctx = useFlowContext() as WorkflowTaskFlowContext | undefined;
   const { message } = App.useApp();
   const t = useT();
@@ -370,13 +368,11 @@ function WorkflowCcTaskDetailActions() {
       await ctx?.api.resource('workflowCcTasks')[action]?.({
         filterByTk: recordId,
       });
-      if (!refreshRecord) {
-        openRecord?.({
-          ...record,
-          status: status === CC_TASK_STATUS.READ ? CC_TASK_STATUS.UNREAD : CC_TASK_STATUS.READ,
-        });
-      }
-      await Promise.all([refreshRecord?.(), refresh?.()]);
+      openRecord?.({
+        ...record,
+        status: status === CC_TASK_STATUS.READ ? CC_TASK_STATUS.UNREAD : CC_TASK_STATUS.READ,
+      });
+      await refresh?.();
     } catch (error) {
       console.error('Failed to update workflow CC task status', error);
       message.error(t('Load failed'));
@@ -544,11 +540,7 @@ function WorkflowCcTaskDetail() {
 
     return (
       <Flex data-testid="workflow-cc-detail-content" vertical gap={0} style={{ gap: 0 }}>
-        <RemoteFlowModelRenderer
-          key={[record.id, record.status].join('|')}
-          uid={ccUid}
-          onModelLoaded={handleModelLoaded}
-        />
+        <RemoteFlowModelRenderer uid={ccUid} onModelLoaded={handleModelLoaded} />
         <Flex justify="end">
           <WorkflowCcTaskDetailActions />
         </Flex>
