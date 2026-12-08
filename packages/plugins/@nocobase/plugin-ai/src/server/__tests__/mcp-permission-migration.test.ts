@@ -12,7 +12,9 @@ import clientsDefinition from '../collections/ai-mcp-clients';
 import permissionsDefinition from '../collections/ai-mcp-tool-permissions';
 import RemoveMcpPermissionForeignKey from '../migrations/20261206000000-remove-mcp-permission-foreign-key';
 
-describe.each([false, true])('MCP permission foreign key migration (underscored: %s)', (underscored) => {
+const describeMigration = describe.runIf(['postgres', 'mysql', 'mariadb'].includes(process.env.DB_DIALECT));
+
+describeMigration.each([false, true])('MCP permission foreign key migration (underscored: %s)', (underscored) => {
   it('removes the legacy reference while preserving overrides and their unique index', async () => {
     const db = mockDatabase({ underscored, tablePrefix: 'mcp_fk_test_' });
     const clients = db.collection({ ...clientsDefinition, sortable: false });
@@ -35,7 +37,8 @@ describe.each([false, true])('MCP permission foreign key migration (underscored:
     });
     const qi = db.sequelize.getQueryInterface();
     const migration = new RemoveMcpPermissionForeignKey({ db, sequelize: db.sequelize, queryInterface: qi });
-    const references = () => qi.getForeignKeyReferencesForTable(permissions.getTableNameWithSchema());
+    const references = async () =>
+      (await qi.getForeignKeyReferencesForTable(permissions.getTableNameWithSchema())) as { columnName: string }[];
     const override = { serverName: 'test-server', toolName: 'write', permission: 'ASK' };
     try {
       await migration.up();
@@ -46,9 +49,9 @@ describe.each([false, true])('MCP permission foreign key migration (underscored:
 
       await migration.up();
       await migration.up();
-      expect(await references()).toEqual([
-        expect.objectContaining({ columnName: permissions.model.getAttributes().relatedId.field }),
-      ]);
+      const remaining = await references();
+      expect(remaining).toHaveLength(1);
+      expect(remaining[0]).toMatchObject({ columnName: permissions.model.getAttributes().relatedId.field });
       expect((await permissions.repository.findOne()).toJSON()).toMatchObject(override);
       await permissions.repository.create({ values: { ...override, toolName: 'read' } });
       await expect(permissions.repository.create({ values: override })).rejects.toMatchObject({

@@ -198,7 +198,7 @@ describe.each([false, true])('global MCP tool permissions (underscored: %s)', (u
     await manager.updateMCPToolPermission('mcp-test-server-get-data', 'ASK');
     expect(
       await app.db.sequelize.getQueryInterface().getForeignKeyReferencesForTable(permissionModel().getTableName()),
-    ).toEqual([]);
+    ).toHaveLength(0);
     await app.db.getModel('aiMcpClients').destroy({ where: { name: 'test-server' }, hooks: false });
     expect(await permissions().count()).toBe(1);
     await clients().create({ values: { name: 'test-server', transport: 'http' } });
