@@ -426,7 +426,12 @@ export type AppClientRouteContribution =
 
 export interface AppClientRouteComponentOverrideDefinition {
   readonly routeId: string;
+  /** Loads the replacement page, whose default export is the component. The only field the runtime uses to load it. */
   readonly componentLoader: AppClientRouteComponentLoader;
+  /**
+   * The module `componentLoader` imports, as a path from the application root without an extension, such as
+   * `./client/pages/members/index`. Informational: it lets a tool find the source without calling the loader.
+   */
   readonly componentEntry?: string;
   /**
    * The replacement component's presentation. `'inherit'` keeps the presentation the overridden route declares (dialog,
