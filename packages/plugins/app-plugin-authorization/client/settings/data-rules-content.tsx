@@ -55,18 +55,22 @@ function RuleContent({ tab }: { readonly tab: RuleTab }): ReactElement {
  */
 export function DataRulesContent({
   t,
-}: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
+  renderRules = (tabs) => <RulePanels tabs={tabs} />,
+}: Pick<ReturnType<typeof useTranslation>, 't'> & {
+  readonly renderRules?: (tabs: readonly RuleTab[] | undefined) => ReactElement;
+}): ReactElement {
   return (
     <AuthorizationPage
       tab={DATA_RULES_TAB}
       description={t('settings.dataRulesDescription')}
     >
-      {(tabs) => <RulePanels tabs={tabs} />}
+      {renderRules}
     </AuthorizationPage>
   );
 }
 
-function RulePanels({
+/** Renders the current rule panel, with its address, tabs, and existing permission checks. */
+export function RulePanels({
   tabs,
 }: {
   readonly tabs: readonly RuleTab[] | undefined;

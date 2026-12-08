@@ -134,7 +134,7 @@ export const ConfiguredAccessQuery: Stripped<{
 // Response schemas. They describe what the routes send in the API document at `/api/swagger/docs`; nothing validates a
 // response against them.
 
-export const PermissionGrantSchema: z.ZodType = z
+export const PermissionGrantSchema: z.ZodObject = z
   .object({
     resource: ReferenceSchema,
     actions: z.array(
@@ -158,7 +158,7 @@ const writeOperation = z.enum([
   'revoke',
 ]);
 
-export const PermissionSetSchema: z.ZodType = z
+export const PermissionSetSchema: z.ZodObject = z
   .object({
     key: z.string(),
     revision: z.string().optional(),
@@ -187,7 +187,7 @@ export const PermissionSetSchema: z.ZodType = z
   })
   .meta({ ref: 'AuthorizationPermissionSet' });
 
-export const PermissionSetAssignmentSchema: z.ZodType = z
+export const PermissionSetAssignmentSchema: z.ZodObject = z
   .object({
     id: z.string(),
     subject: ReferenceSchema,
@@ -195,7 +195,7 @@ export const PermissionSetAssignmentSchema: z.ZodType = z
   })
   .meta({ ref: 'AuthorizationPermissionSetAssignment' });
 
-export const AuthorizationDecisionSchema: z.ZodType = z
+export const AuthorizationDecisionSchema: z.ZodObject = z
   .object({
     effect: z.enum(['permit', 'conditional', 'deny']).meta({
       description:
@@ -217,13 +217,13 @@ export const AuthorizationDecisionSchema: z.ZodType = z
   })
   .meta({ ref: 'AuthorizationDecision' });
 
-export const BatchDecisionSchema: z.ZodType = z.object({
+export const BatchDecisionSchema: z.ZodObject = z.object({
   resource: ReferenceSchema,
   action: z.string(),
   decision: AuthorizationDecisionSchema,
 });
 
-export const ConfiguredAccessSchema: z.ZodType = z
+export const ConfiguredAccessSchema: z.ZodObject = z
   .object({
     unrestricted: z.boolean().meta({
       description:
@@ -297,7 +297,7 @@ export const ConfiguredAccessSchema: z.ZodType = z
   })
   .meta({ ref: 'AuthorizationConfiguredAccess' });
 
-export const AuthorizationSnapshotSchema: z.ZodType = z
+export const AuthorizationSnapshotSchema: z.ZodObject = z
   .object({
     unrestricted: z.boolean().meta({
       description:

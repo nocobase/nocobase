@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import type {
-  AuthenticationProviderSummary,
   AuthenticationSettings,
   ConfigOrigin,
   SignInMethodText,
@@ -45,7 +44,7 @@ const TextSchema: z.ZodType<SignInMethodText> = z
 const setting = <TValue extends z.ZodType>(schema: TValue) =>
   z.object({ value: schema, origin: ConfigOriginSchema });
 
-export const AuthenticationSettingsSchema: z.ZodType<AuthenticationSettings> = z
+export const AuthenticationSettingsSchema: z.ZodObject = z
   .object({
     issues: z.array(
       z.object({
@@ -144,21 +143,24 @@ export const AuthenticationSettingsSchema: z.ZodType<AuthenticationSettings> = z
     ref: 'AuthenticationSettings',
     description:
       'The effective sign-in and authentication settings, where each comes from, and the problems to fix. Never holds a secret, a signing key, a client secret or a mail credential.',
-  });
+  }) satisfies z.ZodType<AuthenticationSettings>;
 
-export const AuthenticationProviderSchema: z.ZodType<AuthenticationProviderSummary> =
-  z
-    .object({
-      id: z.string().meta({
-        description: 'The provider id Better Auth links accounts with.',
-      }),
-      name: z.string(),
-      type: z.enum(['oidc', 'social']),
-    })
-    .meta({
-      ref: 'AuthenticationProvider',
-      description: 'A single sign-on or social provider a person can link.',
-    });
+export const AuthenticationProviderSchema: z.ZodObject<{
+  id: z.ZodString;
+  name: z.ZodString;
+  type: z.ZodEnum<{ oidc: 'oidc'; social: 'social' }>;
+}> = z
+  .object({
+    id: z.string().meta({
+      description: 'The provider id Better Auth links accounts with.',
+    }),
+    name: z.string(),
+    type: z.enum(['oidc', 'social']),
+  })
+  .meta({
+    ref: 'AuthenticationProvider',
+    description: 'A single sign-on or social provider a person can link.',
+  });
 
 export const AuthenticationProvidersMetaSchema: z.ZodObject<{
   total: z.ZodNumber;

@@ -8,7 +8,7 @@ Signed-in users manage their own keys in Personal settings › API keys, which t
 
 ## Ejectable pages and endpoints
 
-All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use.
+All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use. The key rules page uses `useKeyRules`, which lets an application add validation before saving its draft.
 
 Run `pnpm nocobase plugin eject api-keys --list` to list the units, or copy and register the units you want to customize.
 

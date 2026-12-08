@@ -3,18 +3,11 @@
  * and starts with, and after how many idle days keys are disabled. They act on keys made or rotated afterwards. Who
  * may do what is a role permission, not a rule, which the page says.
  */
-import { useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import type { useTranslation } from '@nocobase/i18n/client';
 import { InfoIcon } from 'lucide-react';
-import {
-  useCallback,
-  useEffect,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { type ReactElement, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import type { KeyRulesForm } from '../hooks/use-key-rules.js';
 
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
@@ -23,82 +16,30 @@ import { Skeleton } from '#components/ui/skeleton';
 import { ErrorAlert } from '../components/key-parts.js';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
-import { useApiKeysAdminApi, type KeyRules } from '../lib/admin-api.js';
 
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
 const MAX_CHOICES = [30, 90, 180, 365] as const;
 const DEFAULT_CHOICES = [7, 30, 90, 180, 365] as const;
 const IDLE_CHOICES = [30, 60, 90, 180] as const;
-type Draft = Omit<KeyRules, 'idleSince' | 'saved'>;
 
+/** Renders the API key rules form with the supplied state and actions. */
 export function KeyRulesContent({
   t,
-}: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
-  const admin = useApiKeysAdminApi();
-  const toaster = useToaster();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
-  const [rules, setRules] = useState<KeyRules>();
-  const [draft, setDraft] = useState<Draft>();
-  const [error, setError] = useState<unknown>();
-  const [saving, setSaving] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-  }, []);
-  useEffect(() => {
-    let active = true;
-    admin.rules().then(
-      (found) => {
-        if (!active) return;
-        setRules(found);
-        setDraft({
-          allowSameAsMe: found.allowSameAsMe,
-          personalMaxDays: found.personalMaxDays,
-          personalDefaultDays: found.personalDefaultDays,
-          idleDisableDays: found.idleDisableDays,
-        });
-      },
-      (failure: unknown) => {
-        if (active) setError(failure);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [admin, revision]);
-  const dirty =
-    rules !== undefined &&
-    draft !== undefined &&
-    (draft.allowSameAsMe !== rules.allowSameAsMe ||
-      draft.personalMaxDays !== rules.personalMaxDays ||
-      draft.personalDefaultDays !== rules.personalDefaultDays ||
-      draft.idleDisableDays !== rules.idleDisableDays);
-  const save = async () => {
-    if (!draft) return;
-    setSaving(true);
-    try {
-      const saved = await admin.saveRules(draft);
-      setRules(saved);
-      toaster.show({ type: 'success', title: t('rules.saved') });
-    } catch {
-      toaster.show({ type: 'error', title: t('rules.failed') });
-    } finally {
-      setSaving(false);
-    }
-  };
-  const update = (patch: Partial<Draft>) =>
-    setDraft((current) => {
-      if (!current) return current;
-      const next = { ...current, ...patch };
-      // The default cannot outlive the longest allowed.
-      if (
-        next.personalMaxDays !== null &&
-        next.personalDefaultDays > next.personalMaxDays
-      )
-        return { ...next, personalDefaultDays: next.personalMaxDays };
-      return next;
-    });
+  form,
+}: {
+  readonly t: ReturnType<typeof useTranslation>['t'];
+  readonly form: KeyRulesForm;
+}): ReactElement {
+  const {
+    draft,
+    dirty,
+    error,
+    mayManage,
+    reload,
+    reset,
+    save,
+    saving,
+    update,
+  } = form;
   const readOnly = !mayManage;
   return (
     <PageContainer>
@@ -186,19 +127,8 @@ export function KeyRulesContent({
           </Rule>
           {mayManage ? (
             <div className='flex flex-wrap justify-end gap-2 border-t pt-4'>
-              {dirty && rules ? (
-                <Button
-                  type='button'
-                  variant='outline'
-                  onClick={() =>
-                    setDraft({
-                      allowSameAsMe: rules.allowSameAsMe,
-                      personalMaxDays: rules.personalMaxDays,
-                      personalDefaultDays: rules.personalDefaultDays,
-                      idleDisableDays: rules.idleDisableDays,
-                    })
-                  }
-                >
+              {dirty ? (
+                <Button type='button' variant='outline' onClick={reset}>
                   {t('system.detail.discard')}
                 </Button>
               ) : null}

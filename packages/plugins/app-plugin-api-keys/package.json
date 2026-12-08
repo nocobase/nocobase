@@ -112,6 +112,10 @@
     "./client/page-parts/key-rules": {
       "types": "./client/pages/key-rules-content.tsx",
       "import": "./client/pages/key-rules-content.tsx"
+    },
+    "./client/use-key-rules": {
+      "types": "./client/hooks/use-key-rules.ts",
+      "import": "./client/hooks/use-key-rules.ts"
     }
   },
   "imports": {
@@ -186,6 +190,10 @@
       "./client/page-parts/key-rules": {
         "types": "./dist/client/pages/key-rules-content.d.ts",
         "import": "./client/pages/key-rules-content.tsx"
+      },
+      "./client/use-key-rules": {
+        "types": "./dist/client/hooks/use-key-rules.d.ts",
+        "import": "./client/hooks/use-key-rules.ts"
       }
     },
     "imports": {
