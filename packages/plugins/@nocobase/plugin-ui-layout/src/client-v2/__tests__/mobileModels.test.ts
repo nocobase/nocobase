@@ -4594,6 +4594,63 @@ describe('plugin-ui-layout mobile models', () => {
     expect(screen.queryByText('Business page')).toBeNull();
   });
 
+  it('adds workflow todos from the tab bar and opens the saved tab', async () => {
+    const routes: NocoBaseDesktopRoute[] = [];
+    let cachedRoutes: NocoBaseDesktopRoute[] = [];
+    const listeners = new Set<() => void>();
+    const createRoute = vi.fn(async (route: NocoBaseDesktopRoute) => {
+      routes.push(route);
+    });
+    const components = {
+      MobileWorkflowTasks: ({ mobileTabPath }: { mobileTabPath: string }) =>
+        mobileTabPath ? React.createElement('section', null, 'Task list') : null,
+      MobileWorkflowTasksBadge: () => React.createElement('span', null, '2 pending'),
+    };
+    window.localStorage.setItem(FLOW_SETTINGS_PREFERENCE_STORAGE_KEY, '1');
+    renderMobileLayoutWithRouteRepository(
+      {
+        listAccessible: () => cachedRoutes,
+        setRoutes: (next) => {
+          cachedRoutes = next;
+          listeners.forEach((listener) => listener());
+        },
+        subscribe: (listener) => listeners.add(listener),
+        unsubscribe: (listener) => listeners.delete(listener),
+        createRoute,
+      },
+      {
+        api: { request: async () => ({ data: { data: [...routes] } }) },
+        outletElement: React.createElement('div', null, 'Business page'),
+        beforeRender: (model) => {
+          model.flowEngine.context.app.getComponent = (name: keyof typeof components) => components[name];
+        },
+      },
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add mobile tab' }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Workflow todos/ }));
+    expect(await screen.findByLabelText('Title')).toHaveValue('Workflow todos');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(createRoute).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: NocoBaseDesktopRouteType.flowPage,
+          title: 'Workflow todos',
+          options: { mobileWorkflowTasks: true },
+        }),
+        { refreshAfterMutation: false },
+      ),
+    );
+    expect(await screen.findByText('Task list')).toBeVisible();
+    expect(await screen.findByRole('button', { name: /2 pending.*Workflow todos/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Add mobile tab' }));
+    await screen.findByRole('menuitem', { name: /Page/ });
+    expect(screen.queryByRole('menuitem', { name: /Workflow todos/ })).toBeNull();
+  });
+
   it('should provide mobile tab add menu items', () => {
     const t = (key: string) => `t:${key}`;
 
