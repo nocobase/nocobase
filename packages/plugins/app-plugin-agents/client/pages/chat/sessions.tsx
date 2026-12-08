@@ -89,6 +89,8 @@ export default function MyConversations(): ReactElement {
         selectConversation: select,
         pinned: [],
         draft: null,
+        // A new conversation here always shows its introduction, whatever the panel was last opened with.
+        emptyIntroHidden: false,
         composerRevision: revision,
         source: 'panel',
         registerComposer,

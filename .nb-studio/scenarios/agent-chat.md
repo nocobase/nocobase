@@ -206,7 +206,7 @@ function: Agent conversations
   {
     "key": "agent-chat.context-only",
     "title": "A user asks the agent from a page that hands over only its context",
-    "expected": "The chat panel opens on a new conversation showing only the page's context chip and an empty message box, without the \"What can … do for you?\" introduction; starting another new conversation from the panel shows the introduction again."
+    "expected": "The chat panel opens on a new conversation showing only the page's context chip and an empty message box, without the \"What can … do for you?\" introduction; starting another new conversation, in the panel or on My conversations, shows the introduction again."
   }
 ]
 ```
