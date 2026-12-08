@@ -9,11 +9,17 @@ export default defineSeed({
   name: '202612080003_ui_reference_member_role',
   transaction: true,
   async run(task) {
-    // Database-only runs can load application seeds without the authorization tables.
-    const client = await task.connection.client<{
-      schema: { hasTable(name: string): Promise<boolean> };
-    }>();
-    if (!(await client.schema.hasTable('authorizationPermissionSets'))) return;
+    // Database-only runs can load application seeds without the authorization plugin's Collections.
+    try {
+      await task.repository('authorizationPermissionSets').exists();
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        Reflect.get(error, 'code') === 'COLLECTION_NOT_FOUND'
+      )
+        return;
+      throw error;
+    }
     const definition = definePermissionSet('ui-reference-member')
       .title('UI reference member')
       .grant({
@@ -22,9 +28,11 @@ export default defineSeed({
       })
       .build();
     if (
-      await task
-        .repository('authorizationPermissionSets')
-        .exists({ filter: { key: definition.key } })
+      await task.query
+        .selectFrom('authorizationPermissionSets')
+        .select('key')
+        .where('key', '=', definition.key)
+        .executeTakeFirst()
     )
       return;
     const now = new Date();

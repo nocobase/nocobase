@@ -31,7 +31,6 @@ import { API, projectScope, useProjectFormat, type Project } from './model.js';
 import { ProjectFiles } from './project-files.js';
 import { ProjectUploads } from './project-uploads.js';
 import { ProjectStatusFlow } from './status-flow.js';
-import { ProjectStatusBadge } from './status-badge.js';
 
 export default function UiReferenceDetailPage(): ReactElement {
   const { t } = useTranslation();
@@ -126,10 +125,6 @@ export default function UiReferenceDetailPage(): ReactElement {
               <CardContent>
                 <FieldList
                   items={[
-                    {
-                      label: t('uiReference.status'),
-                      value: <ProjectStatusBadge status={project.status} />,
-                    },
                     { label: t('uiReference.owner'), value: project.owner },
                     {
                       label: t('uiReference.dueDate'),
