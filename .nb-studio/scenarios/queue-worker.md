@@ -15,6 +15,11 @@ function: Queue Worker handlers
     "expected": "Each report is saved with the data from its own registered services."
   },
   {
+    "key": "queue-worker.rpc-contract",
+    "title": "A developer checks a report worker's host configuration before starting the application",
+    "expected": "TypeScript reports the missing host method for the report worker."
+  },
+  {
     "key": "queue-worker.native",
     "title": "A developer generates a report using a native Worker entry",
     "expected": "The native Worker saves the report using the configuration supplied for that job."

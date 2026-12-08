@@ -132,9 +132,7 @@ export interface QueueService {
     THandler extends WorkerConsumeHandler<never, never> = WorkerConsumeHandler,
   >(
     entry: WorkerEntry,
-    options?: QueueWorkerOptions<WorkerConsumeMessage<THandler>> & {
-      readonly mode?: 'module';
-    },
+    ...args: ModuleWorkerArguments<THandler>
   ): ConsumeHandler<WorkerConsumeMessage<THandler>>;
   createWorker<T = unknown>(
     entry: WorkerEntry,
@@ -260,6 +258,35 @@ type WorkerConsumeMessage<THandler> = THandler extends (
 ) => Promise<void>
   ? T
   : never;
+
+type WorkerConsumeHost<TContext> =
+  NonNullable<TContext> extends {
+    readonly host: infer THost extends object;
+  }
+    ? THost
+    : object;
+
+// Compare the callable host surface in the worker context. Its results are
+// already asynchronous, which the shared WorkerRpc type also accepts.
+type WorkerConsumeRpc<THandler extends WorkerConsumeHandler<never, never>> =
+  WorkerRpc<WorkerConsumeHost<Parameters<THandler>[3]>>;
+
+type ModuleWorkerOptions<THandler extends WorkerConsumeHandler<never, never>> =
+  Omit<QueueWorkerOptions<WorkerConsumeMessage<THandler>>, 'rpc' | 'mode'> & {
+    readonly mode?: 'module';
+    readonly rpc?: WorkerConsumeRpc<THandler>;
+  };
+
+type ModuleWorkerArguments<
+  THandler extends WorkerConsumeHandler<never, never>,
+> =
+  WorkerRpc extends WorkerConsumeRpc<THandler>
+    ? [options?: ModuleWorkerOptions<THandler>]
+    : [
+        options: ModuleWorkerOptions<THandler> & {
+          readonly rpc: WorkerConsumeRpc<THandler>;
+        },
+      ];
 
 /** The input passed to defineWorker() in native mode. */
 export interface QueueWorkerTask<T = unknown> {

@@ -192,7 +192,9 @@ await queue.producer('reports').publish('generate', { projectId: 42 });
 // During plugin shutdown, await unregister() to join in-flight calls.
 ```
 
-Use the Worker file's actual runtime extension, such as `.js` in a TypeScript build. In module mode, pass an absolute or working-directory-relative filename, or a file or data URL object. The application package that calls `createWorkerRpc` declares `@nocobase/worker-thread` as a dependency. The app composes its own host callbacks and namespaces. Each execution has a separate RPC connection. Omit `rpc` for consumers that need no host methods.
+Use the Worker file's actual runtime extension, such as `.js` in a TypeScript build. In module mode, pass an absolute or working-directory-relative filename, or a file or data URL object. The application package that calls `createWorkerRpc` declares `@nocobase/worker-thread` as a dependency. The app composes its own host callbacks and namespaces. Each execution has a separate RPC connection.
+
+Pass the default export's type to `createWorker<typeof reportConsumer>()` so TypeScript can check the message and the host methods the consumer declares. The RPC configuration can expose extra methods. For each required method it must accept the worker's arguments and return a compatible value, either directly or through a promise. A consumer that needs no host methods can omit `rpc`, including when it leaves out the Worker context argument. Native entries keep the message type as their generic parameter and define their host type in `defineWorker()`.
 
 Run the [complete RPC example](./examples/with-rpc.ts) from this checkout with Node.js 24 or later:
 
