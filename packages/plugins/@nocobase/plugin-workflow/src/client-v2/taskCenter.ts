@@ -115,6 +115,8 @@ export interface TaskTypeOptions {
     context: { params: WorkflowTaskRequestParams },
   ) => Promise<unknown>;
   alwaysShow?: boolean;
+  /** Exclude this type from the mobile task center and its tab badge. */
+  hideOnMobile?: boolean;
 }
 
 export interface WorkflowTaskListPayload {
@@ -190,8 +192,10 @@ export function getWorkflowTaskRegistry(ctx?: WorkflowTaskFlowContext): Workflow
   return ctx?.app?.pm?.get('workflow')?.taskTypes;
 }
 
-export function getWorkflowTaskTypeKeys(taskTypes?: WorkflowTaskRegistry) {
-  return taskTypes ? Array.from(taskTypes.getKeys()) : [];
+export function getWorkflowTaskTypeKeys(taskTypes?: WorkflowTaskRegistry, mobile = false) {
+  if (!taskTypes) return [];
+  const keys = Array.from(taskTypes.getKeys());
+  return mobile ? keys.filter((key) => !taskTypes.get(key)?.hideOnMobile) : keys;
 }
 
 export function getWorkflowTaskRecordKey(record: WorkflowTaskRecord) {
@@ -201,8 +205,9 @@ export function getWorkflowTaskRecordKey(record: WorkflowTaskRecord) {
 export function getAvailableWorkflowTaskTypeKeys(
   taskTypes: WorkflowTaskRegistry | undefined,
   counts: WorkflowTaskCounts,
+  keys = getWorkflowTaskTypeKeys(taskTypes),
 ) {
-  return getWorkflowTaskTypeKeys(taskTypes).filter((key) => {
+  return keys.filter((key) => {
     const type = taskTypes?.get(key);
     return Boolean(type?.alwaysShow || counts[key]?.all);
   });

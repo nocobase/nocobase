@@ -10,11 +10,18 @@
 import { useFlowContext } from '@nocobase/flow-engine';
 import { Badge } from 'antd';
 import React, { type PropsWithChildren } from 'react';
-import { getWorkflowTaskRegistry, useWorkflowTaskCounts, type WorkflowTaskFlowContext } from '../taskCenter';
+import {
+  getWorkflowTaskRegistry,
+  getWorkflowTaskTypeKeys,
+  useWorkflowTaskCounts,
+  type WorkflowTaskFlowContext,
+} from '../taskCenter';
 
 export function MobileWorkflowTasksBadge({ children }: PropsWithChildren) {
   const ctx = useFlowContext() as WorkflowTaskFlowContext;
-  const { total } = useWorkflowTaskCounts(ctx, getWorkflowTaskRegistry(ctx));
+  const taskTypes = getWorkflowTaskRegistry(ctx);
+  const { counts } = useWorkflowTaskCounts(ctx, taskTypes);
+  const total = getWorkflowTaskTypeKeys(taskTypes, true).reduce((sum, key) => sum + (counts[key]?.pending ?? 0), 0);
   return (
     <Badge count={total} size="small">
       {children}

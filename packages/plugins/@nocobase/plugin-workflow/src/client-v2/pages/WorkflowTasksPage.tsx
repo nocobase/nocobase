@@ -107,14 +107,15 @@ function clearPendingWorkflowTaskPopupRecord(taskTypeKey?: string, popupId?: str
   }
 }
 
-function useWorkflowTasksRoute(mobileTabPath?: string) {
+function useWorkflowTasksRoute(taskTypes: ReturnType<typeof getWorkflowTaskRegistry>, mobileTabPath?: string) {
   const params = useParams<'taskType' | 'status' | 'popupId'>();
   const { pathname, search, hash } = useLocation();
   const isMobileRoute = !!mobileTabPath || /(^|\/)(mobile\/page|page)\/workflow-tasks(\/|$)/.test(pathname);
+  const hiddenType = isMobileRoute && params.taskType && taskTypes?.get(params.taskType)?.hideOnMobile;
   return {
-    taskType: params.taskType,
+    taskType: hiddenType ? undefined : params.taskType,
     status: normalizeWorkflowTaskStatus(params.status),
-    popupId: params.popupId,
+    popupId: hiddenType ? undefined : params.popupId,
     isMobileRoute,
     search,
     getPath: (type: string, status: string, id?: string) =>
@@ -135,11 +136,17 @@ function getWorkflowTaskListTotal(payload: ReturnType<typeof normalizeWorkflowTa
 function useCurrentTaskType(
   taskTypes: ReturnType<typeof getWorkflowTaskRegistry>,
   counts: ReturnType<typeof useWorkflowTaskCounts>['counts'],
-  taskType?: string,
+  route: ReturnType<typeof useWorkflowTasksRoute>,
 ) {
-  const taskTypeKeys = useMemo(() => getWorkflowTaskTypeKeys(taskTypes), [taskTypes]);
-  const availableTaskTypeKeys = useMemo(() => getAvailableWorkflowTaskTypeKeys(taskTypes, counts), [counts, taskTypes]);
-  const currentTaskTypeKey = taskType ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
+  const taskTypeKeys = useMemo(
+    () => getWorkflowTaskTypeKeys(taskTypes, route.isMobileRoute),
+    [taskTypes, route.isMobileRoute],
+  );
+  const availableTaskTypeKeys = useMemo(
+    () => getAvailableWorkflowTaskTypeKeys(taskTypes, counts, taskTypeKeys),
+    [counts, taskTypes, taskTypeKeys],
+  );
+  const currentTaskTypeKey = route.taskType ?? availableTaskTypeKeys[0] ?? taskTypeKeys[0];
   const currentTaskType = currentTaskTypeKey ? taskTypes?.get(currentTaskTypeKey) : undefined;
 
   return {
@@ -873,11 +880,11 @@ function WorkflowTasksPageContent(props: {
 }
 
 export default function WorkflowTasksPage({ mobileTabPath }: { mobileTabPath?: string }) {
-  const route = useWorkflowTasksRoute(mobileTabPath);
   const ctx = useFlowContext() as WorkflowTaskFlowContext | undefined;
   const taskTypes = getWorkflowTaskRegistry(ctx);
+  const route = useWorkflowTasksRoute(taskTypes, mobileTabPath);
   const countsState = useWorkflowTaskCounts(ctx, taskTypes);
-  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts, route.taskType);
+  const currentTaskTypeState = useCurrentTaskType(taskTypes, countsState.counts, route);
   const loadWorkflowTaskStats = useMemoizedFn(async (params) => {
     const listMine = ctx?.api.resource('userWorkflowTaskStats').listMine;
     return listMine ? listMine(params) : { data: { data: [], meta: {} } };

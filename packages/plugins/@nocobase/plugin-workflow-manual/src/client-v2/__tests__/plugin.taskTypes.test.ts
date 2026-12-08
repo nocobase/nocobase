@@ -94,6 +94,7 @@ describe('PluginWorkflowManualClientV2 task type registration', () => {
         action: 'listMine',
         collection: 'workflowManualTasks',
         key: TASK_TYPE_MANUAL,
+        hideOnMobile: true,
         title: '{{t("My manual tasks", { ns: "@nocobase/plugin-workflow-manual" })}}',
         Actions: expect.any(Function),
         Detail: expect.any(Function),

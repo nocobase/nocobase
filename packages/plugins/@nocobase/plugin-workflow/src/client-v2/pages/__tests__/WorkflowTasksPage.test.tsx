@@ -58,6 +58,7 @@ vi.mock('../../locale', () => ({
   tExpr: (key: string) => key,
 }));
 
+import { MobileWorkflowTasksBadge } from '../../components/MobileWorkflowTasksBadge';
 import WorkflowTasksPage from '../WorkflowTasksPage';
 
 function renderWithApp(node: React.ReactNode) {
@@ -458,6 +459,87 @@ describe('WorkflowTasksPage', () => {
     expect(getPopupRecord).toHaveBeenCalledWith(holder.ctx.api, { params: { filterByTk: '7' } });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(holder.navigate).toHaveBeenCalledWith(listPath + '/completed?keep=1#here', { replace: true });
+  });
+
+  it('omits manual tasks from the mobile selector, tab badge and saved detail links', async () => {
+    const { taskType } = createTaskTypes();
+    const manual = {
+      ...taskType,
+      key: 'manual',
+      title: 'My manual tasks',
+      collection: 'manualTasks',
+      hideOnMobile: true,
+    };
+    const registry = createMultiTaskTypes({ manual, demo: taskType });
+    const manualTasks = { get: vi.fn(), listMine: vi.fn() };
+    const demoTasks = {
+      get: vi.fn(),
+      listMine: vi.fn().mockResolvedValue({ data: [{ id: 4, title: 'Visible task' }] }),
+    };
+    const userWorkflowTasks = {
+      listMine: vi.fn().mockResolvedValue({
+        data: [
+          { type: 'manual', stats: { pending: 5, all: 5 } },
+          { type: 'demo', stats: { pending: 2, all: 2 } },
+        ],
+      }),
+    };
+    holder.ctx = makeCtx(registry, { manualTasks, demoTasks, userWorkflowTasks });
+    holder.params = { taskType: 'manual', status: 'pending', popupId: '9' };
+    const tabPath = '/mobile/my-task-tab';
+    const { container } = renderWithApp(
+      <>
+        <MobileWorkflowTasksBadge>Workflow todos</MobileWorkflowTasksBadge>
+        <WorkflowTasksPage mobileTabPath={tabPath} />
+      </>,
+    );
+    await screen.findByText('Visible task');
+    expect(holder.navigate).toHaveBeenCalledWith(tabPath + '/workflow-tasks/demo/pending', { replace: true });
+    const badge = container.querySelector('.ant-badge-count');
+    await waitFor(() => expect(badge).toHaveAttribute('title', '2'));
+    act(() => {
+      for (const [type, pending] of [
+        ['manual', 12],
+        ['demo', 3],
+      ]) {
+        holder.ctx.app.eventBus.dispatchEvent(
+          new CustomEvent('ws:message:workflow:tasks:updated', { detail: { type, stats: { pending, all: pending } } }),
+        );
+      }
+    });
+    await waitFor(() => expect(badge).toHaveAttribute('title', '3'));
+    fireEvent.click(screen.getByRole('button', { name: 'Select workflow' }));
+    const selector = await screen.findByRole('dialog');
+    expect(within(selector).getByText('Demo tasks')).toBeInTheDocument();
+    expect(within(selector).queryByText('My manual tasks')).not.toBeInTheDocument();
+    expect(manualTasks.listMine).not.toHaveBeenCalled();
+    expect(manualTasks.get).not.toHaveBeenCalled();
+    expect(demoTasks.get).not.toHaveBeenCalled();
+  });
+
+  it('keeps a desktop-only task on narrow admin pages and excludes it from the mobile default', async () => {
+    const manual = createTaskTypes({ key: 'manual', hideOnMobile: true }).taskType;
+    const registry = createMultiTaskTypes({ manual });
+    const demoTasks = { listMine: vi.fn().mockResolvedValue({ data: [{ id: 1, title: 'Manual task' }] }) };
+    holder.ctx = makeCtx(registry, {
+      demoTasks,
+      userWorkflowTasks: { listMine: vi.fn().mockResolvedValue({ data: [] }) },
+    });
+    holder.params = {};
+    holder.location.pathname = '/mobile/page/workflow-tasks';
+    const view = renderWithApp(<WorkflowTasksPage />);
+    await screen.findByText('No workflow tasks available. Please contact the administrator.');
+    expect(demoTasks.listMine).not.toHaveBeenCalled();
+    expect(holder.navigate).not.toHaveBeenCalled();
+    holder.location.pathname = '/admin/workflow/tasks/manual/pending';
+    holder.params = { taskType: 'manual', status: 'pending' };
+    holder.isMobileLayout = true;
+    view.rerender(
+      <App>
+        <WorkflowTasksPage />
+      </App>,
+    );
+    await screen.findByText('Manual task');
   });
 
   it('detects workflow task mobile routes under a route prefix', async () => {

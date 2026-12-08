@@ -379,6 +379,7 @@ export function useManualTaskActionParams(status: WorkflowTaskStatus, workflowKe
 
 export const manualTaskType: TaskTypeOptions = {
   key: TASK_TYPE_MANUAL,
+  hideOnMobile: true,
   title: `{{t("My manual tasks", { ns: "${NAMESPACE}" })}}`,
   collection: 'workflowManualTasks',
   action: 'listMine',

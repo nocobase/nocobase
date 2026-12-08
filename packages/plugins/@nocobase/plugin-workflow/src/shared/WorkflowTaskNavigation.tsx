@@ -119,7 +119,8 @@ export function WorkflowTaskFilterProvider(
   const [search, setSearch] = useState('');
   const requestIdRef = useRef(0);
   const previousTypeKeyRef = useRef(typeKey);
-  const selectedWorkflow = workflowSelection?.typeKey === typeKey ? workflowSelection.workflow : null;
+  const selectedWorkflow =
+    workflowSelection && workflowSelection.typeKey === typeKey ? workflowSelection.workflow : null;
 
   const selectWorkflow = useCallback(
     (workflow: WorkflowTaskStatsItem | null) => {
