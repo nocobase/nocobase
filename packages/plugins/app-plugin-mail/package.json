@@ -46,8 +46,8 @@
       "import": "./client/features/mail-accounts.tsx"
     },
     "./client/mail-team": {
-      "types": "./client/features/mail-team.tsx",
-      "import": "./client/features/mail-team.tsx"
+      "types": "./client/mail-team.ts",
+      "import": "./client/mail-team.ts"
     },
     "./client/mail-settings": {
       "types": "./client/mail-settings.ts",
@@ -202,8 +202,8 @@
         "import": "./client/features/mail-accounts.tsx"
       },
       "./client/mail-team": {
-        "types": "./dist/client/features/mail-team.d.ts",
-        "import": "./client/features/mail-team.tsx"
+        "types": "./dist/client/mail-team.d.ts",
+        "import": "./client/mail-team.ts"
       },
       "./client/mail-settings": {
         "types": "./dist/client/mail-settings.d.ts",

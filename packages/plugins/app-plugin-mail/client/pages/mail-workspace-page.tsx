@@ -1,5 +1,6 @@
 import {
   MailWorkspaceView,
+  useMailWorkspaceSearch,
   type MailWorkspacePageProps,
 } from '@nocobase/app-plugin-mail/client/mail-workspace';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -12,5 +13,6 @@ export default function MailWorkspacePage(
   props: MailWorkspacePageProps = {},
 ): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-mail');
-  return <MailWorkspaceView {...props} t={t} />;
+  const search = useMailWorkspaceSearch();
+  return <MailWorkspaceView {...props} t={t} search={search} />;
 }

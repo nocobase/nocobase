@@ -47,19 +47,19 @@ import { useMailClient } from '../runtime.js';
 const ATTENTION = ['reauthorizationRequired', 'revoked'];
 
 /** Renders the Mail Settings using the caller's state and actions. */
-export function MailSettingsView({
+export function MailSettingsView<TExtra extends string>({
   state,
   t,
-
   headerActions,
 }: {
-  readonly state: ReturnType<typeof useMailSettings>;
+  readonly state: ReturnType<typeof useMailSettings<TExtra>>;
   readonly t: ReturnType<typeof useTranslation>['t'];
   readonly headerActions?: ReactNode;
 }): ReactElement {
   const {
     tab,
     setTab,
+    extraTabs,
     overview,
     error,
     accountFilter,
@@ -107,10 +107,13 @@ export function MailSettingsView({
           setAccountFilter(undefined);
           setTab(key);
         }}
-        tabs={MAIL_SETTINGS_TABS.map((key) => ({
-          key,
-          label: t(`pages.settings.tabs.${key}`, { defaultValue: key }),
-        }))}
+        tabs={[
+          ...MAIL_SETTINGS_TABS.map((key) => ({
+            key,
+            label: t(`pages.settings.tabs.${key}`, { defaultValue: key }),
+          })),
+          ...extraTabs,
+        ]}
         value={tab}
       />
       {error ? (
@@ -144,6 +147,7 @@ export function MailSettingsView({
         <SubmissionsTab accountLabel={accountLabel} members={members} />
       ) : null}
       {tab === 'runtime' ? <RuntimeTab overview={overview} /> : null}
+      {extraTabs.find(({ key }) => key === tab)?.content}
     </PageContainer>
   );
 }

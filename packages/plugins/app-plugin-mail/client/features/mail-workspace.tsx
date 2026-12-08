@@ -91,6 +91,7 @@ import { MAIL_VIRTUAL_FOLDER_IDS } from '../../shared/mail.js';
 import { useMailExtensions, type MailExtensions } from '../extensions.js';
 import { notifyComposerCompletion } from '../lib/mail-composer-completion.js';
 import { MailSlotBoundary } from '../components/mail-slot-boundary.js';
+import type { MailWorkspaceSearch } from '../hooks/use-mail-workspace-search.js';
 
 export interface MailWorkspacePageProps {
   readonly title?: string;
@@ -115,6 +116,7 @@ const LAST_COMPOSE_ACCOUNT_KEY_PREFIX =
 /** Renders the Mail workspace, with optional actions and template variables from the host. */
 export function MailWorkspaceView({
   t,
+  search,
   title,
   description,
   accountsHref,
@@ -122,6 +124,7 @@ export function MailWorkspaceView({
   templateVariables = {},
 }: MailWorkspacePageProps & {
   readonly t: ReturnType<typeof useTranslation>['t'];
+  readonly search: MailWorkspaceSearch;
 }): ReactElement {
   const mail = useMailClient();
   const extensions = useMailExtensions();
@@ -139,7 +142,7 @@ export function MailWorkspaceView({
   const [customLabels, setCustomLabels] = useState<readonly MailLabel[]>([]);
   const [labelId, setLabelId] = useState<string>();
   const [smartView, setSmartView] = useState<MailboxSmartView>('all');
-  const [query, setQuery] = useState('');
+  const { query, setQuery, debouncedQuery } = search;
   const [participant, setParticipant] = useState('');
   const [debouncedParticipant, setDebouncedParticipant] = useState('');
   const filterId = useId();
@@ -157,7 +160,6 @@ export function MailWorkspaceView({
   const [notice, setNotice] = useState<string>();
   const [reloadVersion, setReloadVersion] = useState(0);
   const accountIdRef = useRef('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [composeAccountId, setComposeAccountId] = useState('');
   const [composerRequest, setComposerRequest] = useState<MailComposerRequest>();
 
@@ -532,11 +534,6 @@ export function MailWorkspaceView({
       refreshIntervalMs: 60_000,
     },
   );
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
-    return () => window.clearTimeout(timer);
-  }, [query]);
 
   useEffect(() => {
     const timer = window.setTimeout(

@@ -1,19 +1,9 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactElement,
-  type ReactNode,
-} from 'react';
+import { useEffect, useState, type ReactElement, type ReactNode } from 'react';
 
-import { MAIL_ACCESS } from '../../shared/access.js';
-import { parseMailParticipant } from '../../shared/participant.js';
 import { MailMessageContent } from '../components/mail-message-content.js';
 import { MailLogPagination } from '../components/mail-log-tables.js';
-import { useMailLogPage } from '../hooks/use-mail-log-page.js';
+import type { MailTeamState } from '../hooks/use-mail-team.js';
 import { MailStatusBadge } from '../components/mail-status-badge.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
@@ -34,7 +24,6 @@ import {
   type MailManagementMessageAction,
   type MailMessage,
   type MailMessageSummary,
-  type MailTeamAccountView,
 } from '../mail-client.js';
 import { formatMailDateTime } from '../lib/mail-format.js';
 import { MAIL_PLUGIN_NS } from '../namespace.js';
@@ -47,134 +36,43 @@ const BATCH_ACTIONS: readonly MailManagementMessageAction[] = [
 ];
 
 /**
- * Team mail (route `mailTeam`): every member's synchronized mail, read only. Opening a message never marks it read
- * and there is no reply. Batch actions appear only for a role that may process Team mail (`mail:mail.management`
- * `process`); the server enforces the same.
+ * Renders Team mail with the caller's state. Opening a message leaves its read status
+ * unchanged. Batch actions require the Team mail process permission.
  */
-/** Renders the default Mail Team content. */
 export function MailTeamView({
   t,
+  state,
   headerActions,
 }: {
   readonly t: ReturnType<typeof useTranslation>['t'];
+  readonly state: MailTeamState;
   readonly headerActions?: ReactNode;
 }): ReactElement {
-  const mail = useMailClient();
-  const { can: canProcess } = useCan(MAIL_ACCESS.teamProcess);
-  const [accounts, setAccounts] = useState<readonly MailTeamAccountView[]>([]);
-  const [userId, setUserId] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [participantInput, setParticipantInput] = useState('');
-  const [queryInput, setQueryInput] = useState('');
-  const [filters, setFilters] = useState({ participant: '', q: '' });
-  const [selected, setSelected] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-  const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string>();
-  const [error, setError] = useState<string>();
-  const [open, setOpen] = useState<MailMessageSummary>();
-
-  useEffect(() => {
-    let active = true;
-    void mail.listManagementAccounts().then(
-      (next) => {
-        if (active) setAccounts(next);
-      },
-      (cause: unknown) => {
-        if (active)
-          setError(
-            mailErrorMessage(
-              cause,
-              t('errors.requestFailed', {
-                defaultValue: 'Mail request failed.',
-              }),
-            ),
-          );
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [mail, t]);
-
-  // Typed filters apply after a pause, and an incomplete address or domain is not sent.
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const participant = participantInput.trim();
-      if (participant && !parseMailParticipant(participant)) return;
-      setFilters({ participant, q: queryInput.trim() });
-    }, 300);
-    return () => window.clearTimeout(timer);
-  }, [participantInput, queryInput]);
-
-  const members = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const account of accounts)
-      names.set(account.userId, account.ownerName ?? account.userId);
-    return [...names].sort((left, right) => left[1].localeCompare(right[1]));
-  }, [accounts]);
-  const accountById = useMemo(
-    () => new Map(accounts.map((account) => [account.id, account])),
-    [accounts],
-  );
-  const load = useCallback(
-    (page: number, pageSize: number) =>
-      mail.listManagedMessages({
-        page,
-        pageSize,
-        ...(userId ? { userId } : {}),
-        ...(accountId ? { accountId } : {}),
-        ...(filters.participant ? { participant: filters.participant } : {}),
-        ...(filters.q ? { q: filters.q } : {}),
-      }),
-    [accountId, filters, mail, userId],
-  );
-  const messages = useMailLogPage(load);
-  const key = (message: MailMessageSummary) =>
-    `${message.accountId}\n${message.id}`;
-  const allSelected =
-    messages.items.length > 0 &&
-    messages.items.every((message) => selected.has(key(message)));
-
-  const apply = (action: MailManagementMessageAction): void => {
-    const items = messages.items
-      .filter((message) => selected.has(key(message)))
-      .map((message) => ({
-        accountId: message.accountId,
-        messageId: message.id,
-      }));
-    if (items.length === 0) return;
-    setBusy(true);
-    setError(undefined);
-    setNotice(undefined);
-    void mail
-      .manageMessages({ action, items })
-      .then((result) => {
-        setSelected(new Set());
-        setNotice(
-          t('pages.team.applied', {
-            succeeded: result.succeeded,
-            failed: result.failed,
-            defaultValue: '{{succeeded}} updated, {{failed}} failed.',
-          }),
-        );
-        messages.reload();
-      })
-      .catch((cause: unknown) =>
-        setError(
-          mailErrorMessage(
-            cause,
-            t('errors.requestFailed', { defaultValue: 'Mail request failed.' }),
-          ),
-        ),
-      )
-      .finally(() => setBusy(false));
-  };
-
-  const memberAccounts = userId
-    ? accounts.filter((account) => account.userId === userId)
-    : accounts;
+  const {
+    canProcess,
+    memberAccounts,
+    members,
+    accountId,
+    userId,
+    setUserId,
+    setAccountId,
+    participantInput,
+    setParticipantInput,
+    queryInput,
+    setQueryInput,
+    busy,
+    selected,
+    apply,
+    error,
+    messages,
+    notice,
+    allSelected,
+    setSelected,
+    key,
+    accountById,
+    open,
+    setOpen,
+  } = state;
 
   return (
     <PageContainer>

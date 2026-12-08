@@ -7,7 +7,7 @@ import {
   type MailSettingsOverview,
 } from '../mail-client.js';
 import { useMailClient } from '../runtime.js';
-import { useMailPageTab } from './use-mail-page-tab.js';
+import { useMailPageTab, type MailSettingsTab } from './use-mail-page-tab.js';
 
 /** The tabs available in Mail system settings. */
 export const MAIL_SETTINGS_TABS = [
@@ -18,13 +18,19 @@ export const MAIL_SETTINGS_TABS = [
   'runtime',
 ] as const;
 
-/** Loads the Mail Settings data and provides the actions used by its view. */
-export function useMailSettings(
+type MailSystemTab = (typeof MAIL_SETTINGS_TABS)[number];
+
+/** Loads Mail settings and selects a built-in or application-owned tab. */
+export function useMailSettings<TExtra extends string = never>(
   t: ReturnType<typeof useTranslation>['t'],
-  initialTab: (typeof MAIL_SETTINGS_TABS)[number] = 'providers',
+  initialTab: MailSystemTab = 'providers',
+  {
+    extraTabs = [],
+  }: { readonly extraTabs?: readonly MailSettingsTab<TExtra>[] } = {},
 ): {
-  readonly tab: (typeof MAIL_SETTINGS_TABS)[number];
-  readonly setTab: (tab: (typeof MAIL_SETTINGS_TABS)[number]) => void;
+  readonly tab: MailSystemTab | TExtra;
+  readonly setTab: (tab: MailSystemTab | TExtra) => void;
+  readonly extraTabs: readonly MailSettingsTab<TExtra>[];
   readonly overview?: MailSettingsOverview;
   readonly error?: string;
   readonly accountFilter?: string;
@@ -34,7 +40,10 @@ export function useMailSettings(
   readonly members: readonly (readonly [string, string])[];
 } {
   const mail = useMailClient();
-  const [tab, setTab] = useMailPageTab(MAIL_SETTINGS_TABS, initialTab);
+  const [tab, setTab] = useMailPageTab(
+    [...MAIL_SETTINGS_TABS, ...extraTabs.map(({ key }) => key)],
+    initialTab,
+  );
   const [overview, setOverview] = useState<MailSettingsOverview>();
   const [accounts, setAccounts] = useState<readonly MailAdminAccountView[]>([]);
   const [error, setError] = useState<string>();
@@ -75,6 +84,7 @@ export function useMailSettings(
   return {
     tab,
     setTab,
+    extraTabs,
     overview,
     error,
     accountFilter,

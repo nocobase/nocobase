@@ -1,4 +1,4 @@
-import { useMailPageTab } from './use-mail-page-tab.js';
+import { useMailPageTab, type MailSettingsTab } from './use-mail-page-tab.js';
 
 /** The tabs available in personal Mail settings. */
 export const MAIL_ACCOUNTS_TABS = [
@@ -9,13 +9,22 @@ export const MAIL_ACCOUNTS_TABS = [
   'activity',
 ] as const;
 
-/** Loads the Mail Accounts Settings data and provides the actions used by its view. */
-export function useMailAccountsSettings(
-  initialTab: (typeof MAIL_ACCOUNTS_TABS)[number] = 'accounts',
+type MailAccountsTab = (typeof MAIL_ACCOUNTS_TABS)[number];
+
+/** Selects a built-in or application-owned tab in personal Mail settings. */
+export function useMailAccountsSettings<TExtra extends string = never>(
+  initialTab: MailAccountsTab = 'accounts',
+  {
+    extraTabs = [],
+  }: { readonly extraTabs?: readonly MailSettingsTab<TExtra>[] } = {},
 ): {
-  readonly tab: (typeof MAIL_ACCOUNTS_TABS)[number];
-  readonly setTab: (key: (typeof MAIL_ACCOUNTS_TABS)[number]) => void;
+  readonly tab: MailAccountsTab | TExtra;
+  readonly setTab: (key: MailAccountsTab | TExtra) => void;
+  readonly extraTabs: readonly MailSettingsTab<TExtra>[];
 } {
-  const [tab, setTab] = useMailPageTab(MAIL_ACCOUNTS_TABS, initialTab);
-  return { tab, setTab };
+  const [tab, setTab] = useMailPageTab(
+    [...MAIL_ACCOUNTS_TABS, ...extraTabs.map(({ key }) => key)],
+    initialTab,
+  );
+  return { tab, setTab, extraTabs };
 }

@@ -41,17 +41,16 @@ import { useMailClient } from '../runtime.js';
 import MailAccountsPage from '../pages/mail-accounts-page.js';
 
 /** Renders the Mail Accounts Settings using the caller's state and actions. */
-export function MailAccountsSettingsView({
+export function MailAccountsSettingsView<TExtra extends string>({
   state,
   t,
-
   headerActions,
 }: {
-  readonly state: ReturnType<typeof useMailAccountsSettings>;
+  readonly state: ReturnType<typeof useMailAccountsSettings<TExtra>>;
   readonly t: ReturnType<typeof useTranslation>['t'];
   readonly headerActions?: ReactNode;
 }): ReactElement {
-  const { tab, setTab } = state;
+  const { tab, setTab, extraTabs } = state;
 
   return (
     <PageContainer>
@@ -66,10 +65,13 @@ export function MailAccountsSettingsView({
       <MailPageTabs
         label={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
         onChange={setTab}
-        tabs={MAIL_ACCOUNTS_TABS.map((key) => ({
-          key,
-          label: t(`pages.accounts.tabs.${key}`, { defaultValue: key }),
-        }))}
+        tabs={[
+          ...MAIL_ACCOUNTS_TABS.map((key) => ({
+            key,
+            label: t(`pages.accounts.tabs.${key}`, { defaultValue: key }),
+          })),
+          ...extraTabs,
+        ]}
         value={tab}
       />
       {tab === 'accounts' ? <MailAccountsPage embedded /> : null}
@@ -85,6 +87,7 @@ export function MailAccountsSettingsView({
         </Card>
       ) : null}
       {tab === 'activity' ? <ActivityTab /> : null}
+      {extraTabs.find(({ key }) => key === tab)?.content}
     </PageContainer>
   );
 }
