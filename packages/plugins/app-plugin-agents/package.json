@@ -552,7 +552,7 @@
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json && node ./scripts/bundle-just-bash.mjs && nocobase-db-manifests",
+    "build": "tsc -p tsconfig.json && node ./scripts/remove-dist-manifest.mjs && node ./scripts/bundle-just-bash.mjs && nocobase-db-manifests",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "test": "vitest run --passWithNoTests",
     "lint": "oxlint --type-aware --deny-warnings",
