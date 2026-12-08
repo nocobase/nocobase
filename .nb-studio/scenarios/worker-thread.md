@@ -17,7 +17,7 @@ function: Worker thread execution
   {
     "key": "worker-thread.host-contract",
     "title": "An application developer checks composed host methods against a Worker's requirements",
-    "expected": "TypeScript accepts configurations that supply compatible methods, including extra methods, and reports missing methods or incompatible signatures."
+    "expected": "TypeScript accepts compatible synchronous and asynchronous implementations, allows extra methods, and reports missing methods or incompatible parameters or awaited results."
   },
   {
     "key": "worker-thread.cancel",
