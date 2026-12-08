@@ -181,16 +181,14 @@ const routeComponentOverrides: readonly AppClientRouteComponentOverrideDefinitio
   defineClientRouteComponentOverrides([
     {
       routeId: '@acme/app-plugin-crm:contactCreate',
-      componentEntry:
-        './client/overrides/@acme/app-plugin-crm/pages/contacts/contact-form',
+      componentEntry: './@acme/app-plugin-crm/pages/contacts/contact-form.js',
       componentLoader: () =>
         import('./@acme/app-plugin-crm/pages/contacts/contact-form.js'),
       presentation: 'inherit',
     },
     {
       routeId: '@acme/app-plugin-crm:contacts',
-      componentEntry:
-        './client/overrides/@acme/app-plugin-crm/pages/contacts/contacts',
+      componentEntry: './@acme/app-plugin-crm/pages/contacts/contacts.js',
       componentLoader: () =>
         import('./@acme/app-plugin-crm/pages/contacts/contacts.js'),
       presentation: 'inherit',

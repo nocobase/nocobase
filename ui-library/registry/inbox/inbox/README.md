@@ -37,7 +37,7 @@ export const routeComponentOverrides: readonly AppClientRouteComponentOverrideDe
   defineClientRouteComponentOverrides([
     {
       routeId: '@nocobase/app-plugin-notification-in-app:inbox',
-      componentEntry: './client/pages/inbox',
+      componentEntry: './pages/inbox.js',
       componentLoader: () => import('./pages/inbox.js'),
     },
   ]);

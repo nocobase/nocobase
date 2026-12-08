@@ -453,7 +453,7 @@ Add an entry to the runtime's `routeComponentOverrides` beside the generated one
 
 - An override replaces only `componentLoader`. The route identity, path, `auth` and owning plugin stay the same.
 - Route overrides can target registered application or plugin routes.
-- Keep the replacement page lazy, declare `componentEntry` so tools can find the source file, and default-export the component. `componentEntry` is the replacement module's path from the application root, without an extension.
+- Keep the replacement page lazy and default-export the component. Declare `componentEntry` with the same path `componentLoader` imports, so the source can be found without calling the loader.
 
 UI Library assets under `client/extensions/` are imported and composed like other application source; adding a file there does not register an extension automatically.
 
@@ -470,7 +470,7 @@ export const routeComponentOverrides: readonly AppClientRouteComponentOverrideDe
   defineClientRouteComponentOverrides([
     {
       routeId: '@nocobase/app-plugin-foundation:plugins',
-      componentEntry: './client/pages/plugins/index',
+      componentEntry: './pages/plugins/index.js',
       componentLoader: () => import('./pages/plugins/index.js'),
     },
   ]);

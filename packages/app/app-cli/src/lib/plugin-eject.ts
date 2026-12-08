@@ -365,16 +365,13 @@ export function renderClientOverridesIndex(
     lines.push('  defineClientRouteComponentOverrides([');
     for (const entry of entries) {
       const indent = '      ';
-      const loader = `import('${moduleSpecifier('client', entry.file)}')`;
+      const specifier = moduleSpecifier('client', entry.file);
+      const loader = `import('${specifier}')`;
       const loaderLine = `${indent}componentLoader: () => ${loader},`;
       lines.push(
         '    {',
         ...property(indent, 'routeId', `'${entry.packageName}:${entry.unit}'`),
-        ...property(
-          indent,
-          'componentEntry',
-          `'./${entry.file.replace(/\.[jt]sx?$/u, '')}'`,
-        ),
+        ...property(indent, 'componentEntry', `'${specifier}'`),
         ...(loaderLine.length <= PRINT_WIDTH
           ? [loaderLine]
           : [`${indent}componentLoader: () =>`, `${indent}  ${loader},`]),
