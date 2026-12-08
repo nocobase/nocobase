@@ -19,7 +19,7 @@ import {
 } from '@nocobase/flow-engine';
 import { Select, Space, Button, Divider, Tooltip, Tag } from 'antd';
 import { css } from '@emotion/css';
-import { debounce } from 'lodash';
+import { debounce, omit } from 'lodash';
 import { useRequest } from 'ahooks';
 import { PlusOutlined } from '@ant-design/icons';
 import React, { useMemo, useRef, useState } from 'react';
@@ -402,6 +402,16 @@ export class RecordSelectFieldModel extends AssociationFieldModel {
   }
   getDataSource() {
     return this.props.options;
+  }
+
+  serialize() {
+    const data = super.serialize();
+    // `props.options` holds target records loaded at runtime through the ACL-checked resource and is reset in `onInit`, so
+    // it must not be persisted: a saved copy would be delivered with the page config to anyone who can open the page.
+    if (data.props) {
+      data.props = omit(data.props, ['options']);
+    }
+    return data;
   }
 
   getFilterValue() {
