@@ -16,7 +16,6 @@ import {
   useParams,
   useResolvedPath,
 } from 'react-router';
-import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { RouteChildPage } from '#components/route-child-page';
@@ -32,20 +31,16 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import { Button } from '#components/ui/button';
+import { Skeleton } from '#components/ui/skeleton';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { TABLE_URL_KEYS } from '#hooks/use-table-url-state';
 import { useAncestorSearch } from '../../routing/route-context.js';
 import type { SkillProject } from './index.js';
 import { projectScope } from './scopes.js';
-import { ProjectExports } from './exports.js';
-import { ProjectFields } from './project-fields.js';
+import { ProjectStatusBadge } from './status-badge.js';
 
-/**
- * The independent detail page pattern: a covering child page (RouteChildPage) whose parent and title the shell shows
- * as breadcrumbs, and on a phone as a named arrow, before the record loads. It renders no BackButton of its own: under
- * the shell that would be a second way back (page.md section 7).
- */
+/** A record always names its list, including on a direct open or an unsuccessful load. */
 export default function SkillProjectDetailPage() {
   const { t } = useTranslation();
   const { projectId = '' } = useParams();
@@ -116,13 +111,27 @@ export default function SkillProjectDetailPage() {
             </AlertDescription>
           </Alert>
         ) : !project ? (
-          // Loading sits inside the region that waits for the read; the page keeps its parent and title meanwhile.
-          <Loading label={t('skillProjects.loading')} className='min-h-24' />
+          <Skeleton
+            className='h-16 w-full'
+            aria-label={t('skillProjects.loading')}
+          />
         ) : (
-          <>
-            <ProjectFields project={project} />
-            {deleted ? null : <ProjectExports projectId={project.id} />}
-          </>
+          <dl className='grid gap-4 sm:grid-cols-2'>
+            <div className='flex min-w-0 flex-col gap-1'>
+              <dt className='text-sm text-muted-foreground'>
+                {t('skillProjects.name')}
+              </dt>
+              <dd className='break-words'>{project.name}</dd>
+            </div>
+            <div className='flex flex-col items-start gap-1'>
+              <dt className='text-sm text-muted-foreground'>
+                {t('skillProjects.status')}
+              </dt>
+              <dd>
+                <ProjectStatusBadge status={project.status} />
+              </dd>
+            </div>
+          </dl>
         )}
         {/* Editing is a dialog: its Cancel closes the dialog rather than leaving the detail. */}
         <Outlet />

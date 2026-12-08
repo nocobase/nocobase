@@ -9,28 +9,18 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { useEffect, useId, useRef, useState, type ReactElement } from 'react';
 import { Link, useNavigate, useParams, useLocation } from 'react-router';
-import { Controller, useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { FeedbackForm } from '#components/feedback-form';
-import { Loading } from '#components/loading';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
-import { DatePicker } from '#components/date-picker';
-import { PendingButton } from '#components/pending-button';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldGroup,
-  FieldLabel,
-} from '#components/ui/field';
+import { Skeleton } from '#components/ui/skeleton';
 import { Input } from '#components/ui/input';
-import { Textarea } from '#components/ui/textarea';
+import { Label } from '#components/ui/label';
 import {
   Select,
   SelectContent,
-  SelectGroup,
   SelectItem,
   SelectTrigger,
   SelectValue,
@@ -39,12 +29,10 @@ import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import type { SkillProject } from './index.js';
 import { projectScope, projectsScope } from './scopes.js';
-import { formatDateOnly, parseDateOnly } from '#lib/date-only';
 import {
   PROJECT_STATUSES,
   parseProjectStatus,
   useProjectStatusLabel,
-  type ProjectStatus,
 } from './status.js';
 
 export default function SkillProjectEditPage(): ReactElement {
@@ -61,24 +49,7 @@ export default function SkillProjectEditPage(): ReactElement {
     if (status === 404 && projectId)
       announceDataChange({ scopes: [projectScope(projectId)] });
   }, [status, projectId]);
-  // A new project starts at the settings' default status; without settings it starts at planning.
-  const settings = useListData<{ data: { defaultStatus: string } }>(
-    'skillProjects/settings',
-    { active: !projectId },
-  );
-  if (!projectId) {
-    if (settings.loading && !settings.data && !settings.error)
-      return <EditorLoading />;
-    return (
-      <ProjectEditor
-        key='new'
-        defaultStatus={
-          parseProjectStatus(settings.data?.data?.defaultStatus ?? null) ??
-          'planning'
-        }
-      />
-    );
-  }
+  if (!projectId) return <ProjectEditor key='new' />;
   if (request.error || !request.data)
     return (
       <RouteDialog
@@ -110,26 +81,19 @@ export default function SkillProjectEditPage(): ReactElement {
             </AlertDescription>
           </Alert>
         ) : (
-          <Loading label={t('skillProjects.loading')} className='min-h-24' />
+          <div
+            role='status'
+            aria-label={t('skillProjects.loading')}
+            className='flex flex-col gap-2'
+          >
+            <Skeleton className='h-4 w-16' />
+            <Skeleton className='h-8 w-full' />
+          </div>
         )}
       </RouteDialog>
     );
   return (
     <ProjectEditor key={request.data.data.id} project={request.data.data} />
-  );
-}
-
-/** The dialog while what the form starts from is read. */
-function EditorLoading(): ReactElement {
-  const { t } = useTranslation();
-  return (
-    <RouteDialog
-      title={t('skillProjects.create')}
-      className='sm:max-w-md'
-      footer={<CancelButton />}
-    >
-      <Loading label={t('skillProjects.loading')} className='min-h-24' />
-    </RouteDialog>
   );
 }
 
@@ -149,10 +113,8 @@ function CancelButton({
 
 function ProjectEditor({
   project,
-  defaultStatus = 'planning',
 }: {
   readonly project?: SkillProject;
-  readonly defaultStatus?: ProjectStatus;
 }): ReactElement {
   const { t } = useTranslation();
   const api = useApiClient();
@@ -164,13 +126,10 @@ function ProjectEditor({
   // What is saved, as the form shows it: the record, or the blank values of a new project. A form that restores a
   // draft starts from it (`defaultValues: draft ?? saved`) and keeps this as `savedValues`, so leaving with the draft
   // still asks (mobile.md M7.4).
-  // Optional text starts as '' rather than null, so its input stays controlled; it is sent as null when empty.
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [saved] = useState(() => ({
     name: project?.name ?? '',
-    status: project?.status ?? defaultStatus,
-    dueDate: project?.dueDate ?? '',
-    description: project?.description ?? '',
+    status: project?.status ?? 'planning',
   }));
   const statusLabel = useProjectStatusLabel();
   const statusItems = PROJECT_STATUSES.map((value) => ({
@@ -181,6 +140,7 @@ function ProjectEditor({
     defaultValues: saved,
     shouldFocusError: false,
   });
+  const status = useWatch({ control: form.control, name: 'status' });
   const navigate = useNavigate();
   const location = useLocation();
   const toaster = useToaster();
@@ -211,7 +171,11 @@ function ProjectEditor({
     if (!session || busyRef.current) return;
     busyRef.current = true;
     const recovering = submission.pending;
-    const snapshot = { ...form.getValues(), id: project?.id };
+    const snapshot = {
+      name: form.getValues('name'),
+      status: form.getValues('status'),
+      id: project?.id,
+    };
     let saved: { data: SkillProject } | undefined;
     const changedScope = project ? projectScope(project.id) : projectsScope;
     try {
@@ -230,12 +194,7 @@ function ProjectEditor({
           method: input.id ? 'PATCH' : 'POST',
           headers: { 'Idempotency-Key': key },
           signal,
-          json: {
-            name: input.name.trim(),
-            status: input.status,
-            dueDate: input.dueDate || null,
-            description: input.description.trim() || null,
-          },
+          json: { name: input.name.trim(), status: input.status },
         });
       });
     } catch (failure) {
@@ -296,16 +255,19 @@ function ProjectEditor({
       footer={
         <>
           <CancelButton disabled={submission.submitting} />
-          {/* The dialog's one primary button; it shows its own busy state while the save runs. */}
-          <PendingButton
+          <Button
             type='submit'
             form={formId}
-            busy={submission.submitting}
-            pendingLabel={t('skillProjects.saving')}
-            disabled={!session || gone}
+            disabled={!session || submission.submitting || gone}
           >
-            {t(project ? 'skillProjects.save' : 'skillProjects.createAction')}
-          </PendingButton>
+            {t(
+              submission.submitting
+                ? 'skillProjects.saving'
+                : project
+                  ? 'skillProjects.save'
+                  : 'skillProjects.createAction',
+            )}
+          </Button>
         </>
       }
     >
@@ -347,121 +309,58 @@ function ProjectEditor({
             (submission.pending && !restoringInput) ||
             gone
           }
+          className='flex flex-col gap-2'
         >
-          {/* Every field: Controller, Field, FieldLabel tied to the control's id, then FieldError (form.md). */}
-          <FieldGroup>
-            <Controller
-              control={form.control}
-              name='name'
-              rules={{
-                validate: (value) =>
-                  !value.trim()
-                    ? t('skillProjects.required')
-                    : value.trim().length > 100
-                      ? t('skillProjects.tooLong')
-                      : true,
-              }}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${formId}-name`}>
-                    {t('skillProjects.name')}
-                    <span aria-hidden='true' className='text-destructive'>
-                      *
-                    </span>
-                  </FieldLabel>
-                  <Input
-                    {...field}
-                    id={`${formId}-name`}
-                    aria-required='true'
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='status'
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-status`}>
-                    {t('skillProjects.status')}
-                  </FieldLabel>
-                  <Select
-                    items={statusItems}
-                    value={field.value}
-                    onValueChange={(value) => {
-                      const next = parseProjectStatus(value);
-                      if (next) field.onChange(next);
-                    }}
-                  >
-                    <SelectTrigger
-                      ref={field.ref}
-                      id={`${formId}-status`}
-                      onBlur={field.onBlur}
-                      className='w-full'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {statusItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='dueDate'
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-due-date`}>
-                    {t('skillProjects.dueDate')}
-                  </FieldLabel>
-                  {/* The application's own DatePicker; the form keeps 'yyyy-MM-dd' and converts at this boundary. */}
-                  <DatePicker
-                    id={`${formId}-due-date`}
-                    value={parseDateOnly(field.value)}
-                    onChange={(date) => field.onChange(formatDateOnly(date))}
-                    clearable
-                  />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='description'
-              rules={{
-                validate: (value) =>
-                  value.trim().length > 2000
-                    ? t('skillProjects.descriptionTooLong')
+          <Label htmlFor={`${formId}-name`}>
+            {t('skillProjects.name')} <span aria-hidden='true'>*</span>
+          </Label>
+          <Input
+            id={`${formId}-name`}
+            aria-required='true'
+            aria-invalid={Boolean(form.formState.errors.name)}
+            aria-describedby={
+              form.formState.errors.name ? `${formId}-error` : undefined
+            }
+            {...form.register('name', {
+              validate: (value) =>
+                !value.trim()
+                  ? t('skillProjects.required')
+                  : value.trim().length > 100
+                    ? t('skillProjects.tooLong')
                     : true,
-              }}
-              render={({ field, fieldState }) => (
-                <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel htmlFor={`${formId}-description`}>
-                    {t('skillProjects.descriptionField')}
-                  </FieldLabel>
-                  <Textarea
-                    {...field}
-                    id={`${formId}-description`}
-                    rows={4}
-                    aria-invalid={fieldState.invalid}
-                  />
-                  <FieldDescription>
-                    {field.value.length} / 2000
-                  </FieldDescription>
-                  <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-          </FieldGroup>
+            })}
+          />
+          {form.formState.errors.name ? (
+            <p
+              id={`${formId}-error`}
+              data-feedback-field-error
+              className='text-sm text-destructive'
+            >
+              {form.formState.errors.name.message}
+            </p>
+          ) : null}
+          <Label htmlFor={`${formId}-status`} className='mt-2'>
+            {t('skillProjects.status')}
+          </Label>
+          <Select
+            items={statusItems}
+            value={status}
+            onValueChange={(value) => {
+              const next = parseProjectStatus(value);
+              if (next) form.setValue('status', next, { shouldDirty: true });
+            }}
+          >
+            <SelectTrigger id={`${formId}-status`} className='w-full'>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {statusItems.map((item) => (
+                <SelectItem key={item.value} value={item.value}>
+                  {item.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </fieldset>
       </FeedbackForm>
     </RouteDialog>
