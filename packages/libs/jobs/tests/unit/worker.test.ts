@@ -1012,6 +1012,11 @@ const compatible = createWorkerRpc({
   other: () => 1,
 });
 const wider = createWorkerRpc({ save: (_row: object) => '' });
+const missingSave = createWorkerRpc({ other: () => 1 });
+const wrongResult = createWorkerRpc({ save: (row: { id: number }) => row.id });
+const wrongAsyncResult = createWorkerRpc({
+  save: async (row: { id: number }) => row.id,
+});
 export const parameterContracts = (): unknown[] => [
   // @ts-expect-error `save` needs a `title` the job does not send.
   service().createWorker<typeof SaveJob>(jobModule, { rpc: narrowed }),
@@ -1031,4 +1036,20 @@ export const parameterContracts = (): unknown[] => [
     rpc: compatible,
   }),
   service().createWorker<typeof saveSchedule>(scheduleModule, { rpc: wider }),
+  // @ts-expect-error `save` is missing.
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: missingSave }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, {
+    // @ts-expect-error `save` is missing.
+    rpc: missingSave,
+  }),
+  // @ts-expect-error `save` returns a number, not a string.
+  service().createWorker<typeof SaveJob>(jobModule, { rpc: wrongResult }),
+  service().createWorker<typeof saveSchedule>(scheduleModule, {
+    // @ts-expect-error The awaited result is a number, not a string.
+    rpc: wrongAsyncResult,
+  }),
+  // Jobs that call no host methods need no rpc.
+  service().createWorker<typeof PlainWorker>(jobModule, {
+    exportName: 'PlainWorker',
+  }),
 ];
