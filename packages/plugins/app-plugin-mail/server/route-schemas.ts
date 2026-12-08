@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { mailboxError, mailboxNameError } from '../../shared/addresses.js';
-import { parseMailParticipant } from '../../shared/participant.js';
+import { mailboxError, mailboxNameError } from '../shared/addresses.js';
+import { parseMailParticipant } from '../shared/participant.js';
 
 import {
   MAIL_LABEL_COLORS,
@@ -27,7 +27,7 @@ import {
   type MailSubmissionView,
   type MailSyncRunView,
   type MailTemplate,
-} from '../../shared/mail.js';
+} from '../shared/mail.js';
 
 const MAX_MAIL_BODY_LENGTH = 4 * 1024 * 1024;
 const MAX_MAIL_STRING_LENGTH = 4000;

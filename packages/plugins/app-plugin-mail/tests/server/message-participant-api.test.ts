@@ -21,7 +21,7 @@ import type { DatabaseManager } from '@nocobase/db';
 import type { Context, Next } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';
 import { mailServiceToken } from '../../server/tokens.js';

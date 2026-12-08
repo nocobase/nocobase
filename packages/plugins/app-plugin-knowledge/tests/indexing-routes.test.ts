@@ -15,14 +15,15 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 import { expect, vi } from 'vitest';
-import { createKnowledgeIndexingRoutes } from '../server/routes/indexing.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { knowledgeGetIndexingSettingsRoute } from '../server/routes/indexing-settings/get-indexing-settings.js';
+import { knowledgeReplaceIndexingSettingsRoute } from '../server/routes/indexing-settings/replace-indexing-settings.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { knowledgeIndexingToken } from '../server/tokens.js';
 import {
   KnowledgeIndexingReceiptSchema,
   KnowledgeIndexingSettingsSchema,
   KnowledgeIndexingStatusSchema,
-} from '../server/routes/schemas.js';
+} from '../server/route-schemas.js';
 import { textIndexingExtension } from './fixtures/text-indexing-extension.js';
 import { createApp } from './fixtures/indexing-app/server/app.js';
 import { createIndexingAppRuntime } from './fixtures/indexing-app/server/runtime.js';
@@ -171,19 +172,19 @@ test('authenticates before parsing, distinguishes read/configure/rebuild and ret
   expect(
     (
       await user.fetch(
-        '/knowledge/indexingSettings/rebuild',
+        '/knowledge/indexing-settings/rebuild',
         json('POST', rebuild),
       )
     ).status,
   ).toBe(403);
   await grant('rebuilder', ['rebuild']);
   const rebuilt = await user.fetch(
-    '/knowledge/indexingSettings/rebuild',
+    '/knowledge/indexing-settings/rebuild',
     json('POST', rebuild),
   );
   expect(rebuilt.status).toBe(202);
   expect((await rebuilt.json()).data.revision).toBe('2');
-  const status = await user.fetch('/knowledge/indexingSettings/status');
+  const status = await user.fetch('/knowledge/indexing-settings/status');
   expect(
     KnowledgeIndexingStatusSchema.safeParse((await status.json()).data).success,
   ).toBe(true);
@@ -289,16 +290,19 @@ test('keeps a restricted key scope on the exact HTTP authorization context even 
       ],
     },
   });
-  const router = new Hono().route(
-    '/knowledge',
-    createKnowledgeIndexingRoutes(
-      app.container.resolve(knowledgeIndexingToken),
-      async (c, next) => {
+  const router = new Hono();
+  for (const route of [
+    knowledgeGetIndexingSettingsRoute,
+    knowledgeReplaceIndexingSettingsRoute,
+  ]) {
+    router.route(
+      '/',
+      route(app.container.resolve(knowledgeIndexingToken), async (c, next) => {
         c.set('authz', scoped);
         await next();
-      },
-    ),
-  );
+      }),
+    );
+  }
   expect((await router.request('/knowledge/indexingSettings')).status).toBe(
     200,
   );

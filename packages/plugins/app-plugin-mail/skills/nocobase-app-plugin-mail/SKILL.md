@@ -118,3 +118,7 @@ Minimum scenarios: a normal local inspection; a normal configured or integrated 
 - [HTTP API](references/http-api.md)
 - [Sending and drafts](references/sending-and-drafts.md)
 - [Synchronization and diagnostics](references/synchronization-and-diagnostics.md)
+
+## Eject pages or API operations
+
+Use `pnpm nocobase plugin eject @nocobase/app-plugin-mail --list` to discover overridable pages and operation IDs. Eject `mail`, `mailTeam`, `mailAccounts`, `mailSettings` or a listed API operation by name. Compose the page with its exported view and hooks. Edit input schemas and handlers through `@nocobase/app-plugin-mail/server/route-kit`, preserving the route's method, path and access checks.

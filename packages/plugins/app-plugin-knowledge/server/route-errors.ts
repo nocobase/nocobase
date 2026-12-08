@@ -6,8 +6,8 @@ import {
 } from '@nocobase/app-server/router';
 import type { Context } from 'hono';
 
-import { KnowledgeIndexingValidationError } from '../indexing/types.js';
-import { KnowledgeError } from '../errors.js';
+import { KnowledgeIndexingValidationError } from './indexing/types.js';
+import { KnowledgeError } from './errors.js';
 
 /** The error domain of every knowledge route. */
 export const KNOWLEDGE_ERROR_DOMAIN = 'knowledge';

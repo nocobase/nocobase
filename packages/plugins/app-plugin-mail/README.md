@@ -177,3 +177,9 @@ Use the maintenance window described above: stop application writes and all Mail
 Migration `202611180001_mail_account_sync_folders` adds a nullable `syncFolderIds` column to accounts and pending authorizations. Existing accounts keep `null` and synchronize every folder exactly as before; nothing is deleted until an owner narrows the selection. The upgrade runs online. Its rollback refuses while any account owns folders, messages or other account data, because SQLite drops a column by rebuilding the accounts table and that would cascade into the account's data.
 
 User-facing and application-integration documentation is maintained in the NocoBase documentation site rather than duplicated in this package README.
+
+## Customize a page or API route
+
+Run `pnpm nocobase plugin eject @nocobase/app-plugin-mail --list` in the application to see the `mail`, `mailTeam`, `mailAccounts` and `mailSettings` pages and all Mail API operations. For example, `pnpm nocobase plugin eject @nocobase/app-plugin-mail mailAccounts mailListProviders` copies the personal settings page and provider-list endpoint into the application and registers both overrides. Use the page's exported view and hooks or supply your own components.
+
+Server copies import their validators and helpers from `@nocobase/app-plugin-mail/server/route-kit`. Keep the method, path, session guard and Mail permission check when editing a copy. OAuth and provider push callbacks remain root routes with their own credentials.

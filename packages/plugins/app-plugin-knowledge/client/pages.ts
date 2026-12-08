@@ -17,20 +17,14 @@ import {
 } from './components/indexing-entry.js';
 
 import { ACCESS_NAMESPACE } from '../shared/access.js';
-import {
-  KnowledgeView as View,
-  type KnowledgeViewProps,
-} from './components/knowledge-view.js';
 import { KnowledgeMarkdown as Markdown } from './components/markdown.js';
 import {
   ProposalActions as Actions,
   ProposalBody as Body,
   ProposalKindBadge as KindBadge,
 } from './components/proposal-view.js';
-import {
-  KnowledgePage as Page,
-  type KnowledgePageProps,
-} from './pages/knowledge-page.js';
+import Page, { type KnowledgePageProps } from './pages/knowledge-page.js';
+export { KnowledgeView } from './knowledge-view.js';
 
 export { knowledgeDefinition } from './routes.js';
 export type {
@@ -50,10 +44,6 @@ export type {
 export const KnowledgePage: ComponentType<KnowledgePageProps> = withNamespace(
   ACCESS_NAMESPACE,
   Page,
-);
-export const KnowledgeView: ComponentType<KnowledgeViewProps> = withNamespace(
-  ACCESS_NAMESPACE,
-  View,
 );
 export const ProposalBody: ComponentType<Parameters<typeof Body>[0]> =
   withNamespace(ACCESS_NAMESPACE, Body);

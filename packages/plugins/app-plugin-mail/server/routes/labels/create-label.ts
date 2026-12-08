@@ -1,0 +1,61 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  apiValidator,
+  dataResponse,
+  defineApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { Hono } from 'hono';
+import {
+  mailServiceToken,
+  MAIL_ACCESS,
+  SaveLabelInput,
+  MailLabelSchema,
+  describeMailRoute,
+  requireMailAccess,
+  operationContext,
+  handleMailApiError,
+  mailJsonBodyLimit,
+} from '@nocobase/app-plugin-mail/server/route-kit';
+
+const mailCreateLabel: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) => {
+    const authentication = container.resolve(authenticationToken);
+    const authorization = container.resolve(authorizationToken);
+    const access = MAIL_ACCESS.workspace;
+    const mail = container.resolve(mailServiceToken);
+
+    return new Hono().onError(handleMailApiError).post(
+      '/mail/labels',
+      authentication.required(),
+      authorization.middleware(),
+      requireMailAccess(access),
+      describeMailRoute(
+        access,
+        'mailCreateLabel',
+        'Create a label',
+        { '201': dataResponse(MailLabelSchema) },
+        {
+          errors: { 409: 'A label with this name already exists.', 413: true },
+        },
+      ),
+      mailJsonBodyLimit,
+      apiValidator('json', SaveLabelInput),
+      async (context) => {
+        const input = context.req.valid('json');
+        return context.json(
+          {
+            data: await mail.createLabel(operationContext(context), {
+              name: input.name,
+              color: input.color,
+            }),
+          },
+          201,
+        );
+      },
+    );
+  });
+
+export default mailCreateLabel;
