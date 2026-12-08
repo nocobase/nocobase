@@ -13,8 +13,7 @@ export default defineCollection({
   name: 'aiMcpToolPermissions',
   migrationRules: ['overwrite', 'schema-only'],
   fields: [
-    // The column-level cascade also covers bulk/model deletes that bypass individual relation hooks.
-    { name: 'serverName', type: 'string', allowNull: false, onDelete: 'CASCADE' },
+    { name: 'serverName', type: 'string', allowNull: false },
     { name: 'toolName', type: 'string', allowNull: false },
     { name: 'permission', type: 'string', allowNull: false, validate: { isIn: [['ASK', 'ALLOW']] } },
     // Relation setup refreshes indexes, so declare the indexed columns before this association.
@@ -24,7 +23,6 @@ export default defineCollection({
       target: 'aiMcpClients',
       targetKey: 'name',
       foreignKey: 'serverName',
-      constraints: true,
       onDelete: 'CASCADE',
     },
   ],
