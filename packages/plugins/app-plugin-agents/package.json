@@ -20,11 +20,11 @@
     },
     "ejectable": {
       "server": {
-        "agentsGetRunnerInstallScript": "server/routes/dist/install-script.ts",
-        "agentsCreateDistDownloadToken": "server/routes/dist/create-download-token.ts",
-        "agentsGetDistManifest": "server/routes/dist/manifest.ts",
-        "agentsResolveDistArtifact": "server/routes/dist/resolve-artifact.ts",
-        "agentsDownloadDistFile": "server/routes/dist/download-file.ts",
+        "agentsGetRunnerInstallScript": "server/routes/distribution/install-script.ts",
+        "agentsCreateDistDownloadToken": "server/routes/distribution/create-download-token.ts",
+        "agentsGetDistManifest": "server/routes/distribution/manifest.ts",
+        "agentsResolveDistArtifact": "server/routes/distribution/resolve-artifact.ts",
+        "agentsDownloadDistFile": "server/routes/distribution/download-file.ts",
         "agentsRunnerRegister": "server/routes/runners/post-register.ts",
         "agentsRunnerHeartbeat": "server/routes/runners/post-heartbeat.ts",
         "agentsRunnerDiagnostics": "server/routes/runners/post-diagnostics-by-id.ts",
@@ -367,16 +367,19 @@
     "shared",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map",
+    "!server/vendor/just-bash.js",
     "server",
     "client",
     "shared",
     "!dist/client/**/*.js",
     "!dist/client/**/*.js.map",
+    "!server/vendor/just-bash.js",
     "server",
     "client",
     "shared",
     "!dist/client/**/*.js",
-    "!dist/client/**/*.js.map"
+    "!dist/client/**/*.js.map",
+    "!server/vendor/just-bash.js"
   ],
   "publishConfig": {
     "access": "public",

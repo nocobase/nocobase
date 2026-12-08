@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import type { InstallRoutesOptions } from '../route-support/install.js';
-import { createRoute } from '../routes/dist/install-script.js';
+import { createRoute } from '../routes/distribution/install-script.js';
 import { mountEndpoint } from '../route-support/mount-endpoint.js';
 
 export {

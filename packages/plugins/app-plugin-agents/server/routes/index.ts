@@ -1,11 +1,11 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
-import agentsGetRunnerInstallScript from './dist/install-script.js';
-import agentsCreateDistDownloadToken from './dist/create-download-token.js';
-import agentsGetDistManifest from './dist/manifest.js';
-import agentsResolveDistArtifact from './dist/resolve-artifact.js';
-import agentsDownloadDistFile from './dist/download-file.js';
+import agentsGetRunnerInstallScript from './distribution/install-script.js';
+import agentsCreateDistDownloadToken from './distribution/create-download-token.js';
+import agentsGetDistManifest from './distribution/manifest.js';
+import agentsResolveDistArtifact from './distribution/resolve-artifact.js';
+import agentsDownloadDistFile from './distribution/download-file.js';
 import agentsRunnerRegister from './runners/post-register.js';
 import agentsRunnerHeartbeat from './runners/post-heartbeat.js';
 import agentsRunnerDiagnostics from './runners/post-diagnostics-by-id.js';
