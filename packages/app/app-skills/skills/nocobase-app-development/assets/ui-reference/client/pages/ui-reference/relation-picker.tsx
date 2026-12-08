@@ -488,7 +488,6 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
     <RouteDialog
       title={t(task ? 'uiReference.editTask' : 'uiReference.createTask')}
       className='sm:max-w-lg'
-      beforeClose={() => !submission.submitting}
       footer={
         <>
           <CancelButton disabled={submission.submitting} />

@@ -204,8 +204,7 @@ function ProjectForm({
     <RouteDialog
       title={t(project ? 'uiReference.edit' : 'uiReference.create')}
       className='sm:max-w-lg'
-      // Only a save in flight blocks leaving; an unknown outcome still lets the user discard.
-      beforeClose={() => !submission.submitting}
+      // No `beforeClose`: while the save runs, the overlay itself ignores Esc, the backdrop, × and back.
       footer={
         <>
           <CancelButton disabled={submission.submitting} />

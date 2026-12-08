@@ -1,25 +1,49 @@
 # UI baseline (every frontend page must meet it)
 
-Read this file before starting any page, then open the example named below. Before delivering, check every item here and run the commands at the end.
+Read this file before starting any page. Then open the UI reference file named for your page type below and copy it, changing only the model and fields; do not write a page from scratch. The [index](../../assets/ui-reference/INDEX.md) lists every pattern and component. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`, pages in `client/pages/ui-reference/`. Older examples (`business-examples/`, `customer-contacts-example/`, `list-edit-example/`) are business scenarios only: never copy their screens.
 
-## Start from the example
+## Lists: open `list.tsx`
 
-Copy the page of the [UI reference](../../assets/ui-reference/INDEX.md) whose pattern you need, then change its model and fields; do not write a page from scratch. Its index lists one page per pattern (list, detail page, detail drawer, create/edit dialog, settings page, standalone page, multi-step wizard, master–detail, relation picker, batch edit, queue + detail split, overview, record with a status flow) and, for every template component, when to use it and where the example shows it. In an application it is under `.agents/skills/nocobase-app-development/assets/ui-reference/`; its [README](../../assets/ui-reference/README.md) says how to run it and which shared pieces it brings along, such as the `DatePicker`.
+- `SORT_COLUMNS` and `useTableUrlState({ sortColumns: SORT_COLUMNS })` at the top of the page: header sort on desktop and the Sort menu on phones, kept in the URL.
+- `DataTableColumnHeader` as the `header` of each sortable column (`name`, `dueDate`, `amount`).
+- `getColumnLabel` on `DataTable`: the names the phone Sort menu and column options show.
+- `renderCard` on `DataTable`: the phone card (name and status first, key fields as label–value, then `card.actions`).
+- `search`, `filters`, `filtered` and `onClearFilters` on `DataTable`; never lay them out yourself.
+- The `actions` column: `RowActions`, every row action in its "⋮" menu.
+
+## Create and edit forms: open `form-dialog.tsx`
+
+- A required field: a `*` after its label text (`<span aria-hidden='true' className='text-destructive'>*</span>`) and `aria-required='true'` on the control (the `name` field).
+- Each rule in `Controller`'s `rules.validate`, returning a translated message; `<FieldError errors={[fieldState.error]} />` under the control. Never a native `required` or `pattern`: the browser's message would not follow the interface language.
+- `RouteDialog`'s `footer`: `CancelButton` (outline, `useRouteOverlay().close`) and a `PendingButton type='submit' form={formId}`. The footer stays visible above the phone keyboard.
+- `FeedbackForm` with `values`, `savedValues`, `error`, `validationErrors` and `submitting` (Discard question, kept input on failure).
+- After a successful save: `announceDataChange`, then `toaster.show({ type: 'success' })`, then `navigate` back.
+- No `beforeClose`: while the save runs, the overlay already stays open on Esc, the backdrop, × and back.
+- Related records: `relation-picker.tsx`. Dates: the `DatePicker` in `client/components/date-picker.tsx`.
+
+## Details: open `detail-page.tsx` (drawer: `detail-drawer.tsx`)
+
+- `PageHeader` with the record's name as title and its actions (one primary, the rest outline); on phones they wrap below the title.
+- Fields through `FieldList` (`fields.tsx`): label–value, a muted "—" for an empty value.
+- A long text through `LongText` (the description).
+- `RouteChildPage` and `usePageBreadcrumb` for the way back; no `BackButton`.
+
+## Copy
+
+Every visible word comes from `locales.ts` (the example's copy) through `t()`, in both languages: column titles, empty states, toasts, button labels and validation messages.
 
 ## Template components you must use
 
-The [component index](../../assets/ui-reference/INDEX.md#components) is the full list. These are never replaced by your own:
-
-| Purpose        | Component                                                                                                                                                          |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions on the right                                                                         |
-| List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list                  |
-| Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                                         |
-| Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                                          |
-| Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                                  |
-| Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                                          |
-| Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                                  |
-| Other controls | Only `#components/ui/*` and the `DatePicker` (the UI reference's `client/components/date-picker.tsx`); no native `<button>`, `<input>`, `<select>` or `<textarea>` |
+| Purpose        | Component                                                                                                                                         |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions                                                                     |
+| List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list |
+| Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                        |
+| Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                         |
+| Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                 |
+| Related record | `Combobox` searching the server: one labelled control per field, chips for several, the reason when nothing can be chosen                         |
+| Files          | `FileUploadField` in forms; `FileList`, `FilePreviewField` on details; `AttachmentList` for files the system adds                                 |
+| Other controls | Only `#components/ui/*` and the `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                                         |
 
 ## Baseline rules
 
@@ -29,7 +53,7 @@ The [component index](../../assets/ui-reference/INDEX.md#components) is the full
 4. "Create" sits only in the `PageHeader`; an empty list does not repeat it.
 5. While a search or a filter is applied, "Clear filters" shows (`DataTable`'s `filtered` and `onClearFilters`).
 6. Text too long for its table cell ends in an ellipsis and shows in full on hover (`truncate` plus `title`).
-7. At 375 and 390 px wide the page never scrolls sideways.
+7. At 375 and 390 px wide the page never scrolls sideways, and every action a desktop offers works by touch.
 
 ## Run before delivering
 
@@ -38,4 +62,4 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-Fix every finding before delivering. The full rules behind this list are in [`ui-guidelines.md`](ui-guidelines.md) and [`mobile.md`](mobile.md); read the section a finding names.
+Fix every finding, then go through the three page sections above for each page you built. The full rules are in [`ui-guidelines.md`](ui-guidelines.md) and [`mobile.md`](mobile.md); read the section a finding names.

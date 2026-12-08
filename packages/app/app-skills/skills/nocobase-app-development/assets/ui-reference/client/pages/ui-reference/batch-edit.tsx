@@ -183,7 +183,6 @@ function BatchForm({
       title={t('uiReference.batchTitle')}
       className='sm:max-w-md'
       closeTo={{ pathname: '..', search: withoutIds(location.search) }}
-      beforeClose={() => !submission.submitting}
       footer={
         <>
           <CancelButton disabled={submission.submitting} />
