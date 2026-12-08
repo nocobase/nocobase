@@ -22,6 +22,7 @@ import {
 
 function createPlugin() {
   const app = {
+    addComponents: vi.fn(),
     flowEngine: { registerModelLoaders: vi.fn() },
     router: { add: vi.fn() },
     i18n: { t: (key: string) => key },
@@ -58,6 +59,12 @@ describe('PluginWorkflowClientV2 task type registry', () => {
 
     await plugin.load();
 
+    expect(app.addComponents).toHaveBeenCalledWith(
+      expect.objectContaining({
+        MobileWorkflowTasks: expect.anything(),
+        MobileWorkflowTasksBadge: expect.any(Function),
+      }),
+    );
     expect(app.router.add).toHaveBeenCalledWith(
       WORKFLOW_CANVAS_ROUTE_NAME,
       expect.objectContaining({

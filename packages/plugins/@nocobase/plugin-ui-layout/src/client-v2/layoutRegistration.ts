@@ -25,6 +25,7 @@ type UiLayoutListBody = {
 };
 
 type UiLayoutRegistrationApp = {
+  router: Pick<Application['router'], 'add'>;
   apiClient: Pick<Application['apiClient'], 'request'>;
   layoutManager: Pick<Application['layoutManager'], 'hasLayout' | 'registerLayout'>;
 };
@@ -86,7 +87,7 @@ export async function fetchUiLayouts(apiClient: UiLayoutRegistrationApp['apiClie
 }
 
 export function registerUiLayoutRecords(
-  layoutManager: UiLayoutRegistrationApp['layoutManager'],
+  { layoutManager, router }: Pick<UiLayoutRegistrationApp, 'layoutManager' | 'router'>,
   records: UiLayoutRuntimeRecord[],
 ) {
   for (const record of records) {
@@ -97,6 +98,14 @@ export function registerUiLayoutRecords(
 
     try {
       layoutManager.registerLayout(options);
+      if (record.layoutType === UI_LAYOUT_TYPE_MOBILE) {
+        // The layout renders the task center for an accessible workflow tab, including its list and detail URLs.
+        router.add(`${options.routeName}.workflowTasks`, {
+          path: ':name/workflow-tasks/:taskType/:status/:popupId?',
+          Component: () => null,
+          authCheck: options.authCheck,
+        });
+      }
     } catch (error) {
       console.warn(`[NocoBase] plugin-ui-layout failed to register UI layout '${options.routeName}'.`, error);
     }
@@ -112,5 +121,5 @@ export async function registerUiLayoutsFromApi(app: UiLayoutRegistrationApp) {
     return;
   }
 
-  registerUiLayoutRecords(app.layoutManager, records);
+  registerUiLayoutRecords(app, records);
 }

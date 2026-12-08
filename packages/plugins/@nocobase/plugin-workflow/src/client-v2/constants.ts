@@ -29,8 +29,18 @@ export const WORKFLOW_TASKS_ROUTE_PATH = '/admin/workflow/tasks/:taskType?/:stat
 export const WORKFLOW_TASKS_MOBILE_ROUTE_NAME = 'mobile.page.workflow.tasks.list';
 export const WORKFLOW_TASKS_MOBILE_ROUTE_PATH = 'page/workflow-tasks/:taskType?/:status?/:popupId?';
 
-export function getWorkflowTasksPath(taskType?: string, status?: string, popupId?: string | number, mobile = false) {
-  const basePath = mobile ? '/mobile/page/workflow-tasks' : '/admin/workflow/tasks';
+export function getWorkflowTasksPath(
+  taskType?: string,
+  status?: string,
+  popupId?: string | number,
+  mobile: boolean | string = false,
+) {
+  const basePath =
+    typeof mobile === 'string'
+      ? `${mobile}/workflow-tasks`
+      : mobile
+        ? '/mobile/page/workflow-tasks'
+        : '/admin/workflow/tasks';
   const segments = [taskType, status, popupId]
     .filter((segment) => segment !== undefined && segment !== null && segment !== '')
     .map((segment) => encodeURIComponent(String(segment)));
