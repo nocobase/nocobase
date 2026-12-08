@@ -11,7 +11,8 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { PLUGINS_ACCESS } from '../../shared/access.js';
-import routes, { apiRoutes } from '../../server/routes/index.js';
+import routes from '../../server/routes/index.js';
+import apiRoutes from '../../server/routes/plugins/list.js';
 import { createApplicationFixture } from '../helpers/application.js';
 
 const MAIL = '@nocobase/app-plugin-mail';

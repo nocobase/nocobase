@@ -12,7 +12,8 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
-import routes, { DATABASE_EXPLORER_PAGE } from '../server/routes/index.js';
+import { DATABASE_EXPLORER_PAGE } from '../server/index.js';
+import routes from '../server/routes/index.js';
 
 const apiRoutes = {
   async createRouter(
