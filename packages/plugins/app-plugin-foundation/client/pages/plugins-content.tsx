@@ -2,10 +2,9 @@ import { copyText } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import { CircleAlert, Info, Search } from 'lucide-react';
-import { useMemo, useRef, useState, type ReactElement } from 'react';
+import { useRef, useState, type ReactElement } from 'react';
 
 import { FOUNDATION_PACKAGE } from '../../shared/access.js';
-import { usePlugins } from '../api.js';
 import { Badge } from '../components/ui/badge.js';
 import { Button } from '../components/ui/button.js';
 import {
@@ -19,8 +18,6 @@ import {
 import { Input } from '../components/ui/input.js';
 import {
   dependentsOf,
-  matchesSearch,
-  pluginRows,
   registerCommand,
   registrationOrder,
   titleOf,
@@ -29,7 +26,7 @@ import {
   type PluginStatus,
 } from '../model.js';
 
-type Filter = 'all' | 'enabled' | 'disabled' | 'attention';
+import type { PluginCatalogState } from './use-plugin-catalog.js';
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 function useFoundationTranslation(): { t: Translate; locale: string } {
@@ -40,177 +37,108 @@ function useFoundationTranslation(): { t: Translate; locale: string } {
 const GRID =
   'grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 sm:grid-cols-[minmax(0,1fr)_9rem_13rem_8rem] sm:items-center';
 
-/**
- * System settings › System › Plugins: which plugins the application uses, in two groups, with the commands that
- * enable, update or disable each one. The page changes nothing itself: enabling a plugin changes the application's
- * code and takes effect after a restart.
- */
-export function PluginsContent({
+/** The catalog search and its counted filters. */
+export function PluginFilters({
   t,
-  locale,
-}: {
-  t: Translate;
-  locale: string;
-}): ReactElement {
-  const query = usePlugins();
-  const [filter, setFilter] = useState<Filter>('all');
-  const [search, setSearch] = useState('');
-  const [open, setOpen] = useState<{
-    readonly kind: 'commands' | 'enable';
-    readonly row: PluginRow;
-  }>();
-
-  const rows = useMemo(
-    () => (query.data ? pluginRows(query.data.data, locale) : []),
-    [query.data, locale],
-  );
-  const counts = {
-    all: rows.length,
-    enabled: rows.filter((row) => row.enabled).length,
-    disabled: rows.filter((row) => !row.enabled).length,
-    attention: rows.filter((row) => row.attention.length > 0).length,
-  };
-  const visible = rows.filter(
-    (row) =>
-      matchesSearch(row, search) &&
-      (filter === 'all' ||
-        (filter === 'enabled' && row.enabled) ||
-        (filter === 'disabled' && !row.enabled) ||
-        (filter === 'attention' && row.attention.length > 0)),
-  );
-  const groups = [
-    { key: 'enabled', rows: visible.filter((row) => row.enabled) },
-    { key: 'disabled', rows: visible.filter((row) => !row.enabled) },
-  ].filter((group) => group.rows.length > 0);
-  const filters: Filter[] =
-    counts.attention > 0
-      ? ['all', 'enabled', 'disabled', 'attention']
-      : ['all', 'enabled', 'disabled'];
-
+  filter,
+  filters,
+  counts,
+  search,
+  setFilter,
+  setSearch,
+}: Pick<
+  PluginCatalogState,
+  'filter' | 'filters' | 'counts' | 'search' | 'setFilter' | 'setSearch'
+> & { t: Translate }): ReactElement {
   return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-      <header>
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-          {t('page.title')}
-        </h1>
-        <p className='mt-1 max-w-3xl text-sm leading-6 text-muted-foreground sm:mt-2'>
-          {t('page.description')}
-        </p>
-      </header>
-
-      {query.data?.meta.deployed ? (
-        <Notice tone='info'>{t('page.deployed')}</Notice>
-      ) : null}
-      {counts.attention > 0 ? (
-        <Notice tone='warning'>
-          {t('page.attention', { count: counts.attention })}
-        </Notice>
-      ) : null}
-
-      {query.isError ? (
-        <div role='alert' className='flex items-center gap-3 text-sm'>
-          <span className='text-destructive'>{t('page.loadFailed')}</span>
+    <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
+      <div
+        role='group'
+        aria-label={t('filters.label')}
+        className='flex flex-wrap gap-2'
+      >
+        {filters.map((key) => (
           <Button
-            variant='outline'
+            key={key}
             size='sm'
-            onClick={() => void query.refetch()}
+            variant={filter === key ? 'secondary' : 'outline'}
+            aria-pressed={filter === key}
+            className='rounded-full'
+            onClick={() => setFilter(key)}
           >
-            {t('page.retry')}
+            {t(`filters.${key}`, { count: counts[key] })}
           </Button>
-        </div>
-      ) : query.isPending ? (
-        <p role='status' className='text-sm text-muted-foreground'>
-          {t('page.loading')}
-        </p>
-      ) : (
-        <>
-          <div className='flex flex-col gap-3 sm:flex-row sm:items-center'>
-            <div
-              role='group'
-              aria-label={t('filters.label')}
-              className='flex flex-wrap gap-2'
-            >
-              {filters.map((key) => (
-                <Button
-                  key={key}
-                  size='sm'
-                  variant={filter === key ? 'secondary' : 'outline'}
-                  aria-pressed={filter === key}
-                  className='rounded-full'
-                  onClick={() => setFilter(key)}
-                >
-                  {t(`filters.${key}`, { count: counts[key] })}
-                </Button>
-              ))}
-            </div>
-            <div className='relative sm:ml-auto sm:w-64'>
-              <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
-              <Input
-                type='search'
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('page.search')}
-                aria-label={t('page.search')}
-                className='pl-8'
-              />
-            </div>
-          </div>
-
-          <div className='overflow-hidden rounded-xl border bg-card text-sm'>
-            <div
-              aria-hidden
-              className={cn(
-                GRID,
-                'hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground sm:grid',
-              )}
-            >
-              <span>{t('columns.plugin')}</span>
-              <span>{t('columns.version')}</span>
-              <span>{t('columns.status')}</span>
-              <span className='sr-only'>{t('columns.actions')}</span>
-            </div>
-            {groups.length === 0 ? (
-              <p className='px-4 py-6 text-muted-foreground'>
-                {t('page.empty')}
-              </p>
-            ) : (
-              groups.map((group) => (
-                <section
-                  key={group.key}
-                  aria-label={t(`groups.${group.key}`, {
-                    count: group.rows.length,
-                  })}
-                >
-                  <h2 className='border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground'>
-                    {t(`groups.${group.key}`, { count: group.rows.length })}
-                  </h2>
-                  <ul className='divide-y'>
-                    {group.rows.map((row) => (
-                      <PluginListItem
-                        key={row.plugin.packageName}
-                        row={row}
-                        rows={rows}
-                        onOpen={(kind) => setOpen({ kind, row })}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))
-            )}
-          </div>
-        </>
-      )}
-
-      <CommandDialog
-        open={open}
-        rows={rows}
-        onClose={() => setOpen(undefined)}
-      />
-    </section>
+        ))}
+      </div>
+      <div className='relative sm:ml-auto sm:w-64'>
+        <Search className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground' />
+        <Input
+          type='search'
+          value={search}
+          onChange={(event) => setSearch(event.target.value)}
+          placeholder={t('page.search')}
+          aria-label={t('page.search')}
+          className='pl-8'
+        />
+      </div>
+    </div>
   );
 }
 
-function Notice({
+/** The filtered plugin groups and each plugin's command action. */
+export function PluginList({
+  t,
+  groups,
+  rows,
+  setOpen,
+}: Pick<PluginCatalogState, 'groups' | 'rows' | 'setOpen'> & {
+  t: Translate;
+}): ReactElement {
+  return (
+    <div className='overflow-hidden rounded-xl border bg-card text-sm'>
+      <div
+        aria-hidden
+        className={cn(
+          GRID,
+          'hidden border-b px-4 py-2 text-xs font-medium text-muted-foreground sm:grid',
+        )}
+      >
+        <span>{t('columns.plugin')}</span>
+        <span>{t('columns.version')}</span>
+        <span>{t('columns.status')}</span>
+        <span className='sr-only'>{t('columns.actions')}</span>
+      </div>
+      {groups.length === 0 ? (
+        <p className='px-4 py-6 text-muted-foreground'>{t('page.empty')}</p>
+      ) : (
+        groups.map((group) => (
+          <section
+            key={group.key}
+            aria-label={t(`groups.${group.key}`, {
+              count: group.rows.length,
+            })}
+          >
+            <h2 className='border-b bg-muted/50 px-4 py-2 text-xs font-medium text-muted-foreground'>
+              {t(`groups.${group.key}`, { count: group.rows.length })}
+            </h2>
+            <ul className='divide-y'>
+              {group.rows.map((row) => (
+                <PluginListItem
+                  key={row.plugin.packageName}
+                  row={row}
+                  rows={rows}
+                  onOpen={(kind) => setOpen({ kind, row })}
+                />
+              ))}
+            </ul>
+          </section>
+        ))
+      )}
+    </div>
+  );
+}
+/** A catalog notice shown above the filters. */
+export function Notice({
   tone,
   children,
 }: {
@@ -336,7 +264,8 @@ function PluginListItem({
   );
 }
 
-function CommandDialog({
+/** Commands for the selected plugin. */
+export function CommandDialog({
   open,
   rows,
   onClose,

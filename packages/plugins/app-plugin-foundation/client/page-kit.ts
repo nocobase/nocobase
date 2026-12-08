@@ -1,2 +1,7 @@
-/** Content and behavior of the PluginsPage route. */
-export { PluginsContent } from './pages/plugins-content.js';
+export {
+  PluginFilters,
+  PluginList,
+  Notice,
+  CommandDialog,
+} from './pages/plugins-content.js';
+export { usePluginCatalog } from './pages/use-plugin-catalog.js';

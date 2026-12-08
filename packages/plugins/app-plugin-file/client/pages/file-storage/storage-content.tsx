@@ -1,5 +1,3 @@
-import { usePageBreadcrumb } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
 import {
   AlertTriangle,
   Check,
@@ -8,8 +6,8 @@ import {
   Minus,
   X,
 } from 'lucide-react';
-import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useState, type ReactElement, type ReactNode } from 'react';
+import { Link } from 'react-router';
 
 import {
   formatAgo,
@@ -26,110 +24,45 @@ const NAMESPACE = '@nocobase/app-plugin-file';
 
 type Translate = (key: string, options?: Record<string, unknown>) => string;
 
-/**
- * System settings › System › File storage: the disks the application's `drive` configuration declares, the features
- * that store files, and a check that a disk can really be written. Read-only apart from the check. The tab and the
- * open disk live in the URL (`?tab=usages`, `?disk=local`), so the page is one route an application can replace whole
- * through `routeComponentOverrides`.
- */
-export function FileStorageContent({
-  namespace,
+import type { FileStorageTab } from './use-file-storage-navigation.js';
+
+/** Loading and retry UI for the storage inventory. */
+export function FileStorageStatus({
+  storage,
+  t,
 }: {
-  namespace: string;
+  storage: ReturnType<typeof useFileStorage>;
+  t: Translate;
 }): ReactElement {
-  const storage = useFileStorage();
-  const [params] = useSearchParams();
-  const { pathname } = useLocation();
-  const disk = params.get('disk');
-  const { t, i18n } = useStorageTranslation(storage.data, namespace);
-  const locale = i18n.language || 'en-US';
-
-  usePageBreadcrumb(
-    disk
-      ? [{ label: t('storage.backToList'), to: pathname }, { label: disk }]
-      : null,
-  );
-
-  let body: ReactNode;
-  if (!storage.data) {
-    body = storage.error ? (
-      <div className='flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'>
-        <span>{t('storage.loadFailed')}</span>
-        <button type='button' className={buttonClass} onClick={storage.reload}>
-          {t('storage.retry')}
-        </button>
-      </div>
-    ) : (
-      <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-        <Loader2 className='size-4 animate-spin' aria-hidden />
-        {t('storage.loading')}
-      </div>
-    );
-  } else if (disk !== null) {
-    return (
-      <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-        <DiskDetail
-          name={disk}
-          view={storage.data}
-          check={storage.check}
-          t={t}
-          locale={locale}
-        />
-      </section>
-    );
-  } else {
-    body = (
-      <Overview
-        view={storage.data}
-        tab={params.get('tab') === 'usages' ? 'usages' : 'disks'}
-        t={t}
-        locale={locale}
-      />
-    );
-  }
-  return (
-    <section className='w-full space-y-4 p-4 sm:space-y-6 sm:p-6 md:p-8'>
-      <header className='space-y-1'>
-        <h1 className='font-heading text-2xl font-semibold tracking-[-0.035em]'>
-          {t('storage.title')}
-        </h1>
-        <p className='max-w-4xl text-sm leading-6 text-muted-foreground'>
-          {t('storage.description')}
-        </p>
-      </header>
-      {body}
-    </section>
+  return storage.error ? (
+    <div className='flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive'>
+      <span>{t('storage.loadFailed')}</span>
+      <button type='button' className={buttonClass} onClick={storage.reload}>
+        {t('storage.retry')}
+      </button>
+    </div>
+  ) : (
+    <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+      <Loader2 className='size-4 animate-spin' aria-hidden />
+      {t('storage.loading')}
+    </div>
   );
 }
 
-/** The plugin's namespace plus every namespace a feature's title comes from, so their translations load. */
-function useStorageTranslation(
-  view: FileStorageView | undefined,
-  namespace: string,
-) {
-  const namespaces = useMemo(() => {
-    const extra = new Set<string>();
-    for (const usage of view?.usages ?? [])
-      if (typeof usage.title === 'object' && usage.title.ns)
-        extra.add(usage.title.ns);
-    return [namespace, ...[...extra].sort()];
-  }, [view, namespace]);
-  const { t, i18n } = useTranslation(namespaces);
-  return { t: t as unknown as Translate, i18n };
-}
-
-function Overview({
+/** Tabs and inventory sections for file storage. */
+export function FileStorageOverview({
   view,
   tab,
+  selectTab,
   t,
   locale,
 }: {
   readonly view: FileStorageView;
-  readonly tab: 'disks' | 'usages';
+  readonly tab: FileStorageTab;
+  readonly selectTab: (tab: FileStorageTab) => void;
   readonly t: Translate;
   readonly locale: string;
 }): ReactElement {
-  const [, setParams] = useSearchParams();
   return (
     <div className='space-y-4'>
       {tab === 'disks' && <Hints view={view} t={t} />}
@@ -149,11 +82,7 @@ function Overview({
                 ? 'border-foreground font-semibold text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground'
             }`}
-            onClick={() =>
-              setParams(name === 'usages' ? { tab: 'usages' } : {}, {
-                replace: true,
-              })
-            }
+            onClick={() => selectTab(name)}
           >
             {t(`storage.tabs.${name}`)}
             {name === 'usages' && (
@@ -450,7 +379,8 @@ function EmptyUsages({
   );
 }
 
-function DiskDetail({
+/** Details and the disk check for one configured disk. */
+export function FileStorageDiskDetail({
   name,
   view,
   check,

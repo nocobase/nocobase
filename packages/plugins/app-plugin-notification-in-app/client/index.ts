@@ -18,6 +18,7 @@ export * from './inbox-page/inbox-detail.js';
 export * from './inbox-page/inbox-item.js';
 export * from './inbox-page/inbox-list.js';
 export * from './inbox-page/inbox-page.js';
+export { useInboxPage } from './inbox-page/use-inbox-page.js';
 export * from './inbox-page/inbox-rail.js';
 export * from './inbox-page/model.js';
 export * from './inbox-page/registry-scope.js';

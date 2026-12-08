@@ -97,6 +97,9 @@
         "types": "./dist/client/page-kit.d.ts",
         "import": "./client/page-kit.ts"
       }
+    },
+    "imports": {
+      "#components/*": "./client/components/*.js"
     }
   },
   "scripts": {
@@ -160,5 +163,8 @@
     "react-router": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "imports": {
+    "#components/*": "./client/components/*.js"
   }
 }

@@ -205,7 +205,7 @@
   "imports": {
     "#components/*": {
       "development": "./client/components/*.js",
-      "default": "./dist/client/components/*.js"
+      "default": "./client/components/*.js"
     },
     "#lib/*": {
       "development": "./client/lib/*.js",
