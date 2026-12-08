@@ -9,7 +9,7 @@ Every endpoint request goes through the HTTP client the application provides:
 
 ## Endpoints and types used in the examples
 
-All code in this handbook comes from the example "projects" domain: `GET` and `POST /api/projects`, `GET`, `PATCH` and `DELETE /api/projects/:id`, with a 409 `ALREADY_EXISTS` error, reason `PROJECT_NAME_TAKEN`, for a duplicate name. They follow the application's HTTP API rules ([`../../http-api.md`](../../http-api.md)): ids are strings, a list answers `{ data, meta }`, and a failure carries a `reason`. The endpoint contract and `client/pages/projects/types.ts` are in [`example/types.md`](example/types.md).
+The examples use a "projects" domain: `GET` and `POST /api/projects`, `GET`, `PATCH` and `DELETE /api/projects/:id`, with a 409 `ALREADY_EXISTS` error, reason `PROJECT_NAME_TAKEN`, for a duplicate name. They follow the application's HTTP API rules ([`../../http-api.md`](../../http-api.md)): ids are strings, a list answers `{ data, meta }`, and a failure carries a `reason`. The `Project` and `ProjectList` types are those of the UI reference's [`model.ts`](../../../assets/ui-reference/client/pages/ui-reference/model.ts).
 
 ## Getting the client
 
@@ -19,7 +19,7 @@ All code in this handbook comes from the example "projects" domain: `GET` and `P
 | Methods of a client ServiceProvider | `this.app.services.resolve(apiClientToken)` |
 | Plain functions                     | Passed in by the caller, typed `ApiClient`  |
 
-- `useApiClient()` is the same as `useService(apiClientToken)`: both return the current application's one client, and both can only be called inside the application (below `AppClientRoot`). It does not create a client and does not manage request state: you write loading and failure handling yourself (see "Loading data in a component").
+- `useApiClient()` is the same as `useService(apiClientToken)`: both return the current application's one client, and both can only be called inside the application (below `AppClientRoot`). It does not create a client and does not manage request state (see "Loading data in a component").
 - Do not create or resolve the client at module top level.
 
 ### In components and custom hooks
@@ -52,8 +52,6 @@ export function useSetProjectStatus(): (
   );
 }
 ```
-
-For complete usage in components, see `ProjectSummary` (loading data) and `CompleteProjectButton` (a write) below.
 
 ### In a client ServiceProvider
 
@@ -160,7 +158,7 @@ export async function updateProject(
 | `DELETE`        | Delete                                                               | When the endpoint returns 204, type it `void`; when it returns JSON, declare the actual shape; send no request body unless the endpoint requires one |
 | `HEAD`          | Only success or failure matters                                      | No response body; the result on success is `undefined`; cannot carry `json` or `body`                                                                |
 
-This handbook's project endpoints are called like this (`id` is the record id, `json` is the request body):
+The project endpoints are called like this (`id` is the record id, `json` is the request body):
 
 | Operation | Code                                                                                                      |
 | --------- | --------------------------------------------------------------------------------------------------------- |
@@ -171,7 +169,7 @@ This handbook's project endpoints are called like this (`id` is the record id, `
 | Delete    | ``api.request<void>({ path: `projects/${encodeURIComponent(id)}`, method: 'DELETE' })``                   |
 
 - Encode every id with `encodeURIComponent` before putting it into `path`; ids are strings and may come from a URL parameter or user input.
-- A list takes `q` for search, `orderBy` for ordering, and `page` with `pageSize` (20 by default, at most 100), and answers `{ data, meta: { page, pageSize, total } }`, typed `ProjectList` in [`example/types.md`](example/types.md). A feed or log pages with `pageSize` and `pageToken` instead, and its `meta` carries `nextPageToken` until the last page.
+- A list takes `q` for search, `orderBy` for ordering, and `page` with `pageSize` (20 by default, at most 100), and answers `{ data, meta: { page, pageSize, total } }`, typed like `ProjectList`. A feed or log pages with `pageSize` and `pageToken` instead, and its `meta` carries `nextPageToken` until the last page.
 - Read row summaries with the list response or one batch request for the visible ids, never a child-resource request from every row: client N+1 multiplies network and server work as the page grows. Right: render `row.linkCount` supplied by the list; wrong: each row calls `projects/{id}/links` just to count links. The server batches that summary as [server routes](../../server-routes.md#lists-and-statistics-a-fixed-number-of-queries) describes.
 
 ### Parameters and response bodies
@@ -229,102 +227,73 @@ export async function uploadProjectAttachment(
 
 - Authentication uses the application's existing integration. Having the client does not bypass the server's authentication, authorization or the endpoint's own requirements.
 
-### Data invalidation boundaries
-
-Define retention separately for query results, navigation/facets, form drafts and authorization-sensitive data. Sharing one response does not mean all fields have the same lifetime: a category switch may invalidate rows while its navigation remains useful. Preserve navigation only within its valid scope; do not keep query-specific counts as if they were current.
-
-During a same-resource refresh, retain still-authorized content with a visible refresh indicator. For a changed query, clear the result area or explicitly identify retained rows as previous results while loading; never label old tasks as results of the new category. Discard late responses from superseded requests. User, tenant or permission changes invalidate protected data and drafts according to the application contract, even if this requires unmounting. Retention must not bypass a 401/403 or expose a previous identity's content.
-
-Reset record-specific content when the record changes, inside a stable overlay where practical. A request key identifies a fetch; it is not automatically the React key of the overlay or form. See [overlay lifecycle](overlay.md#asynchronous-overlay-lifecycle) and [transition tests](testing.md#asynchronous-transitions).
-
 ## Loading data in a component
 
-For live updates, read the installed `nocobase-realtime` Skill in `.agents/skills/` for server authorization, snapshot recovery, retries, distributed delivery and polling decisions.
+Read a list or a record with `useListData(path, options)` from `#hooks/use-list-data`, as the UI reference's [`list.tsx`](../../../assets/ui-reference/client/pages/ui-reference/list.tsx) and [`detail-page.tsx`](../../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx) do; lists add the `resolveListState` pattern in [`table.md`](table.md). Do not reach for TanStack Query in a page. The options are `keepPreviousData` (keep the last data while a new query loads), `active` (`false` for a covered view: it keeps its data, defers reads and reads again when shown), and `scopes` and `merge` ("Keeping views current after a write" below). A result belongs to the query and refresh that produced it, so a late response from a superseded request is discarded, and `reload()` reads again.
 
-Data reloads when the user acts (a search, "Retry", a refresh button) or after the page's own writes. For live updates, declare the server Topic during provider boot and reuse the host client through `useRealtimeTopic` or `useRealtimeRefresh` from `@nocobase/app-client`. A watch's `onReady` runs after that Topic is acknowledged, including reconnects; `onOpen` only describes the transport. Refresh authoritative API data on readiness because disconnected events are not replayed. Use `enabled: false` for inactive pages, return the refresh promise for burst coalescing and one in-flight follow-up, and use `refreshRealtimeQueries(queryClient, filters, signal)` for TanStack Query snapshots. It matches exact keys, prefixes and predicates, waits for pre-event reads (including initial loading), and follows them with a fresh read without repeatedly cancelling slow requests. Bare `invalidateQueries` with `cancelRefetch: false` can reuse a pre-event response and lose the change. For lower-level code, resolve `realtimeClientToken` and call `watch(topic, { onEvent, onReady, onError })`; close its handle on cleanup. Personal inbox usage is documented in the `nocobase-app-plugin-notification-in-app` Skill.
-
-For an individual record read, write the request in the component with `useApiClient()` + `useEffect` + `AbortController`; lists use the shared `useListData` and `resolveListState` pattern in [`table.md`](table.md). Do not reach for TanStack Query in a page: one loading pattern across pages keeps states and errors consistent. The component below loads a project by id and displays it, covering loading, retry after failure, record not found, no permission and empty values (`client/pages/projects/project-summary.tsx`):
+When a read cannot use `useListData`, write it with `useApiClient()`, `useEffect` and an `AbortController` the same way:
 
 ```tsx
-// client/pages/projects/project-summary.tsx (excerpt; the complete file is in example/project-summary.md)
-export function ProjectSummary({
-  projectId,
-}: ProjectSummaryProps): ReactElement {
-  const { t } = useTranslation();
-  const api = useApiClient();
-  const [reloadCount, setReloadCount] = useState(0);
-  const requestKey = `${projectId}:${reloadCount}`;
-  // Store each result together with the request that produced it.
-  const [result, setResult] = useState<{
-    readonly key: string;
-    readonly project?: Project;
-    readonly error?: unknown;
-  }>();
-  const cardRef = useRef<HTMLDivElement>(null);
+const api = useApiClient();
+const [reloadCount, setReloadCount] = useState(0);
+const requestKey = `${projectId}:${reloadCount}`;
+// Store each result together with the request that produced it.
+const [result, setResult] = useState<{
+  readonly key: string;
+  readonly project?: Project;
+  readonly error?: unknown;
+}>();
 
-  useEffect(() => {
-    // Abort the request when the parameters change or the component unmounts, so an old result never overwrites a new one.
-    const controller = new AbortController();
-    const key = `${projectId}:${reloadCount}`;
-    api
-      .request<{ data: Project }>({
-        path: `projects/${encodeURIComponent(projectId)}`,
-        signal: controller.signal,
-      })
-      .then(
-        ({ data }) => {
-          if (!controller.signal.aborted) setResult({ key, project: data });
-        },
-        (error: unknown) => {
-          if (!controller.signal.aborted) setResult({ key, error });
-        },
-      );
-    return () => controller.abort();
-  }, [api, projectId, reloadCount]);
+useEffect(() => {
+  const controller = new AbortController();
+  const key = `${projectId}:${reloadCount}`;
+  api
+    .request<{ data: Project }>({
+      path: `projects/${encodeURIComponent(projectId)}`,
+      signal: controller.signal,
+    })
+    .then(
+      ({ data }) => {
+        if (!controller.signal.aborted) setResult({ key, project: data });
+      },
+      (error: unknown) => {
+        if (!controller.signal.aborted) setResult({ key, error });
+      },
+    );
+  return () => controller.abort();
+}, [api, projectId, reloadCount]);
 
-  // If the result is not from the current request, it is still loading.
-  const loading = result?.key !== requestKey;
-  const error = loading ? undefined : result?.error;
-  // During a reload this is still the last successful data, so the UI does not have to be cleared.
-  const project = result?.project;
-
-  // … reload(), list feedback and the card: example/project-summary.md
-}
+const loading = result?.key !== requestKey;
+const error = loading ? undefined : result?.error;
+const project = result?.project; // the last successful data, kept during a reload
 ```
 
-Why it is written this way:
+- **No synchronous `setState` in an effect**: `setLoading(true)` at the start of an effect fails lint (`react-hooks/set-state-in-effect`). Loading is derived: a result whose `key` is not the current `requestKey` means the current request has not answered yet.
+- **Abort the old request** in the cleanup, and check `signal.aborted` in the callbacks, so an old result never overwrites a new one. A cancellation is not a failure and shows no error.
+- **Rebuild with `key` when the record changes**: the parent renders `<ProjectSummary key={projectId} projectId={projectId} />`, so another record's data is never kept. A request key identifies a fetch; it is not automatically the React key of an overlay or form, which can stay mounted while its record-specific content resets ([`overlay.md`](overlay.md), [transition tests](testing.md#asynchronous-transitions)).
+- **Check in order**: 404, 403, other errors, then no data (loading), then data; checking "no data" first leaves the skeleton showing forever after a failure.
+- **Retry** increments `reloadCount`, which changes `requestKey` and reruns the effect.
+- List every dependency: `useApiClient()` returns the same object every time, so it causes no repeated requests.
+- A Repository request (see "Remote Repository") cannot take a `signal`; still check `controller.signal.aborted` in the callbacks to discard stale results.
+- User, tenant or permission changes invalidate protected data and drafts according to the application contract, even if this requires unmounting; kept content must never bypass a 401 or 403 or show a previous identity's data. Query-specific counts and facets belong to their query: do not keep them as current for another one.
 
-1. **No synchronous `setState` in an effect.** A `setLoading(true)` at the start of an effect fails lint (`react-hooks/set-state-in-effect`). Call `setResult` only in the request's `then` callback.
-2. **"Loading" is derived.** Every result carries the `key` of the request that produced it (parameters + reload count). `result.key !== requestKey` means the current request's result has not come back yet. After the parameters change or retry is clicked, the next render is "loading", with no separate `loading` state needed.
-3. **Abort the old request.** Call `controller.abort()` in the cleanup: the old request is canceled when the parameters change or the component unmounts. The callbacks check `signal.aborted`, so even if the old request has already returned, its result is discarded and cannot overwrite the new one. A cancellation is not a failure and shows no error.
-4. **Keep the old data while reloading.** `project` comes from the previous result and is still there during a reload: the content stays, and only the button shows a `Spinner` (guideline I4). The skeleton is shown only on the first load, when there is no old data (guideline S1).
-5. **Rebuild the component with `key` when the record changes.** Once `projectId` changes, the old data belongs to another record and must not be kept. The parent writes `<ProjectSummary key={projectId} projectId={projectId} />`, so switching records clears the state. Route pages work the same way: the page component reads the id from `useParams()`, and the inner component uses it as its `key`.
-6. **Check in order**: 404 → 403 → other errors → no data (loading) → data. Errors must be checked before "no data"; otherwise a failure leaves the skeleton showing forever.
-7. **Retry**: `reloadCount` goes up by one, `requestKey` changes with it, and the effect runs again. The retry button disappears, so focus moves to a stable place (guideline A6).
-8. **Empty values** show "—" (guideline T2.4).
-
-Other points:
-
-- List every dependency: `[api, projectId, reloadCount]`. `useApiClient()` returns the same object every time, so it does not cause repeated requests.
-- When loading through a Repository (see "Remote Repository"), the request cannot take a `signal` and cannot be aborted, but still check `controller.signal.aborted` in the callbacks to discard stale results.
-- For the complete list page (search conditions written to the URL, empty and no-results states, the `Spinner` in the toolbar while reloading), see [`table.md`](table.md) and [`example/list-page.md`](example/list-page.md); for loading the latest data before an edit form opens, see [`form.md`](form.md); for the detail drawer, see [`overlay.md`](overlay.md).
+For the edit form's loading of the latest record, see [`form.md`](form.md); for the detail drawer, see [`overlay.md`](overlay.md).
 
 ## Keeping lists and charts live
+
+For live updates, read the installed `nocobase-realtime` Skill in `.agents/skills/` for server authorization, snapshot recovery, retries, distributed delivery and polling decisions. Otherwise data reloads only when the user acts (a search, Retry) or after the page's own writes. Declare the server Topic during provider boot and reuse the host client through `useRealtimeTopic` or `useRealtimeRefresh` from `@nocobase/app-client`. A watch's `onReady` runs after that Topic is acknowledged, including reconnects; `onOpen` only describes the transport. Refresh authoritative API data on readiness because disconnected events are not replayed. Use `enabled: false` for inactive pages, return the refresh promise for burst coalescing and one in-flight follow-up, and use `refreshRealtimeQueries(queryClient, filters, signal)` for TanStack Query snapshots. It matches exact keys, prefixes and predicates, waits for pre-event reads (including initial loading), and follows them with a fresh read without repeatedly cancelling slow requests. Bare `invalidateQueries` with `cancelRefetch: false` can reuse a pre-event response and lose the change. For lower-level code, resolve `realtimeClientToken` and call `watch(topic, { onEvent, onReady, onError })`; close its handle on cleanup. Personal inbox usage is documented in the `nocobase-app-plugin-notification-in-app` Skill.
 
 When realtime events refresh what a page shows:
 
 - An event that names items refreshes those items: use its changed fields to select affected sections, gather the ids of a burst (a few hundred milliseconds), read only those rows, keep one such request in flight, and merge the answer into what the page holds. Right: a `name` change refreshes the named row but leaves a status chart alone; wrong: every event refreshes the row, history and every chart. Read the whole list again only when its membership changed (an item joined or left it, or moved between its groups) or the event names nothing.
-- Do not read a whole list or overview again on every event.
-- Recompute a chart's figures at most every few seconds while it is visible, and not at all while the page is hidden; or update only the figure the event affects.
-- Read nothing for a page that is not shown; read it when it is shown again.
-- A component that needs one small fact reads the small endpoint that answers it, not the list that happens to contain it.
+- Recompute a chart's figures at most every few seconds while it is visible, or update only the figure the event affects.
+- Read nothing for a page that is not shown (`document.visibilityState`, a covered view); read once when it is shown again.
+- A component that needs one small fact reads the small endpoint that answers it, not the list that happens to contain it. This matters most for components mounted on every page, such as navigation or a header badge, which run in every open tab.
 - Keep realtime subscriptions in one place, such as the page or a hook it owns, rather than one per row or card, and subscribe only to the topics the page shows.
-- When a refresh is triggered while a request for the same data is still in flight, usually let it finish and read once more afterwards rather than aborting it and sending it again; repeated aborts under a stream of events can mean no request ever completes. Aborting is still right when the parameters change or the component unmounts, as above.
-- Skip fetching while the page is hidden (`document.visibilityState`), and refresh once when it becomes visible again.
-- Keep request keys stable: build them from the parameters that decide the data, not from values that change on every render or tick, such as the current time, or each change starts a new request.
-- Be careful with data loaded by components mounted on every page, such as navigation or a header badge: they run on every page and in every open tab, so they usually read a small fact rather than a list.
+- When a refresh is triggered while a request for the same data is still in flight, usually let it finish and read once more afterwards; repeated aborts under a stream of events can mean no request ever completes. Abort when the parameters change or the component unmounts.
+- Build request keys from the parameters that decide the data, not from values that change on every render or tick, such as the current time.
 
-Test a complete event-driven refresh cycle with a request spy and an explicit completion signal, excluding the initial load: assert an upper bound on reads per event per open tab, including any follow-up read. Right: `expect(refreshRequests.length).toBeLessThanOrEqual(1)` after the cycle completes and the changed row is visible; wrong: asserting only that a request occurred or that the refresh finished quickly. Counts catch duplicate topics and per-row reads without depending on machine speed.
+Test a complete event-driven refresh cycle with a request spy and an explicit completion signal, excluding the initial load: assert an upper bound on reads per event per open tab, including any follow-up read. Right: `expect(refreshRequests.length).toBeLessThanOrEqual(1)` after the cycle completes and the changed row is visible; wrong: asserting only that a request occurred or that the refresh finished quickly.
 
 The server side of these reads is in [list and statistics rules](../../server-routes.md#lists-and-statistics-a-fixed-number-of-queries); normalized log measurements are in [frequently called endpoints](../../server-routes.md#frequently-called-endpoints).
 
@@ -349,43 +318,102 @@ When the response is not 2xx, `api.request` throws `ApiClientError`:
 
 ### Handling each kind of error
 
-Write the checks directly in the component that uses them (for example `ProjectSummary` above and `CompleteProjectButton` below); extract them only when several pages share them (["Basic conventions" in `../frontend-dev.md`](../frontend-dev.md#basic-conventions)).
+Write the checks directly in the component that uses them; extract them only when several pages share them ([`../frontend-dev.md`](../frontend-dev.md)). The UI reference's [`detail-page.tsx`](../../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx) tells 404, 403, 401 and other failures apart.
 
-| Case                       | Check                                                                                            | Handling                                                                                                                                                                               |
-| -------------------------- | ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Session ended              | `error instanceof ApiClientError && error.status === 401`                                        | The session expired or was revoked: no Retry; offer "Sign in again" where the error shows (below the table)                                                                            |
-| Record not found           | `error instanceof ApiClientError && error.status === 404`                                        | Say the record does not exist or has been deleted, offer a next step (close the overlay, go back to the list) and refresh the list; no retry (guideline R3)                            |
-| No permission              | `error instanceof ApiClientError && error.status === 403`                                        | Say the user does not have permission; no retry (guideline S4)                                                                                                                         |
-| Invalid input or filters   | `error instanceof ApiClientError && error.status === 400`                                        | Explain which input or filter needs correcting when known; preserve the input and provide a correction path instead of retrying the unchanged request. Never show raw server messages. |
-| Business error reason      | `error instanceof ApiClientError && error.reason === 'PROJECT_NAME_TAKEN'`                       | Show it below the matching field with `form.setError(...)`; see [`form.md`](form.md)                                                                                                   |
-| Conflict                   | `error instanceof ApiClientError && error.status === 409 && error.reason === 'VERSION_CONFLICT'` | Keep the input and offer "Load latest", not Retry (below the table)                                                                                                                    |
-| Other (network, 5xx, etc.) | None of the above                                                                                | Say "The request failed. Please try again."; when loading data, offer "Retry"                                                                                                          |
+| Case                       | Check                                                                                            | Handling                                                                                                          |
+| -------------------------- | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| Session ended              | `error instanceof ApiClientError && error.status === 401`                                        | No Retry; offer "Sign in again" (below)                                                                           |
+| Record not found           | `error instanceof ApiClientError && error.status === 404`                                        | Say the record does not exist, offer a way back (close the overlay, go to the list), announce its scope; no Retry |
+| No permission              | `error instanceof ApiClientError && error.status === 403`                                        | Say the user does not have permission; no Retry                                                                   |
+| Invalid input or filters   | `error instanceof ApiClientError && error.status === 400`                                        | Say which input or filter needs correcting when known and keep the input; do not retry the unchanged request      |
+| Business error reason      | `error instanceof ApiClientError && error.reason === 'PROJECT_NAME_TAKEN'`                       | Show it below the matching field with `form.setError(...)`; see [`form.md`](form.md)                              |
+| Conflict                   | `error instanceof ApiClientError && error.status === 409 && error.reason === 'VERSION_CONFLICT'` | Keep the input and offer "Load latest", not Retry (below)                                                         |
+| Other (network, 5xx, etc.) | None of the above                                                                                | Say "The request failed. Please try again."; when loading data, offer Retry                                       |
 
-- **Conflict (409)**: a write the server rejects because the record changed after it was loaded (reason `VERSION_CONFLICT` from a Repository write, or your endpoint's own conflict reason). Keep the input, say that someone else changed the record, and offer "Load latest" (reload the record, then let the user reapply the change) rather than "Retry", which would fail again (guideline R1).
-- **Session ended (401)**: a loader, form or dialog renders `SessionExpiredAlert` ([`example/session-expired-alert.md`](example/session-expired-alert.md)); a single-click write puts the same button in the toast's `action`. The button calls `refresh()` from `useAuthentication()` (`@nocobase/app-plugin-authentication/client`). While it runs, `AuthenticationGuard` renders nothing, so the signed-in pages and their input unmount, and `RequiredAuthentication` then sends the user to sign in. That is why the user starts it: never call `refresh()` from an effect or a `catch` on your own.
-- **Do not show raw messages from the backend**: the text in `error.message` and `payload` may be an English exception, a stack trace or SQL, and must not appear in the UI (guideline I3).
-- Error copy goes in the feature's own copy group, for example `projects.error.notFound`, `projects.error.forbidden` and `projects.error.requestFailed`, in both Chinese and English (see [`i18n.md`](i18n.md)).
+- **Conflict (409)**: the server rejects a write because the record changed after it was loaded (reason `VERSION_CONFLICT` from a Repository write, or your endpoint's own conflict reason). Keep the input, say that someone else changed the record, and offer "Load latest" (reload the record, then let the user reapply the change); Retry would fail again.
+- **Session ended (401)**: a loader, form or dialog shows an alert with a "Sign in again" button; a single-click write puts the same button in the toast's `action`. The button calls `refresh()` from `useAuthentication()` (`@nocobase/app-plugin-authentication/client`). While it runs, `AuthenticationGuard` renders nothing, so the signed-in pages and their input unmount, and `RequiredAuthentication` then sends the user to sign in. That is why the user starts it: never call `refresh()` from an effect or a `catch` on your own.
+- **Do not show raw messages from the backend**: `error.message` and `payload` may hold an English exception, a stack trace or SQL.
+- Error copy goes in the feature's own copy group, for example `projects.error.notFound`, `projects.error.forbidden` and `projects.error.requestFailed`, in every language (see [`i18n.md`](i18n.md)).
 
 ## Write operations
 
-A write happens once, when the user clicks, and its state has to be managed too:
+A write happens once, when the user clicks:
 
 | State      | Form                                                                  | Confirmation dialog, single button                                                |
 | ---------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
 | Submitting | `form.formState.isSubmitting` (see [`form.md`](form.md))              | Keep it in your own `useState` and reset it in `finally`                          |
 | Failed     | `form.setError(...)`, shown below the field or at the top of the form | A one-line error in the confirmation dialog; an `error` toast for a single button |
 
-For complete forms, see [`form.md`](form.md); for the delete confirmation dialog, see [`overlay.md`](overlay.md). Below is a single button that marks the project as "Done" when clicked (`client/pages/projects/complete-project-button.tsx`).
+Forms are in [`form.md`](form.md) and the UI reference's [`form-dialog.tsx`](../../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx); a single-click write with a confirmation, a success toast and `announceDataChange` is `ProjectStatusActions` in [`status-flow.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-flow.tsx). On success, the current view takes the data the endpoint returned and related views refresh through one `announceDataChange` call (next section); do not just call `reload()`, which shows old values until it answers. Before editing, request the record by id again and fill the form from it: when the backend replaces fields as a whole, saving stale data overwrites someone else's changes. A 404 during a delete counts as a successful delete. What the user sees in each case is judged by R1–R3 and T3.5–T3.8 in [the rules](../ui-rules.md).
 
-Its complete code is [`example/complete-button.md`](example/complete-button.md): `pending` state reset in `finally`, a success toast with the record name, `onCompleted` with the returned record, and error toasts that tell 404, 403 and other failures apart.
+## Keeping views current after a write
 
-Handling the outcome:
+One record often appears at once in a list, its detail, a dashboard card and a count. After a create, edit or delete the server confirmed, every view that reads it shows the new data the next time it is visible. The Default template ships the mechanism as application source: `client/hooks/use-data-changes.ts` (`announceDataChange`, `useDataChange`) and the `scopes` and `merge` options of `client/hooks/use-list-data.ts`. The UI reference uses it on every page.
 
-- **Submitting**: the button shows a `Spinner` and is disabled; dialogs and confirmation dialogs cannot be closed (guidelines T3.5 and S5).
-- **Success**: a `success` toast states the result. The current view (detail view, drawer) updates immediately with the data the endpoint returned, and related lists and counts refresh through one `announceDataChange` call (guideline R2; see [keeping views current after a write](data-changes.md)). Do not just call `reload()` and wait for it to come back; in the meantime the UI shows old values.
-- **Load the latest data before editing**: request the record by id again and prefill the form with the latest data (guidelines T3.8 and R1). When the backend replaces fields as a whole, saving with stale data overwrites changes that someone else, or you yourself, just made. See [`form.md`](form.md) for how.
-- **404 returned**: the record no longer exists. Explain what happened, refresh the list, and offer no "Retry" (guideline R3). A 404 during a delete counts as a successful delete.
-- **Other failures**: show the error where the action started (guideline I3) — `form.setError` in a form, one line of error text in a confirmation dialog. Use an `error` toast only for single-click actions without a dialog and for background operations.
+- **Views declare what they read** as scopes: slash-separated paths named after the business entity and its relations, such as `orders`, `orders/42` or `customers/7/contacts`. Pass them to `useListData(path, { scopes })`. Name scopes after the data, never after a route or a page.
+- **A write names what it changed** with `announceDataChange({ scopes, results })`, once, after the request settles. Scopes overlap when one is a whole-segment prefix of the other, so `orders/42` affects views reading `orders` and `orders/42`, but not `orders/43` or `ordersArchive`. A write that moves a record between relations names both sides, such as `customers/7/contacts` and `customers/8/contacts`.
+- **Results carry the server's final value**: `results[scope]` is the success response for that exact scope, in the shape a read of it returns, or `null` when the record no longer exists. A view declaring exactly that one scope (an open detail) shows the result at once and sends no request; for `null` it drops the record's data at once and reports a 404 `ApiClientError` (reason `RECORD_REMOVED`), so a slow or failed read can never show it again. A page that deleted its own record keeps its last value on screen while it returns.
+- **Other affected views read again**: a visible view reads immediately; a covered view (`active: false`, under a detail page, dialog or drawer) sends nothing and reads once when shown again. `merge(current, change)` may apply the results to the shown rows first, building on the latest merged rows so changes announced together accumulate, such as adding a created row in the default order or dropping a deleted one; the verification read still follows. Do not merge into searched or re-sorted rows where the server decides placement.
+- **Newer results win**: a result or a new read cancels every read started before it, so a slow earlier response never replaces a later write. Writes from one form are already serialized by its `useSubmission` lock.
+- **Unaffected and unmounted views do nothing**: no global refresh, no polling. A view that mounts later reads fresh data anyway. This is not realtime: changes made in another tab or by another user arrive through realtime topics ("Keeping lists and charts live" above) when the business needs them.
+
+| Write outcome                                     | Feedback                                             | Announce                                             |
+| ------------------------------------------------- | ---------------------------------------------------- | ---------------------------------------------------- |
+| Success                                           | Success toast; close or return                       | `scopes` and `results` from the response             |
+| Delete success, or 404 on delete                  | Success (or "already deleted"); return to the source | `results: { [scope]: null }`                         |
+| 404 on edit or a missing record                   | Missing-record message, no Retry                     | `scopes` only, so stale views show the missing state |
+| Network failure, timeout, 5xx, or failed recovery | Unknown-result message; keep input and operation key | `scopes` only, so views read what actually happened  |
+| Validation, 403 or other definite rejection       | Error where the action started; keep input           | Nothing: no data changed                             |
+
+Never show success before the server confirms it, and never resubmit automatically after an unknown result: retrying is the person's choice and reuses the original operation key ([submission protection](../../submission.md)).
+
+```tsx
+// client/pages/orders/scopes.ts: one place names the entity.
+export const ordersScope = 'orders';
+export const orderScope = (id: string) => `${ordersScope}/${id}`;
+
+// The list and a count card both read every order; the list keeps its URL query.
+const list = useListData<OrderList>(`orders?${query}`, {
+  active,
+  keepPreviousData: true,
+  scopes: [ordersScope],
+  merge: (current, change) => dropDeletedRows(current, change),
+});
+const count = useListData<{ data: { total: number } }>('orders/summary', {
+  active,
+  keepPreviousData: true,
+  scopes: [ordersScope],
+});
+
+// The detail reads one order and takes a saved result without a request.
+const detail = useListData<{ data: Order }>(`orders/${id}`, {
+  scopes: [orderScope(id)],
+  active: !deleted,
+});
+
+// The edit dialog, after a confirmed save:
+const scope = orderScope(saved.data.id);
+announceDataChange({ scopes: [scope], results: { [scope]: saved } });
+
+// The detail, after a confirmed delete: stop reading it, announce, then return.
+setDeleted(true);
+announceDataChange({ scopes: [scope], results: { [scope]: null } });
+await navigate({ pathname: owner, search: routeSearches.get(owner) ?? '' });
+```
+
+A child route needs no `reload` or `onSaved` callbacks through `<Outlet context>`; keep the context only for state that is not server data, such as the selected rows of a batch action. A view that is not a `useListData` read, such as a TanStack Query snapshot or a chart adapter, subscribes with `useDataChange(scopes, onChange)` and refetches there, honoring its own visibility.
+
+A covered list keeps its search, filters, ordering, page, page size and source tab, and reads once on return; an emptied last page then follows the page correction in [`table.md`](table.md). A deleted detail returns to its source with `useRouteSearches()`, which also covers a directly opened detail URL: it returns to the list's default query, and the list, which was never read while covered, reads once. A detail whose record is gone or forbidden shows the missing or denied state and never its earlier content.
+
+Test with a list, a detail and a count of the same entity: create, edit from the detail and delete from the detail, then return. Assert the detail shows the saved value before any return read, the list keeps its query and page, the count changes, covered views send no request until shown, unaffected views send none, a held earlier read cannot replace a later result, and failed, denied, missing and unknown outcomes show no success and repeat no write.
+
+## Page data freshness
+
+Pages carry no action that only reads their data again (R4 in [the rules](../ui-rules.md)); writes keep views current as above, and a failed read offers a Retry that repeats that read, never a possibly committed write. A browser reload restores the route, the record and the URL-backed search, filters, ordering and page without replaying a write. Do not assume mobile pull-to-refresh is available or install a custom gesture. Keep existing realtime subscriptions, reconnect and visibility recovery; a progress view receives completion through its event or snapshot mechanism, not through added high-frequency polling.
+
+Rescan, synchronize, recheck, regenerate and reset sample data are business operations, not reads: keep their authorization, confirmation where required, pending state and automatic result update, name the actual operation, and distinguish their requests from pure reads.
+
+Existing applications: upgrading a dependency does not rewrite application-owned pages or installed UI Library recipes. To remove an existing Refresh control, take a template release through the [template upgrade workflow](../../../../nocobase-app-upgrade/SKILL.md), reconcile copied pages and customizations, and run `pnpm nocobase skills sync`; never edit synchronized Skill copies as the source fix. Merge installed Registry source explicitly; the Registry is a source recipe, not a versioned runtime dependency.
 
 ## Toasts
 
@@ -393,7 +421,7 @@ Get the toaster with `const toaster = useToaster()` from `@nocobase/app-client` 
 
 | `type`      | Use                                                                                                                                                |
 | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `'success'` | The action succeeded; one sentence stating the result                                                                                              |
+| `'success'` | The action succeeded                                                                                                                               |
 | `'info'`    | Information, for example that the record to delete has already been deleted by someone else                                                        |
 | `'error'`   | A single-click action without a dialog, or a background operation, failed                                                                          |
 | `'warning'` | Something succeeded with a caveat the user should know about                                                                                       |
@@ -401,9 +429,8 @@ Get the toaster with `const toaster = useToaster()` from `@nocobase/app-client` 
 
 - `description` adds a second line, `action: { label, onClick }` a button that leaves the toast open when clicked, and `duration` how long the toast stays in milliseconds (`0` keeps it open). `show` returns the toast's id, and `toaster.close(id)` closes it.
 - The call says what happened, not how it is presented. `client/lib/toaster.ts` decides that for every toast in the application, plugins' included — for example, that a plain-text error is announced to screen readers at once. Call the Base UI `toast` manager in `#components/ui/toast` directly only for what `show` cannot express, such as `toast.promise`.
-- `client/service-provider.ts` registers the toaster service and `client/react-providers.ts` mounts the one `Toaster` component that renders it. Do not mount another `Toaster` yourself ([section 6 of `styling.md`](styling.md#6-toasts) explains the shell's part).
-- Copy goes through translation; when a specific record is involved, include its name (guideline C6), for example `t('projects.complete.success', { name: project.name })`.
-- Form validation failures and failed requests inside a dialog do not use a toast; show them in the form or dialog (guideline I3).
+- `client/service-provider.ts` registers the toaster service and `client/react-providers.ts` mounts the one `Toaster` component that renders it. Do not mount another `Toaster` yourself ([`styling.md`](styling.md) explains the shell's part).
+- Copy goes through translation, for example `t('projects.complete.success', { name: project.name })`. Failures inside a form or dialog show there, not in a toast.
 
 ## Remote Repository
 
@@ -502,9 +529,8 @@ Every Repository method sends `POST /{name}/{action}` (relative to the API base 
 
 ## Verify
 
-- Requests go through the API base URL the application configures, and still work when the application is mounted under a subpath (such as `/main`); the code has no hard-coded `/api` or `/main`, and no `fetch` or axios.
+- Requests go through the client the application configures and still work under a subpath (such as `/main`): no hard-coded `/api` or `/main`, no `fetch` or axios.
 - Request parameters and response types match the server route; the complete response body `request()` returns is kept distinct from the Repository's already unwrapped results.
-- Loading and failure states are visible, and 404 and 403 offer no retry; canceled requests and stale responses do not update a view that is already out of date.
-- During a write, the button is disabled while submitting; on success the current view updates immediately and the list refreshes; failures are shown where the action started.
-- No raw error message from the backend appears in the UI.
-- Every read and write endpoint enforces authentication and authorization on the server; checks in the frontend cannot replace that. How to write the server side is outside the scope of this handbook.
+- Canceled requests and stale responses never update a view; 401, 403 and 404 offer no Retry; no raw backend message appears in the UI.
+- After a write, the current view shows the returned data and related views refresh through `announceDataChange`.
+- Every read and write endpoint enforces authentication and authorization on the server; checks in the frontend cannot replace that.

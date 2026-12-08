@@ -330,7 +330,7 @@ function DueNextCard({
                 </div>
               </div>
             )}
-            // A list without row actions: its cards only open the record (mobile.md M3.1, case a).
+            // A list without row actions: its cards only open the record.
             actionsColumnId={null}
           />
         )}

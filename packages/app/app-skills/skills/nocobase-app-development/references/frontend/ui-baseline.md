@@ -62,4 +62,6 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-Fix every finding, then go through the three page sections above for each page you built. The full rules are in [`ui-guidelines.md`](ui-guidelines.md) and [`mobile.md`](mobile.md); read the section a finding names.
+`pnpm lint` runs the component check on your pages under `client/pages/`; the second command checks the whole of `client/`.
+
+Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.

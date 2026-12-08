@@ -1016,7 +1016,7 @@ it('points to the settings from the list while a setting new projects need is mi
 });
 
 // Every page pattern on a phone: the same business actions by tap, and its state in the URL so a reload, a shared link
-// and the browser's back and forward bring it back (mobile.md).
+// and the browser's back and forward bring it back (M3.2).
 describe('on a phone', () => {
   beforeEach(() => {
     vi.stubGlobal('matchMedia', (query: string) => ({

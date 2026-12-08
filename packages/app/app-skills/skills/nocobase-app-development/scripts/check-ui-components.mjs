@@ -81,19 +81,19 @@ const widgetRoles = new Set([
   'tab',
   'tree',
 ]);
-// Unsaved input in a create or edit form (mobile.md M7.4): the route overlay asks "Discard changes?" before every way
+// Unsaved input in a create or edit form (T3.9 in references/frontend/ui-rules.md): the route overlay asks "Discard changes?" before every way
 // out. A FeedbackForm with values and savedValues lets it compare with what is saved, a restored draft included.
 const formReplacement =
-  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (mobile.md M7.4); a search form takes role='search'";
+  "FeedbackForm (#components/feedback-form) with values={form.getValues} and savedValues={the stored or blank values}, so its route overlay asks before discarding the input, a restored draft included (T3.9 in references/frontend/ui-rules.md); a search form takes role='search'";
 const feedbackFormValues =
-  'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (mobile.md M7.4)';
+  'values={form.getValues} (or values={() => values} for a form kept in useState) and savedValues={the stored or blank values, never the restored draft} on this FeedbackForm, so its route overlay asks before discarding the input, a restored draft or a changed Select included (T3.9 in references/frontend/ui-rules.md)';
 const feedbackFormSpread =
-  'values={form.getValues} and savedValues={the stored or blank values} written on this FeedbackForm itself: a spread whose contents this file does not show cannot confirm them, so its route overlay may not ask before discarding the input (mobile.md M7.4)';
+  'values={form.getValues} and savedValues={the stored or blank values} written on this FeedbackForm itself: a spread whose contents this file does not show cannot confirm them, so its route overlay may not ask before discarding the input (T3.9 in references/frontend/ui-rules.md)';
 const draftDirty =
-  'a dirty that only adds what the form cannot show; never derive it from a draft, storage or saved flag: a stored draft never replaces the discard question (mobile.md M7.4)';
+  'a dirty that only adds what the form cannot show; never derive it from a draft, storage or saved flag: a stored draft never replaces the discard question (T3.9 in references/frontend/ui-rules.md)';
 const overlays = new Set(['RouteDialog', 'RouteDrawer']);
 const ownQuestion =
-  "the layer's own discard question: OwnDiscardQuestion only declares that this file asks about unsaved input itself through useNavigationGuard from @nocobase/app-client, and no guard here reads an unsaved state (dirty, unsaved, changed); a guard that only blocks during a save, or a kept draft, never replaces the question (mobile.md M7.4)";
+  "the layer's own discard question: OwnDiscardQuestion only declares that this file asks about unsaved input itself through useNavigationGuard from @nocobase/app-client, and no guard here reads an unsaved state (dirty, unsaved, changed); a guard that only blocks during a save, or a kept draft, never replaces the question (T3.9 in references/frontend/ui-rules.md)";
 // What a guard of a form's own reads when it asks about unsaved input, matched against identifiers, never comments or strings.
 const unsavedState = /dirty|unsaved|changed|modified/i;
 const passiveTags = new Set([
@@ -356,7 +356,7 @@ export function inspectSource(parser, text, file, root) {
 
   const findings = [];
   const accepted = [];
-  // `exemptable` is false for the unsaved-input rules (mobile.md M7.4): no marker waives a create or edit form's
+  // `exemptable` is false for the unsaved-input rules (T3.9 in references/frontend/ui-rules.md): no marker waives a create or edit form's
   // discard question.
   function report(node, tag, replacement, type, exemptable = true) {
     const position = positionOf(node.start);
@@ -712,7 +712,7 @@ export function inspectSource(parser, text, file, root) {
     while (parentOf(node) && parentOf(node) !== program) node = parentOf(node);
     return node;
   }
-  // A table's actions column (ui-guidelines.md T1.5): one RowActions "⋮" menu, no visible header text, not pinned.
+  // A table's actions column (T1.5 in references/frontend/ui-rules.md): one RowActions "⋮" menu, no visible header text, not pinned.
   // What its cell renders is read from the column and the units of this file it names; a cell built only from
   // components of other files is left alone.
   function inspectActionColumns() {

@@ -1,6 +1,6 @@
 # Theme
 
-Theme presets belong to the application, not to a plugin. This document is the complete reference for the theme tokens, the steps for adding, changing and removing presets, and how the color mode and preset a user picks are saved and defaulted. For how to use the tokens while writing components, see [`styling.md`](styling.md); the rules they serve (F1–F7, A5) are in [`../ui-guidelines.md`](../ui-guidelines.md).
+Theme presets belong to the application, not to a plugin. This document is the complete reference for the theme tokens, the steps for adding, changing and removing presets, and how the color mode and preset a user picks are saved and defaulted. For how to use the tokens while writing components, see [`styling.md`](styling.md); the rules they serve (F1, A5) are in [the rules](../ui-rules.md).
 
 The theming in the shadcn skill does not apply here: no `shadcn apply`, `shadcn init` or `--preset`, no variables added to `:root` and `.dark` in `client/styles.css`, and no `next-themes` setup of your own ([section 3 of `shadcn.md`](shadcn.md#3-where-this-application-departs-from-the-skill)). This application's presets, below, replace all of it.
 
@@ -41,7 +41,7 @@ The id `default` dates from when that preset was the default. It keeps the id be
 
 - Values are complete CSS colors, normally OKLCH, not HSL channels. Do not wrap them in `hsl()`.
 - Define all 32 color tokens in both the light and the dark rule.
-- Surfaces and foregrounds come in pairs: a background and the text or icons on it. A pair does not guarantee enough contrast; measure it (guideline A5 in [`../ui-guidelines.md`](../ui-guidelines.md)).
+- Surfaces and foregrounds come in pairs: a background and the text or icons on it. A pair does not guarantee enough contrast; measure it ([section 7](#7-verify)).
 
 | Tokens                                              | Meaning and consumers                                                                                                   |
 | --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
@@ -74,7 +74,6 @@ The template's grounds, text and lines are neutral, with zero chroma: `--backgro
 - Keep `--border` and `--input` low-chroma hairlines, not a second statement of `--primary`.
 - Keep `--border` fainter than `--input`. General borders — cards, tables, dividers, the sidebar's and header's rules, overlays — are the faint line that separates surfaces, so the template sets the light `--border` to `--input`'s color at 60% opacity, and the dark rule likewise keeps `--border` below `--input`. Form fields keep the firmer `--input`, so a person can still see where to type. Do not darken a border with `border-foreground/…` or a fixed color to make one panel stand out, and do not give fields `border-border`. Because that line is translucent, it is tuned to the template's very light `--background`: a preset that darkens `--background` fades its borders with it, so make `--border` opaque there (`oklch(0.9 0 0)`, `--input`'s color) or darker in step, and check a card's frame on the page before keeping the change.
 - Put the preset's actual color in `--primary`, `--secondary`, `--accent` and the chart series, which appear on small, deliberate areas.
-- Check a preset on a page that stacks several panels and dozens of dividers, not on one that shows a single card.
 
 Sidebar tokens may reference the preset's general colors, as both template presets do:
 
@@ -129,7 +128,6 @@ Both presets define the same stacks:
 - Values are valid CSS `font-family` lists, not font sizes or font file URLs.
 - Define `--font-heading` in every preset rule, preview selectors included, so that it resolves against that preset's `--font-sans` (see "Scope of the rules").
 - A font needs a resource as well as a variable. For an external typeface, add a client font dependency or import, or a local `@font-face`, then reference its real family name. Check the license, the weights you use, Chinese coverage, loading cost and fallback rendering; use `font-display: swap` for local faces where appropriate. Do not preload a whole font catalog, and do not install dependencies when the theme switches.
-- A new title component uses a semantic heading element or `font-heading`. Ordinary bold text and button labels stay in the body font, and code stays monospace. An explicit font class on an element deliberately overrides the element's base font.
 
 ### Text sizes and line heights
 
@@ -153,16 +151,12 @@ Each size has two variables, `--text-<size>` and `--text-<size>--line-height`. S
 
 The Spacious line heights are Tailwind's defaults.
 
-- Use `text-xs` through `text-9xl`. `body` uses `text-base`; the primitives use `text-sm`.
-- A separate `leading-*` class or the `text-sm/6` shorthand overrides the matching line height, and a fixed value such as `text-[14px]` does not follow the scale. Use a standard size unless the exception is deliberate.
-- Keep the existing weight and tracking rules. Do not add shared typography tokens on your own.
+`body` uses `text-base` and the primitives `text-sm`. A `leading-*` class or the `text-sm/6` shorthand overrides the matching line height. Do not add shared typography tokens on your own.
 
 ### Spacing
 
 - `--spacing` is a positive CSS length: `0.225rem` in Compact and `0.25rem`, Tailwind's default, in Spacious. Numeric classes such as `p-4`, `gap-2`, `h-8`, `size-4` and `w-64` multiply it by their suffix, so `h-8` is 1.8rem in Compact and 2rem in Spacious.
-- Changing it moves padding, gaps, control and icon sizes and the navigation width together; the sidebar's widths are `--sidebar-width` and `--sidebar-width-icon`, set in spacing units (64 and 12) in `client/layouts/components/app-sidebar.tsx`. Check typography and spacing together: text must not be clipped, and targets must stay usable.
-- Percentages, viewport units, container widths such as `max-w-2xl` or `w-xs`, and arbitrary values such as `mt-[7px]` do not use this scale. Breakpoints do not change.
-- Use numeric classes for ordinary spacing and sizes. Keep deliberate constraints that should not scale, such as viewport limits, images and separators. Do not change the root font size to simulate density, and do not add ad hoc height tokens.
+- Changing it moves padding, gaps, control and icon sizes and the navigation width together; the sidebar's widths are `--sidebar-width` and `--sidebar-width-icon`, set in spacing units (64 and 12) in `client/layouts/components/app-sidebar.tsx`. Breakpoints do not change. Do not change the root font size to simulate density, and do not add ad hoc height tokens.
 
 ### Content width
 
@@ -210,14 +204,11 @@ Each adapter has this form:
 
 ### Fixed-size exceptions
 
-Some values stay fixed on purpose. Know which ones, and keep your own explicit.
+Arbitrary values (`text-[14px]`, `mt-[7px]`, `rounded-[…]`), container widths (`max-w-2xl`, `w-xs`), percentages and viewport units do not follow the theme, and neither do `rounded-xs`, `rounded-full` or `shadow-none`. A size that must stay fixed carries a comment saying why. The template's own exceptions:
 
-- Arbitrary values (`text-[14px]`, `mt-[7px]`, `rounded-[…]`), container widths (`max-w-2xl`, `w-xs`), percentages and viewport units do not follow the theme, and neither do `rounded-xs`, `rounded-full` or `shadow-none`. Explicit line heights (`leading-*`, `text-sm/6`) replace the preset's line heights.
-- The template's own exceptions:
-  - The small sizes of buttons, toggles and native selects cap their radius (see "Radius").
-  - `index.html` sets `<meta name="theme-color" content="#171717">`, which colors the browser UI on some mobile browsers and does not follow the theme; change it by hand when a preset's page color changes noticeably.
-  - `index.html` draws a loading indicator with literal colors that follow only `prefers-color-scheme`. It renders before the client restores the preferences, so it cannot use the tokens.
-- When a size must stay fixed, make it visible: a comment next to the value saying why, and an entry in the design file, as guideline F7 in [`../ui-guidelines.md`](../ui-guidelines.md) requires. Colors, font sizes and spacing do not qualify.
+- The small sizes of buttons, toggles and native selects cap their radius (see "Radius").
+- `index.html` sets `<meta name="theme-color" content="#171717">`, which colors the browser UI on some mobile browsers and does not follow the theme; change it by hand when a preset's page color changes noticeably.
+- `index.html` draws a loading indicator with literal colors that follow only `prefers-color-scheme`. It renders before the client restores the preferences, so it cannot use the tokens.
 
 ### Constraints from the token test
 
@@ -375,15 +366,15 @@ The steps below add a preset with the id `forest`.
    };
    ```
 
-6. **Reuse the Theme submenu.** The account menu lists every registered preset as a menu radio item in registry order and takes each label from the locale. Keep it inside the account menu; guest and optional pages inherit the saved theme without a separate appearance entry. Do not add a second theme selector or palette in JavaScript.
-7. **Check it.** Add the resources and the Chinese and system fallbacks for any new font. In light and dark, check body text, headings, code, long text, controls, navigation, charts where present, spacing, corners and shadows: text meets WCAG AA contrast (guideline A5; 4.5:1 for normal text), nothing is clipped, and keyboard focus is visible. Then run the checks in [section 7](#7-verify).
+6. **Reuse the Theme submenu.** The account menu lists every registered preset as a menu radio item in registry order and takes each label from the locale. Guest and optional pages inherit the saved theme; do not add a second theme selector or palette in JavaScript.
+7. **Check it.** Add the resources and the Chinese and system fallbacks for any new font. Then run the checks in [section 7](#7-verify).
 
 ## 4. Change or remove a preset
 
 - Change a preset's look in its CSS file. Do not restyle components or edit `components.json` for it.
 - Do not add shared tokens or change component APIs, routes or plugin interfaces without design approval.
 - Keep the id when the look or the label changes. The id is what browsers save and what `client.app.defaultTheme` names; that is why `default` keeps its id under the label Spacious.
-- **The primary color**, the most common change: set `--primary` and `--primary-foreground` (and `--ring`, when focus rings should match) in the light rule and in the dark rule of both `compact.css` and `default.css`. `--sidebar-primary` and `--sidebar-primary-foreground` derive from `--primary` and follow. Keep `--primary-foreground` readable on `--primary` in both modes and measure it ([section 7](#7-verify)).
+- **The primary color**, the most common change: set `--primary` and `--primary-foreground` (and `--ring`, when focus rings should match) in the light rule and in the dark rule of both `compact.css` and `default.css`. `--sidebar-primary` and `--sidebar-primary-foreground` derive from `--primary` and follow. Measure `--primary-foreground` on `--primary` in both modes ([section 7](#7-verify)).
 - A change to the colors, fonts or shadows of Compact or Spacious goes into both files ([section 2](#2-token-reference), "Constraints from the token test"). To change the whole application's typography, spacing or shadows, change the value in every preset file.
 - To remove a preset you added, remove its registry entry, its CSS import and file, and its label in every locale together. If `client.app.defaultTheme` names it, change that too; otherwise the configured default is ignored and the first registered preset applies. A browser that saved the removed id falls back to the configured default, or to the first registered preset (`compact`), and the stale value stays in storage, ignored, until the next choice replaces it. Do not write a development-data migration for it.
 - Removing, renaming or reordering `compact` or `default` changes the template's theme, not just a preset: `theme-preferences.test.ts` expects `compact` first, `client-theme.test.tsx` expects the Compact and Spacious options and the fallback to `compact`, `theme-tokens.test.ts` compares the two files, and `config.example.yml` names `compact`. Update them deliberately and explain why. To change which preset new visitors get, set `client.app.defaultTheme` instead ([section 6](#6-application-defaults)).
@@ -439,14 +430,14 @@ pnpm exec vitest run tests/client/theme-tokens.test.ts tests/client/theme-prefer
 - `theme-preferences.test.ts` checks that Compact is first, the storage keys for each base path, restoring both choices at startup without reading another application's keys, and the fallbacks for invalid values, removed presets and unavailable storage.
 - `client-theme.test.tsx` checks the provider and the Theme submenu: labels in en-US and zh-CN, choosing and saving, configured defaults against saved choices, startup and provider agreeing, clearing and syncing across tabs, invalid values, and unavailable storage.
 
-Format the changed CSS and TypeScript files with Prettier, and lint only the TypeScript ones (ESLint has no CSS configuration; see ["Self-check before finishing" in `../frontend-dev.md`](../frontend-dev.md#self-check-before-finishing)). After changing the Theme submenu or its account-menu entry, also run `pnpm exec vitest run tests/client/header-hover.test.tsx` (hover, keyboard and Escape). After changing the registry or a locale file, type-check the client with `pnpm exec tsc -p tsconfig.json --noEmit` and run `pnpm exec vitest run tests/client/app-locale-coverage.test.ts`.
+Format the changed CSS and TypeScript files with Prettier, and lint only the TypeScript ones (ESLint has no CSS configuration). After changing the Theme submenu or its account-menu entry, also run `pnpm exec vitest run tests/client/header-hover.test.tsx` (hover, keyboard and Escape). After changing the registry or a locale file, type-check the client with `pnpm exec tsc -p tsconfig.json --noEmit` and run `pnpm exec vitest run tests/client/app-locale-coverage.test.ts`.
 
 A compiled CSS check cannot prove the layout. Check in a browser, scaled to the change:
 
 - **Any token change** (a color, font, size, spacing, radius or shadow):
   - With `pnpm dev` running, append `tests/fixtures/theme-tokens.html` to the `Local:` URL it prints, which already ends with the base path and a slash (`http://127.0.0.1:13000/main/tests/fixtures/theme-tokens.html`). The page renders the real sidebar, primitives and an account menu with the Theme submenu, plus sample headings, serif and code text, buttons, an input, a popover rendered in a portal, a card, the chart palette, and all seven radii and shadows, in mixed English and Chinese text. It mounts no translations, so the submenu shows each preset's capitalized id (Default rather than Spacious); check labels in the application itself. It runs under the application's base path, so it shares the application's saved choices.
   - Look at Light and Dark with each preset on a page that stacks panels and dividers, including at 375px wide (the screenshot tool's `colorScheme`, `theme` and `viewport` shots do this in one run; see [`../scripts/capture.md`](../scripts/capture.md)).
-  - Measure contrast for every pair you changed, in both modes: body and muted text on `--background`, `--card` and `--popover`, `--primary-foreground` on `--primary`, and `--destructive` on the surfaces. In Chrome DevTools, inspect an element, click the color swatch of its `color` in the Styles pane: the picker shows the contrast ratio against the background and whether it passes AA (4.5:1 for normal text).
+  - Measure contrast for every pair you changed, in both modes (A5 in [the rules](../ui-rules.md)): body and muted text on `--background`, `--card` and `--popover`, `--primary-foreground` on `--primary`, and `--destructive` on the surfaces. In Chrome DevTools, inspect an element, click the color swatch of its `color` in the Styles pane: the picker shows the contrast ratio against the background and whether it passes AA (4.5:1 for normal text).
 - **A font, size, spacing or shadow change** additionally: temporarily set clearly different values and confirm the pages follow, since a token name existing does not prove it is used; revert afterwards. Look for fixed sizes, explicit line heights, constrained controls and portal content such as menus, dialogs and popovers.
 - **Adding, removing or renaming a preset, or changing the registry, the Theme submenu or the preference code** additionally:
   - Reload and confirm both choices are restored. Operate the account menu and Theme submenu with the keyboard: arrow keys navigate items, Enter selects an option, and Escape closes the submenu with focus back on Theme, then closes the account menu with focus back on the avatar.

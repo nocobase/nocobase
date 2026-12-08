@@ -87,7 +87,7 @@ export default function UiReferenceListPage(): ReactElement {
         : undefined,
   });
   const filtered = Boolean(q || statusFilter);
-  // One state for the whole body (table.md section 7); DataTable renders it through ListFeedback.
+  // One state for the whole body (T1.9); DataTable renders it through ListFeedback.
   const listState = resolveListState(
     {
       data: current,
@@ -373,7 +373,7 @@ export default function UiReferenceListPage(): ReactElement {
         loadingIdentity={requestPath}
         onRetry={request.reload}
         emptyMessage={t('uiReference.empty')}
-        // One row on every width (mobile.md M4.1): search first, then the filters (a Filters sheet on a phone) and,
+        // One row on every width (M3.2): search first, then the filters (a Filters sheet on a phone) and,
         // on a phone, the Sort menu. Never lay these out yourself in `toolbar`.
         search={
           <InputGroup className='min-w-0 flex-1'>
@@ -423,7 +423,7 @@ export default function UiReferenceListPage(): ReactElement {
         getColumnLabel={(column) => t(`uiReference.${column.id}`)}
         filtered={filtered}
         onClearFilters={() => searchBox.clear((next) => next.delete('status'))}
-        // A phone card (mobile.md M3): the name and its small StatusBadge first, then the key fields as label–value
+        // A phone card: the name and its small StatusBadge first, then the key fields as label–value
         // pairs, and the row's own actions (`card.actions`) at the end.
         renderCard={(row, card) => (
           <div className='flex items-start gap-3 rounded-lg border p-4'>
