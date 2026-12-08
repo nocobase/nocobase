@@ -30,6 +30,8 @@ interface Project {
   id: string;
   name: string;
   status: string;
+  dueDate: string | null;
+  description: string | null;
 }
 type Answer = (call: ApiCall, key: string | null) => unknown;
 
@@ -39,6 +41,8 @@ function server(names: string[]) {
     id: `p${String(index + 1).padStart(2, '0')}`,
     name,
     status: 'planning',
+    dueDate: null,
+    description: null,
   }));
   const calls: { method: string; path: string; key: string | null }[] = [];
   const override: { answer?: Answer } = {};
@@ -73,11 +77,16 @@ function server(names: string[]) {
     }
     if (call.path === 'skillProjects/summary')
       return { data: { total: rows.length } };
+    if (call.path === 'skillProjects/settings')
+      return { data: { defaultStatus: 'planning', exportPrefix: 'project' } };
+    if (call.path.endsWith('/exports')) return { data: [] };
     if (call.path === 'skillProjects' && call.method === 'POST') {
       const created = {
         id: `p${rows.length + 1}`,
         name: (call.json as { name: string }).name,
         status: (call.json as { status?: string }).status ?? 'planning',
+        dueDate: null,
+        description: null,
       };
       rows = [...rows, created];
       return { data: created };

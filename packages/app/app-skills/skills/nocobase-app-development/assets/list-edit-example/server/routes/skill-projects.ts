@@ -77,7 +77,7 @@ const Params = z.object({ id: z.string().uuid() });
 const ListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   status: Status.optional(),
-  sort: z.literal('name').optional(),
+  sort: z.enum(['name', 'dueDate']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
 });
 const Header = z.object({ 'idempotency-key': z.string() });
@@ -122,7 +122,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'skillProjectsList',
       summary: 'List projects',
       description:
-        'Requires skill-projects page access. Returns at most 100 records whose name contains `q` and whose status equals `status`, ordered by ascending ID or by `sort=name` and `order`, with the matching total.',
+        'Requires skill-projects page access. Returns at most 100 records whose name contains `q` and whose status equals `status`, ordered by ascending ID or by `sort` (`name` or `dueDate`) and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('query', ListQuery),

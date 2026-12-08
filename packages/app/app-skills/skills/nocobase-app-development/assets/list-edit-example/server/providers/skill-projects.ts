@@ -25,13 +25,33 @@ const DEFAULT_SETTINGS: ProjectSettings = {
 };
 const SETTINGS_ID = 'default';
 
+/** The rows as the migrations store them. */
+interface ProjectRow {
+  id: string;
+  name: string;
+  status: string;
+  dueDate: string | null;
+  description: string | null;
+}
+type SettingsRow = ProjectSettings & { id: string };
+interface ExportRow {
+  id: string;
+  projectId: string;
+  status: string;
+  processed: number;
+  total: number | null;
+  fileName: string | null;
+  content: string | null;
+  createdAt: string;
+}
+
 export class SkillProjectsService {
   constructor(private readonly connection: DatabaseConnection) {}
   async list(
     query: {
       q?: string;
       status?: string;
-      sort?: 'name';
+      sort?: 'name' | 'dueDate';
       order?: 'asc' | 'desc';
     } = {},
   ) {
@@ -51,11 +71,11 @@ export class SkillProjectsService {
         ...filter,
         limit: 100,
         sort: (sort) =>
-          query.sort === 'name'
+          query.sort
             ? [
                 query.order === 'desc'
-                  ? sort.field('name').desc()
-                  : sort.field('name').asc(),
+                  ? sort.field(query.sort).desc()
+                  : sort.field(query.sort).asc(),
                 sort.field('id').asc(),
               ]
             : [sort.field('id').asc()],
@@ -82,7 +102,7 @@ export class SkillProjectsService {
     }
     // A project's exports go with it, in the same transaction.
     await this.connection
-      .repository('skillProjectExports')
+      .repository<ExportRow>('skillProjectExports')
       .deleteMany({ filter: { projectId: id } });
     return { id };
   }
@@ -115,20 +135,19 @@ export class SkillProjectsService {
   }
   async settings(): Promise<ProjectSettings> {
     const row = await this.connection
-      .repository('skillProjectSettings')
+      .repository<SettingsRow>('skillProjectSettings')
       .findOne({ filter: { id: SETTINGS_ID } });
     return row
-      ? {
-          defaultStatus: String(row.defaultStatus),
-          exportPrefix: String(row.exportPrefix),
-        }
+      ? { defaultStatus: row.defaultStatus, exportPrefix: row.exportPrefix }
       : DEFAULT_SETTINGS;
   }
   /** Saves the fields one settings card sends; the others keep their values. */
   async saveSettings(
     input: Partial<ProjectSettings>,
   ): Promise<ProjectSettings> {
-    const repository = this.connection.repository('skillProjectSettings');
+    const repository = this.connection.repository<SettingsRow>(
+      'skillProjectSettings',
+    );
     const values = { ...(await this.settings()), ...input };
     const existing = await repository.findOne({ filter: { id: SETTINGS_ID } });
     if (existing)
@@ -140,7 +159,7 @@ export class SkillProjectsService {
   async createExport(projectId: string) {
     await this.get(projectId);
     const saved = await this.connection
-      .repository('skillProjectExports')
+      .repository<ExportRow>('skillProjectExports')
       .createOne({
         values: {
           id: randomUUID(),
@@ -157,7 +176,7 @@ export class SkillProjectsService {
   async listExports(projectId: string) {
     await this.get(projectId);
     const rows = await this.connection
-      .repository('skillProjectExports')
+      .repository<ExportRow>('skillProjectExports')
       .findMany({
         filter: { projectId },
         limit: 5,
@@ -170,31 +189,33 @@ export class SkillProjectsService {
   }
   async exportFile(projectId: string, exportId: string) {
     const row = await this.connection
-      .repository('skillProjectExports')
+      .repository<ExportRow>('skillProjectExports')
       .findOne({ filter: { id: exportId, projectId } });
-    if (!row || row.status !== 'completed')
+    if (!row?.fileName || row.status !== 'completed')
       throw new ApiError({
         status: 'NOT_FOUND',
         reason: 'PROJECT_EXPORT_NOT_FOUND',
         domain: 'examples',
         message: 'This export has no file.',
       });
-    return { fileName: String(row.fileName), content: String(row.content) };
+    return { fileName: row.fileName, content: row.content ?? '' };
   }
   /**
-   * The export job's work: three sections of the project, each recorded as processed so the page shows real
+   * The export job's work: four sections of the project, each recorded as processed so the page shows real
    * progress, then the CSV file. A project removed meanwhile fails the export.
    */
   async runExport(
     exportId: string,
     reportProgress: (percent: number) => Promise<void>,
   ) {
-    const exports = this.connection.repository('skillProjectExports');
+    const exports = this.connection.repository<ExportRow>(
+      'skillProjectExports',
+    );
     const record = await exports.findOne({ filter: { id: exportId } });
     if (!record) return;
     const project = await this.connection
-      .repository('skillProjects')
-      .findOne({ filter: { id: String(record.projectId) } });
+      .repository<ProjectRow>('skillProjects')
+      .findOne({ filter: { id: record.projectId } });
     if (!project) {
       await exports.updateOne({
         filter: { id: exportId },
@@ -203,10 +224,10 @@ export class SkillProjectsService {
       return;
     }
     const sections = [
-      ['Name', String(project.name)],
-      ['Status', String(project.status)],
-      ['Due date', String(project.dueDate ?? '')],
-      ['Description', String(project.description ?? '')],
+      ['Name', project.name],
+      ['Status', project.status],
+      ['Due date', project.dueDate ?? ''],
+      ['Description', project.description ?? ''],
     ];
     await exports.updateOne({
       filter: { id: exportId },
@@ -224,7 +245,7 @@ export class SkillProjectsService {
       filter: { id: exportId },
       values: {
         status: 'completed',
-        fileName: `${exportPrefix}-${String(project.id).slice(0, 8)}.csv`,
+        fileName: `${exportPrefix}-${project.id.slice(0, 8)}.csv`,
         content: sections.map((row) => row.map(csvCell).join(',')).join('\n'),
       },
     });
@@ -237,15 +258,15 @@ function csvCell(value: string): string {
   return `"${safe.replaceAll('"', '""')}"`;
 }
 
-function exportSummary(row: Record<string, unknown>) {
+/** An export as the API answers it, without its file contents. */
+function exportSummary(row: ExportRow) {
   return {
-    id: String(row.id),
-    status: String(row.status),
-    processed: Number(row.processed ?? 0),
-    total:
-      row.total === null || row.total === undefined ? null : Number(row.total),
-    fileName: row.fileName ? String(row.fileName) : null,
-    createdAt: String(row.createdAt),
+    id: row.id,
+    status: row.status,
+    processed: row.processed,
+    total: row.total,
+    fileName: row.fileName,
+    createdAt: row.createdAt,
   };
 }
 

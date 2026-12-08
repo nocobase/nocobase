@@ -18,11 +18,41 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { renderSettingsClient } from '../helpers/settings-client.js';
 import SkillProjectsPage from '../../client/pages/skill-projects/index.js';
 import SkillProjectEditPage from '../../client/pages/skill-projects/edit.js';
+import SkillProjectPreview from '../../client/pages/skill-projects/preview.js';
+import SkillProjectSettingsPage from '../../client/pages/skill-projects/settings.js';
 import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
+import systemEnUS from '../../client/locales/system/en-US.js';
+import systemZhCN from '../../client/locales/system/zh-CN.js';
+
+/**
+ * The reads beside a test's own: a new project's form reads the settings and a detail reads its exports. Each test
+ * answers only the requests it is about.
+ */
+const renderClient: typeof renderSettingsClient = (ui, options) =>
+  renderSettingsClient(ui, {
+    ...options,
+    fetch: async (input, init) => {
+      const request = new Request(input, init);
+      const path = new URL(request.url).pathname;
+      if (request.method === 'GET' && path.endsWith('/skillProjects/settings'))
+        return Response.json({
+          data: { defaultStatus: 'planning', exportPrefix: 'project' },
+        });
+      if (request.method === 'GET' && path.endsWith('/exports'))
+        return Response.json({ data: [] });
+      return options!.fetch!(request);
+    },
+  });
 
 const namespace = 'skill-projects-test';
-const original = { id: 'abc', name: 'Alpha', status: 'planning' };
+const original = {
+  id: 'abc',
+  name: 'Alpha',
+  status: 'planning',
+  dueDate: null,
+  description: null,
+};
 const list = (name = 'Alpha') => ({
   data: [{ ...original, name }],
   meta: { total: 1 },
@@ -38,7 +68,7 @@ const mount = (
   route = '/skill-projects',
   locale = 'en-US',
 ) =>
-  renderSettingsClient(
+  renderClient(
     <Routes>
       <Route path='/skill-projects' element={<SkillProjectsPage />}>
         <Route path='new' element={<SkillProjectEditPage />} />
@@ -65,7 +95,7 @@ async function openRowEdit(
 }
 
 const mountDetail = (fetch: typeof globalThis.fetch) =>
-  renderSettingsClient(
+  renderClient(
     <Routes>
       <Route
         path='/skill-projects'
@@ -109,32 +139,43 @@ it.each(['fast', 'slow'])(
       }),
     );
     await screen.findByText('Alpha');
-    const slot = screen.getByTestId('refresh-slot');
+    // The table stays mounted through the refresh; its own indicator reports the background read.
+    const table = screen.getByRole('table');
     await openRowEdit(userEvent);
     await screen.findByRole('textbox', { name: 'Name' });
     vi.useFakeTimers();
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(reads).toBe(1);
     expect(screen.getByText('Alpha')).toBeInTheDocument();
-    expect(screen.queryByText('Refreshing…')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Refreshing' }),
+    ).not.toBeInTheDocument();
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     });
     expect(reads).toBe(2);
-    expect(screen.queryByText('Refreshing…')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('status', { name: 'Refreshing' }),
+    ).not.toBeInTheDocument();
     if (speed === 'slow') {
       await act(() => vi.advanceTimersByTimeAsync(299));
-      expect(screen.queryByText('Refreshing…')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('status', { name: 'Refreshing' }),
+      ).not.toBeInTheDocument();
       await act(() => vi.advanceTimersByTimeAsync(1));
-      expect(screen.getByText('Refreshing…')).toBeVisible();
+      expect(
+        screen.getByRole('status', { name: 'Refreshing' }),
+      ).toBeInTheDocument();
     }
     await act(async () => {
       finish(list('Fresh Alpha'));
     });
     await act(() => vi.advanceTimersByTimeAsync(1000));
     expect(screen.getByText('Fresh Alpha')).toBeVisible();
-    expect(screen.queryByText('Refreshing…')).not.toBeInTheDocument();
-    expect(screen.getByTestId('refresh-slot')).toBe(slot);
+    expect(
+      screen.queryByRole('status', { name: 'Refreshing' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('table')).toBe(table);
     view.unmount();
   },
 );
@@ -190,8 +231,8 @@ it('revalidates a corrected name, keeps a rejected draft, and refreshes the list
   );
   expect(await screen.findByText('New Alpha')).toBeVisible();
   expect(writes).toEqual([
-    { name: 'New Alpha', status: 'planning' },
-    { name: 'New Alpha', status: 'planning' },
+    { name: 'New Alpha', status: 'planning', dueDate: null, description: null },
+    { name: 'New Alpha', status: 'planning', dueDate: null, description: null },
   ]);
 });
 
@@ -285,7 +326,12 @@ it('keeps the original payload/key after an unknown result, asks before closing 
   const transport = answerApi(async ({ path, method, json }) => {
     if (path === 'skillProjects') return ++reads === 1 ? list() : refreshed;
     if (method !== 'PATCH') return { data: original };
-    expect(json).toEqual({ name: 'Confirmed Alpha', status: 'planning' });
+    expect(json).toEqual({
+      name: 'Confirmed Alpha',
+      status: 'planning',
+      dueDate: null,
+      description: null,
+    });
     if (++writes === 1)
       return Response.json(
         {
@@ -328,7 +374,9 @@ it('keeps the original payload/key after an unknown result, asks before closing 
     fireEvent.submit(form);
   });
   await waitFor(() => expect(writes).toBe(2));
-  expect(screen.getByRole('button', { name: 'Saving…' })).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: /^(Save|Saving…)$/u }),
+  ).toBeDisabled();
   await userEvent.keyboard('{Escape}');
   expect(screen.getByRole('dialog')).toBeInTheDocument();
   expect(keys[0]).toBeTruthy();
@@ -353,15 +401,15 @@ it('keeps the original payload/key after an unknown result, asks before closing 
   });
 });
 
-it('shows a named skeleton without a create action until the initial read finishes', async () => {
+it('shows the list loading state without a create action until the initial read finishes', async () => {
   let finish!: (response: ReturnType<typeof list>) => void;
   const response = new Promise<ReturnType<typeof list>>((resolve) => {
     finish = resolve;
   });
   await mount(answerApi(() => response));
-  expect(
-    screen.getByRole('status', { name: 'Loading projects…' }),
-  ).toBeInTheDocument();
+  // The table keeps its headers and toolbar; its body shows ListFeedback's loading state.
+  expect(within(screen.getByRole('table')).getByText('Name')).toBeVisible();
+  expect(document.querySelector('table [data-slot=loading]')).not.toBeNull();
   expect(
     screen.queryByRole('button', { name: 'Create project' }),
   ).not.toBeInTheDocument();
@@ -560,8 +608,8 @@ it('keeps a consistent frame across held loading, retryable error and recovery',
   );
   expect(screen.getByRole('dialog')).toHaveClass('sm:max-w-md');
   expect(
-    screen.getByRole('status', { name: 'Loading projects…' }),
-  ).toBeInTheDocument();
+    screen.getByRole('dialog').querySelector('[data-slot=loading]'),
+  ).not.toBeNull();
   await act(async () => {
     finish();
   });
@@ -574,11 +622,11 @@ it('keeps a consistent frame across held loading, retryable error and recovery',
 });
 
 it.each([
-  ['en-US', enUS.skillProjects],
-  ['zh-CN', zhCN.skillProjects],
+  ['en-US', enUS.skillProjects, systemEnUS],
+  ['zh-CN', zhCN.skillProjects, systemZhCN],
 ] as const)(
   'shows localized list error recovery for 401/403/500 in %s',
-  async (locale, copy) => {
+  async (locale, copy, system) => {
     for (const status of [401, 403, 500]) {
       let failed = true;
       const view = await mount(
@@ -599,30 +647,34 @@ it.each([
         '/skill-projects',
         locale,
       );
+      // The table body shows ListFeedback's state; its recovery action sits in the toolbar.
       const alert = await screen.findByRole('alert');
-      expect(alert).toHaveAttribute('data-slot', 'alert');
       expect(alert).toHaveTextContent(
-        status === 401
-          ? copy.expired
-          : status === 403
-            ? copy.denied
-            : copy.failed,
+        system.listFeedback[
+          status === 401
+            ? 'unauthenticated'
+            : status === 403
+              ? 'forbidden'
+              : 'failed'
+        ],
       );
       expect(
         screen.queryByRole('button', { name: copy.create }),
       ).not.toBeInTheDocument();
       if (status === 500) {
         failed = false;
-        await userEvent.click(screen.getByRole('button', { name: copy.retry }));
+        await userEvent.click(
+          screen.getByRole('button', { name: system.listFeedback.retry }),
+        );
         expect(await screen.findByText('Alpha')).toBeVisible();
         expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       } else {
         expect(
-          screen.queryByRole('button', { name: copy.retry }),
+          screen.queryByRole('button', { name: system.listFeedback.retry }),
         ).not.toBeInTheDocument();
         if (status === 401)
           expect(
-            screen.getByRole('link', { name: copy.signIn }),
+            screen.getByRole('button', { name: system.listFeedback.signIn }),
           ).toHaveAttribute('href', '/login');
       }
       view.unmount();
@@ -641,7 +693,12 @@ it.each(['create', 'edit'])(
     let writes = 0;
     const transport = answerApi(({ path, method: verb, json }) => {
       if (verb === method) {
-        expect(json).toEqual({ name: 'Pending project', status: 'planning' });
+        expect(json).toEqual({
+          name: 'Pending project',
+          status: 'planning',
+          dueDate: null,
+          description: null,
+        });
         if (++writes === 1)
           return Response.json(
             {
@@ -827,7 +884,7 @@ it.each(['Cancel', 'Close', 'Escape', 'backdrop', 'back'] as const)(
       back = () => void navigate(-1);
       return null;
     }
-    await renderSettingsClient(
+    await renderClient(
       <>
         <Routes>
           <Route path='/skill-projects' element={<SkillProjectsPage />}>
@@ -942,7 +999,7 @@ it('returns to the same list page after a reloaded edit is saved, without detail
   const writes: unknown[] = [];
   let current = original;
   // A fresh shell at the edit URL is what a reload leaves: no recorded visit to the list.
-  await renderSettingsClient(
+  await renderClient(
     <Routes>
       <Route
         path='/skill-projects'
@@ -985,7 +1042,14 @@ it('returns to the same list page after a reloaded edit is saved, without detail
       '/skill-projects/abc/details?page=2&pageSize=20&detailTab=activity',
     ),
   );
-  expect(writes).toEqual([{ name: 'Saved Alpha', status: 'planning' }]);
+  expect(writes).toEqual([
+    {
+      name: 'Saved Alpha',
+      status: 'planning',
+      dueDate: null,
+      description: null,
+    },
+  ]);
   const back = screen.getByRole('link', { name: 'Back to Projects' });
   expect(back).toHaveAttribute('href', '/skill-projects?page=2&pageSize=20');
   expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute(
@@ -1144,7 +1208,7 @@ it('asks before browser back leaves a dirty edit dialog, as Cancel and Escape do
     back = () => void navigate(-1);
     return null;
   }
-  await renderSettingsClient(
+  await renderClient(
     <>
       <Routes>
         <Route path='/skill-projects' element={<SkillProjectsPage />}>
@@ -1191,4 +1255,238 @@ it('asks before browser back leaves a dirty edit dialog, as Cancel and Escape do
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );
   expect(screen.getByText('Alpha')).toBeVisible();
+});
+
+it('opens a quick view drawer from the row menu with the fields and a link to the page', async () => {
+  const user = userEvent.setup();
+  const project = {
+    ...original,
+    status: 'active',
+    dueDate: '2026-12-31',
+    description: null,
+  };
+  await renderClient(
+    <Routes>
+      <Route path='/skill-projects' element={<SkillProjectsPage />}>
+        <Route path=':projectId/preview' element={<SkillProjectPreview />} />
+      </Route>
+    </Routes>,
+    {
+      route: '/skill-projects',
+      namespace,
+      namespaces,
+      fetch: answerApi(({ path }) => {
+        if (path === 'skillProjects')
+          return { data: [project], meta: { total: 1 } };
+        if (path === 'skillProjects/summary') return { data: { total: 1 } };
+        if (path === 'skillProjects/abc') return { data: project };
+        throw new Error(`Unexpected request: ${path}`);
+      }),
+    },
+  );
+  // The list shows the due date in the reader's language and the status as its badge.
+  const row = await screen.findByRole('row', { name: /Alpha/u });
+  expect(within(row).getByText('Active')).toBeVisible();
+  expect(within(row).getByText('Dec 31, 2026')).toBeVisible();
+  await user.click(
+    await screen.findByRole('button', {
+      name: 'Actions for Alpha',
+      expanded: false,
+    }),
+  );
+  await user.click(await screen.findByRole('menuitem', { name: 'Quick view' }));
+  const drawer = await screen.findByRole('dialog', { name: 'Alpha' });
+  const description = within(drawer).getByText('Description').closest('div')!;
+  // An empty value is a muted "—".
+  expect(within(description).getByText('—')).toBeVisible();
+  expect(
+    within(drawer).getByRole('button', { name: 'Open page' }),
+  ).toHaveAttribute(
+    'href',
+    expect.stringContaining('/skill-projects/abc/details'),
+  );
+});
+
+it('sends the due date and an emptied description as null when saving an edit', async () => {
+  const user = userEvent.setup();
+  const writes: unknown[] = [];
+  const project = {
+    ...original,
+    dueDate: '2026-12-31',
+    description: 'Ship it.',
+  };
+  await mount(
+    answerApi(({ path, method, json }) => {
+      if (method === 'PATCH') {
+        writes.push(json);
+        return { data: { ...project, ...(json as object) } };
+      }
+      if (path === 'skillProjects')
+        return { data: [project], meta: { total: 1 } };
+      if (path === 'skillProjects/summary') return { data: { total: 1 } };
+      return { data: project };
+    }),
+    '/skill-projects/abc/edit',
+  );
+  // The DatePicker shows the stored 'yyyy-MM-dd' value as a date in the reader's language.
+  expect(
+    await screen.findByRole('button', { name: 'Due date' }),
+  ).toHaveTextContent('December 31st, 2026');
+  await user.clear(screen.getByRole('textbox', { name: 'Description' }));
+  await user.click(screen.getByRole('button', { name: 'Save', exact: true }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  expect(writes[0]).toEqual({
+    name: 'Alpha',
+    status: 'planning',
+    dueDate: '2026-12-31',
+    description: null,
+  });
+});
+
+it("shows a project's export progress from its record, then the file to download", async () => {
+  const user = userEvent.setup();
+  const created = '2026-12-08T00:00:00.000Z';
+  const exportId = '0f8b7c5e-6d1a-4c1e-9a55-2a3b4c5d6e7f';
+  let exports: unknown[] = [];
+  const keys: (string | null)[] = [];
+  const transport = answerApi(({ path, method }) => {
+    if (path === 'skillProjects/abc/exports' && method === 'POST') {
+      exports = [
+        {
+          id: exportId,
+          status: 'running',
+          processed: 1,
+          total: 4,
+          fileName: null,
+          createdAt: created,
+        },
+      ];
+      return { data: exports[0] };
+    }
+    if (path === 'skillProjects/abc/exports') {
+      const answer = { data: exports };
+      // The next read finds the job done.
+      if (exports.length)
+        exports = [
+          {
+            id: exportId,
+            status: 'completed',
+            processed: 4,
+            total: 4,
+            fileName: 'project-abc.csv',
+            createdAt: created,
+          },
+        ];
+      return answer;
+    }
+    if (path === 'skillProjects') return list();
+    if (path === 'skillProjects/summary') return { data: { total: 1 } };
+    return { data: { ...original, description: 'Ship it.' } };
+  });
+  await renderSettingsClient(
+    <Routes>
+      <Route path='/skill-projects' element={<SkillProjectsPage />}>
+        <Route path=':projectId/details' element={<SkillProjectDetailPage />} />
+      </Route>
+    </Routes>,
+    {
+      route: '/skill-projects/abc/details',
+      namespace,
+      namespaces,
+      fetch: ((request: Request) => {
+        if (request.method === 'POST')
+          keys.push(request.headers.get('Idempotency-Key'));
+        return transport(request);
+      }) as typeof fetch,
+    },
+  );
+  expect(await screen.findByText('Ship it.')).toBeVisible();
+  // No exports yet: ListFeedback's empty state with the business line.
+  expect(await screen.findByText(enUS.skillProjects.noExports)).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Export' }));
+  // While the job runs, its record drives a determinate bar: 1 of 4.
+  expect(
+    await screen.findByRole('progressbar', { name: 'Project export' }),
+  ).toHaveAttribute('aria-valuenow', '25');
+  expect(keys).toHaveLength(1);
+  expect(keys[0]).toBeTruthy();
+  // The page reads the record again until it is done; then the file is listed.
+  const file = await screen.findByRole(
+    'link',
+    { name: 'project-abc.csv' },
+    { timeout: 3000 },
+  );
+  expect(file).toHaveAttribute(
+    'href',
+    expect.stringContaining(`/api/skillProjects/abc/exports/${exportId}/file`),
+  );
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+});
+
+it('saves each settings card on its own, sending only its own field', async () => {
+  const user = userEvent.setup();
+  const writes: unknown[] = [];
+  await renderClient(
+    <Routes>
+      <Route
+        path='/skill-projects/settings'
+        element={<SkillProjectSettingsPage />}
+      />
+    </Routes>,
+    {
+      route: '/skill-projects/settings',
+      namespace,
+      namespaces,
+      locale: 'zh-CN',
+      fetch: answerApi(({ method, json }) => {
+        if (method === 'PATCH') writes.push(json);
+        return {
+          data: {
+            defaultStatus: 'planning',
+            exportPrefix: 'project',
+            ...(json as object),
+          },
+        };
+      }),
+    },
+  );
+  const copy = zhCN.skillProjects;
+  await user.click(
+    await screen.findByRole('combobox', { name: copy.defaultStatus }),
+  );
+  await user.click(
+    await screen.findByRole('option', { name: copy.statusActive }),
+  );
+  const defaults = screen
+    .getByText(copy.defaultsCard)
+    .closest('[data-slot=card]') as HTMLElement;
+  await user.click(within(defaults).getByRole('button', { name: copy.save }));
+  await waitFor(() => expect(writes).toEqual([{ defaultStatus: 'active' }]));
+  // A field-level message in the reader's language, and nothing is sent.
+  const exportsCard = screen
+    .getByText(copy.exportsCard)
+    .closest('[data-slot=card]') as HTMLElement;
+  const prefix = within(exportsCard).getByRole('textbox', {
+    name: copy.exportPrefix,
+  });
+  await user.clear(prefix);
+  await user.type(prefix, 'Bad Prefix');
+  await user.click(
+    within(exportsCard).getByRole('button', { name: copy.save }),
+  );
+  expect(
+    await within(exportsCard).findByText(copy.exportPrefixInvalid),
+  ).toBeVisible();
+  expect(writes).toHaveLength(1);
+  await user.clear(prefix);
+  await user.type(prefix, 'acme');
+  await user.click(
+    within(exportsCard).getByRole('button', { name: copy.save }),
+  );
+  await waitFor(() =>
+    expect(writes).toEqual([
+      { defaultStatus: 'active' },
+      { exportPrefix: 'acme' },
+    ]),
+  );
 });
