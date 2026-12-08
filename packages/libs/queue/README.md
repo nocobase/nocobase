@@ -144,7 +144,97 @@ The final OSS API has neither `registerBackend()` nor `redisQueueIdentity`. Migr
 
 Unregistering keeps the handler out of new snapshots and resolves once its calls already in a snapshot have settled. Never await a handler's own unregistration inside the handler: it waits for itself. When the last handler leaves, this instance stops taking the queue's jobs, and a job taken in that moment returns to waiting; registering again resumes. Other instances keep consuming a shared queue, and jobs published while a plugin is shutting down may be completed by the handlers still registered.
 
-One queue has one worker per service, whatever the number of handlers, and `concurrency` is its parallelism. Instances sharing a queue compete for its jobs rather than each running every job.
+One queue has one backend consumer per service, and `concurrency` counts the messages it can dispatch at once. Instances sharing a queue compete for its jobs rather than each running every job.
+
+### Running CPU-intensive handlers in Worker threads
+
+`queue.createWorker(entry, options?)` returns a regular `ConsumeHandler` for `consume()`. Registration is synchronous. Each matching invocation, including a retry, starts one Worker. A queue with concurrency 4 and two matching Worker handlers can run eight threads. Memory and Redis use the same adapter.
+
+The default mode loads a module's default export when the job runs. Export an async consume function and declare only the positional arguments it uses. The fourth argument is the shared `WorkerContext<THost>`. Its signal is also the third argument, and its `host` exposes the configured methods through `RemoteApi<THost>`.
+
+```ts
+// report-consumer.ts
+import type { WorkerConsumeHandler } from '@nocobase/queue';
+import type { createReportHost } from './report-host.js';
+
+const consume: WorkerConsumeHandler<
+  { projectId: number },
+  ReturnType<typeof createReportHost>
+> = async (_channel, { projectId }, signal, { host }) => {
+  const rows = await host.reports.loadRows(projectId);
+  signal.throwIfAborted();
+  await host.results.save(projectId, calculate(rows));
+};
+
+export default consume;
+```
+
+```ts
+import { queueServiceToken } from '@nocobase/app-server/queue';
+import { withChannel } from '@nocobase/queue';
+import { createWorkerRpc } from '@nocobase/worker-thread';
+
+import type reportConsumer from './report-consumer.js';
+import { createReportHost } from './report-host.js';
+
+const queue = app.container.resolve(queueServiceToken);
+const rpc = createWorkerRpc(createReportHost(app));
+const handler = queue.createWorker<typeof reportConsumer>(
+  new URL('./report-consumer.js', import.meta.url),
+  { rpc },
+);
+const unregister = queue
+  .consumer('reports')
+  .consume(withChannel('generate', handler));
+
+// After queue setup:
+await queue.producer('reports').publish('generate', { projectId: 42 });
+// During plugin shutdown, await unregister() to join in-flight calls.
+```
+
+Use the Worker file's actual runtime extension, such as `.js` in a TypeScript build. In module mode, pass an absolute or working-directory-relative filename, or a file or data URL object. The application package that calls `createWorkerRpc` declares `@nocobase/worker-thread` as a dependency. The app composes its own host callbacks and namespaces. Each execution has a separate RPC connection.
+
+Pass the default export's type to `createWorker<typeof reportConsumer>()` so TypeScript can check the message and the host methods the consumer declares. The RPC configuration can expose extra methods. For each required method it must accept the worker's arguments and return a compatible value, either directly or through a promise. A consumer that needs no host methods can omit `rpc`, including when it leaves out the Worker context argument. Native entries keep the message type as their generic parameter and define their host type in `defineWorker()`.
+
+Run the [complete RPC example](./examples/with-rpc.ts) from this checkout with Node.js 24 or later:
+
+```sh
+node --import tsx packages/libs/queue/examples/with-rpc.ts
+```
+
+#### Native Worker entries
+
+Pass `mode: 'native'` to use a Node.js Worker entry directly. The entry calls `defineWorker` at the top level and receives the same queue input and Worker context. It may import and invoke the same consumer function.
+
+```ts
+// report-worker.ts
+import type { QueueWorkerTask } from '@nocobase/queue';
+import { defineWorker } from '@nocobase/worker-thread/worker';
+
+import consume from './report-consumer.js';
+import type { createReportHost } from './report-host.js';
+
+defineWorker<
+  QueueWorkerTask<{ projectId: number }>,
+  void,
+  ReturnType<typeof createReportHost>
+>(({ channel, message }, context) =>
+  consume(channel, message, context.signal, context),
+);
+```
+
+```ts
+const handler = queue.createWorker<{ projectId: number }>(
+  new URL('./report-worker.js', import.meta.url),
+  { mode: 'native', rpc },
+);
+```
+
+- **Entry** in native mode accepts the [Node.js Worker constructor](https://nodejs.org/docs/latest-v24.x/api/worker_threads.html#new-workerfilename-options) forms, including file paths, file and data URL objects, and source text with `workerOptions: { eval: true }`. Select trusted server-owned entries and options.
+- **Native data and transfers** keep their Node.js behavior in both modes. Reuse a plain options object for cloneable configuration. Use `workerOptions(channel, message)` for a fresh `workerData` and `transferList` on each invocation when transferring buffers or ports.
+- **Task data** is the channel and the message after the queue's JSON round trip. It travels separately from native `workerData`. RPC arguments and results use structured clone. Await RPC writes and other required effects before returning. Queue ignores return values. An invalid export, startup failure, or thrown error fails the invocation.
+- **Cancellation and cleanup** use the Queue signal to terminate a Worker immediately, including during a CPU loop. The handler waits for thread exit. Manager cancellation fails the message without retry. At shutdown, Queue waits for its configured shutdown period before stopping the Worker and returns interrupted messages to waiting. A result already accepted before shutdown stays complete while the Worker exits.
+- **Host side effects** can continue after the RPC connection closes. Use explicit cancellation for host operations that support it, and make retried writes idempotent.
 
 ## Managing a queue
 
@@ -174,6 +264,6 @@ Keep the Redis connection target, namespace, logical queue names and BullMQ vers
 
 ## Testing
 
-`pnpm test` runs Memory, public message/handler behavior and generic implementation registration/failure tests. `tests/contract/queue-contract.ts` accepts a `register` hook for backend suites. Redis integration tests belong to the commercial package; source-contract reuse is separate from packed-install acceptance.
+`pnpm test` runs Memory, real Worker entry and lifecycle tests, public message/handler behavior and generic implementation registration/failure tests. `tests/contract/queue-contract.ts` accepts a `register` hook for backend suites. Redis integration tests belong to the commercial package; source-contract reuse is separate from packed-install acceptance.
 
 In an application's tests, point `persistence.path` at a temporary directory, or select a `memory` key that does, so state files stay out of the working tree.
