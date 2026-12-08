@@ -232,7 +232,7 @@ function StatusFlowCard(): ReactElement {
               label: format.transition(transition.name),
             })),
           )}
-          direction='RIGHT'
+          direction='DOWN'
           compact
           autoHeight
         />

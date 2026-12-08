@@ -446,12 +446,12 @@ export const zhCN = {
   setupOwnerHint: '设置默认负责人之前，新项目创建时没有负责人。',
   openSettings: '打开设置',
   // 上传的文件（form-dialog.tsx、project-uploads.tsx）
-  uploads: '附件',
+  uploads: '上传的文件',
   uploadsHint: '随项目上传的文件，可预览。',
   uploadsLimit: '最多 10 个文件，每个不超过 10 MB，保存后生效。',
   uploadsFailed: '无法加载附件。',
   uploadFailed: '有文件上传失败，请重试或移除后再保存。',
-  noUploads: '暂无附件，编辑项目可添加文件。',
+  noUploads: '暂无上传的文件，编辑项目可添加。',
   previewFile: '预览 {{name}}',
   // 关联选择（relation-picker.tsx）
   pickerSearching: '正在搜索…',
