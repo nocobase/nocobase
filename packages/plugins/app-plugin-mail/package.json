@@ -38,8 +38,8 @@
       "import": "./server/route-kit.ts"
     },
     "./client/mail-workspace": {
-      "types": "./client/features/mail-workspace.tsx",
-      "import": "./client/features/mail-workspace.tsx"
+      "types": "./client/mail-workspace.ts",
+      "import": "./client/mail-workspace.ts"
     },
     "./client/mail-accounts": {
       "types": "./client/features/mail-accounts.tsx",
@@ -50,12 +50,12 @@
       "import": "./client/features/mail-team.tsx"
     },
     "./client/mail-settings": {
-      "types": "./client/features/mail-settings.tsx",
-      "import": "./client/features/mail-settings.tsx"
+      "types": "./client/mail-settings.ts",
+      "import": "./client/mail-settings.ts"
     },
     "./client/mail-accounts-settings": {
-      "types": "./client/features/mail-accounts-settings.tsx",
-      "import": "./client/features/mail-accounts-settings.tsx"
+      "types": "./client/mail-accounts-settings.ts",
+      "import": "./client/mail-accounts-settings.ts"
     }
   },
   "files": [
@@ -194,8 +194,8 @@
         "import": "./dist/server/route-kit.js"
       },
       "./client/mail-workspace": {
-        "types": "./dist/client/features/mail-workspace.d.ts",
-        "import": "./client/features/mail-workspace.tsx"
+        "types": "./dist/client/mail-workspace.d.ts",
+        "import": "./client/mail-workspace.ts"
       },
       "./client/mail-accounts": {
         "types": "./dist/client/features/mail-accounts.d.ts",
@@ -206,12 +206,12 @@
         "import": "./client/features/mail-team.tsx"
       },
       "./client/mail-settings": {
-        "types": "./dist/client/features/mail-settings.d.ts",
-        "import": "./client/features/mail-settings.tsx"
+        "types": "./dist/client/mail-settings.d.ts",
+        "import": "./client/mail-settings.ts"
       },
       "./client/mail-accounts-settings": {
-        "types": "./dist/client/features/mail-accounts-settings.d.ts",
-        "import": "./client/features/mail-accounts-settings.tsx"
+        "types": "./dist/client/mail-accounts-settings.d.ts",
+        "import": "./client/mail-accounts-settings.ts"
       }
     }
   },

@@ -33,6 +33,7 @@ const mailRetryMessageContent: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/messages/:messageId/retryContent',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -50,7 +51,6 @@ const mailRetryMessageContent: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountMessageParams),
       async (context) => {
         const { accountId, messageId } = context.req.valid('param');

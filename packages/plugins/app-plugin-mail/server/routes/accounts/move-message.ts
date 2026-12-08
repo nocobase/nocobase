@@ -34,6 +34,7 @@ const mailMoveMessage: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/messages/:messageId/move',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -52,7 +53,6 @@ const mailMoveMessage: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountMessageParams),
       apiValidator('json', MoveMessageInput),
       async (context) => {

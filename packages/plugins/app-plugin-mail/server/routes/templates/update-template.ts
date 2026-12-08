@@ -32,6 +32,7 @@ const mailUpdateTemplate: AppApiRouteContribution<AppPluginApplication> =
       '/mail/templates/:templateId',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -47,7 +48,6 @@ const mailUpdateTemplate: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', TemplateParams),
       apiValidator('json', UpdateTemplateInput),
       async (context) =>

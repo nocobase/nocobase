@@ -31,6 +31,7 @@ const mailCreateLabel: AppApiRouteContribution<AppPluginApplication> =
       '/mail/labels',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -41,7 +42,6 @@ const mailCreateLabel: AppApiRouteContribution<AppPluginApplication> =
           errors: { 409: 'A label with this name already exists.', 413: true },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', SaveLabelInput),
       async (context) => {
         const input = context.req.valid('json');

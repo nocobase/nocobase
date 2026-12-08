@@ -32,6 +32,7 @@ const mailModifyMessageLabels: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/messages/:messageId/modifyLabels',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -46,7 +47,6 @@ const mailModifyMessageLabels: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountMessageParams),
       apiValidator('json', ModifyMessageLabelsInput),
       async (context) => {

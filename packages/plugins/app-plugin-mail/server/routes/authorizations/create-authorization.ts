@@ -36,6 +36,7 @@ const mailCreateAuthorization: AppApiRouteContribution<AppPluginApplication> =
       '/mail/authorizations',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -51,7 +52,6 @@ const mailCreateAuthorization: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', StartAuthorizationInput),
       async (context) => {
         const input = context.req.valid('json');

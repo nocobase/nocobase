@@ -32,7 +32,7 @@ export type MailRoutesEnv = {
 };
 
 /** The namespace of every Mail route and the domain of every error Mail defines. */
-export const MAIL_DOMAIN: 'mail' = 'mail';
+export const MAIL_DOMAIN = 'mail';
 const MAIL_NAMESPACE = '@nocobase/app-plugin-mail';
 /** The largest outbound attachment body accepted by Mail. */
 export const MAX_ATTACHMENT_UPLOAD_BYTES: number = 27 * 1024 * 1024;

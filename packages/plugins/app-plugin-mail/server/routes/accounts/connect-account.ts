@@ -34,6 +34,7 @@ const mailConnectAccount: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/connect',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -51,7 +52,6 @@ const mailConnectAccount: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', ConnectAccountInput),
       async (context) => {
         const input = context.req.valid('json');

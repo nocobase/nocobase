@@ -32,6 +32,7 @@ const mailUpdateSignature: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/signatures/:signatureId',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -47,7 +48,6 @@ const mailUpdateSignature: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', SignatureParams),
       apiValidator('json', UpdateSignatureInput),
       async (context) => {

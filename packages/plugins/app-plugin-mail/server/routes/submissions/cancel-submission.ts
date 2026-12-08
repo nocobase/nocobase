@@ -31,6 +31,7 @@ const mailCancelSubmission: AppApiRouteContribution<AppPluginApplication> =
       '/mail/submissions/:submissionId/cancel',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -44,7 +45,6 @@ const mailCancelSubmission: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', SubmissionParams),
       async (context) =>
         context.json({

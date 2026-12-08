@@ -31,6 +31,7 @@ const mailRetrySyncRun: AppApiRouteContribution<AppPluginApplication> =
       '/mail/syncRuns/:syncRunId/retry',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -44,7 +45,6 @@ const mailRetrySyncRun: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', SyncRunParams),
       async (context) =>
         context.json(

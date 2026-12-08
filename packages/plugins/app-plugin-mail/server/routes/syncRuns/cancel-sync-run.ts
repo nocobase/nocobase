@@ -31,6 +31,7 @@ const mailCancelSyncRun: AppApiRouteContribution<AppPluginApplication> =
       '/mail/syncRuns/:syncRunId/cancel',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -44,7 +45,6 @@ const mailCancelSyncRun: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', SyncRunParams),
       async (context) =>
         context.json({

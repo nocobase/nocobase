@@ -31,6 +31,7 @@ const mailSaveDraft: AppApiRouteContribution<AppPluginApplication> =
       '/mail/messages/saveDraft',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -47,7 +48,6 @@ const mailSaveDraft: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', SaveDraftInput),
       async (context) => {
         const input = context.req.valid('json');

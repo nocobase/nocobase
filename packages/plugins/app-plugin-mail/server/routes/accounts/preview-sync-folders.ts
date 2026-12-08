@@ -32,6 +32,7 @@ const mailPreviewSyncFolders: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/previewSyncFolders',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -48,7 +49,6 @@ const mailPreviewSyncFolders: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountParams),
       apiValidator('json', PreviewSyncFoldersInput),
       async (context) =>

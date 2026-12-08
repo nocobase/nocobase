@@ -4,7 +4,6 @@ import { Copy } from 'lucide-react';
 import {
   useCallback,
   useEffect,
-  useMemo,
   useState,
   type ReactElement,
   type ReactNode,
@@ -17,7 +16,10 @@ import {
 } from '../components/mail-log-tables.js';
 import { useMailCursorLogPage } from '../hooks/use-mail-log-page.js';
 import { MailPageTabs } from '../components/mail-page-tabs.js';
-import { useMailPageTab } from '../hooks/use-mail-page-tab.js';
+import {
+  MAIL_SETTINGS_TABS,
+  type useMailSettings,
+} from '../hooks/use-mail-settings.js';
 import { MailStatusBadge } from '../components/mail-status-badge.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
@@ -42,99 +44,7 @@ import {
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
 
-const TABS = [
-  'providers',
-  'accounts',
-  'syncRuns',
-  'submissions',
-  'runtime',
-] as const;
-
 const ATTENTION = ['reauthorizationRequired', 'revoked'];
-
-/** Loads the Mail Settings data and provides the actions used by its view. */
-export function useMailSettings(
-  t: ReturnType<typeof useTranslation>['t'],
-  initialTab: (typeof TABS)[number] = 'providers',
-): {
-  readonly tab: (typeof TABS)[number];
-  readonly setTab: (tab: (typeof TABS)[number]) => void;
-  readonly overview?: MailSettingsOverview;
-  readonly error?: string;
-  readonly accountFilter?: string;
-  readonly setAccountFilter: (id: string | undefined) => void;
-  readonly refresh: () => void;
-  readonly accountLabel: (id: string) => ReactNode;
-  readonly members: readonly (readonly [string, string])[];
-} {
-  const mail = useMailClient();
-  const [tab, setTab] = useMailPageTab(TABS, initialTab);
-  const [overview, setOverview] = useState<MailSettingsOverview>();
-  const [accounts, setAccounts] = useState<readonly MailAdminAccountView[]>([]);
-  const [error, setError] = useState<string>();
-  const [accountFilter, setAccountFilter] = useState<string>();
-  const [version, setVersion] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void Promise.all([mail.getSettingsOverview(), mail.listManagedAccounts()])
-      .then(([nextOverview, nextAccounts]) => {
-        if (!active) return;
-        setOverview(nextOverview);
-        setAccounts(nextAccounts);
-        setError(undefined);
-      })
-      .catch((cause: unknown) => {
-        if (active)
-          setError(
-            mailErrorMessage(
-              cause,
-              t('errors.requestFailed', {
-                defaultValue: 'Mail request failed.',
-              }),
-            ),
-          );
-      });
-    return () => {
-      active = false;
-    };
-  }, [mail, t, version]);
-
-  const accountLabel = useCallback(
-    (accountId: string): ReactNode => {
-      const account = accounts.find((item) => item.id === accountId);
-      if (!account) return '—';
-      return (
-        <span className='grid'>
-          <span className='font-medium'>{account.address}</span>
-          {account.ownerName ? (
-            <span className='text-xs text-muted-foreground'>
-              {account.ownerName}
-            </span>
-          ) : null}
-        </span>
-      );
-    },
-    [accounts],
-  );
-  const members = useMemo(() => {
-    const names = new Map<string, string>();
-    for (const account of accounts)
-      names.set(account.userId, account.ownerName ?? account.userId);
-    return [...names].sort((left, right) => left[1].localeCompare(right[1]));
-  }, [accounts]);
-  return {
-    tab,
-    setTab,
-    overview,
-    error,
-    accountFilter,
-    setAccountFilter,
-    refresh: () => setVersion((value) => value + 1),
-    accountLabel,
-    members,
-  };
-}
 
 /** Renders the Mail Settings using the caller's state and actions. */
 export function MailSettingsView({
@@ -155,9 +65,27 @@ export function MailSettingsView({
     accountFilter,
     setAccountFilter,
     refresh,
-    accountLabel,
+    accounts,
     members,
   } = state;
+
+  const accountLabel = useCallback(
+    (accountId: string): ReactNode => {
+      const account = accounts.find((item) => item.id === accountId);
+      if (!account) return '—';
+      return (
+        <span className='grid'>
+          <span className='font-medium'>{account.address}</span>
+          {account.ownerName ? (
+            <span className='text-xs text-muted-foreground'>
+              {account.ownerName}
+            </span>
+          ) : null}
+        </span>
+      );
+    },
+    [accounts],
+  );
 
   return (
     <PageContainer>
@@ -179,7 +107,7 @@ export function MailSettingsView({
           setAccountFilter(undefined);
           setTab(key);
         }}
-        tabs={TABS.map((key) => ({
+        tabs={MAIL_SETTINGS_TABS.map((key) => ({
           key,
           label: t(`pages.settings.tabs.${key}`, { defaultValue: key }),
         }))}

@@ -32,6 +32,7 @@ const mailUpdateLabel: AppApiRouteContribution<AppPluginApplication> =
       '/mail/labels/:labelId',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -47,7 +48,6 @@ const mailUpdateLabel: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', LabelParams),
       apiValidator('json', UpdateLabelInput),
       async (context) =>

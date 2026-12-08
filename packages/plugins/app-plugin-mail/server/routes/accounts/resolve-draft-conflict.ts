@@ -32,6 +32,7 @@ const mailResolveDraftConflict: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/messages/:messageId/resolveDraftConflict',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -48,7 +49,6 @@ const mailResolveDraftConflict: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountMessageParams),
       apiValidator('json', ResolveDraftConflictInput),
       async (context) => {

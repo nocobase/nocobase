@@ -22,7 +22,10 @@ import {
 } from '../components/mail-log-tables.js';
 import { useMailLogPage } from '../hooks/use-mail-log-page.js';
 import { MailPageTabs } from '../components/mail-page-tabs.js';
-import { useMailPageTab } from '../hooks/use-mail-page-tab.js';
+import {
+  MAIL_ACCOUNTS_TABS,
+  type useMailAccountsSettings,
+} from '../hooks/use-mail-accounts-settings.js';
 import { PageContainer } from '../components/page-container.js';
 import { PageHeader } from '../components/page-header.js';
 import { Button } from '../components/ui/button.js';
@@ -36,25 +39,6 @@ import {
 import { MAIL_PLUGIN_NS } from '../namespace.js';
 import { useMailClient } from '../runtime.js';
 import MailAccountsPage from '../pages/mail-accounts-page.js';
-
-const TABS = [
-  'accounts',
-  'signatures',
-  'templates',
-  'labels',
-  'activity',
-] as const;
-
-/** Loads the Mail Accounts Settings data and provides the actions used by its view. */
-export function useMailAccountsSettings(
-  initialTab: (typeof TABS)[number] = 'accounts',
-): {
-  readonly tab: (typeof TABS)[number];
-  readonly setTab: (key: (typeof TABS)[number]) => void;
-} {
-  const [tab, setTab] = useMailPageTab(TABS, initialTab);
-  return { tab, setTab };
-}
 
 /** Renders the Mail Accounts Settings using the caller's state and actions. */
 export function MailAccountsSettingsView({
@@ -82,7 +66,7 @@ export function MailAccountsSettingsView({
       <MailPageTabs
         label={t('pages.accounts.title', { defaultValue: 'Mail accounts' })}
         onChange={setTab}
-        tabs={TABS.map((key) => ({
+        tabs={MAIL_ACCOUNTS_TABS.map((key) => ({
           key,
           label: t(`pages.accounts.tabs.${key}`, { defaultValue: key }),
         }))}

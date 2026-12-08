@@ -32,6 +32,7 @@ const mailSyncAccount: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId/sync',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -51,7 +52,6 @@ const mailSyncAccount: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountParams),
       apiValidator('json', StartSyncInput),
       async (context) => {

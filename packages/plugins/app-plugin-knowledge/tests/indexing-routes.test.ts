@@ -172,19 +172,19 @@ test('authenticates before parsing, distinguishes read/configure/rebuild and ret
   expect(
     (
       await user.fetch(
-        '/knowledge/indexing-settings/rebuild',
+        '/knowledge/indexingSettings/rebuild',
         json('POST', rebuild),
       )
     ).status,
   ).toBe(403);
   await grant('rebuilder', ['rebuild']);
   const rebuilt = await user.fetch(
-    '/knowledge/indexing-settings/rebuild',
+    '/knowledge/indexingSettings/rebuild',
     json('POST', rebuild),
   );
   expect(rebuilt.status).toBe(202);
   expect((await rebuilt.json()).data.revision).toBe('2');
-  const status = await user.fetch('/knowledge/indexing-settings/status');
+  const status = await user.fetch('/knowledge/indexingSettings/status');
   expect(
     KnowledgeIndexingStatusSchema.safeParse((await status.json()).data).success,
   ).toBe(true);

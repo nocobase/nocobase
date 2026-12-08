@@ -31,6 +31,7 @@ const mailBatchApplyManagedMessages: AppApiRouteContribution<AppPluginApplicatio
       '/mail/management/messages/batchApply',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -43,7 +44,6 @@ const mailBatchApplyManagedMessages: AppApiRouteContribution<AppPluginApplicatio
           errors: { 413: true },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', ManageMessagesInput),
       async (context) =>
         context.json({

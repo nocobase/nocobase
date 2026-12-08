@@ -70,11 +70,11 @@ export const KnowledgeIndexingConfigSchema: z.ZodObject<
     options: indexingJson,
   })
   .meta({ ref: 'KnowledgeIndexingConfig' }) satisfies z.ZodType<IndexingConfig>;
-const requestIdField = indexingUuid.meta({
+const requestIdField: z.ZodUUID = indexingUuid.meta({
   description:
     'A new UUID for this change; sending it again answers the first receipt instead of changing anything twice.',
 });
-const expectedRevisionField = indexingRevision.meta({
+const expectedRevisionField: z.ZodString = indexingRevision.meta({
   description:
     'The settings revision the change is based on, as last read; a different current revision refuses the change.',
 });
@@ -250,16 +250,25 @@ export const KnowledgeIndexingDirectoryMetaSchema: z.ZodType<{
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 
-const id = z.string().min(1);
-const flag = z.enum(['true', 'false']).optional();
-const pageSize = z.coerce
+const id: z.ZodString = z.string().min(1);
+const flag: z.ZodOptional<z.ZodEnum<{ true: 'true'; false: 'false' }>> = z
+  .enum(['true', 'false'])
+  .optional();
+const pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>> = z.coerce
   .number()
   .int()
   .min(1)
   .max(MAX_PAGE_SIZE)
   .default(DEFAULT_PAGE_SIZE);
-const page = z.coerce.number().int().min(1).default(1);
-const versionNumber = z.coerce.number().int().min(1);
+const page: z.ZodDefault<z.ZodCoercedNumber<unknown>> = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .default(1);
+const versionNumber: z.ZodCoercedNumber<unknown> = z.coerce
+  .number()
+  .int()
+  .min(1);
 
 export interface DocParams {
   readonly docId: string;
@@ -303,7 +312,7 @@ export interface SpaceQuery {
   readonly scope: string;
   readonly scopeId: string;
 }
-const spaceQuery = {
+const spaceQuery: { scope: z.ZodString; scopeId: z.ZodDefault<z.ZodString> } = {
   scope: z.string().min(1).describe('The registered knowledge space kind.'),
   scopeId: z.string().default(''),
 };
@@ -781,7 +790,7 @@ export const SubjectsQuery: z.ZodObject<
 
 const dateTime = (): z.ZodString => z.string().meta({ format: 'date-time' });
 
-const binaryFile = z
+const binaryFile: z.ZodString = z
   .string()
   .meta({ format: 'binary', description: 'The file.' });
 

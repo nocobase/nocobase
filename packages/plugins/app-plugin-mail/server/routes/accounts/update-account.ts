@@ -32,6 +32,7 @@ const mailUpdateAccount: AppApiRouteContribution<AppPluginApplication> =
       '/mail/accounts/:accountId',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -48,7 +49,6 @@ const mailUpdateAccount: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', AccountParams),
       apiValidator('json', UpdateAccountInput),
       async (context) =>

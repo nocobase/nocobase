@@ -31,6 +31,7 @@ const mailRetryAdminSubmission: AppApiRouteContribution<AppPluginApplication> =
       '/mail/settings/submissions/:submissionId/retry',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -46,7 +47,6 @@ const mailRetryAdminSubmission: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('param', SubmissionParams),
       async (context) =>
         context.json({

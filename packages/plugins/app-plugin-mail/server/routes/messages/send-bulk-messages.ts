@@ -32,6 +32,7 @@ const mailSendBulkMessages: AppApiRouteContribution<AppPluginApplication> =
       '/mail/messages/sendBulk',
       authentication.required(),
       authorization.middleware(),
+      mailJsonBodyLimit,
       requireMailAccess(access),
       describeMailRoute(
         access,
@@ -53,7 +54,6 @@ const mailSendBulkMessages: AppApiRouteContribution<AppPluginApplication> =
           },
         },
       ),
-      mailJsonBodyLimit,
       apiValidator('json', SendBulkInput),
       async (context) => {
         const input = context.req.valid('json');
