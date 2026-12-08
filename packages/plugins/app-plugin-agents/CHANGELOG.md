@@ -1,5 +1,42 @@
 # @nocobase/app-plugin-agents
 
+## 2.0.0-beta.27
+
+### Minor Changes
+
+- e90ca5b: Add agent is one drawer for Chat Agents and Coding Agents: check models from the listed model services or coding tools and each becomes an enabled agent with default settings. Every source is listed in its own section: models whose agent is enabled stay there, checked and locked; a model whose agent was disabled can be checked to enable that agent again with its settings kept, instead of adding another; and a source that cannot be used now shows its fix above its models, and a model service or a runtime can be added from the drawer. People who manage model services can also add a chat model the provider does not list by its model ID, below a service's models or from a search that found nothing; it joins the service only when its agent is added. A provider without a model list can be connected from the drawer through a model ID that answers with the key, and updating a model service accepts `addModels`, which adds models without dropping ones added meanwhile. What an agent is good at is now optional when adding, editing and enabling it, and it is shown and edited only in the agent's settings, no longer as a column of the Agents list.
+
+  The Agents list has a row menu for editing and enabling or disabling each agent. Chat Agents can also be deleted there, which makes their models selectable again. People with view permission can open read-only settings from the list.
+
+  The descriptions of Chat Agents and Coding Agents now say what each kind does and what it needs, and the Usage page names the agent types Chat and Coding, as the Agents list does.
+
+- 30e7d75: The Agent panel and conversation page now show an agent's reply as a transcript instead of a bubble: its reasoning and tool calls fold into one summary line per group ("Thought 2 times · Ran 2 commands · Read 1 file") that opens to one row per step, with command output in a terminal box (its last 200 lines), file edits as diffs with their line counts, MCP calls as server and tool, and web search sources as links. A group stays open while the agent works on it and when a step failed, and folds away when the reply finishes. Calls waiting for approval show an amber card with the command and then a one-line receipt (with the reason of a denial); sub-agents and todo lists get cards of their own; each finished turn ends with its duration and tokens; a failed run shows its reason with Retry when the run's record shows its agent never took the message (starting it again with the same message, files and page context; otherwise it says to send the message again), and the run log; where the run's events can be read, each call shows how long it took and a sub-agent card shows its steps; messages sent while the agent works say they are queued; code blocks show their language with a Copy button. `agents.toolRenderers.add` accepts `label` and `summary` (and makes `component` optional) so an application tool without a card reads as its label and one line among the steps. A person's long message (such as a pasted log) and an earlier agent answer longer than about 400px fold to a preview with Show more and Show less; the latest answer always shows whole.
+- e90ca5b: The Agents list explains why an agent is unavailable now: its "Unavailable now" tag opens a tooltip on hover, keyboard focus or tap that names the reason and where to fix it (its model not checked as a chat model, the model service turned off, without an API key or deleted, or no runtime online), and the Source column gives the same reason in short. The agent list API adds `serviceProblem` to tell a Chat Agent's unavailable service apart.
+- e90ca5b: Chat Agents: each chat model of a model service becomes an agent added on the Agent page, with a name, what it is good at, a reasoning level, web search and who may chat with it. The chat panel lists the Chat Agents a person may use by name, and each brings its own model, thinking level and the team's default skills; a conversation whose agent is gone stays readable but cannot continue. The Agent page shows Chat and Coding Agents in one table with a type filter, adds an agent by choosing its type first, and edits one on a single settings page with a read-only source, including a Coding Agent's permission level. An upgrade adds a Chat Agent for every enabled chat model.
+- e90ca5b: Saving a model service can add a Chat Agent for each chat model newly checked in it. The option sits below the models, checked by default, and counts only chat models that were not offered before and have no agent yet; models that already have one are marked in the list. It is not offered for a service saved off or to people who cannot manage agents. The model service API takes `addChatAgents` for the same: the service is saved first and the answer reports each model's agent. The toast lists the agents added with a link to the Agent page, or names each model whose agent could not be added and why, with a retry for those alone.
+
+### Patch Changes
+
+- e73ef29: Run the agent conversation's message scrollbar along the right edge of the side panel and the conversations workspace, with space between the messages and the scrollbar.
+- ac7d875: Show actionable failures in Agent conversations, let model-service administrators inspect safe provider codes, remember optional approval denial reasons, and open all saved tool output from its preview.
+- 25c06fc: Say a failed, cancelled or unconfirmed agent reply once, with one status card in the reply's place: a short title, the reason or a reminder to check completed actions, and Resend or Refresh history on the latest turn only. The repeated notices below the messages and above the composer are removed.
+- e90ca5b: Explain Chat Agents in the Agents plugin Skill: the chat panel answers only through them, how to add them through the API or when saving a model service, editing, disabling and deleting them, the upgrade migration, and the reasons an agent shows "Unavailable now" and where to fix each.
+- eabb5d1: Chat Agent conversations show the Chat Agent's name instead of "Online agent": on the conversation's agent tag, as the author of its replies and in its details, following a rename, and marked unavailable once the agent is disabled or deleted. A conversation without a Chat Agent, such as one started before Chat Agents existed, shows its model service and model. The chat agent list and the "My default chat agent" setting list the real Chat Agents and Coding Agents only; with no team default set, the first Chat Agent is the default, and a default saved as the former online agent reads the same way. When both kinds are configured, a new conversation and the conversation list offer a Chat Agent / Coding Agent switch. A shared conversation shows its recipients the same agent name, avatar and availability as its owner.
+- e90ca5b: Switching a chat to another Chat Agent now brings that agent's thinking level and turns web search off when the agent does not allow it. A conversation whose Chat Agent is gone stays read-only even when another agent is chosen, and a chat-panel conversation whose scope gives its models can be created again.
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [049ce37]
+- Updated dependencies [a5b0f1d]
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+  - @nocobase/app-cli-distribution@0.1.0-beta.3
+  - @nocobase/app-cli-client@0.1.0-beta.31
+  - @nocobase/app-cli@1.0.0-beta.46
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+  - @nocobase/app-plugin-file@1.0.0-beta.37
+
 ## 2.0.0-beta.26
 
 ### Patch Changes

@@ -1,0 +1,110 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import type { AppApiRouteContribution } from '@nocobase/app-server/router';
+import {
+  auditOperationName,
+  RuleSchema,
+  checkRule,
+  requireExisting,
+  getRules,
+  RESTRICTION_RULES_SETTINGS,
+  auditCollection,
+} from '@nocobase/app-plugin-authz-restriction-rules/server/route-kit';
+import { auditRecordKey, describeAudit } from '@nocobase/audit';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+  defineApiRoutes,
+} from '@nocobase/app-server/router';
+import {
+  AUTHORIZATION_API_TAGS as tags,
+  assertRuleKeyAvailable,
+  rethrowRuleConflict,
+  RuleParams,
+  SubjectRulePatchBody,
+} from '@nocobase/app-plugin-authorization/server/extension';
+import { Hono } from 'hono';
+import {
+  authorizationToken,
+  requireAuthorization,
+  settingsGuard,
+  settingsRouteError,
+} from '@nocobase/app-plugin-authorization/server/route-kit';
+
+const authorizationUpdateRestrictionRule: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes(({ container }) => {
+    if (!container.has(authorizationToken)) return new Hono();
+    const host = container.resolve(authorizationToken);
+    const api = getRules(host);
+    if (!api) return new Hono();
+
+    return new Hono().onError(settingsRouteError()).patch(
+      '/authorization/restrictionRules/:key',
+      requireAuthorization(container),
+
+      describeAudit({
+        operationName: auditOperationName('updateRule'),
+        action: 'update',
+        resource: `settings:${RESTRICTION_RULES_SETTINGS}`,
+        target: (context) => ({
+          collection: auditCollection,
+          key: context.req.param('key'),
+        }),
+        resolveTargets: ({ response }, context) => {
+          const previous = context.req.param('key');
+          const key = auditRecordKey(response, 'data', 'key') ?? previous;
+          return {
+            source:
+              previous && previous !== key
+                ? { collection: auditCollection, key: previous }
+                : undefined,
+            targets: [{ collection: auditCollection, key }],
+          };
+        },
+      }),
+      settingsGuard(RESTRICTION_RULES_SETTINGS, 'update'),
+      describeRoute({
+        tags,
+        summary: 'Update a restriction rule',
+        operationId: 'authorizationUpdateRestrictionRule',
+        description:
+          'Changes only the fields the body names; `null` clears a title or reason. A changed `key` renames the rule. A resource, action, data scope or record access the registered model does not accept answers `400` with reason `INVALID_AUTHORIZATION_INPUT`. Requires `settings:authorization.restriction-rules` `update`.',
+        responses: {
+          200: dataResponse(RuleSchema),
+          ...apiErrorResponses,
+          400: apiErrorResponse(
+            400,
+            'The registered model does not accept a resource, action, data scope or record access the rule names (`INVALID_AUTHORIZATION_INPUT`).',
+          ),
+          404: apiErrorResponse(
+            404,
+            'The rule does not exist (`RULE_NOT_FOUND`).',
+          ),
+          409: apiErrorResponse(
+            409,
+            'Another rule already uses the new key (`RULE_ALREADY_EXISTS`).',
+          ),
+        },
+      }),
+      apiValidator('param', RuleParams),
+      apiValidator('json', SubjectRulePatchBody),
+      async (context) => {
+        const { key } = context.req.valid('param');
+        const rule = checkRule(host, {
+          ...(await requireExisting(api, key)),
+          ...context.req.valid('json'),
+        });
+        // A changed `key` renames the rule, and the new key must be free.
+        await assertRuleKeyAvailable((next) => api.get(next), rule.key, key);
+        return context.json({
+          data: await api
+            .update(key, rule)
+            .catch(rethrowRuleConflict(rule.key)),
+        });
+      },
+    );
+  });
+
+export default authorizationUpdateRestrictionRule;

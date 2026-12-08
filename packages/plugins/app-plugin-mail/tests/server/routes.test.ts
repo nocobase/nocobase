@@ -1,3 +1,6 @@
+import { mailApiRoutes as endpointRoutes } from '../../server/routes/index.js';
+import path from 'node:path';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 import { classifyError as classifyProtocolError } from '../../server/adapters/imap-smtp/errors.js';
 import {
   authenticationToken,
@@ -15,7 +18,7 @@ import { createI18nMiddleware } from '@nocobase/i18n/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MailIdempotencyConflictError } from '../../server/operations/send-mail.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import {
   MailError,
   MailProviderRequestError,
@@ -26,6 +29,34 @@ import type { MailService, MailSyncRunView } from '../../server/types.js';
 import serverLocales from '../../server/locales/index.js';
 
 describe('[API][SEC] mail API routes and permission boundaries', () => {
+  it('publishes ejectable sources and refuses anonymous requests on each isolated endpoint', async () => {
+    expect(
+      await validateEjectableManifest(
+        path.resolve(import.meta.dirname, '../..'),
+      ),
+    ).toEqual([]);
+    for (const endpoint of endpointRoutes) {
+      const router = await createRouter(
+        false,
+        service(),
+        true,
+        undefined,
+        undefined,
+        endpoint,
+      );
+      const [route] = router.routes.filter(({ method }) => method !== 'ALL');
+      const paths = new Set(
+        router.routes
+          .filter(({ method }) => method !== 'ALL')
+          .map(({ method, path }) => `${method} ${path}`),
+      );
+      expect(paths.size).toBe(1);
+      const url = route.path.replace(/:[^/]+/gu, 'missing');
+      const response = await router.request(url, { method: route.method });
+      expect(response.status, `${route.method} ${url}`).toBe(401);
+    }
+  });
+
   it.each([
     [
       'imapAuthenticationFailed',
@@ -2339,6 +2370,7 @@ async function createRouter(
   allowed: boolean | ((resource: string, action: string) => boolean) = true,
   oauthCallbackUrl?: string,
   publicOrigin = 'https://mail.example.com',
+  contribution = mailApiRoutes,
 ): Promise<Hono> {
   const container = new ServiceContainer();
   container.instance(authenticationToken, {
@@ -2368,7 +2400,7 @@ async function createRouter(
     },
   } as unknown as AppAuthorization);
   container.instance(mailServiceToken, mail);
-  const contribution = await mailApiRoutes.createRouter({
+  const endpointRouter = await contribution.createRouter({
     appName: 'test',
     publicBasePath: '/test',
     config: {
@@ -2391,7 +2423,7 @@ async function createRouter(
   await runtime.init();
   const router = new Hono();
   router.use('*', createI18nMiddleware(runtime));
-  router.route('/api', contribution);
+  router.route('/api', endpointRouter);
   return router;
 }
 

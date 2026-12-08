@@ -1,68 +1,35 @@
-/**
- * System settings › API keys › New system key: a name, a description, an owner who receives its reminders, an expiry,
- * and permissions starting with none, given one by one from what the administrator holds. Its secret is shown once.
- */
-import { ApiClientError, useApiClient } from '@nocobase/app-client';
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { useNavigate, useOutletContext } from 'react-router';
-
+import { type ReactElement } from 'react';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
-import { Label } from '#components/ui/label';
 import { Skeleton } from '#components/ui/skeleton';
 import { Textarea } from '#components/ui/textarea';
-import type {
-  GrantablePermissions,
-  KeyPermissionGrant,
-} from '../../shared/scopes.js';
-import { ErrorAlert } from '../components/key-parts.js';
-import { KeyOptionPicker } from '../components/key-option-picker.js';
-import { KeyCreateActions } from '../components/key-create-actions.js';
-import { KeySecret } from '../components/key-secret.js';
-import { PermissionTable } from '../components/permission-table.js';
-import { ScopeRecordPicker } from '../components/scope-record-picker.js';
-import { RecordPicker } from '../components/record-picker.js';
-import type { SystemKeysOutletContext } from './system-keys.js';
-import { useApiKeysAdminApi, type SystemKey } from '../lib/admin-api.js';
-import { useApiKeysApi } from '../lib/api.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
+import type { GrantablePermissions } from '@nocobase/app-plugin-api-keys/shared/scopes';
+import {
+  ErrorAlert,
+  KeyOptionPicker,
+  KeyCreateActions,
+  KeySecret,
+  PermissionTable,
+  ScopeRecordPicker,
+  RecordPicker,
+} from '@nocobase/app-plugin-api-keys/client/key-components';
+
+import {
+  useSystemKeyCreation,
+  useSystemKeyForm,
+  Row,
+  type CreatedSystemKey,
+} from '@nocobase/app-plugin-api-keys/client/page-parts/system-key-create';
 
 const EXPIRY_DAYS = [30, 90, 180, 365] as const;
 const NEVER = 'never' as const;
-
 export default function SystemKeyCreatePage(): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const api = useApiKeysApi();
-  const navigate = useNavigate();
-  const outlet = useOutletContext<SystemKeysOutletContext | undefined>();
-  const [grantable, setGrantable] = useState<GrantablePermissions>();
-  const [loadError, setLoadError] = useState<unknown>();
-  const [created, setCreated] = useState<{
-    key: SystemKey;
-    secret: string;
-  }>();
-  useEffect(() => {
-    let active = true;
-    api.grantable().then(
-      (value) => {
-        if (active) setGrantable(value);
-      },
-      (error: unknown) => {
-        if (active) setLoadError(error);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [api]);
-  const back = (): void => {
-    outlet?.reload();
-    void navigate('..', { relative: 'path' });
-  };
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const { grantable, loadError, created, setCreated, back, openCreated } =
+    useSystemKeyCreation();
   return (
     <PageContainer>
       <PageHeader
@@ -85,18 +52,7 @@ export default function SystemKeyCreatePage(): ReactElement {
             ]}
           />
           <div className='flex justify-end gap-2'>
-            <Button
-              type='button'
-              onClick={() => {
-                outlet?.reload();
-                void navigate(
-                  `../${encodeURIComponent(created.key.identityId)}`,
-                  {
-                    relative: 'path',
-                  },
-                );
-              }}
-            >
+            <Button type='button' onClick={openCreated}>
               {t('created.done')}
             </Button>
           </div>
@@ -118,78 +74,30 @@ function CreateForm({
   onCancel,
 }: {
   readonly grantable: GrantablePermissions;
-  readonly onCreated: (created: { key: SystemKey; secret: string }) => void;
+  readonly onCreated: (created: CreatedSystemKey) => void;
   readonly onCancel: () => void;
 }): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const admin = useApiKeysAdminApi();
-  const client = useApiClient();
-  const { session } = useAuthentication();
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [ownerId, setOwnerId] = useState<string | undefined>(session?.user.id);
-  const [expiry, setExpiry] = useState<number | typeof NEVER>(365);
-  const [grants, setGrants] = useState<readonly KeyPermissionGrant[]>([]);
-  const [objects, setObjects] = useState<
-    Readonly<Record<string, readonly string[]>>
-  >({});
-  const [error, setError] = useState<string>();
-  const [submitting, setSubmitting] = useState(false);
-  const sources = new Set(grantable.objectSources);
-  const granted = new Set(grants.map((grant) => grant.resource.id));
-  const searchUsers = useCallback(
-    async (query: string) => {
-      const answer = await client.request<{
-        data: { id: string; name: string; email?: string }[];
-      }>({
-        path: 'users',
-        query: { ...(query ? { q: query } : {}), pageSize: '10' },
-      });
-      return answer.data.map((user) => ({
-        id: user.id,
-        title: user.name,
-        ...(user.email ? { description: user.email } : {}),
-      }));
-    },
-    [client],
-  );
-
-  const submit = async (): Promise<void> => {
-    setError(undefined);
-    if (!name.trim()) {
-      setError(t('create.errors.INVALID_NAME'));
-      return;
-    }
-    const picked = Object.fromEntries(
-      Object.entries(objects).filter(([business]) => granted.has(business)),
-    );
-    setSubmitting(true);
-    try {
-      onCreated(
-        await admin.createSystemKey({
-          name: name.trim(),
-          description: description.trim() || null,
-          ownerId: ownerId ?? null,
-          expiresInDays: expiry === NEVER ? null : expiry,
-          permissions: {
-            grants,
-            ...(Object.keys(picked).length ? { objects: picked } : {}),
-          },
-        }),
-      );
-    } catch (failure) {
-      const reason =
-        failure instanceof ApiClientError ? failure.reason : undefined;
-      setError(
-        reason
-          ? t(`create.errors.${reason}`, { defaultValue: t('create.failed') })
-          : t('create.failed'),
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    name,
+    setName,
+    description,
+    setDescription,
+    ownerId,
+    setOwnerId,
+    expiry,
+    setExpiry,
+    grants,
+    setGrants,
+    objects,
+    setObjects,
+    error,
+    submitting,
+    sources,
+    granted,
+    searchUsers,
+    submit,
+  } = useSystemKeyForm(t, { grantable, onCreated });
   return (
     <form
       noValidate
@@ -298,28 +206,5 @@ function CreateForm({
       ) : null}
       <KeyCreateActions submitting={submitting} onCancel={onCancel} />
     </form>
-  );
-}
-
-function Row({
-  label,
-  htmlFor,
-  children,
-}: {
-  readonly label: string;
-  readonly htmlFor?: string;
-  readonly children: ReactElement;
-}): ReactElement {
-  return (
-    <div className='grid min-w-0 gap-1.5 md:grid-cols-[8rem_1fr] md:gap-4'>
-      {htmlFor ? (
-        <Label htmlFor={htmlFor} className='md:pt-2'>
-          {label}
-        </Label>
-      ) : (
-        <span className='text-sm font-medium md:pt-2'>{label}</span>
-      )}
-      <div className='min-w-0'>{children}</div>
-    </div>
   );
 }

@@ -40,8 +40,8 @@ export interface ManagedUser {
   readonly roleScopes: Readonly<Record<string, UserRoleValue>>;
 }
 
-export interface ManagedUserPage {
-  readonly items: readonly ManagedUser[];
+export interface ManagedUserPage<TUser extends ManagedUser = ManagedUser> {
+  readonly items: readonly TUser[];
   readonly total: number;
   readonly page: number;
   readonly pageSize: number;
@@ -191,20 +191,27 @@ interface ListResponse<T> {
   };
 }
 
+/**
+ * The User management API. The methods that return users take the user type as a type argument, for an application
+ * whose own routes add fields, such as `client.get<ManagedUser & { phone: string | null }>(id)`. `create` and `update`
+ * send their whole input as the request body, so extra fields an application's routes accept travel in the same request.
+ */
 export class UsersClient {
   constructor(private readonly api: ApiClient) {}
 
-  get(userId: string): Promise<ManagedUser> {
-    return this.getData<ManagedUser>(`users/${encodeURIComponent(userId)}`);
+  get<TUser extends ManagedUser = ManagedUser>(userId: string): Promise<TUser> {
+    return this.getData<TUser>(`users/${encodeURIComponent(userId)}`);
   }
 
   options(): Promise<UsersOptions> {
     return this.getData<UsersOptions>('users/options');
   }
 
-  list(input: ListUsersInput = {}): Promise<ManagedUserPage> {
+  list<TUser extends ManagedUser = ManagedUser>(
+    input: ListUsersInput = {},
+  ): Promise<ManagedUserPage<TUser>> {
     return this.api
-      .request<ListResponse<ManagedUser>>({
+      .request<ListResponse<TUser>>({
         path: 'users',
         query: Object.fromEntries(
           Object.entries(input).filter(([, value]) => value !== undefined),
@@ -213,19 +220,19 @@ export class UsersClient {
       .then(({ data, meta }) => ({ items: data, ...meta }));
   }
 
-  create(
+  create<TUser extends ManagedUser = ManagedUser>(
     input: CreateUserInput,
     idempotencyKey?: string,
-  ): Promise<ManagedUser> {
-    return this.send<ManagedUser>('users', 'POST', input, idempotencyKey);
+  ): Promise<TUser> {
+    return this.send<TUser>('users', 'POST', input, idempotencyKey);
   }
 
-  update(
+  update<TUser extends ManagedUser = ManagedUser>(
     userId: string,
     input: UpdateUserInput,
     idempotencyKey?: string,
-  ): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}`,
       'PATCH',
       input,
@@ -233,8 +240,11 @@ export class UsersClient {
     );
   }
 
-  disable(userId: string, idempotencyKey?: string): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+  disable<TUser extends ManagedUser = ManagedUser>(
+    userId: string,
+    idempotencyKey?: string,
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/disable`,
       'POST',
       undefined,
@@ -242,8 +252,11 @@ export class UsersClient {
     );
   }
 
-  enable(userId: string, idempotencyKey?: string): Promise<ManagedUser> {
-    return this.send<ManagedUser>(
+  enable<TUser extends ManagedUser = ManagedUser>(
+    userId: string,
+    idempotencyKey?: string,
+  ): Promise<TUser> {
+    return this.send<TUser>(
       `users/${encodeURIComponent(userId)}/enable`,
       'POST',
       undefined,

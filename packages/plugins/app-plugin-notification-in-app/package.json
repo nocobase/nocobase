@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-notification-in-app",
   "displayName": "In-app Notification App Plugin",
   "description": "Provides the authenticated in-app inbox, its notification Channel, the inbox page and the header inbox button.",
-  "version": "2.0.0-beta.11",
+  "version": "2.0.0-beta.12",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -17,13 +17,31 @@
     "description": {
       "en-US": "Messages in the top bar",
       "zh-CN": "顶栏的站内消息"
+    },
+    "ejectable": {
+      "client": {
+        "inbox": "client/pages/inbox.tsx"
+      },
+      "server": {
+        "notificationInAppListMessages": "server/routes/messages/list.ts",
+        "notificationInAppCountUnreadMessages": "server/routes/messages/count-unread.ts",
+        "notificationInAppMarkAllMessagesRead": "server/routes/messages/mark-all-read.ts",
+        "notificationInAppMarkMessageRead": "server/routes/messages/mark-read.ts",
+        "notificationInAppMarkMessageUnread": "server/routes/messages/mark-unread.ts",
+        "notificationInAppDeleteMessage": "server/routes/messages/delete.ts"
+      }
     }
   },
   "sideEffects": false,
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "main": "./dist/server/index.js",
   "types": "./dist/server/index.d.ts",
@@ -52,7 +70,11 @@
       "types": "./shared/realtime.ts",
       "import": "./shared/realtime.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit/messages": {
+      "types": "./server/route-kit/messages.ts",
+      "import": "./server/route-kit/messages.ts"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -67,21 +89,25 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/inbox": {
         "types": "./dist/client/inbox/index.d.ts",
-        "import": "./dist/client/inbox/index.js"
+        "import": "./client/inbox/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./realtime": {
         "types": "./dist/shared/realtime.d.ts",
         "import": "./dist/shared/realtime.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit/messages": {
+        "types": "./dist/server/route-kit/messages.d.ts",
+        "import": "./dist/server/route-kit/messages.js"
+      }
     }
   },
   "scripts": {

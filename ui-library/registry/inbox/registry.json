@@ -41,6 +41,11 @@
           "target": "client/extensions/nocobase-inbox/inbox-page.tsx"
         },
         {
+          "path": "inbox/use-inbox-page.tsx",
+          "type": "registry:hook",
+          "target": "client/extensions/nocobase-inbox/use-inbox-page.tsx"
+        },
+        {
           "path": "inbox/inbox-rail.tsx",
           "type": "registry:component",
           "target": "client/extensions/nocobase-inbox/inbox-rail.tsx"

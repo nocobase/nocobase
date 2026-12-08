@@ -1,4 +1,3 @@
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import {
   ArrowUpRightIcon,
@@ -7,9 +6,8 @@ import {
   SlidersHorizontalIcon,
   UsersIcon,
 } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link, Outlet, useLocation } from 'react-router';
-
+import { type ReactElement } from 'react';
+import { Link, Outlet } from 'react-router';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
 import {
@@ -22,80 +20,36 @@ import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Skeleton } from '#components/ui/skeleton';
 import {
-  SYSTEM_KEYS_PAGE,
-  useApiKeysAdminApi,
-  type SystemKey,
-} from '../lib/admin-api.js';
-import { API_KEYS_NAMESPACE } from '../namespace.js';
-import {
   ErrorAlert,
   KeyExpiry,
   KeyScopeSummary,
   LastUsed,
-} from '../components/key-parts.js';
+} from '@nocobase/app-plugin-api-keys/client/key-components';
 
+import {
+  type SystemKeysOutletContext,
+  useSystemKeys,
+} from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
+export type { SystemKeysOutletContext } from '@nocobase/app-plugin-api-keys/client/page-parts/system-keys';
 /** On a phone the header button shows its plus alone: the `icon` size's square with the plus centred. */
 const PHONE_PLUS =
   'max-sm:size-8 max-sm:px-0 max-sm:has-data-[icon=inline-start]:pl-0 max-sm:has-data-[icon=inline-end]:pr-0';
-
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
-
-/** What the list's outlet gives a key's pages: a way to refresh the list after a change. */
-export interface SystemKeysOutletContext {
-  readonly reload: () => void;
-}
-
 export default function SystemKeysPage(): ReactElement {
-  const { t } = useTranslation(API_KEYS_NAMESPACE);
-  const admin = useApiKeysAdminApi();
-  const location = useLocation();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
-  const [search, setSearch] = useState('');
-  const [keys, setKeys] = useState<SystemKey[]>();
-  const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [error, setError] = useState<unknown>();
-  const [revision, setRevision] = useState(0);
-  const [moreOpen, setMoreOpen] = useState(false);
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-  }, []);
-  useEffect(() => {
-    let active = true;
-    const timer = setTimeout(() => {
-      admin
-        .systemKeys({
-          page,
-          ...(search.trim() ? { search: search.trim() } : {}),
-        })
-        .then(
-          (found) => {
-            if (!active) return;
-            const lastPage = Math.max(
-              1,
-              Math.ceil(found.total / SYSTEM_KEYS_PAGE),
-            );
-            if (page > lastPage) {
-              setPage(lastPage);
-              return;
-            }
-            setError(undefined);
-            setKeys(found.data);
-            setTotal(found.total);
-          },
-          (failure: unknown) => {
-            if (active) setError(failure);
-          },
-        );
-    }, 150);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [admin, search, page, revision, location.pathname]);
-  const pages = Math.max(1, Math.ceil(total / SYSTEM_KEYS_PAGE));
-  const shown = keys ?? [];
+  const { t } = useTranslation('@nocobase/app-plugin-api-keys');
+  const {
+    mayManage,
+    search,
+    setSearch,
+    keys,
+    page,
+    setPage,
+    error,
+    reload,
+    pages,
+    shown,
+    moreOpen,
+    setMoreOpen,
+  } = useSystemKeys();
   return (
     <PageContainer>
       <PageHeader

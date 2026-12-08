@@ -11,6 +11,16 @@ Read the installed `nocobase-app-plugin-authorization` Skill first for composite
 
 For sharing between departments, read the application development Skill's `references/organization/permission-design.md` first. A rule whose recipient is a department shares specific records with it; a viewer-relative department scope such as 本部门及下属部门 is computed for the viewer and cannot select another department's records. The guide's optional sharing section covers this plugin, and its core section says what remains with permission sets alone.
 
+## Ejectable pages and endpoints
+
+The Sharing rules administration endpoints can be ejected. The rule panel is contributed to Roles and permissions. To replace its containing page, eject `settingsSharingRules` from `authorization`.
+
+Run `pnpm nocobase plugin eject authz-sharing-rules --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-sharing-rules authorizationListSharingRules
+```
+
 ## Development workflow
 
 1. Identify the real collaboration exception: who receives which records, for which actions, and why. Use explicit records for one handover; use a record access selection for a maintained region or team rule.
@@ -40,7 +50,7 @@ const authorization: AppConfigFactory<AuthorizationConfig> = defineAppConfig(
 export default authorization;
 ```
 
-During setup the factory registers the settings item `authorization.sharing-rules` (group `authorization`, actions `read`, `create`, `update`, `delete`) and its routes under `/api/authorization/sharingRules`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
+During setup the factory registers the settings item `authorization.sharing-rules` (group `authorization`, actions `read`, `create`, `update`, `delete`). The registered Server plugin serves the routes under `/api/authorization/sharingRules`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 

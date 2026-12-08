@@ -6,6 +6,18 @@ A key authenticates as the user who created it. `Auth.getSession()` resolves the
 
 Signed-in users manage their own keys in Personal settings › API keys, which this plugin's client registers (see [Pages](#pages)). A system key instead acts as a service account of its own, not as any member, and administrators manage it in System settings › API keys (see [System keys](#system-keys)).
 
+## Ejectable pages and endpoints
+
+All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use. The key rules page uses `useKeyRules`, which lets an application add validation before saving its draft.
+
+In an ejected list or detail page, use the hook exported from that page's `client/page-parts/*` entry to keep permission checks, loading, and lifecycle actions. The copied JSX owns the columns and detail fields. `client/key-components` provides components such as `KeyExpiry` and `KeyScopeSummary`. The creation pages compose fields with `usePersonalKeyForm` or `useSystemKeyForm`; pass `validate` to return a message before the create request. `useKeyRules` also accepts a validator before saving.
+
+Run `pnpm nocobase plugin eject api-keys --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject api-keys apiKeysPersonal apiKeysListKeys
+```
+
 ## Pages
 
 The client plugin (`@nocobase/app-plugin-api-keys/client`) registers Personal settings › API keys at `/me/api-keys`: the person's keys with what each can do, its expiry and last use, rotate and revoke; New key (`/me/api-keys/create`), where a key gets its permissions from the authorization plugin's permission table limited to what the person holds, a template or quick settings, and its secret is shown once with a copy button and a `curl` example; and a key's read-only detail (`/me/api-keys/:keyId`), where permissions the person has lost show struck through as lapsed. New key shows only to a person who may create keys (see below); everyone can list, open and revoke their own keys. The pages need the authorization plugin's client registered, whose `KeyPermissionEditor` they use, and an application lists the plugin in `client/plugins.ts` with nothing else to write.

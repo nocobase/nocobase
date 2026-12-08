@@ -1,5 +1,11 @@
 # @nocobase/db-oracle
 
+## 0.1.0-beta.6
+
+### Patch Changes
+
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+
 ## 0.1.0-beta.5
 
 ### Patch Changes

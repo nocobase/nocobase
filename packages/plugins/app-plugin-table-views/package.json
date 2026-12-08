@@ -2,7 +2,7 @@
   "name": "@nocobase/app-plugin-table-views",
   "displayName": "Table Views",
   "description": "Personal table settings: columns, widths, sort, default conditions, display and export for each person, with an everyone default.",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
   "engines": {
@@ -17,6 +17,15 @@
     "description": {
       "en-US": "Personal columns, sort, default conditions and export for list tables",
       "zh-CN": "列表的个人列、排序、默认条件与导出"
+    },
+    "ejectable": {
+      "server": {
+        "tableViewsGetSettings": "server/routes/settings/get.ts",
+        "tableViewsSaveSettings": "server/routes/settings/save.ts",
+        "tableViewsResetSettings": "server/routes/settings/reset.ts",
+        "tableViewsSaveDefault": "server/routes/defaults/save.ts",
+        "tableViewsResetDefault": "server/routes/defaults/reset.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -41,6 +50,10 @@
     "./shared": {
       "types": "./shared/table-views.ts",
       "import": "./shared/table-views.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
     }
   },
   "imports": {
@@ -62,9 +75,14 @@
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -79,23 +97,39 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./package.json": "./package.json",
       "./shared": {
         "types": "./dist/shared/table-views.d.ts",
         "import": "./dist/shared/table-views.js"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
       }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#extensions/*": "./dist/client/extensions/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#extensions/*": {
+        "development": "./client/extensions/*.js",
+        "default": "./client/extensions/*.js"
+      }
     }
   },
   "scripts": {

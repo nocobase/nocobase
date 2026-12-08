@@ -34,7 +34,7 @@ export function RoleReview({
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const risky = changes.filter((change) => change.risk === 'high').length;
   const count = changes.length + notes.length;
   return (

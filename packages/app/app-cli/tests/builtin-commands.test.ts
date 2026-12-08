@@ -36,6 +36,7 @@ const EXPECTED_IDS = [
   'info',
   'locales:check',
   'package:remove',
+  'plugin:eject',
   'plugin:inspect',
   'plugin:register',
   'plugin:remove',
@@ -51,6 +52,7 @@ const EXPECTED_IDS = [
 /** The commands that manage an application's packages, and take the application from a flag. */
 const PACKAGE_COMMAND_IDS = [
   'package:remove',
+  'plugin:eject',
   'plugin:inspect',
   'plugin:register',
   'plugin:remove',
@@ -135,6 +137,7 @@ describe('documented argument contract', () => {
    */
   it.each([
     'package:remove',
+    'plugin:eject',
     'plugin:inspect',
     'plugin:register',
     'plugin:remove',

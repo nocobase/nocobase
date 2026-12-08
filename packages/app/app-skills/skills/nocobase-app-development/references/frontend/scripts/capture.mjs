@@ -313,7 +313,7 @@ async function shoot(options) {
         await runStep(page, context, step, state);
       if (shot.screenshot !== false) {
         await page.waitForTimeout(shot.settle ?? 500);
-        // A page that scrolls sideways fails the phone layout (mobile.md, M1.2); record its widths for the report.
+        // A page that scrolls sideways fails the phone layout (ui-rules.md, M1.2); record its widths for the report.
         const overflow = await page.evaluate(() => ({
           scrollWidth: document.documentElement.scrollWidth,
           viewportWidth: window.innerWidth,

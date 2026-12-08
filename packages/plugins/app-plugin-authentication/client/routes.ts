@@ -61,10 +61,7 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       path: '/authentication/two-factor',
       authz: readSettings,
       breadcrumb: { title: 'guide.twoFactor.title' },
-      componentLoader: () =>
-        import('./pages/method-guide-page.js').then((module) => ({
-          default: module.TwoFactorGuidePage,
-        })),
+      componentLoader: () => import('./pages/two-factor-guide-page.js'),
     },
     {
       parent: SYSTEM_SETTINGS_CATEGORIES.account,
@@ -72,10 +69,7 @@ export const systemSettingsRoutes: AppClientRouteContribution =
       path: '/authentication/passkey',
       authz: readSettings,
       breadcrumb: { title: 'guide.passkey.title' },
-      componentLoader: () =>
-        import('./pages/method-guide-page.js').then((module) => ({
-          default: module.PasskeyGuidePage,
-        })),
+      componentLoader: () => import('./pages/passkey-guide-page.js'),
     },
   ]);
 

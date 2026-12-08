@@ -1,5 +1,19 @@
 # @nocobase/app-cli
 
+## 1.0.0-beta.46
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- a5b0f1d: Fix a Windows development startup timeout when Vite inherits the dev worker's input pipe.
+- d42346c: Retire the Examples application template. `@nocobase/app-template-examples` is no longer published, and `create-app` drops the `examples` template alias, so `--template examples` no longer names a template; `default` is the open-source template. The Default template, the Skills shipped with the application, library and plugin packages, and the comments in the server, CLI and database driver packages no longer refer to the Examples template.
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+
 ## 1.0.0-beta.45
 
 ### Patch Changes

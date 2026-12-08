@@ -131,3 +131,9 @@ Pass `target: { type: 'route', path: '/topics/123' }` for application navigation
 Run the target-column migration before using the updated inbox. It adds nullable JSON storage; existing `actionUrl` values are ignored and never converted. The old column is left unused. For multi-Channel sends, provide a complete message under each `messages` key, with an IM URL or links in email bodies as appropriate.
 
 Configure `notification.channels.inbox: { type: 'in-app' }`. Business code sends to people with `notify(kind, { to: userIds })` from `@nocobase/app-plugin-notification`: the in-app channel reaches every user by their ID and fills the item's `kind`, `category`, `sourceType` and `sourceId`. A direct send uses `messages: { inbox: { to: '123', title: 'Approved', body: 'Review the result' } }`. The native `to` value accepts one application user ID or a non-empty readonly array. Each user receives an independent Delivery and retry; no current user is inferred.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification-in-app --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-in-app inbox notificationInAppListMessages`. The application loads its copy in place of the original.
+
+Pages: `inbox`.

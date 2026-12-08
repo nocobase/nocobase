@@ -1,29 +1,19 @@
-import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
-import {
-  defineApiRoutes,
-  type AppApiRouteContribution,
-} from '@nocobase/app-server/router';
-import { Hono } from 'hono';
+import type { AppApiRouteContribution } from '@nocobase/app-server/router';
 
-import { createInAppRouter } from '../router.js';
-import { inAppNotificationStoreToken } from '../tokens.js';
-
-export const apiRoutes: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(({ container }) => {
-    const router = new Hono();
-    const store = container.resolve(inAppNotificationStoreToken);
-    const auth = container.resolve(authenticationToken);
-
-    router.route(
-      '/notificationInApp',
-      createInAppRouter(store, { authenticate: auth.required() }),
-    );
-    return router;
-  });
+import notificationInAppListMessages from './messages/list.js';
+import notificationInAppCountUnreadMessages from './messages/count-unread.js';
+import notificationInAppMarkAllMessagesRead from './messages/mark-all-read.js';
+import notificationInAppMarkMessageRead from './messages/mark-read.js';
+import notificationInAppMarkMessageUnread from './messages/mark-unread.js';
+import notificationInAppDeleteMessage from './messages/delete.js';
 
 const routes: readonly AppApiRouteContribution<AppPluginApplication>[] = [
-  apiRoutes,
+  notificationInAppListMessages,
+  notificationInAppCountUnreadMessages,
+  notificationInAppMarkAllMessagesRead,
+  notificationInAppMarkMessageRead,
+  notificationInAppMarkMessageUnread,
+  notificationInAppDeleteMessage,
 ];
-
 export default routes;

@@ -1,0 +1,184 @@
+import type { AuthEnv } from '@nocobase/app-plugin-authentication';
+import type { AuthorizationEnv } from '@nocobase/app-plugin-authorization';
+import { type MiddlewareHandler } from 'hono';
+import { z } from 'zod';
+import {
+  NOTIFICATION_SETTINGS_RESOURCE,
+  type NotificationSettingsAction,
+} from '../../shared/access.js';
+import { DEFAULT_LOG_PAGE_SIZE, MAX_LOG_PAGE_SIZE } from '../routes/schemas.js';
+import {
+  DELIVERY_OUTCOMES,
+  type NotificationDeliveryOutcome,
+} from '../routes/settings-schemas.js';
+import { templateSchema } from '../routes/template-schemas.js';
+/** Reusable SettingsEnv for this plugin's API routes. */
+export type SettingsEnv = {
+  Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
+};
+
+/** Reusable tags for this plugin's API routes. */
+export const tags: string[] = ['Notification'];
+
+/** Reusable readAccess for this plugin's API routes. */
+export const readAccess =
+  'Requires the `read` action of the `notification` settings item.';
+
+/** Reusable manageAccess for this plugin's API routes. */
+export const manageAccess =
+  'Requires the `manage` action of the `notification` settings item.';
+
+/** Reusable kindParams for this plugin's API routes. */
+export const kindParams: z.ZodObject<{ kindId: z.ZodString }> = z.object({
+  kindId: z.string().min(1).max(200),
+});
+
+/** Reusable deliveryListQuery for this plugin's API routes. */
+export const deliveryListQuery: z.ZodObject<{
+  status: z.ZodOptional<z.ZodEnum<{ [K in NotificationDeliveryOutcome]: K }>>;
+  channel: z.ZodOptional<z.ZodString>;
+  kind: z.ZodOptional<z.ZodString>;
+  q: z.ZodOptional<z.ZodString>;
+  from: z.ZodOptional<z.ZodISODateTime>;
+  to: z.ZodOptional<z.ZodISODateTime>;
+  pageSize: z.ZodDefault<z.ZodCoercedNumber>;
+  pageToken: z.ZodOptional<z.ZodString>;
+}> = z.object({
+  status: z.enum(DELIVERY_OUTCOMES).optional().meta({
+    description:
+      '`pending` covers deliveries waiting, preparing or being submitted.',
+  }),
+  channel: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .meta({ description: 'A channel name.' }),
+  kind: z.string().min(1).max(200).optional(),
+  q: z.string().trim().min(1).max(200).optional().meta({
+    description:
+      'An exact recipient (user id, address or device id), source reference id or idempotency key.',
+  }),
+  from: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .meta({ description: 'Created at or after this instant.' }),
+  to: z.iso
+    .datetime({ offset: true })
+    .optional()
+    .meta({ description: 'Created before this instant.' }),
+  pageSize: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_LOG_PAGE_SIZE)
+    .default(DEFAULT_LOG_PAGE_SIZE),
+  pageToken: z.string().min(1).max(2_048).optional(),
+});
+
+/** Reusable retryInput for this plugin's API routes. */
+export const retryInput: z.ZodObject<{ reason: z.ZodString }> = z.strictObject({
+  reason: z.string().trim().min(1).max(500).meta({
+    description: 'Why the delivery is retried; kept in its retry audit.',
+  }),
+});
+
+/** Reusable kindSchema for this plugin's API routes. */
+export const kindSchema: z.ZodIntersection<
+  z.ZodObject<{ sentLast7Days: z.ZodNumber }>,
+  typeof templateSchema
+> = z
+  .object({
+    sentLast7Days: z.number().int().min(0).meta({
+      description: 'Sends made for the kind in the last seven days.',
+    }),
+  })
+  .and(templateSchema);
+/** Require the notification settings grant and keep its response out of caches. */
+export const access =
+  (action: NotificationSettingsAction): MiddlewareHandler<SettingsEnv> =>
+  async (context, next) => {
+    await context
+      .get('authz')
+      .require({ resource: NOTIFICATION_SETTINGS_RESOURCE, action });
+    context.header('Cache-Control', 'no-store');
+    await next();
+  };
+
+/** Reusable notificationErrorHandler for this plugin's API routes. */
+export { notificationErrorHandler } from '../http-errors.js';
+
+/** Reusable notificationRuntimeToken for this plugin's API routes. */
+export { notificationRuntimeToken } from '../runtime.js';
+
+/** Reusable channelSchema for this plugin's API routes. */
+export { channelSchema } from '../routes/settings-schemas.js';
+
+/** Reusable deliverySettingsSchema for this plugin's API routes. */
+export { deliverySettingsSchema } from '../routes/settings-schemas.js';
+
+/** Reusable notificationApiError for this plugin's API routes. */
+export { notificationApiError } from '../http-errors.js';
+
+/** Reusable notificationText for this plugin's API routes. */
+export { notificationText } from '../http-errors.js';
+
+/** Reusable NotificationChannelTestError for this plugin's API routes. */
+export { NotificationChannelTestError } from '../manager.js';
+
+/** Reusable channelParams for this plugin's API routes. */
+export { channelParams } from '../routes/settings-schemas.js';
+
+/** Reusable testResultSchema for this plugin's API routes. */
+export { testResultSchema } from '../routes/settings-schemas.js';
+
+/** Reusable notificationTemplateDefaultText for this plugin's API routes. */
+export { notificationTemplateDefaultText } from '../templates.js';
+
+/** Reusable notificationTemplateRegistryToken for this plugin's API routes. */
+export { notificationTemplateRegistryToken } from '../templates.js';
+
+/** Reusable templateQuery for this plugin's API routes. */
+export { templateQuery } from '../routes/template-schemas.js';
+
+/** Reusable templateSchema for this plugin's API routes. */
+export { templateSchema } from '../routes/template-schemas.js';
+
+/** Reusable previewInput for this plugin's API routes. */
+export { previewInput } from '../routes/template-schemas.js';
+
+/** Reusable previewSchema for this plugin's API routes. */
+export { previewSchema } from '../routes/template-schemas.js';
+
+/** Reusable NotificationDeliveryStatus for this plugin's API routes. */
+export { type NotificationDeliveryStatus } from '../store.js';
+
+/** Reusable encodePageToken for this plugin's API routes. */
+export { encodePageToken } from '../routes/page-token.js';
+
+/** Reusable parsePageToken for this plugin's API routes. */
+export { parsePageToken } from '../routes/page-token.js';
+
+/** Reusable DELIVERY_OUTCOMES for this plugin's API routes. */
+export { DELIVERY_OUTCOMES } from '../routes/settings-schemas.js';
+
+/** Reusable OUTCOME_STATUSES for this plugin's API routes. */
+export { OUTCOME_STATUSES } from '../routes/settings-schemas.js';
+
+/** Reusable deliveryListMeta for this plugin's API routes. */
+export { deliveryListMeta } from '../routes/settings-schemas.js';
+
+/** Reusable deliveryLogEntrySchema for this plugin's API routes. */
+export { deliveryLogEntrySchema } from '../routes/settings-schemas.js';
+
+/** Reusable NotificationDeliveryOutcome for this plugin's API routes. */
+export { type NotificationDeliveryOutcome } from '../routes/settings-schemas.js';
+
+/** Reusable deliveryLogDetailsSchema for this plugin's API routes. */
+export { deliveryLogDetailsSchema } from '../routes/settings-schemas.js';
+
+/** Reusable deliveryParams for this plugin's API routes. */
+export { deliveryParams } from '../routes/settings-schemas.js';
+
+/** Reusable NotificationDeliveryRetryError for this plugin's API routes. */
+export { NotificationDeliveryRetryError } from '../manager.js';

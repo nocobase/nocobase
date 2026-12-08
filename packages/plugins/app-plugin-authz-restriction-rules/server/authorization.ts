@@ -12,11 +12,7 @@ import {
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  createRestrictionRulesHandler,
-  RESTRICTION_RULES_PATH,
-  RESTRICTION_RULES_SETTINGS,
-} from './handler.js';
+import { RESTRICTION_RULES_SETTINGS } from './route-kit.js';
 import { DatabaseRestrictionRuleStore } from './stores/restriction-rules.js';
 
 const NAMESPACE = '@nocobase/app-plugin-authz-restriction-rules';
@@ -56,13 +52,6 @@ export function restrictionRules(
       authz.ui.place(
         { type: 'settings', id: RESTRICTION_RULES_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 30 },
-      );
-      authz.routes.add(
-        RESTRICTION_RULES_PATH,
-        createRestrictionRulesHandler(
-          authz,
-          plugin.authorizationApi!.restrictionRules,
-        ),
       );
     },
   };

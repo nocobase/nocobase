@@ -25,7 +25,7 @@ import {
   MAX_USER_PREFERENCE_BYTES,
   type UserPreferencesService,
 } from '../server/preferences/service.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { createPluginRouter } from './helpers/plugin-router.js';
 import {
   userManagementServiceToken,
   userPreferencesServiceToken,
@@ -241,7 +241,7 @@ describe('user preferences', () => {
     } as never);
     container.instance(userManagementServiceToken, {} as never);
     container.instance(userPreferencesServiceToken, service);
-    const router = await apiRoutes.createRouter({
+    const router = await createPluginRouter({
       appName: 'test',
       publicBasePath: '',
       config: {} as AppPluginApplication['config'],

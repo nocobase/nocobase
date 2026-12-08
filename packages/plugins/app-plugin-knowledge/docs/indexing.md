@@ -211,4 +211,4 @@ NOCOBASE_TEST_DB_DIALECT=sqlite pnpm --filter @nocobase/app-plugin-knowledge tes
 pnpm --filter @nocobase/app-plugin-knowledge build
 ```
 
-The opt-in public-export test accepts `KNOWLEDGE_TEST_PACKAGE_ROOT` pointing to an actual extracted `pnpm pack` tarball. Resolving its peers from this workspace verifies the published export manifest, built JavaScript and declarations, not a clean registry install or native Node deployment. Live PostgreSQL, multi-instance Redis, paid model calls and real full-space rebuilds require separate authorized environments and must be reported as unverified when not executed.
+The opt-in public-export test accepts `KNOWLEDGE_TEST_PACKAGE_ROOT` pointing to an actual extracted `pnpm pack` tarball. Resolving its peers from this workspace verifies the published manifest, client source entries, compiled server entries and declarations. The test uses workspace peers. Live PostgreSQL, multi-instance Redis, paid model calls and real full-space rebuilds require separate authorized environments and must be reported as unverified when not executed.

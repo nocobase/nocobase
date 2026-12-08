@@ -13,19 +13,26 @@ export interface SubscriptionInputValue {
     keys: { p256dh: string; auth: string };
   };
 }
-export const SubscriptionInput: z.ZodType<SubscriptionInputValue> =
-  z.strictObject({
-    name: z.string().trim().min(1).max(100),
-    locale: z.string().trim().min(1).max(100),
-    subscription: z.strictObject({
-      endpoint: z.string().url().max(4096),
-      expirationTime: z.number().nonnegative().nullable().optional(),
-      keys: z.strictObject({
-        p256dh: z.string().regex(/^[\w-]{87}$/u),
-        auth: z.string().regex(/^[\w-]{22}$/u),
-      }),
+export const SubscriptionInput: z.ZodObject<{
+  name: z.ZodString;
+  locale: z.ZodString;
+  subscription: z.ZodObject<{
+    endpoint: z.ZodString;
+    expirationTime: z.ZodOptional<z.ZodNullable<z.ZodNumber>>;
+    keys: z.ZodObject<{ p256dh: z.ZodString; auth: z.ZodString }>;
+  }>;
+}> = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  locale: z.string().trim().min(1).max(100),
+  subscription: z.strictObject({
+    endpoint: z.string().url().max(4096),
+    expirationTime: z.number().nonnegative().nullable().optional(),
+    keys: z.strictObject({
+      p256dh: z.string().regex(/^[\w-]{87}$/u),
+      auth: z.string().regex(/^[\w-]{22}$/u),
     }),
-  });
+  }),
+});
 export interface SubscriptionRow {
   id: string;
   userId: string;

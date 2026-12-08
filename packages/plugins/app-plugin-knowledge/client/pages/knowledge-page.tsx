@@ -6,15 +6,17 @@
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement, ReactNode } from 'react';
 
-import { ACCESS_NAMESPACE } from '../../shared/access.js';
-import type { SpaceRef } from '../../shared/knowledge.js';
 import {
   KnowledgeView,
   type KnowledgeViewLabels,
-} from '../components/knowledge-view.js';
+} from '@nocobase/app-plugin-knowledge/client/knowledge-view';
+import {
+  DEFAULT_SPACE,
+  type SpaceRef,
+} from '@nocobase/app-plugin-knowledge/shared/knowledge';
 
 export interface KnowledgePageProps {
-  readonly space: SpaceRef;
+  readonly space?: SpaceRef;
   /** The page's heading; the plugin's "Knowledge" without it. */
   readonly title?: ReactNode;
   readonly labels?: KnowledgeViewLabels;
@@ -23,14 +25,14 @@ export interface KnowledgePageProps {
   readonly onProposalDecided?: () => void;
 }
 
-export function KnowledgePage({
-  space,
+export default function KnowledgePage({
+  space = DEFAULT_SPACE,
   title,
   labels,
   titleActions,
   onProposalDecided,
-}: KnowledgePageProps): ReactElement {
-  const { t } = useTranslation(ACCESS_NAMESPACE);
+}: KnowledgePageProps = {}): ReactElement {
+  const { t } = useTranslation('@nocobase/app-plugin-knowledge');
   return (
     <section className='h-[calc(100svh-4rem)] min-h-96 p-4 md:p-6'>
       <KnowledgeView
