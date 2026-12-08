@@ -1,4 +1,6 @@
 const invokeHost: unique symbol = Symbol('invokeHost');
+declare const hostMethods: unique symbol;
+declare const hostSignatures: unique symbol;
 
 type HostMethod = (...args: unknown[]) => unknown;
 
@@ -20,14 +22,20 @@ export type RemoteApi<T> = {
     : RemoteApi<T[K]>;
 };
 
-export interface WorkerRpc {
+// Add a function signature for strict parameter checks while preserving overloads.
+type HostCallSignatures<T> = T extends (...args: infer TArgs) => infer TResult
+  ? T & ((...args: TArgs) => TResult)
+  : { readonly [K in keyof T]: HostCallSignatures<T[K]> };
+
+export type WorkerRpc<THost = object> = {
   readonly [invokeHost]: (path: string[], args: unknown[]) => unknown;
-}
+  readonly [hostMethods]?: THost;
+} & HostCallSignatures<{ readonly [hostSignatures]?: THost }>;
 
 /** Snapshot the callbacks exposed to each execution that uses this configuration. */
 export function createWorkerRpc<THost extends object>(
   methods: THost & HostDefinition<THost>,
-): WorkerRpc {
+): WorkerRpc<THost> {
   const exposed = new Map<string, HostMethod>();
   const ancestors = new Set<object>();
 

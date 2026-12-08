@@ -1,4 +1,8 @@
-import { createWorkerRpc, runWorker } from '@nocobase/worker-thread';
+import {
+  createWorkerRpc,
+  runWorker,
+  type WorkerRpc,
+} from '@nocobase/worker-thread';
 
 interface ReportServices {
   projects: { listAmounts(projectId: string): Promise<number[]> };
@@ -41,7 +45,7 @@ const rpc = createWorkerRpc(
     },
     currency: { getCurrency: (projectId) => getProject(projectId).currency },
   }),
-);
+) satisfies WorkerRpc<ReportHost>;
 const outcome = await runWorker<ReportInput, ReportResult, number>({
   entry: new URL('./report-worker.ts', import.meta.url),
   task: { projectId: 'p1' },

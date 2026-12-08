@@ -6,9 +6,21 @@ import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { Worker } from 'node:worker_threads';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+} from 'vitest';
 
-import { createWorkerRpc, defineWorker, runWorker } from '../src/index.ts';
+import {
+  createWorkerRpc,
+  defineWorker,
+  runWorker,
+  type WorkerRpc,
+} from '../src/index.ts';
 
 const entry = new URL('./worker-entry.mjs', import.meta.url);
 const workerApi = JSON.stringify(
@@ -299,6 +311,49 @@ describe('runWorker', () => {
       status: 'failed',
       error: { message: 'Invalid worker RPC message.' },
     });
+  });
+
+  it('retains host methods for compile-time compatibility checks', () => {
+    interface RequiredHost {
+      records: { load(id: string): Promise<number> };
+    }
+    type RequiredRpc = WorkerRpc<RequiredHost>;
+    type HostOf<TRpc> = TRpc extends WorkerRpc<infer THost> ? THost : never;
+
+    const matching = { records: { load: async (id: string) => id.length } };
+    const extended = { ...matching, settings: { currency: () => 'USD' } };
+    const rpc = createWorkerRpc(extended);
+    const wideParameter = createWorkerRpc({
+      records: { load: async (id: string | number) => String(id).length },
+    });
+    function load(id: string): Promise<number>;
+    function load(id: number): Promise<number>;
+    async function load(id: string | number): Promise<number> {
+      return String(id).length;
+    }
+    const overloaded = createWorkerRpc({ records: { load } });
+    const missing = createWorkerRpc({ records: {} });
+    const narrowParameter = createWorkerRpc({
+      records: {
+        async load(id: 'fixed') {
+          return id.length;
+        },
+      },
+    });
+    const wrongResult = createWorkerRpc({
+      records: { load: async (id: string) => id },
+    });
+
+    expectTypeOf(createWorkerRpc(matching)).toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(rpc).toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(wideParameter).toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(overloaded).toMatchTypeOf<RequiredRpc>();
+    expectTypeOf<HostOf<typeof rpc>>().toEqualTypeOf<typeof extended>();
+    expectTypeOf(rpc).toMatchTypeOf<WorkerRpc>();
+    expectTypeOf<WorkerRpc>().not.toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(missing).not.toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(narrowParameter).not.toMatchTypeOf<RequiredRpc>();
+    expectTypeOf(wrongResult).not.toMatchTypeOf<RequiredRpc>();
   });
 
   it('correlates out-of-order calls to distinct nested capabilities', async () => {
