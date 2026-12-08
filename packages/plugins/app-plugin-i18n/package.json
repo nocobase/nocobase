@@ -80,6 +80,7 @@
   "files": [
     "client",
     "server",
+    "locale-result.ts",
     "dist",
     "skills",
     "!dist/client/**/*.js",
