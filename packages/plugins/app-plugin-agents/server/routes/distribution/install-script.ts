@@ -38,13 +38,12 @@ export function createRoute(options: InstallRoutesOptions): Hono {
 
 /** GET /api/agents/dist/installScript. */
 const agentsGetRunnerInstallScript: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(
-    (app) =>
-      createRoute({
-        cli: () => app.container.resolve(agentsToken).cli.name,
-        publicBasePath: app.publicBasePath,
-        publicOrigin: () =>
-          app.config.get?.<{ publicOrigin?: string }>('app')?.publicOrigin,
-      }) as unknown as Hono,
+  defineApiRoutes((app) =>
+    createRoute({
+      cli: () => app.container.resolve(agentsToken).cli.name,
+      publicBasePath: app.publicBasePath,
+      publicOrigin: () =>
+        app.config.get?.<{ publicOrigin?: string }>('app')?.publicOrigin,
+    }),
   );
 export default agentsGetRunnerInstallScript;
