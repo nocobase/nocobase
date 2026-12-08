@@ -1,6 +1,7 @@
 // Detail drawer pattern: when a record has few fields and people read it without leaving the list.
 // Uses RouteDrawer (a child route: the URL reopens it, browser back closes it), Loading, FieldList with StatusBadge
-// and "—" for empty values, and one outline footer action to the independent page for everything else.
+// and "—" for empty values, and one outline footer action to the independent page for everything else. The list and
+// the overview (dashboard.tsx) both open it.
 import { ApiClientError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -32,7 +33,10 @@ export default function UiReferenceDetailDrawer(): ReactElement {
         project ? (
           <Button
             variant='outline'
-            render={<Link to={`../${encodeURIComponent(project.id)}`} />}
+            // An absolute path: the same drawer also opens over the overview page.
+            render={
+              <Link to={`/ui-reference/${encodeURIComponent(project.id)}`} />
+            }
             nativeButton={false}
           >
             {t('uiReference.openPage')}

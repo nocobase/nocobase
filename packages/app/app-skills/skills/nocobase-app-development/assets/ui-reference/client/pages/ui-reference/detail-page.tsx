@@ -1,7 +1,8 @@
 // Detail page pattern (independent page): when a record has many fields, sections or actions of its own.
 // Uses RouteChildPage (covers the list; the shell shows the parent as breadcrumbs and, on a phone, a named arrow, so
 // no BackButton here), PageHeader with one primary (Edit), Loading, FieldList (two-column label–value, "—"),
-// StatusBadge, LongText, and the files section: AttachmentList, TaskProgress, PendingButton, ListFeedback.
+// StatusBadge, LongText, and the files section: AttachmentList, TaskProgress, PendingButton, ListFeedback. Its Budget
+// button opens the master–detail page (master-detail.tsx).
 import { ApiClientError, usePageBreadcrumb } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ReactElement } from 'react';
@@ -65,6 +66,18 @@ export default function UiReferenceDetailPage(): ReactElement {
                   nativeButton={false}
                 >
                   {t('uiReference.printAction')}
+                </Button>
+                {/* The budget lines of this project: the master–detail page. */}
+                <Button
+                  variant='outline'
+                  render={
+                    <Link
+                      to={{ pathname: 'budget', search: location.search }}
+                    />
+                  }
+                  nativeButton={false}
+                >
+                  {t('uiReference.budgetTitle')}
                 </Button>
                 <Button
                   render={

@@ -1,12 +1,14 @@
 // List page pattern: when people find, filter and open records of one kind.
 // Uses PageContainer + PageHeader (one primary: Create), DataTable (listState → ListFeedback, URL search, filters,
 // header sort, paging, phone cards with search/filter/sort on one row, Clear filters), RecordLink, StatusBadge,
-// truncate + title for long text, "—" for empty values, and RowActions (menu, one `exposed` action).
+// truncate + title for long text, "—" for empty values, and RowActions with every row action in its "⋮" menu.
+// It also starts the batch edit pattern (batch-edit.tsx): a Checkbox selection column, and the count with "Edit
+// selected" in DataTable's `toolbar` while rows are selected.
 import { listStateShowsData, resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { SearchIcon } from 'lucide-react';
-import { useMemo, type ReactElement, type ReactNode } from 'react';
+import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import {
   DataTable,
@@ -18,6 +20,7 @@ import { PageHeader } from '#components/page-header';
 import { RecordLink } from '#components/record-link';
 import { RowActions } from '#components/row-actions';
 import { Button } from '#components/ui/button';
+import { Checkbox } from '#components/ui/checkbox';
 import {
   InputGroup,
   InputGroupAddon,
@@ -44,6 +47,7 @@ import {
   type Project,
   type ProjectList,
 } from './model.js';
+import type { BatchSelection } from './batch-edit.js';
 import { ProjectStatusBadge } from './status-badge.js';
 
 /** The columns the endpoint sorts by; every other header offers no sort. */
@@ -93,6 +97,27 @@ export default function UiReferenceListPage(): ReactElement {
     filtered,
   );
   const rows = listStateShowsData(listState) ? current?.data : undefined;
+  // The rows picked for a batch edit, for this query and read only: a new search, filter or refresh (including the
+  // one after a batch edit) starts with nothing selected.
+  const selectionKey = `${requestPath}#${request.revision}`;
+  const [selection, setSelection] = useState({
+    key: selectionKey,
+    projects: new Map<string, string>(),
+  });
+  const selected = useMemo(
+    () =>
+      selection.key === selectionKey
+        ? selection.projects
+        : new Map<string, string>(),
+    [selection, selectionKey],
+  );
+  const select = (projects: readonly Project[], checked: boolean) => {
+    const next = new Map(selected);
+    for (const project of projects)
+      if (checked) next.set(project.id, project.name);
+      else next.delete(project.id);
+    setSelection({ key: selectionKey, projects: next });
+  };
   const statusItems = [
     // The filter's "all" choice has its own key; the column keeps its field name.
     { value: 'all', label: t('uiReference.filterAllStatuses') },
@@ -103,6 +128,33 @@ export default function UiReferenceListPage(): ReactElement {
   ];
   const columns = useMemo<ColumnDef<Project>[]>(
     () => [
+      {
+        // The id `select` lets DataTable show this header above the phone cards as "Select all on this page".
+        id: 'select',
+        header: ({ table }) => {
+          const page = table.getRowModel().rows.map((row) => row.original);
+          const count = page.filter((project) =>
+            selected.has(project.id),
+          ).length;
+          return (
+            <Checkbox
+              checked={count > 0 && count === page.length}
+              indeterminate={count > 0 && count < page.length}
+              onCheckedChange={(checked) => select(page, checked)}
+              aria-label={t('uiReference.selectPage')}
+            />
+          );
+        },
+        cell: ({ row }) => (
+          <Checkbox
+            checked={selected.has(row.original.id)}
+            onCheckedChange={(checked) => select([row.original], checked)}
+            aria-label={t('uiReference.selectRow', { name: row.original.name })}
+          />
+        ),
+        enableSorting: false,
+        enableHiding: false,
+      },
       {
         accessorKey: 'name',
         header: ({ column }) => (
@@ -226,14 +278,13 @@ export default function UiReferenceListPage(): ReactElement {
                 render: <Link to={`${row.original.id}/print`} />,
               },
             ]}
-            // Every action stays in the "⋮" menu unless the user or a confirmed page design shows one beside it.
-            // This page's design shows Quick view, so it alone is exposed; never choose one by how often it is used.
-            exposed={['view']}
+            // Every row action, Quick view included, stays in the "⋮" menu.
           />
         ),
       },
     ],
-    [t, format, location.search],
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- select reads `selected`, listed here.
+    [t, format, location.search, selected],
   );
   // Create waits for a successful read, so a denied or failed list never offers it.
   const canCreate =
@@ -258,6 +309,15 @@ export default function UiReferenceListPage(): ReactElement {
             </Button>
             {canCreate ? (
               <Button
+                variant='outline'
+                render={<Link to='wizard' />}
+                nativeButton={false}
+              >
+                {t('uiReference.wizardAction')}
+              </Button>
+            ) : null}
+            {canCreate ? (
+              <Button
                 render={
                   <Link to={{ pathname: 'new', search: location.search }} />
                 }
@@ -277,7 +337,28 @@ export default function UiReferenceListPage(): ReactElement {
         columns={columns}
         data={rows ?? []}
         getRowId={(row) => row.id}
+        // The selection is the page's own (above), so the table's built-in count stays hidden.
         showSelectedCount={false}
+        // Bulk actions show only while rows are selected, with the count (L5).
+        toolbar={() =>
+          selected.size ? (
+            <div className='flex flex-wrap items-center gap-2'>
+              <span className='text-sm text-muted-foreground'>
+                {t('uiReference.selectedCount', { count: selected.size })}
+              </span>
+              <Button
+                variant='outline'
+                size='sm'
+                render={
+                  <Link to={{ pathname: 'batch', search: location.search }} />
+                }
+                nativeButton={false}
+              >
+                {t('uiReference.batchAction')}
+              </Button>
+            </div>
+          ) : null
+        }
         // Loading, "No data yet" with this business line, "No results" with Clear filters, failed with Retry, denied.
         listState={listState}
         loading={active && request.loading}
@@ -338,6 +419,15 @@ export default function UiReferenceListPage(): ReactElement {
         // pairs, and the row's own actions (`card.actions`) at the end.
         renderCard={(row, card) => (
           <div className='flex items-start gap-3 rounded-lg border p-4'>
+            {/* The same checkbox and name as the selection column. */}
+            <Checkbox
+              className='mt-1'
+              checked={selected.has(row.original.id)}
+              onCheckedChange={(checked) => select([row.original], checked)}
+              aria-label={t('uiReference.selectRow', {
+                name: row.original.name,
+              })}
+            />
             <div className='flex min-w-0 flex-1 flex-col gap-2'>
               <div className='flex flex-wrap items-center gap-2'>
                 <RecordLink
@@ -381,7 +471,14 @@ export default function UiReferenceListPage(): ReactElement {
           </div>
         )}
       />
-      <Outlet />
+      {/* The batch dialog reads the selection from here. */}
+      <Outlet
+        context={
+          {
+            selected: [...selected].map(([id, name]) => ({ id, name })),
+          } satisfies BatchSelection
+        }
+      />
     </PageContainer>
   );
 }

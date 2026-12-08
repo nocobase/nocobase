@@ -55,6 +55,39 @@ interface ExportRow {
   createdAt: string;
 }
 type SettingsRow = ProjectSettings & { id: string };
+interface BudgetLineRow {
+  id: string;
+  projectId: string;
+  position: number;
+  item: string;
+  /** Decimals: some dialects answer them as strings. */
+  quantity: number | string;
+  unitPrice: number | string;
+}
+interface DraftRow {
+  userId: string;
+  step: number;
+  values: string;
+  updatedAt: string;
+}
+
+export type BudgetLineInput = {
+  item: string;
+  quantity: number;
+  unitPrice: number;
+};
+
+/** What a project wizard has collected so far; every field may still be empty. */
+export type DraftInput = {
+  step: number;
+  values: Record<string, unknown>;
+};
+
+export type BatchInput = {
+  ids: string[];
+  /** Exactly one field, the same for every selected project. */
+  values: { status: string } | { owner: string | null };
+};
 
 /** The module has one settings row; reading before the first save answers these. */
 const DEFAULT_SETTINGS: ProjectSettings = {
@@ -62,6 +95,8 @@ const DEFAULT_SETTINGS: ProjectSettings = {
   exportPrefix: 'project',
 };
 const SETTINGS_ID = 'default';
+/** The most lines one budget holds; the route rejects more. */
+export const MAX_BUDGET_LINES = 50;
 
 export class UiReferenceService {
   constructor(private readonly connection: DatabaseConnection) {}
@@ -277,6 +312,143 @@ export class UiReferenceService {
       values: { status: 'completed' },
     });
   }
+
+  /** A project's budget lines in their order, with the total the project's amount is set to on save. */
+  async budget(projectId: string) {
+    const owner = await this.get(projectId);
+    const rows = await this.connection
+      .repository<BudgetLineRow>('uiReferenceBudgetLines')
+      .findMany({
+        filter: { projectId },
+        limit: MAX_BUDGET_LINES,
+        sort: (sort) => [sort.field('position').asc()],
+      });
+    const lines = rows.map(budgetLine);
+    return { project: owner, lines, total: budgetTotal(lines) };
+  }
+
+  /**
+   * Replaces every line of the project's budget and sets the project's amount to their total, in one transaction
+   * (the route runs the service on it), so the header and the lines never disagree.
+   */
+  async saveBudget(projectId: string, input: BudgetLineInput[]) {
+    await this.get(projectId);
+    const lines = this.connection.repository<BudgetLineRow>(
+      'uiReferenceBudgetLines',
+    );
+    await lines.deleteMany({ filter: { projectId } });
+    for (const [position, line] of input.entries())
+      await lines.createOne({
+        values: { id: randomUUID(), projectId, position, ...line },
+      });
+    const total = budgetTotal(input);
+    await this.projects().updateOne({
+      filter: { id: projectId },
+      values: { amount: input.length ? total : null },
+    });
+    return this.budget(projectId);
+  }
+
+  /**
+   * Sets one field on every selected project that still exists. A project removed meanwhile is reported back by id
+   * rather than failing the others.
+   */
+  async batchUpdate(input: BatchInput) {
+    const ids = [...new Set(input.ids)];
+    const found = await this.projects().findMany({
+      filter: (f) => f.or(ids.map((id) => f.string('id').eq(id))),
+      limit: ids.length,
+    });
+    const existing = new Set(found.map((row) => row.id));
+    if (existing.size)
+      await this.projects().updateMany({
+        filter: (f) => f.or([...existing].map((id) => f.string('id').eq(id))),
+        values: input.values,
+      });
+    return {
+      updated: existing.size,
+      missing: ids.filter((id) => !existing.has(id)),
+    };
+  }
+
+  /**
+   * The overview page's numbers in a fixed number of queries, whatever the data size: projects and their amounts per
+   * status, tasks per status, and the five open projects due next.
+   */
+  async overview() {
+    const [projectGroups, taskGroups, dueNext] = await Promise.all([
+      this.projects().groupBy({
+        by: ['status'] as const,
+        aggregate: (a) => ({ count: a.count(), amount: a.sum('amount') }),
+      }),
+      this.connection
+        .repository<{ id: string; status: string }>('uiReferenceTasks')
+        .groupBy({
+          by: ['status'] as const,
+          aggregate: (a) => ({ count: a.count() }),
+        }),
+      this.projects().findMany({
+        filter: (f) =>
+          f.and([
+            f.string('status').ne('done'),
+            f.string('dueDate').notEmpty(),
+          ]),
+        limit: 5,
+        sort: (sort) => [sort.field('dueDate').asc(), sort.field('id').asc()],
+      }),
+    ]);
+    return {
+      projects: projectGroups.map((group) => ({
+        status: String(group.status),
+        count: Number(group.count),
+        amount: group.amount === null ? 0 : Number(group.amount),
+      })),
+      tasks: taskGroups.map((group) => ({
+        status: String(group.status),
+        count: Number(group.count),
+      })),
+      dueNext: dueNext.map(project),
+    };
+  }
+
+  private drafts() {
+    return this.connection.repository<DraftRow>('uiReferenceDrafts');
+  }
+
+  /** The person's unfinished project wizard, or null. */
+  async draft(userId: string) {
+    const row = await this.drafts().findOne({ filter: { userId } });
+    return row
+      ? {
+          step: row.step,
+          values: JSON.parse(row.values) as Record<string, unknown>,
+          updatedAt: row.updatedAt,
+        }
+      : null;
+  }
+
+  async saveDraft(userId: string, input: DraftInput) {
+    const values = {
+      step: input.step,
+      values: JSON.stringify(input.values),
+      updatedAt: new Date().toISOString(),
+    };
+    if (await this.drafts().findOne({ filter: { userId } }))
+      await this.drafts().updateOne({ filter: { userId }, values });
+    else await this.drafts().createOne({ values: { userId, ...values } });
+    return this.draft(userId);
+  }
+
+  async deleteDraft(userId: string) {
+    await this.drafts().deleteMany({ filter: { userId } });
+  }
+
+  /** Creates the project the wizard collected and removes the draft in the same transaction. */
+  async completeDraft(userId: string, input: ProjectInput) {
+    const created = await this.save(input);
+    await this.deleteDraft(userId);
+    return created;
+  }
 }
 
 /** A project as the API answers it: the amount as a number. */
@@ -290,6 +462,29 @@ function project(row: ProjectRow) {
     amount: row.amount === null ? null : Number(row.amount),
     description: row.description,
   };
+}
+
+function budgetLine(row: BudgetLineRow) {
+  return {
+    id: row.id,
+    item: row.item,
+    quantity: Number(row.quantity),
+    unitPrice: Number(row.unitPrice),
+  };
+}
+
+/** The sum of quantity × unit price, counted in cents so no floating point noise reaches the amount. */
+export function budgetTotal(lines: readonly BudgetLineInput[]): number {
+  const cents = lines.reduce(
+    (sum, line) =>
+      sum +
+      Math.round(
+        (Math.round(line.quantity * 100) * Math.round(line.unitPrice * 100)) /
+          100,
+      ),
+    0,
+  );
+  return cents / 100;
 }
 
 /** One CSV cell, quoted, with a leading formula character neutralized for spreadsheet programs. */
