@@ -1,5 +1,21 @@
 # @nocobase/app-cli-distribution
 
+## 0.1.0-beta.3
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- Updated dependencies [049ce37]
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+  - @nocobase/app-cli-client@0.1.0-beta.31
+  - @nocobase/app-server@5.0.0-beta.16
+
 ## 0.1.0-beta.2
 
 ### Patch Changes

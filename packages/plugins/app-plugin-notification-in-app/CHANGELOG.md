@@ -1,5 +1,18 @@
 # @nocobase/app-plugin-notification-in-app
 
+## 2.0.0-beta.12
+
+### Patch Changes
+
+- f9cda9a: Support sender-managed notification kinds with explicit channel selection per event.
+- Updated dependencies [dd350ad]
+- Updated dependencies [f9cda9a]
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-plugin-notification@2.0.0-beta.15
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+
 ## 2.0.0-beta.11
 
 ### Patch Changes

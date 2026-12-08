@@ -2,6 +2,38 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
+
+### 🎉 新機能
+
+- **[Agent]**
+  - Agent パネルは、返信の推論とツール呼び出しをグループごとに折りたためる 1 行の概要として表示し、読みやすいコマンド出力、ファイルの差分、承認カード、実行失敗時の理由カードを示します。 ([#11856](https://github.com/nocobase/nocobase/pull/11856))
+  - モデルサービスのチャットモデルを Chat Agent として追加し、チャットパネルで名前から選べるようにしました。1 つのドロワーでモデルを選ぶだけで Chat Agent と Coding Agent を追加でき、モデル ID でチャットモデルも追加できます。モデルサービスの保存時には、新しくチェックしたチャットモデルの Chat Agent を自動で追加できます。Agent 一覧の「現在利用不可」のツールチップに、理由と対処する場所が表示されます。 ([#11879](https://github.com/nocobase/nocobase/pull/11879))
+- **[サーバー]** サーバープラグインで独自の WebSocket エンドポイントを登録し、組み込みのリアルタイムエンドポイントと併用できます。 ([#11861](https://github.com/nocobase/nocobase/pull/11861))
+- **[CLI]** CLI のダウンロードパスを設定し、`nocobase cli build --package` でインストール済みの Node.js コマンドをパッケージ化できます。 ([#11862](https://github.com/nocobase/nocobase/pull/11862))
+- **[通知]**
+  - 送信側が通知ごとに配信チャネルを選べるようになり、管理者は送信側が選択するチャネルを確認できます。 ([#11931](https://github.com/nocobase/nocobase/pull/11931))
+  - 管理者は対応する通知の件名と本文を言語ごとに編集・プレビューし、既定の文面に戻せます。 ([#11932](https://github.com/nocobase/nocobase/pull/11932))
+- **[バックグラウンドジョブ]** タスクを専用の Node.js ワーカースレッドで実行し、キャンセルとリクエストへの応答ができるようになりました。 ([#11934](https://github.com/nocobase/nocobase/pull/11934))
+
+### 🚀 改善
+
+- **[Agent]**
+  - Agent の会話にモデルエラーの対処方法が表示され、任意の拒否理由が保存され、保存済みのツール出力をすべて確認できます。 ([#11877](https://github.com/nocobase/nocobase/pull/11877))
+  - Agent の返信が失敗・キャンセル・結果未確認になった場合、その返信の位置に状態カードを 1 枚だけ表示し、最新のターンでは再送信や履歴の更新ができます。 ([#11925](https://github.com/nocobase/nocobase/pull/11925))
+  - Chat Agent の会話とデフォルト Agent の設定に「オンライン Agent」ではなく Chat Agent の実際の名前を表示し、名前の変更・無効化・削除後も表示します。 ([#11930](https://github.com/nocobase/nocobase/pull/11930))
+- **[ユーザー]** ユーザーの選択条件をドラッグで並べ替え、複数選択が有効な画面では複数のロールを直接選べます。 ([#11880](https://github.com/nocobase/nocobase/pull/11880))
+- **[アプリテンプレート]** Examples アプリケーションテンプレートを廃止しました。`create-app` の `--template examples` は使用できなくなり、Default が唯一のオープンソーステンプレートです。 ([#11935](https://github.com/nocobase/nocobase/pull/11935))
+- **[バックグラウンドジョブ]** ワーカースレッドでタスクを実行し、型付きのホストメソッド呼び出し、進捗報告、キャンセルを利用できます。 ([#11939](https://github.com/nocobase/nocobase/pull/11939))
+
+### 🐛 不具合修正
+
+- **[Agent]** サイドパネルと会話ワークスペースの Agent 会話のスクロールバーが右端に沿って表示され、メッセージとスクロールバーの間に余白ができました。 ([#11917](https://github.com/nocobase/nocobase/pull/11917))
+- **[CLI]** Windows で `pnpm dev` を実行した際に、Vite の起動待ちがタイムアウトしてアプリを開けないことがある問題を修正しました。 ([#11926](https://github.com/nocobase/nocobase/pull/11926))
+- **[Agent ランナー]**
+  - ツールのタイトルが長くても実行状況の更新が続き、サーバーがイベントを拒否した場合は Runner がエージェントを停止して理由を報告します。 ([#11929](https://github.com/nocobase/nocobase/pull/11929))
+  - コーディングエージェントはモデルサービスの一時的な障害後も再試行でき、ランナーで引き続きモデルを利用できます。 ([#11938](https://github.com/nocobase/nocobase/pull/11938))
+
 ## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
 
 ### 🎉 新機能

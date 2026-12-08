@@ -1,5 +1,16 @@
 # @nocobase/agent-runner
 
+## 0.1.0-beta.41
+
+### Patch Changes
+
+- b2eb716: Keep reporting events for long tool titles, and stop the agent with a visible failure reason if the server rejects an event batch.
+- 882cd21: Retry temporary upstream model service failures without marking the model unavailable on the runner.
+- Updated dependencies [049ce37]
+- Updated dependencies [b2eb716]
+  - @nocobase/agent-protocol@0.1.0-beta.27
+  - @nocobase/app-cli-client@0.1.0-beta.31
+
 ## 0.1.0-beta.40
 
 ### Patch Changes

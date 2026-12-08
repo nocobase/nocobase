@@ -2,6 +2,38 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
+
+### 🎉 New Features
+
+- **[Agents]**
+  - The Agent panel shows a reply's reasoning and tool calls as one collapsible summary line per group, with readable command output, file diffs, approval cards and a clear card when a run fails. ([#11856](https://github.com/nocobase/nocobase/pull/11856))
+  - Add Chat Agents for model service chat models, picked by name in the chat panel; add Chat and Coding Agents by checking models in one drawer, or a chat model by its ID; add Chat Agents for newly checked chat models when saving a model service; and see why an agent is unavailable now, and where to fix it, in a tooltip on the Agents list. ([#11879](https://github.com/nocobase/nocobase/pull/11879))
+- **[Server]** Server plugins can register their own WebSocket endpoints alongside the built-in realtime endpoint. ([#11861](https://github.com/nocobase/nocobase/pull/11861))
+- **[CLI]** Serve CLI downloads at a configurable path and use `nocobase cli build --package` to package an installed Node.js command. ([#11862](https://github.com/nocobase/nocobase/pull/11862))
+- **[Notifications]**
+  - Notification senders can choose delivery channels per event, and administrators can see which channels the sender controls. ([#11931](https://github.com/nocobase/nocobase/pull/11931))
+  - Administrators can edit and preview supported notification titles and messages in each language, or restore their defaults. ([#11932](https://github.com/nocobase/nocobase/pull/11932))
+- **[Background jobs]** Run tasks in dedicated Node.js worker threads with cancellation and request-response messaging. ([#11934](https://github.com/nocobase/nocobase/pull/11934))
+
+### 🚀 Improvements
+
+- **[Agents]**
+  - Agent conversations show actionable model failures, retain optional denial reasons, and let users read all saved tool output. ([#11877](https://github.com/nocobase/nocobase/pull/11877))
+  - A failed, cancelled or unconfirmed agent reply is now shown once, as one status card in the reply's place with Resend or Refresh history on the latest turn. ([#11925](https://github.com/nocobase/nocobase/pull/11925))
+  - Chat Agent conversations and the default agent setting show the Chat Agent's real name instead of "Online agent", including after it is renamed, disabled or deleted. ([#11930](https://github.com/nocobase/nocobase/pull/11930))
+- **[Users]** Drag user-scope conditions into order and select multiple roles directly on pages that enable this option. ([#11880](https://github.com/nocobase/nocobase/pull/11880))
+- **[App templates]** The Examples application template is retired: `create-app` no longer offers `--template examples`, and Default is the open-source template. ([#11935](https://github.com/nocobase/nocobase/pull/11935))
+- **[Background jobs]** Run tasks in Worker threads with typed host callbacks, progress reporting, and cancellation. ([#11939](https://github.com/nocobase/nocobase/pull/11939))
+
+### 🐛 Bug Fixes
+
+- **[Agents]** The agent conversation's scrollbar in the side panel and the conversations workspace now runs along the right edge, with space between the messages and the scrollbar. ([#11917](https://github.com/nocobase/nocobase/pull/11917))
+- **[CLI]** Fixed a Windows startup timeout that could prevent `pnpm dev` from serving the application. ([#11926](https://github.com/nocobase/nocobase/pull/11926))
+- **[Agent runner]**
+  - Long tool titles no longer interrupt run updates, and if the server rejects an event batch the runner stops the agent and reports why. ([#11929](https://github.com/nocobase/nocobase/pull/11929))
+  - Coding agents can retry temporary model service failures without losing access to the model on the runner. ([#11938](https://github.com/nocobase/nocobase/pull/11938))
+
 ## [nocobase-v3-beta/2026-12-04.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-04.1)
 
 ### 🎉 New Features
