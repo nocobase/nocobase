@@ -21,7 +21,6 @@ export type {
 } from './plugin';
 export * from './constants';
 export * from './taskCenter';
-export { WorkflowTaskMobileDrawer } from '../shared/WorkflowTaskMobileDrawer';
 export * from './models';
 
 // Workflow node extension contract (shared base class + canvas building blocks) for downstream node plugins migrating
