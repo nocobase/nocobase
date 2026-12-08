@@ -25,6 +25,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LinkedChatPanel } from '../../../client/panel/linked-chat-panel.js';
 import { ChatPanel } from '../../../client/panel/chat-panel.js';
 import { ChatConversationPage } from '../../../client/panel/conversation-page.js';
+import MyConversations from '../../../client/pages/chat/sessions.js';
 import { ChatHistoryDialog } from '../../../client/panel/history-list.js';
 import { measureFloatingClearance } from '../../../client/panel/floating-clearance.js';
 import {
@@ -70,11 +71,16 @@ const runtime = await createTestI18nRuntime({
 
 function Open({
   conversationId,
+  hideEmptyIntro,
 }: {
   readonly conversationId: string | null;
+  readonly hideEmptyIntro?: boolean;
 }): null {
   const { openChat } = useChatPanel();
-  useEffect(() => openChat({ conversationId }), [openChat, conversationId]);
+  useEffect(
+    () => openChat({ conversationId, hideEmptyIntro }),
+    [openChat, conversationId, hideEmptyIntro],
+  );
   return null;
 }
 
@@ -467,6 +473,25 @@ describe('ChatPanel', () => {
       await screen.findByRole('heading', { name: 'Hello there' }),
     ).toBeVisible();
   });
+
+  it('leaves out the introduction of a new conversation when the page asks it to', async () => {
+    const panel = (hideEmptyIntro: boolean) => (
+      <Shell>
+        <Open conversationId={null} hideEmptyIntro={hideEmptyIntro} />
+        <ChatPanel />
+      </Shell>
+    );
+    const { rerender } = render(panel(true));
+    const box = await screen.findByLabelText('Message to the agent');
+    expect(box).toHaveValue('');
+    expect(screen.queryByText('What can Assistant do for you?')).toBeNull();
+    expect(screen.queryByText(/goes along as context/u)).toBeNull();
+    // Opening a new conversation without the option brings the introduction back.
+    rerender(panel(false));
+    expect(
+      await screen.findByText('What can Assistant do for you?'),
+    ).toBeVisible();
+  });
 });
 
 describe('ChatPanel modes and layout', () => {
@@ -743,6 +768,23 @@ describe('launchers', () => {
     expect(screen.getByTestId('chat-context-chips')).toHaveTextContent(
       'PM-12 Tour',
     );
+  });
+});
+
+describe('My conversations after a page opened the panel with only its context', () => {
+  it('shows the introduction when starting a new conversation there', async () => {
+    render(
+      <Shell path='/chat?draft=1'>
+        <Open conversationId={null} hideEmptyIntro />
+        <Routes>
+          <Route path='/chat' element={<MyConversations />} />
+        </Routes>
+      </Shell>,
+    );
+    expect(
+      await screen.findByText('What can Assistant do for you?'),
+    ).toBeVisible();
+    expect(screen.getByLabelText('Message to the agent')).toHaveValue('');
   });
 });
 
