@@ -334,3 +334,11 @@ This Skill is copied into each application that installs the plugin, so the pack
 
 - `@nocobase/i18n` README — namespaces, the fallback chain, server-side translation, error payloads
 - `@nocobase/app-plugin-i18n` README — the switch itself, the default language, endpoints, `useAppLocale`, `useSyncServerLocale`, and the session-stored language shared across tabs
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject i18n --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject i18n i18nListLocales`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The language list is public for the sign-in page. The browser session-locale endpoint can be ejected as `i18nSetSessionLocale` and stays hidden from the public API document.

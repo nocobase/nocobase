@@ -17,6 +17,19 @@
     "description": {
       "en-US": "Jobs that run on a schedule",
       "zh-CN": "按时间运行的任务"
+    },
+    "ejectable": {
+      "client": {
+        "schedules": "client/pages/schedules/index.tsx"
+      },
+      "server": {
+        "schedulerListAllOccurrences": "server/routes/occurrences/list.ts",
+        "schedulerListSchedules": "server/routes/schedules/list.ts",
+        "schedulerGetSchedule": "server/routes/schedules/get.ts",
+        "schedulerListOccurrences": "server/routes/schedules/list-occurrences.ts",
+        "schedulerEnableSchedule": "server/routes/schedules/enable.ts",
+        "schedulerDisableSchedule": "server/routes/schedules/disable.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,12 +50,24 @@
       "types": "./client/index.ts",
       "import": "./client/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -61,9 +86,17 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
+      }
     }
   },
   "scripts": {

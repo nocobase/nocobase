@@ -358,3 +358,11 @@ if (this.app.container.has(serverFileRepositoryManagerToken))
 `disk` is the disk new files go to: a fixed name, the default disk (`drive.default`), or the disk a configuration key names, falling back to the default disk when the key is empty. It is resolved on every read, so changing `drive.default` and restarting moves the features that follow it. `download` is `authenticated` when files are served only through the plugin's own routes that check permission, and `public` when anyone holding the URL can download them. Every exposure of `defineFileRepositoryApiRoutes()` registers itself, named after the exposure, with its fixed disk and `download: 'public'`. Registering an id again for the same Collection replaces it; an id already registered for another Collection throws. The page counts each feature's records and sums their `size` with one aggregate query per feature, in parallel; a feature whose count fails shows no figures without affecting the others.
 
 `manager.describeUsages()` returns every registered feature with its resolved disk, for checks such as a cluster readiness check looking for features that keep files on a local disk; when it returns none, new files go to `drive.default`.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject file --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject file fileStorage fileGetStorage`. The application loads its copy in place of the original.
+
+Pages: `fileStorage`.
+
+File repository operations, uploads and content URLs are generated from the application’s file exposure configuration. Change them at the `defineFileRepositoryRoutes` declaration in your application.

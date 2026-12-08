@@ -1,3 +1,4 @@
+import { Hono } from 'hono';
 // db-test-portability: sqlite-only — a fake Database Manager under a configuration that names SQLite; opens no database
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
@@ -11,7 +12,18 @@ import { databaseManagerToken } from '@nocobase/db';
 import { ServiceContainer } from '@nocobase/service-provider';
 import { describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes, DATABASE_EXPLORER_PAGE } from '../server/routes/index.js';
+import routes, { DATABASE_EXPLORER_PAGE } from '../server/routes/index.js';
+
+const apiRoutes = {
+  async createRouter(
+    app: Parameters<(typeof routes)[number]['createRouter']>[0],
+  ) {
+    const router = new Hono();
+    for (const route of routes)
+      router.route('/', await route.createRouter(app));
+    return router;
+  },
+};
 
 const CONNECTIONS_PATH = '/databaseExplorer/connections';
 const COLLECTIONS_PATH = `${CONNECTIONS_PATH}/main/collections`;

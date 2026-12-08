@@ -125,3 +125,9 @@ Final response must include:
 
 - [Inbox Integration Contract](references/inbox-integration.md): use for the complete application integration and diagnosis contract.
 - Plugin README (`README.md` in the `@nocobase/app-plugin-notification-in-app` package): use for Server registration, API, pagination, origin-check, and user-isolation behavior.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification-in-app --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification-in-app inbox notificationInAppListMessages`. The application loads its copy in place of the original.
+
+Pages: `inbox`.

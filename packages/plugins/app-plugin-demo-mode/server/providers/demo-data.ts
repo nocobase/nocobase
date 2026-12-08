@@ -12,13 +12,13 @@ import { ServiceProvider } from '@nocobase/service-provider';
 
 import { DefaultDemoConfigurationService } from '../configuration/service.js';
 import { demoWriteGuardToken } from '../guard.js';
-import { DEMO_CONFIGURATION_SETTINGS } from '../routes/configuration.js';
+import { DEMO_CONFIGURATION_SETTINGS } from '../route-kit/configuration.js';
 import { resolveDemoModeSettings } from '../config.js';
 import { DemoModels } from '../data/models.js';
 import { DefaultDemoDataService } from '../data/service.js';
 import { DEMO_MODE_NAMESPACE } from '../namespace.js';
 import type { DemoDailySchedule } from '../../shared/configuration.js';
-import { DEMO_DATA_SETTINGS } from '../routes/data.js';
+import { DEMO_DATA_SETTINGS } from '../route-kit/data.js';
 import {
   demoDataToken,
   demoModeServiceToken,

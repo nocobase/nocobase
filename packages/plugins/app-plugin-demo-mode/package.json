@@ -17,6 +17,28 @@
     "description": {
       "en-US": "Sample data and a guided demo of the application",
       "zh-CN": "示例数据和应用演示"
+    },
+    "ejectable": {
+      "client": {
+        "demo-sign-in": "client/pages/demo-sign-in.tsx"
+      },
+      "server": {
+        "demoModeStatus": "server/routes/status/get.ts",
+        "demoModeListAccounts": "server/routes/accounts/list.ts",
+        "demoModeSignInDefaultAccount": "server/routes/accounts/sign-in-default.ts",
+        "demoModeSignInAccount": "server/routes/accounts/sign-in.ts",
+        "demoModeGetConfiguration": "server/routes/configuration/get.ts",
+        "demoModeListCollections": "server/routes/configuration/list-collections.ts",
+        "demoModeConfigurecollections": "server/routes/configuration/configure-collections.ts",
+        "demoModeConfiguremocks": "server/routes/configuration/configure-mocks.ts",
+        "demoModeConfigurechat": "server/routes/configuration/configure-chat.ts",
+        "demoModeGetData": "server/routes/data/get.ts",
+        "demoModeImportData": "server/routes/data/import.ts",
+        "demoModeClearData": "server/routes/data/clear.ts",
+        "demoModeResetData": "server/routes/data/reset.ts",
+        "demoModeListModels": "server/routes/models/list.ts",
+        "demoModeCreateChatCompletion": "server/routes/models/create-chat-completion.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -69,6 +91,30 @@
     "./client/menu": {
       "types": "./client/menu.ts",
       "import": "./client/menu.ts"
+    },
+    "./server/route-kit/status": {
+      "types": "./server/route-kit/status.ts",
+      "import": "./server/route-kit/status.ts"
+    },
+    "./server/route-kit/accounts": {
+      "types": "./server/route-kit/accounts.ts",
+      "import": "./server/route-kit/accounts.ts"
+    },
+    "./server/route-kit/configuration": {
+      "types": "./server/route-kit/configuration.ts",
+      "import": "./server/route-kit/configuration.ts"
+    },
+    "./server/route-kit/data": {
+      "types": "./server/route-kit/data.ts",
+      "import": "./server/route-kit/data.ts"
+    },
+    "./server/route-kit/models": {
+      "types": "./server/route-kit/models.ts",
+      "import": "./server/route-kit/models.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
     }
   },
   "imports": {
@@ -90,9 +136,14 @@
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -111,32 +162,32 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/react-providers": {
         "types": "./dist/client/react-providers/index.d.ts",
-        "import": "./dist/client/react-providers/index.js"
+        "import": "./client/react-providers/index.tsx"
       },
       "./client/demo-data": {
         "types": "./dist/client/demo-data.d.ts",
-        "import": "./dist/client/demo-data.js"
+        "import": "./client/demo-data.ts"
       },
       "./package.json": "./package.json",
       "./client/demo-configuration": {
         "types": "./dist/client/demo-configuration.d.ts",
-        "import": "./dist/client/demo-configuration.js"
+        "import": "./client/demo-configuration.ts"
       },
       "./client/accounts": {
         "types": "./dist/client/accounts.d.ts",
-        "import": "./dist/client/accounts.js"
+        "import": "./client/accounts.ts"
       },
       "./client/settings": {
         "types": "./dist/client/settings/index.d.ts",
-        "import": "./dist/client/settings/index.js"
+        "import": "./client/settings/index.tsx"
       },
       "./config": {
         "types": "./dist/server/config.d.ts",
@@ -144,14 +195,50 @@
       },
       "./client/menu": {
         "types": "./dist/client/menu.d.ts",
-        "import": "./dist/client/menu.js"
+        "import": "./client/menu.ts"
+      },
+      "./server/route-kit/status": {
+        "types": "./dist/server/route-kit/status.d.ts",
+        "import": "./dist/server/route-kit/status.js"
+      },
+      "./server/route-kit/accounts": {
+        "types": "./dist/server/route-kit/accounts.d.ts",
+        "import": "./dist/server/route-kit/accounts.js"
+      },
+      "./server/route-kit/configuration": {
+        "types": "./dist/server/route-kit/configuration.d.ts",
+        "import": "./dist/server/route-kit/configuration.js"
+      },
+      "./server/route-kit/data": {
+        "types": "./dist/server/route-kit/data.d.ts",
+        "import": "./dist/server/route-kit/data.js"
+      },
+      "./server/route-kit/models": {
+        "types": "./dist/server/route-kit/models.d.ts",
+        "import": "./dist/server/route-kit/models.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
       }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#extensions/*": "./dist/client/extensions/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#extensions/*": {
+        "development": "./client/extensions/*.js",
+        "default": "./client/extensions/*.js"
+      }
     }
   },
   "scripts": {

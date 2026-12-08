@@ -72,6 +72,7 @@ interface PackageManifest {
 const SOURCE_EXTENSIONS = ['.ts', '.tsx', '.js', '.jsx'] as const;
 const SAFE_PATH = /^[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+-]+)*$/u;
 const UNIT_NAME = /^[A-Za-z_$][A-Za-z0-9_$]*$/u;
+const CLIENT_UNIT_NAME = /^[A-Za-z_$][A-Za-z0-9_$-]*$/u;
 
 /** Whether `name` can name a unit: a JavaScript identifier, because the server index imports a copy under that name. */
 export function isUnitName(name: string): boolean {
@@ -156,9 +157,11 @@ function parseEjectableDeclaration(
       continue;
     }
     for (const [name, source] of Object.entries(map)) {
-      if (!isUnitName(name)) {
+      if (
+        !(side === 'client' ? CLIENT_UNIT_NAME.test(name) : isUnitName(name))
+      ) {
         invalid(
-          `${label}: unit name "${name}" must be a JavaScript identifier, such as a route name or an operationId.`,
+          `${label}: unit name "${name}" must be a JavaScript identifier, such as a route name or an operationId.${side === 'client' ? ' Client route names may also contain hyphens.' : ''}`,
           name,
         );
         continue;

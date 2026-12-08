@@ -39,3 +39,9 @@ Rollback source/configuration through the application's normal deployment proces
 Never put a one-time code, password or step-up credential in an ordinary `send()` or `notify()`: they persist the message in notification history, the queue and logs. Verification codes, verified phone binding and step-up confirmation belong to the `nocobase-app-plugin-verification` Skill when that plugin is installed, and SMS channel and provider settings belong to the `nocobase-app-plugin-notification-providers` Skill. Do not rebuild a code store on `sendTransient()` when the verification service fits.
 
 Use `notificationService.sendTransient({ channel, message })` for a message containing a one-time credential. It validates and prepares the message with the configured channel and submits it once with the provider timeout, without creating notification rows, jobs, retry state, or status events. The result is one provider outcome per recipient; raw provider diagnostics are replaced with generic errors while retaining an allowlisted category and submission status for credential-free troubleshooting. There is no durable idempotency or automatic retry, and a timeout is `submission_unknown`. The caller owns safe recovery, rate limits, and any credential-free audit. The external mail provider and recipient still receive the message.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject notification --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject notification notificationSettings notificationsListLogs`. The application loads its copy in place of the original.
+
+Pages: `notificationSettings`, `notificationPreferences`.

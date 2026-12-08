@@ -18,6 +18,12 @@
     "description": {
       "en-US": "Switch the interface language",
       "zh-CN": "切换界面语言"
+    },
+    "ejectable": {
+      "server": {
+        "i18nListLocales": "server/routes/locales/list.ts",
+        "i18nSetSessionLocale": "server/routes/locale/set.ts"
+      }
     }
   },
   "main": "./dist/index.js",
@@ -39,7 +45,11 @@
       "types": "./server/index.ts",
       "import": "./server/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -50,22 +60,30 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./server": {
         "types": "./dist/server/index.d.ts",
         "import": "./dist/server/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "files": [
+    "client",
+    "server",
     "dist",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.json",
