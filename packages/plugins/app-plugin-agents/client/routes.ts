@@ -67,7 +67,7 @@ export const runtimesRoute: AppClientRoutePageDefinition = {
   componentLoader: () => import('./pages/runtimes/index.js'),
   children: [
     {
-      name: 'runtimes-connect',
+      name: 'runtimesConnect',
       path: 'connect',
       presentation: {
         kind: 'dialog',
@@ -88,13 +88,13 @@ export const skillsRoute: AppClientRoutePageDefinition = {
   componentLoader: () => import('./pages/skills/index.js'),
   children: [
     {
-      name: 'skills-new',
+      name: 'skillsNew',
       path: 'new',
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/new.js'),
     },
     {
-      name: 'skills-detail',
+      name: 'skillsDetail',
       path: ':skillId',
       presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/skills/detail/index.js'),

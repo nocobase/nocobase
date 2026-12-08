@@ -1,2 +1,2 @@
-/** AddRunnerSteps for composing the runtimes-connect route. */
+/** AddRunnerSteps for composing the runtimesConnect route. */
 export { AddRunnerSteps } from './runtimes/connect-steps.js';

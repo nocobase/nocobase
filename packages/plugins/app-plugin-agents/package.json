@@ -169,10 +169,10 @@
       "client": {
         "agents": "client/pages/agents/index.tsx",
         "runtimes": "client/pages/runtimes/index.tsx",
-        "runtimes-connect": "client/pages/runtimes/connect.tsx",
+        "runtimesConnect": "client/pages/runtimes/connect.tsx",
         "skills": "client/pages/skills/index.tsx",
-        "skills-new": "client/pages/skills/new.tsx",
-        "skills-detail": "client/pages/skills/detail/index.tsx",
+        "skillsNew": "client/pages/skills/new.tsx",
+        "skillsDetail": "client/pages/skills/detail/index.tsx",
         "usage": "client/pages/usage/index.tsx",
         "models": "client/pages/models/index.tsx",
         "agentChat": "client/pages/chat/index.tsx",
@@ -328,15 +328,15 @@
       "types": "./client/pages/models-kit.ts",
       "import": "./client/pages/models-kit.ts"
     },
-    "./client/page-kit/runtimes-connect": {
+    "./client/page-kit/runtimesConnect": {
       "types": "./client/pages/runtimes-connect-kit.ts",
       "import": "./client/pages/runtimes-connect-kit.ts"
     },
-    "./client/page-kit/skills-new": {
+    "./client/page-kit/skillsNew": {
       "types": "./client/pages/skills-new-kit.ts",
       "import": "./client/pages/skills-new-kit.ts"
     },
-    "./client/page-kit/skills-detail": {
+    "./client/page-kit/skillsDetail": {
       "types": "./client/pages/skills-detail-kit.ts",
       "import": "./client/pages/skills-detail-kit.ts"
     },
@@ -526,15 +526,15 @@
         "types": "./dist/client/pages/models-kit.d.ts",
         "import": "./client/pages/models-kit.ts"
       },
-      "./client/page-kit/runtimes-connect": {
+      "./client/page-kit/runtimesConnect": {
         "types": "./dist/client/pages/runtimes-connect-kit.d.ts",
         "import": "./client/pages/runtimes-connect-kit.ts"
       },
-      "./client/page-kit/skills-new": {
+      "./client/page-kit/skillsNew": {
         "types": "./dist/client/pages/skills-new-kit.d.ts",
         "import": "./client/pages/skills-new-kit.ts"
       },
-      "./client/page-kit/skills-detail": {
+      "./client/page-kit/skillsDetail": {
         "types": "./dist/client/pages/skills-detail-kit.d.ts",
         "import": "./client/pages/skills-detail-kit.ts"
       },

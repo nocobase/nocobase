@@ -1,2 +1,2 @@
-/** SkillView for composing the skills-detail route. */
+/** SkillView for composing the skillsDetail route. */
 export { SkillView } from './skills/detail/skill-detail.js';

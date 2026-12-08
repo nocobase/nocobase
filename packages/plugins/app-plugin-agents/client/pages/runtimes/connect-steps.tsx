@@ -75,7 +75,7 @@ const WAIT_POLL_MS = 3000;
 
 const TRUST_LEVELS: readonly RunnerTrust[] = ['ownerOnly', 'team'];
 
-/** Render the runtimes-connect workflow, including its data and mutations. */
+/** Render the runtimesConnect workflow, including its data and mutations. */
 export function AddRunnerSteps(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-agents');
   const api = useAgentsApi();

@@ -47,7 +47,7 @@ import { ImportSkillButton } from '../import-button.js';
 import { SkillEditor, SkillFiles } from './skill-editor.js';
 import { SkillVersions } from './skill-versions.js';
 
-/** Render the skills-detail workflow, including its data and mutations. */
+/** Render the skillsDetail workflow, including its data and mutations. */
 export function SkillView({
   skillId,
 }: {

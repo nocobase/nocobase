@@ -1,2 +1,2 @@
-/** NewSkill for composing the skills-new route. */
+/** NewSkill for composing the skillsNew route. */
 export { NewSkill } from './skills/create-skill.js';
