@@ -621,6 +621,23 @@ function WorkflowTasksPageContent(props: {
     showLoadFailed,
   ]);
 
+  useEffect(() => {
+    const eventBus = ctx?.app?.eventBus;
+    if (!eventBus || !currentTaskTypeKey) return;
+
+    let timer: ReturnType<typeof setTimeout>;
+    const onTasksUpdated = (event: Event) => {
+      if ((event as CustomEvent<{ type?: string }>).detail?.type !== currentTaskTypeKey) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => loadRecords().catch(showLoadFailed), 100);
+    };
+    eventBus.addEventListener('ws:message:workflow:tasks:updated', onTasksUpdated);
+    return () => {
+      clearTimeout(timer);
+      eventBus.removeEventListener('ws:message:workflow:tasks:updated', onTasksUpdated);
+    };
+  }, [ctx?.app?.eventBus, currentTaskTypeKey, loadRecords, showLoadFailed]);
+
   const loadPopupRecord = useMemoizedFn(async () => {
     const requestSeq = ++popupRequestSeqRef.current;
     if (!ctx?.api || !currentTaskType || !route.popupId) {
@@ -795,7 +812,9 @@ function WorkflowTasksPageContent(props: {
   const Detail = currentTaskType.Detail;
   const detailTitle = t(getWorkflowTaskDetailTitle(currentTaskType, currentRecord));
   const detailContent = currentRecord ? (
-    <WorkflowTaskRecordContext.Provider value={{ record: currentRecord, refresh, openRecord: setCurrentRecord }}>
+    <WorkflowTaskRecordContext.Provider
+      value={{ record: currentRecord, refresh, refreshRecord: loadPopupRecord, openRecord: setCurrentRecord }}
+    >
       <Detail />
     </WorkflowTaskRecordContext.Provider>
   ) : null;

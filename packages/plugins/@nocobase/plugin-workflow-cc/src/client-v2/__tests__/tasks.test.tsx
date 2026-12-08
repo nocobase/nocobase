@@ -22,6 +22,7 @@ const holder = vi.hoisted(() => ({
   read: vi.fn(),
   record: null as Record<string, unknown> | null,
   refresh: vi.fn(),
+  refreshRecord: undefined as (() => Promise<void>) | undefined,
   reloadCounts: vi.fn(),
   remoteRendererProps: [] as Array<Record<string, unknown>>,
   workflowCcTasksCollection: { name: 'workflowCcTasks' },
@@ -91,6 +92,7 @@ vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
     openRecord: holder.openRecord,
     record: holder.record,
     refresh: holder.refresh,
+    refreshRecord: holder.refreshRecord,
   }),
 }));
 
@@ -147,6 +149,7 @@ afterEach(() => {
   holder.location = { pathname: '/v/admin/workflow/tasks/cc/pending', search: '', hash: '' };
   holder.openRecord = vi.fn();
   holder.record = null;
+  holder.refreshRecord = undefined;
   holder.reloadCounts = vi.fn();
   holder.remoteRendererProps = [];
   window.history.replaceState(null, '', '/v/admin/workflow/tasks/cc/pending');
@@ -431,6 +434,19 @@ describe('workflow-cc v2 task type', () => {
     const { container } = renderWithApp(<Item />);
 
     expect(container.querySelector('.ant-descriptions-small')).not.toBeInTheDocument();
+  });
+
+  it('reloads the persisted detail and list after a read action', async () => {
+    holder.record = { id: 1, status: TASK_STATUS.UNREAD };
+    holder.refreshRecord = vi.fn().mockResolvedValue(undefined);
+    const Detail = ccTaskType.Detail;
+    renderWithApp(<Detail />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as read' }));
+
+    await waitFor(() => expect(holder.refreshRecord).toHaveBeenCalledTimes(1));
+    expect(holder.refresh).toHaveBeenCalledTimes(1);
+    expect(holder.openRecord).not.toHaveBeenCalled();
   });
 
   it('updates the current detail record after marking a CC task as read', async () => {

@@ -51,6 +51,7 @@ export interface WorkflowTaskDetailModalProps {
 export interface WorkflowTaskRecordContextValue {
   record: WorkflowTaskRecord;
   openRecord?: (record: WorkflowTaskRecord) => void;
+  refreshRecord?: () => Promise<void>;
   refresh?: () => Promise<void>;
 }
 

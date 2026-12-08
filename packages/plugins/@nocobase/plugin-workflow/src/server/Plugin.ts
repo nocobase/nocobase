@@ -767,6 +767,17 @@ export default class PluginWorkflowServer extends Plugin {
     );
   }
 
+  private sendTaskStatsUpdated(userId: number, payload: Record<string, unknown>, transaction?: Transaction) {
+    const notify = () => {
+      this.app.emit('ws:sendToUser', { userId, message: { type: 'workflow:tasks:updated', payload } });
+    };
+    if (transaction) {
+      transaction.afterCommit(notify);
+    } else {
+      notify();
+    }
+  }
+
   private sendTaskWorkflowStatsUpdated(userId: number, workflowKey: string, stats: TaskStats) {
     if (!userId) {
       return;
@@ -939,10 +950,7 @@ export default class PluginWorkflowServer extends Plugin {
         if (!value.userId) {
           continue;
         }
-        this.app.emit('ws:sendToUser', {
-          userId: value.userId,
-          message: { type: 'workflow:tasks:updated', payload: value },
-        });
+        this.sendTaskStatsUpdated(value.userId, value, transaction);
       }
 
       const affectedWorkflowUserIds = Array.from(workflowPairs, (pair) => Number(pair.slice(0, pair.indexOf('\0'))));
@@ -1028,10 +1036,7 @@ export default class PluginWorkflowServer extends Plugin {
     // 1. `ws` not works in backend test cases for now.
     // 2. `userId` here for compatibility of no user approvals (deprecated).
     if (userId) {
-      this.app.emit('ws:sendToUser', {
-        userId,
-        message: { type: 'workflow:tasks:updated', payload: record.get() },
-      });
+      this.sendTaskStatsUpdated(userId, record.get(), transaction);
     }
   }
 }
