@@ -1,5 +1,5 @@
 /**
- * `ModelServicesPage`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
+ * `ModelServicesContent`: the Models page, laid out like the Apps page: a page header with "Add service", then a table of
  * the model services the application calls models of (a knowledge base's embeddings, reranking and context), one row
  * per service with its name, base URL host, provider type with how many chat, embedding and rerank models it offers,
  * and status.
@@ -32,8 +32,6 @@ import {
   AgListSkeleton,
   AgLoadError,
 } from '../components/ag-states.js';
-import { PageContainer } from '../components/page-container.js';
-import { PageHeader } from '../components/page-header.js';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -82,7 +80,14 @@ const STATUS_BADGE: Record<
   noModels: 'destructive',
 };
 
-export function ModelServicesPage(): ReactElement {
+import type { PageLayoutComponent } from '../pages/page-layout.js';
+
+/** Load and manage the models displayed in the route layout. */
+export function ModelServicesContent({
+  layout: Layout,
+}: {
+  readonly layout: PageLayoutComponent;
+}): ReactElement {
   const { t } = useTranslation();
   const api = useAgentsApi();
   const canManage = useCan({
@@ -162,12 +167,9 @@ export function ModelServicesPage(): ReactElement {
     );
 
   return (
-    <PageContainer>
-      <PageHeader
-        title={t('models.title')}
-        description={t('models.description')}
-        actions={services.data && services.data.length > 0 ? addButton : null}
-      />
+    <Layout
+      actions={services.data && services.data.length > 0 ? addButton : null}
+    >
       {content}
       {services.data ? (
         <ServiceDialog
@@ -183,7 +185,7 @@ export function ModelServicesPage(): ReactElement {
           }
         />
       ) : null}
-    </PageContainer>
+    </Layout>
   );
 }
 

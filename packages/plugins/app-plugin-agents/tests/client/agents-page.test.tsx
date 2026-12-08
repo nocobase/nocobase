@@ -42,8 +42,7 @@ vi.mock('@nocobase/app-plugin-authorization/client', () =>
   clientMocks.authorization(),
 );
 
-const { default: AgentsPage } =
-  await import('../../client/pages/agents/index.js');
+const { AgentsPage } = await import('../../client/pages/agents/index.js');
 const { useNotify } = await import('../../client/hooks/use-notify.js');
 
 let agents: AgentView[] = [];

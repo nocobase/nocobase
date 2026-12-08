@@ -29,7 +29,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createInstallRoutes,
   installScript,
-} from '../../server/routes/runners/install.js';
+} from '../../server/route-compat/install.js';
 import { createHarness, type Harness } from './harness.js';
 
 const execFileAsync = promisify(execFile);

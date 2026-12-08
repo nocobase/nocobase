@@ -13,22 +13,22 @@ export {
   type CliSurface,
   type CliSurfaceOptions,
 } from './cli/surface.js';
-export { createRunRoutes, type RunEnv } from './routes/run.js';
-export { createRosterRoutes } from './routes/roster.js';
+export { createRunRoutes, type RunEnv } from './route-compat/run.js';
+export { createRosterRoutes } from './route-compat/roster.js';
 export {
   createAdminRoutes as createRunnersAdminRoutes,
   type AdminCaller as RunnersAdminCaller,
   type AdminEnv as RunnersAdminEnv,
-} from './routes/runners/admin.js';
+} from './route-compat/runner-admin.js';
 export {
   createDistRoutes,
   type DistRoutesOptions,
-} from './routes/runners/dist.js';
-export { createInstallRoutes } from './routes/runners/install.js';
+} from './route-compat/dist.js';
+export { createInstallRoutes } from './route-compat/install.js';
 export {
   createRunnerRoutes,
   type RunnerRoutesOptions,
-} from './routes/runners/runner.js';
+} from './route-compat/runner.js';
 
 /** This plugin's migrations, for `createMigrator({ directory, packageName: AGENTS_PACKAGE })`. */
 export const AGENTS_MIGRATIONS: string = path.resolve(

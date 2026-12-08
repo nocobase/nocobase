@@ -15,7 +15,7 @@ import { findAgent } from '../core/agents/index.js';
 import type { CallerIdentity } from '../core/callers/index.js';
 import type { RunTokenIdentity } from '../core/runs/index.js';
 import { toApiError } from '../kernel/http.js';
-import { SECURITY_SCHEMES } from '../routes/openapi.js';
+import { SECURITY_SCHEMES } from '../route-support/openapi.js';
 import { ONLINE_AGENT_CREDENTIAL } from './online-credential.js';
 
 /** The `type` of a run's credential. */

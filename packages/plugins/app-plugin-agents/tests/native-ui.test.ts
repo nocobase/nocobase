@@ -26,10 +26,10 @@ import { createHarness, type Harness } from './harness.js';
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
-import { createChatRoutes } from '../server/routes/chat.js';
+import { createChatRoutes } from '../server/route-compat/chat.js';
 import { ProtocolError } from '../server/kernel/errors.js';
 import { jsonSafe } from '../server/online/agent/messages/json.js';
-import type { AdminEnv } from '../server/routes/admin.js';
+import type { AdminEnv } from '../server/route-compat/admin.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
 import { modelFailureDiagnostic } from '../server/online/gateway.js';
 

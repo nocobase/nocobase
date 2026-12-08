@@ -28,4 +28,4 @@ export {
   embeddingModel,
   rerankingModel,
 } from './providers.js';
-export { createModelRoutes } from './routes.js';
+export { createModelRoutes } from '../route-compat/models.js';

@@ -28,10 +28,13 @@ import {
   createAgents,
   createRunnerRoutes,
 } from '../server/testing.js';
-import { createAdminRoutes, type AdminEnv } from '../server/routes/admin.js';
-import { createChatRoutes } from '../server/routes/chat.js';
-import { createRunRoutes } from '../server/routes/run.js';
-import { createModelRoutes } from '../server/online/routes.js';
+import {
+  createAdminRoutes,
+  type AdminEnv,
+} from '../server/route-compat/admin.js';
+import { createChatRoutes } from '../server/route-compat/chat.js';
+import { createRunRoutes } from '../server/route-compat/run.js';
+import { createModelRoutes } from '../server/route-compat/models.js';
 
 const require = createRequire(import.meta.url);
 const migrationsOf = (name: string) =>

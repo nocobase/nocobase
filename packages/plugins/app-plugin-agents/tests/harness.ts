@@ -77,19 +77,22 @@ import type {
   SubjectDir,
   SubjectScope,
 } from '../server/core/runs/index.js';
-import { createAdminRoutes, type AdminEnv } from '../server/routes/admin.js';
+import {
+  createAdminRoutes,
+  type AdminEnv,
+} from '../server/route-compat/admin.js';
 import type { SkillPolicy, UsagePolicy } from '../server/tokens.js';
-import { createChatRoutes } from '../server/routes/chat.js';
-import { createModelRoutes } from '../server/online/routes.js';
-import { createRunRoutes } from '../server/routes/run.js';
-import { createRunRequestRoutes } from '../server/routes/run-requests.js';
-import { createRosterRoutes } from '../server/routes/roster.js';
+import { createChatRoutes } from '../server/route-compat/chat.js';
+import { createModelRoutes } from '../server/route-compat/models.js';
+import { createRunRoutes } from '../server/route-compat/run.js';
+import { createRunRequestRoutes } from '../server/route-compat/run-requests.js';
+import { createRosterRoutes } from '../server/route-compat/roster.js';
 import {
   createAdminRoutes as createRunnersAdminRoutes,
   type AdminEnv as RunnersAdminEnv,
-} from '../server/routes/runners/admin.js';
-import { createDistRoutes } from '../server/routes/runners/dist.js';
-import { createRunnerRoutes } from '../server/routes/runners/runner.js';
+} from '../server/route-compat/runner-admin.js';
+import { createDistRoutes } from '../server/route-compat/dist.js';
+import { createRunnerRoutes } from '../server/route-compat/runner.js';
 import type { OnlineAgentRecoveryConfig } from '../server/online/agent/types.js';
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '../database/migrations');
