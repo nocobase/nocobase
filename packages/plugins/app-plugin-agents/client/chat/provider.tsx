@@ -109,8 +109,8 @@ export interface ChatPanelValue extends ChatPanelState {
   readonly pinned: readonly ChatContextItem[];
   readonly clearPinned: () => void;
   readonly draft: ChatDraft | null;
-  /** The empty conversation shows no introduction (`OpenChatOptions.hideEmptyIntro`). */
-  readonly emptyIntroHidden: boolean;
+  /** The empty conversation shows no introduction (`OpenChatOptions.hideEmptyIntro`); left out, it shows one. */
+  readonly emptyIntroHidden?: boolean;
   /** Changes only when a fresh composer is requested, not on close/reopen or first-send promotion. */
   readonly composerRevision: number;
   /** Where the next new conversation comes from; back to `panel` once it is created. */
