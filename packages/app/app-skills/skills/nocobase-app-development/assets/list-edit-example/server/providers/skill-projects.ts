@@ -6,6 +6,25 @@ import {
 } from '@nocobase/db';
 import { ApiError } from '@nocobase/app-server/router';
 
+export type ProjectInput = {
+  name: string;
+  status?: string;
+  dueDate?: string | null;
+  description?: string | null;
+};
+
+export type ProjectSettings = {
+  defaultStatus: string;
+  exportPrefix: string;
+};
+
+/** The module has one settings row; reading before the first save answers these. */
+const DEFAULT_SETTINGS: ProjectSettings = {
+  defaultStatus: 'planning',
+  exportPrefix: 'project',
+};
+const SETTINGS_ID = 'default';
+
 export class SkillProjectsService {
   constructor(private readonly connection: DatabaseConnection) {}
   async list(
@@ -61,6 +80,10 @@ export class SkillProjectsService {
         throw missingProject();
       throw error;
     }
+    // A project's exports go with it, in the same transaction.
+    await this.connection
+      .repository('skillProjectExports')
+      .deleteMany({ filter: { projectId: id } });
     return { id };
   }
   async get(id: string) {
@@ -70,14 +93,18 @@ export class SkillProjectsService {
     if (!record) throw missingProject();
     return record;
   }
-  async save(input: { name: string; status?: string }, id?: string) {
+  async save(input: ProjectInput, id?: string) {
     const repository = this.connection.repository('skillProjects');
     try {
-      // A create without a status starts at the column's default, `planning`; an update without one keeps it.
+      // A create without a status starts at the settings' default; an update without one keeps it.
       const saved = id
         ? await repository.updateOne({ filter: { id }, values: input })
         : await repository.createOne({
-            values: { id: randomUUID(), ...input },
+            values: {
+              id: randomUUID(),
+              ...input,
+              status: input.status ?? (await this.settings()).defaultStatus,
+            },
           });
       return saved.record;
     } catch (error) {
@@ -86,7 +113,142 @@ export class SkillProjectsService {
       throw error;
     }
   }
+  async settings(): Promise<ProjectSettings> {
+    const row = await this.connection
+      .repository('skillProjectSettings')
+      .findOne({ filter: { id: SETTINGS_ID } });
+    return row
+      ? {
+          defaultStatus: String(row.defaultStatus),
+          exportPrefix: String(row.exportPrefix),
+        }
+      : DEFAULT_SETTINGS;
+  }
+  /** Saves the fields one settings card sends; the others keep their values. */
+  async saveSettings(
+    input: Partial<ProjectSettings>,
+  ): Promise<ProjectSettings> {
+    const repository = this.connection.repository('skillProjectSettings');
+    const values = { ...(await this.settings()), ...input };
+    const existing = await repository.findOne({ filter: { id: SETTINGS_ID } });
+    if (existing)
+      await repository.updateOne({ filter: { id: SETTINGS_ID }, values });
+    else await repository.createOne({ values: { id: SETTINGS_ID, ...values } });
+    return values;
+  }
+  /** Records a queued export of an existing project; the job fills it in. */
+  async createExport(projectId: string) {
+    await this.get(projectId);
+    const saved = await this.connection
+      .repository('skillProjectExports')
+      .createOne({
+        values: {
+          id: randomUUID(),
+          projectId,
+          status: 'queued',
+          processed: 0,
+          total: null,
+          createdAt: new Date().toISOString(),
+        },
+      });
+    return exportSummary(saved.record);
+  }
+  /** The project's latest exports, newest first, without their file contents. */
+  async listExports(projectId: string) {
+    await this.get(projectId);
+    const rows = await this.connection
+      .repository('skillProjectExports')
+      .findMany({
+        filter: { projectId },
+        limit: 5,
+        sort: (sort) => [
+          sort.field('createdAt').desc(),
+          sort.field('id').asc(),
+        ],
+      });
+    return rows.map(exportSummary);
+  }
+  async exportFile(projectId: string, exportId: string) {
+    const row = await this.connection
+      .repository('skillProjectExports')
+      .findOne({ filter: { id: exportId, projectId } });
+    if (!row || row.status !== 'completed')
+      throw new ApiError({
+        status: 'NOT_FOUND',
+        reason: 'PROJECT_EXPORT_NOT_FOUND',
+        domain: 'examples',
+        message: 'This export has no file.',
+      });
+    return { fileName: String(row.fileName), content: String(row.content) };
+  }
+  /**
+   * The export job's work: three sections of the project, each recorded as processed so the page shows real
+   * progress, then the CSV file. A project removed meanwhile fails the export.
+   */
+  async runExport(
+    exportId: string,
+    reportProgress: (percent: number) => Promise<void>,
+  ) {
+    const exports = this.connection.repository('skillProjectExports');
+    const record = await exports.findOne({ filter: { id: exportId } });
+    if (!record) return;
+    const project = await this.connection
+      .repository('skillProjects')
+      .findOne({ filter: { id: String(record.projectId) } });
+    if (!project) {
+      await exports.updateOne({
+        filter: { id: exportId },
+        values: { status: 'failed' },
+      });
+      return;
+    }
+    const sections = [
+      ['Name', String(project.name)],
+      ['Status', String(project.status)],
+      ['Due date', String(project.dueDate ?? '')],
+      ['Description', String(project.description ?? '')],
+    ];
+    await exports.updateOne({
+      filter: { id: exportId },
+      values: { status: 'running', processed: 0, total: sections.length },
+    });
+    for (let index = 0; index < sections.length; index += 1) {
+      await exports.updateOne({
+        filter: { id: exportId },
+        values: { processed: index + 1 },
+      });
+      await reportProgress(((index + 1) / sections.length) * 100);
+    }
+    const { exportPrefix } = await this.settings();
+    await exports.updateOne({
+      filter: { id: exportId },
+      values: {
+        status: 'completed',
+        fileName: `${exportPrefix}-${String(project.id).slice(0, 8)}.csv`,
+        content: sections.map((row) => row.map(csvCell).join(',')).join('\n'),
+      },
+    });
+  }
 }
+
+/** One CSV cell, quoted, with a leading formula character neutralized for spreadsheet programs. */
+function csvCell(value: string): string {
+  const safe = /^[=+\-@\t\r]/u.test(value) ? `'${value}` : value;
+  return `"${safe.replaceAll('"', '""')}"`;
+}
+
+function exportSummary(row: Record<string, unknown>) {
+  return {
+    id: String(row.id),
+    status: String(row.status),
+    processed: Number(row.processed ?? 0),
+    total:
+      row.total === null || row.total === undefined ? null : Number(row.total),
+    fileName: row.fileName ? String(row.fileName) : null,
+    createdAt: String(row.createdAt),
+  };
+}
+
 function missingProject(): ApiError {
   return new ApiError({
     status: 'NOT_FOUND',
