@@ -101,10 +101,11 @@ test('accepts a concealed file input opened by a Button, but not a visible one',
     <input type="file" hidden/><input type='file' hidden={true}/><input type="file" className="sr-only"/>
     <input type="file"/><input type="file" hidden={false}/><input type="file" className="not-sr-only"/>
     <input type="text" className="sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only"/><input type="file" className="not-sr-only sr-only"/>
   </>`);
   assert.deepEqual(
     result.findings.map((item) => `${item.tag}:${item.line}`),
-    ['input:3', 'input:3', 'input:3', 'input:4'],
+    ['input:3', 'input:3', 'input:3', 'input:4', 'input:5', 'input:5'],
   );
 });
 
@@ -137,16 +138,19 @@ test('accepts pointer dragging on a separator, but not a separator acting on key
   );
 });
 
-test('accepts a canvas that only delegates keys from focusable descendants, but not a focusable or clickable one', () => {
+test('accepts a canvas that only delegates keys from focusable descendants, but not a focusable, editable or clickable one', () => {
   const result = inspect(`export const Page = () => <>
     <div aria-label="Diagram" onFocus={track} onKeyDown={activate}/>
     <div tabIndex={0} onKeyDown={activate}/>
     <div role="application" onKeyDown={activate}/>
     <div onKeyDown={activate} onClick={open}/>
+    <div contentEditable onKeyDown={submitOnEnter}/>
+    <span contentEditable="plaintext-only" onKeyDown={submitOnEnter}/>
+    <div {...focusProps} onKeyDown={activate}/>
   </>`);
   assert.deepEqual(
     result.findings.map((item) => item.line),
-    [3, 4, 5],
+    [3, 4, 5, 6, 7, 8],
   );
 });
 

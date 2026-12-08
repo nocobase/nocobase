@@ -305,13 +305,33 @@ export function inspectSource(parser, text, file, root) {
           namespaces.has(tag.object.name);
   }
 
-  /** An element out of sight: a `hidden` attribute, or a static `sr-only` class. */
+  /**
+   * An element out of sight: a `hidden` attribute, or a static `sr-only` class that no variant reverses
+   * (`sm:not-sr-only` shows the native control from that width on).
+   */
   function concealed(node) {
     const hidden = attribute(node, 'hidden');
     if (hidden && (!hidden.value || hidden.value.expression?.value === true))
       return true;
-    return /(^|\s)sr-only(\s|$)/.test(
-      literal(attribute(node, 'className')?.value) ?? '',
+    const classes = (literal(attribute(node, 'className')?.value) ?? '').split(
+      /\s+/,
+    );
+    return (
+      classes.includes('sr-only') &&
+      !classes.some((name) => /(^|:)not-sr-only$/.test(name))
+    );
+  }
+
+  /**
+   * Whether an element may take focus itself: a role, a tabIndex, contentEditable, or a spread whose props this file
+   * does not show.
+   */
+  function mayTakeFocus(node) {
+    return (
+      node.attributes.some((item) => item.type === 'JSXSpreadAttribute') ||
+      ['role', 'tabIndex', 'contentEditable', 'contenteditable'].some((name) =>
+        attribute(node, name),
+      )
     );
   }
 
@@ -503,13 +523,12 @@ export function inspectSource(parser, text, file, root) {
             (name) =>
               // A column-resize handle: pointer dragging on a separator is not a button.
               !(name === 'onPointerDown' && role === 'separator') &&
-              // Keys reach an element with neither tabIndex nor role only from its focusable descendants, so a
+              // Keys reach an element that cannot take focus itself only from its focusable descendants, so a
               // container that only listens to them, such as a diagram canvas, delegates rather than acts.
               !(
                 name === 'onKeyDown' &&
                 handlers.length === 1 &&
-                !attribute(node, 'role') &&
-                !attribute(node, 'tabIndex')
+                !mayTakeFocus(node)
               ),
           );
         const replacement =
