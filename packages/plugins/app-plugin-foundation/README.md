@@ -48,3 +48,9 @@ A deployed application, whose `package.json` records `nocobase.builtAt`, install
 ## Upgrading from the App Foundation overview
 
 Earlier versions scanned the application and showed a capability overview and guide. Those pages, the scan, its snapshot table, the `foundation modules build` command with its build hook, the `foundation` configuration section (`FOUNDATION_SCAN_ON_START`) and the `./capability-guide`, `./cli`, `./config` and `./client/pages` exports are gone. Remove the plugin from `cli/plugins.ts`, delete `server/config/foundation.ts` and its entry in `server/config/index.ts`, and call `foundation()` without options in `client/plugins.ts`. The migration `202611220001_drop_foundation_snapshots` drops the `foundationSnapshots` table.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject foundation --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject foundation plugins foundationListPlugins`. The application loads its copy in place of the original.
+
+Pages: `plugins`, `legacyFoundation`, `legacyCapabilities`, `legacyCapabilityDetail`.

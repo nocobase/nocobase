@@ -109,3 +109,11 @@ if (this.app.container.has(serverFileRepositoryManagerToken))
 ## Local disk usage
 
 `manager.localDiskUsage()` reports whether the Drive's default disk uses the `fs` driver and which file Collections hold at least one record on an `fs` disk. It returns `{ connection, collection }` pairs and lists unreadable connections in `uncheckedConnections`. It finds file Collections by the nine file fields recorded in Collection metadata. Create the Collection with `createCollection()` in a migration or use `alterCollection()` to add the missing fields and their metadata. Tables created with native SQL and existing tables in external databases are outside the check unless their file fields are recorded in Collection metadata. Usage registration is optional. When metadata points to a physical table that has been removed, the check skips that Collection and continues on the same connection.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject file --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject file fileStorage fileGetStorage`. The application loads its copy in place of the original.
+
+Pages: `fileStorage`.
+
+File repository operations, uploads and content URLs are generated from the application’s file exposure configuration. Change them at the `defineFileRepositoryRoutes` declaration in your application.

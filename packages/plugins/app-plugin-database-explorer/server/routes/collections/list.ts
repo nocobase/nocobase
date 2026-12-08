@@ -1,0 +1,92 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationEnv,
+} from '@nocobase/app-plugin-authorization';
+import { loggingToken } from '@nocobase/app-server/logging';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  describeRoute,
+  listResponse,
+} from '@nocobase/app-server/router';
+import { databaseManagerToken } from '@nocobase/db';
+import { Hono } from 'hono';
+import {
+  listCollections,
+  type ExplorerDatabaseConfig,
+  CollectionEntrySchema,
+  ConnectionParams,
+  ListCollectionsQuery,
+  tags,
+  connectionErrors,
+  requireExplorerAccess,
+  requireDatabase,
+  explorerErrorHandler,
+} from '@nocobase/app-plugin-database-explorer/server/route-kit';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  defineApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+/** `GET /api/databaseExplorer/connections/:connection/collections`. */
+const route: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes<AppPluginApplication>((app) => {
+    const { container } = app;
+    const router = new Hono<AuthorizationEnv>();
+
+    const authentication = container.resolve(authenticationToken);
+    const authorization = container.resolve(authorizationToken);
+    const logger = container.has(loggingToken)
+      ? container.resolve(loggingToken).getLogger('database-explorer')
+      : undefined;
+    const config = (): ExplorerDatabaseConfig | undefined =>
+      app.config.get<ExplorerDatabaseConfig>('database');
+    const manager = () => container.resolve(databaseManagerToken);
+    router.onError(explorerErrorHandler(logger)).get(
+      '/databaseExplorer/connections/:connection/collections',
+      authentication.required(),
+      authorization.middleware(),
+      requireExplorerAccess,
+      requireDatabase(container),
+      describeRoute({
+        tags,
+        summary: 'List the Collections of a connection',
+        operationId: 'databaseExplorerListCollections',
+        description:
+          'Pages by `pageToken`: pass `meta.nextPageToken` back unchanged; it is absent on the last page. A token that is not one this list issued answers 400 `INVALID_CURSOR`.',
+        responses: {
+          200: listResponse(CollectionEntrySchema),
+          ...apiErrorResponses,
+          400: apiErrorResponse(
+            400,
+            'The `pageToken` was not issued by this list (`INVALID_CURSOR`), or the listing options do not suit the connection (`INVALID_LIST_OPTIONS`).',
+          ),
+          ...connectionErrors,
+        },
+      }),
+      apiValidator('param', ConnectionParams),
+      apiValidator('query', ListCollectionsQuery),
+      async (context) => {
+        const { connection } = context.req.valid('param');
+        const query = context.req.valid('query');
+        const page = await listCollections(manager(), config(), connection, {
+          ...(query.pageSize === undefined ? {} : { pageSize: query.pageSize }),
+          ...(query.pageToken === undefined
+            ? {}
+            : { pageToken: query.pageToken }),
+        });
+        return context.json({
+          data: page.items,
+          meta:
+            page.nextPageToken === undefined
+              ? {}
+              : { nextPageToken: page.nextPageToken },
+        });
+      },
+    );
+    return new Hono().route('/', router);
+  });
+
+export default route;

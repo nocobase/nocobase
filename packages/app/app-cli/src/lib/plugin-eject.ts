@@ -74,7 +74,7 @@ export interface EjectHeader {
 }
 
 const HEADER_PATTERN =
-  /^\/\/ Ejected from (?<packageName>(?:@[^\s/@]+\/)?[^\s/@]+)@(?<version>[^\s:]+): (?<source>\S+) \(sha256:(?<hash>[0-9a-f]{12})\)(?: units: (?<units>[A-Za-z_$][\w$]*(?:, [A-Za-z_$][\w$]*)*))?$/u;
+  /^\/\/ Ejected from (?<packageName>(?:@[^\s/@]+\/)?[^\s/@]+)@(?<version>[^\s:]+): (?<source>\S+) \(sha256:(?<hash>[0-9a-f]{12})\)(?: units: (?<units>[A-Za-z_$][\w$-]*(?:, [A-Za-z_$][\w$-]*)*))?$/u;
 
 /** `// Ejected from <package>@<version>: <source> (sha256:<hash>) units: <unit>[, <unit>...]` */
 export function formatEjectHeader(header: EjectHeader): string {
@@ -89,6 +89,8 @@ export function formatEjectHeader(header: EjectHeader): string {
 export function parseEjectHeader(line: string): EjectHeader | undefined {
   const groups = HEADER_PATTERN.exec(line.replace(/\r$/u, ''))?.groups;
   if (groups === undefined) return undefined;
+  if (groups.source.startsWith('server/') && groups.units?.includes('-'))
+    return undefined;
   return {
     packageName: groups.packageName,
     version: groups.version,

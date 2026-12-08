@@ -17,6 +17,14 @@
     "description": {
       "en-US": "Browse data tables and their records",
       "zh-CN": "查看数据表和数据"
+    },
+    "ejectable": {
+      "server": {
+        "databaseExplorerListConnections": "server/routes/connections/list.ts",
+        "databaseExplorerListCollections": "server/routes/collections/list.ts",
+        "databaseExplorerGetCollection": "server/routes/collections/get.ts",
+        "databaseExplorerGetPhysicalSchema": "server/routes/collections/get-physical-schema.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,12 +45,20 @@
       "types": "./client/database-explorer-client.ts",
       "import": "./client/database-explorer-client.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -53,17 +69,21 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/database-explorer-client": {
         "types": "./dist/client/database-explorer-client.d.ts",
-        "import": "./dist/client/database-explorer-client.js"
+        "import": "./client/database-explorer-client.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {

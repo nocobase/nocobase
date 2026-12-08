@@ -20,13 +20,18 @@ export function useNotificationText(): {
   const { t, i18n } = useTranslation(NOTIFICATION_NAMESPACE);
   const translate = t as unknown as Translate;
   const text: ResolveText = (value) =>
-    typeof value === 'string'
-      ? value
-      : translate(value.key, {
-          ns: value.ns,
-          defaultValue: value.defaultValue,
-        });
+    resolveNotificationText(translate, value);
   return { t: translate, text, language: i18n.language };
+}
+
+/** Resolve text supplied by a notification registrant in the page language. */
+export function resolveNotificationText(
+  translate: Translate,
+  value: NotificationTemplateText,
+): string {
+  return typeof value === 'string'
+    ? value
+    : translate(value.key, { ns: value.ns, defaultValue: value.defaultValue });
 }
 
 /** What went wrong with a request, for the plugin's `errors.*` messages. */

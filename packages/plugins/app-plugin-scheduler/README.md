@@ -65,3 +65,9 @@ Drain is a one-way, process-local boundary with no restart or retry. It does not
 The same boundary works with an empty manifest, sync-only startup and partial startup failure. Shutdown uses the already selected `scheduler.jobs` executor and does not create a replacement. This contract requires a Jobs revision whose Schedule executor waits for queued event delivery even when backend shutdown fails; the older failure path that returns before delivery is insufficient.
 
 Tracking adds only process-local state and promises. Requests, ticks, claims and runs add no SQL, network request, durable write, transaction or lock. Existing shutdown state-file persistence and occurrence/event writes still occur and must complete; drain does not make those costs zero.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject scheduler --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject scheduler schedules schedulerListAllOccurrences`. The application loads its copy in place of the original.
+
+Pages: `schedules`.

@@ -15,12 +15,23 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import routes from '../server/routes/index.js';
 import { ScheduleNotFoundError } from '../server/store.js';
 import {
   schedulerServiceToken,
   type DefaultSchedulerService,
 } from '../server/services/scheduler.js';
+
+const apiRoutes = {
+  async createRouter(
+    app: Parameters<(typeof routes)[number]['createRouter']>[0],
+  ) {
+    const router = new Hono();
+    for (const route of routes)
+      router.route('/', await route.createRouter(app));
+    return router;
+  },
+};
 
 describe('@nocobase/app-plugin-scheduler', () => {
   it('denies anonymous requests through its own authentication middleware', async () => {

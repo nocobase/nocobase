@@ -80,7 +80,9 @@ const OCCURRENCE_STATUSES = [
   'triggered',
 ] as const;
 
-const occurrenceStatus = z.enum(OCCURRENCE_STATUSES);
+type OccurrenceStatus = (typeof OCCURRENCE_STATUSES)[number];
+const occurrenceStatus: z.ZodEnum<{ [Status in OccurrenceStatus]: Status }> =
+  z.enum(OCCURRENCE_STATUSES);
 
 /** Where the next page of the application-wide history starts: after the last row of this one. */
 export function encodeHistoryPageToken(
@@ -128,10 +130,17 @@ export interface HistoryListQueryValue {
   readonly pageToken?: { readonly scheduledAt: string; readonly id: string };
 }
 
-export const HistoryListQuery: z.ZodType<
-  HistoryListQueryValue,
-  Record<string, unknown>
-> = z.object({
+export const HistoryListQuery: z.ZodObject<{
+  scheduleId: z.ZodOptional<z.ZodString>;
+  status: z.ZodPreprocess<z.ZodOptional<z.ZodArray<typeof occurrenceStatus>>>;
+  from: z.ZodOptional<z.ZodISODateTime>;
+  to: z.ZodOptional<z.ZodISODateTime>;
+  pageSize: z.ZodDefault<z.ZodCoercedNumber>;
+  pageToken: z.ZodPipe<
+    z.ZodOptional<z.ZodString>,
+    z.ZodTransform<HistoryListQueryValue['pageToken'], string | undefined>
+  >;
+}> = z.object({
   scheduleId: z.string().min(1).optional().meta({
     description: 'Only the occurrences of this Schedule.',
   }),

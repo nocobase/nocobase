@@ -1,0 +1,109 @@
+import { useCallback } from 'react';
+import { useSearchParams } from 'react-router';
+
+import { DELIVERY_OUTCOMES, type NotificationDeliveryOutcome } from './api.js';
+import { type DeliveriesTabProps } from './deliveries-tab.js';
+
+import { useLoaded, useSettingsApi, type Loaded } from './hooks.js';
+export const NOTIFICATION_SETTINGS_TABS = [
+  'channels',
+  'kinds',
+  'deliveries',
+] as const;
+type Tab = (typeof NOTIFICATION_SETTINGS_TABS)[number];
+
+/** The search parameters the delivery log keeps its filters in. */
+const FILTER_PARAMS = ['status', 'channel', 'kind', 'q', 'range'] as const;
+
+interface NotificationSettingsState {
+  loaded: Loaded<
+    Awaited<ReturnType<ReturnType<typeof useSettingsApi>['channels']>>
+  >;
+  reload: () => void;
+  failures: number;
+  tab: Tab;
+  openTab: (tab: Tab, extra?: Record<string, string>) => void;
+  filter: DeliveriesTabProps['filter'];
+  selectedKind: string | null;
+  selectedDelivery: string | null;
+  selectKind: (id: string | null) => void;
+  selectDelivery: (id: string | null) => void;
+  changeFilter: DeliveriesTabProps['onFilterChange'];
+}
+
+/** Load channel summaries and manage the settings deep links. */
+export function useNotificationSettings(): NotificationSettingsState {
+  const api = useSettingsApi();
+  const [loaded, reload] = useLoaded(() => api.channels(), 'channels');
+  const failures =
+    loaded.state === 'ready'
+      ? loaded.data.data.reduce(
+          (count, channel) => count + channel.last24h.failed,
+          0,
+        )
+      : 0;
+  const [params, setParams] = useSearchParams();
+  const selectedKind = params.get('kindId');
+  const selectedDelivery = params.get('delivery');
+  const requested = params.get('tab');
+  const tab: Tab = NOTIFICATION_SETTINGS_TABS.includes(requested as Tab)
+    ? (requested as Tab)
+    : 'channels';
+  const update = useCallback(
+    (change: (next: URLSearchParams) => void) =>
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          change(next);
+          return next;
+        },
+        { replace: true },
+      ),
+    [setParams],
+  );
+  const openTab = (value: Tab, extra?: Record<string, string>) =>
+    update((next) => {
+      for (const key of [...FILTER_PARAMS, 'kindId', 'delivery'])
+        next.delete(key);
+      if (value === 'channels') next.delete('tab');
+      else next.set('tab', value);
+      for (const [key, item] of Object.entries(extra ?? {}))
+        next.set(key, item);
+    });
+  const status = params.get('status');
+  const filter: DeliveriesTabProps['filter'] = {
+    ...(DELIVERY_OUTCOMES.includes(status as NotificationDeliveryOutcome)
+      ? { status: status as NotificationDeliveryOutcome }
+      : {}),
+    ...Object.fromEntries(
+      (['channel', 'kind', 'q', 'range'] as const)
+        .map((key) => [key, params.get(key)] as const)
+        .filter(([, value]) => value),
+    ),
+  };
+  const select = (key: 'kindId' | 'delivery', id: string | null) =>
+    update((next) => {
+      if (id) next.set(key, id);
+      else next.delete(key);
+    });
+  return {
+    loaded,
+    reload,
+    failures,
+    tab,
+    openTab,
+    filter,
+    selectedKind,
+    selectedDelivery,
+    selectKind: (id) => select('kindId', id),
+    selectDelivery: (id) => select('delivery', id),
+    changeFilter: (change) =>
+      update((next) => {
+        for (const key of FILTER_PARAMS) {
+          const value = change[key];
+          if (value) next.set(key, value);
+          else next.delete(key);
+        }
+      }),
+  };
+}
