@@ -528,10 +528,11 @@ describe('@nocobase/app-plugin-users API routes', () => {
     expect(service.list).not.toHaveBeenCalled();
   });
 
-  // An application mounts its copy of an ejectable route in place of the plugin's, so each route stands on its own and
-  // authenticates before anything else looks at the request.
+  // An application mounts its copy of a route in place of the plugin's, so each route file stands on its own and
+  // authenticates before anything else looks at the request. The two routes an invitee reaches before having an account
+  // are public, and refuse the invalid input instead.
   it.each(Object.entries(packageMetadata.nocobase.ejectable.server))(
-    'serves %s from the plugin route that answers an anonymous, otherwise invalid request with 401 when mounted on its own',
+    'serves %s from a route file that refuses an anonymous, otherwise invalid request when mounted on its own',
     async (operationId, file) => {
       const { default: route } = (await import(`../${file}`)) as {
         default: AppApiRouteContribution<AppPluginApplication>;
@@ -556,7 +557,9 @@ describe('@nocobase/app-plugin-users API routes', () => {
             }),
       });
 
-      expect(response.status).toBe(401);
+      expect(response.status).toBe(
+        publicOperations.has(operationId) ? 400 : 401,
+      );
       expect(
         Object.values(service)
           .filter((member) => vi.isMockFunction(member))
@@ -1190,6 +1193,11 @@ describe('@nocobase/app-plugin-users API routes', () => {
 });
 
 /** A request to each ejectable route that is invalid apart from lacking a session: bad input, an unknown user. */
+const publicOperations: ReadonlySet<string> = new Set([
+  'usersLookupInvitation',
+  'usersAcceptInvitation',
+]);
+
 const invalidRequests: Readonly<
   Record<string, readonly [method: string, path: string, body?: unknown]>
 > = {
@@ -1208,6 +1216,22 @@ const invalidRequests: Readonly<
   ],
   usersResetUserPassword: ['POST', '/users/missing/resetPassword', {}],
   usersRevokeUserSessions: ['POST', '/users/missing/revokeSessions'],
+  usersListMyPreferences: ['GET', '/users/me/preferences?expectedUserId='],
+  usersUpdateMyPreferences: ['PATCH', '/users/me/preferences', 42],
+  usersSetMyPreference: ['PUT', '/users/me/preferences/theme.mode', {}],
+  usersRemoveMyPreference: ['DELETE', '/users/me/preferences/theme.mode'],
+  usersLookupInvitation: ['POST', '/users/invitations/lookup', {}],
+  usersAcceptInvitation: ['POST', '/users/invitations/accept', {}],
+  usersListInvitations: ['GET', '/users/invitations'],
+  usersInviteUsers: ['POST', '/users/invitations', { emails: 42 }],
+  usersResendInvitation: [
+    'POST',
+    '/users/invitations/missing/resend?sendEmail=maybe',
+  ],
+  usersRevokeInvitation: ['DELETE', '/users/invitations/missing'],
+  usersListScopeTypes: ['GET', '/users/scopes/types'],
+  usersListScopeCandidates: ['GET', '/users/scopes/candidates?page=0'],
+  usersResolveScope: ['POST', '/users/scopes/resolve', {}],
 };
 
 function createApplication(

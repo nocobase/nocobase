@@ -10,7 +10,7 @@ import {
   UserScopeError,
 } from '../tokens.js';
 
-// Helpers the plugin's routes share and do not publish. What an ejectable route file needs is in `../route-kit.ts`.
+// Helpers behind `../route-kit.ts`, which is what a route file imports.
 
 /** A request context that carries the caller's authorization, as `authorization.middleware()` sets it. */
 export interface AuthorizedContext {

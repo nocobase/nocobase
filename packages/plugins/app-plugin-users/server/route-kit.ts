@@ -1,10 +1,7 @@
 /**
- * What a user-management route file is built from: its guards, permission helpers, audit description, idempotent
- * submission, error mapping, security events and the request and response schemas.
- *
- * Every route of the `users` resource is one file under `server/routes/users/` that imports only from this entry and
- * the plugin's other public entries, so an application can eject one of them with `nocobase plugin eject` and change
- * the copy, while everything the copy imports from here keeps following the plugin's upgrades.
+ * What the plugin's route files are built from: guards, permission checks, audit descriptions, idempotent submission,
+ * error handling and the request and response schemas. A route file imports only from here and the plugin's other
+ * public entries, so a copy an application ejects keeps following the plugin's upgrades.
  *
  * @module
  */
@@ -21,6 +18,7 @@ import { loggingToken } from '@nocobase/app-server/logging';
 import {
   ApiError,
   apiErrorHandler,
+  apiErrorResponse,
   executeIdempotentMutation,
   repositoryIdempotencyToken,
 } from '@nocobase/app-server/router';
@@ -31,8 +29,11 @@ import type { Context, ErrorHandler, MiddlewareHandler } from 'hono';
 import { every } from 'hono/combine';
 
 import { auditOperationName } from './audit-operation-name.js';
+import type { UserScopeUserView } from './routes/schemas.js';
 import {
   requireUserAction,
+  toInvitationTokenError,
+  toUserScopeApiError,
   toUsersApiError,
   type AuthorizedContext,
 } from './routes/support.js';
@@ -41,21 +42,8 @@ import {
   type UserManagementService,
 } from './tokens.js';
 
-export {
-  BareIdempotencyKeyHeader,
-  CreateUserInput,
-  DeleteUserQuery,
-  IdempotencyKeyHeader,
-  ListUsersQuery,
-  ManagedUserSchema,
-  ReplaceUserRoleScopeInput,
-  ResetUserPasswordInput,
-  UpdateUserInput,
-  UserManagementOptionsSchema,
-  UserParams,
-  UserRoleScopeParams,
-  UsersPageMeta,
-} from './routes/schemas.js';
+export * from './routes/schemas.js';
+export { requireUserAction } from './routes/support.js';
 
 /**
  * The Hono environment of a user-management route once `requireSignIn()` has run: the signed-in session (`auth`) and
@@ -313,3 +301,82 @@ export function logUserSecurityEvent(
  */
 export const handleUsersApiError: ErrorHandler = (error, context) =>
   apiErrorHandler(toUsersApiError(error) ?? error, context);
+
+/** The `onError` handler of the public invitation routes: an unknown token is invalid input on `token`. */
+export const handleInvitationTokenError: ErrorHandler = (error, context) =>
+  apiErrorHandler(
+    toInvitationTokenError(error) ?? toUsersApiError(error) ?? error,
+    context,
+  );
+
+/** The `onError` handler of the user scope routes: a scope error names the condition it is about. */
+export const handleUserScopeApiError: ErrorHandler = (error, context) =>
+  apiErrorHandler(toUserScopeApiError(error) ?? error, context);
+
+/** Declares the audit event of a route that sends an invitation, keeping the invitation link out of the record. */
+export function describeInvitationAudit(
+  operation: UserAuditOperation,
+): MiddlewareHandler {
+  return describeAudit({
+    operationName: auditOperationName(operation),
+    redact: { fields: ['inviteUrl'] },
+    target: (context) => ({
+      collection: 'userInvitations',
+      key: context.req.param('invitationId'),
+    }),
+    resolveTargets: ({ response }, context) => ({
+      collection: 'userInvitations',
+      key:
+        context.req.param('invitationId') ??
+        auditRecordKey(response, 'data', 'id'),
+    }),
+  });
+}
+
+/**
+ * The signed-in user's id, whose preferences a request reads or writes. Given the id the client expected, a request
+ * queued under another account is refused.
+ */
+export function preferenceOwnerOf(
+  context: { get(key: 'auth'): { user: { id: string } } },
+  expectedUserId?: string,
+): string {
+  const id = context.get('auth').user.id;
+  if (expectedUserId !== undefined && expectedUserId !== id) {
+    throw new ApiError({
+      status: 'ABORTED',
+      domain: 'users',
+      reason: 'USER_PREFERENCE_IDENTITY_CHANGED',
+      message: 'The signed-in account changed.',
+    });
+  }
+  return id;
+}
+
+/** The error responses every route that writes a preference documents. */
+export const preferenceErrorResponses: Record<
+  400 | 401 | 500,
+  ReturnType<typeof apiErrorResponse>
+> = {
+  400: apiErrorResponse(
+    400,
+    'A key or value is invalid or too large, or there are too many preferences (`INVALID_PREFERENCE_KEY`, `INVALID_PREFERENCE_VALUE`, `TOO_MANY_PREFERENCES`).',
+  ),
+  401: apiErrorResponse(401),
+  500: apiErrorResponse(500),
+};
+
+/** A person as the user scope routes answer them. */
+export function toUserScopeUser(user: {
+  id: string;
+  name: string;
+  username?: string;
+  email: string;
+}): UserScopeUserView {
+  return {
+    id: user.id,
+    name: user.name,
+    ...(user.username ? { username: user.username } : {}),
+    email: user.email,
+  };
+}

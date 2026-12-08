@@ -35,7 +35,20 @@
         "usersEnableUser": "server/routes/users/enable.ts",
         "usersReplaceUserRoleScope": "server/routes/users/replace-role-scope.ts",
         "usersResetUserPassword": "server/routes/users/reset-password.ts",
-        "usersRevokeUserSessions": "server/routes/users/revoke-sessions.ts"
+        "usersRevokeUserSessions": "server/routes/users/revoke-sessions.ts",
+        "usersListMyPreferences": "server/routes/preferences/list.ts",
+        "usersUpdateMyPreferences": "server/routes/preferences/update.ts",
+        "usersSetMyPreference": "server/routes/preferences/set.ts",
+        "usersRemoveMyPreference": "server/routes/preferences/remove.ts",
+        "usersLookupInvitation": "server/routes/invitations/lookup.ts",
+        "usersAcceptInvitation": "server/routes/invitations/accept.ts",
+        "usersListInvitations": "server/routes/invitations/list.ts",
+        "usersInviteUsers": "server/routes/invitations/invite.ts",
+        "usersResendInvitation": "server/routes/invitations/resend.ts",
+        "usersRevokeInvitation": "server/routes/invitations/revoke.ts",
+        "usersListScopeTypes": "server/routes/scopes/types.ts",
+        "usersListScopeCandidates": "server/routes/scopes/candidates.ts",
+        "usersResolveScope": "server/routes/scopes/resolve.ts"
       }
     }
   },
