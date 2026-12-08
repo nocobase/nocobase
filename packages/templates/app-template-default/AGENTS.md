@@ -20,6 +20,8 @@ This file stays at most 32 KB and must not grow without bound, because every age
 
 ## Load the development skills
 
+**Frontend pages:** before writing any page or component, read [the UI baseline](.agents/skills/nocobase-app-development/references/frontend/ui-baseline.md), start from the example it names, and run its checks before finishing.
+
 For creating or maintaining a plugin in this App, read [the project plugin development Skill](.agents/skills/nocobase-app-plugin-development/SKILL.md). It ships with `@nocobase/app-skills`; do not install a global copy. If an older global Skill has the same name, read this project's file by path and follow the upgrade Skill's migration guidance to retire the global copy after verifying the replacement.
 
 `pnpm install` runs `pnpm nocobase skills sync` through the application's `postinstall` hook. If `.agents/skills/nocobase-app-development/` is missing, install dependencies from the application root; if install scripts were disabled or synchronized Skills are stale, run `pnpm nocobase skills sync` explicitly.
@@ -72,8 +74,6 @@ Declare every page in `client/routes.ts` — business pages with `defineAppRoute
 Every route listed as a page permission needs a localized display name: use its existing navigation/breadcrumb title, or add its application route name to `client/pages/settings/page-permission-titles.ts` for an overlay or other page with no title metadata. Do not add breadcrumbs/menus just to label an overlay. Run `tests/client/page-permission-titles.test.ts`; it requires non-empty English/Chinese labels and rejects missing or stale mappings. Never rename route/permission ids or change `authz` to fix display text.
 
 ### Components and styling
-
-For any page or component work, first read [the UI baseline](.agents/skills/nocobase-app-development/references/frontend/ui-baseline.md), start from the example it names, and run its checks before finishing; [the frontend workflow](.agents/skills/nocobase-app-development/references/frontend/ui-workflow.md) holds the details.
 
 Import with the package-local `#components/...` and `#extensions/...` specifiers; never add a Vite alias or TypeScript `paths` mapping for them. Use shadcn/ui: check `client/components/ui/` first and add a missing primitive with `yes n | pnpm exec shadcn add <name>` rather than writing your own. Style only with the semantic Tailwind tokens, never hard-coded colors, and keep visual consistency application-wide: change the design tokens in `client/theme/themes/*.css` rather than restyling one page. This template's components, primitives and styling details are in [.agents/rules/components.md](.agents/rules/components.md).
 
