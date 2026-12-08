@@ -47,3 +47,9 @@ pnpm --filter @nocobase/app-plugin-table-views test
 pnpm --filter @nocobase/app-plugin-table-views build
 pnpm test:db postgres --filter @nocobase/app-plugin-table-views
 ```
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject table-views --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject table-views tableViewsGetSettings`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.

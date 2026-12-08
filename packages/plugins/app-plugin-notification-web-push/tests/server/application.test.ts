@@ -7,7 +7,8 @@ import { createStandaloneServer } from '../fixtures/app/server/standalone.js';
 import { webPushServiceToken } from '../../server/tokens.js';
 import type { AfterSubscribe } from '../../server/service.js';
 import { notificationServiceToken } from '@nocobase/app-plugin-notification/server';
-import { createDeviceRoutes } from '../../server/routes/devices.js';
+import { Hono } from 'hono';
+import deviceRoutes from '../../server/routes/index.js';
 import {
   findUndeclaredApiRoutes,
   findApiDocumentSchemaProblems,
@@ -242,7 +243,9 @@ test('validates messages through the notification channel before queue submissio
 test('documents only actual responses with a shared device schema and list total', async ({
   app,
 }) => {
-  const router = await createDeviceRoutes().createRouter(app);
+  const router = new Hono();
+  for (const route of deviceRoutes)
+    router.route('/', await route.createRouter(app));
   expect(findUndeclaredApiRoutes(router)).toEqual([]);
   const doc = await generateApiDocument(router, {
     info: { title: 'Web Push', version: 'test' },

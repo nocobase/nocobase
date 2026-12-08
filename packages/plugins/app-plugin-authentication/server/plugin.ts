@@ -7,6 +7,7 @@ import {
 
 import locales from '../locales/index.js';
 import serviceProviders from './providers/index.js';
+import authProtocol from './better-auth/http-gateway.js';
 import routes from './routes/index.js';
 import type { AuthenticationProviderConfig } from './providers/authentication.js';
 
@@ -16,7 +17,7 @@ const authenticationPlugin: AppServerPlugin<AuthenticationProviderConfig> =
     packageName: '@nocobase/app-plugin-authentication',
     locales,
     serviceProviders,
-    routes,
+    routes: [authProtocol, ...routes],
     database: {
       migrations: './database/migrations',
       seeds: './database/seeds',

@@ -40,14 +40,14 @@ export async function createFixture() {
 }
 
 async function seedFixture(database: DatabaseManager) {
-  // Each plugin's own migrations, located through its published server plugin.
-  for (const plugin of [
-    authenticationPlugin,
+  const authorizationPlugins = [
     authorizationPlugin,
     defaultAccessPlugin,
     sharingRulesPlugin,
     restrictionRulesPlugin,
-  ])
+  ];
+  // Each plugin's own migrations, located through its published server plugin.
+  for (const plugin of [authenticationPlugin, ...authorizationPlugins])
     await database
       .createMigrator({
         directory: path.resolve(plugin.baseDir!, plugin.database!.migrations!),
@@ -125,8 +125,10 @@ async function seedFixture(database: DatabaseManager) {
   };
   await new AuthorizationExampleProvider(app).boot();
   router.route('/api', await apiRoutes.createRouter(app));
-  for (const routes of authorizationPlugin.routes ?? [])
-    router.route('/api', await routes.createRouter(app));
+  for (const plugin of authorizationPlugins) {
+    for (const routes of plugin.routes ?? [])
+      router.route('/api', await routes.createRouter(app));
+  }
   return {
     database,
     authorization,

@@ -15,11 +15,21 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import routes from '../server/routes/index.js';
 import { IN_APP_NOTIFICATION_NAMESPACE } from '../server/i18n.js';
 import serverLocales from '../server/locales/index.js';
 import { inAppNotificationStoreToken } from '../server/tokens.js';
 import { MemoryInAppStore } from '../server/store.js';
+const apiRoutes = {
+  async createRouter(
+    app: Parameters<(typeof routes)[number]['createRouter']>[0],
+  ) {
+    const router = new Hono();
+    for (const route of routes)
+      router.route('/', await route.createRouter(app));
+    return router;
+  },
+};
 
 describe('@nocobase/app-plugin-notification-in-app routes', () => {
   it('answers 401 through the authentication plugin when nobody is signed in', async () => {

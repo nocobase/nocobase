@@ -16,7 +16,7 @@ import {
 } from '@nocobase/app-server/runtime';
 import { describe, expect, it } from 'vitest';
 import { createKnowledgePlugin } from '../server/index.js';
-import { apiRoutes, createApiRoutes } from '../server/routes/index.js';
+import { apiRoutes, createApiRoutes } from './helpers/api-routes.js';
 import { SETTINGS_SECTION } from '../server/providers/authorization.js';
 import {
   knowledgeAccessToken,

@@ -17,6 +17,54 @@
     "description": {
       "en-US": "Document spaces, search and review",
       "zh-CN": "文档空间、搜索和审阅"
+    },
+    "ejectable": {
+      "client": {
+        "knowledge": "client/pages/knowledge-page.tsx"
+      },
+      "server": {
+        "knowledgeRedeemTicket": "server/routes/tickets/redeem-ticket.ts",
+        "knowledgeGetIndexingSettings": "server/routes/indexing-settings/get-indexing-settings.ts",
+        "knowledgeReplaceIndexingSettings": "server/routes/indexing-settings/replace-indexing-settings.ts",
+        "knowledgeGetIndexingStatus": "server/routes/indexing-settings/get-indexing-status.ts",
+        "knowledgeRebuildIndexing": "server/routes/indexing-settings/rebuild-indexing.ts",
+        "knowledgeRetryIndexing": "server/routes/indexing-settings/retry-indexing.ts",
+        "knowledgeListIndexingInstances": "server/routes/indexing-instances/list-indexing-instances.ts",
+        "knowledgeListEmbeddingModels": "server/routes/embedding-models/list-embedding-models.ts",
+        "knowledgeGetCapabilities": "server/routes/capabilities/get-capabilities.ts",
+        "knowledgeListSpaces": "server/routes/spaces/list-spaces.ts",
+        "knowledgeSearchDocs": "server/routes/search/search-docs.ts",
+        "knowledgeGetChunking": "server/routes/chunking/get-chunking.ts",
+        "knowledgeUpdateChunking": "server/routes/chunking/update-chunking.ts",
+        "knowledgeListUnindexedDocs": "server/routes/indexing/list-unindexed-docs.ts",
+        "knowledgeListSubjects": "server/routes/subjects/list-subjects.ts",
+        "knowledgeCreateDoc": "server/routes/docs/create-doc.ts",
+        "knowledgeUploadDoc": "server/routes/docs/upload-doc.ts",
+        "knowledgeGetDoc": "server/routes/docs/get-doc.ts",
+        "knowledgeUpdateDoc": "server/routes/docs/update-doc.ts",
+        "knowledgeListDocVersions": "server/routes/docs/list-doc-versions.ts",
+        "knowledgeGetDocVersion": "server/routes/docs/get-doc-version.ts",
+        "knowledgeMoveDoc": "server/routes/docs/move-doc.ts",
+        "knowledgeArchiveDoc": "server/routes/docs/archive-doc.ts",
+        "knowledgeRestoreDoc": "server/routes/docs/restore-doc.ts",
+        "knowledgeVerifyDoc": "server/routes/docs/verify-doc.ts",
+        "knowledgeReplaceDocFile": "server/routes/docs/replace-doc-file.ts",
+        "knowledgeGetDocFile": "server/routes/docs/get-doc-file.ts",
+        "knowledgeReparseDoc": "server/routes/docs/reparse-doc.ts",
+        "knowledgeGetDocIndex": "server/routes/docs/get-doc-index.ts",
+        "knowledgeReindexDoc": "server/routes/docs/reindex-doc.ts",
+        "knowledgeGetDocPermissions": "server/routes/docs/get-doc-permissions.ts",
+        "knowledgeReplaceDocPermissions": "server/routes/docs/replace-doc-permissions.ts",
+        "knowledgeGetDocAccess": "server/routes/docs/get-doc-access.ts",
+        "knowledgeListProposals": "server/routes/proposals/list-proposals.ts",
+        "knowledgeCreateProposal": "server/routes/proposals/create-proposal.ts",
+        "knowledgeUploadProposal": "server/routes/proposals/upload-proposal.ts",
+        "knowledgeGetProposal": "server/routes/proposals/get-proposal.ts",
+        "knowledgeGetProposalFile": "server/routes/proposals/get-proposal-file.ts",
+        "knowledgeAcceptProposal": "server/routes/proposals/accept-proposal.ts",
+        "knowledgeRejectProposal": "server/routes/proposals/reject-proposal.ts",
+        "knowledgeWithdrawProposal": "server/routes/proposals/withdraw-proposal.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -73,13 +121,25 @@
       "types": "./client/api.ts",
       "import": "./client/api.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/knowledge-view": {
+      "types": "./client/knowledge-view.ts",
+      "import": "./client/knowledge-view.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "docs",
-    "database/README.md",
-    "README.md"
+    "README.md",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -114,29 +174,37 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/indexing": {
         "types": "./dist/client/indexing/index.d.ts",
-        "import": "./dist/client/indexing/index.js"
+        "import": "./client/indexing/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/routes": {
         "types": "./dist/client/routes.d.ts",
-        "import": "./dist/client/routes.js"
+        "import": "./client/routes.ts"
       },
       "./client/pages": {
         "types": "./dist/client/pages.d.ts",
-        "import": "./dist/client/pages.js"
+        "import": "./client/pages.ts"
       },
       "./client/api": {
         "types": "./dist/client/api.d.ts",
-        "import": "./dist/client/api.js"
+        "import": "./client/api.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/knowledge-view": {
+        "types": "./dist/client/knowledge-view.d.ts",
+        "import": "./client/knowledge-view.ts"
+      }
     }
   },
   "scripts": {

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { DatabaseExplorerClient } from '../client/database-explorer-client.js';
 import { DATABASE_EXPLORER_ACCESS } from '../client/access.js';
 import plugin from '../client/plugin.js';
-import { DATABASE_EXPLORER_PAGE } from '../server/routes/index.js';
+import { DATABASE_EXPLORER_PAGE } from '../server/index.js';
 
 describe('@nocobase/app-plugin-database-explorer Client', () => {
   it('contributes no pages', () => {

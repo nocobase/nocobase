@@ -73,7 +73,7 @@ export function RoleMembers({
   /** Where a user's permissions are checked, such as Permission check with the user picked. */
   readonly checkHref?: ((userId: string) => string) | undefined;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
   const toaster = useToaster();
   const text = useCallback(
@@ -395,7 +395,7 @@ function AddMembers({
   readonly onClose: () => void;
   readonly onAdded: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const authz = useAuthorizationClient();
   const toaster = useToaster();
   const [type, setType] = useState(types[0]?.type ?? '');

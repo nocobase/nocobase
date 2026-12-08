@@ -1,0 +1,99 @@
+import type { NotificationProviderApplicationConfig } from '@nocobase/app-plugin-notification/server';
+import {
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  dataResponse,
+  describeRoute,
+} from '@nocobase/app-server/router';
+import { Hono, type Context } from 'hono';
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import { authorizationToken } from '@nocobase/app-plugin-authorization';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  notificationApiError,
+  notificationErrorHandler,
+  notificationText,
+  NotificationChannelTestError,
+  notificationRuntimeToken,
+  channelParams,
+  testResultSchema,
+  type SettingsEnv,
+  tags,
+  manageAccess,
+  access,
+} from '@nocobase/app-plugin-notification/server/route-kit/settings';
+import {
+  defineApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+/** `POST /api/notifications/channels/:name/test`. */
+const route: AppApiRouteContribution<
+  AppPluginApplication<NotificationProviderApplicationConfig>
+> = defineApiRoutes<
+  AppPluginApplication<NotificationProviderApplicationConfig>
+>(({ container }) => {
+  const router = new Hono<SettingsEnv>();
+
+  const runtime = () => container.resolve(notificationRuntimeToken);
+  router.onError(notificationErrorHandler).post(
+    '/notifications/channels/:name/test',
+    container.resolve(authenticationToken).required(),
+    container.resolve(authorizationToken).middleware(),
+    access('manage'),
+    describeRoute({
+      tags,
+      summary: 'Send a test notification',
+      operationId: 'notificationsTestChannel',
+      description: `Sends a test message through the channel to the signed-in administrator alone: to their inbox, account address or enabled browser devices; a group channel posts a short text to its group. The send appears in the delivery log with source \`notification.test\`. ${manageAccess}`,
+      responses: {
+        200: dataResponse(testResultSchema),
+        400: apiErrorResponse(
+          400,
+          'The channel cannot send a test (`NOTIFICATION_CHANNEL_TEST_UNSUPPORTED`) or has no address or device for the administrator (`NOTIFICATION_CHANNEL_NO_RECIPIENT`).',
+        ),
+        404: apiErrorResponse(
+          404,
+          'No enabled channel has this name (`NOTIFICATION_CHANNEL_NOT_FOUND`).',
+        ),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', channelParams),
+    async (context) => {
+      const { name } = context.req.valid('param');
+      const userId = context.get('auth')!.user.id;
+      try {
+        const sent = await runtime().testChannel(name, {
+          userId,
+          title: notificationText(context as Context, 'test.title'),
+          body: notificationText(context as Context, 'test.body', {
+            channel: name,
+          }),
+        });
+        return context.json({
+          data: { notificationId: sent.notificationId, status: sent.status },
+        });
+      } catch (error) {
+        if (!(error instanceof NotificationChannelTestError)) throw error;
+        throw notificationApiError(context as Context, {
+          status:
+            error.code === 'NOTIFICATION_CHANNEL_NOT_FOUND'
+              ? 'NOT_FOUND'
+              : 'FAILED_PRECONDITION',
+          reason: error.code,
+          key: {
+            NOTIFICATION_CHANNEL_NOT_FOUND: 'errors.channelNotFound',
+            NOTIFICATION_CHANNEL_TEST_UNSUPPORTED:
+              'errors.channelTestUnsupported',
+            NOTIFICATION_CHANNEL_NO_RECIPIENT: 'errors.channelNoRecipient',
+          }[error.code],
+          params: { name },
+          cause: error,
+        });
+      }
+    },
+  );
+  return new Hono().route('/', router);
+});
+export default route;

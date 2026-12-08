@@ -256,6 +256,28 @@ describe('plugin eject --list', () => {
 });
 
 describe('plugin eject', () => {
+  it('ejects and checks a client route whose name contains a hyphen', async () => {
+    const { appRoot, pluginRoot } = await createFixture();
+    const manifestFile = path.join(pluginRoot, 'package.json');
+    const manifest = JSON.parse(await readFile(manifestFile, 'utf8')) as {
+      nocobase: { ejectable: { client: Record<string, string> } };
+    };
+    const pages = manifest.nocobase.ejectable.client;
+    pages['contact-directory'] = pages.contacts!;
+    delete pages.contacts;
+    await writeFile(manifestFile, JSON.stringify(manifest));
+
+    await ejectResult(appRoot, [PACKAGE, 'contact-directory']);
+
+    expect(await read(appRoot, LIST_COPY)).toContain(
+      'units: contact-directory',
+    );
+    expect(await read(appRoot, 'client/overrides/index.ts')).toContain(
+      "routeId: '@acme/app-plugin-crm:contact-directory'",
+    );
+    expect((await ejectResult(appRoot, ['--check'])).status).toBe('success');
+  });
+
   it('copies each file under a header, rewrites an entry import and generates both registration modules', async () => {
     const { appRoot, pluginRoot } = await createFixture();
 

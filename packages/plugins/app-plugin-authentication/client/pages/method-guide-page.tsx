@@ -12,7 +12,7 @@ import {
   methodPrompt,
   type MethodGuide,
 } from './agent-prompts.js';
-import { useAuthenticationTranslation } from './i18n.js';
+import type { useTranslation } from '@nocobase/i18n/client';
 import { PromptBox } from './prompt-box.js';
 import {
   GuideStep,
@@ -30,12 +30,13 @@ const NOTES: Record<MethodGuide, readonly string[]> = {
  * The guide to turning on two-factor authentication or passkeys: a prompt for a development agent, filled in from this
  * application's configuration, and what to expect once it is deployed. It saves nothing.
  */
-function MethodGuidePage({
+export function MethodGuideContent({
+  t,
   method,
 }: {
   readonly method: MethodGuide;
+  readonly t: ReturnType<typeof useTranslation>['t'];
 }): ReactElement {
-  const { t } = useAuthenticationTranslation();
   const settings = useAuthenticationSettings();
   const context = guideContext({
     configuredTitle: useClientApplication().config.get<unknown>('app.title'),
@@ -112,12 +113,4 @@ function MethodGuidePage({
       )}
     </SettingsPage>
   );
-}
-
-export function TwoFactorGuidePage(): ReactElement {
-  return <MethodGuidePage method='twoFactor' />;
-}
-
-export function PasskeyGuidePage(): ReactElement {
-  return <MethodGuidePage method='passkey' />;
 }

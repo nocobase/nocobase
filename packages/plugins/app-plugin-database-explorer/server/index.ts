@@ -1,5 +1,5 @@
 export { default } from './plugin.js';
-export { DATABASE_EXPLORER_PAGE } from './routes/index.js';
+export { DATABASE_EXPLORER_PAGE } from './route-kit.js';
 export {
   listConnections,
   listCollections,

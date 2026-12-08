@@ -1,13 +1,10 @@
 import {
   defineSystemSettingsRoutes,
   SYSTEM_SETTINGS_CATEGORIES,
-  SYSTEM_SETTINGS_ROUTE_PATH,
   type AppClientRoutePageDefinition,
   type AppClientSystemSettingsRoutesContribution,
 } from '@nocobase/app-client/plugins';
 import { Blocks } from 'lucide-react';
-import { createElement } from 'react';
-import { Navigate, useLocation } from 'react-router';
 
 import { PLUGINS_ACCESS } from '../shared/access.js';
 
@@ -49,19 +46,7 @@ function legacyRedirect([
     path,
     auth: 'required',
     authz: PLUGINS_ACCESS,
-    componentLoader: async () => ({
-      default: function LegacyPluginsRedirect() {
-        const { search, hash } = useLocation();
-        return createElement(Navigate, {
-          replace: true,
-          to: {
-            pathname: SYSTEM_SETTINGS_ROUTE_PATH + PLUGINS_PATH,
-            search,
-            hash,
-          },
-        });
-      },
-    }),
+    componentLoader: () => import('./pages/legacy-plugins-redirect.js'),
   };
 }
 

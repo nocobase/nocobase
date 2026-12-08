@@ -17,6 +17,19 @@
     "description": {
       "en-US": "Limit what records people can see by conditions",
       "zh-CN": "按条件限制可见范围"
+    },
+    "ejectable": {
+      "client": {},
+      "server": {
+        "authorizationListRestrictionRuleSubjects": "server/routes/restriction-rules/list-restriction-rule-subjects.ts",
+        "authorizationResolveRestrictionRuleSubjects": "server/routes/restriction-rules/resolve-restriction-rule-subjects.ts",
+        "authorizationListRestrictionRuleOptions": "server/routes/restriction-rules/list-restriction-rule-options.ts",
+        "authorizationListRestrictionRuleRecords": "server/routes/restriction-rules/list-restriction-rule-records.ts",
+        "authorizationListRestrictionRules": "server/routes/restriction-rules/list-restriction-rules.ts",
+        "authorizationCreateRestrictionRule": "server/routes/restriction-rules/create-restriction-rule.ts",
+        "authorizationUpdateRestrictionRule": "server/routes/restriction-rules/update-restriction-rule.ts",
+        "authorizationDeleteRestrictionRule": "server/routes/restriction-rules/delete-restriction-rule.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -33,12 +46,21 @@
       "types": "./client/plugin.ts",
       "import": "./client/plugin.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    }
   },
   "files": [
+    "client",
+    "server",
+    "locales",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -49,13 +71,17 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      }
     }
   },
   "scripts": {
@@ -96,6 +122,7 @@
   },
   "dependencies": {
     "@nocobase/authorization": "workspace:^",
-    "zod": "catalog:"
+    "zod": "catalog:",
+    "hono": "catalog:"
   }
 }

@@ -11,6 +11,16 @@ Read the installed `nocobase-app-plugin-authorization` Skill first for composite
 
 For a department-scoped baseline, read the application development Skill's `references/organization/permission-design.md` first. Its core works with permission sets alone, and its optional default-access section explains why a global default suits a department scope only when everyone holding the action belongs to a department.
 
+## Ejectable pages and endpoints
+
+The Default access administration endpoints can be ejected. The rule panel is contributed to Roles and permissions. To replace its containing page, eject `settingsDefaultAccess` from `authorization`.
+
+Run `pnpm nocobase plugin eject authz-default-access --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-default-access authorizationListDefaultAccessRules
+```
+
 ## Development workflow
 
 1. Identify which records every holder of a particular operation should receive by default. A read baseline can be broad while edit remains preparer-only; do not copy read defaults into write operations.
@@ -38,7 +48,7 @@ const authorization: AppConfigFactory<AuthorizationConfig> = defineAppConfig(
 export default authorization;
 ```
 
-During setup the factory registers the settings item `authorization.default-access` (group `authorization`, actions `read`, `create`, `update`, `delete`) and its routes under `/api/authorization/defaultAccess`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
+During setup the factory registers the settings item `authorization.default-access` (group `authorization`, actions `read`, `create`, `update`, `delete`). The registered Server plugin serves the routes under `/api/authorization/defaultAccess`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 

@@ -17,6 +17,17 @@
     "description": {
       "en-US": "Which plugins the application uses",
       "zh-CN": "这个应用用了哪些插件"
+    },
+    "ejectable": {
+      "client": {
+        "plugins": "client/pages/plugins-page.tsx",
+        "legacyFoundation": "client/pages/legacy-plugins-redirect.tsx",
+        "legacyCapabilities": "client/pages/legacy-plugins-redirect.tsx",
+        "legacyCapabilityDetail": "client/pages/legacy-plugins-redirect.tsx"
+      },
+      "server": {
+        "foundationListPlugins": "server/routes/plugins/list.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,7 +48,15 @@
       "types": "./client/routes.ts",
       "import": "./client/routes.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-kit": {
+      "types": "./client/page-kit.ts",
+      "import": "./client/page-kit.ts"
+    }
   },
   "imports": {
     "#components/*": {
@@ -58,9 +77,14 @@
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -71,23 +95,43 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/routes": {
         "types": "./dist/client/routes.d.ts",
-        "import": "./dist/client/routes.js"
+        "import": "./client/routes.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-kit": {
+        "types": "./dist/client/page-kit.d.ts",
+        "import": "./client/page-kit.ts"
+      }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#extensions/*": "./dist/client/extensions/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#extensions/*": {
+        "development": "./client/extensions/*.js",
+        "default": "./client/extensions/*.js"
+      }
     }
   },
   "scripts": {

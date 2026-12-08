@@ -32,8 +32,8 @@ import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 
 import { apiKey } from '../server/api-keys.js';
 import { requireSignInSession } from '../server/key-sessions.js';
-import { apiRoutes } from '../server/routes/index.js';
-import { toApiKeysApiError } from '../server/routes/errors.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
+import { toApiKeysApiError } from '../server/route-support/errors.js';
 import { scopedApiKeysToken } from '../server/tokens.js';
 import { connectOwnKeyPolicy, ScopedApiKeys } from '../server/scoped-keys.js';
 import { createApiKeyScopes, type ApiKeyScopes } from '../server/scopes.js';
@@ -874,7 +874,7 @@ describe('scoped API keys', () => {
       has: (token: unknown) => services.has(token),
       resolve: (token: unknown) => services.get(token),
     };
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container,
     } as unknown as AppPluginApplication);
     const signIn = await auth.handler(

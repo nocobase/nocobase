@@ -4,7 +4,7 @@
  * without the file plugin (or Drive) storing is 400 `FILES_UNAVAILABLE`.
  *
  * Nothing is served at the repository's access path, which is public by design: the knowledge base streams the bytes
- * itself, after checking who may read them (`routes/api.ts`).
+ * itself, after checking who may read them (`routes`).
  */
 import { Readable } from 'node:stream';
 

@@ -40,3 +40,9 @@ The plugin owns the `tableViews` table, the `/api/tableViewSettings` and `/api/t
 - With the publish permission, "Set as default for everyone" changes what a person without their own settings sees.
 - "Export" downloads the rows the table currently shows, with its visible columns.
 - A list that was not integrated looks and behaves exactly as before.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject table-views --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject table-views tableViewsGetSettings`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.

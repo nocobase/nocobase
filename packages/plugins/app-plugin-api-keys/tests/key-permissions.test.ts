@@ -31,7 +31,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { authorizationToken } from '@nocobase/app-plugin-authorization';
 
 import { apiKey } from '../server/api-keys.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
 import { connectOwnKeyPolicy, ScopedApiKeys } from '../server/scoped-keys.js';
 import { createApiKeyScopes, type ApiKeyScopes } from '../server/scopes.js';
 import { scopedApiKeysToken } from '../server/tokens.js';
@@ -1143,7 +1143,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [authenticationToken, auth],
       [scopedApiKeysToken, keys],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),
@@ -1300,7 +1300,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [authenticationToken, auth],
       [scopedApiKeysToken, keys],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),
@@ -1654,7 +1654,7 @@ describe('API key permissions in the shape of a permission set', () => {
       [scopedApiKeysToken, keys],
       [authorizationToken, authz],
     ]);
-    const router = await apiRoutes.createRouter({
+    const router = await mountApiKeyRoutes({
       container: {
         has: (token: unknown) => services.has(token),
         resolve: (token: unknown) => services.get(token),

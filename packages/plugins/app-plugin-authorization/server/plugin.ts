@@ -6,6 +6,7 @@ import {
 } from '@nocobase/app-server/plugins';
 
 import serviceProviders from './providers/index.js';
+import extensionGateway from './extension/http-gateway.js';
 import routes from './routes/index.js';
 import locales from './locales/index.js';
 
@@ -13,7 +14,7 @@ const authorizationPlugin: AppServerPlugin = defineServerPlugin({
   baseDir: path.resolve(import.meta.dirname, '..'),
   packageName: '@nocobase/app-plugin-authorization',
   serviceProviders,
-  routes,
+  routes: [...routes, extensionGateway],
   locales,
   database: {
     migrations: './database/migrations',

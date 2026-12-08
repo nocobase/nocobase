@@ -1,4 +1,11 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useState, type ReactNode } from 'react';
+
+/** An application-owned settings tab with a stable key distinct from the built-in keys. */
+export interface MailSettingsTab<TKey extends string> {
+  readonly key: TKey;
+  readonly label: string;
+  readonly content: ReactNode;
+}
 
 /**
  * The tab the page shows, kept in the address's `tab` parameter so a reload or a shared link opens the same tab, such
@@ -24,5 +31,5 @@ export function useMailPageTab<TKey extends string>(
     },
     [fallback],
   );
-  return [tab, select];
+  return [keys.includes(tab) ? tab : fallback, select];
 }

@@ -63,3 +63,11 @@ The plugin owns the access resource, its endpoints and their response shapes, an
 Connection responses never carry a password, user name, host, port, socket path, SQLite filename, TLS material, driver options, or pool settings. That list is enforced as an allow-list in `server/connection-summary.ts`, so a field a new dialect adds stays inside by default. Do not turn it into a deny-list, and do not add a locator to it because a screen looks sparse. The same restraint applies to logs: a driver error is recorded by classification only, never by message or cause.
 
 The Explorer issues no writes of its own. On a managed connection, a first collection read can initialize `__nocobase_collection_metadata`, its companion cache-version table, and the initial version row, including bookkeeping added by an upgrade. Business collections, their rows, and existing metadata documents remain unchanged; subsequent reads also leave all bookkeeping rows unchanged. External connections use a directory-backed metadata store and do not create these tables.
+
+## Ejecting pages and API routes
+
+Run `pnpm nocobase plugin eject database-explorer --list` to see the units this plugin publishes. Copy a unit into your application with `pnpm nocobase plugin eject database-explorer databaseExplorerListConnections`. The application loads its copy in place of the original.
+
+This plugin contributes no route pages.
+
+The Default template supplies its own Database Explorer page. Edit that page in the application.

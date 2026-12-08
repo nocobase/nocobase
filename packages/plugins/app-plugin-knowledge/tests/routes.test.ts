@@ -1,3 +1,11 @@
+import {
+  authorizationToken,
+  type AppAuthorization,
+} from '@nocobase/app-plugin-authorization';
+import routes from '../server/routes/index.js';
+import { knowledgeIndexingToken } from '../server/tokens.js';
+import path from 'node:path';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 /** `/api/knowledge` over the services: answers as `{ data }`, refusals in the standard error body, access by the resolver. */
 import { Auth, authenticationToken } from '@nocobase/app-plugin-authentication';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -5,7 +13,7 @@ import { ServiceContainer } from '@nocobase/service-provider';
 import type { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { NO_ACCESS } from '../server/services/access.js';
 import { knowledgeToken, knowledgeAccessToken } from '../server/tokens.js';
 import {
@@ -18,6 +26,7 @@ import {
 describe('knowledge routes', () => {
   let h: KnowledgeHarness;
   let app: Hono;
+  let pluginApp: AppPluginApplication;
   beforeEach(async () => {
     h = await createKnowledgeHarness();
     h.levels.set('admin', ADMIN);
@@ -69,14 +78,15 @@ describe('knowledge routes', () => {
             ? space
             : null,
     });
-    app = await apiRoutes.createRouter({
+    pluginApp = {
       appName: 'test',
       publicBasePath: '',
       config: {},
       paths: {},
       router: {},
       container,
-    } as AppPluginApplication);
+    } as AppPluginApplication;
+    app = await apiRoutes.createRouter(pluginApp);
   });
   afterEach(async () => {
     await h?.close();
@@ -88,6 +98,27 @@ describe('knowledge routes', () => {
       headers: { 'x-user': user, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
+
+  it('publishes ejectable sources and refuses anonymous requests on each isolated endpoint', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+    pluginApp.container.instance(authorizationToken, {
+      middleware: () => (_context, next) => next(),
+    } as AppAuthorization);
+    pluginApp.container.instance(knowledgeIndexingToken, {} as never);
+    for (const endpoint of routes) {
+      const router = await endpoint.createRouter(pluginApp);
+      const [route] = router.routes;
+      const paths = new Set(
+        router.routes.map(({ method, path }) => `${method} ${path}`),
+      );
+      expect(paths.size).toBe(1);
+      const url = route.path.replace(/:[^/]+/gu, 'missing');
+      const response = await router.request(url, { method: route.method });
+      expect(response.status, `${route.method} ${url}`).toBe(401);
+    }
+  });
 
   it('requires native authentication for capability and semantic tool requests', async () => {
     for (const [method, path, body] of [

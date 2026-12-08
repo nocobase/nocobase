@@ -5,3 +5,5 @@ export * from './api-route-overrides.js';
 export * from './app-config.js';
 export * from './app.js';
 export * from './vitest.js';
+
+export * from './ejectable-routes.js';

@@ -11,6 +11,16 @@ Read the installed `nocobase-app-plugin-authorization` Skill first for composite
 
 For a restriction assigned to a department, or to the root department for the whole company, read the application development Skill's `references/organization/permission-design.md` first. Its core works with permission sets alone and says how to keep excluded records out without this plugin; its optional restriction section covers this one.
 
+## Ejectable pages and endpoints
+
+The Restriction rules administration endpoints can be ejected. The rule panel is contributed to Roles and permissions. To replace its containing page, eject `settingsRestrictionRules` from `authorization`.
+
+Run `pnpm nocobase plugin eject authz-restriction-rules --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-restriction-rules authorizationListRestrictionRules
+```
+
 ## Development workflow
 
 1. State the invariant positively, for example "this team may access only non-confidential projects". Define who it applies to and whether it covers one operation or every path to a collection.
@@ -39,7 +49,7 @@ const authorization: AppConfigFactory<AuthorizationConfig> = defineAppConfig(
 export default authorization;
 ```
 
-During setup the factory registers the settings item `authorization.restriction-rules` (group `authorization`, actions `read`, `create`, `update`, `delete`) and its routes under `/api/authorization/restrictionRules`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
+During setup the factory registers the settings item `authorization.restriction-rules` (group `authorization`, actions `read`, `create`, `update`, `delete`). The registered Server plugin serves the routes under `/api/authorization/restrictionRules`, which the running application documents at `/api/swagger/docs` under the `Authorization` tag. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 

@@ -58,15 +58,21 @@ it('exports indexing factories from source without constructing connections or l
 });
 const root = process.env.KNOWLEDGE_TEST_PACKAGE_ROOT;
 it.skipIf(!root)(
-  'loads the actual packed public JS and ships declarations at every indexing entry',
+  'loads the packed public entries and ships their declarations',
   async () => {
     const directory = root!;
     const packed = JSON.parse(
       readFileSync(path.join(directory, 'package.json'), 'utf8'),
     );
     expect(packed.version).toBe(metadata.version);
-    for (const file of ['README.md', 'database/README.md', 'docs/indexing.md'])
+    for (const file of ['README.md', 'docs/indexing.md'])
       expect(existsSync(path.join(directory, file))).toBe(true);
+    expect(existsSync(path.join(directory, 'database'))).toBe(false);
+    for (const file of Object.values(packed.nocobase.ejectable).flatMap(
+      (units) => Object.values(units as Record<string, string>),
+    )) {
+      expect(existsSync(path.join(directory, file))).toBe(true);
+    }
     const migration = '202610210010_kb_create_indexing';
     const manifest = JSON.parse(
       readFileSync(
@@ -86,14 +92,20 @@ it.skipIf(!root)(
     });
     for (const [entry, names] of Object.entries(publicNames)) {
       const exported = packed.exports[entry];
-      expect(exported.import).toMatch(/^\.\/dist\//);
+      expect(exported.import).toMatch(
+        entry.startsWith('./client') ? /^\.\/client\/.*\.ts$/u : /^\.\/dist\//u,
+      );
       expect(existsSync(path.join(directory, exported.types))).toBe(true);
       const module = await import(
         pathToFileURL(path.join(directory, exported.import)).href
       );
       for (const name of names) expect(module).toHaveProperty(name);
     }
-    for (const entry of ['./server/tokens', './shared/indexing']) {
+    for (const entry of [
+      './server/tokens',
+      './server/route-kit',
+      './shared/indexing',
+    ]) {
       const exported = packed.exports[entry];
       expect(existsSync(path.join(directory, exported.types))).toBe(true);
       await import(pathToFileURL(path.join(directory, exported.import)).href);

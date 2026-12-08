@@ -19,8 +19,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
 import serverLocales from '../server/locales/index.js';
-import { createNotificationRouter } from '../server/router.js';
-import { apiRoutes } from '../server/routes/index.js';
+import routes from '../server/routes/index.js';
 import {
   NotificationTemplateRegistry,
   notificationTemplateRegistryToken,
@@ -30,6 +29,16 @@ import {
   type NotificationRuntime,
 } from '../server/runtime.js';
 import { NOTIFICATION_NAMESPACE } from '../server/types.js';
+const apiRoutes = {
+  async createRouter(
+    app: Parameters<(typeof routes)[number]['createRouter']>[0],
+  ) {
+    const router = new Hono();
+    for (const route of routes)
+      router.route('/', await route.createRouter(app));
+    return router;
+  },
+};
 
 describe('@nocobase/app-plugin-notification routes', () => {
   it('keeps logs on the notification settings read action', async () => {
@@ -109,11 +118,7 @@ describe('@nocobase/app-plugin-notification routes', () => {
 
 describe('API document', () => {
   it('declares every route with a unique operation', async () => {
-    const { contribution } = await createRouter({
-      logsRouter: createNotificationRouter({
-        logs: { get: vi.fn(), listDetails: vi.fn() },
-      }),
-    });
+    const { contribution } = await createRouter();
 
     expect(findUndeclaredApiRoutes(contribution)).toEqual([]);
     const document = await generateApiDocument(contribution, {
@@ -184,8 +189,6 @@ describe('API document', () => {
 interface RouterOptions {
   readonly allowed?: boolean;
   readonly authenticated?: boolean;
-  /** The runtime's log router; a stub answering an empty list by default. */
-  readonly logsRouter?: Hono;
 }
 
 async function createRouter(options: RouterOptions = {}): Promise<{
@@ -210,11 +213,6 @@ async function createRouter(options: RouterOptions = {}): Promise<{
       });
   });
   const preferencesFor = vi.fn(async () => ({ channelTypes: [], kinds: [] }));
-  let logsRouter = options.logsRouter;
-  if (!logsRouter) {
-    logsRouter = new Hono();
-    logsRouter.get('/logs', (context) => context.json({ data: [] }));
-  }
   container.instance(authenticationToken, {
     required: () => async (context, next) => {
       if (options.authenticated === false) {
@@ -234,7 +232,7 @@ async function createRouter(options: RouterOptions = {}): Promise<{
     },
   } as unknown as Authorization);
   container.instance(notificationRuntimeToken, {
-    router: logsRouter,
+    logs: { get: vi.fn(), listDetails: vi.fn(async () => []) },
     preferencesFor,
   } as unknown as NotificationRuntime);
 
