@@ -11,7 +11,7 @@ import {
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import UsersPage from '../fixtures/ejected-phone/users.js';
 import UserForm from '../fixtures/ejected-phone/user-form.js';
 import enUS from '../../client/locales/en-US.js';
@@ -47,7 +47,7 @@ async function renderUsers(route: string) {
     roleScopes: {},
     phone: '+1 555 0100',
   };
-  // A user without a phone: her card has no Phone line.
+  // A user without a phone: her Phone cell is empty.
   const carol = {
     id: 'carol',
     name: 'Carol',
@@ -92,35 +92,19 @@ async function renderUsers(route: string) {
   return { ...view, calls, writes };
 }
 
-afterEach(() => vi.unstubAllGlobals());
-
-it('shows the phone column from the list response', async () => {
+it('shows the phone column from the list response, empty for a user who has no phone', async () => {
   await renderUsers('/users');
   const table = await screen.findByRole('table');
-  expect(
-    within(table).getByRole('columnheader', { name: 'Phone' }),
-  ).toBeVisible();
-  const row = (
-    await within(table).findByRole('link', { name: 'Alice' })
-  ).closest('tr')!;
-  expect(within(row).getByText('+1 555 0100')).toBeVisible();
-});
-
-it('shows the phone line on a phone card, only for a user who has a phone', async () => {
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    matches: true,
-    media: query,
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  }));
-  await renderUsers('/users');
-  const card = (await screen.findByRole('link', { name: 'Alice' })).closest(
-    'li',
-  )!;
-  expect(within(card).getByText('Phone')).toBeVisible();
-  expect(within(card).getByText('+1 555 0100')).toBeVisible();
-  const without = screen.getByRole('link', { name: 'Carol' }).closest('li')!;
-  expect(within(without).queryByText('Phone')).toBeNull();
+  const phone = within(table)
+    .getAllByRole('columnheader')
+    .findIndex((header) => header.textContent === 'Phone');
+  expect(phone).toBeGreaterThan(-1);
+  const cells = async (name: string) =>
+    within(
+      (await within(table).findByRole('link', { name })).closest('tr')!,
+    ).getAllByRole('cell');
+  expect((await cells('Alice'))[phone]).toHaveTextContent('+1 555 0100');
+  expect((await cells('Carol'))[phone]).toBeEmptyDOMElement();
 });
 
 it('sends the phone in the same create request as the other fields', async () => {

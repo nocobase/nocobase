@@ -1,11 +1,9 @@
-// An application's ejected copy of client/pages/users/users.tsx with a Phone column and card line. Kept as close to
+// An application's ejected copy of client/pages/users/users.tsx with a Phone column. Kept as close to
 // the plugin's page as an application's copy would be: it proves the public surface is enough for that change. The
 // Phone label is the application's own key, in the application's locale files, so it is called with `{ ns: APP_NS }`.
 import {
   NewUserButton,
   UserActions,
-  UserCard,
-  UserCardField,
   UserName,
   UserRoleFilter,
   UserSearch,
@@ -18,8 +16,8 @@ import {
   type UserFormOutletContext,
 } from '@nocobase/app-plugin-users/client';
 import { APP_NS, useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, Row } from '@tanstack/react-table';
-import { useCallback, useMemo, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useMemo, type ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
 import { DataTableColumnHeader } from '#components/data-table';
@@ -30,8 +28,8 @@ import { PageHeader } from '#components/page-header';
 type User = ManagedUser & { readonly phone: string | null };
 
 /**
- * User management at `/settings/users`: the users table with search, Status and Role filters and sorting by name, a
- * card per user on a phone, and the New user dialog and Edit user drawer opening over it.
+ * User management at `/settings/users`: the users table with search, Status and Role filters and sorting by name, the
+ * filters in a sheet on a phone, and the New user dialog and Edit user drawer opening over it.
  */
 export default function UsersPage(): ReactElement {
   // The plugin's namespace, written out so that an application's locale checks see these keys are the plugin's.
@@ -86,18 +84,6 @@ export default function UsersPage(): ReactElement {
     ],
     [t, reload, assignedRoles],
   );
-  const renderCard = useCallback(
-    (row: Row<User>) => (
-      <UserCard user={row.original} roles={assignedRoles(row.original)}>
-        {row.original.phone ? (
-          <UserCardField label={t('userManagement.phone', { ns: APP_NS })}>
-            {row.original.phone}
-          </UserCardField>
-        ) : null}
-      </UserCard>
-    ),
-    [t, assignedRoles],
-  );
   const outlet: UserFormOutletContext<User> = { reload };
   return (
     <>
@@ -111,7 +97,6 @@ export default function UsersPage(): ReactElement {
         <UsersTable
           list={list}
           columns={columns}
-          renderCard={renderCard}
           search={<UserSearch list={list} />}
           filters={
             <>

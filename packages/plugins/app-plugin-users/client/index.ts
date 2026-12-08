@@ -36,8 +36,6 @@ export {
 export {
   NewUserButton,
   UserActions,
-  UserCard,
-  UserCardField,
   UserName,
   UserRoleFilter,
   UserSearch,

@@ -1,6 +1,6 @@
 import { useApiClient, useSubmission, useToaster } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { Column, ColumnDef, Row } from '@tanstack/react-table';
+import type { ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
@@ -64,59 +64,6 @@ export function UserStatus({
     <StatusBadge tone={user.disabledAt ? 'neutral' : 'success'}>
       {t(user.disabledAt ? 'management.disabled' : 'management.enabled')}
     </StatusBadge>
-  );
-}
-
-/** One more label and value line in a {@link UserCard}, such as a field an application adds to its users. */
-export function UserCardField({
-  label,
-  children,
-}: {
-  readonly label: ReactNode;
-  readonly children?: ReactNode;
-}): ReactElement {
-  return (
-    <>
-      <dt className='text-muted-foreground'>{label}</dt>
-      <dd className='min-w-0 break-words'>{children}</dd>
-    </>
-  );
-}
-
-/**
- * A user as one phone card: name and status, then email and assigned roles, then `children` (each a
- * {@link UserCardField}). `UsersTable` adds the row's actions menu.
- */
-export function UserCard({
-  user,
-  roles,
-  children,
-}: {
-  readonly user: ManagedUser;
-  /** The assigned roles text, `list.assignedRoles(user)`. */
-  readonly roles: string;
-  readonly children?: ReactNode;
-}): ReactElement {
-  const { t } = useTranslation(USERS_NAMESPACE);
-  return (
-    <div className='flex flex-col gap-2 rounded-lg border p-4'>
-      <div className='flex flex-wrap items-center gap-2'>
-        <span className='min-w-0 break-words'>
-          <UserName user={user} />
-        </span>
-        <UserStatus user={user} />
-      </div>
-      <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm'>
-        <dt className='text-muted-foreground'>{t('management.email')}</dt>
-        <dd className='min-w-0 truncate' title={user.email}>
-          {user.email}
-        </dd>
-        <UserCardField label={t('management.assignedRoles')}>
-          {roles}
-        </UserCardField>
-        {children}
-      </dl>
-    </div>
   );
 }
 
@@ -355,10 +302,8 @@ export function UsersReturnLink({
 
 export interface UsersTableProps<TUser extends ManagedUser = ManagedUser> {
   readonly list: UsersList<TUser>;
-  /** The columns, in order. A column with id `actions` (normally {@link UserActions}) also shows on each phone card. */
+  /** The columns, in order, normally ending with an `actions` column of {@link UserActions}. */
   readonly columns: ColumnDef<TUser>[];
-  /** A row as a phone card, normally a {@link UserCard}; without it phones show the table. */
-  readonly renderCard?: (row: Row<TUser>) => ReactNode;
   /** The search box, normally {@link UserSearch}. */
   readonly search?: ReactNode;
   /** The filters, normally {@link UserStatusFilter} and {@link UserRoleFilter}. */
@@ -368,24 +313,18 @@ export interface UsersTableProps<TUser extends ManagedUser = ManagedUser> {
 }
 
 /**
- * The users table of `list`: its rows, pagination, sorting, loading, empty, failure and recovery states, the phone's
- * cards and filter sheet, and the notices about the role filter and the role scopes above it.
+ * The users table of `list` on every width: its rows, pagination, sorting, loading, empty, failure and recovery states,
+ * the phone's filter sheet, and the notices about the role filter and the role scopes above it.
  */
 export function UsersTable<TUser extends ManagedUser = ManagedUser>({
   list,
   columns,
-  renderCard,
   search,
   filters,
   filterCount,
 }: UsersTableProps<TUser>): ReactElement {
   const { t } = useTranslation(USERS_NAMESPACE);
   const { table } = list;
-  const columnLabel = (column: Column<TUser, unknown>): ReactNode => {
-    if (column.id === 'name') return t('management.name');
-    const header = column.columnDef.header;
-    return typeof header === 'string' ? header : column.id;
-  };
   return (
     <>
       {table.roleFilterIncomplete && (
@@ -422,8 +361,6 @@ export function UsersTable<TUser extends ManagedUser = ManagedUser>({
         search={search}
         filters={filters}
         filterCount={filterCount ?? table.filterCount}
-        getColumnLabel={columnLabel}
-        renderCard={renderCard}
       />
     </>
   );

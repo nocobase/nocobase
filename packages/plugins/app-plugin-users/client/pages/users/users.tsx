@@ -1,7 +1,6 @@
 import {
   NewUserButton,
   UserActions,
-  UserCard,
   UserName,
   UserRoleFilter,
   UserSearch,
@@ -14,8 +13,8 @@ import {
   type UserFormOutletContext,
 } from '@nocobase/app-plugin-users/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import type { ColumnDef, Row } from '@tanstack/react-table';
-import { useCallback, useMemo, type ReactElement } from 'react';
+import type { ColumnDef } from '@tanstack/react-table';
+import { useMemo, type ReactElement } from 'react';
 import { Outlet } from 'react-router';
 
 import { DataTableColumnHeader } from '#components/data-table';
@@ -26,8 +25,8 @@ import { PageHeader } from '#components/page-header';
 type User = ManagedUser;
 
 /**
- * User management at `/settings/users`: the users table with search, Status and Role filters and sorting by name, a
- * card per user on a phone, and the New user dialog and Edit user drawer opening over it.
+ * User management at `/settings/users`: the users table with search, Status and Role filters and sorting by name, the
+ * filters in a sheet on a phone, and the New user dialog and Edit user drawer opening over it.
  */
 export default function UsersPage(): ReactElement {
   // The plugin's namespace, written out so that an application's locale checks see these keys are the plugin's.
@@ -77,12 +76,6 @@ export default function UsersPage(): ReactElement {
     ],
     [t, reload, assignedRoles],
   );
-  const renderCard = useCallback(
-    (row: Row<User>) => (
-      <UserCard user={row.original} roles={assignedRoles(row.original)} />
-    ),
-    [assignedRoles],
-  );
   const outlet: UserFormOutletContext<User> = { reload };
   return (
     <>
@@ -96,7 +89,6 @@ export default function UsersPage(): ReactElement {
         <UsersTable
           list={list}
           columns={columns}
-          renderCard={renderCard}
           search={<UserSearch list={list} />}
           filters={
             <>
