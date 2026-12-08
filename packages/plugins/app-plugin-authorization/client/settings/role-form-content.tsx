@@ -7,7 +7,7 @@ import {
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
-import { useTranslation } from '@nocobase/i18n/client';
+import type { useTranslation } from '@nocobase/i18n/client';
 import { useAuthorizationClient } from '../use-authorization-client.js';
 import {
   type AuthorizationOptionsResponse,
@@ -83,12 +83,13 @@ export interface RolesOutletContext {
   readonly base: string;
 }
 
-function RoleEditor(): ReactElement {
+type Translate = ReturnType<typeof useTranslation>['t'];
+
+function RoleEditor({ t }: { readonly t: Translate }): ReactElement {
   const { key } = useParams();
   const [search] = useSearchParams();
   const copyFrom = key ? undefined : (search.get('copy') ?? undefined);
   const creating = !key;
-  const { t } = useTranslation();
   const app = useClientApplication();
   const authz = useAuthorizationClient();
   const toaster = useToaster();
@@ -803,8 +804,13 @@ function useAllowedRoleTabs(): readonly RoleTab[] {
 
 const NO_ROLE_TABS: readonly RoleTab[] = [];
 
-export function RoleFormContent(): ReactElement {
+/** Opens the editor for the role or copy named by the application route. */
+export function RoleFormContent({
+  t,
+}: {
+  readonly t: Translate;
+}): ReactElement {
   const { key } = useParams();
   const [search] = useSearchParams();
-  return <RoleEditor key={key ?? `$new:${search.get('copy') ?? ''}`} />;
+  return <RoleEditor key={key ?? `$new:${search.get('copy') ?? ''}`} t={t} />;
 }
