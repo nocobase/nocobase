@@ -137,7 +137,8 @@
     "CLAUDE.md",
     "playwright.config.ts",
     "scripts/build.mjs",
-    "scripts/check-packages.mjs"
+    "scripts/check-packages.mjs",
+    "scripts/lint-ui.mjs"
   ],
   "publishConfig": {
     "access": "public"
@@ -155,7 +156,7 @@
     "check": "pnpm check:packages && pnpm lint && pnpm format:check && pnpm typecheck && pnpm test && pnpm build",
     "fix": "pnpm lint:fix && pnpm format",
     "typecheck": "tsc -b tsconfig.json tsconfig.node.json tsconfig.server.json --noEmit --checkers 1",
-    "lint": "oxlint --type-aware --deny-warnings",
+    "lint": "oxlint --type-aware --deny-warnings && node scripts/lint-ui.mjs",
     "lint:fix": "oxlint --type-aware --deny-warnings --fix",
     "format": "prettier . --write",
     "format:check": "prettier . --check",
