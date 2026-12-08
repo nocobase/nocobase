@@ -11,7 +11,6 @@ import {
   createSecretsService,
   type SecretsService,
 } from '@nocobase/app-server/secrets';
-import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createTestI18nRuntime } from '@nocobase/i18n/testing';
 import { createI18nMiddleware } from '@nocobase/i18n/server';
 import serverLocales from '../server/locales/index.js';
@@ -21,7 +20,6 @@ import path from 'node:path';
 import {
   HEADERS,
   PROTOCOL_VERSION,
-  ProtocolError,
   RUNNER_ROUTES,
   type ClaimRequest,
   type RegisterRequest,
@@ -33,14 +31,8 @@ import {
 } from '@nocobase/agent-protocol';
 import { createTestDatabase } from '@nocobase/app-testing/server';
 import type { DatabaseManager, MigrationSource } from '@nocobase/db';
-import { type MiddlewareHandler, Hono } from 'hono';
+import { Hono } from 'hono';
 
-import type {
-  BusinessKey,
-  Scope,
-  SettingsAction,
-  SettingsItem,
-} from '../shared/access.js';
 import type { AgentStatus, RunnerModelEntry } from '../shared/agents.js';
 import type { ModelServiceView } from '../shared/models.js';
 import { agentsRepo } from '../server/core/agents/agent.store.js';
@@ -77,22 +69,11 @@ import type {
   SubjectDir,
   SubjectScope,
 } from '../server/core/runs/index.js';
-import {
-  createAdminRoutes,
-  type AdminEnv,
-} from '../server/route-compat/admin.js';
 import type { SkillPolicy, UsagePolicy } from '../server/tokens.js';
-import { createChatRoutes } from '../server/route-compat/chat.js';
-import { createModelRoutes } from '../server/route-compat/models.js';
-import { createRunRoutes } from '../server/route-compat/run.js';
-import { createRunRequestRoutes } from '../server/route-compat/run-requests.js';
-import { createRosterRoutes } from '../server/route-compat/roster.js';
 import {
-  createAdminRoutes as createRunnersAdminRoutes,
-  type AdminEnv as RunnersAdminEnv,
-} from '../server/route-compat/runner-admin.js';
-import { createDistRoutes } from '../server/route-compat/dist.js';
-import { createRunnerRoutes } from '../server/route-compat/runner.js';
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 import type { OnlineAgentRecoveryConfig } from '../server/online/agent/types.js';
 
 const MIGRATIONS = path.resolve(import.meta.dirname, '../database/migrations');
@@ -364,6 +345,7 @@ export async function createHarness(
     basePath: () => '/main',
     // The application the tests stand in for: Acme, with its `acme` CLI.
     app: { id: 'acme', name: 'Acme' },
+    cli: { name: 'acme' },
     skillDisk: () => disk,
     ...(options.dist ? { dist: options.dist } : {}),
     ...(options.retryBaseDelayMs === undefined
@@ -490,90 +472,6 @@ export async function createHarness(
     },
   });
 
-  const guard: MiddlewareHandler<AdminEnv> = async (context, next) => {
-    const user = context.req.header('x-test-user');
-    if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    const grants = (context.req.header('x-test-can') ?? '')
-      .split(',')
-      .filter(Boolean);
-    // `agents.agents/edit=related`: the levels of business actions; `related` reaches the caller alone.
-    const levels = new Map(
-      (context.req.header('x-test-scope') ?? '')
-        .split(',')
-        .filter(Boolean)
-        .map((entry) => entry.split('=') as [string, string]),
-    );
-    context.set('caller', {
-      userId: user,
-      onlineContext: {
-        user: { id: user },
-        credentials: { kind: 'test-session', userId: user },
-        authorization: {
-          identity: { principal: { type: 'user', id: user } },
-        } as AuthorizationContext,
-      },
-      can: (item: SettingsItem, action: SettingsAction) =>
-        Promise.resolve(
-          grants.includes(`${item}/${action}`) ||
-            (action === 'read' && grants.includes(`${item}/manage`)),
-        ),
-      scope: (key: BusinessKey) => {
-        const level = levels.get(key) ?? 'none';
-        return Promise.resolve(
-          (level === 'related' ? { users: [user] } : level) as Scope,
-        );
-      },
-      // `x-test-roles`: the caller's permission sets; `x-test-unrestricted: yes` (root) chats with every agent.
-      chatAudience: () =>
-        Promise.resolve(
-          context.req.header('x-test-unrestricted') === 'yes'
-            ? ('all' as const)
-            : new Set(
-                (context.req.header('x-test-roles') ?? '')
-                  .split(',')
-                  .filter(Boolean),
-              ),
-        ),
-    });
-    await next();
-  };
-  // A person as `guard` has it, or a run by its token: the run's owner, and the subject it works on.
-  const personOrRun: MiddlewareHandler<AdminEnv> = async (context, next) => {
-    const token = context.req.header(HEADERS.runToken);
-    if (!token) return guard(context, next);
-    const { run } = await services.runs.authenticateToken(token);
-    context.set('caller', {
-      userId: run.actorUserId,
-      can: () => Promise.resolve(false),
-      scope: () => Promise.resolve('none' as Scope),
-      chatAudience: () => Promise.resolve(new Set<string>()),
-      run: {
-        id: run.id,
-        subjectKind: run.subjectKind,
-        subjectId: run.subjectId,
-      },
-    });
-    await next();
-  };
-  const runnersGuard: MiddlewareHandler<RunnersAdminEnv> = async (
-    context,
-    next,
-  ) => {
-    const user = context.req.header('x-test-user');
-    if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    const grants = (context.req.header('x-test-can') ?? '')
-      .split(',')
-      .filter(Boolean);
-    context.set('caller', {
-      userId: user,
-      can: (item, action) =>
-        Promise.resolve(
-          grants.includes(`${item}/${action}`) ||
-            (action === 'read' && grants.includes(`${item}/manage`)),
-        ),
-    });
-    await next();
-  };
   const app = new Hono();
   app.use(
     '*',
@@ -581,36 +479,10 @@ export async function createHarness(
       await createTestI18nRuntime({ namespaces: { [PACKAGE]: serverLocales } }),
     ),
   );
-  app.route(
-    '/agents/runners',
-    createRunnerRoutes(runners, { pollTimeoutMs: 200 }),
-  );
-  app.route('/agents/runners', createRunnersAdminRoutes(runners, runnersGuard));
-  app.route(
-    '/agents/dist',
-    createDistRoutes(runners, {
-      authenticatePerson: async (context, next) => {
-        if (!context.req.header('x-test-user'))
-          throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-        await next();
-      },
-      person: runnersGuard,
-    }),
-  );
-  app.route('/agents', createRunRoutes(services));
-  app.route('/agents', createRunRequestRoutes(services, guard));
-  app.route('/agents', createRosterRoutes(services, guard));
-  app.route('/agents', createChatRoutes(services, guard, personOrRun));
-  app.route('/agents', createModelRoutes(services, guard));
-  app.route(
-    '/agents',
-    createAdminRoutes(
-      services,
-      guard,
-      guard,
-      () => options.skillPolicy,
-      () => options.usagePolicy,
-    ),
+  await createAgentsRouter(
+    createAgentsTestApplication(services, options),
+    undefined,
+    app,
   );
 
   const request: Harness['request'] = async (method, url, options = {}) => {

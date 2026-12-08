@@ -1,4 +1,5 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { Hono } from 'hono';
 import {
   defineApiRoutes,
   type AppApiRouteContribution,
@@ -7,48 +8,36 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { Hono, MiddlewareHandler } from 'hono';
 
 import {
+  errorHandler,
   chatRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-type Agents = chatRoutes.Agents;
-const { domainRouter, tags, ChatSettingsSchema } = chatRoutes;
-type AdminEnv = chatRoutes.AdminEnv;
+const { tags, ChatSettingsSchema } = chatRoutes;
 
-export function createRoute(
-  services: Agents,
-  guard: MiddlewareHandler<AdminEnv>,
-): Hono<AdminEnv> {
-  const router = domainRouter<AdminEnv>();
-
-  const { chat } = chatRoutes.chatRequestHelpers(services);
-
-  return router.get(
-    '/agents/chatSettings',
-    guard,
-    describeRoute({
-      tags,
-      summary: "Get the team's chat settings",
-      operationId: 'agentsGetChatSettings',
-      ...cliRoute({ command: 'conversation settings get' }),
-      responses: {
-        200: dataResponse(ChatSettingsSchema),
-        ...apiErrorResponses,
-      },
-    }),
-    async (context) => context.json({ data: await chat.settings() }),
-  );
-}
 /** GET /api/agents/chatSettings. */
 const agentsGetChatSettings: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(
-    ({ container }) =>
-      createRoute(
-        container.resolve(agentsToken),
-        agentsGuards(container).person,
-      ) as unknown as Hono,
-  );
+  defineApiRoutes(({ container }) => {
+    const services = container.resolve(agentsToken);
+    const { chat } = chatRoutes.chatRequestHelpers(services);
+
+    return new Hono().onError(errorHandler).get(
+      '/agents/chatSettings',
+      agentsGuards(container).person,
+      describeRoute({
+        tags,
+        summary: "Get the team's chat settings",
+        operationId: 'agentsGetChatSettings',
+        ...cliRoute({ command: 'conversation settings get' }),
+        responses: {
+          200: dataResponse(ChatSettingsSchema),
+          ...apiErrorResponses,
+        },
+      }),
+      async (context) => context.json({ data: await chat.settings() }),
+    );
+  });
+
 export default agentsGetChatSettings;

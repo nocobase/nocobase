@@ -1,4 +1,5 @@
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import { Hono } from 'hono';
 import {
   defineApiRoutes,
   type AppApiRouteContribution,
@@ -7,49 +8,37 @@ import {
   dataResponse,
   describeRoute,
 } from '@nocobase/app-server/router';
-import type { Hono, MiddlewareHandler } from 'hono';
 
 import {
+  errorHandler,
   chatRoutes,
   agentsGuards,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
-type Agents = chatRoutes.Agents;
-const { domainRouter, tags, ChatDefaultAgentSchema } = chatRoutes;
-type AdminEnv = chatRoutes.AdminEnv;
+const { tags, ChatDefaultAgentSchema } = chatRoutes;
 
-export function createRoute(
-  services: Agents,
-  guard: MiddlewareHandler<AdminEnv>,
-): Hono<AdminEnv> {
-  const router = domainRouter<AdminEnv>();
-
-  const { chat, me } = chatRoutes.chatRequestHelpers(services);
-
-  return router.get(
-    '/agents/chatPreferences',
-    guard,
-    describeRoute({
-      tags,
-      summary: "Get the caller's chat preferences",
-      operationId: 'agentsGetChatPreferences',
-      ...cliRoute({ command: 'conversation preferences get' }),
-      responses: {
-        200: dataResponse(ChatDefaultAgentSchema),
-        ...apiErrorResponses,
-      },
-    }),
-    async (context) =>
-      context.json({ data: await chat.preferences(me(context)) }),
-  );
-}
 /** GET /api/agents/chatPreferences. */
 const agentsGetChatPreferences: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(
-    ({ container }) =>
-      createRoute(
-        container.resolve(agentsToken),
-        agentsGuards(container).person,
-      ) as unknown as Hono,
-  );
+  defineApiRoutes(({ container }) => {
+    const services = container.resolve(agentsToken);
+    const { chat, me } = chatRoutes.chatRequestHelpers(services);
+
+    return new Hono().onError(errorHandler).get(
+      '/agents/chatPreferences',
+      agentsGuards(container).person,
+      describeRoute({
+        tags,
+        summary: "Get the caller's chat preferences",
+        operationId: 'agentsGetChatPreferences',
+        ...cliRoute({ command: 'conversation preferences get' }),
+        responses: {
+          200: dataResponse(ChatDefaultAgentSchema),
+          ...apiErrorResponses,
+        },
+      }),
+      async (context) =>
+        context.json({ data: await chat.preferences(me(context)) }),
+    );
+  });
+
 export default agentsGetChatPreferences;

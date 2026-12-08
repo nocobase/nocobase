@@ -10,6 +10,7 @@ import {
   type ApiResponseObject,
   type OpenAPIV3_1,
 } from '@nocobase/app-server/router';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import { type Context, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import {
@@ -24,7 +25,7 @@ import { type ChatAudience } from '../../shared/agents.js';
 import { type Run } from '../../shared/runs.js';
 import { type VariableScope } from '../../shared/variables.js';
 import { type Agents } from '../composition.js';
-import { type SkillPolicy, type UsagePolicy } from '../tokens.js';
+import { skillPolicyToken, usagePolicyToken } from '../tokens.js';
 import {
   runMachineViewerFor,
   type RunMachineViewer,
@@ -187,8 +188,7 @@ export interface ScopedEnv {
 /** Shared request helpers for admin endpoints. */
 export function adminRequestHelpers(
   services: Agents,
-  skillPolicy: () => SkillPolicy | undefined = () => undefined,
-  usagePolicy: () => UsagePolicy | undefined = () => undefined,
+  container: AppPluginApplication['container'],
 ): {
   policyAllows: (
     action: 'canEdit' | 'canDelete',
@@ -230,7 +230,9 @@ export function adminRequestHelpers(
     action: 'canEdit' | 'canDelete',
     skill: Skill,
   ): Promise<boolean> => {
-    const check = skillPolicy()?.[action];
+    const check = container.has(skillPolicyToken)
+      ? container.resolve(skillPolicyToken)[action]
+      : undefined;
     return check ? await check(skill) : true;
   };
   const protectedSkill = (what: string) =>
@@ -419,7 +421,9 @@ export function adminRequestHelpers(
    * usage policy admits instead; everyone else, a reader of agents included, sees the runs they started or own.
    */
   const usageOfAll = async (who: AdminCaller): Promise<boolean> => {
-    const policy = usagePolicy();
+    const policy = container.has(usagePolicyToken)
+      ? container.resolve(usagePolicyToken)
+      : undefined;
     return policy
       ? await policy.coversAllRuns(who)
       : await who.can('agents.prices', 'read');

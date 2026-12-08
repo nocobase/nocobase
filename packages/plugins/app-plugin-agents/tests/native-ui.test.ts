@@ -18,7 +18,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Chat } from '@ai-sdk/react';
 import { APICallError, DefaultChatTransport, isToolUIPart } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
-import { Hono, type MiddlewareHandler } from 'hono';
 import { z } from 'zod';
 import type { AuthorizationContext } from '@nocobase/authorization/core';
 import { createSandboxProvider } from '../server/online/sandbox/provider.js';
@@ -26,10 +25,12 @@ import { createHarness, type Harness } from './harness.js';
 import { OnlineAgentService } from '../server/online/agent/service.js';
 import { createSessionManager } from '../server/online/agent/persistence/manager.js';
 import { createChatAttachments } from '../server/core/conversations/attachments.js';
-import { createChatRoutes } from '../server/route-compat/chat.js';
+import {
+  createAgentsRouter,
+  createAgentsTestApplication,
+} from './helpers/api-routes.js';
 import { ProtocolError } from '../server/kernel/errors.js';
 import { jsonSafe } from '../server/online/agent/messages/json.js';
-import type { AdminEnv } from '../server/route-compat/admin.js';
 import type { AppUIMessage } from '../shared/online-agent.js';
 import { modelFailureDiagnostic } from '../server/online/gateway.js';
 
@@ -178,25 +179,12 @@ async function fixture(
         )
       ).some(Boolean),
   );
-  const guard: MiddlewareHandler<AdminEnv> = async (c, next) => {
-    const user = c.req.header('x-user');
-    if (!user) throw new ProtocolError('UNAUTHORIZED', 'Sign in first.');
-    c.set('caller', {
-      userId: user,
-      can: async (item, action) =>
-        c.req.header('x-manage-model-services') === 'true' &&
-        item === 'agents.services' &&
-        action === 'manage',
-      scope: async () => 'none',
-      chatAudience: async () => 'all' as const,
-      onlineContext: actor(user),
-    });
-    await next();
-  };
   const appFor = (service: OnlineAgentService) =>
-    new Hono().route(
-      '/agents',
-      createChatRoutes({ ...h.services, onlineAgent: service }, guard),
+    createAgentsRouter(
+      createAgentsTestApplication(
+        { ...h.services, onlineAgent: service },
+        { allowAllChats: true },
+      ),
     );
   let app = appFor(service);
   const request = (
@@ -206,15 +194,19 @@ async function fixture(
     user = 'alice',
     manageModelServices = false,
   ) =>
-    app.request(`/agents${path}`, {
-      method,
-      headers: {
-        'content-type': 'application/json',
-        'x-user': user,
-        'x-manage-model-services': String(manageModelServices),
-      },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    });
+    app.then((router) =>
+      router.request(`/agents${path}`, {
+        method,
+        headers: {
+          'content-type': 'application/json',
+          'x-test-user': user,
+          ...(manageModelServices
+            ? { 'x-test-can': 'agents.services/manage' }
+            : {}),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      }),
+    );
   const agent = await service.realtime(actor(), {
     tool: tool ? ['business'] : [],
   });
@@ -229,8 +221,9 @@ async function fixture(
       messages: initial,
       transport: new DefaultChatTransport<AppUIMessage>({
         api: `http://fixture/agents${base}/messages`,
-        headers: { 'x-user': 'alice' },
-        fetch: async (input, init) => target.request(new Request(input, init)),
+        headers: { 'x-test-user': 'alice' },
+        fetch: async (input, init) =>
+          (await target).request(new Request(input, init)),
         prepareReconnectToStreamRequest: () => ({
           api: `http://fixture/agents${base}/events`,
         }),

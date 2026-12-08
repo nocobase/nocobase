@@ -4,37 +4,31 @@ import {
   describeRoute,
   type AppApiRouteContribution,
 } from '@nocobase/app-server/router';
-import type { Env, Hono, MiddlewareHandler } from 'hono';
+import { Hono, type MiddlewareHandler } from 'hono';
 import {
+  errorHandler,
   distributionOpenapi,
-  domainRouter,
   requireDistributionAccess,
-  type Agents,
 } from '@nocobase/app-plugin-agents/server/route-kit';
 import { agentsToken } from '@nocobase/app-plugin-agents/server/tokens';
 import { authenticationToken } from '@nocobase/app-plugin-authentication';
 
-export function createRoute(
-  services: Pick<Agents, 'runners' | 'dist' | 'downloadTokens'>,
-  fallback?: MiddlewareHandler,
-): Hono<Env> {
-  return domainRouter<Env>().get(
-    '/agents/dist/manifest',
-    requireDistributionAccess(services, fallback),
-    describeRoute(distributionOpenapi.manifest),
-    async (context) => context.json({ data: await services.dist.manifest() }),
-  );
-}
-
 /** GET /api/agents/dist/manifest. */
 const agentsGetDistManifest: AppApiRouteContribution<AppPluginApplication> =
-  defineApiRoutes(
-    (app) =>
-      createRoute(
-        app.container.resolve(agentsToken),
-        app.container
-          .resolve(authenticationToken)
-          .required({ scopedKeys: true }) as MiddlewareHandler,
-      ) as unknown as Hono,
-  );
+  defineApiRoutes((app) => {
+    const services = app.container.resolve(agentsToken);
+    const fallback = app.container
+      .resolve(authenticationToken)
+      .required({ scopedKeys: true }) as MiddlewareHandler;
+    return new Hono()
+      .onError(errorHandler)
+      .get(
+        '/agents/dist/manifest',
+        requireDistributionAccess(services, fallback),
+        describeRoute(distributionOpenapi.manifest),
+        async (context) =>
+          context.json({ data: await services.dist.manifest() }),
+      );
+  });
+
 export default agentsGetDistManifest;
