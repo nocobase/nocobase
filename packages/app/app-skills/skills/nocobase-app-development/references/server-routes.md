@@ -280,36 +280,9 @@ export default routes;
 
 Declaration modules must not connect to the database, start workers, or execute route factories at import time.
 
-## Take over a plugin's API route
+## Replace a route the application does not own
 
-Never register a plugin's endpoint again in `server/routes/`: start fails with `Duplicate API route`, and the message says to use `nocobase plugin eject`. When a plugin lists the endpoint as ejectable (`pnpm nocobase plugin eject <package> --list`; a server unit is named by its OpenAPI `operationId`, such as `usersUpdateUser`), eject it:
-
-```bash
-pnpm nocobase plugin eject @nocobase/app-plugin-users usersUpdateUser
-```
-
-The copy lands in `server/overrides/<package>/<path below the plugin's server/>`, such as `server/overrides/@nocobase/app-plugin-users/routes/users/update.ts`, and the command regenerates `server/overrides/index.ts`, which `server/runtime.ts` passes to `defineAppRuntime()` as `apiRouteOverrides`. An override replaces the plugin's endpoint with the same method and path where the plugin mounted it, so matching order is unchanged and every other route of the plugin, its router-level middleware included, stays the plugin's. The API document, the CLI route metadata and `app.overriddenApiRoutes` describe the override.
-
-Rules for a copy:
-
-- Keep the header line, the method and the path, and do not edit `server/overrides/index.ts`; the command owns both.
-- Keep every middleware inline on the route, in order: authentication and authorization first, then audit and the validators. Do not remove a guard, add a `use()` or a wildcard, or register a second path in the file: an override registers its one endpoint and nothing else.
-- Only add to the contract: extend the plugin's Zod schemas with `.extend()` for an accepted or returned field, declare it in `describeRoute()`, and keep every field, status and error the endpoint already has. Unknown fields stay rejected.
-- Write what the route adds in the transaction the plugin's helper provides, so it commits with the plugin's change; the plugin's Skill names the helper, such as `submitUserChange(..., { transaction: true })` for users.
-- Import application code by a relative path from the copy; the server has no `#` alias.
-- Test what the copy adds through the started application, as [testing through the whole application](testing.md#testing-through-the-whole-application) describes: the added field, the unpermitted `403`, and an unknown field still `400`. The template's `tests/server/plugin-route-overrides.test.ts` already sends an anonymous request to every override and expects `401`, and `tests/project/plugin-overrides.test.ts` runs the `--check` consistency check. A test that starts the runtime without the plugins builds it with `runtimeWithoutPlugins()` from `tests/helpers/reduced-runtime.ts`, which leaves the overrides out too.
-
-What start-up errors about overrides mean:
-
-| Message contains                                                                     | Cause and fix                                                                                                                                                                                                                                                                |
-| ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `overrides nothing: no plugin registers <METHOD> <path>`                             | The plugin no longer has that endpoint (an upgrade renamed or removed it), or the plugin is not registered. Run `pnpm nocobase plugin eject --status`, compare the copy with the installed source and re-eject or remove it.                                                 |
-| `one of the application's own routes`                                                | An override targets an application route; change that route where it is defined.                                                                                                                                                                                             |
-| `is overridden twice`                                                                | Two overrides replace one endpoint; remove one.                                                                                                                                                                                                                              |
-| `answers every method`, `registers no endpoint`, `which is not one of its endpoints` | The copy registers more or other than its one endpoint; restore the plugin's shape with inline middleware.                                                                                                                                                                   |
-| `API route override ... could not build its router: ...`                             | The override's factory failed, most often because the plugin whose route it overrides is not registered, as in a test started with a reduced plugin list; leave that plugin's overrides out of `apiRouteOverrides` (`runtimeWithoutPlugins()` in the template's tests does). |
-
-`pnpm nocobase plugin eject <package> <unit...> --remove` gives the endpoint back to the plugin.
+Never register a plugin's or the framework's endpoint again in `server/routes/`: start fails with `Duplicate API route`. Eject it, or write the replacement under `server/overrides/_app/`, as [plugin overrides](plugin-overrides.md) describes. An override takes the place of the route with the same method and path, so matching order does not change and the plugin's other routes stay its own; under a catch-all route such as `/auth/*` it takes that one path. The API document and `app.overriddenApiRoutes` describe the override.
 
 ## Calling from the browser
 

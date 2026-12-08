@@ -444,17 +444,8 @@ When the user asks to disable or hide a feature, make it reversible by default:
 Do not declare a plugin's own page route a second time: registering another `/install` is a conflict, not a customization. Pick one of these, in order of preference:
 
 1. **Plugin options**: when the plugin supports them, pass options where the plugin is registered in `client/plugins.ts`; the plugin's README lists the options it accepts.
-2. **Eject the page** when the plugin lists it as ejectable: `pnpm nocobase plugin eject <package> --list` shows the plugin's ejectable units (a page is named by its route name, such as `settingsUsers`). This is how to add to a plugin page, such as a column or a form field.
-3. **A hand-written route override**, only for a page the plugin does not make ejectable or one you replace with a different page.
-
-### Eject a plugin page
-
-```bash
-pnpm nocobase plugin eject @nocobase/app-plugin-users --list
-pnpm nocobase plugin eject @nocobase/app-plugin-users settingsUsers
-```
-
-The command copies the page's source file from the installed package to `client/overrides/<package>/<path below the plugin's client/>`, such as `client/overrides/@nocobase/app-plugin-users/pages/users/users.tsx`, and regenerates `client/overrides/index.ts`, which `client/runtime.ts` already passes as `routeComponentOverrides`. The copy is the plugin's file below a one-line header recording the package, version, source path, hash and units; edit the copy, never the header and never `index.ts`, which the command owns; `pnpm nocobase plugin eject --sync` regenerates both index files from the copies if one was edited or lost. The generated entry declares `presentation: 'inherit'`, so the copy keeps the route's dialog, drawer or child-page container, its path, access and breadcrumb. The copy imports the plugin's building blocks from its public entry and generic UI through `#components/*`, `#hooks/*` and `#lib/*`, which resolve to the application's own copies; the command warns about a `#` import with no file in the application. Change only what the task needs: whatever the copy imports keeps following the plugin's upgrades. A copy translates in the plugin's namespace; look up the keys the application adds with `t('<key>', { ns: APP_NS })` (`APP_NS` from `@nocobase/i18n/client`) and put them in the application's locale files; `tests/client/app-locale-coverage.test.ts` checks those keys, and a page test renders the copy with `namespace` set to the plugin's package name and `application: { namespace: packageMetadata.name, resources: locales }` in `renderWithApp()`. `pnpm nocobase plugin eject <package> <unit...> --remove` gives the page back to the plugin. A page whose change needs its API to return or accept more ejects the API route too ([taking over a plugin's API route](../../server-routes.md#take-over-a-plugins-api-route)); the plugin's Skill has the worked example, such as `nocobase-app-plugin-users`' "Add a field to user management".
+2. **Eject the page** when `pnpm nocobase plugin eject <package> --list` names it: the application gets the plugin's page file to edit, which is how a column or a form field is added. See [plugin overrides](../../plugin-overrides.md).
+3. **A hand-written route override**, for a page that cannot be ejected or one replaced by a different page.
 
 ### A hand-written route override
 

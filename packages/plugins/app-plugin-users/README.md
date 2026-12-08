@@ -26,7 +26,7 @@ Users does not create roles or grant access by itself.
 
 ## Customizing User management
 
-The pages and the user API routes are ejectable (`nocobase.ejectable` in `package.json`): `pnpm nocobase plugin eject users --list` lists the units, and `pnpm nocobase plugin eject @nocobase/app-plugin-users <unit...>` copies a page or a route into the application's `client/overrides/` or `server/overrides/`, where the copy replaces the plugin's while everything else stays the plugin's. A copy is built from the public client entry (`useUsersList`, `UsersTable`, `useUserForm` with `extraFields`, ...) and from `@nocobase/app-plugin-users/server/route-kit` (the guards, `submitUserChange()` with `{ transaction: true }`, the extendable Zod schemas), so it stays a few lines of composition. To add a field to users, follow the plugin Skill's `references/add-a-field.md`; to reword, override the plugin's translations instead.
+Every page of User management and every API route of the plugin can be ejected into an application and changed there: `pnpm nocobase plugin eject users --list` names them. The plugin Skill's "Customize the User management pages" says what a copy is changed through.
 
 ## Server contracts
 

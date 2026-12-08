@@ -17,7 +17,7 @@ Select the intended App explicitly; `app-template-default` is only the default. 
 
 ## Ejectable units
 
-A product plugin that declares `nocobase.ejectable` follows the shared Skill's `references/ejectable-units.md`; `packages/plugins/app-plugin-users` is the reference. `scripts/pack-check.mjs` lets such a package publish its `server/` source (never `database/`). After changing an ejectable file or the manifest, check it from the template with `pnpm nocobase plugin eject <package> <unit...> --workspace-root . --app app-template-default --dry-run` and the plugin's `validateEjectableManifest` test.
+A plugin writes every endpoint as one route file and lists its endpoints and changeable pages under `nocobase.ejectable`, as the shared Skill's `references/ejectable-units.md` describes. `packages/plugins/app-plugin-users` follows it; the other plugins are converted in a later change. `scripts/pack-check.mjs` lets a package with a manifest publish its `server/` source, never `database/`.
 
 ## Dependencies, UI and validation
 

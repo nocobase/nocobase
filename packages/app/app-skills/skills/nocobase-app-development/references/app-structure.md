@@ -20,12 +20,12 @@ database/main/migrations/      Schema changes
 database/main/seeds/           Required initial data
 database/main/collections/     Generated Collection artifacts; regenerate, never edit
 cli/commands/             Commands this application owns
-client/overrides/         Plugin pages taken over with `nocobase plugin eject`; index.ts is generated
-server/overrides/         Plugin API routes taken over with `nocobase plugin eject`; index.ts is generated
+client/overrides/         Pages taken over from plugins; index.ts is generated
+server/overrides/         API routes taken over from plugins or the framework; index.ts is generated
 tests/                    Tests; never beside the source
 ```
 
-`client/overrides/` and `server/overrides/` hold only ejected copies, at `<package>/<path in the plugin's client/ or server/>`, and the `index.ts` the command generates; `client/runtime.ts` passes the client one as `routeComponentOverrides` and `server/runtime.ts` the server one as `apiRouteOverrides`. Edit the copies; let the command write the rest. See [customizing a plugin's pages](frontend/references/page.md#10-customize-a-plugins-pages) and [taking over a plugin's API route](server-routes.md#take-over-a-plugins-api-route).
+`client/overrides/` and `server/overrides/` hold the application's versions of pages and API routes it does not own: see [plugin overrides](plugin-overrides.md).
 
 A page with children or page-local helpers uses a folder with `index.tsx`; child folders mirror route paths. Keep page-local components and data in that folder, reserving `client/components/` for application-wide components. See [child routes](frontend/references/child-routes.md) for examples.
 

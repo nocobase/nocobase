@@ -365,7 +365,7 @@ export const personalSettings = definePersonalSettingsRoutes([
 ]);
 ```
 
-A settings page's `auth` defaults to `required`. A system settings page's `authz` defaults to `unrestricted`, as on any protected page; declare a grant to open it to other roles. A personal settings page's `authz` defaults to `skip`, so every signed-in person can open it and it stays out of role permissions; its data belongs to the current person, whom the server takes from the session. Route component overrides replace only a page component loader and keep the plugin-owned route identity, path, surface, authentication, navigation, and access metadata. An override drops the route's presentation unless it declares its own or `presentation: 'inherit'`, which keeps the route's dialog, drawer, child page or content container; `nocobase plugin eject` writes `'inherit'` for its copies, which render the same root as the page they replace.
+A settings page's `auth` defaults to `required`. A system settings page's `authz` defaults to `unrestricted`, as on any protected page; declare a grant to open it to other roles. A personal settings page's `authz` defaults to `skip`, so every signed-in person can open it and it stays out of role permissions; its data belongs to the current person, whom the server takes from the session. Route component overrides replace only a page component loader and keep the plugin-owned route identity, path, surface, authentication, navigation, and access metadata. An override drops the route's presentation unless it declares its own or `presentation: 'inherit'`, which keeps the route's dialog, drawer, child page or content container.
 
 ## Client plugin declaration
 

@@ -14,36 +14,35 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 
 ## Find the command by task
 
-| Task                                                                   | Command                                                                                 |
-| ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Create `config.yml` for a new checkout                                 | `pnpm nocobase config init` (`--dialect <name>` when several drivers are installed)     |
-| Change a configuration value, or read a secret from the environment    | `pnpm nocobase config set key=value`, `--from-env` for secrets                          |
-| Confirm the configuration before starting                              | `pnpm nocobase config check`                                                            |
-| See which environment variables the application reads                  | `pnpm nocobase config env`                                                              |
-| Describe every variable for a deployment (`dist/variables.json`)       | `pnpm nocobase config variables`, `--out <file>` to write it                            |
-| Apply new migrations and seeds                                         | `pnpm nocobase db apply`                                                                |
-| Undo or rerun the latest migration batch while its branch is open      | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                    |
-| Start the schema over from empty                                       | `pnpm nocobase db reset` — destructive, see below                                       |
-| Clear a checksum warning after a deliberate, schema-neutral edit       | `pnpm nocobase db repair --dry-run`, then without `--dry-run`                           |
-| Release a migration lock a killed run left behind                      | `pnpm nocobase db unlock`                                                               |
-| Load outstanding sample data in development                            | `pnpm nocobase db sample`                                                               |
-| Read the current data model                                            | the files under `database/<connection>/collections/`, see below                         |
-| Find Collection metadata that disagrees with its table                 | `pnpm nocobase collections doctor`                                                      |
-| Check that client and server declare the same languages                | `pnpm nocobase locales check`                                                           |
-| Add, remove or update a plugin                                         | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update`  |
-| Check a plugin's registration without changing anything                | `pnpm nocobase plugin inspect <name> --json`                                            |
-| Remove a direct NocoBase package that is not a plugin                  | `pnpm nocobase package remove <package>`                                                |
-| List a plugin's ejectable pages and API routes                         | `pnpm nocobase plugin eject <package> --list`                                           |
-| Take over a plugin's page or API route to change it                    | `pnpm nocobase plugin eject <package> <unit...>`, `--remove` to give it back; see below |
-| Compare ejected copies with the installed plugins, or check them in CI | `pnpm nocobase plugin eject --status`, `plugin eject --check`                           |
-| Refresh `.agents/skills/` after an install or upgrade                  | `pnpm nocobase skills sync`                                                             |
-| Build for another platform, or re-check an existing `dist/`            | `pnpm build --target <platform>`; `pnpm nocobase dist retarget`, `dist check`           |
-| Give the application a command line of its own, for people and agents  | declare `nocobase.cli` in `package.json`, then `pnpm nocobase cli link`; see below      |
-| Pack that CLI, or the agent runner, for the application to serve       | `pnpm nocobase cli build`, `pnpm nocobase cli build --runner`, `--universal`            |
+| Task                                                                  | Command                                                                                |
+| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Create `config.yml` for a new checkout                                | `pnpm nocobase config init` (`--dialect <name>` when several drivers are installed)    |
+| Change a configuration value, or read a secret from the environment   | `pnpm nocobase config set key=value`, `--from-env` for secrets                         |
+| Confirm the configuration before starting                             | `pnpm nocobase config check`                                                           |
+| See which environment variables the application reads                 | `pnpm nocobase config env`                                                             |
+| Describe every variable for a deployment (`dist/variables.json`)      | `pnpm nocobase config variables`, `--out <file>` to write it                           |
+| Apply new migrations and seeds                                        | `pnpm nocobase db apply`                                                               |
+| Undo or rerun the latest migration batch while its branch is open     | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                   |
+| Start the schema over from empty                                      | `pnpm nocobase db reset` — destructive, see below                                      |
+| Clear a checksum warning after a deliberate, schema-neutral edit      | `pnpm nocobase db repair --dry-run`, then without `--dry-run`                          |
+| Release a migration lock a killed run left behind                     | `pnpm nocobase db unlock`                                                              |
+| Load outstanding sample data in development                           | `pnpm nocobase db sample`                                                              |
+| Read the current data model                                           | the files under `database/<connection>/collections/`, see below                        |
+| Find Collection metadata that disagrees with its table                | `pnpm nocobase collections doctor`                                                     |
+| Check that client and server declare the same languages               | `pnpm nocobase locales check`                                                          |
+| Add, remove or update a plugin                                        | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update` |
+| Check a plugin's registration without changing anything               | `pnpm nocobase plugin inspect <name> --json`                                           |
+| Remove a direct NocoBase package that is not a plugin                 | `pnpm nocobase package remove <package>`                                               |
+| Change a page or an API route a plugin provides                       | `pnpm nocobase plugin eject`; see [plugin overrides](plugin-overrides.md)              |
+| Check the overrides, also after a plugin upgrade                      | `pnpm nocobase plugin eject --check`, `plugin eject --status`                          |
+| Refresh `.agents/skills/` after an install or upgrade                 | `pnpm nocobase skills sync`                                                            |
+| Build for another platform, or re-check an existing `dist/`           | `pnpm build --target <platform>`; `pnpm nocobase dist retarget`, `dist check`          |
+| Give the application a command line of its own, for people and agents | declare `nocobase.cli` in `package.json`, then `pnpm nocobase cli link`; see below     |
+| Pack that CLI, or the agent runner, for the application to serve      | `pnpm nocobase cli build`, `pnpm nocobase cli build --runner`, `--universal`           |
 
 Every command listed takes `--connection <name>` or `--all` where connections apply; without either it acts on the default connection.
 
-`plugin eject` copies the source file of one plugin page (named by its route name) or one API endpoint (named by its `operationId`) into `client/overrides/<package>/` or `server/overrides/<package>/` and regenerates the side's `overrides/index.ts`; it reads only the installed package, never runs plugin code, and takes the short plugin name (`users`) like `plugin register`. Its modes: `--list`, which ends an ejected unit's line with `, ejected to <copy path>`; `<package> <unit...>` to eject (ejecting an ejected unit only regenerates the index); `--remove` to delete a copy, which says when the copy had local changes; `--status` for each copy's recorded and installed version and whether the upstream file changed since; `<package> <unit...> --merged` after merging an upstream change into a copy by hand, to record the installed version and hash; `--check`, which exits non-zero with one line per problem (an unregistered copy, a registration without a copy, a malformed header, a unit the plugin no longer declares); and `--sync`, which regenerates both index files from the copies on disk. `--dry-run` previews eject, `--remove`, `--merged` and `--sync`; `--json` follows the usual envelope. What to do with a copy: [pages](frontend/references/page.md#10-customize-a-plugins-pages) and [API routes](server-routes.md#take-over-a-plugins-api-route).
+`plugin eject` takes the short plugin name (`users`) like `plugin register` and never runs plugin code. Its modes are `--list`, `<package> <unit...>`, `--remove`, `--status`, `--merged`, `--check` and `--sync`, with `--dry-run` to preview a change; `pnpm nocobase plugin eject --help` describes each.
 
 ## Conventions an agent relies on
 
