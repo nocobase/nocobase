@@ -1,7 +1,10 @@
 export const enUS = {
   search: 'Search projects',
-  noResults: 'No projects match this search.',
-  clearSearch: 'Clear search',
+  status: 'Status',
+  allStatuses: 'All statuses',
+  statusPlanning: 'Planning',
+  statusActive: 'Active',
+  statusDone: 'Done',
   totalMetric: 'Total projects',
   metricUnavailable: 'Unavailable',
   deleteAction: 'Delete',
@@ -21,13 +24,13 @@ export const enUS = {
   uncertain:
     'The save result is unknown. Keep this form open and retry with the original name to confirm it.',
   restoreInput:
-    'A previous submission is unresolved. Re-enter its original name exactly, including spaces, then retry. A different name will not be sent.',
+    'A previous submission is unresolved. Re-enter its original name exactly, including spaces, and its status, then retry. Different values will not be sent.',
   committedGone:
     'The previous save succeeded, but this project has since been removed. Close this dialog to refresh the list.',
   notAppliedGone:
     'The project was removed before this save could be applied. Close this dialog to refresh the list.',
   title: 'Projects',
-  description: 'Create and rename projects.',
+  description: 'Create projects and track their status.',
   name: 'Name',
   actions: 'Actions',
   actionsFor: 'Actions for {{name}}',
@@ -56,8 +59,11 @@ export const enUS = {
 
 export const zhCN = {
   search: '搜索项目',
-  noResults: '没有符合搜索条件的项目。',
-  clearSearch: '清除搜索',
+  status: '状态',
+  allStatuses: '全部状态',
+  statusPlanning: '规划中',
+  statusActive: '进行中',
+  statusDone: '已完成',
   totalMetric: '项目总数',
   metricUnavailable: '暂不可用',
   deleteAction: '删除',
@@ -76,11 +82,11 @@ export const zhCN = {
   editAction: '编辑',
   uncertain: '保存结果尚未确定，请保留此表单并使用原名称再次保存，以确认结果。',
   restoreInput:
-    '上次提交的结果尚未确认。请重新输入上次提交的原名称（包括空格）再重试；名称不一致时不会发送请求。',
+    '上次提交的结果尚未确认。请重新输入上次提交的原名称（包括空格）并选择原状态后再重试；内容不一致时不会发送请求。',
   committedGone: '上次保存已成功，但项目随后被删除。请关闭弹窗刷新列表。',
   notAppliedGone: '项目在本次保存生效前已被删除。请关闭弹窗刷新列表。',
   title: '项目',
-  description: '创建项目并修改名称。',
+  description: '创建项目并跟踪其状态。',
   name: '名称',
   actions: '操作',
   actionsFor: '{{name}} 的操作',

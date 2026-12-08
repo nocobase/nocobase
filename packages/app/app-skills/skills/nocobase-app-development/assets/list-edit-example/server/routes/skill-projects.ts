@@ -24,11 +24,17 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import { SkillProjectsService } from '../providers/skill-projects.js';
 
-const Project = z.object({ id: z.string(), name: z.string() });
-const Input = z.strictObject({ name: z.string().trim().min(1).max(100) });
+// The enumerated values the client shows through StatusBadge; keep both lists in step.
+const Status = z.enum(['planning', 'active', 'done']);
+const Project = z.object({ id: z.string(), name: z.string(), status: Status });
+const Input = z.strictObject({
+  name: z.string().trim().min(1).max(100),
+  status: Status.optional(),
+});
 const Params = z.object({ id: z.string().uuid() });
 const ListQuery = z.object({
   q: z.string().trim().max(100).optional(),
+  status: Status.optional(),
   sort: z.literal('name').optional(),
   order: z.enum(['asc', 'desc']).optional(),
 });
@@ -74,7 +80,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'skillProjectsList',
       summary: 'List projects',
       description:
-        'Requires skill-projects page access. Returns at most 100 records whose name contains `q`, ordered by ascending ID or by `sort=name` and `order`, with the matching total.',
+        'Requires skill-projects page access. Returns at most 100 records whose name contains `q` and whose status equals `status`, ordered by ascending ID or by `sort=name` and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('query', ListQuery),
@@ -143,7 +149,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
     describeRoute({
       tags: ['Examples'],
       operationId: 'skillProjectsUpdate',
-      summary: 'Rename a project',
+      summary: 'Update a project',
       description:
         'Requires page access and an Idempotency-Key. Commits the record and receipt atomically. A missing-record outcome is also recorded to fence delayed attempts with the same key.',
       responses: {

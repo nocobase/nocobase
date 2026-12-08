@@ -17,6 +17,10 @@ describeMigration('202611030001_create_skill_projects', {
       type: 'string',
       nullable: false,
     });
+    await expectCollection('skillProjects').toHaveField('status', {
+      type: 'string',
+      nullable: false,
+    });
     expect(
       (await expectCollection('skillProjects').toExist()).primaryKey,
     ).toEqual(['id']);

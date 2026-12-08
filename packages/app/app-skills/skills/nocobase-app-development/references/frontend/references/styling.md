@@ -327,10 +327,10 @@ export function DeleteProjectButton({
 
 ## 9. Badge
 
-`Badge` (`#components/ui/badge`, added with `yes n | pnpm exec shadcn add badge`); `pnpm exec shadcn docs badge` lists its variants.
+Enumerated values, such as a status or a type, use `StatusBadge` from `#components/status-badge` with a `tone` (`neutral`, `info`, `warning` or `success`), not `Badge` directly and never a solid primary fill, which is reserved for actions. `Badge` (`#components/ui/badge`; `pnpm exec shadcn docs badge` lists its variants) stays for labels that are not enumerated values, such as a count.
 
 - Status data needs text; do not rely on color alone to tell values apart.
-- Make each enum (for example project status) one component, shared by the list and the detail view (`ProjectStatusBadge`, see [`i18n.md`](i18n.md)).
+- Make each enum (for example project status) one component on top of `StatusBadge`, shared by the list and the detail view (`ProjectStatusBadge`, see [`i18n.md`](i18n.md)), with one tone per value.
 - Icons in a Badge also get `data-icon`; to render it as a link, use `render={<Link … />}`.
 - A badge has two sizes, which `client/styles.css` draws for every `Badge`, the plugins' included. The default one stands on its own: a status in a table's column or among a record's particulars. The small one, `data-size='sm'` (`size='sm'` on `StatusBadge`), sits beside a title or a name, on a card or a board's card, or several to a dense row. Choose between them with the attribute rather than with `h-*`, `px-*` or a `text-[11px]` on the badge, which the stylesheet overrides.
 

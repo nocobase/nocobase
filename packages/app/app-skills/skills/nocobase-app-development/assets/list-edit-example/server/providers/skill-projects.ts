@@ -9,14 +9,24 @@ import { ApiError } from '@nocobase/app-server/router';
 export class SkillProjectsService {
   constructor(private readonly connection: DatabaseConnection) {}
   async list(
-    query: { q?: string; sort?: 'name'; order?: 'asc' | 'desc' } = {},
+    query: {
+      q?: string;
+      status?: string;
+      sort?: 'name';
+      order?: 'asc' | 'desc';
+    } = {},
   ) {
     const repository = this.connection.repository('skillProjects');
-    const filter = query.q
-      ? {
-          filter: (f: FilterBuilder) => f.string('name').includes(query.q!),
-        }
-      : {};
+    const filter =
+      query.q || query.status
+        ? {
+            filter: (f: FilterBuilder) =>
+              f.and([
+                ...(query.q ? [f.string('name').includes(query.q)] : []),
+                ...(query.status ? [f.string('status').eq(query.status)] : []),
+              ]),
+          }
+        : {};
     const [data, total] = await Promise.all([
       repository.findMany({
         ...filter,
@@ -60,9 +70,10 @@ export class SkillProjectsService {
     if (!record) throw missingProject();
     return record;
   }
-  async save(input: { name: string }, id?: string) {
+  async save(input: { name: string; status?: string }, id?: string) {
     const repository = this.connection.repository('skillProjects');
     try {
+      // A create without a status starts at the column's default, `planning`; an update without one keeps it.
       const saved = id
         ? await repository.updateOne({ filter: { id }, values: input })
         : await repository.createOne({

@@ -22,7 +22,7 @@ import enUS from '../../client/locales/en-US.js';
 import zhCN from '../../client/locales/zh-CN.js';
 
 const namespace = 'skill-projects-test';
-const original = { id: 'abc', name: 'Alpha' };
+const original = { id: 'abc', name: 'Alpha', status: 'planning' };
 const list = (name = 'Alpha') => ({
   data: [{ ...original, name }],
   meta: { total: 1 },
@@ -189,7 +189,10 @@ it('revalidates a corrected name, keeps a rejected draft, and refreshes the list
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
   );
   expect(await screen.findByText('New Alpha')).toBeVisible();
-  expect(writes).toEqual([{ name: 'New Alpha' }, { name: 'New Alpha' }]);
+  expect(writes).toEqual([
+    { name: 'New Alpha', status: 'planning' },
+    { name: 'New Alpha', status: 'planning' },
+  ]);
 });
 
 it.each([
@@ -221,7 +224,10 @@ it.each([
     ).toBeEnabled();
     await userEvent.type(
       screen.getByRole('textbox', { name: copy.name }),
-      'Alpha{Enter}',
+      'Alpha',
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: copy.createAction, exact: true }),
     );
     expect(await screen.findByText('Alpha')).toBeVisible();
     expect(created).toBe(true);
@@ -279,7 +285,7 @@ it('keeps the original payload/key after an unknown result, asks before closing 
   const transport = answerApi(async ({ path, method, json }) => {
     if (path === 'skillProjects') return ++reads === 1 ? list() : refreshed;
     if (method !== 'PATCH') return { data: original };
-    expect(json).toEqual({ name: 'Confirmed Alpha' });
+    expect(json).toEqual({ name: 'Confirmed Alpha', status: 'planning' });
     if (++writes === 1)
       return Response.json(
         {
@@ -635,7 +641,7 @@ it.each(['create', 'edit'])(
     let writes = 0;
     const transport = answerApi(({ path, method: verb, json }) => {
       if (verb === method) {
-        expect(json).toEqual({ name: 'Pending project' });
+        expect(json).toEqual({ name: 'Pending project', status: 'planning' });
         if (++writes === 1)
           return Response.json(
             {
@@ -979,7 +985,7 @@ it('returns to the same list page after a reloaded edit is saved, without detail
       '/skill-projects/abc/details?page=2&pageSize=20&detailTab=activity',
     ),
   );
-  expect(writes).toEqual([{ name: 'Saved Alpha' }]);
+  expect(writes).toEqual([{ name: 'Saved Alpha', status: 'planning' }]);
   const back = screen.getByRole('link', { name: 'Back to Projects' });
   expect(back).toHaveAttribute('href', '/skill-projects?page=2&pageSize=20');
   expect(screen.getByRole('link', { name: 'Projects' })).toHaveAttribute(
@@ -1027,6 +1033,68 @@ it.each([403, 404, 500])(
   },
 );
 
+it('shows each status as a badge, filters by status and clears the filters', async () => {
+  const rows = [
+    { id: 'a', name: 'Alpha', status: 'planning' },
+    { id: 'b', name: 'Beta', status: 'active' },
+    { id: 'c', name: 'Gamma', status: 'done' },
+  ];
+  const queries: Record<string, unknown>[] = [];
+  const user = userEvent.setup();
+  await mount(
+    answerApi(({ path, query }) => {
+      if (path === 'skillProjects/summary') return { data: { total: 3 } };
+      if (path !== 'skillProjects')
+        throw new Error(`Unexpected request: ${path}`);
+      queries.push({ ...query });
+      const data = rows.filter(
+        (row) =>
+          (!query?.status || row.status === query.status) &&
+          row.name.includes(String(query?.q ?? '')),
+      );
+      return { data, meta: { total: data.length } };
+    }),
+  );
+  const table = await screen.findByRole('table');
+  for (const [name, label] of [
+    ['Alpha', 'Planning'],
+    ['Beta', 'Active'],
+    ['Gamma', 'Done'],
+  ]) {
+    const row = within(table).getByRole('row', { name: new RegExp(name) });
+    expect(within(row).getByText(label)).toBeVisible();
+  }
+  expect(
+    screen.queryByRole('button', { name: 'Clear filters' }),
+  ).not.toBeInTheDocument();
+  await user.click(screen.getByRole('combobox', { name: 'Status' }));
+  await user.click(await screen.findByRole('option', { name: 'Active' }));
+  await waitFor(() =>
+    expect(
+      screen.queryByRole('link', { name: 'Alpha' }),
+    ).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('link', { name: 'Beta' })).toBeVisible();
+  expect(queries.at(-1)).toMatchObject({ status: 'active' });
+  // A filter that matches nothing keeps the toolbar and offers Clear filters.
+  await user.type(
+    screen.getByRole('searchbox', { name: 'Search projects' }),
+    'Gamma{Enter}',
+  );
+  expect(await screen.findByText('No results')).toBeVisible();
+  await user.click(
+    screen.getAllByRole('button', { name: 'Clear filters' })[0]!,
+  );
+  expect(await screen.findByRole('link', { name: 'Gamma' })).toBeVisible();
+  expect(queries.at(-1)).toEqual({});
+  expect(
+    screen.getByRole('searchbox', { name: 'Search projects' }),
+  ).toHaveValue('');
+  expect(
+    screen.queryByRole('button', { name: 'Clear filters' }),
+  ).not.toBeInTheDocument();
+});
+
 it('shows each project as a card with its detail link and edit action on a phone', async () => {
   vi.stubGlobal('matchMedia', (query: string) => ({
     matches: true,
@@ -1043,9 +1111,18 @@ it('shows each project as a card with its detail link and edit action on a phone
       }),
       '/skill-projects?page=1',
     );
-    const card = (await screen.findAllByRole('listitem'))[0];
+    const card = (await screen.findAllByRole('listitem'))[0]!;
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(card).toHaveTextContent('Alpha');
+    expect(within(card).getByText('Planning')).toBeVisible();
+    // Search, the Filters sheet and the Sort menu share the toolbar row (mobile.md M4.1).
+    const toolbar = screen
+      .getByRole('searchbox', { name: 'Search projects' })
+      .closest('[data-slot=data-table-toolbar]') as HTMLElement;
+    expect(
+      within(toolbar).getByRole('button', { name: 'Filters' }),
+    ).toBeVisible();
+    expect(within(toolbar).getByRole('button', { name: 'Sort' })).toBeVisible();
     expect(screen.getByRole('link', { name: 'Alpha' })).toHaveAttribute(
       'href',
       expect.stringContaining('/skill-projects/abc/details'),

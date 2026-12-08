@@ -38,6 +38,7 @@ import { TABLE_URL_KEYS } from '#hooks/use-table-url-state';
 import { useAncestorSearch } from '../../routing/route-context.js';
 import type { SkillProject } from './index.js';
 import { projectScope } from './scopes.js';
+import { ProjectStatusBadge } from './status-badge.js';
 
 /** A record always names its list, including on a direct open or an unsuccessful load. */
 export default function SkillProjectDetailPage() {
@@ -115,7 +116,22 @@ export default function SkillProjectDetailPage() {
             aria-label={t('skillProjects.loading')}
           />
         ) : (
-          <p>{project.name}</p>
+          <dl className='grid gap-4 sm:grid-cols-2'>
+            <div className='flex min-w-0 flex-col gap-1'>
+              <dt className='text-sm text-muted-foreground'>
+                {t('skillProjects.name')}
+              </dt>
+              <dd className='break-words'>{project.name}</dd>
+            </div>
+            <div className='flex flex-col items-start gap-1'>
+              <dt className='text-sm text-muted-foreground'>
+                {t('skillProjects.status')}
+              </dt>
+              <dd>
+                <ProjectStatusBadge status={project.status} />
+              </dd>
+            </div>
+          </dl>
         )}
         {/* Editing is a dialog: its Cancel closes the dialog rather than leaving the detail. */}
         <Outlet />

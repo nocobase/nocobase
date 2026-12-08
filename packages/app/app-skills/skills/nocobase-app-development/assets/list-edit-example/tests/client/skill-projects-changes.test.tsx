@@ -29,6 +29,7 @@ const routes = resolveAppClientContributions([
 interface Project {
   id: string;
   name: string;
+  status: string;
 }
 type Answer = (call: ApiCall, key: string | null) => unknown;
 
@@ -37,6 +38,7 @@ function server(names: string[]) {
   let rows: Project[] = names.map((name, index) => ({
     id: `p${String(index + 1).padStart(2, '0')}`,
     name,
+    status: 'planning',
   }));
   const calls: { method: string; path: string; key: string | null }[] = [];
   const override: { answer?: Answer } = {};
@@ -56,7 +58,11 @@ function server(names: string[]) {
     if (call.path === 'skillProjects' && call.method === 'GET') {
       const q = String(call.query?.q ?? '');
       const found = rows
-        .filter((row) => row.name.includes(q))
+        .filter(
+          (row) =>
+            row.name.includes(q) &&
+            (!call.query?.status || row.status === call.query.status),
+        )
         .sort((a, b) =>
           call.query?.sort === 'name'
             ? (call.query.order === 'desc' ? -1 : 1) *
@@ -71,6 +77,7 @@ function server(names: string[]) {
       const created = {
         id: `p${rows.length + 1}`,
         name: (call.json as { name: string }).name,
+        status: (call.json as { status?: string }).status ?? 'planning',
       };
       rows = [...rows, created];
       return { data: created };
@@ -78,7 +85,7 @@ function server(names: string[]) {
     const row = rows.find((candidate) => candidate.id === id);
     if (!row) return missing();
     if (call.method === 'PATCH') {
-      const saved = { ...row, name: (call.json as { name: string }).name };
+      const saved = { ...row, ...(call.json as Partial<Project>) };
       rows = rows.map((candidate) => (candidate.id === id ? saved : candidate));
       return { data: saved };
     }
