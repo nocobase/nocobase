@@ -3,10 +3,11 @@
 // Uses PageContainer + PageHeader (one primary: Create task), a narrow DataTable as the queue (URL search and status
 // filter, Clear filters, paging, phone cards) beside a Card with the selected record (StatusBadge, FieldList, LongText)
 // and its actions (one primary next step, the others outline, each a PendingButton). The selection is `?task=` in the
-// URL, so a reload or a shared link reopens it; on a phone the queue and the detail take turns on the screen.
-import { listStateShowsData, resolveListState } from '@nocobase/app-client';
+// URL, so a reload or a shared link reopens it; below `lg` the queue and the detail take turns on the screen.
 import {
   ApiClientError,
+  listStateShowsData,
+  resolveListState,
   useApiClient,
   useSubmission,
   useToaster,
@@ -15,6 +16,7 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ArrowLeftIcon, ListChecksIcon, SearchIcon } from 'lucide-react';
+import { cn } from 'cn';
 import { useMemo, useState, type ReactElement } from 'react';
 import { Link, Outlet, useLocation } from 'react-router';
 import { DataTable, DataTableFilter } from '#components/data-table';
@@ -58,7 +60,6 @@ import {
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { useListLocation } from '#hooks/use-list-location';
-import { useIsMobile } from '#hooks/use-mobile';
 import { useTableUrlState } from '#hooks/use-table-url-state';
 import { useUrlSearch } from '#hooks/use-url-search';
 import { FieldList } from './fields.js';
@@ -96,7 +97,6 @@ const NEXT_STEPS: Record<
 export default function UiReferenceQueuePage(): ReactElement {
   const { t } = useTranslation();
   const format = useProjectFormat();
-  const phone = useIsMobile();
   const { active, params } = useListLocation();
   const location = useLocation();
   const searchBox = useUrlSearch({ resetParams: ['page'] });
@@ -280,29 +280,35 @@ export default function UiReferenceQueuePage(): ReactElement {
           </Button>
         }
       />
-      {phone ? (
-        // A phone has room for one of the two: the queue, or the selected task with a way back to the queue.
-        selectedId ? (
-          <div className='flex flex-col items-start gap-4'>
-            <Button
-              variant='ghost'
-              render={<Link to={selectLink(null)} />}
-              nativeButton={false}
-            >
-              <ArrowLeftIcon aria-hidden='true' />
-              {t('uiReference.backToQueue')}
-            </Button>
-            <TaskDetail id={selectedId} />
-          </div>
-        ) : (
-          queue
-        )
-      ) : (
-        <div className='grid items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]'>
-          <div className='min-w-0'>{queue}</div>
-          {selectedId ? <TaskDetail id={selectedId} /> : <NoTaskSelected />}
+      {/* Side by side from lg. Narrower, the two take turns: the queue, or the selected task with a way back. */}
+      <div className='grid items-start gap-6 lg:grid-cols-[minmax(20rem,26rem)_minmax(0,1fr)]'>
+        <div className={cn('min-w-0', selectedId && 'max-lg:hidden')}>
+          {queue}
         </div>
-      )}
+        <div
+          className={cn(
+            'flex min-w-0 flex-col gap-4',
+            !selectedId && 'max-lg:hidden',
+          )}
+        >
+          {selectedId ? (
+            <>
+              <Button
+                variant='ghost'
+                className='self-start lg:hidden'
+                render={<Link to={selectLink(null)} />}
+                nativeButton={false}
+              >
+                <ArrowLeftIcon aria-hidden='true' />
+                {t('uiReference.backToQueue')}
+              </Button>
+              <TaskDetail id={selectedId} />
+            </>
+          ) : (
+            <NoTaskSelected />
+          )}
+        </div>
+      </div>
       <Outlet />
     </PageContainer>
   );

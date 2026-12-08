@@ -36,3 +36,38 @@ describeMigration('202612080001_create_ui_reference', {
       await expectCollection(name).not.toExist();
   },
 });
+
+describeMigration('202612080002_add_ui_reference_patterns', {
+  sources: [
+    {
+      packageName: 'ui-reference-test',
+      directory: path.resolve(
+        import.meta.dirname,
+        '../../database/main/migrations',
+      ),
+    },
+  ],
+  up: async ({ expectCollection }) => {
+    await expectCollection('uiReferenceBudgetLines').toHaveField('unitPrice', {
+      nullable: false,
+    });
+    await expectCollection('uiReferenceTasks').toHaveField('projectId', {
+      type: 'string',
+      nullable: false,
+    });
+    await expectCollection('uiReferenceDrafts').toHaveField('values', {
+      type: 'text',
+      nullable: false,
+    });
+  },
+  down: async ({ expectCollection }) => {
+    for (const name of [
+      'uiReferenceBudgetLines',
+      'uiReferenceTasks',
+      'uiReferenceDrafts',
+    ])
+      await expectCollection(name).not.toExist();
+    // The first migration's tables stay.
+    await expectCollection('uiReferenceProjects').toExist();
+  },
+});
