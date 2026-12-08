@@ -6,9 +6,21 @@ import { setImmediate } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { Worker } from 'node:worker_threads';
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+} from 'vitest';
 
-import { createWorkerRpc, defineWorker, runWorker } from '../src/index.ts';
+import {
+  createWorkerRpc,
+  defineWorker,
+  runWorker,
+  type WorkerRpc,
+} from '../src/index.ts';
 
 const entry = new URL('./worker-entry.mjs', import.meta.url);
 const workerApi = JSON.stringify(
@@ -299,6 +311,69 @@ describe('runWorker', () => {
       status: 'failed',
       error: { message: 'Invalid worker RPC message.' },
     });
+  });
+
+  it('retains host methods for compile-time compatibility checks', () => {
+    interface RequiredHost {
+      records: { load(id: string): Promise<number> };
+    }
+    interface SyncHost {
+      records: { load(id: string): number };
+    }
+    type RequiredRpc = WorkerRpc<RequiredHost>;
+    type HostOf<TRpc> = TRpc extends WorkerRpc<infer THost> ? THost : never;
+
+    const matching = { records: { load: async (id: string) => id.length } };
+    const sync = createWorkerRpc({
+      records: { load: (id: string) => id.length },
+    });
+    const extended = { ...matching, settings: { currency: () => 'USD' } };
+    const rpc = createWorkerRpc(extended);
+    const wideParameter = createWorkerRpc({
+      records: { load: async (id: string | number) => String(id).length },
+    });
+    function load(id: string): Promise<number>;
+    function load(id: number): string;
+    function load(id: string | number): Promise<number> | string {
+      return typeof id === 'string' ? Promise.resolve(id.length) : String(id);
+    }
+    const overloaded = createWorkerRpc({ records: { load } });
+    const overlapping: {
+      load(id: string): number;
+      load(id: 'fixed'): number;
+    } = { load: (id) => id.length };
+    const missing = createWorkerRpc({ records: {} });
+    const narrowParameter = createWorkerRpc({
+      records: {
+        async load(id: 'fixed') {
+          return id.length;
+        },
+      },
+    });
+    const wrongResult = createWorkerRpc({
+      records: { load: (id: string) => id },
+    });
+    const wrongAsyncResult = createWorkerRpc({
+      records: { load: async (id: string) => id },
+    });
+
+    expectTypeOf(createWorkerRpc(matching)).toExtend<RequiredRpc>();
+    expectTypeOf(sync).toExtend<RequiredRpc>();
+    expectTypeOf(createWorkerRpc(matching)).toExtend<WorkerRpc<SyncHost>>();
+    expectTypeOf(rpc).toExtend<RequiredRpc>();
+    expectTypeOf(wideParameter).toExtend<RequiredRpc>();
+    expectTypeOf(overloaded).toExtend<RequiredRpc>();
+    expectTypeOf(overloaded).toExtend<WorkerRpc<SyncHost>>();
+    expectTypeOf(
+      createWorkerRpc({ records: overlapping }),
+    ).toExtend<RequiredRpc>();
+    expectTypeOf<HostOf<typeof rpc>>().toEqualTypeOf<typeof extended>();
+    expectTypeOf(rpc).toExtend<WorkerRpc>();
+    expectTypeOf<WorkerRpc>().not.toExtend<RequiredRpc>();
+    expectTypeOf(missing).not.toExtend<RequiredRpc>();
+    expectTypeOf(narrowParameter).not.toExtend<RequiredRpc>();
+    expectTypeOf(wrongResult).not.toExtend<RequiredRpc>();
+    expectTypeOf(wrongAsyncResult).not.toExtend<WorkerRpc<SyncHost>>();
   });
 
   it('correlates out-of-order calls to distinct nested capabilities', async () => {
