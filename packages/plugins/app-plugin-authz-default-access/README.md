@@ -51,7 +51,7 @@ import { defaultAccess } from '@nocobase/app-plugin-authz-default-access/server'
 export default { plugins: [defaultAccess()] };
 ```
 
-`defaultAccess({ store? })` wraps `defaultAccessPlugin` from `@nocobase/authorization/default-access` with the bundled database store; a replacement store implements `DefaultAccessStore<DatabaseConnection>`. During setup it registers the settings item `authorization.default-access`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`. The registered Server plugin mounts its routes at `/api/authorization/defaultAccess` and documented in the application's API document automatically. Without the factory in the configuration the plugin adds no API and no route.
+`defaultAccess({ store? })` wraps `defaultAccessPlugin` from `@nocobase/authorization/default-access` with the bundled database store; a replacement store implements `DefaultAccessStore<DatabaseConnection>`. During setup it registers the settings item `authorization.default-access`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`. The registered Server plugin mounts its routes at `/api/authorization/defaultAccess`. The application includes them in its API document. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 
@@ -123,7 +123,7 @@ Every route is described, with its parameters, request and response schemas and 
 | `POST /defaultAccess/subjects/:type/resolve` | `read`          | `{ ids: string[] }`            | `SubjectOption[]`                                                       |
 | `GET /defaultAccess/records/:collection`     | `read`          | query `page`, `pageSize`       | `[{ id, label, description? }]`, with `meta: { page, pageSize, total }` |
 
-The plugin contributes no page. An application that edits these rules builds its page on the routes above and declares it among its own routes with `authz: { resource: { type: 'settings', id: 'authorization.default-access' }, action: 'read' }`.
+The rule panel appears inside the Authorization plugin’s Data rules page. An application that needs a separate editor can use the routes above and declare its own page with `authz: { resource: { type: 'settings', id: 'authorization.default-access' }, action: 'read' }`.
 
 ## `@nocobase/app-plugin-authz-default-access/server`
 
