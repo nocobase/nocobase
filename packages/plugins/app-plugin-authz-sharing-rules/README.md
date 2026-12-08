@@ -2,6 +2,16 @@
 
 Adds sharing rules: selected records, or a record access selection, for the subjects a rule lists, in addition to what their grants select. Sharing never grants an action, a page, a field or related records, and a sharing rule cannot select all records. Grants, default access and sharing combine first; restriction rules then narrow the result.
 
+## Ejectable pages and endpoints
+
+The Sharing rules administration endpoints can be ejected. The rule panel is contributed to Roles and permissions. To replace its containing page, eject `settingsSharingRules` from `authorization`.
+
+Run `pnpm nocobase plugin eject authz-sharing-rules --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-sharing-rules authorizationListSharingRules
+```
+
 ## Terminology
 
 | Term             | Meaning                                                                                                                  |
@@ -42,7 +52,7 @@ import { sharingRules } from '@nocobase/app-plugin-authz-sharing-rules/server';
 export default { plugins: [sharingRules()] };
 ```
 
-`sharingRules({ store? })` wraps `sharingRulesPlugin` from `@nocobase/authorization/sharing-rules` with the bundled database store; a replacement store implements `SharingRuleStore<DatabaseConnection>`. During setup it registers the settings item `authorization.sharing-rules`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`, and registers its HTTP handler with `authz.routes.add('/sharingRules', createRouteHandler(router))`, so its routes are served at `/api/authorization/sharingRules` and documented in the application's API document automatically. Without the factory in the configuration the plugin adds no API and no route.
+`sharingRules({ store? })` wraps `sharingRulesPlugin` from `@nocobase/authorization/sharing-rules` with the bundled database store; a replacement store implements `SharingRuleStore<DatabaseConnection>`. During setup it registers the settings item `authorization.sharing-rules`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`. The registered Server plugin mounts its routes at `/api/authorization/sharingRules`. The application includes them in its API document. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 
@@ -121,7 +131,7 @@ Every route is described, with its parameters, request and response schemas and 
 | `POST /sharingRules/subjects/:type/resolve` | `read`          | `{ ids: string[] }`            | `SubjectOption[]`                                                       |
 | `GET /sharingRules/records/:collection`     | `read`          | query `page`, `pageSize`       | `[{ id, label, description? }]`, with `meta: { page, pageSize, total }` |
 
-The plugin contributes no page. An application that edits these rules builds its page on the routes above and declares it among its own routes with `authz: { resource: { type: 'settings', id: 'authorization.sharing-rules' }, action: 'read' }`.
+The rule panel appears inside the Authorization plugin’s Data rules page. An application that needs a separate editor can use the routes above and declare its own page with `authz: { resource: { type: 'settings', id: 'authorization.sharing-rules' }, action: 'read' }`.
 
 ## `@nocobase/app-plugin-authz-sharing-rules/server`
 

@@ -1,561 +1,66 @@
-import { UsersRoundIcon } from 'lucide-react';
 import { FeedbackForm } from '#components/feedback-form';
-import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
-import {
-  ApiClientError,
-  useClientApplication,
-  useSubmission,
-  useToaster,
-} from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useAuthorizationClient } from '../use-authorization-client.js';
-import {
-  type AuthorizationOptionsResponse,
-  type LocalizedText,
-  type PermissionGrant,
-  type PermissionSet,
-} from '../authorization-client.js';
-import {
-  createElement,
-  Suspense,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type ComponentType,
-  type ReactElement,
-} from 'react';
-import {
-  useLocation,
-  useNavigate,
-  useOutletContext,
-  useParams,
-  useSearchParams,
-} from 'react-router';
+import { type ReactElement } from 'react';
+import { useParams, useSearchParams } from 'react-router';
 import { Badge } from '#components/ui/badge';
-import {
-  PermissionEditor,
-  type PermissionEditorExtraTab,
-  type PermissionValue,
-} from '#components/permission-editor';
-import { permissionChanges } from '#components/permission-editor-model';
-import { Skeleton } from '#components/ui/skeleton';
-import type {
-  AuthorizationContentTab,
-  AuthorizationRoleTabProps,
-} from './extensions.js';
-import { useAuthorizationRevision } from '../use-authorization-revision.js';
-import { RoleMembers, type RoleMemberType } from './role-members.js';
-import { RoleReview } from './role-review.js';
+import { PermissionEditor } from '@nocobase/app-plugin-authorization/client/permission-editor';
+import { RoleReview } from '@nocobase/app-plugin-authorization/client/role-review';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
 import {
-  useSettingsData,
-  useSettingsLeave,
-  useRolePermission,
-} from './hooks.js';
-import { useAuthorizationSettings } from './use-authorization-settings.js';
-import { permissionWorkspace } from './permission-workspace.js';
-import { withPermissionFilters } from './permission-filters.js';
-import {
-  applyFilter,
-  draftFromGrants,
-  grantsFromDraft,
-  sameGrants,
-  unconfiguredFilter,
-  filterKey,
-  type PermissionFilters,
-} from './permissions-model.js';
-import { ConfirmAction, SettingsError, SettingsLoading } from './shared.js';
-import { usePermissionEditorLabels } from './permission-editor-labels.js';
-import { grantsOfTypes, tabsFor, withTabGrants } from './tab-grants.js';
+  ConfirmAction,
+  SettingsError,
+  SettingsLoading,
+} from '@nocobase/app-plugin-authorization/client/settings-feedback';
 
-const EMPTY_VALUE: PermissionValue = { menus: [], grants: {} };
-
-export interface RolesOutletContext {
-  readonly reload: () => void;
-  readonly setEditorLocked: (locked: boolean) => void;
-  /** The roles list path, for links between roles. */
-  readonly base: string;
-}
+import { useRoleForm } from '@nocobase/app-plugin-authorization/client/page-parts/role-form';
+export type { RolesOutletContext } from '@nocobase/app-plugin-authorization/client/page-parts/role-form';
 
 function RoleEditor(): ReactElement {
-  const { key } = useParams();
-  const [search] = useSearchParams();
-  const copyFrom = key ? undefined : (search.get('copy') ?? undefined);
-  const creating = !key;
-  const { t } = useTranslation();
-  const app = useClientApplication();
-  const authz = useAuthorizationClient();
-  const toaster = useToaster();
-  const navigate = useNavigate();
-  const location = useLocation();
-  const parent = useOutletContext<RolesOutletContext>();
-  const sourceKey = key ?? copyFrom;
-  const request = useSettingsData<{ data: PermissionSet }>(
-    sourceKey
-      ? `authorization/permissionSets/${encodeURIComponent(sourceKey)}`
-      : 'authorization/permissionSets/options',
-    {
-      keepPreviousData: true,
-      scopes: sourceKey
-        ? [`authorization/permissionSets/${encodeURIComponent(sourceKey)}`]
-        : [],
-    },
-  );
-  const missingRef = useRef<unknown>(undefined);
-  useEffect(() => {
-    if (
-      request.error instanceof ApiClientError &&
-      request.error.status === 404 &&
-      missingRef.current !== request.error
-    ) {
-      missingRef.current = request.error;
-      parent.reload();
-    }
-  }, [request.error, parent]);
-  const options = useSettingsData<{ data: AuthorizationOptionsResponse }>(
-    'authorization/permissionSets/options',
-  );
-  const canCreate = useRolePermission('create');
-  const canUpdate = useRolePermission('update');
-  const text = useCallback(
-    (value: LocalizedText): string =>
-      typeof value === 'string'
-        ? value
-        : t(value.key, {
-            ns: value.ns,
-            defaultValue: value.defaultValue ?? value.key,
-          }),
-    [t],
-  );
-  const source = sourceKey ? request.data?.data : undefined;
-  const initial = creating ? undefined : source;
-  const originalGrants = useMemo(
-    () => (sourceKey ? (request.data?.data.grants ?? []) : []),
-    [sourceKey, request.data],
-  );
-  const [nameDraft, setNameDraft] = useState<string>();
-  const [keyDraft, setKeyDraft] = useState<string>();
-  const [draft, setDraft] = useState<PermissionValue>();
-  const [filters, setFilters] = useState<PermissionFilters>();
-  const [editingFilter, setEditingFilter] = useState<string>();
-  const { session } = useAuthentication();
-  const submission = useSubmission({
-    scope: `${session?.user.id}:settings:role:${key}`,
-  });
-  const [requestBusy, setRequestBusy] = useState(false);
-  // The role as it was before a save: the draft stays on screen, read-only, until the saved role has loaded.
-  const [savedFrom, setSavedFrom] = useState<unknown>();
-  const busy = requestBusy || submission.submitting || savedFrom !== undefined;
-  const [error, setError] = useState<unknown>();
-  const [reloadConfirm, setReloadConfirm] = useState(false);
-  const [submitted, setSubmitted] = useState(false);
-  const [keyConflict, setKeyConflict] = useState(false);
-  const labels = usePermissionEditorLabels();
-  const settings = useAuthorizationSettings();
-
-  const workspace = useMemo(
-    () =>
-      options.data
-        ? permissionWorkspace(
-            options.data.data,
-            settings.pageCatalog(app.runtime.routes),
-            settings.pageTitles,
-            {
-              text: (value) =>
-                typeof value === 'string'
-                  ? value
-                  : t(value.key, {
-                      ns: value.ns,
-                      defaultValue: value.defaultValue ?? value.key,
-                    }),
-              t: (key, values) => t(key, values),
-            },
-            settings.workspace,
-          )
-        : undefined,
-    [options.data, app, settings, t],
-  );
-  const loaded = useMemo(
-    () => (workspace ? draftFromGrants(originalGrants, workspace) : undefined),
-    [workspace, originalGrants],
-  );
-  const value = useMemo(
-    () => draft ?? loaded?.draft ?? EMPTY_VALUE,
-    [draft, loaded],
-  );
-  const currentFilters = useMemo(
-    () => filters ?? loaded?.filters ?? {},
-    [filters, loaded],
-  );
-  // What role tabs declaring resource types changed, by tab key: saved with the rest of the draft.
-  const [tabDrafts, setTabDrafts] = useState<
-    ReadonlyMap<
-      string,
-      {
-        types: readonly string[];
-        ownsResource?: RoleTab['ownsResource'];
-        review: readonly string[];
-        grants: readonly PermissionGrant[];
-      }
-    >
-  >(() => new Map());
-  const grants = useMemo(() => {
-    let next = workspace
-      ? grantsFromDraft(value, currentFilters, originalGrants, workspace)
-      : originalGrants;
-    for (const tab of tabDrafts.values())
-      next = withTabGrants(next, tab.types, tab.grants, tab.ownsResource);
-    return next;
-  }, [workspace, value, currentFilters, originalGrants, tabDrafts]);
-  const sourceName = source ? text(source.title ?? source.key) : '';
-  const defaultName = copyFrom
-    ? sourceName
-      ? t('settings.copyOfRole', { name: sourceName })
-      : ''
-    : sourceName;
-  const name = nameDraft ?? defaultName;
-  const roleKey =
-    keyDraft ?? (copyFrom ? `${copyFrom}-copy` : (initial?.key ?? ''));
-  const dirty =
-    nameDraft !== undefined ||
-    keyDraft !== undefined ||
-    tabDrafts.size > 0 ||
-    (creating
-      ? Boolean(copyFrom) ||
-        value.menus.length > 0 ||
-        Object.keys(value.grants).length > 0
-      : Boolean(
-          workspace &&
-          loaded &&
-          (draft || filters) &&
-          !sameGrants(
-            grants,
-            grantsFromDraft(
-              loaded.draft,
-              loaded.filters,
-              originalGrants,
-              workspace,
-            ),
-          ),
-        ));
-  const leave = useSettingsLeave(dirty, busy);
-  const { setEditorLocked } = parent;
-  useEffect(() => {
-    setEditorLocked(dirty || busy);
-    return () => setEditorLocked(false);
-  }, [dirty, busy, setEditorLocked]);
-  const unrestricted = Boolean(source?.unrestricted) && !creating;
-  const allowed = creating
-    ? canCreate
-    : canUpdate &&
-      !unrestricted &&
-      (!initial?.protection || initial.protection.allow.includes('update'));
-  const readOnly = !allowed || busy;
-  const originalRevisionRef = useRef<string | undefined>(undefined);
-  const canAssign = useRolePermission('assign');
-  const [reviewing, setReviewing] = useState(false);
-
-  const changes = useMemo(
-    () =>
-      workspace
-        ? permissionChanges(
-            creating ? EMPTY_VALUE : (loaded?.draft ?? EMPTY_VALUE),
-            value,
-            workspace.menus,
-            workspace.objects,
-            workspace.settings,
-          )
-        : [],
-    [workspace, creating, loaded, value],
-  );
-  const notes = useMemo(() => {
-    const list: string[] = [];
-    if (creating) return list;
-    if (nameDraft !== undefined && name.trim() !== defaultName)
-      list.push(t('settings.review.renamed', { name: name.trim() }));
-    for (const draft of tabDrafts.values()) list.push(...draft.review);
-    // Record filters are edited inside a scope and are not listed one by one.
-    if (dirty && !changes.length && !list.length)
-      list.push(t('settings.review.other'));
-    return list;
-  }, [creating, nameDraft, name, defaultName, dirty, changes, tabDrafts, t]);
-  const tabBadges = useMemo(() => {
-    const counts: Record<string, number> = {};
-    for (const change of changes)
-      counts[change.tab] = (counts[change.tab] ?? 0) + 1;
-    for (const [key, draft] of tabDrafts)
-      counts['extension:' + key] = draft.review.length;
-    return counts;
-  }, [changes, tabDrafts]);
-  const highRisk = changes.some((change) => change.risk === 'high');
-  const memberTypes = useMemo<readonly RoleMemberType[]>(
-    () =>
-      (options.data?.data.subjectTypes ?? []).map((type) => ({
-        type: type.type,
-        title: type.title,
-        directory: type.selection.type === 'collection',
-      })),
-    [options.data],
-  );
-  const roleTabs = useAllowedRoleTabs();
-  // Permission check sits beside Roles, with the member's user picked.
-  const checkHref = useCallback(
-    (userId: string) =>
-      `${parent.base.slice(0, parent.base.lastIndexOf('/'))}/permission-check?${new URLSearchParams({ user: userId })}`,
-    [parent.base],
-  );
-  const extraTabs = useMemo<readonly PermissionEditorExtraTab[]>(() => {
-    if (creating || !key || !initial) return [];
-    const membersTab: PermissionEditorExtraTab = {
-      value: 'members',
-      icon: <UsersRoundIcon aria-hidden />,
-      label: t('settings.members.tab'),
-      content: (
-        <RoleMembers
-          permissionSet={key}
-          types={memberTypes}
-          editable={canAssign}
-          checkHref={checkHref}
-        />
-      ),
-    };
-    if (unrestricted) return [membersTab];
-    return [
-      ...roleTabs.map((tab) => ({
-        value: `extension:${tab.key}`,
-        label:
-          typeof tab.title === 'string'
-            ? tab.title
-            : t(tab.title.key, {
-                ns: tab.title.ns,
-                defaultValue: tab.title.defaultValue ?? tab.title.key,
-              }),
-        content: (
-          <Suspense fallback={<Skeleton className='h-48 w-full' />}>
-            <RoleTabContent
-              tab={tab}
-              props={{
-                target: 'role',
-                permissionSet: initial,
-                editable: allowed,
-                ceiling: null,
-                value: grantsOfTypes(
-                  grants,
-                  tab.resourceTypes,
-                  tab.ownsResource,
-                ),
-                onChange: (next, label) => {
-                  if (!tab.resourceTypes?.length) return;
-                  const types = tab.resourceTypes;
-                  const before = grantsOfTypes(
-                    originalGrants,
-                    types,
-                    tab.ownsResource,
-                  );
-                  const after = grantsOfTypes(next, types, tab.ownsResource);
-                  const keyOf = (grant: PermissionGrant) =>
-                    JSON.stringify([grant.resource.type, grant.resource.id]);
-                  const previous = new Map(
-                    before.map((grant) => [keyOf(grant), grant]),
-                  );
-                  const updated = new Map(
-                    after.map((grant) => [keyOf(grant), grant]),
-                  );
-                  const review: string[] = [];
-                  for (const id of new Set([
-                    ...previous.keys(),
-                    ...updated.keys(),
-                  ])) {
-                    const old = previous.get(id);
-                    const grant = updated.get(id);
-                    if (sameGrants(old ? [old] : [], grant ? [grant] : []))
-                      continue;
-                    const resource = (grant ?? old)!.resource;
-                    const kind = !grant ? 'removed' : old ? 'scope' : 'added';
-                    review.push(
-                      [
-                        text(tab.title),
-                        t('settings.review.' + kind),
-                        label?.(resource) ?? resource.id,
-                      ].join(' · '),
-                    );
-                  }
-                  setTabDrafts((current) => {
-                    const drafts = new Map(current);
-                    if (review.length)
-                      drafts.set(tab.key, {
-                        types,
-                        ownsResource: tab.ownsResource,
-                        grants: after,
-                        review,
-                      });
-                    else drafts.delete(tab.key);
-                    return drafts;
-                  });
-                },
-              }}
-            />
-          </Suspense>
-        ),
-      })),
-      membersTab,
-    ];
-  }, [
-    unrestricted,
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
+  const {
     creating,
-    key,
+    name,
+    roleKey,
+    readOnly,
+    nameInvalid,
+    setNameDraft,
+    keyInvalid,
+    keyConflict,
+    setKeyConflict,
+    setKeyDraft,
+    unrestricted,
     initial,
-    memberTypes,
-    canAssign,
-    checkHref,
-    roleTabs,
-    originalGrants,
-    text,
+    dirty,
     allowed,
-    grants,
-    t,
-  ]);
-
-  const reset = (): void => {
-    setNameDraft(undefined);
-    setKeyDraft(undefined);
-    setDraft(undefined);
-    setFilters(undefined);
-    setTabDrafts(new Map());
-    setEditingFilter(undefined);
-    setSubmitted(false);
-    setError(undefined);
-    setReviewing(false);
-  };
-  if (
-    savedFrom !== undefined &&
-    (request.data !== savedFrom || request.error)
-  ) {
-    setSavedFrom(undefined);
-    if (!request.error) reset();
-  }
-
-  const save = async (form: HTMLFormElement): Promise<void> => {
-    if (options.error || !workspace || (!creating && request.error)) return;
-    setSubmitted(true);
-    if (!name.trim() || !roleKey.trim()) {
-      form.querySelector<HTMLInputElement>('input:invalid')?.focus();
-      return;
-    }
-    const incomplete = unconfiguredFilter(
-      value.grants,
-      currentFilters,
-      workspace,
-    );
-    if (incomplete) {
-      setEditingFilter(filterKey(incomplete.action, incomplete.scope));
-      return;
-    }
-    setEditingFilter(undefined);
-    // Every save is reviewed first; the review's confirmation saves.
-    setReviewing(true);
-  };
-
-  const persist = async (): Promise<void> => {
-    if (!workspace) return;
-    setRequestBusy(true);
-    setError(undefined);
-    setKeyConflict(false);
-    try {
-      originalRevisionRef.current ??= initial?.revision;
-      const input = {
-        key: roleKey.trim(),
-        title:
-          !creating && initial && nameDraft === undefined
-            ? initial.title
-            : name.trim(),
-        grants,
-        ...(!creating && initial?.revision
-          ? { expectedRevision: originalRevisionRef.current }
-          : {}),
-      };
-      const saved = await submission.run(
-        { key, creating, input },
-        (idempotencyKey) =>
-          creating
-            ? authz.createPermissionSet(input, idempotencyKey)
-            : authz.updatePermissionSet(key, input, idempotencyKey),
-      );
-      if (!saved) return;
-      setReviewing(false);
-      parent.reload();
-      toaster.show({ type: 'success', title: t('settings.saved', { name }) });
-      if (creating) {
-        // Only the navigation to the new role is allowed through; an edited role stays open and keeps its guard.
-        leave.allow();
-        void navigate(
-          {
-            pathname: `${parent.base}/${encodeURIComponent(input.key)}/edit`,
-            search: '',
-          },
-          { replace: true },
-        );
-      } else {
-        originalRevisionRef.current = undefined;
-        setSavedFrom(request.data);
-        request.reload();
-      }
-    } catch (next) {
-      if (
-        creating &&
-        next instanceof Error &&
-        'status' in next &&
-        next.status === 409
-      ) {
-        setReviewing(false);
-        setKeyConflict(true);
-        document.getElementById('role-key')?.focus();
-      } else {
-        setReviewing(false);
-        setError(next);
-      }
-    } finally {
-      setRequestBusy(false);
-    }
-  };
-
-  const objects = workspace
-    ? withPermissionFilters(
-        workspace.objects,
-        workspace,
-        value.grants,
-        currentFilters,
-        (key, fallback) => t(key, { defaultValue: fallback ?? key }),
-        editingFilter,
-        setEditingFilter,
-        (actionId, slotId, filter) => {
-          const applied = applyFilter(
-            workspace.objects,
-            value,
-            currentFilters,
-            actionId,
-            slotId,
-            filter,
-          );
-          setFilters(applied.filters);
-          setEditingFilter(undefined);
-          if (applied.value !== value) setDraft(applied.value);
-          for (const notice of applied.notices)
-            toaster.show({ type: 'info', title: labels.notice(notice) });
-        },
-        readOnly,
-        settings.workspace,
-      )
-    : [];
-
-  const keyInvalid = keyConflict || (submitted && !roleKey.trim());
-  const nameInvalid = submitted && !name.trim();
+    busy,
+    discard,
+    request,
+    options,
+    error,
+    setReloadConfirm,
+    sourceKey,
+    location,
+    save,
+    workspace,
+    objects,
+    value,
+    setDraft,
+    labels,
+    highRisk,
+    changes,
+    notes,
+    extraTabs,
+    tabBadges,
+    reviewing,
+    setReviewing,
+    persist,
+    leave,
+    reloadConfirm,
+    reload,
+    validationError,
+  } = useRoleForm(t);
   const header = (
     <div className='flex flex-col gap-3'>
       {creating ? (
@@ -629,15 +134,7 @@ function RoleEditor(): ReactElement {
   const footer = (
     <>
       {dirty && allowed && (
-        <Button
-          type='button'
-          variant='ghost'
-          disabled={busy}
-          onClick={() => {
-            if (creating) void navigate({ pathname: parent.base, search: '' });
-            else reset();
-          }}
-        >
+        <Button type='button' variant='ghost' disabled={busy} onClick={discard}>
           {t('settings.discardChanges')}
         </Button>
       )}
@@ -676,6 +173,11 @@ function RoleEditor(): ReactElement {
             noValidate
             className='flex flex-col gap-4'
           >
+            {validationError && (
+              <p role='alert' className='text-sm text-destructive'>
+                {validationError}
+              </p>
+            )}
             <PermissionEditor
               tabVariant='folder'
               className='rounded-none border-0 bg-transparent'
@@ -725,84 +227,11 @@ function RoleEditor(): ReactElement {
         description={t('settings.discardHint')}
         busy={false}
         onCancel={() => setReloadConfirm(false)}
-        onConfirm={() => {
-          reset();
-          setReloadConfirm(false);
-          request.reload();
-        }}
+        onConfirm={reload}
       />
     </div>
   );
 }
-
-type RoleTab = AuthorizationContentTab<AuthorizationRoleTabProps>;
-
-// One load per registered loader, so switching back to a tab does not load it again.
-const roleTabModules = new WeakMap<
-  RoleTab['component'],
-  Promise<{ readonly default: ComponentType<AuthorizationRoleTabProps> }>
->();
-
-function RoleTabContent({
-  tab,
-  props,
-}: {
-  readonly tab: RoleTab;
-  readonly props: AuthorizationRoleTabProps;
-}): ReactElement {
-  let module = roleTabModules.get(tab.component);
-  if (!module) {
-    module = tab.component();
-    roleTabModules.set(tab.component, module);
-  }
-  return createElement(use(module).default, props);
-}
-
-/** The registered role tabs the person may open. A tab without `authz` shows wherever the role does. */
-function useAllowedRoleTabs(): readonly RoleTab[] {
-  const settings = useAuthorizationSettings();
-  const client = useAuthorizationClient();
-  const revision = useAuthorizationRevision();
-  const tabs = useSyncExternalStore(
-    settings.roleTabs.subscribe,
-    settings.roleTabs.list,
-  );
-  const roleOnly = useMemo(() => tabsFor(tabs, 'role'), [tabs]);
-  const [allowed, setAllowed] = useState<{
-    readonly tabs: readonly RoleTab[];
-    readonly revision: number;
-    readonly list: readonly RoleTab[];
-  }>();
-  useEffect(() => {
-    let active = true;
-    void Promise.all(
-      roleOnly.map((tab) =>
-        tab.authz === undefined
-          ? Promise.resolve(true)
-          : client.can(tab.authz).then(
-              (can) => can,
-              () => false,
-            ),
-      ),
-    ).then((answers) => {
-      if (active)
-        setAllowed({
-          tabs: roleOnly,
-          revision,
-          list: roleOnly.filter((_, index) => answers[index]),
-        });
-    });
-    return () => {
-      active = false;
-    };
-  }, [client, revision, roleOnly]);
-  return allowed?.tabs === roleOnly && allowed.revision === revision
-    ? allowed.list
-    : NO_ROLE_TABS;
-}
-
-const NO_ROLE_TABS: readonly RoleTab[] = [];
-
 export default function RoleForm(): ReactElement {
   const { key } = useParams();
   const [search] = useSearchParams();

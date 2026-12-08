@@ -4,7 +4,7 @@ import type { PermissionEditorLabels } from '#components/permission-editor';
 
 /** Every visible string of the permission editor, in the application's language. */
 export function usePermissionEditorLabels(): PermissionEditorLabels {
-  const { t, i18n } = useTranslation();
+  const { t, i18n } = useTranslation('@nocobase/app-plugin-authorization');
   return useMemo(() => {
     const format = new Intl.ListFormat(i18n.language, { type: 'conjunction' });
     const list = (items: readonly string[]): string => format.format(items);

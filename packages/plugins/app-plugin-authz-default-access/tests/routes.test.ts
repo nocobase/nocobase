@@ -1,3 +1,11 @@
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../package.json' with { type: 'json' };
+import path from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AuthorizationDeniedError,
@@ -5,15 +13,21 @@ import {
   type AuthorizationContext,
 } from '@nocobase/authorization/core';
 import type { DefaultAccessRule } from '@nocobase/authorization/default-access';
-import { createAppAuthorization } from '@nocobase/app-plugin-authorization/server';
 import {
-  createSettingsRouter,
-  documentAuthorizationRoutes,
-} from '@nocobase/app-plugin-authorization/server/extension';
+  authorizationToken,
+  createAppAuthorization,
+} from '@nocobase/app-plugin-authorization/server';
+import {
+  authenticationToken,
+  type Auth,
+} from '@nocobase/app-plugin-authentication';
+import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { Hono } from 'hono';
+import plugin from '../server/plugin.js';
 import {
   ApiDocsService,
   findUndeclaredApiRoutes,
-  type ApiDocsTarget,
 } from '@nocobase/app-server/router';
 import { defaultAccess } from '../server/authorization.js';
 
@@ -45,7 +59,7 @@ const rule: DefaultAccessRule = {
   actions: [{ action: 'read', selection: selection.records(['o1']) }],
 };
 
-function fixture(permitted = true) {
+function fixture(permitted = true, anonymous = false) {
   const store = new MemoryStore();
   const authz = createAppAuthorization({
     config: { plugins: [defaultAccess({ store })] },
@@ -55,25 +69,46 @@ function fixture(permitted = true) {
     if (!permitted)
       throw new AuthorizationDeniedError({ effect: 'deny', reasons: [] });
   });
-  const call = async (path: string, init?: RequestInit): Promise<Response> => {
-    const response = await authz.routes.handle({
-      request: new Request(`http://app/api/authorization${path}`, init),
-      path,
-      authorization: { require } as unknown as AuthorizationContext,
-    });
-    if (!response) throw new Error(`No route answered ${path}`);
-    return response;
+  const container = new ServiceContainer();
+  container.instance(authenticationToken, {
+    required: () => async (context, next) => {
+      if (anonymous) return context.body(null, 401);
+      await next();
+    },
+  } as Pick<Auth, 'required'> as Auth);
+  authz.middleware = () => async (context, next) => {
+    context.set('authz', { require } as unknown as AuthorizationContext);
+    await next();
   };
+  container.instance(authorizationToken, authz);
+  const api = new Hono();
+  const app = {
+    appName: 'main',
+    publicBasePath: '',
+    config: new AppConfig(),
+    paths: createAppPaths({ rootDir: import.meta.dirname }),
+    router: api,
+    container,
+  };
+  const ready = Promise.all(
+    plugin.routes.map((route) => route.createRouter(app)),
+  );
+  const mounted = ready.then((routers) => {
+    for (const router of routers) api.route('/', router);
+    return api;
+  });
+  const call = async (path: string, init?: RequestInit): Promise<Response> =>
+    (await mounted).request(`/authorization${path}`, init);
   const json = (method: string, body: unknown): RequestInit => ({
     method,
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),
   });
-  return { authz, store, require, call, json };
+  return { authz, store, require, call, json, mounted, app };
 }
 
-describe('default access through the authorization dispatcher', () => {
-  it('registers its settings item and route', () => {
+describe('default access settings routes', () => {
+  it('registers its settings item and service', () => {
     const { authz } = fixture();
     expect(
       authz.resourceTypes.get('settings').items?.get(SETTINGS.id),
@@ -86,7 +121,6 @@ describe('default access through the authorization dispatcher', () => {
       section: 'authorization',
       order: 10,
     });
-    expect(authz.routes.list()).toContain(PATH);
     expect('defaultAccess' in authz).toBe(true);
   });
 
@@ -311,23 +345,42 @@ describe('default access through the authorization dispatcher', () => {
     });
   });
 
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+    const { app } = fixture(true, true);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(plugin.routes).toContain(contribution);
+      const router = await contribution.createRouter(app);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: 401,
+      });
+    }
+  });
+
   it('declares its routes for the API document', async () => {
-    const { authz } = fixture();
-    const warnings: string[] = [];
-    // The routes behind the `/api/authorization` dispatcher, registered as the authorization plugin does, below an empty
-    // `/api` router.
+    const { mounted } = fixture();
     const docs = new ApiDocsService();
-    documentAuthorizationRoutes(docs, authz.routes, (message) =>
-      warnings.push(message),
-    );
     docs.attach({
-      api: createSettingsRouter() as unknown as ApiDocsTarget['api'],
+      api: await mounted,
       describe: () => ({ info: { title: 'Test', version: '1.0.0' } }),
     });
     expect(findUndeclaredApiRoutes(docs)).toEqual([]);
 
     const document = await docs.getDocument();
-    expect(warnings).toEqual([]);
     const operations = Object.entries(document.paths ?? {})
       .filter(([path]) => path.startsWith('/api/authorization/defaultAccess'))
       .flatMap(([, item]) =>

@@ -1,4 +1,11 @@
 // @vitest-environment node
+import {
+  inspectApiRoutes,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { validateEjectableManifest } from '@nocobase/app-testing/cli';
+import metadata from '../package.json' with { type: 'json' };
+import apiKeysPlugin from '../server/plugin.js';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +35,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { apiKey } from '../server/api-keys.js';
 import { IdleKeys, type IdleReminder } from '../server/idle.js';
 import { MemberKeys } from '../server/member-keys.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { mountApiKeyRoutes } from './helpers/routes.js';
 import { ScopedApiKeys, connectOwnKeyPolicy } from '../server/scoped-keys.js';
 import { createApiKeyScopes } from '../server/scopes.js';
 import { registerApiKeySettings } from '../server/settings.js';
@@ -62,6 +69,7 @@ describe('system keys', () => {
   let keys: ScopedApiKeys;
   let systemKeys: SystemApiKeys;
   let app: Hono;
+  let routeApp: AppPluginApplication;
   let adminId = '';
   let memberId = '';
   let adminCookie = '';
@@ -238,10 +246,14 @@ describe('system keys', () => {
         keyAdministrationRoutes?: boolean;
       } = {},
     ) =>
-      apiRoutes.createRouter({
+      mountApiKeyRoutes({
         ...host,
         config: { get: () => options },
       } as unknown as AppPluginApplication);
+    routeApp = {
+      ...host,
+      config: { get: () => undefined },
+    } as unknown as AppPluginApplication;
     const routes = new Hono<{
       Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
     }>();
@@ -276,6 +288,31 @@ describe('system keys', () => {
 
   afterAll(async () => {
     await testDatabase.destroy();
+  });
+
+  it('publishes one independently guarded endpoint for each ejectable operation', async () => {
+    expect(
+      await validateEjectableManifest(path.resolve(import.meta.dirname, '..')),
+    ).toEqual([]);
+    for (const [operationId, file] of Object.entries(
+      metadata.nocobase.ejectable.server,
+    )) {
+      const { default: contribution } = (await import('../' + file)) as {
+        default: AppApiRouteContribution<AppPluginApplication>;
+      };
+      expect(apiKeysPlugin.routes).toContain(contribution);
+      const router = await contribution.createRouter(routeApp);
+      const declarations = inspectApiRoutes(router, '');
+      expect(declarations).toEqual([expect.objectContaining({ operationId })]);
+      const { method, path } = declarations[0];
+      const response = await router.request(path.replace(/:[^/]+/g, 'test'), {
+        method,
+      });
+      expect({ operationId, status: response.status }).toEqual({
+        operationId,
+        status: 401,
+      });
+    }
   });
 
   it('can omit member and rule administration independently of system and personal keys', async () => {

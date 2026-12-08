@@ -29,3 +29,9 @@ export {
   GuestAuthentication,
   RequiredAuthentication,
 } from './auth-provider.js';
+
+/** Loads the authentication settings and provider directory for application-owned pages. */
+export {
+  useAuthenticationSettings,
+  useAuthenticationProviders,
+} from './settings/data.js';

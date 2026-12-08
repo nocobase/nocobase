@@ -4383,6 +4383,9 @@ importers:
       '@nocobase/i18n':
         specifier: workspace:^
         version: link:../../libs/i18n
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4453,6 +4456,9 @@ importers:
       '@nocobase/i18n':
         specifier: workspace:^
         version: link:../../libs/i18n
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -4523,6 +4529,9 @@ importers:
       '@nocobase/i18n':
         specifier: workspace:^
         version: link:../../libs/i18n
+      hono:
+        specifier: 'catalog:'
+        version: 4.13.2
       zod:
         specifier: 'catalog:'
         version: 4.6.7
