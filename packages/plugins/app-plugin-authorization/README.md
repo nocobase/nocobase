@@ -2,6 +2,16 @@
 
 NocoBase application integration for authorization: authenticated identities, Permission Sets, pages, settings, composite resources, database field, record and relation policies, and the `/api/authorization` HTTP surface. Its client plugin registers the Roles and permissions pages in the System settings, which other packages extend through `@nocobase/app-plugin-authorization/client/settings`. It builds on [`@nocobase/authorization`](../../libs/authorization/README.md), whose terms and contracts apply unchanged. For configuration without code, read the [user guide](../../../docs/docs/en/capabilities/authorization/index.md); for implementing a feature, read the [development Skill](skills/nocobase-app-plugin-authorization/SKILL.md).
 
+## Ejectable pages and endpoints
+
+The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. The three Data rules pages belong to this plugin and can be ejected as `settingsDefaultAccess`, `settingsSharingRules` and `settingsRestrictionRules`. They keep loading the rule panels supplied by the configured rule plugins. Application-specific dispatch registrations still use the extension API.
+
+Run `pnpm nocobase plugin eject authorization --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authorization settingsRoles authorizationGetPermissions
+```
+
 ## Terminology
 
 | Term                  | Meaning                                                                                                                                                                                                                                                                                          |

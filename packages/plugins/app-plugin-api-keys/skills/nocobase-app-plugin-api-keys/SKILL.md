@@ -17,6 +17,16 @@ This package is Better Auth's
 only to supply four defaults, all overridable; its name, options and behaviour
 are Better Auth's, and Better Auth's documentation applies unchanged.
 
+## Ejectable pages and endpoints
+
+All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use.
+
+Run `pnpm nocobase plugin eject api-keys --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject api-keys apiKeysPersonal apiKeysListKeys
+```
+
 ## Public surfaces
 
 Set `apiKeys.systemApiKeyRoutes: false` to omit the `/api/systemApiKeys` management endpoints. They are enabled by default. Personal key management, key rules, authentication of existing system keys and scheduled maintenance continue to work. To restore HTTP rotation or revocation for an existing system key, re-enable the routes.

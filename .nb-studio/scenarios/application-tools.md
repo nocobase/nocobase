@@ -34,6 +34,18 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.eject-auth-page",
+    "title": "An app developer replaces an authentication or access settings page",
+    "expected": "The original settings address displays the application's edited page.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.eject-auth-api",
+    "title": "An app developer replaces an authentication or access endpoint",
+    "expected": "The existing operation returns the application's edited response to an authorized caller.",
+    "permission": true
+  },
+  {
     "key": "application-tools.api-document",
     "title": "An app developer opens the authenticated API documentation",
     "expected": "The document lists callable operations with their request and response schemas.",

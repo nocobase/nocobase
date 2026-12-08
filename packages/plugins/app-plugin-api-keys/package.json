@@ -17,6 +17,45 @@
     "description": {
       "en-US": "System keys and personal keys",
       "zh-CN": "系统密钥和个人密钥"
+    },
+    "ejectable": {
+      "client": {
+        "apiKeysPersonal": "client/pages/personal-keys.tsx",
+        "apiKeysPersonalCreate": "client/pages/personal-key-create.tsx",
+        "apiKeysPersonalDetail": "client/pages/personal-key-detail.tsx",
+        "apiKeysSystem": "client/pages/system-keys.tsx",
+        "apiKeysSystemCreate": "client/pages/system-key-create.tsx",
+        "apiKeysSystemDetail": "client/pages/system-key-detail.tsx",
+        "apiKeysMembers": "client/pages/member-keys.tsx",
+        "apiKeysRules": "client/pages/key-rules.tsx"
+      },
+      "server": {
+        "apiKeysListMemberKeys": "server/routes/administration/list-member-keys.ts",
+        "apiKeysRevokeMemberKey": "server/routes/administration/revoke-member-key.ts",
+        "apiKeysGetRules": "server/routes/administration/get-rules.ts",
+        "apiKeysSaveRules": "server/routes/administration/save-rules.ts",
+        "apiKeysListGrantable": "server/routes/personal-keys/list-grantable.ts",
+        "apiKeysListScopeOptions": "server/routes/personal-keys/list-scope-options.ts",
+        "apiKeysListScopeObjects": "server/routes/personal-keys/list-scope-objects.ts",
+        "apiKeysListObjects": "server/routes/personal-keys/list-objects.ts",
+        "apiKeysListScopeRecords": "server/routes/personal-keys/list-scope-records.ts",
+        "apiKeysListKeys": "server/routes/personal-keys/list-keys.ts",
+        "apiKeysGetKey": "server/routes/personal-keys/get-key.ts",
+        "apiKeysCreateKey": "server/routes/personal-keys/create-key.ts",
+        "apiKeysGetKeyCatalog": "server/routes/personal-keys/get-key-catalog.ts",
+        "apiKeysRotateKey": "server/routes/personal-keys/rotate-key.ts",
+        "apiKeysRevokeKey": "server/routes/personal-keys/revoke-key.ts",
+        "apiKeysListSystemKeys": "server/routes/system-keys/list-system-keys.ts",
+        "apiKeysCreateSystemKey": "server/routes/system-keys/create-system-key.ts",
+        "apiKeysGetSystemKey": "server/routes/system-keys/get-system-key.ts",
+        "apiKeysUpdateSystemKey": "server/routes/system-keys/update-system-key.ts",
+        "apiKeysSetSystemKeyPermissions": "server/routes/system-keys/set-system-key-permissions.ts",
+        "apiKeysRotateSystemKey": "server/routes/system-keys/rotate-system-key.ts",
+        "apiKeysDisableSystemKey": "server/routes/system-keys/disable-system-key.ts",
+        "apiKeysEnableSystemKey": "server/routes/system-keys/enable-system-key.ts",
+        "apiKeysDeleteSystemKey": "server/routes/system-keys/delete-system-key.ts",
+        "apiKeysListSystemKeyEvents": "server/routes/system-keys/list-system-key-events.ts"
+      }
     }
   },
   "sideEffects": false,
@@ -37,7 +76,43 @@
       "types": "./shared/scopes.ts",
       "import": "./shared/scopes.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-parts/personal-keys": {
+      "types": "./client/pages/personal-keys-content.tsx",
+      "import": "./client/pages/personal-keys-content.tsx"
+    },
+    "./client/page-parts/personal-key-create": {
+      "types": "./client/pages/personal-key-create-content.tsx",
+      "import": "./client/pages/personal-key-create-content.tsx"
+    },
+    "./client/page-parts/personal-key-detail": {
+      "types": "./client/pages/personal-key-detail-content.tsx",
+      "import": "./client/pages/personal-key-detail-content.tsx"
+    },
+    "./client/page-parts/system-keys": {
+      "types": "./client/pages/system-keys-content.tsx",
+      "import": "./client/pages/system-keys-content.tsx"
+    },
+    "./client/page-parts/system-key-create": {
+      "types": "./client/pages/system-key-create-content.tsx",
+      "import": "./client/pages/system-key-create-content.tsx"
+    },
+    "./client/page-parts/system-key-detail": {
+      "types": "./client/pages/system-key-detail-content.tsx",
+      "import": "./client/pages/system-key-detail-content.tsx"
+    },
+    "./client/page-parts/member-keys": {
+      "types": "./client/pages/member-keys-content.tsx",
+      "import": "./client/pages/member-keys-content.tsx"
+    },
+    "./client/page-parts/key-rules": {
+      "types": "./client/pages/key-rules-content.tsx",
+      "import": "./client/pages/key-rules-content.tsx"
+    }
   },
   "imports": {
     "#components/*": {
@@ -46,9 +121,15 @@
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared",
+    "locales",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -59,20 +140,59 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./shared/scopes": {
         "types": "./dist/shared/scopes.d.ts",
         "import": "./dist/shared/scopes.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-parts/personal-keys": {
+        "types": "./dist/client/pages/personal-keys-content.d.ts",
+        "import": "./client/pages/personal-keys-content.tsx"
+      },
+      "./client/page-parts/personal-key-create": {
+        "types": "./dist/client/pages/personal-key-create-content.d.ts",
+        "import": "./client/pages/personal-key-create-content.tsx"
+      },
+      "./client/page-parts/personal-key-detail": {
+        "types": "./dist/client/pages/personal-key-detail-content.d.ts",
+        "import": "./client/pages/personal-key-detail-content.tsx"
+      },
+      "./client/page-parts/system-keys": {
+        "types": "./dist/client/pages/system-keys-content.d.ts",
+        "import": "./client/pages/system-keys-content.tsx"
+      },
+      "./client/page-parts/system-key-create": {
+        "types": "./dist/client/pages/system-key-create-content.d.ts",
+        "import": "./client/pages/system-key-create-content.tsx"
+      },
+      "./client/page-parts/system-key-detail": {
+        "types": "./dist/client/pages/system-key-detail-content.d.ts",
+        "import": "./client/pages/system-key-detail-content.tsx"
+      },
+      "./client/page-parts/member-keys": {
+        "types": "./dist/client/pages/member-keys-content.d.ts",
+        "import": "./client/pages/member-keys-content.tsx"
+      },
+      "./client/page-parts/key-rules": {
+        "types": "./dist/client/pages/key-rules-content.d.ts",
+        "import": "./client/pages/key-rules-content.tsx"
+      }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      }
     }
   },
   "scripts": {

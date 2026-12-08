@@ -2,6 +2,16 @@
 
 Adds default access: records every identity that already holds an action reaches, in addition to what its own grants select. A default-access rule never grants an action, a page or a field; it widens the records of an action some grant already allows, and restriction rules still narrow the result. Choose it as an intentional baseline, not as a fallback for identities without a selection of their own.
 
+## Ejectable pages and endpoints
+
+The Default access administration endpoints can be ejected. The rule panel is contributed to Roles and permissions. To replace its containing page, eject `settingsDefaultAccess` from `authorization`.
+
+Run `pnpm nocobase plugin eject authz-default-access --list` to list the units, or copy and register the units you want to customize.
+
+```sh
+pnpm nocobase plugin eject authz-default-access authorizationListDefaultAccessRules
+```
+
 ## Terminology
 
 | Term                | Meaning                                                                                                                   |
@@ -41,7 +51,7 @@ import { defaultAccess } from '@nocobase/app-plugin-authz-default-access/server'
 export default { plugins: [defaultAccess()] };
 ```
 
-`defaultAccess({ store? })` wraps `defaultAccessPlugin` from `@nocobase/authorization/default-access` with the bundled database store; a replacement store implements `DefaultAccessStore<DatabaseConnection>`. During setup it registers the settings item `authorization.default-access`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`, and registers its HTTP handler with `authz.routes.add('/defaultAccess', createRouteHandler(router))`, so its routes are served at `/api/authorization/defaultAccess` and documented in the application's API document automatically. Without the factory in the configuration the plugin adds no API and no route.
+`defaultAccess({ store? })` wraps `defaultAccessPlugin` from `@nocobase/authorization/default-access` with the bundled database store; a replacement store implements `DefaultAccessStore<DatabaseConnection>`. During setup it registers the settings item `authorization.default-access`, placed in the `authorization` subsection with `authz.ui.place`, with actions `read`, `create`, `update` and `delete`. The registered Server plugin mounts its routes at `/api/authorization/defaultAccess` and documented in the application's API document automatically. Without the factory in the configuration the plugin adds no API and no route.
 
 ## Service API
 

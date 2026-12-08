@@ -18,6 +18,20 @@
     "description": {
       "en-US": "Sign-in methods, sessions and account security",
       "zh-CN": "登录方式、会话和账号安全"
+    },
+    "ejectable": {
+      "client": {
+        "authenticationSettings": "client/pages/authentication-settings-page.tsx",
+        "authenticationSsoGuide": "client/pages/sso-guide-page.tsx",
+        "authenticationTwoFactorGuide": "client/pages/two-factor-guide-page.tsx",
+        "authenticationPasskeyGuide": "client/pages/passkey-guide-page.tsx",
+        "accountSecurity": "client/pages/account-security-page.tsx"
+      },
+      "server": {
+        "authenticationGetCapabilities": "server/routes/authentication/capabilities.ts",
+        "authenticationGetSettings": "server/routes/authentication/settings.ts",
+        "authenticationListProviders": "server/routes/authentication/providers.ts"
+      }
     }
   },
   "main": "dist/index.js",
@@ -47,7 +61,27 @@
       "types": "./client/actions/index.ts",
       "import": "./client/actions/index.ts"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-parts/authentication-settings-page": {
+      "types": "./client/pages/authentication-settings-page-content.tsx",
+      "import": "./client/pages/authentication-settings-page-content.tsx"
+    },
+    "./client/page-parts/sso-guide-page": {
+      "types": "./client/pages/sso-guide-page-content.tsx",
+      "import": "./client/pages/sso-guide-page-content.tsx"
+    },
+    "./client/page-parts/account-security-page": {
+      "types": "./client/pages/account-security-page-content.tsx",
+      "import": "./client/pages/account-security-page-content.tsx"
+    },
+    "./client/page-parts/method-guide": {
+      "types": "./client/pages/method-guide-page.tsx",
+      "import": "./client/pages/method-guide-page.tsx"
+    }
   },
   "publishConfig": {
     "exports": {
@@ -65,24 +99,52 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/actions": {
         "types": "./dist/client/actions/index.d.ts",
-        "import": "./dist/client/actions/index.js"
+        "import": "./client/actions/index.ts"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-parts/authentication-settings-page": {
+        "types": "./dist/client/pages/authentication-settings-page-content.d.ts",
+        "import": "./client/pages/authentication-settings-page-content.tsx"
+      },
+      "./client/page-parts/sso-guide-page": {
+        "types": "./dist/client/pages/sso-guide-page-content.d.ts",
+        "import": "./client/pages/sso-guide-page-content.tsx"
+      },
+      "./client/page-parts/account-security-page": {
+        "types": "./dist/client/pages/account-security-page-content.d.ts",
+        "import": "./client/pages/account-security-page-content.tsx"
+      },
+      "./client/page-parts/method-guide": {
+        "types": "./dist/client/pages/method-guide-page.d.ts",
+        "import": "./client/pages/method-guide-page.tsx"
+      }
     },
     "access": "public"
   },
   "files": [
+    "client",
+    "server",
+    "shared",
+    "locales",
     "dist",
     "README.zh-CN.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map",
+    "!server/tests",
+    "!client/tests"
   ],
   "scripts": {
     "clean": "node ./scripts/clean-dist.mjs",

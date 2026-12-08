@@ -12,11 +12,7 @@ import {
   type UiAuthorizationApi,
 } from '@nocobase/app-plugin-authorization/server';
 import { DatabaseConnectionHandle } from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  createDefaultAccessHandler,
-  DEFAULT_ACCESS_PATH,
-  DEFAULT_ACCESS_SETTINGS,
-} from './handler.js';
+import { DEFAULT_ACCESS_SETTINGS } from './route-kit.js';
 import { DatabaseDefaultAccessStore } from './stores/default-access.js';
 
 const NAMESPACE = '@nocobase/app-plugin-authz-default-access';
@@ -55,13 +51,6 @@ export function defaultAccess(
       authz.ui.place(
         { type: 'settings', id: DEFAULT_ACCESS_SETTINGS },
         { section: AUTHORIZATION_SETTINGS_SECTION, order: 10 },
-      );
-      authz.routes.add(
-        DEFAULT_ACCESS_PATH,
-        createDefaultAccessHandler(
-          authz,
-          plugin.authorizationApi!.defaultAccess,
-        ),
       );
     },
   };

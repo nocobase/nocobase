@@ -95,6 +95,9 @@ export {
   type IdleSweepResult,
 } from './idle.js';
 export type { ApiKeyRules, ApiKeyRulesInput } from './rules.js';
-export { API_KEYS_ERROR_DOMAIN, toApiKeysApiError } from './routes/errors.js';
+export {
+  API_KEYS_ERROR_DOMAIN,
+  toApiKeysApiError,
+} from './route-support/errors.js';
 export { ApiKeysProvider } from './providers/index.js';
 export * from '../shared/scopes.js';

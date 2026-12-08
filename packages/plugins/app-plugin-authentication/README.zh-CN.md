@@ -7,6 +7,16 @@
 当前内置的默认认证方式是邮箱或用户名加密码。应用通过 Better Auth 配置和插件扩展
 认证能力。
 
+## 弹出页面和接口
+
+可弹出五个设置和指南页面，以及三个 `/api/authentication/*` 接口。登录页会在登录前读取功能配置，因此 capabilities 接口保留匿名访问。Better Auth 继续提供随配置变化的 `/api/auth/*` 协议和 API 文档。
+
+运行 `pnpm nocobase plugin eject authentication --list` 查看清单，也可以指定要复制到应用的页面和接口。
+
+```sh
+pnpm nocobase plugin eject authentication authenticationSettings authenticationListProviders
+```
+
 ## 文档入口
 
 - 面向应用开发者的功能介绍和 Agent 用法：NocoBase 文档站「内置能力 / 登录注册」。

@@ -18,6 +18,41 @@
     "description": {
       "en-US": "Roles, permissions and access checks",
       "zh-CN": "角色、权限和授权检查"
+    },
+    "ejectable": {
+      "client": {
+        "settingsRoles": "client/settings/roles.tsx",
+        "settingsRoleCreate": "client/settings/role-form.tsx",
+        "settingsRoleEdit": "client/settings/role-form.tsx",
+        "settingsDefaultAccess": "client/settings/data-rules.tsx",
+        "settingsDefaultAccessCreate": "client/settings/default-access-form.tsx",
+        "settingsDefaultAccessEdit": "client/settings/default-access-form.tsx",
+        "settingsSharingRules": "client/settings/data-rules.tsx",
+        "settingsRestrictionRules": "client/settings/data-rules.tsx",
+        "settingsPermissionCheck": "client/settings/permission-check.tsx"
+      },
+      "server": {
+        "authorizationGetPermissions": "server/routes/permissions/get.ts",
+        "authorizationListPermissionSetOptions": "server/routes/permission-sets/list-permission-set-options.ts",
+        "authorizationListGrantableOptions": "server/routes/permission-sets/list-grantable-options.ts",
+        "authorizationListPermissionSetSubjects": "server/routes/permission-sets/list-permission-set-subjects.ts",
+        "authorizationResolvePermissionSetSubjects": "server/routes/permission-sets/resolve-permission-set-subjects.ts",
+        "authorizationListPermissionSets": "server/routes/permission-sets/list-permission-sets.ts",
+        "authorizationCreatePermissionSet": "server/routes/permission-sets/create-permission-set.ts",
+        "authorizationListPermissionSetAssignments": "server/routes/permission-sets/list-permission-set-assignments.ts",
+        "authorizationAssignPermissionSet": "server/routes/permission-sets/assign-permission-set.ts",
+        "authorizationRevokePermissionSetAssignment": "server/routes/permission-sets/revoke-permission-set-assignment.ts",
+        "authorizationGetPermissionSet": "server/routes/permission-sets/get-permission-set.ts",
+        "authorizationUpdatePermissionSet": "server/routes/permission-sets/update-permission-set.ts",
+        "authorizationDeletePermissionSet": "server/routes/permission-sets/delete-permission-set.ts",
+        "authorizationListInspectorOptions": "server/routes/inspector/list-inspector-options.ts",
+        "authorizationListInspectorSubjects": "server/routes/inspector/list-inspector-subjects.ts",
+        "authorizationResolveInspectorSubjects": "server/routes/inspector/resolve-inspector-subjects.ts",
+        "authorizationDecideAccess": "server/routes/inspector/decide-access.ts",
+        "authorizationBatchDecideAccess": "server/routes/inspector/batch-decide-access.ts",
+        "authorizationInspectRecords": "server/routes/inspector/inspect-records.ts",
+        "authorizationGetConfiguredAccess": "server/routes/inspector/get-configured-access.ts"
+      }
     }
   },
   "exports": {
@@ -49,6 +84,30 @@
     "./client/settings": {
       "types": "./client/settings/index.ts",
       "import": "./client/settings/index.ts"
+    },
+    "./server/route-kit": {
+      "types": "./server/route-kit.ts",
+      "import": "./server/route-kit.ts"
+    },
+    "./client/page-parts/roles": {
+      "types": "./client/settings/roles-content.tsx",
+      "import": "./client/settings/roles-content.tsx"
+    },
+    "./client/page-parts/role-form": {
+      "types": "./client/settings/role-form-content.tsx",
+      "import": "./client/settings/role-form-content.tsx"
+    },
+    "./client/page-parts/data-rules": {
+      "types": "./client/settings/data-rules-content.tsx",
+      "import": "./client/settings/data-rules-content.tsx"
+    },
+    "./client/page-parts/default-access-form": {
+      "types": "./client/settings/default-access-form-content.tsx",
+      "import": "./client/settings/default-access-form-content.tsx"
+    },
+    "./client/page-parts/permission-check": {
+      "types": "./client/settings/permission-check-content.tsx",
+      "import": "./client/settings/permission-check-content.tsx"
     }
   },
   "imports": {
@@ -74,9 +133,15 @@
     }
   },
   "files": [
+    "client",
+    "server",
+    "shared.ts",
+    "locales",
     "dist",
     "README.md",
-    "skills"
+    "skills",
+    "!dist/client/**/*.js",
+    "!dist/client/**/*.js.map"
   ],
   "publishConfig": {
     "access": "public",
@@ -91,15 +156,15 @@
       },
       "./client": {
         "types": "./dist/client/index.d.ts",
-        "import": "./dist/client/index.js"
+        "import": "./client/index.ts"
       },
       "./client/plugin": {
         "types": "./dist/client/plugin.d.ts",
-        "import": "./dist/client/plugin.js"
+        "import": "./client/plugin.ts"
       },
       "./client/react-providers": {
         "types": "./dist/client/react-providers.d.ts",
-        "import": "./dist/client/react-providers.js"
+        "import": "./client/react-providers.ts"
       },
       "./package.json": "./package.json",
       "./server/extension": {
@@ -108,15 +173,54 @@
       },
       "./client/settings": {
         "types": "./dist/client/settings/index.d.ts",
-        "import": "./dist/client/settings/index.js"
+        "import": "./client/settings/index.ts"
+      },
+      "./server/route-kit": {
+        "types": "./dist/server/route-kit.d.ts",
+        "import": "./dist/server/route-kit.js"
+      },
+      "./client/page-parts/roles": {
+        "types": "./dist/client/settings/roles-content.d.ts",
+        "import": "./client/settings/roles-content.tsx"
+      },
+      "./client/page-parts/role-form": {
+        "types": "./dist/client/settings/role-form-content.d.ts",
+        "import": "./client/settings/role-form-content.tsx"
+      },
+      "./client/page-parts/data-rules": {
+        "types": "./dist/client/settings/data-rules-content.d.ts",
+        "import": "./client/settings/data-rules-content.tsx"
+      },
+      "./client/page-parts/default-access-form": {
+        "types": "./dist/client/settings/default-access-form-content.d.ts",
+        "import": "./client/settings/default-access-form-content.tsx"
+      },
+      "./client/page-parts/permission-check": {
+        "types": "./dist/client/settings/permission-check-content.d.ts",
+        "import": "./client/settings/permission-check-content.tsx"
       }
     },
     "imports": {
-      "#components/*": "./dist/client/components/*.js",
-      "#hooks/*": "./dist/client/hooks/*.js",
-      "#lib/*": "./dist/client/lib/*.js",
-      "#settings/*": "./dist/client/settings/*.js",
-      "#components/data-table": "./dist/client/components/data-table/index.js"
+      "#components/*": {
+        "development": "./client/components/*.js",
+        "default": "./client/components/*.js"
+      },
+      "#hooks/*": {
+        "development": "./client/hooks/*.js",
+        "default": "./client/hooks/*.js"
+      },
+      "#lib/*": {
+        "development": "./client/lib/*.js",
+        "default": "./client/lib/*.js"
+      },
+      "#settings/*": {
+        "development": "./client/settings/*.js",
+        "default": "./client/settings/*.js"
+      },
+      "#components/data-table": {
+        "development": "./client/components/data-table/index.js",
+        "default": "./client/components/data-table/index.js"
+      }
     }
   },
   "scripts": {
