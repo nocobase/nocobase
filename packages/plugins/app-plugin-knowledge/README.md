@@ -139,6 +139,6 @@ Online agents retain the default permission intersection and propose ceiling, ev
 
 ## Customize a page or API route
 
-Run `pnpm nocobase plugin eject @nocobase/app-plugin-knowledge --list` in the application to see the Knowledge page (`knowledge`) and every API operation. For example, `pnpm nocobase plugin eject @nocobase/app-plugin-knowledge knowledge knowledgeGetCapabilities` copies the page and capabilities endpoint into the application and registers both overrides. The page composes `KnowledgeView` and defaults to the system space. Pass an explicit `space` in the copy when the application's original registration selected another space.
+Run `pnpm nocobase plugin eject @nocobase/app-plugin-knowledge --list` in the application to see the Knowledge page (`knowledge`) and every API operation. For example, `pnpm nocobase plugin eject @nocobase/app-plugin-knowledge knowledge knowledgeGetCapabilities` copies the page and capabilities endpoint into the application and registers both overrides. The page composes `KnowledgeView` and defaults to the plugin’s default space. Pass an explicit `space` in the copy when the application's original registration selected another space.
 
 Server copies import their validators and route helpers from `@nocobase/app-plugin-knowledge/server/route-kit`. Keep the method, path and access checks when editing a copy. Ticket redemption authenticates with its existing one-time bearer ticket.
