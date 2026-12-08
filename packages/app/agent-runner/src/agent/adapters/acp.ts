@@ -37,6 +37,7 @@ import type {
 } from './types.ts';
 import {
   AcpToolModelSchema,
+  MAX_EVENT_TOOL_LENGTH,
   MAX_TOOL_MODELS,
   MAX_STATUS_DETAIL_LENGTH,
   createRedactor,
@@ -46,6 +47,16 @@ import {
 } from '../../protocol/index.ts';
 
 const CLIENT = { name: 'nocobase-runner', version: '1' };
+
+/** Some agents send the command as the title alone, which the event spool shortens. */
+function toolInput(
+  title: string | null | undefined,
+  rawInput: unknown,
+): unknown {
+  if (rawInput == null && title != null && title.length > MAX_EVENT_TOOL_LENGTH)
+    return { title };
+  return rawInput;
+}
 
 /** `message`, redacted and with its control characters stripped; empty becomes absent. */
 function sanitizeMessage(
@@ -479,7 +490,7 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
       const previous = toolCalls.get(update.toolCallId);
       const call = {
         name: update.title ?? previous?.name ?? 'Tool',
-        input: update.rawInput ?? previous?.input,
+        input: toolInput(update.title, update.rawInput ?? previous?.input),
         finished: previous?.finished ?? false,
       };
       if (!previous)
@@ -607,7 +618,10 @@ function start(spec: AgentSpec, session: AdapterSession): AdapterHandle {
             emit({
               type: 'permission',
               tool: request.toolCall.title ?? 'Tool',
-              input: request.toolCall.rawInput,
+              input: toolInput(
+                request.toolCall.title,
+                request.toolCall.rawInput,
+              ),
               meta: { decision: decision === 'allow' ? 'allow' : 'deny' },
             });
             return {
