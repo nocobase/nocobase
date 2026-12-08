@@ -27,7 +27,7 @@ import { Hono } from 'hono';
 import { describe, expect, it, vi } from 'vitest';
 
 import { MailAuthorizationProvider } from '../../server/providers/authorization.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { mailServiceToken } from '../../server/tokens.js';
 import type { MailService } from '../../server/types.js';
 import { MAIL_ACCESS } from '../../shared/access.js';

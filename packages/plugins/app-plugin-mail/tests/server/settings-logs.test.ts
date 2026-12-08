@@ -16,7 +16,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { DEFAULT_MAIL_CONFIG } from '../../server/config.js';
 import { createMailProviderRegistry } from '../../server/registry.js';
-import { mailApiRoutes } from '../../server/routes/api.js';
+import { mailApiRoutes } from '../helpers/api-routes.js';
 import { createMailRuntime } from '../../server/runtime.js';
 import { DefaultMailService } from '../../server/service.js';
 import { createDatabaseMailStore } from '../../server/store.js';

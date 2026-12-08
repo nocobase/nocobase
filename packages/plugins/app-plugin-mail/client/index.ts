@@ -17,9 +17,7 @@ export type {
   RenderedMailTemplate,
 } from './lib/mail-template.js';
 export { default as MailWorkspacePage } from './pages/mail-workspace-page.js';
-export type { MailWorkspacePageProps } from './pages/mail-workspace-page.js';
 export { default as MailAccountsPage } from './pages/mail-accounts-page.js';
-export type { MailAccountsPageProps } from './pages/mail-accounts-page.js';
 export { MAIL_PLUGIN_NS } from './namespace.js';
 export {
   MAIL_REALTIME_TOPIC,
@@ -52,3 +50,6 @@ export { mailRoutes } from './routes.js';
 export type { MailNavigationOptions, MailRouteOptions } from './routes.js';
 export type { MailClientOptions } from './plugin.js';
 export { MAIL_ACCESS } from '../shared/access.js';
+
+export type { MailWorkspacePageProps } from './features/mail-workspace.js';
+export type { MailAccountsPageProps } from './features/mail-accounts.js';

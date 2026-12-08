@@ -177,3 +177,26 @@ Use the maintenance window described above: stop application writes and all Mail
 Migration `202611180001_mail_account_sync_folders` adds a nullable `syncFolderIds` column to accounts and pending authorizations. Existing accounts keep `null` and synchronize every folder exactly as before; nothing is deleted until an owner narrows the selection. The upgrade runs online. Its rollback refuses while any account owns folders, messages or other account data, because SQLite drops a column by rebuilding the accounts table and that would cascade into the account's data.
 
 User-facing and application-integration documentation is maintained in the NocoBase documentation site rather than duplicated in this package README.
+
+## Customize a page or API route
+
+Run `pnpm nocobase plugin eject @nocobase/app-plugin-mail --list` in the application to see the `mail`, `mailTeam`, `mailAccounts` and `mailSettings` pages and all Mail API operations. For example, `pnpm nocobase plugin eject @nocobase/app-plugin-mail mailAccounts mailListProviders` copies the personal settings page and provider-list endpoint into the application and registers both overrides. Use the page's exported view and hooks or supply your own components.
+
+In the ejected `mailAccounts` page, pass `extraTabs` to `useMailAccountsSettings` to add application content alongside the built-in tabs:
+
+```tsx
+const state = useMailAccountsSettings('accounts', {
+  extraTabs: [
+    {
+      key: 'policy',
+      label: 'Mail policy',
+      content: <p>Use your work mailbox.</p>,
+    },
+  ],
+});
+return <MailAccountsSettingsView t={t} state={state} />;
+```
+
+Use a stable, unique key for each added tab. The resulting `?tab=policy` URL opens that tab directly. In `mailSettings`, use `useMailSettings(t, 'providers', { extraTabs })` the same way. To start with a keyword in the Mail workspace or Team mail, pass it to `useMailWorkspaceSearch('Renewals')` or `useMailTeam(t, 'Renewals')` in the respective ejected page. Users can edit or clear the search as usual.
+
+Server copies import their validators and helpers from `@nocobase/app-plugin-mail/server/route-kit`. Keep the method, path, session guard and Mail permission check when editing a copy. OAuth and provider push callbacks remain root routes with their own credentials.

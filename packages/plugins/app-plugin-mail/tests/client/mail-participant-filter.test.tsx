@@ -4,6 +4,11 @@ import { describe, expect, it, vi } from 'vitest';
 import mailPlugin, {
   MailWorkspacePage,
 } from '@nocobase/app-plugin-mail/client';
+import {
+  MailWorkspaceView,
+  useMailWorkspaceSearch,
+} from '@nocobase/app-plugin-mail/client/mail-workspace';
+import { useTranslation } from '@nocobase/i18n/client';
 import { MAIL_PLUGIN_NS } from '../../client/namespace.js';
 import type { MailMessage } from '../../client/mail-client.js';
 import locales from '../../client/locales/index.js';
@@ -31,7 +36,7 @@ function message(id: string): MailMessage {
   };
 }
 
-async function setup(locale = 'en-US') {
+async function setup(locale = 'en-US', page = <MailWorkspacePage />) {
   const list = vi
     .fn<(query: URLSearchParams) => unknown | Promise<unknown>>()
     .mockResolvedValue({
@@ -41,7 +46,7 @@ async function setup(locale = 'en-US') {
   const detail = vi
     .fn<() => unknown | Promise<unknown>>()
     .mockResolvedValue({ data: message('second') });
-  await renderWithApp(<MailWorkspacePage />, {
+  await renderWithApp(page, {
     plugins: [mailPlugin()],
     namespace: MAIL_PLUGIN_NS,
     locale,
@@ -95,6 +100,19 @@ async function debounce(): Promise<void> {
 }
 
 describe('participant workspace filter through the application API client', () => {
+  it('applies the application search preset to the input and the first message request', async () => {
+    function CustomMailPage() {
+      const { t } = useTranslation('@nocobase/app-plugin-mail');
+      const search = useMailWorkspaceSearch('  Renewals  ');
+      return <MailWorkspaceView t={t} search={search} />;
+    }
+
+    const { list } = await setup('en-US', <CustomMailPage />);
+
+    expect(screen.getByLabelText('Search mail')).toHaveValue('  Renewals  ');
+    expect(list.mock.calls[0]?.[0].get('q')).toBe('Renewals');
+  });
+
   it('resets real pagination and selection on edit and clear, and keeps keyword search independent', async () => {
     const { list } = await setup();
     list.mockResolvedValueOnce({

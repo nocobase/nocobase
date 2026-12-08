@@ -35,7 +35,7 @@ import type {
   ReplaceKnowledgePermissionsRequest,
   UpdateKnowledgeChunkingRequest,
   UpdateKnowledgeDocRequest,
-} from '../../shared/knowledge.js';
+} from '../shared/knowledge.js';
 
 import type {
   EmbeddingServiceView,
@@ -49,7 +49,7 @@ import type {
   SaveIndexingRequest,
   RebuildIndexingRequest,
   RetryIndexingRequest,
-} from '../../shared/indexing.js';
+} from '../shared/indexing.js';
 
 /** Transport-safe schemas for the single application-wide index. */
 const indexingCount = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -60,22 +60,33 @@ const indexingRevision = z
 const indexingUuid = z.uuid().regex(/^[0-9a-f-]+$/);
 const indexingTime = z.iso.datetime();
 const indexingJson: z.ZodType<JsonObject> = z.record(z.string(), z.json());
-export const KnowledgeIndexingConfigSchema: z.ZodType<IndexingConfig> = z
+export const KnowledgeIndexingConfigSchema: z.ZodObject<
+  { version: z.ZodLiteral<1>; key: z.ZodString; options: typeof indexingJson },
+  z.core.$strict
+> = z
   .strictObject({
     version: z.literal(1),
     key: z.string().min(1).max(64),
     options: indexingJson,
   })
-  .meta({ ref: 'KnowledgeIndexingConfig' });
-const requestIdField = indexingUuid.meta({
+  .meta({ ref: 'KnowledgeIndexingConfig' }) satisfies z.ZodType<IndexingConfig>;
+const requestIdField: z.ZodUUID = indexingUuid.meta({
   description:
     'A new UUID for this change; sending it again answers the first receipt instead of changing anything twice.',
 });
-const expectedRevisionField = indexingRevision.meta({
+const expectedRevisionField: z.ZodString = indexingRevision.meta({
   description:
     'The settings revision the change is based on, as last read; a different current revision refuses the change.',
 });
-export const SaveIndexingBody: z.ZodType<SaveIndexingRequest> = z.strictObject({
+export const SaveIndexingBody: z.ZodObject<
+  {
+    requestId: typeof requestIdField;
+    expectedRevision: typeof expectedRevisionField;
+    config: z.ZodNullable<typeof KnowledgeIndexingConfigSchema>;
+    acknowledgeFullRebuild: z.ZodBoolean;
+  },
+  z.core.$strict
+> = z.strictObject({
   requestId: requestIdField,
   expectedRevision: expectedRevisionField,
   config: KnowledgeIndexingConfigSchema.nullable().meta({
@@ -84,27 +95,40 @@ export const SaveIndexingBody: z.ZodType<SaveIndexingRequest> = z.strictObject({
   acknowledgeFullRebuild: z.boolean().meta({
     description: 'Confirms that changing the indexer rebuilds the whole index.',
   }),
-});
-export const RebuildIndexingBody: z.ZodType<RebuildIndexingRequest> =
-  z.strictObject({
-    requestId: requestIdField,
-    expectedRevision: expectedRevisionField,
-    acknowledgeFullRebuild: z.literal(true).meta({
-      description: 'Confirms that the whole index is rebuilt.',
-    }),
-  });
-export const RetryIndexingBody: z.ZodType<RetryIndexingRequest> =
-  z.strictObject({
-    requestId: requestIdField,
-    expectedRevision: expectedRevisionField,
-    generationId: z.string().min(1).max(64).meta({
-      description:
-        'The index generation to retry, as the indexing status names it.',
-    }),
-    acknowledgeFullRebuild: z.literal(true).meta({
-      description: 'Confirms that the generation is rebuilt in full.',
-    }),
-  });
+}) satisfies z.ZodType<SaveIndexingRequest>;
+export const RebuildIndexingBody: z.ZodObject<
+  {
+    requestId: typeof requestIdField;
+    expectedRevision: typeof expectedRevisionField;
+    acknowledgeFullRebuild: z.ZodLiteral<true>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  requestId: requestIdField,
+  expectedRevision: expectedRevisionField,
+  acknowledgeFullRebuild: z.literal(true).meta({
+    description: 'Confirms that the whole index is rebuilt.',
+  }),
+}) satisfies z.ZodType<RebuildIndexingRequest>;
+export const RetryIndexingBody: z.ZodObject<
+  {
+    requestId: typeof requestIdField;
+    expectedRevision: typeof expectedRevisionField;
+    generationId: z.ZodString;
+    acknowledgeFullRebuild: z.ZodLiteral<true>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  requestId: requestIdField,
+  expectedRevision: expectedRevisionField,
+  generationId: z.string().min(1).max(64).meta({
+    description:
+      'The index generation to retry, as the indexing status names it.',
+  }),
+  acknowledgeFullRebuild: z.literal(true).meta({
+    description: 'Confirms that the generation is rebuilt in full.',
+  }),
+}) satisfies z.ZodType<RetryIndexingRequest>;
 export const KnowledgeIndexingReceiptSchema: z.ZodType<IndexingReceipt> = z
   .strictObject({
     requestId: indexingUuid,
@@ -226,52 +250,69 @@ export const KnowledgeIndexingDirectoryMetaSchema: z.ZodType<{
 export const DEFAULT_PAGE_SIZE = 20;
 export const MAX_PAGE_SIZE = 100;
 
-const id = z.string().min(1);
-const flag = z.enum(['true', 'false']).optional();
-const pageSize = z.coerce
+const id: z.ZodString = z.string().min(1);
+const flag: z.ZodOptional<z.ZodEnum<{ true: 'true'; false: 'false' }>> = z
+  .enum(['true', 'false'])
+  .optional();
+const pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>> = z.coerce
   .number()
   .int()
   .min(1)
   .max(MAX_PAGE_SIZE)
   .default(DEFAULT_PAGE_SIZE);
-const page = z.coerce.number().int().min(1).default(1);
-const versionNumber = z.coerce.number().int().min(1);
+const page: z.ZodDefault<z.ZodCoercedNumber<unknown>> = z.coerce
+  .number()
+  .int()
+  .min(1)
+  .default(1);
+const versionNumber: z.ZodCoercedNumber<unknown> = z.coerce
+  .number()
+  .int()
+  .min(1);
 
 export interface DocParams {
   readonly docId: string;
 }
-export const DocParams: z.ZodType<DocParams> = z.object({
-  docId: id.describe('The doc identifier.'),
-});
+export const DocParams: z.ZodObject<{ docId: typeof id }, z.core.$strip> =
+  z.object({
+    docId: id.describe('The doc identifier.'),
+  }) satisfies z.ZodType<DocParams>;
 
 export interface VersionParams extends DocParams {
   readonly version: number;
 }
-export const VersionParams: z.ZodType<VersionParams, unknown> = z.object({
+export const VersionParams: z.ZodObject<
+  { docId: typeof id; version: typeof versionNumber },
+  z.core.$strip
+> = z.object({
   docId: id.describe('The doc identifier.'),
   version: versionNumber.describe('The version to read or restore.'),
-});
+}) satisfies z.ZodType<VersionParams, unknown>;
 
 export interface ProposalParams {
   readonly proposalId: string;
 }
-export const ProposalParams: z.ZodType<ProposalParams> = z.object({
+export const ProposalParams: z.ZodObject<
+  { proposalId: typeof id },
+  z.core.$strip
+> = z.object({
   proposalId: id.describe('The proposal identifier.'),
-});
+}) satisfies z.ZodType<ProposalParams>;
 
 export interface TicketParams {
   readonly ticketId: string;
 }
-export const TicketParams: z.ZodType<TicketParams> = z.object({
-  ticketId: id.describe('The ticket identifier.'),
-});
+export const TicketParams: z.ZodObject<{ ticketId: typeof id }, z.core.$strip> =
+  z.object({
+    ticketId: id.describe('The ticket identifier.'),
+  }) satisfies z.ZodType<TicketParams>;
 
 /** A space by its kind and key; the key is empty for a space that has none. */
 export interface SpaceQuery {
   readonly scope: string;
   readonly scopeId: string;
 }
-const spaceQuery = {
+const spaceQuery: { scope: z.ZodString; scopeId: z.ZodDefault<z.ZodString> } = {
   scope: z.string().min(1).describe('The registered knowledge space kind.'),
   scopeId: z.string().default(''),
 };
@@ -279,10 +320,13 @@ const spaceQuery = {
 export interface SpacesQuery extends SpaceQuery {
   readonly archived?: 'true' | 'false';
 }
-export const SpacesQuery: z.ZodType<SpacesQuery, unknown> = z.object({
+export const SpacesQuery: z.ZodObject<
+  typeof spaceQuery & { archived: typeof flag },
+  z.core.$strip
+> = z.object({
   ...spaceQuery,
   archived: flag.describe('Filter by archive state.'),
-});
+}) satisfies z.ZodType<SpacesQuery, unknown>;
 
 export interface SearchQuery {
   readonly scope?: string;
@@ -291,7 +335,16 @@ export interface SearchQuery {
   readonly pageSize?: number;
   readonly explain?: 'true' | 'false';
 }
-export const SearchQuery: z.ZodType<SearchQuery, unknown> = z
+export const SearchQuery: z.ZodObject<
+  {
+    scope: z.ZodOptional<typeof spaceQuery.scope>;
+    scopeId: typeof spaceQuery.scopeId;
+    q: z.ZodDefault<z.ZodString>;
+    pageSize: z.ZodOptional<z.ZodCoercedNumber<unknown>>;
+    explain: typeof flag;
+  },
+  z.core.$strip
+> = z
   .object({
     scope: spaceQuery.scope.optional(),
     scopeId: spaceQuery.scopeId,
@@ -314,10 +367,10 @@ export const SearchQuery: z.ZodType<SearchQuery, unknown> = z
   .refine((query) => query.scope !== undefined || !query.scopeId, {
     path: ['scopeId'],
     message: 'A non-empty owner requires a scope.',
-  });
+  }) satisfies z.ZodType<SearchQuery, unknown>;
 
-export const SpaceOnlyQuery: z.ZodType<SpaceQuery, unknown> =
-  z.object(spaceQuery);
+export const SpaceOnlyQuery: z.ZodObject<typeof spaceQuery, z.core.$strip> =
+  z.object(spaceQuery) satisfies z.ZodType<SpaceQuery, unknown>;
 
 const chunkingShape = z.object({
   headingDepth: z
@@ -334,31 +387,45 @@ const chunkingShape = z.object({
   }),
 });
 
-export const ChunkingBody: z.ZodType<UpdateKnowledgeChunkingRequest, unknown> =
-  z.strictObject({
-    scope: z.string().min(1).describe('The registered knowledge space kind.'),
-    scopeId: z.string().default('').describe('The scope identifier.'),
-    override: z
-      .strictObject({
-        headingDepth: z.number().int(),
-        target: z.number().int(),
-        max: z.number().int(),
-      })
-      .nullable()
-      .meta({
-        description:
-          'The space’s own chunking; null follows the application’s default.',
-      }),
-  });
+export const ChunkingBody: z.ZodObject<
+  {
+    scope: z.ZodString;
+    scopeId: z.ZodDefault<z.ZodString>;
+    override: z.ZodNullable<
+      z.ZodObject<
+        { headingDepth: z.ZodNumber; target: z.ZodNumber; max: z.ZodNumber },
+        z.core.$strict
+      >
+    >;
+  },
+  z.core.$strict
+> = z.strictObject({
+  scope: z.string().min(1).describe('The registered knowledge space kind.'),
+  scopeId: z.string().default('').describe('The scope identifier.'),
+  override: z
+    .strictObject({
+      headingDepth: z.number().int(),
+      target: z.number().int(),
+      max: z.number().int(),
+    })
+    .nullable()
+    .meta({
+      description:
+        'The space’s own chunking; null follows the application’s default.',
+    }),
+}) satisfies z.ZodType<UpdateKnowledgeChunkingRequest, unknown>;
 
 export interface PageQuery {
   readonly page: number;
   readonly pageSize: number;
 }
-export const PageQuery: z.ZodType<PageQuery, unknown> = z.object({
+export const PageQuery: z.ZodObject<
+  { page: typeof page; pageSize: typeof pageSize },
+  z.core.$strip
+> = z.object({
   page: page.describe('The page number, starting at 1.'),
   pageSize: pageSize.describe('The maximum number of records to return.'),
-});
+}) satisfies z.ZodType<PageQuery, unknown>;
 
 export interface ProposalsQuery extends PageQuery {
   readonly status: KnowledgeProposalStatus;
@@ -367,7 +434,25 @@ export interface ProposalsQuery extends PageQuery {
   readonly docId?: string;
   readonly decidable?: 'true' | 'false';
 }
-export const ProposalsQuery: z.ZodType<ProposalsQuery, unknown> = z.object({
+export const ProposalsQuery: z.ZodObject<
+  {
+    status: z.ZodDefault<
+      z.ZodEnum<{
+        pending: 'pending';
+        accepted: 'accepted';
+        rejected: 'rejected';
+        withdrawn: 'withdrawn';
+      }>
+    >;
+    scope: z.ZodOptional<z.ZodString>;
+    scopeId: z.ZodDefault<z.ZodString>;
+    docId: z.ZodOptional<typeof id>;
+    decidable: typeof flag;
+    page: typeof page;
+    pageSize: typeof pageSize;
+  },
+  z.core.$strip
+> = z.object({
   status: z
     .enum(['pending', 'accepted', 'rejected', 'withdrawn'])
     .default('pending')
@@ -382,71 +467,113 @@ export const ProposalsQuery: z.ZodType<ProposalsQuery, unknown> = z.object({
   decidable: flag.describe('Only proposals the caller may decide.'),
   page: page.describe('The page number, starting at 1.'),
   pageSize: pageSize.describe('The maximum number of records to return.'),
-});
+}) satisfies z.ZodType<ProposalsQuery, unknown>;
 
 export interface FileQuery {
   readonly version?: number;
   readonly download?: 'true' | 'false';
 }
-export const FileQuery: z.ZodType<FileQuery, unknown> = z.object({
+export const FileQuery: z.ZodObject<
+  { version: z.ZodOptional<typeof versionNumber>; download: typeof flag },
+  z.core.$strip
+> = z.object({
   version: versionNumber.optional().describe('The version to read or restore.'),
   download: flag,
-});
+}) satisfies z.ZodType<FileQuery, unknown>;
 
-export const CreateDocBody: z.ZodType<CreateKnowledgeDocRequest, unknown> =
-  z.strictObject({
-    scope: z.string().describe('The registered knowledge space kind.'),
-    scopeId: z.string().default('').describe('The scope identifier.'),
-    kind: z
-      .enum(['article', 'folder'])
-      .optional()
-      .describe(
-        'Create an article (default) or a folder; upload files separately.',
-      ),
-    parentId: z
-      .string()
-      .nullable()
-      .optional()
-      .describe('The parent identifier.'),
-    title: z.string().describe('The display title.'),
-    slug: z.string().optional().describe('The document’s stable URL slug.'),
-    summary: z.string().optional().describe('A short summary for discovery.'),
-    content: z.string().optional().describe('The Markdown content.'),
-  });
+export const CreateDocBody: z.ZodObject<
+  {
+    scope: z.ZodString;
+    scopeId: z.ZodDefault<z.ZodString>;
+    kind: z.ZodOptional<z.ZodEnum<{ article: 'article'; folder: 'folder' }>>;
+    parentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    title: z.ZodString;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+    content: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  scope: z.string().describe('The registered knowledge space kind.'),
+  scopeId: z.string().default('').describe('The scope identifier.'),
+  kind: z
+    .enum(['article', 'folder'])
+    .optional()
+    .describe(
+      'Create an article (default) or a folder; upload files separately.',
+    ),
+  parentId: z.string().nullable().optional().describe('The parent identifier.'),
+  title: z.string().describe('The display title.'),
+  slug: z.string().optional().describe('The document’s stable URL slug.'),
+  summary: z.string().optional().describe('A short summary for discovery.'),
+  content: z.string().optional().describe('The Markdown content.'),
+}) satisfies z.ZodType<CreateKnowledgeDocRequest, unknown>;
 
-export const UpdateDocBody: z.ZodType<UpdateKnowledgeDocRequest> =
-  z.strictObject({
-    expectedVersion: z
-      .number()
-      .int()
-      .describe('The document version last read; reject if it has changed.'),
-    title: z.string().optional().describe('The display title.'),
-    summary: z.string().optional().describe('A short summary for discovery.'),
-    content: z.string().optional().describe('The Markdown content.'),
-    note: z.string().optional().describe('A note explaining this change.'),
-  });
+export const UpdateDocBody: z.ZodObject<
+  {
+    expectedVersion: z.ZodNumber;
+    title: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+    content: z.ZodOptional<z.ZodString>;
+    note: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  expectedVersion: z
+    .number()
+    .int()
+    .describe('The document version last read; reject if it has changed.'),
+  title: z.string().optional().describe('The display title.'),
+  summary: z.string().optional().describe('A short summary for discovery.'),
+  content: z.string().optional().describe('The Markdown content.'),
+  note: z.string().optional().describe('A note explaining this change.'),
+}) satisfies z.ZodType<UpdateKnowledgeDocRequest>;
 
-export const MoveDocBody: z.ZodType<MoveKnowledgeDocRequest> = z.strictObject({
+export const MoveDocBody: z.ZodObject<
+  {
+    parentId: z.ZodNullable<z.ZodString>;
+    sortOrder: z.ZodOptional<z.ZodNumber>;
+  },
+  z.core.$strict
+> = z.strictObject({
   parentId: z.string().nullable().describe('The parent identifier.'),
   sortOrder: z
     .number()
     .int()
     .optional()
     .describe('The position among sibling documents.'),
-});
+}) satisfies z.ZodType<MoveKnowledgeDocRequest>;
 
 export interface ReparseBody {
   readonly version?: number;
 }
-export const ReparseBody: z.ZodType<ReparseBody> = z.strictObject({
+export const ReparseBody: z.ZodObject<
+  { version: z.ZodOptional<z.ZodNumber> },
+  z.core.$strict
+> = z.strictObject({
   version: z
     .number()
     .int()
     .optional()
     .describe('The version to read or restore.'),
-});
+}) satisfies z.ZodType<ReparseBody>;
 
-export const ProposeBody: z.ZodType<ProposeKnowledgeRequest> = z.strictObject({
+export const ProposeBody: z.ZodObject<
+  {
+    kind: z.ZodEnum<{ update: 'update'; create: 'create'; verify: 'verify' }>;
+    reason: z.ZodString;
+    docId: z.ZodOptional<z.ZodString>;
+    scope: z.ZodOptional<z.ZodString>;
+    scopeId: z.ZodOptional<z.ZodString>;
+    parentId: z.ZodOptional<z.ZodNullable<z.ZodString>>;
+    title: z.ZodOptional<z.ZodString>;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+    content: z.ZodOptional<z.ZodString>;
+    baseVersion: z.ZodOptional<z.ZodNumber>;
+  },
+  z.core.$strict
+> = z.strictObject({
   kind: z
     .enum(['update', 'create', 'verify'])
     .describe(
@@ -462,31 +589,39 @@ export const ProposeBody: z.ZodType<ProposeKnowledgeRequest> = z.strictObject({
   summary: z.string().optional().describe('A short summary for discovery.'),
   content: z.string().optional().describe('The Markdown content.'),
   baseVersion: z.number().int().optional(),
-});
+}) satisfies z.ZodType<ProposeKnowledgeRequest>;
 
-export const AcceptBody: z.ZodType<AcceptKnowledgeProposalRequest> =
-  z.strictObject({
-    comment: z
-      .string()
-      .optional()
-      .describe('The reason for accepting or rejecting the proposal.'),
-    confirmStale: z
-      .boolean()
-      .optional()
-      .describe(
-        'Confirm applying a proposal based on an older document version.',
-      ),
-  });
-
-export interface RejectBody {
-  readonly comment?: string;
-}
-export const RejectBody: z.ZodType<RejectBody> = z.strictObject({
+export const AcceptBody: z.ZodObject<
+  {
+    comment: z.ZodOptional<z.ZodString>;
+    confirmStale: z.ZodOptional<z.ZodBoolean>;
+  },
+  z.core.$strict
+> = z.strictObject({
   comment: z
     .string()
     .optional()
     .describe('The reason for accepting or rejecting the proposal.'),
-});
+  confirmStale: z
+    .boolean()
+    .optional()
+    .describe(
+      'Confirm applying a proposal based on an older document version.',
+    ),
+}) satisfies z.ZodType<AcceptKnowledgeProposalRequest>;
+
+export interface RejectBody {
+  readonly comment?: string;
+}
+export const RejectBody: z.ZodObject<
+  { comment: z.ZodOptional<z.ZodString> },
+  z.core.$strict
+> = z.strictObject({
+  comment: z
+    .string()
+    .optional()
+    .describe('The reason for accepting or rejecting the proposal.'),
+}) satisfies z.ZodType<RejectBody>;
 
 /** The text fields of `POST /knowledge/docs/upload`, beside its `file`. */
 export interface UploadFields {
@@ -497,26 +632,39 @@ export interface UploadFields {
   readonly slug?: string;
   readonly summary?: string;
 }
-export const UploadFields: z.ZodType<UploadFields, unknown> = z.strictObject({
+export const UploadFields: z.ZodObject<
+  typeof spaceQuery & {
+    parentId: z.ZodOptional<z.ZodString>;
+    title: z.ZodOptional<z.ZodString>;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
   ...spaceQuery,
   parentId: z.string().optional().describe('The parent identifier.'),
   title: z.string().optional().describe('The display title.'),
   slug: z.string().optional().describe('The document’s stable URL slug.'),
   summary: z.string().optional().describe('A short summary for discovery.'),
-});
+}) satisfies z.ZodType<UploadFields, unknown>;
 
 /** The text fields of `POST /knowledge/docs/:docId/replaceFile`, beside its `file`. */
 export interface ReplaceFileFields {
   readonly expectedVersion?: number;
   readonly note?: string;
 }
-export const ReplaceFileFields: z.ZodType<ReplaceFileFields, unknown> =
-  z.strictObject({
-    expectedVersion: versionNumber
-      .optional()
-      .describe('The document version last read; reject if it has changed.'),
-    note: z.string().optional().describe('A note explaining this change.'),
-  });
+export const ReplaceFileFields: z.ZodObject<
+  {
+    expectedVersion: z.ZodOptional<typeof versionNumber>;
+    note: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  expectedVersion: versionNumber
+    .optional()
+    .describe('The document version last read; reject if it has changed.'),
+  note: z.string().optional().describe('A note explaining this change.'),
+}) satisfies z.ZodType<ReplaceFileFields, unknown>;
 
 /** The text fields of `POST /knowledge/proposals/upload`, beside its `file`. */
 export interface ProposeFileFields {
@@ -531,47 +679,78 @@ export interface ProposeFileFields {
   readonly summary?: string;
   readonly baseVersion?: number;
 }
-export const ProposeFileFields: z.ZodType<ProposeFileFields, unknown> =
-  z.strictObject({
-    kind: z
-      .enum(['create', 'update'])
-      .describe(
-        'Propose creating a file document (create) or replacing an existing file document (update).',
-      ),
-    reason: z.string(),
-    docId: z.string().optional().describe('The doc identifier.'),
-    scope: z
-      .string()
-      .optional()
-      .describe('The registered knowledge space kind.'),
-    scopeId: z.string().default('').describe('The scope identifier.'),
-    parentId: z.string().optional().describe('The parent identifier.'),
-    title: z.string().optional().describe('The display title.'),
-    slug: z.string().optional().describe('The document’s stable URL slug.'),
-    summary: z.string().optional().describe('A short summary for discovery.'),
-    baseVersion: versionNumber.optional(),
-  });
+export const ProposeFileFields: z.ZodObject<
+  {
+    kind: z.ZodEnum<{ create: 'create'; update: 'update' }>;
+    reason: z.ZodString;
+    docId: z.ZodOptional<z.ZodString>;
+    scope: z.ZodOptional<z.ZodString>;
+    scopeId: z.ZodDefault<z.ZodString>;
+    parentId: z.ZodOptional<z.ZodString>;
+    title: z.ZodOptional<z.ZodString>;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+    baseVersion: z.ZodOptional<typeof versionNumber>;
+  },
+  z.core.$strict
+> = z.strictObject({
+  kind: z
+    .enum(['create', 'update'])
+    .describe(
+      'Propose creating a file document (create) or replacing an existing file document (update).',
+    ),
+  reason: z.string(),
+  docId: z.string().optional().describe('The doc identifier.'),
+  scope: z.string().optional().describe('The registered knowledge space kind.'),
+  scopeId: z.string().default('').describe('The scope identifier.'),
+  parentId: z.string().optional().describe('The parent identifier.'),
+  title: z.string().optional().describe('The display title.'),
+  slug: z.string().optional().describe('The document’s stable URL slug.'),
+  summary: z.string().optional().describe('A short summary for discovery.'),
+  baseVersion: versionNumber.optional(),
+}) satisfies z.ZodType<ProposeFileFields, unknown>;
 
-export const PermissionsBody: z.ZodType<ReplaceKnowledgePermissionsRequest> =
-  z.strictObject({
-    mode: z
-      .enum(['inherit', 'custom'])
-      .describe(
-        'inherit adds this document’s entries to its parent’s access (the space default at the root); custom uses only its own entries. Space managers always retain manage access.',
-      ),
-    entries: z
-      .array(
-        z.strictObject({
-          subject: z.strictObject({
-            type: z.string().min(1).max(32),
-            id: z.string().min(1).max(128),
-          }),
-          level: z.enum(['read', 'propose', 'edit', 'manage']),
+export const PermissionsBody: z.ZodObject<
+  {
+    mode: z.ZodEnum<{ inherit: 'inherit'; custom: 'custom' }>;
+    entries: z.ZodArray<
+      z.ZodObject<
+        {
+          subject: z.ZodObject<
+            { type: z.ZodString; id: z.ZodString },
+            z.core.$strict
+          >;
+          level: z.ZodEnum<{
+            read: 'read';
+            propose: 'propose';
+            edit: 'edit';
+            manage: 'manage';
+          }>;
+        },
+        z.core.$strict
+      >
+    >;
+  },
+  z.core.$strict
+> = z.strictObject({
+  mode: z
+    .enum(['inherit', 'custom'])
+    .describe(
+      'inherit adds this document’s entries to its parent’s access (the space default at the root); custom uses only its own entries. Space managers always retain manage access.',
+    ),
+  entries: z
+    .array(
+      z.strictObject({
+        subject: z.strictObject({
+          type: z.string().min(1).max(32),
+          id: z.string().min(1).max(128),
         }),
-      )
-      .max(200)
-      .describe('Permission entries to apply.'),
-  });
+        level: z.enum(['read', 'propose', 'edit', 'manage']),
+      }),
+    )
+    .max(200)
+    .describe('Permission entries to apply.'),
+}) satisfies z.ZodType<ReplaceKnowledgePermissionsRequest>;
 
 /** At most this many subjects a picker's search answers. */
 export const MAX_SUBJECTS = 50;
@@ -581,7 +760,14 @@ export interface SubjectsQuery extends SpaceQuery {
   readonly type?: string;
   readonly pageSize: number;
 }
-export const SubjectsQuery: z.ZodType<SubjectsQuery, unknown> = z.object({
+export const SubjectsQuery: z.ZodObject<
+  typeof spaceQuery & {
+    q: z.ZodDefault<z.ZodString>;
+    type: z.ZodOptional<z.ZodString>;
+    pageSize: z.ZodDefault<z.ZodCoercedNumber<unknown>>;
+  },
+  z.core.$strip
+> = z.object({
   ...spaceQuery,
   q: z.string().default('').describe('Text to search for.'),
   type: z
@@ -596,7 +782,7 @@ export const SubjectsQuery: z.ZodType<SubjectsQuery, unknown> = z.object({
     .max(MAX_SUBJECTS)
     .default(DEFAULT_PAGE_SIZE)
     .describe('The maximum number of records to return.'),
-});
+}) satisfies z.ZodType<SubjectsQuery, unknown>;
 
 /*
  * The documented shapes of what the routes answer, each held to the view type the service returns.
@@ -604,12 +790,21 @@ export const SubjectsQuery: z.ZodType<SubjectsQuery, unknown> = z.object({
 
 const dateTime = (): z.ZodString => z.string().meta({ format: 'date-time' });
 
-const binaryFile = z
+const binaryFile: z.ZodString = z
   .string()
   .meta({ format: 'binary', description: 'The file.' });
 
 /** `POST /docs/upload` as the document shows it: `file` beside the text fields. */
-export const UploadForm: z.ZodType = z.strictObject({
+export const UploadForm: z.ZodObject<
+  typeof spaceQuery & {
+    file: typeof binaryFile;
+    parentId: z.ZodOptional<z.ZodString>;
+    title: z.ZodOptional<z.ZodString>;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
   file: binaryFile.describe('The file to upload.'),
   ...spaceQuery,
   parentId: z.string().optional().describe('The parent identifier.'),
@@ -622,7 +817,14 @@ export const UploadForm: z.ZodType = z.strictObject({
 });
 
 /** `POST /docs/:docId/replaceFile` as the document shows it. */
-export const ReplaceFileForm: z.ZodType = z.strictObject({
+export const ReplaceFileForm: z.ZodObject<
+  {
+    file: typeof binaryFile;
+    expectedVersion: z.ZodOptional<typeof versionNumber>;
+    note: z.ZodOptional<z.ZodString>;
+  },
+  z.core.$strict
+> = z.strictObject({
   file: binaryFile.describe('The file to upload.'),
   expectedVersion: versionNumber.optional().meta({
     description: 'The version read; the current one when absent.',
@@ -631,7 +833,22 @@ export const ReplaceFileForm: z.ZodType = z.strictObject({
 });
 
 /** `POST /proposals/upload` as the document shows it. */
-export const ProposeFileForm: z.ZodType = z.strictObject({
+export const ProposeFileForm: z.ZodObject<
+  {
+    file: typeof binaryFile;
+    kind: z.ZodEnum<{ create: 'create'; update: 'update' }>;
+    reason: z.ZodString;
+    docId: z.ZodOptional<z.ZodString>;
+    scope: z.ZodOptional<z.ZodString>;
+    scopeId: z.ZodDefault<z.ZodString>;
+    parentId: z.ZodOptional<z.ZodString>;
+    title: z.ZodOptional<z.ZodString>;
+    slug: z.ZodOptional<z.ZodString>;
+    summary: z.ZodOptional<z.ZodString>;
+    baseVersion: z.ZodOptional<typeof versionNumber>;
+  },
+  z.core.$strict
+> = z.strictObject({
   file: binaryFile.describe('The file to upload.'),
   kind: z.enum(['create', 'update']).meta({
     description: '`create` a new file entry, or `update` one with this file.',
