@@ -6,6 +6,8 @@ NocoBase application integration for authorization: authenticated identities, Pe
 
 The Roles and permissions pages, Permission Set endpoints, permission snapshot and permission inspector endpoints can be ejected. The three Data rules pages belong to this plugin and can be ejected as `settingsDefaultAccess`, `settingsSharingRules` and `settingsRestrictionRules`. They keep loading the rule panels supplied by the configured rule plugins. Application-specific dispatch registrations still use the extension API.
 
+The ejected Roles page uses `useRoles` for the role list and leaves the list and editor outlet in the copy. The create and edit pages use `useRoleForm` and compose the built-in `PermissionEditor` with their own fields and tabs. Pass `{ validate: (draft) => message }` to `useRoleForm` to show an application-specific error before review and save.
+
 Run `pnpm nocobase plugin eject authorization --list` to list the units, or copy and register the units you want to customize.
 
 ```sh
@@ -578,57 +580,9 @@ The root entry `@nocobase/app-plugin-authorization` exports exactly the same nam
 
 ## `@nocobase/app-plugin-authorization/server/extension`
 
-Helpers for plugins that add an authorization settings surface. A rule plugin registers its handler with `authz.routes.add('/<rule>', createRouteHandler(router))`, where `<rule>` is a camelCase path segment such as `/sharingRules`, and serves its options, subjects and records through `createRuleSupportRoutes`. The router declares its routes at their full path below the dispatcher, starting with that segment, such as `/sharingRules/options`. Declare every route of the router with `describeRoute()` from `@nocobase/app-server/router`, tagged `AUTHORIZATION_API_TAGS`, check the settings item with `settingsAccess` before it, validate each input with `apiValidator` and the exported schemas after it, and throw `ApiError` for a failure of your own. Routes registered through `authz.routes.add` with `createRouteHandler` are documented automatically: the dispatcher under `/api/authorization` forwards requests at runtime, where the application's API document cannot see them, so at boot this plugin calls `documentAuthorizationRoutes(apiDocs, authz.routes)`, which registers each router with the application's `ApiDocsService` through `addApiRouter()`. Their routes are then documented at `/api/authorization/...`, listed in Swagger UI at `/api/swagger/docs`, and checked by `findUndeclaredApiRoutes(app)` and `pnpm openapi:check` like any route mounted on `/api`. A handler that is a plain function rather than a `createRouteHandler` router cannot be described; it still answers, but the plugin logs a warning and registers it through `addUndeclaredApiRoute()`, so `findUndeclaredApiRoutes(app)` reports it. A rule plugin's test checks its routes without starting an application: `const docs = new ApiDocsService(); documentAuthorizationRoutes(docs, authz.routes);`, then `docs.attach({ api: new Hono(), describe: () => ({ info: { title: 'Test', version: '1.0.0' } }) })` to give the service an empty `/api` router, and then `expect(findUndeclaredApiRoutes(docs)).toEqual([])` and the `operationId`s in `await docs.getDocument()`.
+For an ejectable authorization extension, export one `defineApiRoutes` contribution per endpoint and register the contributions in the server plugin's `routes` array. Use full paths below `/api`, such as `/authorization/sharingRules/options`. Apply sign-in and settings guards before `describeRoute()` and `apiValidator()`, and list each `operationId` in the eject manifest. Use the exported Zod objects to describe and validate the inputs and throw `ApiError` for handler failures. The [Sharing Rules plugin's route files](../app-plugin-authz-sharing-rules/server/routes/sharing-rules/) show this pattern for a settings list and its options, subjects, and records endpoints.
 
-```ts
-import {
-  AUTHORIZATION_API_TAGS,
-  createRouteHandler,
-  createRuleSupportRoutes,
-  createSettingsRouter,
-  settingsAccess,
-  SubjectRuleSchema,
-  TotalMetaSchema,
-} from '@nocobase/app-plugin-authorization/server/extension';
-import {
-  apiErrorResponse,
-  describeRoute,
-  listResponse,
-} from '@nocobase/app-server/router';
-
-const settings = 'authorization.sharing-rules';
-const SharingRule = SubjectRuleSchema.meta({ ref: 'AuthorizationSharingRule' });
-const router = createSettingsRouter();
-router.route(
-  '/',
-  createRuleSupportRoutes(authz, {
-    path: '/sharingRules',
-    settings,
-    name: 'SharingRule',
-  }),
-);
-router.get(
-  '/sharingRules',
-  settingsAccess(settings, 'read'),
-  describeRoute({
-    tags: AUTHORIZATION_API_TAGS,
-    summary: 'List sharing rules',
-    operationId: 'authorizationListSharingRules',
-    responses: {
-      200: listResponse(SharingRule, TotalMetaSchema),
-      // No input, so no 400.
-      401: apiErrorResponse(401),
-      403: apiErrorResponse(403),
-      500: apiErrorResponse(500),
-    },
-  }),
-  async (c) => {
-    const rules = await authz.sharingRules.list();
-    return c.json({ data: rules, meta: { total: rules.length } });
-  },
-);
-authz.routes.add('/sharingRules', createRouteHandler(router));
-```
+The `authz.routes.add` dispatcher, `createRouteHandler` and `createRuleSupportRoutes` remain compatibility APIs for existing extensions. At startup, `documentAuthorizationRoutes` registers compatible routers with `ApiDocsService` under `/api/authorization`. Plain handlers registered through the dispatcher are reported as undeclared. Test a contributed route by mounting it independently and asserting its guards, then check the operation in the application's OpenAPI document.
 
 ### Exports
 

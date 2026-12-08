@@ -30,6 +30,8 @@ Enable an official Better Auth plugin before writing anything of your own: devic
 
 All five settings and guide pages and the three `/api/authentication/*` endpoints can be ejected. The capabilities endpoint stays public because the sign-in page reads it before sign-in. Better Auth still owns the configuration-dependent `/api/auth/*` protocol, including sign-in and its generated documentation. Its protocol routes follow the configured Better Auth plugins.
 
+The ejected Authentication settings page uses `useAuthenticationSettingsPage` and composes the configuration warning and the Methods, Registration, Password and Session panels. The Account and security page uses `useAccountSecurity` and composes separate password, device and linked account panels. Import these pieces from the `client/page-parts/*` entry used by the copied page.
+
 Run `pnpm nocobase plugin eject authentication --list` to list the units, or copy and register the units you want to customize.
 
 ```sh

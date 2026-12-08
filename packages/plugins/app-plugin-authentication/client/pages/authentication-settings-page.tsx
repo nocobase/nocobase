@@ -1,9 +1,68 @@
-import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
-import { AuthenticationSettingsContent } from '@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page';
+import type { ReactElement } from 'react';
+import { Spinner } from '#components/ui/spinner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '#components/ui/tabs';
+import {
+  SettingsLoadError,
+  SettingsPage,
+} from '@nocobase/app-plugin-authentication/client/settings-components';
 
-/** Composes the authentication settings page. */
+import {
+  useAuthenticationSettingsPage,
+  Issues,
+  MethodsTab,
+  RegistrationTab,
+  PasswordTab,
+  SessionTab,
+} from '@nocobase/app-plugin-authentication/client/page-parts/authentication-settings-page';
+
 export default function AuthenticationSettingsPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authentication');
-  return <AuthenticationSettingsContent t={t} />;
+  const { settings, tab, select, tabs } = useAuthenticationSettingsPage();
+  return (
+    <SettingsPage
+      title={t('settings.title')}
+      description={t('settings.description')}
+    >
+      {settings.isPending ? (
+        <div className='flex justify-center py-12'>
+          <Spinner />
+        </div>
+      ) : settings.data ? (
+        <>
+          <Issues settings={settings.data} onOpen={select} />
+          <Tabs
+            value={tab}
+            onValueChange={(value) =>
+              select(tabs.find((name) => name === value) ?? tab)
+            }
+          >
+            <div className='-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'>
+              <TabsList variant='line'>
+                {tabs.map((name) => (
+                  <TabsTrigger key={name} value={name}>
+                    {t(`settings.tabs.${name}`)}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </div>
+            <TabsContent value='methods' className='mt-4 space-y-4'>
+              <MethodsTab settings={settings.data} />
+            </TabsContent>
+            <TabsContent value='registration' className='mt-4 space-y-4'>
+              <RegistrationTab settings={settings.data} />
+            </TabsContent>
+            <TabsContent value='password' className='mt-4 space-y-4'>
+              <PasswordTab settings={settings.data} />
+            </TabsContent>
+            <TabsContent value='session' className='mt-4 space-y-4'>
+              <SessionTab settings={settings.data} />
+            </TabsContent>
+          </Tabs>
+        </>
+      ) : (
+        <SettingsLoadError onRetry={settings.refetch} />
+      )}
+    </SettingsPage>
+  );
 }

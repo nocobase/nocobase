@@ -1,3 +1,4 @@
+// @vitest-environment node
 import {
   inspectApiRoutes,
   type AppApiRouteContribution,
@@ -5,7 +6,6 @@ import {
 import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 import metadata from '../package.json' with { type: 'json' };
 import apiKeysPlugin from '../server/plugin.js';
-// @vitest-environment node
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

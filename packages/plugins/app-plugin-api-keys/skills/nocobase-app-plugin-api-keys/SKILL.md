@@ -21,6 +21,8 @@ are Better Auth's, and Better Auth's documentation applies unchanged.
 
 All personal and system key pages and the API key management endpoints can be ejected. Each copied endpoint still requires a sign-in session and applies the original settings or key permissions. The public client page parts and `@nocobase/app-plugin-api-keys/server/route-kit` provide the components, schemas and guards the copies use. The key rules page uses `useKeyRules`, which lets an application add validation before saving its draft.
 
+In an ejected list or detail page, use the hook exported from that page's `client/page-parts/*` entry to keep permission checks, loading, and lifecycle actions. The copied JSX owns the columns and detail fields. `client/key-components` provides components such as `KeyExpiry` and `KeyScopeSummary`. The creation pages compose fields with `usePersonalKeyForm` or `useSystemKeyForm`; pass `validate` to return a message before the create request. `useKeyRules` also accepts a validator before saving.
+
 Run `pnpm nocobase plugin eject api-keys --list` to list the units, or copy and register the units you want to customize.
 
 ```sh

@@ -1,3 +1,4 @@
+// @vitest-environment node
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   inspectApiRoutes,
@@ -5,7 +6,6 @@ import {
 } from '@nocobase/app-server/router';
 import { validateEjectableManifest } from '@nocobase/app-testing/cli';
 import metadata from '../../../package.json' with { type: 'json' };
-// @vitest-environment node
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';

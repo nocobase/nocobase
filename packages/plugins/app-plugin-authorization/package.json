@@ -108,6 +108,26 @@
     "./client/page-parts/permission-check": {
       "types": "./client/settings/permission-check-content.tsx",
       "import": "./client/settings/permission-check-content.tsx"
+    },
+    "./client/page-frame": {
+      "types": "./client/settings/page-frame.ts",
+      "import": "./client/settings/page-frame.ts"
+    },
+    "./client/role-dialog": {
+      "types": "./client/settings/role-dialog.tsx",
+      "import": "./client/settings/role-dialog.tsx"
+    },
+    "./client/role-review": {
+      "types": "./client/settings/role-review.tsx",
+      "import": "./client/settings/role-review.tsx"
+    },
+    "./client/settings-feedback": {
+      "types": "./client/settings/shared.tsx",
+      "import": "./client/settings/shared.tsx"
+    },
+    "./client/permission-editor": {
+      "types": "./client/components/permission-editor.tsx",
+      "import": "./client/components/permission-editor.tsx"
     }
   },
   "imports": {
@@ -198,6 +218,26 @@
       "./client/page-parts/permission-check": {
         "types": "./dist/client/settings/permission-check-content.d.ts",
         "import": "./client/settings/permission-check-content.tsx"
+      },
+      "./client/page-frame": {
+        "types": "./dist/client/settings/page-frame.d.ts",
+        "import": "./client/settings/page-frame.ts"
+      },
+      "./client/role-dialog": {
+        "types": "./dist/client/settings/role-dialog.d.ts",
+        "import": "./client/settings/role-dialog.tsx"
+      },
+      "./client/role-review": {
+        "types": "./dist/client/settings/role-review.d.ts",
+        "import": "./client/settings/role-review.tsx"
+      },
+      "./client/settings-feedback": {
+        "types": "./dist/client/settings/shared.d.ts",
+        "import": "./client/settings/shared.tsx"
+      },
+      "./client/permission-editor": {
+        "types": "./dist/client/components/permission-editor.d.ts",
+        "import": "./client/components/permission-editor.tsx"
       }
     },
     "imports": {

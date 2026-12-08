@@ -20,6 +20,7 @@ const TABS = ['menus', 'objects', 'settings'] as const;
  * The review before a role is saved: every change, by tab, with high-risk ones marked. Members are not listed: they
  * change at once in their own tab.
  */
+/** Presents a role draft’s permission changes before saving. */
 export function RoleReview({
   changes,
   notes,
@@ -34,7 +35,7 @@ export function RoleReview({
   readonly onCancel: () => void;
   readonly onConfirm: () => void;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const risky = changes.filter((change) => change.risk === 'high').length;
   const count = changes.length + notes.length;
   return (

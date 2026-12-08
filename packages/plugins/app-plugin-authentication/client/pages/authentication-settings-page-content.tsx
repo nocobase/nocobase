@@ -1,22 +1,11 @@
-import type { useTranslation } from '@nocobase/i18n/client';
 import { TriangleAlertIcon, CheckIcon, XIcon } from 'lucide-react';
 import type { ReactElement, ReactNode } from 'react';
-import { Link, useSearchParams } from 'react-router';
-
+import { Link } from 'react-router';
 import { useService } from '@nocobase/app-client';
-
 import { Button } from '../components/ui/button.js';
 import { authenticationClientSettingsToken } from '../tokens.js';
 import { providerEntries } from './sign-in-entries.js';
-import { Spinner } from '../components/ui/spinner.js';
 import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '../components/ui/tabs.js';
-import {
-  useAuthenticationSettings,
   type AuthenticationSettings,
   type AuthenticationSignInMethod,
   type ConfigOrigin,
@@ -26,13 +15,11 @@ import {
   Panel,
   SettingHeader,
   SettingRow,
-  SettingsLoadError,
-  SettingsPage,
   SourceBadge,
   StatusBadge,
 } from './shared.js';
 import { useAuthenticationTranslation, useDuration } from './i18n.js';
-
+import type { Tab } from './use-authentication-settings-page.js';
 /** The guide each built-in method links to while it is not configured, relative to this page. */
 const GUIDE_PATHS: Record<
   NonNullable<AuthenticationSignInMethod['guide']>,
@@ -44,9 +31,6 @@ const GUIDE_PATHS: Record<
   passkey: 'passkey',
 };
 
-const TABS = ['methods', 'registration', 'password', 'session'] as const;
-type Tab = (typeof TABS)[number];
-
 const ISSUE_TABS: Record<
   AuthenticationSettings['issues'][number]['code'],
   Tab
@@ -55,75 +39,8 @@ const ISSUE_TABS: Record<
   publicOriginMissing: 'password',
   registrationFeedback: 'registration',
 };
-
-/**
- * System settings › Accounts › Authentication: the effective sign-in settings, where each comes from and
- * what to fix. Read-only: every change is made in configuration and takes effect after a restart.
- */
-export function AuthenticationSettingsContent({
-  t,
-}: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
-  const settings = useAuthenticationSettings();
-  const [params, setParams] = useSearchParams();
-  const requested = params.get('tab');
-  const tab: Tab = TABS.includes(requested as Tab)
-    ? (requested as Tab)
-    : 'methods';
-  const select = (next: Tab): void =>
-    setParams(
-      (current) => {
-        const copy = new URLSearchParams(current);
-        if (next === 'methods') copy.delete('tab');
-        else copy.set('tab', next);
-        return copy;
-      },
-      { replace: true },
-    );
-
-  return (
-    <SettingsPage
-      title={t('settings.title')}
-      description={t('settings.description')}
-    >
-      {settings.isPending ? (
-        <div className='flex justify-center py-12'>
-          <Spinner />
-        </div>
-      ) : settings.data ? (
-        <>
-          <Issues settings={settings.data} onOpen={select} />
-          <Tabs value={tab} onValueChange={(value) => select(value as Tab)}>
-            <div className='-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0'>
-              <TabsList variant='line'>
-                {TABS.map((name) => (
-                  <TabsTrigger key={name} value={name}>
-                    {t(`settings.tabs.${name}`)}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </div>
-            <TabsContent value='methods' className='mt-4 space-y-4'>
-              <MethodsTab settings={settings.data} />
-            </TabsContent>
-            <TabsContent value='registration' className='mt-4 space-y-4'>
-              <RegistrationTab settings={settings.data} />
-            </TabsContent>
-            <TabsContent value='password' className='mt-4 space-y-4'>
-              <PasswordTab settings={settings.data} />
-            </TabsContent>
-            <TabsContent value='session' className='mt-4 space-y-4'>
-              <SessionTab settings={settings.data} />
-            </TabsContent>
-          </Tabs>
-        </>
-      ) : (
-        <SettingsLoadError onRetry={settings.refetch} />
-      )}
-    </SettingsPage>
-  );
-}
-
-function Issues({
+/** Links configuration warnings to their settings tab. */
+export function Issues({
   settings,
   onOpen,
 }: {
@@ -171,7 +88,8 @@ function methodText(
     : '';
 }
 
-function MethodsTab({
+/** Shows the configured sign-in methods and their guides. */
+export function MethodsTab({
   settings,
 }: {
   readonly settings: AuthenticationSettings;
@@ -336,7 +254,8 @@ function snippet(yaml: string, origins: readonly ConfigOrigin[]): string {
   ].join('\n');
 }
 
-function RegistrationTab({
+/** Shows the registration policy and its configuration sources. */
+export function RegistrationTab({
   settings,
 }: {
   readonly settings: AuthenticationSettings;
@@ -411,7 +330,8 @@ function RegistrationTab({
   );
 }
 
-function PasswordTab({
+/** Shows the effective password policy and recovery configuration. */
+export function PasswordTab({
   settings,
 }: {
   readonly settings: AuthenticationSettings;
@@ -580,7 +500,8 @@ function Check({
   );
 }
 
-function SessionTab({
+/** Shows sign-in session and cookie settings. */
+export function SessionTab({
   settings,
 }: {
   readonly settings: AuthenticationSettings;

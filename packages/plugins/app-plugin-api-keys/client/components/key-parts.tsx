@@ -98,6 +98,7 @@ export function LastUsed({
 }
 
 /** A request that failed: what the server's error code means when this page knows it, with a retry. */
+/** Shows a failed key request with an optional retry action. */
 export function ErrorAlert({
   error,
   onRetry,

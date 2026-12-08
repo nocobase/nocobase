@@ -21,21 +21,17 @@ import { type ServiceContainer } from '@nocobase/service-provider';
 /** Schemas used by the API key endpoints. */
 export * from './route-support/schemas.js';
 
-/** API key endpoint contract for tags. */
 export const tags: string[] = ['ApiKeys'];
 
-/** API key endpoint contract for sign in only. */
 export const signInOnly =
   'Takes a signed-in session: a request made with any API key is refused (`403`).';
 
-/** API key endpoint contract for key not found. */
 export const keyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
     404,
     'The caller has no key with this id (`KEY_NOT_FOUND`).',
   );
 
-/** API key endpoint contract for creation forbidden. */
 export const creationForbidden: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(
     403,
@@ -47,21 +43,16 @@ export type ApiKeysRouteEnv = {
   Variables: AuthEnv['Variables'] & AuthorizationEnv['Variables'];
 };
 
-/** API key endpoint contract for read access. */
 export const readAccess: string = `${signInOnly} Requires \`settings:apiKeys\` \`read\`.`;
 
-/** API key endpoint contract for manage access. */
 export const manageAccess: string = `${signInOnly} Requires \`settings:apiKeys\` \`manage\`.`;
 
-/** API key endpoint contract for system key not found. */
 export const systemKeyNotFound: ReturnType<typeof apiErrorResponse> =
   apiErrorResponse(404, 'No system key with this id (`SYSTEM_KEY_NOT_FOUND`).');
 
-/** API key endpoint contract for person schema. */
 const PersonSchema: z.ZodObject<{ id: z.ZodString; name: z.ZodString }> =
   z.object({ id: z.string(), name: z.string() });
 
-/** API key endpoint contract for managed by schema. */
 const ManagedBySchema: z.ZodObject<{
   kind: z.ZodString;
   id: z.ZodString;
@@ -72,7 +63,6 @@ const ManagedBySchema: z.ZodObject<{
   title: z.string(),
 });
 
-/** API key endpoint contract for system key view schema. */
 export const SystemKeyViewSchema: z.ZodObject<
   {
     identityId: z.ZodString;
@@ -99,7 +89,6 @@ export const SystemKeyViewSchema: z.ZodObject<
   })
   .meta({ ref: 'ApiKeysSystemKey' });
 
-/** API key endpoint contract for created system key schema. */
 export const CreatedSystemKeySchema: z.ZodObject<{
   key: typeof SystemKeyViewSchema;
   secret: z.ZodString;
@@ -110,7 +99,6 @@ export const CreatedSystemKeySchema: z.ZodObject<{
     .meta({ description: 'The key itself, shown only in this response.' }),
 });
 
-/** API key endpoint contract for system key event schema. */
 export const SystemKeyEventSchema: z.ZodObject<{
   id: z.ZodString;
   action: z.ZodEnum<{
@@ -150,7 +138,6 @@ export const SystemKeyEventSchema: z.ZodObject<{
   })
   .meta({ ref: 'ApiKeysSystemKeyEvent' });
 
-/** API key endpoint contract for member key schema. */
 export const MemberKeySchema: z.ZodObject<
   {
     member: z.ZodObject<{
@@ -170,7 +157,6 @@ export const MemberKeySchema: z.ZodObject<
   })
   .meta({ ref: 'ApiKeysMemberKey' });
 
-/** API key endpoint contract for rules schema. */
 export const RulesSchema: z.ZodObject<{
   allowSameAsMe: z.ZodBoolean;
   personalMaxDays: z.ZodNullable<z.ZodNumber>;
@@ -189,7 +175,6 @@ export const RulesSchema: z.ZodObject<{
   })
   .meta({ ref: 'ApiKeysRules' });
 
-/** API key endpoint contract for rules input. */
 export const RulesInput: z.ZodObject<
   {
     allowSameAsMe: z.ZodBoolean;
@@ -205,16 +190,13 @@ export const RulesInput: z.ZodObject<
   idleDisableDays: z.number().int().nullable(),
 });
 
-/** API key endpoint contract for identity params. */
 export const IdentityParams: z.ZodObject<{ identityId: z.ZodString }> =
   z.object({ identityId: z.string().min(1) });
 
-/** API key endpoint contract for member key params. */
 export const MemberKeyParams: z.ZodObject<{ keyId: z.ZodString }> = z.object({
   keyId: z.string().min(1),
 });
 
-/** API key endpoint contract for create system key body. */
 export const CreateSystemKeyBody: z.ZodObject<
   {
     name: z.ZodString;
@@ -232,7 +214,6 @@ export const CreateSystemKeyBody: z.ZodObject<
   permissions: KeyPermissionsSchema,
 });
 
-/** API key endpoint contract for update system key body. */
 export const UpdateSystemKeyBody: z.ZodObject<
   {
     name: z.ZodOptional<z.ZodString>;
@@ -246,7 +227,6 @@ export const UpdateSystemKeyBody: z.ZodObject<
   ownerId: z.string().nullable().optional(),
 });
 
-/** API key endpoint contract for set permissions body. */
 export const SetPermissionsBody: z.ZodObject<
   { permissions: typeof KeyPermissionsSchema },
   z.core.$strict
@@ -254,7 +234,6 @@ export const SetPermissionsBody: z.ZodObject<
   permissions: KeyPermissionsSchema,
 });
 
-/** API key endpoint contract for list system keys query. */
 export const ListSystemKeysQuery: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   managed: z.ZodOptional<z.ZodEnum<{ true: 'true'; false: 'false' }>>;
@@ -278,7 +257,6 @@ export const ListSystemKeysQuery: z.ZodObject<{
     .describe('Keys per page; 50 by default.'),
 });
 
-/** API key endpoint contract for list member keys query. */
 export const ListMemberKeysQuery: z.ZodObject<{
   q: z.ZodOptional<z.ZodString>;
   sameAsMember: z.ZodPipe<
@@ -301,7 +279,6 @@ export const ListMemberKeysQuery: z.ZodObject<{
   pageSize: z.coerce.number().int().min(1).max(100).optional(),
 });
 
-/** API key endpoint contract for total meta. */
 export const TotalMeta: z.ZodObject<{ total: z.ZodNumber }> = z.object({
   total: z.number().int(),
 });
@@ -324,7 +301,6 @@ export const userId = (context: Context<ApiKeysRouteEnv>): string =>
   context.get('auth')!.user.id;
 
 /** Initializes the sign-in boundary for a key-management endpoint. */
-/** API key endpoint contract for key route guards. */
 export function keyRouteGuards(
   container: ServiceContainer,
 ): MiddlewareHandler<ApiKeysRouteEnv> {
@@ -338,7 +314,6 @@ export function keyRouteGuards(
 }
 
 /** Renders key-management errors with the standard API response. */
-/** API key endpoint contract for handle api keys route error. */
 export const handleApiKeysRouteError: ErrorHandler = (error, context) =>
   apiErrorHandler(toApiKeysApiError(error), context);
 
@@ -351,7 +326,6 @@ export async function identity(
 }
 
 /** Requires the caller to be allowed to create a personal key before reading the request. */
-/** API key endpoint contract for may create. */
 export function mayCreate(
   keys: ScopedApiKeys,
 ): MiddlewareHandler<ApiKeysRouteEnv> {

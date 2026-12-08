@@ -21,6 +21,7 @@ export type RoleAction =
   | { kind: 'create' }
   | { kind: 'edit' | 'copy' | 'delete'; role: PermissionSet };
 
+/** Creates, renames, duplicates or deletes a role from the list. */
 export function RoleDialog({
   action,
   onClose,
@@ -30,7 +31,7 @@ export function RoleDialog({
   onClose: () => void;
   onSaved: (role: PermissionSet | null) => Promise<void>;
 }): ReactElement {
-  const { t } = useTranslation();
+  const { t } = useTranslation('@nocobase/app-plugin-authorization');
   const text = useLocalizedText();
   const client = useAuthorizationClient();
   const { session } = useAuthentication();

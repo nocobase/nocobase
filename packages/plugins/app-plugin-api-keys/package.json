@@ -82,12 +82,12 @@
       "import": "./server/route-kit.ts"
     },
     "./client/page-parts/personal-keys": {
-      "types": "./client/pages/personal-keys-content.tsx",
-      "import": "./client/pages/personal-keys-content.tsx"
+      "types": "./client/pages/personal-keys-parts.ts",
+      "import": "./client/pages/personal-keys-parts.ts"
     },
     "./client/page-parts/personal-key-create": {
-      "types": "./client/pages/personal-key-create-content.tsx",
-      "import": "./client/pages/personal-key-create-content.tsx"
+      "types": "./client/pages/personal-key-create-parts.ts",
+      "import": "./client/pages/personal-key-create-parts.ts"
     },
     "./client/page-parts/personal-key-detail": {
       "types": "./client/pages/personal-key-detail-content.tsx",
@@ -98,12 +98,12 @@
       "import": "./client/pages/system-keys-content.tsx"
     },
     "./client/page-parts/system-key-create": {
-      "types": "./client/pages/system-key-create-content.tsx",
-      "import": "./client/pages/system-key-create-content.tsx"
+      "types": "./client/pages/system-key-create-parts.ts",
+      "import": "./client/pages/system-key-create-parts.ts"
     },
     "./client/page-parts/system-key-detail": {
-      "types": "./client/pages/system-key-detail-content.tsx",
-      "import": "./client/pages/system-key-detail-content.tsx"
+      "types": "./client/pages/system-key-detail-parts.ts",
+      "import": "./client/pages/system-key-detail-parts.ts"
     },
     "./client/page-parts/member-keys": {
       "types": "./client/pages/member-keys-content.tsx",
@@ -116,6 +116,10 @@
     "./client/use-key-rules": {
       "types": "./client/hooks/use-key-rules.ts",
       "import": "./client/hooks/use-key-rules.ts"
+    },
+    "./client/key-components": {
+      "types": "./client/key-components.ts",
+      "import": "./client/key-components.ts"
     }
   },
   "imports": {
@@ -160,12 +164,12 @@
         "import": "./dist/server/route-kit.js"
       },
       "./client/page-parts/personal-keys": {
-        "types": "./dist/client/pages/personal-keys-content.d.ts",
-        "import": "./client/pages/personal-keys-content.tsx"
+        "types": "./dist/client/pages/personal-keys-parts.d.ts",
+        "import": "./client/pages/personal-keys-parts.ts"
       },
       "./client/page-parts/personal-key-create": {
-        "types": "./dist/client/pages/personal-key-create-content.d.ts",
-        "import": "./client/pages/personal-key-create-content.tsx"
+        "types": "./dist/client/pages/personal-key-create-parts.d.ts",
+        "import": "./client/pages/personal-key-create-parts.ts"
       },
       "./client/page-parts/personal-key-detail": {
         "types": "./dist/client/pages/personal-key-detail-content.d.ts",
@@ -176,12 +180,12 @@
         "import": "./client/pages/system-keys-content.tsx"
       },
       "./client/page-parts/system-key-create": {
-        "types": "./dist/client/pages/system-key-create-content.d.ts",
-        "import": "./client/pages/system-key-create-content.tsx"
+        "types": "./dist/client/pages/system-key-create-parts.d.ts",
+        "import": "./client/pages/system-key-create-parts.ts"
       },
       "./client/page-parts/system-key-detail": {
-        "types": "./dist/client/pages/system-key-detail-content.d.ts",
-        "import": "./client/pages/system-key-detail-content.tsx"
+        "types": "./dist/client/pages/system-key-detail-parts.d.ts",
+        "import": "./client/pages/system-key-detail-parts.ts"
       },
       "./client/page-parts/member-keys": {
         "types": "./dist/client/pages/member-keys-content.d.ts",
@@ -194,6 +198,10 @@
       "./client/use-key-rules": {
         "types": "./dist/client/hooks/use-key-rules.d.ts",
         "import": "./client/hooks/use-key-rules.ts"
+      },
+      "./client/key-components": {
+        "types": "./dist/client/key-components.d.ts",
+        "import": "./client/key-components.ts"
       }
     },
     "imports": {

@@ -1,9 +1,19 @@
-import type { ReactElement } from 'react';
 import { useTranslation } from '@nocobase/i18n/client';
-import { DataRulesContent } from '@nocobase/app-plugin-authorization/client/page-parts/data-rules';
+import type { ReactElement } from 'react';
+import {
+  AuthorizationPage,
+  DATA_RULES_TAB,
+} from '@nocobase/app-plugin-authorization/client/page-frame';
+import { RulePanels } from '@nocobase/app-plugin-authorization/client/page-parts/data-rules';
 
-/** Composes the data rules page. */
 export default function DataRulesPage(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
-  return <DataRulesContent t={t} />;
+  return (
+    <AuthorizationPage
+      tab={DATA_RULES_TAB}
+      description={t('settings.dataRulesDescription')}
+    >
+      {(tabs) => <RulePanels tabs={tabs} />}
+    </AuthorizationPage>
+  );
 }

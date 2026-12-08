@@ -36,7 +36,13 @@ function: Application setup and operations
   {
     "key": "application-tools.eject-auth-page",
     "title": "An app developer replaces an authentication or access settings page",
-    "expected": "The original settings address displays the application's edited page.",
+    "expected": "The original settings address displays the application's customized fields while loading the plugin's settings data.",
+    "permission": true
+  },
+  {
+    "key": "application-tools.validate-ejected-auth-form",
+    "title": "An app developer enforces an application rule in a copied access form",
+    "expected": "An invalid submission displays the application's validation message and leaves the saved data unchanged.",
     "permission": true
   },
   {

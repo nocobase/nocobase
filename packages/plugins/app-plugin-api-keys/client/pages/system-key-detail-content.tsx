@@ -1,21 +1,6 @@
-/**
- * System settings › API keys › a system key: what it is and who owns it, its permissions — changed at once and
- * recorded — and its activity. An administrator who manages system keys edits it, rotates it (its identity, name,
- * permissions and activity stay), disables, enables or deletes it. A managed key is only viewed, disabled or deleted
- * here: its permissions and rotation change where it is managed.
- */
 import { useToaster } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { InfoIcon } from 'lucide-react';
-import { useCallback, useEffect, useState, type ReactElement } from 'react';
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router';
-
-import { cn } from 'cn';
-import { PageContainer } from '#components/page-container';
-import { PageHeader } from '#components/page-header';
-import { Alert, AlertDescription } from '#components/ui/alert';
-import { Badge } from '#components/ui/badge';
+import { useEffect, useState, type ReactElement } from 'react';
 import { Button } from '#components/ui/button';
 import { Input } from '#components/ui/input';
 import { Label } from '#components/ui/label';
@@ -31,343 +16,24 @@ import {
   AlertDialogTitle,
 } from '#components/ui/alert-dialog';
 import type {
-  CreatedApiKey,
   GrantablePermissions,
   KeyPermissionGrant,
   KeyPermissions,
 } from '../../shared/scopes.js';
-import {
-  ConfirmDialog,
-  ErrorAlert,
-  KeyExpiry,
-  LastUsed,
-  RotatedKeyDialog,
-} from '../components/key-parts.js';
+import { ErrorAlert } from '../components/key-parts.js';
 import { PermissionTable } from '../components/permission-table.js';
 import { ScopeRecordPicker } from '../components/scope-record-picker.js';
 import { RecordPicker } from '../components/record-picker.js';
-import type { SystemKeysOutletContext } from './system-keys.js';
 import {
   useApiKeysAdminApi,
   type SystemKey,
   type SystemKeyEvent,
 } from '../lib/admin-api.js';
-import { useApiKeysApi } from '../lib/api.js';
 import { formatDate } from '../lib/format.js';
 import { API_KEYS_NAMESPACE } from '../namespace.js';
 
-const API_KEYS = { type: 'settings', id: 'apiKeys' } as const;
-
-export function SystemKeyDetailContent({
-  t,
-}: Pick<ReturnType<typeof useTranslation>, 't'>): ReactElement {
-  const { identityId = '' } = useParams();
-  const admin = useApiKeysAdminApi();
-  const api = useApiKeysApi();
-  const toaster = useToaster();
-  const navigate = useNavigate();
-  const outlet = useOutletContext<SystemKeysOutletContext | undefined>();
-  const { can: mayManage } = useCan({ resource: API_KEYS, action: 'manage' });
-  // Permission check reads anyone's permissions, so it opens for an unrestricted role only.
-  const { can: mayCheck } = useCan('unrestricted');
-  const [key, setKey] = useState<SystemKey>();
-  const [error, setError] = useState<unknown>();
-  const [revision, setRevision] = useState(0);
-  const [tab, setTab] = useState<'permissions' | 'activity'>('permissions');
-  const [editing, setEditing] = useState(false);
-  const [rotating, setRotating] = useState(false);
-  const [rotated, setRotated] = useState<CreatedApiKey>();
-  const [disabling, setDisabling] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [grantable, setGrantable] = useState<GrantablePermissions>();
-  const reload = useCallback(() => {
-    setError(undefined);
-    setRevision((value) => value + 1);
-    outlet?.reload();
-  }, [outlet]);
-  useEffect(() => {
-    let active = true;
-    admin.systemKey(identityId).then(
-      (found) => {
-        if (active) setKey(found);
-      },
-      (failure: unknown) => {
-        if (active) setError(failure);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [admin, identityId, revision]);
-  useEffect(() => {
-    if (!mayManage) return;
-    let active = true;
-    api.grantable().then(
-      (found) => {
-        if (active) setGrantable(found);
-      },
-      () => undefined,
-    );
-    return () => {
-      active = false;
-    };
-  }, [api, mayManage]);
-  const managed = key?.managedBy ?? null;
-  const act = async (run: () => Promise<unknown>, done: string) => {
-    try {
-      await run();
-      toaster.show({ type: 'success', title: done });
-      reload();
-    } catch {
-      toaster.show({ type: 'error', title: t('system.failed') });
-    }
-  };
-
-  return (
-    <PageContainer>
-      <PageHeader
-        title={
-          key ? (
-            <span className='inline-flex flex-wrap items-center gap-2'>
-              {key.name}
-              {key.enabled ? (
-                <Badge className='bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'>
-                  {t('system.statusEnabled')}
-                </Badge>
-              ) : (
-                <Badge variant='secondary'>{t('common.disabled')}</Badge>
-              )}
-              {managed ? (
-                <Badge variant='secondary'>
-                  {t('system.managedTag', { title: managed.title })}
-                </Badge>
-              ) : null}
-            </span>
-          ) : (
-            ''
-          )
-        }
-        description={key?.description ?? undefined}
-        actions={
-          key ? (
-            <>
-              {mayCheck ? (
-                <Button
-                  variant='outline'
-                  nativeButton={false}
-                  render={
-                    <Link
-                      to={`/settings/permission-check?as=systemKey&subject=${encodeURIComponent(key.id)}`}
-                    />
-                  }
-                >
-                  {t('system.detail.check')}
-                </Button>
-              ) : null}
-              {mayManage && !managed ? (
-                <>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => setEditing(true)}
-                  >
-                    {t('system.detail.edit')}
-                  </Button>
-                  <Button
-                    type='button'
-                    variant='outline'
-                    onClick={() => setRotating(true)}
-                  >
-                    {t('personal.rotate')}
-                  </Button>
-                </>
-              ) : null}
-              {mayManage ? (
-                <>
-                  {key.enabled ? (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      onClick={() => setDisabling(true)}
-                    >
-                      {t('system.disable')}
-                    </Button>
-                  ) : managed ? null : (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      onClick={() =>
-                        void act(
-                          () => admin.setEnabled(identityId, true),
-                          t('system.enabled'),
-                        )
-                      }
-                    >
-                      {t('system.enable')}
-                    </Button>
-                  )}
-                  <Button
-                    type='button'
-                    variant='outline'
-                    className='text-destructive'
-                    onClick={() => setDeleting(true)}
-                  >
-                    {t('system.delete')}
-                  </Button>
-                </>
-              ) : null}
-            </>
-          ) : null
-        }
-      />
-      {error ? (
-        <ErrorAlert error={error} onRetry={reload} />
-      ) : !key ? (
-        <Skeleton className='h-80 w-full' />
-      ) : (
-        <section className='grid min-w-0 gap-4 rounded-xl border bg-card p-4 text-card-foreground sm:p-6'>
-          <dl className='grid min-w-0 grid-cols-[max-content_1fr] gap-x-4 gap-y-2 text-sm'>
-            <dt className='text-muted-foreground'>{t('detail.key')}</dt>
-            <dd>
-              <code className='rounded bg-muted px-1.5 font-mono text-xs'>
-                {key.start ?? '—'}…
-              </code>
-            </dd>
-            <dt className='text-muted-foreground'>
-              {t('system.create.owner')}
-            </dt>
-            <dd>{key.owner?.name ?? t('system.noOwner')}</dd>
-            <dt className='text-muted-foreground'>{t('detail.expires')}</dt>
-            <dd>
-              <KeyExpiry expiresAt={key.expiresAt} />
-            </dd>
-            <dt className='text-muted-foreground'>{t('detail.lastUsed')}</dt>
-            <dd>
-              <LastUsed value={key.lastUsedAt} />
-            </dd>
-          </dl>
-          {managed ? (
-            <Alert>
-              <InfoIcon aria-hidden />
-              <AlertDescription>
-                {t('system.detail.managed', { title: managed.title })}
-              </AlertDescription>
-            </Alert>
-          ) : null}
-          <div
-            role='tablist'
-            aria-label={key.name ?? ''}
-            className='flex gap-4 border-b'
-          >
-            {(['permissions', 'activity'] as const).map((value) => (
-              <button
-                key={value}
-                type='button'
-                role='tab'
-                aria-selected={tab === value}
-                onClick={() => setTab(value)}
-                className={cn(
-                  'border-b-2 pb-2 text-sm',
-                  tab === value
-                    ? 'border-foreground font-medium'
-                    : 'border-transparent text-muted-foreground',
-                )}
-              >
-                {t(`system.detail.${value}`)}
-              </button>
-            ))}
-          </div>
-          {tab === 'permissions' ? (
-            <Permissions
-              key={revision}
-              systemKey={key}
-              editable={mayManage && !managed && grantable !== undefined}
-              grantable={grantable}
-              onSaved={reload}
-            />
-          ) : (
-            <Activity identityId={identityId} revision={revision} />
-          )}
-        </section>
-      )}
-      {key ? (
-        <EditDialog
-          open={editing}
-          systemKey={key}
-          onClose={() => setEditing(false)}
-          onSaved={() => {
-            setEditing(false);
-            reload();
-          }}
-        />
-      ) : null}
-      <ConfirmDialog
-        open={rotating}
-        title={t('personal.rotateTitle', { name: key?.name ?? '' })}
-        description={t('system.detail.rotateDescription')}
-        action={t('personal.rotate')}
-        onCancel={() => setRotating(false)}
-        onConfirm={async () => {
-          try {
-            setRotated(await admin.rotate(identityId));
-            setRotating(false);
-            reload();
-          } catch {
-            toaster.show({ type: 'error', title: t('personal.rotateFailed') });
-          }
-        }}
-      />
-      <RotatedKeyDialog
-        created={rotated}
-        onClose={() => setRotated(undefined)}
-      />
-      <ConfirmDialog
-        open={disabling}
-        title={t('system.disableTitle', { name: key?.name ?? '' })}
-        description={
-          managed
-            ? t('system.disableManaged', { title: managed.title })
-            : t('system.disableDescription')
-        }
-        action={t('system.disable')}
-        destructive
-        onCancel={() => setDisabling(false)}
-        onConfirm={async () => {
-          await act(
-            () => admin.setEnabled(identityId, false),
-            t('system.disabled'),
-          );
-          setDisabling(false);
-        }}
-      />
-      <ConfirmDialog
-        open={deleting}
-        title={t('system.deleteTitle', { name: key?.name ?? '' })}
-        description={
-          managed
-            ? t('system.deleteManaged', { title: managed.title })
-            : t('system.deleteDescription')
-        }
-        action={t('system.delete')}
-        destructive
-        onCancel={() => setDeleting(false)}
-        onConfirm={async () => {
-          try {
-            await admin.remove(identityId);
-            toaster.show({ type: 'success', title: t('system.deleted') });
-            setDeleting(false);
-            outlet?.reload();
-            void navigate('..', { relative: 'path' });
-          } catch {
-            toaster.show({ type: 'error', title: t('system.failed') });
-          }
-        }}
-      />
-    </PageContainer>
-  );
-}
-
-function Permissions({
+/** Shows the key’s grants and permits scoped edits when editable. */
+export function SystemKeyPermissions({
   systemKey,
   editable,
   grantable,
@@ -489,7 +155,8 @@ function grantLines(value: unknown): string[] {
   );
 }
 
-function Activity({
+/** Loads and displays the selected key’s activity history. */
+export function SystemKeyActivity({
   identityId,
   revision,
 }: {
@@ -574,7 +241,8 @@ function Activity({
   );
 }
 
-function EditDialog({
+/** Edits the key’s name and description. */
+export function SystemKeyEditDialog({
   open,
   systemKey,
   onClose,

@@ -1,12 +1,239 @@
-import type { ReactElement } from 'react';
+import { FeedbackForm } from '#components/feedback-form';
 import { useTranslation } from '@nocobase/i18n/client';
+import { type ReactElement } from 'react';
+import { useParams, useSearchParams } from 'react-router';
+import { Badge } from '#components/ui/badge';
+import { PermissionEditor } from '@nocobase/app-plugin-authorization/client/permission-editor';
+import { RoleReview } from '@nocobase/app-plugin-authorization/client/role-review';
+import { Button } from '#components/ui/button';
+import { Input } from '#components/ui/input';
+import { Label } from '#components/ui/label';
+import {
+  ConfirmAction,
+  SettingsError,
+  SettingsLoading,
+} from '@nocobase/app-plugin-authorization/client/settings-feedback';
 
-import { RoleFormContent } from '@nocobase/app-plugin-authorization/client/page-parts/role-form';
-
+import { useRoleForm } from '@nocobase/app-plugin-authorization/client/page-parts/role-form';
 export type { RolesOutletContext } from '@nocobase/app-plugin-authorization/client/page-parts/role-form';
 
-/** Composes the role form. */
-export default function RoleForm(): ReactElement {
+function RoleEditor(): ReactElement {
   const { t } = useTranslation('@nocobase/app-plugin-authorization');
-  return <RoleFormContent t={t} />;
+  const {
+    creating,
+    name,
+    roleKey,
+    readOnly,
+    nameInvalid,
+    setNameDraft,
+    keyInvalid,
+    keyConflict,
+    setKeyConflict,
+    setKeyDraft,
+    unrestricted,
+    initial,
+    dirty,
+    allowed,
+    busy,
+    discard,
+    request,
+    options,
+    error,
+    setReloadConfirm,
+    sourceKey,
+    location,
+    save,
+    workspace,
+    objects,
+    value,
+    setDraft,
+    labels,
+    highRisk,
+    changes,
+    notes,
+    extraTabs,
+    tabBadges,
+    reviewing,
+    setReviewing,
+    persist,
+    leave,
+    reloadConfirm,
+    reload,
+    validationError,
+  } = useRoleForm(t);
+  const header = (
+    <div className='flex flex-col gap-3'>
+      {creating ? (
+        <div className='flex flex-wrap items-end gap-3'>
+          <div className='flex min-w-48 flex-1 flex-col gap-1.5'>
+            <Label htmlFor='role-name'>{t('settings.roleName')} *</Label>
+            <Input
+              id='role-name'
+              name='title'
+              required
+              value={name}
+              disabled={readOnly}
+              aria-invalid={nameInvalid}
+              aria-errormessage={nameInvalid ? 'role-name-error' : undefined}
+              onChange={(event) => setNameDraft(event.target.value)}
+            />
+            {nameInvalid && (
+              <p id='role-name-error' className='text-xs text-destructive'>
+                {t('settings.required')}
+              </p>
+            )}
+          </div>
+          <div className='flex min-w-40 flex-col gap-1.5 sm:max-w-56'>
+            <Label htmlFor='role-key'>{t('settings.key')} *</Label>
+            <Input
+              id='role-key'
+              name='key'
+              required
+              value={roleKey}
+              disabled={!creating || readOnly}
+              aria-invalid={keyInvalid}
+              aria-errormessage={keyInvalid ? 'role-key-error' : undefined}
+              onChange={(event) => {
+                setKeyConflict(false);
+                setKeyDraft(event.target.value);
+              }}
+            />
+            {keyInvalid && (
+              <p id='role-key-error' className='text-xs text-destructive'>
+                {t(keyConflict ? 'settings.keyConflict' : 'settings.required')}
+              </p>
+            )}
+          </div>
+        </div>
+      ) : (
+        <div className='flex items-start gap-3'>
+          <div className='flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1'>
+            <h2 className='min-w-0 text-lg font-semibold break-words'>
+              {name}
+            </h2>
+            <code className='max-w-full truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs whitespace-nowrap text-muted-foreground'>
+              {roleKey}
+            </code>
+            {unrestricted ? (
+              <Badge variant='secondary'>
+                {t('settings.unrestrictedRole')}
+              </Badge>
+            ) : initial?.protection ? (
+              <Badge variant='outline'>{t('settings.protected')}</Badge>
+            ) : null}
+          </div>
+        </div>
+      )}
+      {initial?.protection && !unrestricted && (
+        <p className='text-sm text-muted-foreground'>
+          {t('settings.protectedHint')}
+        </p>
+      )}
+    </div>
+  );
+  const footer = (
+    <>
+      {dirty && allowed && (
+        <Button type='button' variant='ghost' disabled={busy} onClick={discard}>
+          {t('settings.discardChanges')}
+        </Button>
+      )}
+      {allowed && (
+        <Button type='submit' disabled={busy || !dirty}>
+          {t(busy ? 'settings.saving' : 'settings.reviewAndSave')}
+        </Button>
+      )}
+    </>
+  );
+
+  return (
+    <div className='flex min-w-0 flex-col gap-4'>
+      <SettingsError error={request.error} retry={request.reload} />
+      <SettingsError error={options.error} retry={options.reload} />
+      {error instanceof Error && 'status' in error && error.status === 409 && (
+        <Button variant='outline' onClick={() => setReloadConfirm(true)}>
+          {t('settings.reload')}
+        </Button>
+      )}
+      {(request.loading && sourceKey && !request.data) ||
+      (options.loading && !options.data) ? (
+        <SettingsLoading />
+      ) : (
+        !request.error &&
+        !options.error && (
+          <FeedbackForm
+            key={location.pathname}
+            submitting={busy}
+            error={error}
+            errorContent={<SettingsError error={error} inline />}
+            onSubmit={(event) => {
+              event.preventDefault();
+              void save(event.currentTarget);
+            }}
+            noValidate
+            className='flex flex-col gap-4'
+          >
+            {validationError && (
+              <p role='alert' className='text-sm text-destructive'>
+                {validationError}
+              </p>
+            )}
+            <PermissionEditor
+              tabVariant='folder'
+              className='rounded-none border-0 bg-transparent'
+              menus={workspace?.menus ?? []}
+              objects={objects}
+              settings={workspace?.settings ?? []}
+              value={value}
+              onChange={(next) => setDraft(next)}
+              unrestricted={unrestricted}
+              readOnly={readOnly}
+              dirty={dirty}
+              header={header}
+              footer={footer}
+              labels={
+                dirty
+                  ? {
+                      ...labels,
+                      unsaved: t(
+                        highRisk
+                          ? 'settings.unsavedCountRisky'
+                          : 'settings.unsavedCount',
+                        { count: changes.length + notes.length },
+                      ),
+                    }
+                  : labels
+              }
+              menuDefaults={workspace?.menuDefaults}
+              tabs={extraTabs}
+              tabBadges={tabBadges}
+            />
+          </FeedbackForm>
+        )
+      )}
+      {reviewing && (
+        <RoleReview
+          changes={changes}
+          notes={notes}
+          busy={busy}
+          onCancel={() => setReviewing(false)}
+          onConfirm={() => void persist()}
+        />
+      )}
+      {leave.dialog}
+      <ConfirmAction
+        open={reloadConfirm}
+        title={t('settings.discardTitle')}
+        description={t('settings.discardHint')}
+        busy={false}
+        onCancel={() => setReloadConfirm(false)}
+        onConfirm={reload}
+      />
+    </div>
+  );
+}
+export default function RoleForm(): ReactElement {
+  const { key } = useParams();
+  const [search] = useSearchParams();
+  return <RoleEditor key={key ?? `$new:${search.get('copy') ?? ''}`} />;
 }
