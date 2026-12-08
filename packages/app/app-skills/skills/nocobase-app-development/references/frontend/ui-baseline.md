@@ -4,20 +4,20 @@ Read this file before starting any page, then open the example named below. Befo
 
 ## Start from the example
 
-Copy the page of the [UI reference](../../assets/ui-reference/INDEX.md) whose pattern you need, then change its model and fields; do not write a page from scratch. Its index lists one page per pattern (list, detail page, detail drawer, create/edit dialog, settings page, standalone page) and, for every template component, when to use it and where the example shows it. In an application it is under `.agents/skills/nocobase-app-development/assets/ui-reference/`; its [README](../../assets/ui-reference/README.md) says how to run it.
+Copy the page of the [UI reference](../../assets/ui-reference/INDEX.md) whose pattern you need, then change its model and fields; do not write a page from scratch. Its index lists one page per pattern (list, detail page, detail drawer, create/edit dialog, settings page, standalone page, multi-step wizard, master–detail, relation picker, batch edit, queue + detail split, overview) and, for every template component, when to use it and where the example shows it. In an application it is under `.agents/skills/nocobase-app-development/assets/ui-reference/`; its [README](../../assets/ui-reference/README.md) says how to run it and which shared pieces it brings along, such as the `DatePicker`.
 
 ## Template components you must use
 
 The [component index](../../assets/ui-reference/INDEX.md#components) is the full list. These are never replaced by your own:
 
-| Purpose        | Component                                                                                                                                         |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions on the right                                                        |
-| List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list |
-| Row actions    | `RowActions`: one "⋮" menu at the end of each row, never text links or a row of buttons                                                           |
-| Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                         |
-| Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                 |
-| Other controls | Only `#components/ui/*` and the application's `DatePicker`; no native `<button>`, `<input>`, `<select>` or `<textarea>`                           |
+| Purpose        | Component                                                                                                                                                          |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Page           | `PageContainer` + `PageHeader`: title, one-sentence description, page actions on the right                                                                         |
+| List           | `DataTable` with `listState` (states through `ListFeedback`); on phones `renderCard`, with search, filters and sort on one row; no hand-made list                  |
+| Row actions    | `RowActions`: every row action in one "⋮" menu at the end of the row, never text links or a row of buttons                                                         |
+| Status / enums | `StatusBadge` with a `tone` (`neutral`, `info`, `warning`, `success`); never `Badge` directly, never a solid primary fill                                          |
+| Create / edit  | `FeedbackForm` inside `RouteDialog` or `RouteDrawer`, given `values` and `savedValues`; `PendingButton` to submit                                                  |
+| Other controls | Only `#components/ui/*` and the `DatePicker` (the UI reference's `client/components/date-picker.tsx`); no native `<button>`, `<input>`, `<select>` or `<textarea>` |
 
 ## Baseline rules
 
