@@ -18,6 +18,9 @@ const holder = vi.hoisted(() => ({
   filterCollection: { name: 'workflowManualTasks' },
   location: { pathname: '/v/admin/workflow/tasks/manual/pending', search: '', hash: '' },
   navigate: vi.fn(),
+  submit: vi.fn(),
+  refresh: vi.fn(),
+  openRecord: vi.fn(),
   record: null as Record<string, unknown> | null,
 }));
 
@@ -64,6 +67,7 @@ function translate(key: string) {
 
 vi.mock('@nocobase/flow-engine', () => ({
   useFlowContext: () => ({
+    api: { resource: () => ({ submit: holder.submit }) },
     router: {
       getBasename: () => holder.basename,
     },
@@ -89,6 +93,8 @@ vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
   getWorkflowTaskRecordKey: (record: Record<string, unknown>) => record.id ?? record.uid ?? record.key,
   useWorkflowTaskRecord: () => ({
     record: holder.record,
+    refresh: holder.refresh,
+    openRecord: holder.openRecord,
   }),
 }));
 
@@ -260,4 +266,78 @@ describe('workflow-manual v2 task type', () => {
       expect(screen.getByRole('link', { name: 'Return to legacy page' })).toHaveAttribute('href', expectedPath);
     },
   );
+
+  function createTaskRecord(status = TASK_STATUS.PENDING) {
+    return {
+      id: 9,
+      status,
+      job: { status: 0 },
+      execution: { status: 0 },
+      result: { task: { notes: 'Draft' } },
+      node: {
+        config: {
+          forms: {
+            task: {
+              type: 'custom',
+              interfaceVersion: 2,
+              fields: [{ name: 'notes', title: 'Review notes', type: 'text', required: true }],
+              actions: [
+                { key: 'continue', status: 1 },
+                { key: 'save', status: 0 },
+              ],
+            },
+          },
+        },
+      },
+    };
+  }
+
+  it('loads the form definition and processing state on direct entry', async () => {
+    const get = vi.fn();
+    await manualTaskType.getPopupRecord({ resource: () => ({ get }) }, { params: { filterByTk: 9 } });
+    expect(get).toHaveBeenCalledWith({
+      filterByTk: 9,
+      appends: ['node.config', 'node.title', 'job.status', 'execution.status'],
+    });
+  });
+
+  it('restores a draft, validates final submission, and allows an incomplete draft', async () => {
+    holder.record = createTaskRecord();
+    const Detail = manualTaskType.Detail;
+    holder.submit.mockResolvedValue({ data: { data: { status: 0, result: { task: { notes: '' } } } } });
+    renderWithApp(<Detail />);
+    const input = screen.getByRole('textbox', { name: 'Review notes' });
+    expect(input).toHaveValue('Draft');
+    fireEvent.change(input, { target: { value: '' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue the process' }));
+    await screen.findByText('This field is required');
+    expect(holder.submit).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save temporarily' }));
+    await waitFor(() => expect(holder.refresh).toHaveBeenCalledTimes(1));
+    expect(holder.submit).toHaveBeenCalledWith({
+      filterByTk: 9,
+      values: { result: { task: { notes: '' }, _: 'save' } },
+    });
+    fireEvent.change(input, { target: { value: 'Reviewed' } });
+    holder.submit.mockResolvedValue({
+      data: { data: { status: 1, result: { task: { notes: 'Reviewed' }, _: 'continue' } } },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue the process' }));
+    await waitFor(() =>
+      expect(holder.openRecord).toHaveBeenCalledWith(
+        expect.objectContaining({ id: 9, status: 1, result: { task: { notes: 'Reviewed' }, _: 'continue' } }),
+      ),
+    );
+  });
+
+  it.each(['task', 'job', 'execution'])('renders saved values read-only after %s completion', (completed) => {
+    const record = createTaskRecord();
+    if (completed === 'task') record.status = 1;
+    else record[completed].status = 1;
+    holder.record = record;
+    const Detail = manualTaskType.Detail;
+    renderWithApp(<Detail />);
+    expect(screen.getByRole('textbox', { name: 'Review notes' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: 'Continue the process' })).toBeNull();
+  });
 });

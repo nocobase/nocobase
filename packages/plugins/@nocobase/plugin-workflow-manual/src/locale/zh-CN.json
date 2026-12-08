@@ -1,4 +1,13 @@
 {
+  "This manual node uses a legacy form. Edit it in the legacy workflow designer.": "此人工节点使用旧版表单，请在旧版工作流设计器中编辑。",
+  "Select at least one assignee": "请至少选择一位处理人",
+  "Add assignee": "添加处理人",
+  "Enter a field title": "请输入字段标题",
+  "Select an action that completes the task": "请选择至少一个能结束待办任务的操作",
+  "Failed to update manual task": "更新人工任务失败",
+  "Form fields": "表单字段",
+  "Load failed": "加载失败",
+  "This field is required": "必填项",
   "All pass": "全部通过",
   "Any pass": "任意通过",
   "Anyone pass": "任何一人通过即通过",

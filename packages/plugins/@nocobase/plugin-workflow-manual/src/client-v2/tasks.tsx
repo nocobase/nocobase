@@ -24,13 +24,15 @@ import {
   type WorkflowTaskRequestParams,
   type WorkflowTaskStatus,
 } from '@nocobase/plugin-workflow/client-v2';
-import { App, Button, Card, Descriptions, Result, Space, Tag, Tooltip } from 'antd';
+import { App, Button, Card, Descriptions, Result, Skeleton, Space, Tag, Tooltip } from 'antd';
 import React, { useCallback } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { TaskStatusOptions, TASK_STATUS, TASK_TYPE_MANUAL } from '../common/constants';
 import { workflowManualTaskCollections } from './collections';
 import { NAMESPACE, useT } from './locale';
+import { getManualForm } from './manualForm';
+import { ManualTaskForm } from './ManualTaskForm';
 
 type RecordObject = Record<string, unknown>;
 
@@ -332,7 +334,7 @@ function getLegacyWorkflowTaskDetailPath(basename: string | undefined, recordKey
   return fallbackPath;
 }
 
-function WorkflowManualTaskDetail() {
+function LegacyManualTaskDetail() {
   const { record } = useWorkflowTaskRecord();
   const context = useFlowContext() as
     | {
@@ -362,6 +364,21 @@ function WorkflowManualTaskDetail() {
   );
 }
 
+function WorkflowManualTaskDetail() {
+  const { record } = useWorkflowTaskRecord();
+  const definition = getManualForm(getValue(record, 'node.config'));
+  if (definition) {
+    const pending =
+      record.status === TASK_STATUS.PENDING &&
+      getValue(record, 'job.status') === 0 &&
+      getValue(record, 'execution.status') === 0;
+    return <ManualTaskForm key={String(record.id)} definition={definition} pending={pending} />;
+  }
+  if (isRecordObject(record.node) && !('config' in record.node)) return <Skeleton active />;
+
+  return <LegacyManualTaskDetail />;
+}
+
 export function useManualTaskActionParams(status: WorkflowTaskStatus, workflowKey?: string) {
   const statusParams = STATUS_FILTER_MAP[status] ?? {};
   const workflowFilter = workflowKey ? { 'workflow.key': workflowKey } : undefined;
@@ -386,4 +403,8 @@ export const manualTaskType: TaskTypeOptions = {
   Actions: WorkflowManualTaskActions,
   Item: WorkflowManualTaskItem,
   Detail: WorkflowManualTaskDetail,
+  getPopupRecord: async (api, { params }) =>
+    api
+      .resource('workflowManualTasks')
+      .get?.({ ...params, appends: ['node.config', 'node.title', 'job.status', 'execution.status'] }),
 };

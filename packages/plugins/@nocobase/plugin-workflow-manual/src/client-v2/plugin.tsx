@@ -11,9 +11,11 @@ import { Plugin, type Application } from '@nocobase/client-v2';
 import { PluginWorkflowClientV2, type TaskTypeOptions } from '@nocobase/plugin-workflow/client-v2';
 
 import { TASK_TYPE_MANUAL } from '../common/constants';
+import ManualInstruction from './nodes/manual';
 import { manualTaskType } from './tasks';
 
 type WorkflowClientLike = {
+  registerInstruction?: (type: string, instruction: typeof ManualInstruction) => void;
   registerTaskType?: (key: string, options: TaskTypeOptions) => void;
 };
 
@@ -23,6 +25,7 @@ export class PluginWorkflowManualClientV2 extends Plugin<Record<string, never>, 
       (this.app.pm.get(PluginWorkflowClientV2) as WorkflowClientLike | undefined) ??
       (this.app.pm.get('workflow') as WorkflowClientLike | undefined);
 
+    workflow?.registerInstruction?.('manual', ManualInstruction);
     workflow?.registerTaskType?.(TASK_TYPE_MANUAL, manualTaskType);
   }
 }

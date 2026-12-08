@@ -1,4 +1,13 @@
 {
+  "This manual node uses a legacy form. Edit it in the legacy workflow designer.": "This manual node uses a legacy form. Edit it in the legacy workflow designer.",
+  "Select at least one assignee": "Select at least one assignee",
+  "Add assignee": "Add assignee",
+  "Enter a field title": "Enter a field title",
+  "Select an action that completes the task": "Select an action that completes the task",
+  "Failed to update manual task": "Failed to update manual task",
+  "Form fields": "Form fields",
+  "Load failed": "Load failed",
+  "This field is required": "This field is required",
   "All pass": "All pass",
   "Any pass": "Any pass",
   "Anyone pass": "Anyone pass",

@@ -32,6 +32,7 @@ vi.mock('@nocobase/client-v2', () => ({
 }));
 
 vi.mock('@nocobase/plugin-workflow/client-v2', () => ({
+  Instruction: class {},
   PluginWorkflowClientV2: holder.PluginWorkflowClientV2,
   TASK_STATUS: {
     ALL: 'all',
@@ -82,7 +83,7 @@ beforeEach(() => {
 });
 
 describe('PluginWorkflowManualClientV2 task type registration', () => {
-  it('registers only the manual task type in the v2 workflow task center', async () => {
+  it('registers the asynchronous manual instruction and its task type', async () => {
     const { plugin, workflow } = createPlugin();
 
     await plugin.load();
@@ -101,7 +102,9 @@ describe('PluginWorkflowManualClientV2 task type registration', () => {
         useActionParams: expect.any(Function),
       }),
     );
-    expect(workflow.registerInstruction).not.toHaveBeenCalled();
+    expect(workflow.registerInstruction).toHaveBeenCalledWith('manual', expect.any(Function));
+    const Manual = holder.registerInstruction.mock.calls[0][1];
+    expect(new Manual()).toMatchObject({ async: true, group: 'manual', FieldsetLoader: expect.any(Function) });
   });
 
   it('keeps the v1 status filters and list projection', async () => {

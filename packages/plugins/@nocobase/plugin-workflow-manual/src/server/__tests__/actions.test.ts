@@ -8,7 +8,7 @@
  */
 
 import Database from '@nocobase/database';
-import { JOB_STATUS } from '@nocobase/plugin-workflow';
+import { EXECUTION_STATUS, JOB_STATUS } from '@nocobase/plugin-workflow';
 import { getApp, sleep } from '@nocobase/plugin-workflow-test';
 import { MockServer } from '@nocobase/test';
 
@@ -63,6 +63,69 @@ describe('workflow > instructions > manual > actions', () => {
   });
 
   afterEach(() => app.destroy());
+
+  it('loads, saves, and completes a client-v2 custom form and advances the workflow', async () => {
+    const config = {
+      assignees: [users[0].id],
+      mode: 0,
+      forms: {
+        task: {
+          type: 'custom',
+          interfaceVersion: 2,
+          fields: [{ name: 'notes', title: 'Review notes', type: 'text', required: true }],
+          actions: [
+            { key: 'save', status: JOB_STATUS.PENDING },
+            { key: 'terminate', status: JOB_STATUS.REJECTED },
+            { key: 'continue', status: JOB_STATUS.RESOLVED },
+          ],
+        },
+      },
+    };
+    const first = await workflow.createNode({ type: 'manual', config });
+    const second = await workflow.createNode({
+      type: 'manual',
+      config: { ...config, assignees: [users[1].id], title: `{{$jobsMapByNodeKey.${first.key}.task.notes}}` },
+      upstreamId: first.id,
+    });
+    await first.setDownstream(second);
+    const mine = userAgents[0].resource('workflowManualTasks');
+    const theirs = userAgents[1].resource('workflowManualTasks');
+    await PostRepo.create({ values: { title: 'Review' } });
+    await vi.waitFor(async () => expect((await mine.listMine()).body.data).toHaveLength(1), { timeout: 5000 });
+    const [{ id }] = (await mine.listMine()).body.data;
+    const params = { filterByTk: id, appends: ['node.config', 'node.title', 'job.status', 'execution.status'] };
+    const detail = await mine.get(params);
+    expect(detail.body.data).toMatchObject({ node: { config }, job: { status: 0 }, execution: { status: 0 } });
+    expect((await theirs.get(params)).body.data).toBeFalsy();
+    const submit = (resource, key: string, notes: string) =>
+      resource.submit({ filterByTk: id, values: { result: { task: { notes }, _: key } } });
+    expect((await submit(theirs, 'continue', 'Other')).status).toBe(403);
+    expect((await submit(mine, 'save', 'Draft')).body.data).toMatchObject({
+      status: 0,
+      result: { task: { notes: 'Draft' } },
+    });
+    expect((await theirs.listMine()).body.data).toHaveLength(0);
+    expect((await submit(mine, 'continue', 'Reviewed')).body.data).toMatchObject({
+      status: 1,
+      result: { task: { notes: 'Reviewed' }, _: 'continue' },
+    });
+    await vi.waitFor(async () => expect((await theirs.listMine()).body.data).toHaveLength(1), { timeout: 5000 });
+    expect((await submit(mine, 'continue', 'Duplicate')).status).toBe(400);
+    const [{ id: secondId, title }] = (await theirs.listMine()).body.data;
+    expect(title).toBe('Reviewed');
+    const rejected = await theirs.submit({
+      filterByTk: secondId,
+      values: { result: { task: { notes: 'Rejected' }, _: 'terminate' } },
+    });
+    expect(rejected.body.data.status).toBe(JOB_STATUS.REJECTED);
+    await vi.waitFor(
+      async () => {
+        const finished = await theirs.get({ filterByTk: secondId, appends: ['execution.status'] });
+        expect(finished.body.data.execution.status).toBe(EXECUTION_STATUS.REJECTED);
+      },
+      { timeout: 5000 },
+    );
+  });
 
   describe('listMine', () => {
     it('only list records by current user own', async () => {
