@@ -44,6 +44,12 @@ export function overridesIndexFile(side: EjectSide): string {
   return `${side}/overrides/index.ts`;
 }
 
+/**
+ * Where an application keeps the route overrides it writes by hand, for routes nothing lets it eject. No package can be
+ * named `_app`, so the directory never collides with a package's copies.
+ */
+export const APP_ROUTE_OVERRIDES_DIRECTORY = 'server/overrides/_app';
+
 /** Where the copy of a package's file goes: `<side>/overrides/<package>/<path below the package's side directory>`. */
 export function copyFileFor(
   packageName: string,
@@ -115,7 +121,10 @@ export interface EjectedCopy {
   readonly header: EjectHeader | undefined;
 }
 
-/** Every file under `client/overrides/` and `server/overrides/` except the two generated modules, sorted by path. */
+/**
+ * Every file under `client/overrides/` and `server/overrides/`, sorted by path, except the two generated modules and
+ * the route overrides written by hand.
+ */
 export async function readEjectedCopies(
   appRoot: string,
 ): Promise<EjectedCopy[]> {
@@ -130,7 +139,11 @@ export async function readEjectedCopies(
       if (!entry.isFile() || entry.name.startsWith('.')) continue;
       const absolute = path.join(entry.parentPath, entry.name);
       const file = path.relative(appRoot, absolute).split(path.sep).join('/');
-      if (file === overridesIndexFile(side)) continue;
+      if (
+        file === overridesIndexFile(side) ||
+        file.startsWith(`${APP_ROUTE_OVERRIDES_DIRECTORY}/`)
+      )
+        continue;
       const text = await readFile(absolute, 'utf8');
       copies.push({
         side,
@@ -141,6 +154,28 @@ export async function readEjectedCopies(
     }
   }
   return copies.sort((left, right) => compareText(left.file, right.file));
+}
+
+/** The route overrides written by hand: every `.ts` module under `server/overrides/_app/`, sorted by path. */
+export async function readAppRouteOverrides(
+  appRoot: string,
+): Promise<string[]> {
+  const root = path.join(appRoot, APP_ROUTE_OVERRIDES_DIRECTORY);
+  if (!existsSync(root)) return [];
+  const files: string[] = [];
+  for (const entry of await readdir(root, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    if (!entry.isFile() || !/^[^.].*(?<!\.d)\.ts$/u.test(entry.name)) continue;
+    files.push(
+      path
+        .relative(appRoot, path.join(entry.parentPath, entry.name))
+        .split(path.sep)
+        .join('/'),
+    );
+  }
+  return files.sort(compareText);
 }
 
 /** An installed package's manifest, or why there is none. */
@@ -378,12 +413,43 @@ function serverImportNames(entries: readonly OverrideRegistration[]): string[] {
   });
 }
 
-/** Renders `server/overrides/index.ts` as Prettier prints it with the default application configuration. */
+/** `server/overrides/_app/auth/sign-up.ts` is imported as `appAuthSignUp`, made unique among the names in use. */
+function appRouteImportNames(
+  files: readonly string[],
+  used: readonly string[],
+): string[] {
+  const taken = new Set(used);
+  return files.map((file) => {
+    const base = `app${file
+      .slice(APP_ROUTE_OVERRIDES_DIRECTORY.length)
+      .replace(/\.ts$/u, '')
+      .split(/[^A-Za-z0-9]+/u)
+      .map((word) => `${word.charAt(0).toUpperCase()}${word.slice(1)}`)
+      .join('')}`;
+    let name = base;
+    for (let count = 2; taken.has(name); count += 1) name = `${base}${count}`;
+    taken.add(name);
+    return name;
+  });
+}
+
+/**
+ * Renders `server/overrides/index.ts` as Prettier prints it with the default application configuration: the ejected
+ * routes, then the ones written by hand.
+ */
 export function renderServerOverridesIndex(
   registrations: readonly OverrideRegistration[],
+  appRoutes: readonly string[] = [],
 ): string {
-  const entries = registrations.filter(({ side }) => side === 'server');
-  const names = serverImportNames(entries);
+  const ejected = registrations.filter(({ side }) => side === 'server');
+  const ejectedNames = serverImportNames(ejected);
+  const entries = [...ejected.map(({ file }) => file), ...appRoutes].map(
+    (file) => ({ file }),
+  );
+  const names = [
+    ...ejectedNames,
+    ...appRouteImportNames(appRoutes, ejectedNames),
+  ];
   const lines = [
     GENERATED_HEADER,
     "import type { Application } from '@nocobase/app-server/application';",
@@ -419,7 +485,10 @@ export async function generateOverridesIndex(
   const text =
     side === 'client'
       ? renderClientOverridesIndex(registrations)
-      : renderServerOverridesIndex(registrations);
+      : renderServerOverridesIndex(
+          registrations,
+          await readAppRouteOverrides(appRoot),
+        );
   return formatPluginsFile(
     appRoot,
     text,
@@ -521,7 +590,11 @@ export function copiesAfter(
     const side = EJECT_SIDES.find((candidate) =>
       change.file.startsWith(`${overridesDirectory(candidate)}/`),
     );
-    if (side === undefined || change.file === overridesIndexFile(side))
+    if (
+      side === undefined ||
+      change.file === overridesIndexFile(side) ||
+      change.file.startsWith(`${APP_ROUTE_OVERRIDES_DIRECTORY}/`)
+    )
       continue;
     byFile.set(change.file, {
       side,

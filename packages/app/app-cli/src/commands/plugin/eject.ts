@@ -168,7 +168,7 @@ export default class PluginEject extends AppCommand {
   static override summary =
     "Copy a plugin's page or API route into this application to override it.";
   static override description =
-    "Copies the source file of each named unit (a client route name or an endpoint's operationId, as the plugin's package.json declares under nocobase.ejectable) into client/overrides/<package>/ or server/overrides/<package>/ with a header recording its origin, and regenerates client/overrides/index.ts and server/overrides/index.ts from the copies on disk. Everything not ejected stays the plugin's. Reads package.json and source files only; plugin code is never run.";
+    "Copies the source file of each named unit (a client route name or an endpoint's operationId, as the plugin's package.json declares under nocobase.ejectable) into client/overrides/<package>/ or server/overrides/<package>/ with a header recording its origin, and regenerates client/overrides/index.ts and server/overrides/index.ts from the copies on disk. Everything not ejected stays the plugin's. A route nothing lets the application eject is overridden by hand in a module under server/overrides/_app/, which --sync registers. Reads package.json and source files only; plugin code is never run.";
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %> users --list',
@@ -237,7 +237,7 @@ export default class PluginEject extends AppCommand {
     sync: Flags.boolean({
       default: false,
       description:
-        'Regenerate client/overrides/index.ts and server/overrides/index.ts from the copies on disk, creating them when nothing is ejected yet. Repairs a module edited or lost by hand; an application adopting overrides runs it once.',
+        'Regenerate client/overrides/index.ts and server/overrides/index.ts from the copies on disk and the route overrides written by hand under server/overrides/_app/, creating the modules when there is nothing to register yet.',
       exclusive: ['list', 'remove', 'merged', 'status', 'check'],
     }),
     'dry-run': Flags.boolean({
@@ -460,7 +460,7 @@ export default class PluginEject extends AppCommand {
     if (!dryRun) await applyEjectChanges(appRoot, changes);
     if (changes.length === 0) {
       this.log(
-        'client/overrides/index.ts and server/overrides/index.ts already match the copies on disk.',
+        'client/overrides/index.ts and server/overrides/index.ts already match the overrides on disk.',
       );
     }
     for (const change of changes) {

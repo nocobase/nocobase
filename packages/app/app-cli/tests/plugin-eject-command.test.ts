@@ -797,6 +797,30 @@ describe('plugin eject --sync', () => {
     });
   });
 
+  it('registers the route overrides written by hand under server/overrides/_app after the ejected ones', async () => {
+    const { appRoot } = await createFixture();
+    await ejectResult(appRoot, [PACKAGE, 'contactsListContacts']);
+    const file = 'server/overrides/_app/auth/sign-up.ts';
+    await mkdir(path.join(appRoot, path.dirname(file)), { recursive: true });
+    await writeFile(path.join(appRoot, file), 'export default {};\n');
+
+    expect((await ejectFailure(appRoot, ['--check'])).message).toContain(
+      'server/overrides/index.ts: does not register route override appAuthSignUp from server/overrides/_app/auth/sign-up, which exists.',
+    );
+    await ejectResult(appRoot, ['--sync']);
+
+    const index = await read(appRoot, 'server/overrides/index.ts');
+    expect(index).toContain(
+      "import appAuthSignUp from './_app/auth/sign-up.js';",
+    );
+    expect(index).toMatch(/\[\s*contactsListContacts,\s*appAuthSignUp,?\s*\]/u);
+    // Written by hand, so it is not a copy: --check counts and --status lists the ejected one only.
+    expect((await ejectResult(appRoot, ['--check'])).result).toMatchObject({
+      copies: 1,
+      problems: [],
+    });
+  });
+
   it('is what --check suggests for a registration module that disagrees with the copies', async () => {
     const { appRoot } = await createFixture();
     await ejectResult(appRoot, [PACKAGE, 'contacts']);
@@ -809,7 +833,7 @@ describe('plugin eject --sync', () => {
       ok: false,
       error: {
         message:
-          '1 problem with the ejected plugin files:\nclient/overrides/index.ts: is missing, so no client copy is registered. Run plugin eject --sync to regenerate it.',
+          '1 problem with the ejected plugin files:\nclient/overrides/index.ts: is missing, so no client override is registered. Run plugin eject --sync to regenerate it.',
         suggestions: [
           { message: expect.any(String) },
           {
@@ -973,7 +997,7 @@ describe('plugin eject --check', () => {
     expect(failure.message.split('\n')).toEqual([
       '3 problems with the ejected plugin files:',
       `${LIST_COPY}: the installed @acme/app-plugin-crm@1.2.0 no longer declares the client unit contacts.`,
-      `${CLIENT_COPY}/notes.ts: the first line is not an "// Ejected from <package>@<version>: <path> (sha256:<hash>) units: <unit>" header, and only ejected copies belong in this directory.`,
+      `${CLIENT_COPY}/notes.ts: the first line is not an "// Ejected from <package>@<version>: <path> (sha256:<hash>) units: <unit>" header. Only ejected copies belong here; a route override written by hand goes under server/overrides/_app/.`,
       'server/overrides/index.ts: registers route override contactsListContacts from server/overrides/@acme/app-plugin-crm/routes/contacts/list, which does not exist.',
     ]);
     expect(failure.details).toMatchObject({

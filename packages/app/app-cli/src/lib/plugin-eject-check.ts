@@ -17,11 +17,13 @@ import {
   isCopyInPlace,
   overrideRegistrations,
   overridesIndexFile,
+  readAppRouteOverrides,
   readEjectedCopies,
   readOptional,
   readOverridesIndex,
   type EjectedCopy,
   type IndexedOverride,
+  APP_ROUTE_OVERRIDES_DIRECTORY,
 } from './plugin-eject.ts';
 
 /** How a copy compares with the installed package's file. */
@@ -166,7 +168,7 @@ export async function checkEjectedCopies(
       add(
         'malformed-header',
         copy.file,
-        'the first line is not an "// Ejected from <package>@<version>: <path> (sha256:<hash>) units: <unit>" header, and only ejected copies belong in this directory.',
+        `the first line is not an "// Ejected from <package>@<version>: <path> (sha256:<hash>) units: <unit>" header. Only ejected copies belong here; a route override written by hand goes under ${APP_ROUTE_OVERRIDES_DIRECTORY}/.`,
       );
       continue;
     }
@@ -265,6 +267,8 @@ async function checkIndex(
     problems.push({ code, file, message: `${file}: ${message}` });
   };
   const sideCopies = copies.filter((copy) => copy.side === side);
+  const appRoutes =
+    side === 'server' ? await readAppRouteOverrides(appRoot) : [];
   let actualText: string | undefined;
   try {
     actualText = await readFile(path.join(appRoot, file), 'utf8');
@@ -272,10 +276,10 @@ async function checkIndex(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   if (actualText === undefined) {
-    if (sideCopies.length > 0) {
+    if (sideCopies.length + appRoutes.length > 0) {
       add(
         'index-missing',
-        `is missing, so no ${side} copy is registered. Run plugin eject --sync to regenerate it.`,
+        `is missing, so no ${side} override is registered. Run plugin eject --sync to regenerate it.`,
       );
     }
     return problems;
@@ -308,6 +312,9 @@ async function checkIndex(
     const exists = sideCopies.some(
       (copy) => copy.file.replace(/\.[jt]sx?$/u, '') === entry.module,
     );
+    // A hand-written route that is registered under another name: only the generated text differs.
+    if (appRoutes.some((route) => route.replace(/\.ts$/u, '') === entry.module))
+      continue;
     add(
       exists ? 'registration-mismatch' : 'registration-without-file',
       exists
