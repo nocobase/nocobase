@@ -62,24 +62,24 @@ export default function UiReferenceDetailDrawer(): ReactElement {
         </Alert>
       ) : project ? (
         <div className='flex flex-col gap-6'>
-        <FieldList
-          items={[
-            { label: t('uiReference.owner'), value: project.owner },
-            {
-              label: t('uiReference.dueDate'),
-              value: project.dueDate ? format.date(project.dueDate) : null,
-            },
-            {
-              label: t('uiReference.amount'),
-              value:
-                project.amount === null ? null : (
-                  <span className='tabular-nums'>
-                    {format.amount(project.amount)}
-                  </span>
-                ),
-            },
-          ]}
-        />
+          <FieldList
+            items={[
+              { label: t('uiReference.owner'), value: project.owner },
+              {
+                label: t('uiReference.dueDate'),
+                value: project.dueDate ? format.date(project.dueDate) : null,
+              },
+              {
+                label: t('uiReference.amount'),
+                value:
+                  project.amount === null ? null : (
+                    <span className='tabular-nums'>
+                      {format.amount(project.amount)}
+                    </span>
+                  ),
+              },
+            ]}
+          />
           <ProjectUploadThumbnails projectId={project.id} />
           {/* The status, its actions and history; separate from the fields and from Edit. */}
           <section className='flex flex-col gap-2 border-t pt-4'>

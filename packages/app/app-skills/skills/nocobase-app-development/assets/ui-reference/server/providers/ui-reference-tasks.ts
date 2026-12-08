@@ -78,7 +78,10 @@ export class UiReferenceTaskService {
       this.tasks().findMany({
         ...filter,
         limit: 100,
-        sort: (sort) => [sort.field('updatedAt').desc(), sort.field('id').asc()],
+        sort: (sort) => [
+          sort.field('updatedAt').desc(),
+          sort.field('id').asc(),
+        ],
       }),
       this.tasks().count(filter),
     ]);
@@ -114,7 +117,10 @@ export class UiReferenceTaskService {
     };
   }
 
-  async save({ relatedProjectIds, assigneeId, ...input }: TaskInput, id?: string) {
+  async save(
+    { relatedProjectIds, assigneeId, ...input }: TaskInput,
+    id?: string,
+  ) {
     const related = [...new Set(relatedProjectIds ?? [])].filter(
       (projectId) => projectId !== input.projectId,
     );
@@ -192,7 +198,11 @@ export class UiReferenceTaskService {
    */
   async assignees({ q, id }: { q?: string; id?: string } = {}) {
     const assignments = await this.connection
-      .repository<{ subjectId: string }>('authorizationPermissionSetAssignments')
+      .repository<{
+        permissionSetKey: string;
+        subjectType: string;
+        subjectId: string;
+      }>('authorizationPermissionSetAssignments')
       .findMany({
         filter: {
           permissionSetKey: ASSIGNEE_ROLE.key,

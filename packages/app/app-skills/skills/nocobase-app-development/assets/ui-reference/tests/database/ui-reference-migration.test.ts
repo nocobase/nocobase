@@ -59,11 +59,27 @@ describeMigration('202612080002_add_ui_reference_patterns', {
       type: 'text',
       nullable: false,
     });
+    await expectCollection('uiReferenceStatusChanges').toHaveField(
+      'fromStatus',
+      {
+        nullable: true,
+      },
+    );
+    await expectCollection('uiReferenceProjectFiles').toHaveField('projectId', {
+      nullable: true,
+    });
+    await expectCollection('uiReferenceTaskLinks').toExist();
+    await expectCollection('uiReferenceSettings').toHaveField('defaultOwner', {
+      nullable: true,
+    });
   },
   down: async ({ expectCollection }) => {
     for (const name of [
       'uiReferenceBudgetLines',
+      'uiReferenceStatusChanges',
+      'uiReferenceProjectFiles',
       'uiReferenceTasks',
+      'uiReferenceTaskLinks',
       'uiReferenceDrafts',
     ])
       await expectCollection(name).not.toExist();

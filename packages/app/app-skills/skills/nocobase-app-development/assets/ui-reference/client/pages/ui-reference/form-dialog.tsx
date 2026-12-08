@@ -382,7 +382,9 @@ function ProjectForm({
                       repository={fileRepository}
                       value={field.value}
                       onChange={field.onChange}
-                      onStatusChange={(status) => setUploading(status !== 'idle')}
+                      onStatusChange={(status) =>
+                        setUploading(status !== 'idle')
+                      }
                       onError={() =>
                         toaster.show({
                           type: 'error',
@@ -395,7 +397,9 @@ function ProjectForm({
                       removeOnDelete={false}
                     />
                   </div>
-                  <FieldDescription>{t('uiReference.uploadsLimit')}</FieldDescription>
+                  <FieldDescription>
+                    {t('uiReference.uploadsLimit')}
+                  </FieldDescription>
                 </Field>
               )}
             />

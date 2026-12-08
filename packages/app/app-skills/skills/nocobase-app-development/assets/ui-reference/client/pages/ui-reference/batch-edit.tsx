@@ -255,7 +255,9 @@ function BatchForm({
                     <DatePicker
                       id={`${formId}-due-date`}
                       value={parseDateOnly(control.value)}
-                      onChange={(date) => control.onChange(formatDateOnly(date))}
+                      onChange={(date) =>
+                        control.onChange(formatDateOnly(date))
+                      }
                       clearable
                     />
                     <FieldDescription>

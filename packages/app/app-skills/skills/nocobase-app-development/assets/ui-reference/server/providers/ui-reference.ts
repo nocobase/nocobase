@@ -196,7 +196,10 @@ export class UiReferenceService {
     try {
       let saved;
       if (id)
-        saved = await this.projects().updateOne({ filter: { id }, values: input });
+        saved = await this.projects().updateOne({
+          filter: { id },
+          values: input,
+        });
       else {
         const settings = await this.settings();
         saved = await this.projects().createOne({
@@ -207,7 +210,13 @@ export class UiReferenceService {
             status: input.status ?? settings.defaultStatus,
           },
         });
-        await this.recordChange(saved.record.id, null, saved.record.status, 'create', actorName);
+        await this.recordChange(
+          saved.record.id,
+          null,
+          saved.record.status,
+          'create',
+          actorName,
+        );
       }
       if (fileIds) await this.linkFiles(saved.record.id, fileIds);
       return project(saved.record);
@@ -550,7 +559,10 @@ export class UiReferenceService {
       .findMany({
         filter: { projectId },
         limit: 50,
-        sort: (sort) => [sort.field('createdAt').desc(), sort.field('id').desc()],
+        sort: (sort) => [
+          sort.field('createdAt').desc(),
+          sort.field('id').desc(),
+        ],
       });
     return rows.map(({ projectId: _project, ...change }) => change);
   }
@@ -578,7 +590,9 @@ export class UiReferenceService {
   }
 
   private files() {
-    return this.connection.repository<ProjectFileRow>('uiReferenceProjectFiles');
+    return this.connection.repository<ProjectFileRow>(
+      'uiReferenceProjectFiles',
+    );
   }
 
   /** The files uploaded to the project, oldest first; the route adds each file's content URL. */
@@ -612,7 +626,10 @@ export class UiReferenceService {
         filter: (f) =>
           f.and([
             f.or(keep.map((id) => f.string('id').eq(id))),
-            f.or([f.string('projectId').empty(), f.string('projectId').eq(projectId)]),
+            f.or([
+              f.string('projectId').empty(),
+              f.string('projectId').eq(projectId),
+            ]),
           ]),
         values: { projectId },
       });

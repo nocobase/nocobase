@@ -96,9 +96,7 @@ export function ProjectStatusFlow({
         <h3 className='text-sm font-medium'>{t('uiReference.history')}</h3>
         {history.error ? (
           <div className='flex flex-wrap items-center gap-2 text-sm'>
-            <p className='text-destructive'>
-              {t('uiReference.historyFailed')}
-            </p>
+            <p className='text-destructive'>{t('uiReference.historyFailed')}</p>
             <Button variant='outline' size='sm' onClick={history.reload}>
               {t('uiReference.retry')}
             </Button>
@@ -145,6 +143,7 @@ function ProjectStatusActions({
             json: { transition: input.transition },
           }),
       );
+      if (!result) return;
       const scope = projectScope(project.id);
       // The page and the drawer take the response; the history, the list and the overview read again.
       announceDataChange({ scopes: [scope], results: { [scope]: result } });
@@ -157,7 +156,8 @@ function ProjectStatusActions({
     } catch (error) {
       // Someone else moved it first: say so, and read it again so the buttons match its status.
       const moved =
-        error instanceof ApiClientError && error.reason === 'TRANSITION_NOT_ALLOWED';
+        error instanceof ApiClientError &&
+        error.reason === 'TRANSITION_NOT_ALLOWED';
       if (moved) announceDataChange({ scopes: [projectScope(project.id)] });
       toaster.show({
         type: 'error',
@@ -181,7 +181,9 @@ function ProjectStatusActions({
           disabled={submission.submitting || !session}
           pendingLabel={t('uiReference.saving')}
           onClick={() =>
-            transition.confirm ? setConfirming(transition) : void fire(transition)
+            transition.confirm
+              ? setConfirming(transition)
+              : void fire(transition)
           }
         >
           {format.transition(transition.name)}
@@ -214,7 +216,9 @@ function ProjectStatusActions({
             </AlertDialogCancel>
             <AlertDialogAction
               // Cancelling a project ends its work: the one destructive action of the flow.
-              variant={confirming?.name === 'cancel' ? 'destructive' : 'default'}
+              variant={
+                confirming?.name === 'cancel' ? 'destructive' : 'default'
+              }
               disabled={submission.submitting}
               onClick={() => confirming && void fire(confirming)}
             >

@@ -90,12 +90,13 @@ export default defineSeed({
       cancelled: [['cancel', 'planning', 'cancelled']],
     } as Record<string, [string, string, string][]>;
     for (let index = 0; index < 24; index += 1) {
-      const project = await projects.findOne({
+      const project = (await projects.findOne({
         filter: { id: projectId(index) },
-      });
+      })) as { status: string } | undefined;
       if (!project) continue;
-      if (await changes.findOne({ filter: { projectId: project.id } })) continue;
-      const status = String(project.status);
+      if (await changes.findOne({ filter: { projectId: projectId(index) } }))
+        continue;
+      const status = project.status;
       const steps: [string, string | null, string][] = [
         ['create', null, 'planning'],
         ...(STEPS[status] ?? []),
@@ -104,7 +105,7 @@ export default defineSeed({
         await changes.createOne({
           values: {
             id: sampleId('c000', index * 10 + step),
-            projectId: project.id,
+            projectId: projectId(index),
             fromStatus,
             toStatus,
             transition,

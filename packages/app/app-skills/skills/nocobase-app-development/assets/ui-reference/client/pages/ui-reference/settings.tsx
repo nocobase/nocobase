@@ -133,68 +133,70 @@ function DefaultsCard({
       card={card}
     >
       <FieldGroup>
-      <Controller
-        control={form.control}
-        name='defaultStatus'
-        render={({ field }) => (
-          <Field>
-            <FieldLabel htmlFor={`${formId}-status`}>
-              {t('uiReference.defaultStatus')}
-            </FieldLabel>
-            <Select
-              items={items}
-              value={field.value}
-              onValueChange={(value) => {
-                const next = INITIAL_STATUSES.find((item) => item === value);
-                if (next) field.onChange(next);
-              }}
-            >
-              <SelectTrigger
-                ref={field.ref}
-                id={`${formId}-status`}
-                onBlur={field.onBlur}
-                className='w-full sm:w-60'
+        <Controller
+          control={form.control}
+          name='defaultStatus'
+          render={({ field }) => (
+            <Field>
+              <FieldLabel htmlFor={`${formId}-status`}>
+                {t('uiReference.defaultStatus')}
+              </FieldLabel>
+              <Select
+                items={items}
+                value={field.value}
+                onValueChange={(value) => {
+                  const next = INITIAL_STATUSES.find((item) => item === value);
+                  if (next) field.onChange(next);
+                }}
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectGroup>
-                  {items.map((item) => (
-                    <SelectItem key={item.value} value={item.value}>
-                      {item.label}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
-          </Field>
-        )}
-      />
-      <Controller
-        control={form.control}
-        name='defaultOwner'
-        rules={{
-          validate: (value) =>
-            value.trim().length > 100
-              ? t('uiReference.tooLong', { max: 100 })
-              : true,
-        }}
-        render={({ field, fieldState }) => (
-          <Field data-invalid={fieldState.invalid}>
-            <FieldLabel htmlFor={`${formId}-owner`}>
-              {t('uiReference.defaultOwner')}
-            </FieldLabel>
-            <Input
-              {...field}
-              id={`${formId}-owner`}
-              aria-invalid={fieldState.invalid}
-              className='sm:w-60'
-            />
-            <FieldDescription>{t('uiReference.defaultOwnerHint')}</FieldDescription>
-            <FieldError errors={[fieldState.error]} />
-          </Field>
-        )}
-      />
+                <SelectTrigger
+                  ref={field.ref}
+                  id={`${formId}-status`}
+                  onBlur={field.onBlur}
+                  className='w-full sm:w-60'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectGroup>
+                    {items.map((item) => (
+                      <SelectItem key={item.value} value={item.value}>
+                        {item.label}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+        />
+        <Controller
+          control={form.control}
+          name='defaultOwner'
+          rules={{
+            validate: (value) =>
+              value.trim().length > 100
+                ? t('uiReference.tooLong', { max: 100 })
+                : true,
+          }}
+          render={({ field, fieldState }) => (
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor={`${formId}-owner`}>
+                {t('uiReference.defaultOwner')}
+              </FieldLabel>
+              <Input
+                {...field}
+                id={`${formId}-owner`}
+                aria-invalid={fieldState.invalid}
+                className='sm:w-60'
+              />
+              <FieldDescription>
+                {t('uiReference.defaultOwnerHint')}
+              </FieldDescription>
+              <FieldError errors={[fieldState.error]} />
+            </Field>
+          )}
+        />
       </FieldGroup>
     </SettingsCard>
   );

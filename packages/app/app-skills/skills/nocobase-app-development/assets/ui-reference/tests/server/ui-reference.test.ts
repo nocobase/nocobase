@@ -85,12 +85,44 @@ test('gates every route with the page grant and validates projects', async ({
   const path = `/uiReferenceProjects/${created.data.id}`;
   expect(
     await (
-      await admin.fetch(
-        path,
-        write({ name: 'Alpha', status: 'done', amount: null }, 'PATCH'),
-      )
+      await admin.fetch(path, write({ name: 'Alpha', amount: null }, 'PATCH'))
     ).json(),
-  ).toMatchObject({ data: { status: 'done', amount: null } });
+  ).toMatchObject({ data: { status: 'planning', amount: null } });
+  // The form cannot change the status; the status flow does, one allowed step at a time, into the history.
+  expect(
+    (await admin.fetch(path, write({ name: 'Alpha', status: 'done' }, 'PATCH')))
+      .status,
+  ).toBe(400);
+  const complete = await admin.fetch(
+    `${path}/transitions`,
+    write({ transition: 'complete' }),
+  );
+  expect(complete.status).toBe(400);
+  expect(await complete.json()).toMatchObject({
+    error: { reason: 'TRANSITION_NOT_ALLOWED' },
+  });
+  for (const transition of ['start', 'complete'])
+    await admin.fetch(`${path}/transitions`, write({ transition }));
+  expect(await (await admin.fetch(path)).json()).toMatchObject({
+    data: { status: 'done' },
+  });
+  const history = (await (await admin.fetch(`${path}/history`)).json()) as {
+    data: { fromStatus: string | null; toStatus: string; transition: string }[];
+  };
+  expect(
+    history.data.map(({ fromStatus, toStatus, transition }) => [
+      transition,
+      fromStatus,
+      toStatus,
+    ]),
+  ).toEqual([
+    ['complete', 'active', 'done'],
+    ['start', 'planning', 'active'],
+    ['create', null, 'planning'],
+  ]);
+  expect(await (await admin.fetch(`${path}/files`)).json()).toEqual({
+    data: [],
+  });
 });
 
 test('filters, sorts, saves settings card by card and exports a project to a file in the background', async ({
@@ -132,7 +164,22 @@ test('filters, sorts, saves settings card by card and exports a project to a fil
         write({ defaultStatus: 'active' }, 'PATCH'),
       )
     ).json(),
-  ).toEqual({ data: { defaultStatus: 'active', exportPrefix: 'project' } });
+  ).toEqual({
+    data: {
+      defaultStatus: 'active',
+      exportPrefix: 'project',
+      defaultOwner: null,
+    },
+  });
+  // A status a project cannot start in is not a default.
+  expect(
+    (
+      await admin.fetch(
+        '/uiReferenceProjects/settings',
+        write({ defaultStatus: 'done' }, 'PATCH'),
+      )
+    ).status,
+  ).toBe(400);
   expect(
     (
       await admin.fetch(
@@ -237,7 +284,10 @@ test('replaces a budget with its total as the amount, batch-edits projects, and 
     await (
       await admin.fetch(
         '/uiReferenceProjects/batch',
-        write({ ids: [first, second, missing], values: { status: 'done' } }),
+        write({
+          ids: [first, second, missing],
+          values: { dueDate: '2027-03-01' },
+        }),
       )
     ).json(),
   ).toEqual({ data: { updated: 2, missing: [missing] } });
@@ -245,7 +295,7 @@ test('replaces a budget with its total as the amount, batch-edits projects, and 
     (
       await admin.fetch(
         '/uiReferenceProjects/batch',
-        write({ ids: [first], values: { status: 'done', owner: 'Both' } }),
+        write({ ids: [first], values: { status: 'done' } }),
       )
     ).status,
   ).toBe(400);
@@ -255,7 +305,7 @@ test('replaces a budget with its total as the amount, batch-edits projects, and 
   );
   expect(
     await (await admin.fetch(`/uiReferenceProjects/${second}`)).json(),
-  ).toMatchObject({ data: { status: 'done', owner: null } });
+  ).toMatchObject({ data: { dueDate: '2027-03-01', owner: null } });
 
   const draft = '/uiReferenceProjects/drafts/current';
   expect(await (await admin.fetch(draft)).json()).toEqual({ data: null });
@@ -276,13 +326,16 @@ test('replaces a budget with its total as the amount, batch-edits projects, and 
   const overview = (await (
     await admin.fetch('/uiReferenceProjects/overview')
   ).json()) as { data: { projects: { status: string; count: number }[] } };
+  // The three projects above, whatever status the settings start them in.
   expect(
-    overview.data.projects.find((group) => group.status === 'done')?.count,
-  ).toBeGreaterThanOrEqual(2);
+    overview.data.projects.reduce((sum, group) => sum + group.count, 0),
+  ).toBeGreaterThanOrEqual(3);
 });
 
 test('links tasks to an existing project and moves them through their statuses', async ({
   testApp,
+  connection,
+  request,
 }) => {
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
   const tag = randomUUID().slice(0, 8);
@@ -302,15 +355,111 @@ test('links tasks to an existing project and moves them through their statuses',
   const task = (await (
     await admin.fetch(
       '/uiReferenceTasks',
-      write({ title: `${tag} Task`, projectId: project, assignee: '' }),
+      write({ title: `${tag} Task`, projectId: project, assigneeId: null }),
     )
   ).json()) as { data: { id: string } };
+  // Only people holding the assignee role can be assigned, and only they are listed.
+  const email = `${tag}@example.test`;
+  await request('/auth/sign-up/email', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', origin: 'http://localhost' },
+    body: JSON.stringify({
+      email,
+      password: 'test-member-password',
+      name: `${tag} Member`,
+    }),
+  });
+  const members = await connection
+    .repository<{ id: string; name: string }>('user')
+    .findMany({ filter: { email }, limit: 1 });
+  const adminUser = members[0]!;
+  expect(
+    (
+      await admin.fetch(
+        `/uiReferenceTasks/${task.data.id}`,
+        write(
+          {
+            title: `${tag} Task`,
+            projectId: project,
+            assigneeId: adminUser.id,
+          },
+          'PATCH',
+        ),
+      )
+    ).status,
+  ).toBe(400);
+  expect(
+    await (await admin.fetch('/uiReferenceTasks/assignees')).json(),
+  ).toEqual({
+    data: [],
+  });
+  await connection
+    .repository('authorizationPermissionSetAssignments')
+    .createOne({
+      values: {
+        id: randomUUID(),
+        permissionSetKey: 'ui-reference-member',
+        subjectType: 'user',
+        subjectId: adminUser.id,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      },
+    });
+  expect(
+    await (await admin.fetch('/uiReferenceTasks/assignees')).json(),
+  ).toEqual({
+    data: [{ id: adminUser.id, name: adminUser.name }],
+  });
+  const other = (
+    (await (
+      await admin.fetch('/uiReferenceProjects', write({ name: `${tag} Other` }))
+    ).json()) as { data: { id: string } }
+  ).data.id;
+  expect(
+    await (
+      await admin.fetch(
+        `/uiReferenceTasks/${task.data.id}`,
+        write(
+          {
+            title: `${tag} Task`,
+            projectId: project,
+            assigneeId: adminUser.id,
+            relatedProjectIds: [other, project],
+          },
+          'PATCH',
+        ),
+      )
+    ).json(),
+  ).toMatchObject({
+    data: {
+      assigneeId: adminUser.id,
+      assignee: adminUser.name,
+      // The task's own project is not linked twice.
+      relatedProjects: [{ id: other, name: `${tag} Other` }],
+    },
+  });
+  // A cancelled project can no longer be chosen.
+  await admin.fetch(
+    `/uiReferenceProjects/${other}/transitions`,
+    write({ transition: 'cancel' }),
+  );
+  expect(
+    (
+      await admin.fetch(
+        `/uiReferenceTasks/${task.data.id}`,
+        write(
+          { title: `${tag} Task`, projectId: other, assigneeId: null },
+          'PATCH',
+        ),
+      )
+    ).status,
+  ).toBe(400);
   expect(
     await (await admin.fetch(`/uiReferenceTasks/${task.data.id}`)).json(),
   ).toMatchObject({
     data: {
       status: 'open',
-      assignee: null,
+      assignee: adminUser.name,
       projectId: project,
       projectName: `${tag} Home`,
     },

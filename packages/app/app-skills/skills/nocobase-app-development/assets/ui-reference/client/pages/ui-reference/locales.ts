@@ -188,7 +188,8 @@ export const enUS = {
   statusCard: 'Status',
   statusFlow: 'Project status flow',
   statusFlowCard: 'Status flow',
-  statusFlowHint: 'How a project’s status may change. The project page offers only the next steps.',
+  statusFlowHint:
+    'How a project’s status may change. The project page offers only the next steps.',
   transition_start: 'Start',
   transition_complete: 'Complete',
   transition_cancel: 'Cancel project',
@@ -197,10 +198,12 @@ export const enUS = {
   confirm_complete: 'Complete “{{name}}”?',
   confirm_completeHint: 'The project is marked done. You can reopen it later.',
   confirm_cancel: 'Cancel “{{name}}”?',
-  confirm_cancelHint: 'The project stops and leaves the pickers. You can restore it to planning later.',
+  confirm_cancelHint:
+    'The project stops and leaves the pickers. You can restore it to planning later.',
   statusChanged: 'The project is now {{status}}.',
   statusChangeFailed: 'Unable to change the status. Try again.',
-  statusMoved: 'Someone changed this project first. Its status is up to date now.',
+  statusMoved:
+    'Someone changed this project first. Its status is up to date now.',
   history: 'History',
   historyFailed: 'Unable to load the history.',
   createdAs: 'Created as',
@@ -209,24 +212,28 @@ export const enUS = {
   defaultOwner: 'Default owner',
   defaultOwnerHint: 'New projects without an owner get this one.',
   setupOwner: 'Default owner',
-  setupOwnerHint: 'New projects start without an owner until a default owner is set.',
+  setupOwnerHint:
+    'New projects start without an owner until a default owner is set.',
   openSettings: 'Open settings',
   // Uploaded files (form-dialog.tsx, project-uploads.tsx)
   uploads: 'Attachments',
   uploadsHint: 'Files uploaded with the project, with previews.',
   uploadsLimit: 'Up to 10 files, 10 MB each. They are kept when you save.',
   uploadsFailed: 'Unable to load the attachments.',
-  uploadFailed: 'A file could not be uploaded. Retry it or remove it before saving.',
+  uploadFailed:
+    'A file could not be uploaded. Retry it or remove it before saving.',
   noUploads: 'No attachments yet. Edit the project to add files.',
   previewFile: 'Preview {{name}}',
   // Relation pickers (relation-picker.tsx)
   pickerSearching: 'Searching…',
   pickerFailed: 'Unable to search. Try again.',
-  pickerMoreMatches: 'Showing {{shown}} of {{total}} matches. Type more to narrow them down.',
+  pickerMoreMatches:
+    'Showing {{shown}} of {{total}} matches. Type more to narrow them down.',
   relatedProjects: 'Also affects',
   relatedProjectsHint: 'Other projects this task changes.',
   assigneeSearch: 'Search people by name',
-  assigneeNoMatches: 'No one can be assigned yet. People need the UI reference member role first.',
+  assigneeNoMatches:
+    'No one can be assigned yet. People need the UI reference member role first.',
   assigneeRole: 'UI reference member',
   assigneeRoleHint: 'Tasks can only be assigned to people with this role.',
   batchNewDueDate: 'New due date',
@@ -423,7 +430,8 @@ export const zhCN = {
   confirm_complete: '完成“{{name}}”？',
   confirm_completeHint: '项目将标记为已完成，之后可以重新打开。',
   confirm_cancel: '取消“{{name}}”？',
-  confirm_cancelHint: '项目将停止，并不再出现在选择列表中。之后可以恢复为规划中。',
+  confirm_cancelHint:
+    '项目将停止，并不再出现在选择列表中。之后可以恢复为规划中。',
   statusChanged: '项目已变为{{status}}。',
   statusChangeFailed: '无法更改状态，请重试。',
   statusMoved: '其他人已先更改了此项目，状态已刷新。',
@@ -448,7 +456,8 @@ export const zhCN = {
   // 关联选择（relation-picker.tsx）
   pickerSearching: '正在搜索…',
   pickerFailed: '无法搜索，请重试。',
-  pickerMoreMatches: '显示 {{total}} 个匹配中的 {{shown}} 个，请输入更多文字缩小范围。',
+  pickerMoreMatches:
+    '显示 {{total}} 个匹配中的 {{shown}} 个，请输入更多文字缩小范围。',
   relatedProjects: '同时影响',
   relatedProjectsHint: '此任务还会改动的其他项目。',
   assigneeSearch: '按姓名搜索人员',

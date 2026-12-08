@@ -1,9 +1,18 @@
 import { answerApi } from '@nocobase/app-testing/client';
+import { apiClientToken } from '@nocobase/app-client';
+import {
+  AuthorizationClient,
+  authorizationClientToken,
+} from '@nocobase/app-plugin-authorization/client';
+import {
+  ClientFileRepositoryManager,
+  clientFileRepositoryManagerToken,
+} from '@nocobase/app-plugin-file/client';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement } from 'react';
 import { Route, Routes } from 'react-router';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { resolveAppClientContributions } from '@nocobase/app-client/plugins';
 import { RouteTreeProvider } from '../../client/routing/route-context.js';
 import applicationRoutes from '../../client/routes.js';
@@ -52,6 +61,53 @@ const routes = resolveAppClientContributions([
   { packageName: namespace, source: 'application', routes: applicationRoutes },
 ]).routes;
 
+/**
+ * The reads every page makes besides its own, answered first: the caller's permissions, the role and settings the
+ * setup hints check, and a project's history and uploaded files. A test that needs other answers handles them itself.
+ */
+type Call = Parameters<Parameters<typeof answerApi>[0]>[0];
+function api(
+  handler: (call: Call) => unknown,
+  {
+    settings = {},
+    history = [],
+    files = [],
+  }: { settings?: object; history?: unknown[]; files?: unknown[] } = {},
+) {
+  return answerApi((call) => {
+    const { path, method } = call;
+    if (path === 'authorization/permissions')
+      return { data: { unrestricted: true, permissions: [] } };
+    if (path === 'users/options')
+      return {
+        data: {
+          roleScopes: [
+            {
+              key: 'app',
+              label: 'Roles',
+              selection: 'multiple',
+              options: [{ value: 'ui-reference-member', label: 'Member' }],
+            },
+          ],
+        },
+      };
+    if (path === 'users')
+      return { data: [], meta: { total: 1, page: 1, pageSize: 1 } };
+    if (method === 'GET' && path === 'uiReferenceProjects/settings')
+      return {
+        data: {
+          defaultStatus: 'planning',
+          exportPrefix: 'project',
+          defaultOwner: 'Alex Chen',
+          ...settings,
+        },
+      };
+    if (method === 'GET' && path.endsWith('/history')) return { data: history };
+    if (method === 'GET' && path.endsWith('/files')) return { data: files };
+    return handler(call) as never;
+  });
+}
+
 function mount(
   ui: ReactElement,
   route: string,
@@ -89,9 +145,42 @@ function mount(
         }
       />
     </Routes>,
-    { route, namespace, namespaces, locale, fetch },
+    {
+      route,
+      namespace,
+      namespaces,
+      locale,
+      fetch,
+      services: (app) => {
+        const client = app.container.resolve(apiClientToken);
+        app.container.instance(
+          authorizationClientToken,
+          new AuthorizationClient(client),
+        );
+        app.container.instance(
+          clientFileRepositoryManagerToken,
+          new ClientFileRepositoryManager(client),
+        );
+      },
+    },
   );
 }
+
+beforeEach(() => {
+  // The status diagrams measure their container and edge labels; jsdom measures neither.
+  Object.defineProperty(SVGElement.prototype, 'getBBox', {
+    configurable: true,
+    value: () => ({ x: 0, y: 0, width: 80, height: 20 }),
+  });
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -103,7 +192,7 @@ it('lists projects with field-name headers, "—" for empty values, right-aligne
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    answerApi(({ path }) => {
+    api(({ path }) => {
       if (path === 'uiReferenceProjects')
         return { data: projects, meta: { total: projects.length } };
       throw new Error(`Unexpected request: ${path}`);
@@ -150,7 +239,7 @@ it('shows the list states through ListFeedback: empty, no results with Clear fil
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    answerApi(({ query }) => {
+    api(({ query }) => {
       if (fail)
         return Response.json(
           { error: { status: 'INTERNAL', reason: 'DOWN', message: 'Down' } },
@@ -196,7 +285,7 @@ it('shows phone cards with the status and key fields, and search, filter and sor
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    answerApi(() => ({ data: projects, meta: { total: projects.length } })),
+    api(() => ({ data: projects, meta: { total: projects.length } })),
   );
   const card = (await screen.findAllByRole('listitem'))[0]!;
   expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -219,7 +308,7 @@ it("shows a project's page in sections, its files, and an export's progress unti
   let exports: unknown[] = [];
   let files: unknown[] = [];
   const keys: (string | null)[] = [];
-  const transport = answerApi(({ path, method }) => {
+  const transport = api(({ path, method }) => {
     if (path.endsWith('/exports') && method === 'POST') {
       exports = [
         {
@@ -296,7 +385,7 @@ it('opens the drawer with the few fields and a link to the page', async () => {
   await mount(
     <UiReferencePrintPage />,
     `/ui-reference/${id}/drawer`,
-    answerApi(({ path }) =>
+    api(({ path }) =>
       path === 'uiReferenceProjects'
         ? { data: [project], meta: { total: 1 } }
         : { data: project },
@@ -316,7 +405,7 @@ it('validates fields in the reader language and sends the typed values when crea
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference/new',
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (method === 'POST') {
         writes.push(json);
         return { data: { ...project, ...(json as object), id } };
@@ -328,13 +417,13 @@ it('validates fields in the reader language and sends the typed values when crea
     'zh-CN',
   );
   const zh = zhCN.uiReference;
-  // The dialog shows Loading while the settings are read, then the form.
   await screen.findByRole('textbox', { name: zh.name });
   const dialog = screen.getByRole('dialog', { name: zh.create });
-  // A new project starts at the settings' default status.
+  // The status is not a form field: the status flow changes it, and a new project starts at the settings' default.
   expect(
-    await within(dialog).findByRole('combobox', { name: zh.status }),
-  ).toHaveTextContent(zh.statusActive);
+    within(dialog).queryByRole('combobox', { name: zh.status }),
+  ).not.toBeInTheDocument();
+  expect(within(dialog).getByText(zh.uploads)).toBeVisible();
   await user.type(
     within(dialog).getByRole('textbox', { name: zh.amount }),
     '1.234',
@@ -360,11 +449,11 @@ it('validates fields in the reader language and sends the typed values when crea
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0]).toEqual({
     name: '新项目',
-    status: 'active',
     owner: null,
     dueDate: null,
     amount: 1200.5,
     description: null,
+    fileIds: [],
   });
 });
 
@@ -374,7 +463,7 @@ it('saves each settings card on its own, sending only its own field', async () =
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference/settings',
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (method === 'PATCH') writes.push(json);
       if (path === 'uiReferenceProjects')
         return { data: [], meta: { total: 0 } };
@@ -391,13 +480,23 @@ it('saves each settings card on its own, sending only its own field', async () =
     await screen.findByRole('combobox', { name: copy.defaultStatus }),
   );
   await user.click(
-    await screen.findByRole('option', { name: copy.statusDone }),
+    await screen.findByRole('option', { name: copy.statusActive }),
   );
+  // A new project can only start in an initial status.
+  expect(
+    screen.queryByRole('option', { name: copy.statusDone }),
+  ).not.toBeInTheDocument();
   const defaults = screen
     .getByText(copy.defaultsCard)
     .closest('[data-slot=card]') as HTMLElement;
   await user.click(within(defaults).getByRole('button', { name: copy.save }));
-  await waitFor(() => expect(writes).toEqual([{ defaultStatus: 'done' }]));
+  await waitFor(() =>
+    expect(writes).toEqual([
+      { defaultStatus: 'active', defaultOwner: 'Alex Chen' },
+    ]),
+  );
+  // The status flow Card draws every allowed change.
+  expect(screen.getByText(copy.statusFlowCard)).toBeVisible();
   const exportsCard = screen
     .getByText(copy.exportsCard)
     .closest('[data-slot=card]') as HTMLElement;
@@ -419,7 +518,7 @@ it('leads back from the standalone print page to the record with BackButton', as
   await mount(
     <UiReferencePrintPage />,
     `/ui-reference/${id}/print`,
-    answerApi(() => ({ data: project })),
+    api(() => ({ data: project })),
   );
   expect(
     await screen.findByRole('heading', { name: project.name }),
@@ -437,7 +536,7 @@ it('edits the selected rows together: the count and Edit selected appear with a 
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference',
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (method === 'POST' && path === 'uiReferenceProjects/batch') {
         writes.push(json);
         return { data: { updated: 1, missing: [projects[1]!.id] } };
@@ -465,16 +564,14 @@ it('edits the selected rows together: the count and Edit selected appear with a 
   expect(
     within(dialog).getByText(/Website redesign, Project 2/u),
   ).toBeVisible();
-  await user.click(
-    within(dialog).getByRole('combobox', { name: copy.batchNewStatus }),
-  );
-  await user.click(
-    await screen.findByRole('option', { name: copy.statusDone }),
+  await user.type(
+    within(dialog).getByRole('textbox', { name: copy.batchNewOwner }),
+    'Sam Patel',
   );
   await user.click(within(dialog).getByRole('button', { name: 'Apply to 2' }));
   await waitFor(() =>
     expect(writes).toEqual([
-      { ids: [id, projects[1]!.id], values: { status: 'done' } },
+      { ids: [id, projects[1]!.id], values: { owner: 'Sam Patel' } },
     ]),
   );
   // One project was removed meanwhile: the toast says so, and the list starts over with nothing selected.
@@ -495,7 +592,7 @@ it('walks the wizard a step at a time, saves a draft, and creates the project fr
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference/wizard',
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (path === 'uiReferenceProjects/drafts/current' && method === 'PUT') {
         drafts.push(json);
         return {
@@ -562,7 +659,7 @@ it('restores a saved draft at its step and offers to start over', async () => {
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference/wizard',
-    answerApi(({ path, method }) => {
+    api(({ path, method }) => {
       if (
         path === 'uiReferenceProjects/drafts/current' &&
         method === 'DELETE'
@@ -595,7 +692,7 @@ it('edits budget lines with live line totals and a total, and saves them all at 
   await mount(
     <UiReferencePrintPage />,
     `/ui-reference/${id}/budget`,
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (path.endsWith('/budget') && method === 'PUT') {
         writes.push(json);
         return { data: { project, lines: [], total: 0 } };
@@ -655,6 +752,8 @@ const task = {
   projectName: project.name,
   title: 'Collect requirements',
   status: 'open',
+  relatedProjects: [],
+  assigneeId: null,
   assignee: null,
   dueDate: '2026-12-20',
   notes: 'Talk to every team.',
@@ -667,7 +766,7 @@ it('works the queue: picking a task shows it beside the queue, and its next step
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference-tasks',
-    answerApi(({ path, method, json }) => {
+    api(({ path, method, json }) => {
       if (method === 'POST' && path.endsWith('/status')) {
         moves.push(json);
         return { data: { ...task, ...(json as object) } };
@@ -695,19 +794,23 @@ it('works the queue: picking a task shows it beside the queue, and its next step
   ).toBeVisible();
 });
 
-it('picks the task’s project by searching the server, and sends its id', async () => {
+it('picks the task’s project, other projects as chips and an assignee by searching the server, and sends their ids', async () => {
   const user = userEvent.setup();
   const searches: (string | undefined)[] = [];
   const writes: unknown[] = [];
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference-tasks/new',
-    answerApi(({ path, method, json, query }) => {
+    api(({ path, method, json, query }) => {
       if (method === 'POST') {
         writes.push(json);
         return { data: { ...task, ...(json as object) } };
       }
+      // Nobody holds the assignee role yet.
+      if (path === 'uiReferenceTasks/assignees') return { data: [] };
       if (path === 'uiReferenceProjects') {
+        // The pickers ask for selectable projects only; the server leaves cancelled ones out.
+        expect(query?.selectable).toBe('true');
         const q = typeof query?.q === 'string' ? query.q : undefined;
         searches.push(q);
         const matches = q
@@ -736,6 +839,24 @@ it('picks the task’s project by searching the server, and sends its id', async
   await waitFor(() => expect(searches).toContain('Website'));
   await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(1));
   await user.click(screen.getByRole('option', { name: project.name }));
+  // Several projects in one control: each chosen one becomes a chip; the task's own project is not offered.
+  await user.type(
+    within(dialog).getByRole('combobox', { name: copy.relatedProjects }),
+    'Project 2',
+  );
+  await waitFor(() => expect(searches).toContain('Project 2'));
+  await user.click(await screen.findByRole('option', { name: 'Project 2' }));
+  expect(
+    within(dialog)
+      .getByRole('combobox', { name: copy.relatedProjects })
+      .closest('[data-slot=combobox-chips]'),
+  ).toHaveTextContent('Project 2');
+  // An empty picker says why: nobody holds the role yet.
+  await user.click(
+    within(dialog).getByRole('combobox', { name: copy.assignee }),
+  );
+  expect(await screen.findByText(copy.assigneeNoMatches)).toBeVisible();
+  await user.keyboard('{Escape}');
   await user.click(
     within(dialog).getByRole('button', { name: copy.createAction }),
   );
@@ -744,8 +865,9 @@ it('picks the task’s project by searching the server, and sends its id', async
       {
         title: 'Plan',
         projectId: id,
+        relatedProjectIds: [projects[1]!.id],
         status: 'open',
-        assignee: null,
+        assigneeId: null,
         dueDate: null,
         notes: null,
       },
@@ -757,7 +879,7 @@ it('shows the overview: metrics, a chart per status, and the projects due next w
   await mount(
     <UiReferencePrintPage />,
     '/ui-reference-overview',
-    answerApi(() => ({
+    api(() => ({
       data: {
         projects: [
           { status: 'planning', count: 2, amount: 1000 },
@@ -787,4 +909,103 @@ it('shows the overview: metrics, a chart per status, and the projects due next w
   expect(
     within(due).getByRole('button', { name: copy.viewAll }),
   ).toHaveAttribute('href', '/ui-reference?sort=dueDate&order=asc');
+});
+
+it('moves a project along its status flow from the detail page: only the next steps, a confirmation, then the history', async () => {
+  const user = userEvent.setup();
+  const moves: unknown[] = [];
+  let current = { ...project, status: 'active' };
+  const history = [
+    {
+      id: 'h2',
+      fromStatus: 'planning',
+      toStatus: 'active',
+      transition: 'start',
+      actorName: 'Alex Chen',
+      createdAt: '2026-12-02T09:00:00.000Z',
+    },
+    {
+      id: 'h1',
+      fromStatus: null,
+      toStatus: 'planning',
+      transition: 'create',
+      actorName: 'Alex Chen',
+      createdAt: '2026-12-01T09:00:00.000Z',
+    },
+  ];
+  await mount(
+    <UiReferencePrintPage />,
+    `/ui-reference/${id}`,
+    api(
+      ({ path, method, json }) => {
+        if (path.endsWith('/transitions')) {
+          moves.push(json);
+          current = { ...current, status: 'done' };
+          return { data: current };
+        }
+        if (path.endsWith('/attachments') || path.endsWith('/exports'))
+          return { data: [] };
+        if (path === 'uiReferenceProjects')
+          return { data: [current], meta: { total: 1 } };
+        if (method === 'GET') return { data: current };
+        throw new Error(`Unexpected request: ${path}`);
+      },
+      {
+        history,
+        files: [
+          {
+            id: 'f1',
+            filename: 'site-plan.pdf',
+            ext: 'pdf',
+            mimeType: 'application/pdf',
+            size: 2048,
+            contentUrl: '/uploads/ui-reference/f1.pdf',
+          },
+        ],
+      },
+    ),
+  );
+  const status = (
+    await screen.findByRole('button', { name: copy.transition_complete })
+  ).closest('[data-slot=card]') as HTMLElement;
+  // An active project offers Complete and Cancel project, and nothing it cannot do.
+  expect(within(status).getByText(copy.statusCard)).toBeVisible();
+  expect(
+    within(status).getByRole('button', { name: copy.transition_cancel }),
+  ).toBeVisible();
+  expect(
+    within(status).queryByRole('button', { name: copy.transition_start }),
+  ).not.toBeInTheDocument();
+  // The history lists each change with who made it.
+  expect(within(status).getAllByText(/Alex Chen/u)).toHaveLength(2);
+  // Completing asks first; Cancel in the question changes nothing.
+  await user.click(
+    within(status).getByRole('button', { name: copy.transition_complete }),
+  );
+  const question = await screen.findByRole('alertdialog');
+  expect(question).toHaveTextContent(`Complete “${project.name}”?`);
+  await user.click(
+    within(question).getByRole('button', { name: copy.transition_complete }),
+  );
+  await waitFor(() => expect(moves).toEqual([{ transition: 'complete' }]));
+  // Done: the next step is Reopen.
+  expect(
+    await within(status).findByRole('button', { name: copy.transition_reopen }),
+  ).toBeVisible();
+  // The uploaded files show with the template's file list.
+  expect(await screen.findByText('site-plan.pdf')).toBeVisible();
+});
+
+it('points to the settings from the list while a setting new projects need is missing', async () => {
+  await mount(
+    <UiReferencePrintPage />,
+    '/ui-reference',
+    api(() => ({ data: projects, meta: { total: projects.length } }), {
+      settings: { defaultOwner: null },
+    }),
+  );
+  expect(await screen.findByText(copy.setupOwnerHint)).toBeVisible();
+  expect(
+    screen.getByRole('button', { name: copy.openSettings }),
+  ).toHaveAttribute('href', expect.stringContaining('/ui-reference/settings'));
 });

@@ -14,7 +14,13 @@ import {
 } from '#extensions/nocobase-file-component-ui/index';
 import { Loading } from '#components/loading';
 import { Button } from '#components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '#components/ui/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '#components/ui/card';
 import { useListData } from '#hooks/use-list-data';
 import { API, uploadsScope } from './model.js';
 

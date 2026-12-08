@@ -13,6 +13,7 @@ import {
   apiErrorHandler,
   apiErrorResponses,
   apiValidator,
+  type AppRouteContribution,
   dataResponse,
   defineApiRoutes,
   describeRoute,
@@ -732,7 +733,10 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'uiReferenceTasksAssignees',
       summary: 'List the people a task can be assigned to',
       description: `Requires ui-reference page access. Returns at most 20 enabled users holding the \`${ASSIGNEE_ROLE.key}\` role whose name contains \`q\`; an empty list when nobody holds it yet.`,
-      responses: { 200: dataResponse(z.array(ProjectRef)), ...apiErrorResponses },
+      responses: {
+        200: dataResponse(z.array(ProjectRef)),
+        ...apiErrorResponses,
+      },
     }),
     apiValidator('query', AssigneeQuery),
     async (c) =>
@@ -865,27 +869,36 @@ const fileRoutes = defineFileRepositoryApiRoutes({
       ...PROJECT_FILES,
       accessMode: 'stream',
       // Uploads create rows with no caller fields; nothing else writes them through this exposure.
-      policy: { read: true, create: { scope: true }, update: false, delete: true },
+      policy: {
+        read: true,
+        create: { scope: true },
+        update: false,
+        delete: true,
+      },
       actions: { uploadOne: {}, deleteOne: {} },
     },
   ],
 });
-export const uiReferenceFileRoutes = [
-  defineApiRoutes(async (app: Application) => {
-    const router = new Hono<AuthEnv & AuthorizationEnv>();
-    for (const action of ['uploadOne', 'deleteOne'])
-      router.use(
-        `/${PROJECT_FILES.name}/${action}`,
-        app.container.resolve(authenticationToken).required({ scopedKeys: false }),
-        app.container.resolve(authorizationToken).middleware(),
-        async (c, next) => {
-          await c.get('authz').require(access);
-          await next();
-        },
-      );
-    for (const route of fileRoutes)
-      if (route.scope === 'api') router.route('/', await route.createRouter(app));
-    return router;
-  }),
-  ...fileRoutes.filter((route) => route.scope !== 'api'),
-];
+export const uiReferenceFileRoutes: readonly AppRouteContribution<Application>[] =
+  [
+    defineApiRoutes(async (app: Application) => {
+      const router = new Hono<AuthEnv & AuthorizationEnv>();
+      for (const action of ['uploadOne', 'deleteOne'])
+        router.use(
+          `/${PROJECT_FILES.name}/${action}`,
+          app.container
+            .resolve(authenticationToken)
+            .required({ scopedKeys: false }),
+          app.container.resolve(authorizationToken).middleware(),
+          async (c, next) => {
+            await c.get('authz').require(access);
+            await next();
+          },
+        );
+      for (const route of fileRoutes)
+        if (route.scope === 'api')
+          router.route('/', await route.createRouter(app));
+      return new Hono().route('/', router);
+    }),
+    ...fileRoutes.filter((route) => route.scope !== 'api'),
+  ];

@@ -147,7 +147,9 @@ function PickerPopup({
     );
   return (
     <>
-      <ComboboxEmpty className='px-3 py-2 text-left text-sm'>{empty}</ComboboxEmpty>
+      <ComboboxEmpty className='px-3 py-2 text-left text-sm'>
+        {empty}
+      </ComboboxEmpty>
       <ComboboxList>
         {(item: RecordOption) => (
           <ComboboxItem key={item.id} value={item}>
@@ -205,7 +207,9 @@ function SinglePicker({
       filter={null}
       value={value}
       onValueChange={(next) => onChange(next)}
-      onInputValueChange={(next) => remote.setText(next === value?.name ? '' : next)}
+      onInputValueChange={(next) =>
+        remote.setText(next === value?.name ? '' : next)
+      }
       onOpenChange={remote.setOpen}
       itemToStringLabel={(item) => item.name}
       isItemEqualToValue={(item, selected) => item.id === selected.id}
@@ -301,7 +305,9 @@ export function ProjectsPicker({
               <ComboboxChipsInput
                 id={id}
                 onBlur={onBlur}
-                placeholder={chosen.length ? '' : t('uiReference.projectSearch')}
+                placeholder={
+                  chosen.length ? '' : t('uiReference.projectSearch')
+                }
                 className='min-w-24 flex-1 bg-transparent outline-none'
               />
             </>
@@ -309,7 +315,10 @@ export function ProjectsPicker({
         </ComboboxValue>
       </ComboboxChips>
       <ComboboxContent anchor={anchor}>
-        <PickerPopup remote={remote} empty={t('uiReference.projectNoMatches')} />
+        <PickerPopup
+          remote={remote}
+          empty={t('uiReference.projectNoMatches')}
+        />
       </ComboboxContent>
     </Combobox>
   );

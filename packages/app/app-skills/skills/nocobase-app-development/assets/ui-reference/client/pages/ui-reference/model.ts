@@ -120,7 +120,10 @@ export const overviewScope = `${API}/overview`;
  * The role people need to be assigned a task, created by the installation seed; the server's assignee list and the
  * task dialog's setup hint use the same scope and key.
  */
-export const ASSIGNEE_ROLE = { scope: 'app', key: 'ui-reference-member' } as const;
+export const ASSIGNEE_ROLE = {
+  scope: 'app',
+  key: 'ui-reference-member',
+} as const;
 export const tasksScope = TASKS_API;
 export const taskScope = (id: string) => `${TASKS_API}/${id}`;
 
@@ -143,7 +146,12 @@ export const INITIAL_STATUSES = ['planning', 'active'] as const;
 export const PROJECT_TRANSITIONS = [
   { name: 'start', from: ['planning'], to: 'active', confirm: false },
   { name: 'complete', from: ['active'], to: 'done', confirm: true },
-  { name: 'cancel', from: ['planning', 'active'], to: 'cancelled', confirm: true },
+  {
+    name: 'cancel',
+    from: ['planning', 'active'],
+    to: 'cancelled',
+    confirm: true,
+  },
   { name: 'reopen', from: ['done'], to: 'active', confirm: false },
   { name: 'restore', from: ['cancelled'], to: 'planning', confirm: false },
 ] as const satisfies readonly {
