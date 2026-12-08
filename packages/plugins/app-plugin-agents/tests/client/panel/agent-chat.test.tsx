@@ -70,11 +70,16 @@ const runtime = await createTestI18nRuntime({
 
 function Open({
   conversationId,
+  hideEmptyIntro,
 }: {
   readonly conversationId: string | null;
+  readonly hideEmptyIntro?: boolean;
 }): null {
   const { openChat } = useChatPanel();
-  useEffect(() => openChat({ conversationId }), [openChat, conversationId]);
+  useEffect(
+    () => openChat({ conversationId, hideEmptyIntro }),
+    [openChat, conversationId, hideEmptyIntro],
+  );
   return null;
 }
 
@@ -465,6 +470,25 @@ describe('ChatPanel', () => {
     fireEvent.click(screen.getByTestId('chat-send'));
     expect(
       await screen.findByRole('heading', { name: 'Hello there' }),
+    ).toBeVisible();
+  });
+
+  it('leaves out the introduction of a new conversation when the page asks it to', async () => {
+    const panel = (hideEmptyIntro: boolean) => (
+      <Shell>
+        <Open conversationId={null} hideEmptyIntro={hideEmptyIntro} />
+        <ChatPanel />
+      </Shell>
+    );
+    const { rerender } = render(panel(true));
+    const box = await screen.findByLabelText('Message to the agent');
+    expect(box).toHaveValue('');
+    expect(screen.queryByText('What can Assistant do for you?')).toBeNull();
+    expect(screen.queryByText(/goes along as context/u)).toBeNull();
+    // Opening a new conversation without the option brings the introduction back.
+    rerender(panel(false));
+    expect(
+      await screen.findByText('What can Assistant do for you?'),
     ).toBeVisible();
   });
 });
