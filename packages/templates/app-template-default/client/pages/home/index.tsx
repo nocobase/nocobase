@@ -161,6 +161,7 @@ function CapabilityCard({
   const Icon = capability.icon;
 
   return (
+    // ui-component-exception: the whole Card is the click target; rendering Button as the Card drops its data-slot and needs the card spacing to override Button's base styles
     <button
       type='button'
       onClick={onOpen}

@@ -291,9 +291,10 @@ export function DataTableConditionFilter({
             className='inline-flex h-7 max-w-full items-center gap-1 rounded-md bg-primary/10 pr-1 pl-2 text-xs font-medium text-primary'
           >
             <span className='truncate'>{label}</span>
-            <button
-              type='button'
-              className='inline-flex size-5 shrink-0 items-center justify-center rounded-sm hover:bg-primary/15'
+            <Button
+              variant='ghost'
+              size='icon-xs'
+              className='size-5 rounded-sm hover:bg-primary/15 hover:text-primary'
               aria-label={t('dataTable.removeCondition', {
                 condition: label,
                 defaultValue: 'Remove {{condition}}',
@@ -305,7 +306,7 @@ export function DataTableConditionFilter({
               }
             >
               <XIcon className='size-3.5' aria-hidden='true' />
-            </button>
+            </Button>
           </span>
         );
       })}
