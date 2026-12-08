@@ -1,23 +1,24 @@
 # UI reference index
 
-One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Setup: [README.md](README.md).
+One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Setup and the coverage of every template component: [README.md](README.md).
 
 ## Page patterns
 
-| Page pattern                        | File                                                                   | Route                                            |
-| ----------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------ |
-| List                                | [`list.tsx`](client/pages/ui-reference/list.tsx)                       | `/ui-reference`                                  |
-| Detail, independent page            | [`detail-page.tsx`](client/pages/ui-reference/detail-page.tsx)         | `/ui-reference/:id`                              |
-| Detail, drawer                      | [`detail-drawer.tsx`](client/pages/ui-reference/detail-drawer.tsx)     | `/ui-reference/:id/drawer`                       |
-| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)         | `/ui-reference/new`, `/ui-reference/:id/edit`    |
-| Settings page                       | [`settings.tsx`](client/pages/ui-reference/settings.tsx)               | `/ui-reference/settings`                         |
-| Standalone page (no shell)          | [`print-page.tsx`](client/pages/ui-reference/print-page.tsx)           | `/ui-reference/:id/print`                        |
-| Multi-step wizard with a draft      | [`wizard.tsx`](client/pages/ui-reference/wizard.tsx)                   | `/ui-reference/wizard`                           |
-| Master–detail (lines with a total)  | [`master-detail.tsx`](client/pages/ui-reference/master-detail.tsx)     | `/ui-reference/:id/budget`                       |
-| Relation picker (search and choose) | [`relation-picker.tsx`](client/pages/ui-reference/relation-picker.tsx) | `/ui-reference-tasks/new`, `…/:taskId/edit`      |
-| Batch edit of selected rows         | [`batch-edit.tsx`](client/pages/ui-reference/batch-edit.tsx)           | `/ui-reference/batch`, from the list's selection |
-| Queue + detail split                | [`queue-split.tsx`](client/pages/ui-reference/queue-split.tsx)         | `/ui-reference-tasks`                            |
-| Overview (dashboard)                | [`dashboard.tsx`](client/pages/ui-reference/dashboard.tsx)             | `/ui-reference-overview`                         |
+| Page pattern                        | File                                                                                          | Route                                            |
+| ----------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| List                                | [`list.tsx`](client/pages/ui-reference/list.tsx)                                              | `/ui-reference`                                  |
+| Detail, independent page            | [`detail-page.tsx`](client/pages/ui-reference/detail-page.tsx)                                | `/ui-reference/:id`                              |
+| Detail, drawer                      | [`detail-drawer.tsx`](client/pages/ui-reference/detail-drawer.tsx)                            | `/ui-reference/:id/drawer`                       |
+| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)                                | `/ui-reference/new`, `/ui-reference/:id/edit`    |
+| Settings page                       | [`settings.tsx`](client/pages/ui-reference/settings.tsx)                                      | `/ui-reference/settings`                         |
+| Standalone page (no shell)          | [`print-page.tsx`](client/pages/ui-reference/print-page.tsx)                                  | `/ui-reference/:id/print`                        |
+| Multi-step wizard with a draft      | [`wizard.tsx`](client/pages/ui-reference/wizard.tsx)                                          | `/ui-reference/wizard`                           |
+| Master–detail (lines with a total)  | [`master-detail.tsx`](client/pages/ui-reference/master-detail.tsx)                            | `/ui-reference/:id/budget`                       |
+| Relation picker (search and choose) | [`relation-picker.tsx`](client/pages/ui-reference/relation-picker.tsx)                        | `/ui-reference-tasks/new`, `…/:taskId/edit`      |
+| Batch edit of selected rows         | [`batch-edit.tsx`](client/pages/ui-reference/batch-edit.tsx)                                  | `/ui-reference/batch`, from the list's selection |
+| Queue + detail split                | [`queue-split.tsx`](client/pages/ui-reference/queue-split.tsx)                                | `/ui-reference-tasks`                            |
+| Overview (dashboard)                | [`dashboard.tsx`](client/pages/ui-reference/dashboard.tsx)                                    | `/ui-reference-overview`                         |
+| Record with a status flow           | [`status-flow.tsx`](client/pages/ui-reference/status-flow.tsx), in the detail page and drawer | `/ui-reference/:id`, `/ui-reference/:id/drawer`  |
 
 ## Components
 
@@ -54,6 +55,16 @@ One runnable example with one page per standard page pattern, all on the same bu
 | `Empty`                                   | A card or region with no data yet says so inside it                                                  | `dashboard.tsx`, `queue-split.tsx`                            |
 | `DatePicker`                              | Every date field; the form keeps `'yyyy-MM-dd'`                                                      | `client/components/date-picker.tsx`; `form-dialog.tsx`        |
 | `Card` per topic                          | Settings: each Card has a title, a description, its own form and its own Save                        | `settings.tsx`, `SettingsCard`                                |
+| Status actions + `AlertDialog`            | Only the transitions the current status offers, apart from Edit; ask before one that ends the work   | `status-flow.tsx`, `ProjectStatusActions`                     |
+| Status history                            | Each change as a timeline entry: from → to, who, when                                                | `status-flow.tsx`, `StatusHistory`                            |
+| `LifecycleDiagram`                        | One record's lifecycle with its current status highlighted; approvals stay in the workflow plugin    | `status-flow.tsx`; the flow in `model.ts`                     |
+| `FlowDiagram`                             | Any other graph you build yourself, such as the allowed status changes                               | `settings.tsx`, `StatusFlowCard`                              |
+| `Combobox` multiple + chips               | Several related records in one field; chosen ones are chips inside the control                       | `relation-picker.tsx`, `ProjectsPicker`                       |
+| `RequiredRoleSetup`                       | A field or feature needs people holding a role nobody holds yet; links to assigning it               | `relation-picker.tsx`, above Assignee                         |
+| `SetupReadiness` + `useSetupReadiness`    | A setting the page depends on is missing; says what it affects and links to it                       | `setup-hint.tsx`, on the list                                 |
+| `FileUploadField`                         | Files uploaded in a form; uploads finish before Save, which links them by id                         | `form-dialog.tsx`, Attachments                                |
+| `FileList`, `FilePreviewField`            | Uploaded files on a detail page: every file with preview and download, images as thumbnails          | `project-uploads.tsx`, `ProjectUploads`                       |
+| `FileThumbnail` + `FilePreviewDialog`     | A compact row of thumbnails, each opening the preview; `AttachmentList` is for files the system adds | `project-uploads.tsx` (drawer); `project-files.tsx`           |
 | `#components/ui/*`                        | Every other control; never native `<button>`, `<input>`, `<select>`, `<textarea>`                    | `form-dialog.tsx` (`Input`, `Select`, `Textarea`)             |
 
 `RowActions` also takes `exposed`, which shows chosen actions beside the menu. Use it only when a confirmed design explicitly shows an action there; this example does not.
