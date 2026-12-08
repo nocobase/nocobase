@@ -19,17 +19,34 @@ import {
   executeIdempotentMutation,
   listResponse,
 } from '@nocobase/app-server/router';
+import {
+  defineFileRepositoryApiRoutes,
+  serverFileRepositoryManagerToken,
+} from '@nocobase/app-plugin-file/server';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { uiReferenceExportsToken } from '../providers/ui-reference-exports.js';
 import {
   MAX_BUDGET_LINES,
+  PROJECT_TRANSITIONS,
   UiReferenceService,
+  type ProjectFileRow,
 } from '../providers/ui-reference.js';
-import { UiReferenceTaskService } from '../providers/ui-reference-tasks.js';
+import {
+  ASSIGNEE_ROLE,
+  UiReferenceTaskService,
+} from '../providers/ui-reference-tasks.js';
 
 // The enumerated values the client shows through StatusBadge; keep both lists in step.
-const Status = z.enum(['planning', 'active', 'done']);
+const Status = z.enum(['planning', 'active', 'done', 'cancelled']);
+// The statuses a project may start in; later ones are reached by a transition.
+const InitialStatus = z.enum(['planning', 'active']);
+const Transition = z.enum(
+  PROJECT_TRANSITIONS.map((transition) => transition.name) as [
+    (typeof PROJECT_TRANSITIONS)[number]['name'],
+    ...(typeof PROJECT_TRANSITIONS)[number]['name'][],
+  ],
+);
 const DateOnly = z.string().regex(/^\d{4}-\d{2}-\d{2}$/u);
 const Project = z.object({
   id: z.string(),
@@ -49,9 +66,9 @@ const OptionalText = (max: number) =>
     .transform((value) => value || null)
     .nullable()
     .optional();
+// The fields a project's form edits. Its status is not one of them: a transition changes it.
 const Input = z.strictObject({
   name: z.string().trim().min(1).max(100),
-  status: Status.optional(),
   owner: OptionalText(100),
   dueDate: DateOnly.nullable().optional(),
   amount: z
@@ -65,12 +82,21 @@ const Input = z.strictObject({
     .nullable()
     .optional(),
   description: OptionalText(2000),
+  // The uploaded files the project keeps.
+  fileIds: z.array(z.string().uuid()).max(10).optional(),
 });
-const Settings = z.object({ defaultStatus: Status, exportPrefix: z.string() });
+// Creating may also name the initial status; the wizard does.
+const CreateInput = Input.extend({ status: InitialStatus.optional() });
+const Settings = z.object({
+  defaultStatus: InitialStatus,
+  exportPrefix: z.string(),
+  defaultOwner: z.string().nullable(),
+});
 // Each settings card sends only its own fields.
 const SettingsInput = z
   .strictObject({
-    defaultStatus: Status,
+    defaultStatus: InitialStatus,
+    defaultOwner: OptionalText(100).transform((value) => value ?? null),
     exportPrefix: z
       .string()
       .trim()
@@ -99,6 +125,8 @@ const FileParams = z.object({
 const ListQuery = z.object({
   q: z.string().trim().max(100).optional(),
   status: Status.optional(),
+  // The relation pickers pass it: a cancelled project cannot be chosen.
+  selectable: z.literal('true').optional(),
   sort: z.enum(['name', 'dueDate', 'amount']).optional(),
   order: z.enum(['asc', 'desc']).optional(),
 });
@@ -140,8 +168,8 @@ const BudgetInput = z.strictObject({
 const BatchInput = z.strictObject({
   ids: z.array(z.string().uuid()).min(1).max(100),
   values: z.union([
-    z.strictObject({ status: Status }),
     z.strictObject({ owner: OptionalText(100).transform((v) => v ?? null) }),
+    z.strictObject({ dueDate: DateOnly.nullable() }),
   ]),
 });
 const BatchResult = z.object({
@@ -169,13 +197,33 @@ const DraftInput = z.strictObject({
     .record(z.string(), z.union([z.string().max(2000), z.null()]))
     .refine((values) => Object.keys(values).length <= 20),
 });
+const StatusChange = z.object({
+  id: z.string(),
+  fromStatus: Status.nullable(),
+  toStatus: Status,
+  transition: z.string(),
+  actorName: z.string(),
+  createdAt: z.string(),
+});
+const TransitionInput = z.strictObject({ transition: Transition });
+const ProjectFile = z.object({
+  id: z.string(),
+  filename: z.string(),
+  ext: z.string(),
+  mimeType: z.string(),
+  size: z.union([z.number(), z.string()]),
+  contentUrl: z.string(),
+});
 const TaskStatus = z.enum(['open', 'inProgress', 'blocked', 'done']);
+const ProjectRef = z.object({ id: z.string(), name: z.string() });
 const Task = z.object({
   id: z.string(),
   projectId: z.string(),
   projectName: z.string().nullable(),
+  relatedProjects: z.array(ProjectRef),
   title: z.string(),
   status: TaskStatus,
+  assigneeId: z.string().nullable(),
   assignee: z.string().nullable(),
   dueDate: DateOnly.nullable(),
   notes: z.string().nullable(),
@@ -184,8 +232,9 @@ const Task = z.object({
 const TaskInput = z.strictObject({
   title: z.string().trim().min(1).max(200),
   projectId: z.string().uuid(),
+  relatedProjectIds: z.array(z.string().uuid()).max(10).optional(),
   status: TaskStatus.optional(),
-  assignee: OptionalText(100),
+  assigneeId: z.string().min(1).max(64).nullable().optional(),
   dueDate: DateOnly.nullable().optional(),
   notes: OptionalText(2000),
 });
@@ -194,6 +243,7 @@ const TaskListQuery = z.object({
   status: TaskStatus.optional(),
 });
 const TaskStatusInput = z.strictObject({ status: TaskStatus });
+const AssigneeQuery = z.object({ q: z.string().trim().max(100).optional() });
 const access = {
   resource: { type: 'page', id: 'ui-reference' },
   action: 'access',
@@ -278,7 +328,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       responses: { 200: listResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('query', ListQuery),
-    async (c) => c.json(await service.list(c.req.valid('query'))),
+    async (c) => {
+      const { selectable, ...query } = c.req.valid('query');
+      return c.json(
+        await service.list({ ...query, selectable: selectable === 'true' }),
+      );
+    },
   );
   router.get(
     '/settings',
@@ -406,12 +461,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
-    apiValidator('json', Input),
+    apiValidator('json', CreateInput),
     async (c) => {
       const input = c.req.valid('json');
-      const userId = c.get('auth')!.user.id;
+      const { id: userId, name } = c.get('auth')!.user;
       const result = await mutate(c, 'uiReference/wizard', input, (s) =>
-        s.completeDraft(userId, input),
+        s.completeDraft(userId, input, name),
       );
       c.header('Idempotency-Replayed', String(result.replayed));
       return c.json({ data: result.data });
@@ -435,15 +490,16 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'uiReferenceProjectsCreate',
       summary: 'Create a project',
       description:
-        'Requires page access and an Idempotency-Key. A project without a status starts at the settings default.',
+        'Requires page access and an Idempotency-Key. A project without a status or owner starts at the settings defaults; `fileIds` links uploaded files.',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('header', Header),
-    apiValidator('json', Input),
+    apiValidator('json', CreateInput),
     async (c) => {
       const input = c.req.valid('json');
+      const actor = c.get('auth')!.user.name;
       const result = await mutate(c, 'uiReference/create', input, (s) =>
-        s.save(input),
+        s.save(input, undefined, actor),
       );
       c.header('Idempotency-Replayed', String(result.replayed));
       return c.json({ data: result.data });
@@ -455,7 +511,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsUpdate',
       summary: 'Update a project',
-      description: 'Requires page access and an Idempotency-Key.',
+      description:
+        'Requires page access and an Idempotency-Key. Changes the fields, not the status; `fileIds` replaces the linked uploads.',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('param', Params),
@@ -469,6 +526,69 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
       );
       c.header('Idempotency-Replayed', String(result.replayed));
       return c.json({ data: result.data });
+    },
+  );
+  router.post(
+    '/:id/transitions',
+    describeRoute({
+      tags: ['Examples'],
+      operationId: 'uiReferenceProjectsTransition',
+      summary: "Change a project's status",
+      description:
+        'Requires page access and an Idempotency-Key. Fires one transition of the status flow; a transition that does not start from the current status answers FAILED_PRECONDITION. Records the change in the history.',
+      responses: { 200: dataResponse(Project), ...apiErrorResponses },
+    }),
+    apiValidator('param', Params),
+    apiValidator('header', Header),
+    apiValidator('json', TransitionInput),
+    async (c) => {
+      const id = c.req.valid('param').id;
+      const input = c.req.valid('json');
+      const actor = c.get('auth')!.user.name;
+      const result = await mutate(
+        c,
+        `uiReference/${id}/transition`,
+        input,
+        (s) => s.transition(id, input.transition, actor),
+      );
+      c.header('Idempotency-Replayed', String(result.replayed));
+      return c.json({ data: result.data });
+    },
+  );
+  router.get(
+    '/:id/history',
+    describeRoute({
+      tags: ['Examples'],
+      operationId: 'uiReferenceProjectsHistory',
+      summary: "List a project's status changes",
+      description:
+        'Requires ui-reference page access. Returns the latest 50 changes, newest first, each with who made it.',
+      responses: {
+        200: dataResponse(z.array(StatusChange)),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) =>
+      c.json({ data: await service.history(c.req.valid('param').id) }),
+  );
+  router.get(
+    '/:id/files',
+    describeRoute({
+      tags: ['Examples'],
+      operationId: 'uiReferenceProjectsFiles',
+      summary: "List a project's uploaded files",
+      description:
+        'Requires ui-reference page access. Returns the files uploaded in its form, each with its content URL for previews and downloads.',
+      responses: {
+        200: dataResponse(z.array(ProjectFile)),
+        ...apiErrorResponses,
+      },
+    }),
+    apiValidator('param', Params),
+    async (c) => {
+      const rows = await service.projectFiles(c.req.valid('param').id);
+      return c.json({ data: rows.map((row) => withContentUrl(app, row)) });
     },
   );
   router.get(
@@ -606,6 +726,19 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
     async (c) => c.json(await taskService.list(c.req.valid('query'))),
   );
   tasks.get(
+    '/assignees',
+    describeRoute({
+      tags: ['Examples'],
+      operationId: 'uiReferenceTasksAssignees',
+      summary: 'List the people a task can be assigned to',
+      description: `Requires ui-reference page access. Returns at most 20 enabled users holding the \`${ASSIGNEE_ROLE.key}\` role whose name contains \`q\`; an empty list when nobody holds it yet.`,
+      responses: { 200: dataResponse(z.array(ProjectRef)), ...apiErrorResponses },
+    }),
+    apiValidator('query', AssigneeQuery),
+    async (c) =>
+      c.json({ data: await taskService.assignees(c.req.valid('query')) }),
+  );
+  tasks.get(
     '/:id',
     describeRoute({
       tags: ['Examples'],
@@ -694,3 +827,65 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   return mount();
 });
+
+/** Where uploaded project files live; the file collection is created by the second migration. */
+const PROJECT_FILES = {
+  name: 'uiReferenceProjectFiles',
+  collection: 'uiReferenceProjectFiles',
+  connection: 'main',
+  disk: 'local',
+  accessPath: '/uploads/ui-reference',
+} as const;
+
+/** A project file as the client's file components take it: without its storage key, with its content URL. */
+function withContentUrl(app: Application, row: ProjectFileRow) {
+  const files = app.container
+    .resolve(serverFileRepositoryManagerToken)
+    .repository(PROJECT_FILES.collection, {
+      connection: PROJECT_FILES.connection,
+      disk: PROJECT_FILES.disk,
+      accessPath: PROJECT_FILES.accessPath,
+      policy: { read: true, create: false, update: false, delete: false },
+    });
+  const { key: _key, projectId: _project, ...file } = row;
+  return {
+    ...file,
+    contentUrl: `${(app.publicBasePath ?? '').replace(/\/$/u, '')}${files.getUrl(row)}`,
+  };
+}
+
+/**
+ * Uploading project files: the file plugin's upload and delete actions on the file collection, behind the same page
+ * grant. A file is linked to its project when the project form saves (`fileIds`). The content route under
+ * `accessPath` is public to whoever holds a file's URL, the file plugin's documented contract.
+ */
+const fileRoutes = defineFileRepositoryApiRoutes({
+  repositories: [
+    {
+      ...PROJECT_FILES,
+      accessMode: 'stream',
+      // Uploads create rows with no caller fields; nothing else writes them through this exposure.
+      policy: { read: true, create: { scope: true }, update: false, delete: true },
+      actions: { uploadOne: {}, deleteOne: {} },
+    },
+  ],
+});
+export const uiReferenceFileRoutes = [
+  defineApiRoutes(async (app: Application) => {
+    const router = new Hono<AuthEnv & AuthorizationEnv>();
+    for (const action of ['uploadOne', 'deleteOne'])
+      router.use(
+        `/${PROJECT_FILES.name}/${action}`,
+        app.container.resolve(authenticationToken).required({ scopedKeys: false }),
+        app.container.resolve(authorizationToken).middleware(),
+        async (c, next) => {
+          await c.get('authz').require(access);
+          await next();
+        },
+      );
+    for (const route of fileRoutes)
+      if (route.scope === 'api') router.route('/', await route.createRouter(app));
+    return router;
+  }),
+  ...fileRoutes.filter((route) => route.scope !== 'api'),
+];

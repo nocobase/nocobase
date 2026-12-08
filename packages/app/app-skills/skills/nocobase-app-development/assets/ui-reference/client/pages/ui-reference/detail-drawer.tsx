@@ -1,6 +1,7 @@
 // Detail drawer pattern: when a record has few fields and people read it without leaving the list.
 // Uses RouteDrawer (a child route: the URL reopens it, browser back closes it), Loading, FieldList with StatusBadge
-// and "—" for empty values, and one outline footer action to the independent page for everything else. The list and
+// and "—" for empty values, the status flow (status-flow.tsx: actions, confirmation, diagram, history), thumbnails of
+// the uploaded files opening their preview, and one outline footer action to the independent page for everything else. The list and
 // the overview (dashboard.tsx) both open it.
 import { ApiClientError } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
@@ -13,7 +14,8 @@ import { Button } from '#components/ui/button';
 import { useListData } from '#hooks/use-list-data';
 import { FieldList } from './fields.js';
 import { API, projectScope, useProjectFormat, type Project } from './model.js';
-import { ProjectStatusBadge } from './status-badge.js';
+import { ProjectUploadThumbnails } from './project-uploads.js';
+import { ProjectStatusFlow } from './status-flow.js';
 
 export default function UiReferenceDetailDrawer(): ReactElement {
   const { t } = useTranslation();
@@ -59,12 +61,9 @@ export default function UiReferenceDetailDrawer(): ReactElement {
           </AlertDescription>
         </Alert>
       ) : project ? (
+        <div className='flex flex-col gap-6'>
         <FieldList
           items={[
-            {
-              label: t('uiReference.status'),
-              value: <ProjectStatusBadge status={project.status} />,
-            },
             { label: t('uiReference.owner'), value: project.owner },
             {
               label: t('uiReference.dueDate'),
@@ -81,6 +80,15 @@ export default function UiReferenceDetailDrawer(): ReactElement {
             },
           ]}
         />
+          <ProjectUploadThumbnails projectId={project.id} />
+          {/* The status, its actions and history; separate from the fields and from Edit. */}
+          <section className='flex flex-col gap-2 border-t pt-4'>
+            <h3 className='text-sm text-muted-foreground'>
+              {t('uiReference.status')}
+            </h3>
+            <ProjectStatusFlow project={project} />
+          </section>
+        </div>
       ) : (
         <Loading label={t('uiReference.loading')} className='min-h-24' />
       )}

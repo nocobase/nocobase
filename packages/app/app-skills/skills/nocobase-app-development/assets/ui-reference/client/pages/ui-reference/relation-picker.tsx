@@ -1,8 +1,10 @@
-// Relation picker pattern: when a form links its record to another one chosen by searching, such as a task's project.
-// Uses Combobox (#components/ui/combobox) searching on the server as the user types (debounced, `filter={null}` so
-// the server's matches show as they are), the chosen record kept as { id, name } so its name shows without another
-// read, states inside the popup (searching, failed with Retry, no matches, more matches than shown), inside a
-// RouteDialog + FeedbackForm with Controller + Field + FieldError, Select, DatePicker, Textarea and a PendingButton.
+// Relation picker pattern: when a form links its record to other records chosen by searching. One field is one
+// control: a labelled Combobox (#components/ui/combobox) that searches the server as the user types (debounced,
+// `filter={null}` so the server's matches show as they are) and shows the choice in place; for several records the
+// chosen ones are chips inside the same control. What may be chosen is the server's filter (no cancelled project; only
+// people holding the assignee role), never an extra control, and an empty popup says why it is empty. When nobody can
+// be chosen because a role has no members, RequiredRoleSetup above the field links to where roles are assigned. Used
+// in the task dialog below: RouteDialog + FeedbackForm, Controller + Field + FieldError, Select, DatePicker, Textarea.
 import {
   ApiClientError,
   useApiClient,
@@ -11,27 +13,41 @@ import {
 } from '@nocobase/app-client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useEffect, useId, useState, type ReactElement } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { DatePicker } from '#components/date-picker';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
+import { RequiredRoleSetup } from '#components/required-role-setup';
 import { RouteDialog } from '#components/route-dialog';
 import { useRouteOverlay } from '#components/use-route-overlay';
 import { Alert, AlertDescription } from '#components/ui/alert';
 import { Button } from '#components/ui/button';
 import {
   Combobox,
+  ComboboxChip,
+  ComboboxChips,
+  ComboboxChipsInput,
   ComboboxContent,
   ComboboxEmpty,
   ComboboxInput,
   ComboboxItem,
   ComboboxList,
+  ComboboxValue,
+  useComboboxAnchor,
 } from '#components/ui/combobox';
 import {
   Field,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
@@ -51,18 +67,18 @@ import { useListData } from '#hooks/use-list-data';
 import { formatDateOnly, parseDateOnly } from '#lib/date-only';
 import {
   API,
+  ASSIGNEE_ROLE,
   TASKS_API,
   TASK_STATUSES,
   parseTaskStatus,
   taskScope,
   useProjectFormat,
-  type ProjectList,
   type Task,
   type TaskStatus,
 } from './model.js';
 
-/** The chosen project as the form keeps it: the id it sends and the name it shows. */
-export interface ProjectOption {
+/** A chosen record as the form keeps it: the id it sends and the name it shows. */
+export interface RecordOption {
   readonly id: string;
   readonly name: string;
 }
@@ -71,107 +87,229 @@ export interface ProjectOption {
 const SHOWN_MATCHES = 20;
 
 /**
- * Chooses one project by searching its name on the server. Give it the form's `{ id, name }` value; it never reads
- * the chosen project again, so the name shows at once when an existing record is edited.
+ * The options of one picker: the server's matches for the typed text, read only while the popup is open and once
+ * typing pauses. `path` answers `{ data: { id, name }[], meta?: { total } }` and takes `q`.
  */
-export function ProjectPicker({
+function useRemoteOptions(path: string, query: Record<string, string>) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [search, setSearch] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(text.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [text]);
+  const params = new URLSearchParams(query);
+  if (search) params.set('q', search);
+  const requestPath = params.size ? `${path}?${params}` : path;
+  const request = useListData<{
+    data: RecordOption[];
+    meta?: { total: number };
+  }>(requestPath, { active: open, keepPreviousData: true });
+  const current = request.path === requestPath ? request.data : undefined;
+  const options = (current?.data ?? [])
+    .slice(0, SHOWN_MATCHES)
+    .map(({ id, name }) => ({ id, name }));
+  return {
+    options,
+    total: current?.meta?.total ?? options.length,
+    searching: open && !current && !request.error,
+    error: request.error,
+    reload: request.reload,
+    /** The typed text, so a picker can tell a search from the chosen name shown in its input. */
+    text,
+    setText,
+    setOpen,
+  };
+}
+
+/** The popup's body: searching, failed with Retry, the matches, or why there are none. */
+function PickerPopup({
+  remote,
+  empty,
+}: {
+  readonly remote: ReturnType<typeof useRemoteOptions>;
+  /** Why nothing can be chosen: say what the server leaves out, or what to do first. */
+  readonly empty: ReactNode;
+}): ReactElement {
+  const { t } = useTranslation();
+  if (remote.error)
+    return (
+      <div role='alert' className='flex flex-col items-start gap-2 p-3 text-sm'>
+        <p className='text-destructive'>{t('uiReference.pickerFailed')}</p>
+        <Button variant='outline' size='sm' onClick={remote.reload}>
+          {t('uiReference.retry')}
+        </Button>
+      </div>
+    );
+  if (remote.searching)
+    return (
+      <Loading label={t('uiReference.pickerSearching')} className='min-h-16' />
+    );
+  return (
+    <>
+      <ComboboxEmpty className='px-3 py-2 text-left text-sm'>{empty}</ComboboxEmpty>
+      <ComboboxList>
+        {(item: RecordOption) => (
+          <ComboboxItem key={item.id} value={item}>
+            <span className='min-w-0 break-words'>{item.name}</span>
+          </ComboboxItem>
+        )}
+      </ComboboxList>
+      {remote.total > remote.options.length ? (
+        <p className='border-t px-3 py-2 text-xs text-muted-foreground'>
+          {t('uiReference.pickerMoreMatches', {
+            shown: remote.options.length,
+            total: remote.total,
+          })}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
+interface SinglePickerProps {
+  readonly id: string;
+  readonly value: RecordOption | null;
+  readonly onChange: (value: RecordOption | null) => void;
+  readonly onBlur: () => void;
+  readonly invalid: boolean;
+  readonly required?: boolean;
+}
+
+/** One record, searched on the server; the chosen name stays in the input. */
+function SinglePicker({
   id,
   value,
   onChange,
   onBlur,
   invalid,
-  disabled,
-}: {
-  readonly id: string;
-  readonly value: ProjectOption | null;
-  readonly onChange: (value: ProjectOption | null) => void;
-  readonly onBlur: () => void;
-  readonly invalid: boolean;
-  readonly disabled?: boolean;
+  required,
+  path,
+  query = {},
+  placeholder,
+  empty,
+}: SinglePickerProps & {
+  readonly path: string;
+  readonly query?: Record<string, string>;
+  readonly placeholder: string;
+  readonly empty: ReactNode;
 }): ReactElement {
-  const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
-  const [search, setSearch] = useState('');
-  // Search as typing pauses, not on every keystroke.
-  useEffect(() => {
-    const timer = window.setTimeout(() => setSearch(text.trim()), 300);
-    return () => window.clearTimeout(timer);
-  }, [text]);
-  // The chosen name in the input is not a search: opening the popup lists every project again.
-  const term = search === value?.name ? '' : search;
-  const path = term ? `${API}?${new URLSearchParams({ q: term })}` : API;
-  // Read only while the popup is open; the list's scope keeps it fresh after a project is created elsewhere.
-  const request = useListData<ProjectList>(path, {
-    active: open,
-    keepPreviousData: true,
-  });
-  const current = request.path === path ? request.data : undefined;
-  const options: ProjectOption[] = (current?.data ?? [])
-    .slice(0, SHOWN_MATCHES)
-    .map((project) => ({ id: project.id, name: project.name }));
-  const searching = open && !current && !request.error;
+  const remote = useRemoteOptions(
+    path,
+    // The chosen name in the input is not a search: the popup lists everything again.
+    query,
+  );
   return (
-    <Combobox<ProjectOption>
-      items={options}
-      // The server filters; the popup shows its matches as they are.
+    <Combobox<RecordOption>
+      items={remote.options}
       filter={null}
       value={value}
       onValueChange={(next) => onChange(next)}
-      onInputValueChange={(next) => setText(next)}
-      onOpenChange={setOpen}
+      onInputValueChange={(next) => remote.setText(next === value?.name ? '' : next)}
+      onOpenChange={remote.setOpen}
       itemToStringLabel={(item) => item.name}
       isItemEqualToValue={(item, selected) => item.id === selected.id}
-      disabled={disabled}
     >
       <ComboboxInput
         id={id}
-        placeholder={t('uiReference.projectSearch')}
+        placeholder={placeholder}
         aria-invalid={invalid}
-        aria-required='true'
+        aria-required={required ? 'true' : undefined}
         onBlur={onBlur}
         className='w-full'
         showClear={Boolean(value)}
       />
       <ComboboxContent>
-        {request.error ? (
-          // A failed search says so in the popup and offers Retry; the form keeps the chosen value.
-          <div
-            role='alert'
-            className='flex flex-col items-start gap-2 p-3 text-sm'
-          >
-            <p className='text-destructive'>
-              {t('uiReference.projectSearchFailed')}
-            </p>
-            <Button variant='outline' size='sm' onClick={request.reload}>
-              {t('uiReference.retry')}
-            </Button>
-          </div>
-        ) : searching ? (
-          <Loading
-            label={t('uiReference.projectSearching')}
-            className='min-h-16'
-          />
-        ) : (
-          <>
-            <ComboboxEmpty>{t('uiReference.projectNoMatches')}</ComboboxEmpty>
-            <ComboboxList>
-              {(item: ProjectOption) => (
-                <ComboboxItem key={item.id} value={item}>
-                  <span className='min-w-0 break-words'>{item.name}</span>
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-            {current && current.meta.total > options.length ? (
-              <p className='border-t px-3 py-2 text-xs text-muted-foreground'>
-                {t('uiReference.projectMoreMatches', {
-                  shown: options.length,
-                  total: current.meta.total,
-                })}
-              </p>
-            ) : null}
-          </>
-        )}
+        <PickerPopup remote={remote} empty={empty} />
+      </ComboboxContent>
+    </Combobox>
+  );
+}
+
+/** The task's project: one project that is not cancelled. */
+export function ProjectPicker(props: SinglePickerProps): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <SinglePicker
+      {...props}
+      path={API}
+      query={{ selectable: 'true' }}
+      placeholder={t('uiReference.projectSearch')}
+      empty={t('uiReference.projectNoMatches')}
+    />
+  );
+}
+
+/** The person a task is assigned to: someone holding the assignee role. */
+export function AssigneePicker(props: SinglePickerProps): ReactElement {
+  const { t } = useTranslation();
+  return (
+    <SinglePicker
+      {...props}
+      path={`${TASKS_API}/assignees`}
+      placeholder={t('uiReference.assigneeSearch')}
+      empty={t('uiReference.assigneeNoMatches')}
+    />
+  );
+}
+
+/** Several projects in one control: the chosen ones are chips before the search text. */
+export function ProjectsPicker({
+  id,
+  value,
+  onChange,
+  onBlur,
+  exclude,
+}: {
+  readonly id: string;
+  readonly value: readonly RecordOption[];
+  readonly onChange: (value: RecordOption[]) => void;
+  readonly onBlur: () => void;
+  /** A project chosen elsewhere in the form, such as the task's own project. */
+  readonly exclude?: string;
+}): ReactElement {
+  const { t } = useTranslation();
+  const anchor = useComboboxAnchor();
+  const remote = useRemoteOptions(API, { selectable: 'true' });
+  const items = useMemo(
+    () => remote.options.filter((option) => option.id !== exclude),
+    [remote.options, exclude],
+  );
+  return (
+    <Combobox<RecordOption, true>
+      multiple
+      items={items}
+      filter={null}
+      value={[...value]}
+      onValueChange={(next) => onChange(next)}
+      onInputValueChange={(next) => remote.setText(next)}
+      onOpenChange={remote.setOpen}
+      itemToStringLabel={(item) => item.name}
+      isItemEqualToValue={(item, selected) => item.id === selected.id}
+    >
+      <ComboboxChips ref={anchor} className='w-full'>
+        <ComboboxValue>
+          {(chosen: RecordOption[]) => (
+            <>
+              {chosen.map((item) => (
+                <ComboboxChip key={item.id} aria-label={item.name}>
+                  <span className='max-w-40 truncate' title={item.name}>
+                    {item.name}
+                  </span>
+                </ComboboxChip>
+              ))}
+              <ComboboxChipsInput
+                id={id}
+                onBlur={onBlur}
+                placeholder={chosen.length ? '' : t('uiReference.projectSearch')}
+                className='min-w-24 flex-1 bg-transparent outline-none'
+              />
+            </>
+          )}
+        </ComboboxValue>
+      </ComboboxChips>
+      <ComboboxContent anchor={anchor}>
+        <PickerPopup remote={remote} empty={t('uiReference.projectNoMatches')} />
       </ComboboxContent>
     </Combobox>
   );
@@ -248,9 +386,10 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [saved] = useState<{
     title: string;
-    project: ProjectOption | null;
+    project: RecordOption | null;
+    relatedProjects: RecordOption[];
     status: TaskStatus;
-    assignee: string;
+    assignee: RecordOption | null;
     dueDate: string;
     notes: string;
   }>(() => ({
@@ -259,12 +398,29 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
       task && task.projectName
         ? { id: task.projectId, name: task.projectName }
         : null,
+    relatedProjects: task?.relatedProjects ?? [],
     status: task?.status ?? 'open',
-    assignee: task?.assignee ?? '',
+    assignee:
+      task?.assigneeId && task.assignee
+        ? { id: task.assigneeId, name: task.assignee }
+        : null,
     dueDate: task?.dueDate ?? '',
     notes: task?.notes ?? '',
   }));
   const form = useForm({ defaultValues: saved, shouldFocusError: false });
+  const projectId = useWatch({ control: form.control, name: 'project' })?.id;
+  // The role the assignee picker offers people from, checked by the setup hint.
+  const assigneeRoles = useMemo(
+    () => [
+      {
+        scope: ASSIGNEE_ROLE.scope,
+        role: ASSIGNEE_ROLE.key,
+        title: t('uiReference.assigneeRole'),
+        description: t('uiReference.assigneeRoleHint'),
+      },
+    ],
+    [t],
+  );
   const [error, setError] = useState<unknown>();
   const statusItems = TASK_STATUSES.map((value) => ({
     value,
@@ -291,8 +447,11 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
             json: {
               title: input.title.trim(),
               projectId: input.project!.id,
+              relatedProjectIds: input.relatedProjects.map(
+                (project) => project.id,
+              ),
               status: input.status,
-              assignee: input.assignee.trim() || null,
+              assigneeId: input.assignee?.id ?? null,
               dueDate: input.dueDate || null,
               notes: input.notes.trim() || null,
             },
@@ -407,8 +566,30 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
                     onChange={field.onChange}
                     onBlur={field.onBlur}
                     invalid={fieldState.invalid}
+                    required
                   />
                   <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name='relatedProjects'
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor={`${formId}-related`}>
+                    {t('uiReference.relatedProjects')}
+                  </FieldLabel>
+                  <ProjectsPicker
+                    id={`${formId}-related`}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    exclude={projectId}
+                  />
+                  <FieldDescription>
+                    {t('uiReference.relatedProjectsHint')}
+                  </FieldDescription>
                 </Field>
               )}
             />
@@ -449,24 +630,22 @@ function TaskForm({ task }: { readonly task?: Task }): ReactElement {
                 </Field>
               )}
             />
+            {/* Nobody holds the assignee role yet: the hint says so to whoever can assign roles, with the link. */}
+            <RequiredRoleSetup roles={assigneeRoles} />
             <Controller
               control={form.control}
               name='assignee'
-              rules={{
-                validate: (value) =>
-                  value.trim().length > 100
-                    ? t('uiReference.tooLong', { max: 100 })
-                    : true,
-              }}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel htmlFor={`${formId}-assignee`}>
                     {t('uiReference.assignee')}
                   </FieldLabel>
-                  <Input
-                    {...field}
+                  <AssigneePicker
                     id={`${formId}-assignee`}
-                    aria-invalid={fieldState.invalid}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    invalid={fieldState.invalid}
                   />
                   <FieldError errors={[fieldState.error]} />
                 </Field>

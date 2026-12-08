@@ -101,7 +101,8 @@ export default defineSeed({
         values: {
           id,
           name,
-          status: STATUSES[index % 3],
+          // Every eighth project was cancelled; the others cycle through the statuses.
+          status: index % 8 === 7 ? 'cancelled' : STATUSES[index % 3],
           owner: text.owners[index % text.owners.length],
           // Every fourth project has no date and every fifth no amount, so empty values show as "—".
           dueDate: index % 4 === 3 ? null : dueDate,

@@ -1,7 +1,7 @@
 // Batch edit pattern: when people change the same field on several records at once, picked with checkboxes in a list.
 // The list (list.tsx) adds a selection column and, while rows are selected, the count and "Edit selected" in
 // DataTable's `toolbar`; it hands the selected rows to this RouteDialog through the Outlet context. Uses RouteDialog +
-// FeedbackForm (the field to change, then its value: Select or Input), one bulk request, a PendingButton, and a toast
+// FeedbackForm (the field to change, then its value: Input or DatePicker), one bulk request, a PendingButton, and a toast
 // that says how many changed and how many no longer existed.
 import {
   ApiClientError,
@@ -14,6 +14,7 @@ import { useTranslation } from '@nocobase/i18n/client';
 import { useId, useState, type ReactElement } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useLocation, useNavigate, useOutletContext } from 'react-router';
+import { DatePicker } from '#components/date-picker';
 import { FeedbackForm } from '#components/feedback-form';
 import { PendingButton } from '#components/pending-button';
 import { RouteDialog } from '#components/route-dialog';
@@ -37,21 +38,16 @@ import {
   SelectValue,
 } from '#components/ui/select';
 import { announceDataChange } from '#hooks/use-data-changes';
-import {
-  API,
-  PROJECT_STATUSES,
-  parseStatus,
-  projectsScope,
-  useProjectFormat,
-  type ProjectStatus,
-} from './model.js';
+import { formatDateOnly, parseDateOnly } from '#lib/date-only';
+import { API, projectsScope } from './model.js';
 
 /** What the list hands to this dialog through `<Outlet context>`. */
 export interface BatchSelection {
   readonly selected: readonly { readonly id: string; readonly name: string }[];
 }
 
-type BatchField = 'status' | 'owner';
+/** The fields a batch edit may set. Status is not one: each project moves through its own status flow. */
+type BatchField = 'owner' | 'dueDate';
 
 export default function UiReferenceBatchDialog(): ReactElement {
   const { t } = useTranslation();
@@ -91,7 +87,6 @@ function BatchForm({
   readonly selected: BatchSelection['selected'];
 }): ReactElement {
   const { t } = useTranslation();
-  const format = useProjectFormat();
   const api = useApiClient();
   const toaster = useToaster();
   const navigate = useNavigate();
@@ -103,21 +98,17 @@ function BatchForm({
   });
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [saved] = useState(() => ({
-    field: 'status' as BatchField,
-    status: 'active' as ProjectStatus,
+    field: 'owner' as BatchField,
     owner: '',
+    dueDate: '',
   }));
   const form = useForm({ defaultValues: saved, shouldFocusError: false });
   const field = useWatch({ control: form.control, name: 'field' });
   const [error, setError] = useState<unknown>();
   const fieldItems = [
-    { value: 'status', label: t('uiReference.status') },
     { value: 'owner', label: t('uiReference.owner') },
+    { value: 'dueDate', label: t('uiReference.dueDate') },
   ];
-  const statusItems = PROJECT_STATUSES.map((value) => ({
-    value,
-    label: format.status(value),
-  }));
   const submit = async () => {
     setError(undefined);
     try {
@@ -138,8 +129,8 @@ function BatchForm({
               ids: input.ids,
               // One field for all of them: the one chosen above.
               values:
-                input.field === 'status'
-                  ? { status: input.status }
+                input.field === 'dueDate'
+                  ? { dueDate: input.dueDate || null }
                   : { owner: input.owner.trim() || null },
             },
           });
@@ -228,7 +219,7 @@ function BatchForm({
                     items={fieldItems}
                     value={control.value}
                     onValueChange={(value) => {
-                      if (value === 'status' || value === 'owner')
+                      if (value === 'owner' || value === 'dueDate')
                         control.onChange(value);
                     }}
                   >
@@ -252,40 +243,24 @@ function BatchForm({
                 </Field>
               )}
             />
-            {field === 'status' ? (
+            {field === 'dueDate' ? (
               <Controller
                 control={form.control}
-                name='status'
+                name='dueDate'
                 render={({ field: control }) => (
                   <Field>
-                    <FieldLabel htmlFor={`${formId}-status`}>
-                      {t('uiReference.batchNewStatus')}
+                    <FieldLabel htmlFor={`${formId}-due-date`}>
+                      {t('uiReference.batchNewDueDate')}
                     </FieldLabel>
-                    <Select
-                      items={statusItems}
-                      value={control.value}
-                      onValueChange={(value) => {
-                        const next = parseStatus(value);
-                        if (next) control.onChange(next);
-                      }}
-                    >
-                      <SelectTrigger
-                        ref={control.ref}
-                        id={`${formId}-status`}
-                        className='w-full'
-                      >
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {statusItems.map((item) => (
-                            <SelectItem key={item.value} value={item.value}>
-                              {item.label}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                    <DatePicker
+                      id={`${formId}-due-date`}
+                      value={parseDateOnly(control.value)}
+                      onChange={(date) => control.onChange(formatDateOnly(date))}
+                      clearable
+                    />
+                    <FieldDescription>
+                      {t('uiReference.batchDueDateHint')}
+                    </FieldDescription>
                   </Field>
                 )}
               />

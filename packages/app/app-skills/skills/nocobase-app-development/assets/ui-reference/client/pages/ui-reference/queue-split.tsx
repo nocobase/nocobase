@@ -412,6 +412,22 @@ function TaskDetail({ id }: { readonly id: string }): ReactElement {
           items={[
             { label: t('uiReference.assignee'), value: task.assignee },
             {
+              label: t('uiReference.relatedProjects'),
+              value: task.relatedProjects.length ? (
+                <ul className='flex flex-col gap-1'>
+                  {task.relatedProjects.map((project) => (
+                    <li key={project.id} className='min-w-0 break-words'>
+                      <RecordLink
+                        to={`/ui-reference/${encodeURIComponent(project.id)}`}
+                      >
+                        {project.name}
+                      </RecordLink>
+                    </li>
+                  ))}
+                </ul>
+              ) : null,
+            },
+            {
               label: t('uiReference.dueDate'),
               value: task.dueDate ? format.date(task.dueDate) : null,
             },

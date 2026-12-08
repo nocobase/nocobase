@@ -1,19 +1,26 @@
 // Create / edit dialog pattern: when a record is created or changed in a short form over the page it came from.
 // Uses RouteDialog + FeedbackForm (`values` and `savedValues`: every way out asks "Discard changes?" by itself, so no
 // DiscardGuard of your own), Controller + Field + FieldError per field with messages in the reader's language,
-// Select, the application's DatePicker, Textarea, Loading while reading, and a PendingButton submit.
+// the DatePicker, Textarea, FileUploadField for attachments (uploaded before the save, linked by id when it saves),
+// Loading while reading, and a PendingButton submit. The status is not a form field: the status flow changes it.
 import {
   ApiClientError,
   useApiClient,
+  useService,
   useSubmission,
   useToaster,
 } from '@nocobase/app-client';
+import { clientFileRepositoryManagerToken } from '@nocobase/app-plugin-file/client';
 import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useTranslation } from '@nocobase/i18n/client';
-import { useId, useState, type ReactElement } from 'react';
+import { useId, useMemo, useState, type ReactElement } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { DatePicker } from '#components/date-picker';
+import {
+  FileUploadField,
+  type FileRecord,
+} from '#extensions/nocobase-file-component-ui/index';
 import { FeedbackForm } from '#components/feedback-form';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
@@ -29,45 +36,33 @@ import {
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '#components/ui/select';
 import { Textarea } from '#components/ui/textarea';
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import { formatDateOnly, parseDateOnly } from '#lib/date-only';
 import {
   API,
-  PROJECT_STATUSES,
-  parseStatus,
+  PROJECT_FILES,
   projectScope,
-  settingsScope,
-  useProjectFormat,
+  uploadsScope,
   type Project,
-  type ProjectSettings,
-  type ProjectStatus,
 } from './model.js';
 
 export default function UiReferenceFormDialog(): ReactElement {
   const { t } = useTranslation();
   const { id } = useParams();
-  // Editing reads the record; creating reads the settings for the default status.
+  // Editing reads the record and its uploaded files; creating reads nothing.
   const record = useListData<{ data: Project }>(
     `${API}/${encodeURIComponent(id ?? '')}`,
     { active: Boolean(id), scopes: id ? [projectScope(id)] : [] },
   );
-  const settings = useListData<{ data: ProjectSettings }>(settingsScope, {
-    active: !id,
-    scopes: [settingsScope],
-  });
+  const uploads = useListData<{ data: FileRecord[] }>(
+    `${API}/${encodeURIComponent(id ?? '')}/files`,
+    { active: Boolean(id), scopes: id ? [uploadsScope(id)] : [] },
+  );
   const title = t(id ? 'uiReference.edit' : 'uiReference.create');
-  const source = id ? record : settings;
-  if (source.error && id)
+  const source = record.error ? record : uploads;
+  if (id && source.error)
     return (
       <RouteDialog
         title={title}
@@ -91,7 +86,7 @@ export default function UiReferenceFormDialog(): ReactElement {
         </Alert>
       </RouteDialog>
     );
-  if (!source.data && !source.error)
+  if (id && !(record.data && uploads.data))
     return (
       <RouteDialog
         title={title}
@@ -105,10 +100,7 @@ export default function UiReferenceFormDialog(): ReactElement {
     <ProjectForm
       key={id ?? 'new'}
       project={id ? record.data?.data : undefined}
-      // Without settings, a new project starts at planning.
-      defaultStatus={
-        parseStatus(settings.data?.data?.defaultStatus ?? null) ?? 'planning'
-      }
+      files={id ? (uploads.data?.data ?? []) : []}
     />
   );
 }
@@ -125,14 +117,22 @@ function CancelButton({ disabled = false }: { readonly disabled?: boolean }) {
 
 function ProjectForm({
   project,
-  defaultStatus,
+  files,
 }: {
   readonly project?: Project;
-  readonly defaultStatus: ProjectStatus;
+  /** The project's uploaded files, as the file components take them. */
+  readonly files: readonly FileRecord[];
 }): ReactElement {
   const { t } = useTranslation();
-  const format = useProjectFormat();
   const api = useApiClient();
+  const fileManager = useService(clientFileRepositoryManagerToken);
+  // Uploads go to the project file collection; the save links them by id.
+  const fileRepository = useMemo(
+    () => fileManager.repository(PROJECT_FILES),
+    [fileManager],
+  );
+  // An upload in flight or failed blocks the save until it finishes, is retried or removed.
+  const [uploading, setUploading] = useState(false);
   const toaster = useToaster();
   const navigate = useNavigate();
   const location = useLocation();
@@ -146,7 +146,6 @@ function ProjectForm({
   // oxlint-disable-next-line react/hook-use-state -- Keep the initial value for this mount.
   const [saved] = useState(() => ({
     name: project?.name ?? '',
-    status: project?.status ?? defaultStatus,
     owner: project?.owner ?? '',
     dueDate: project?.dueDate ?? '',
     amount:
@@ -154,13 +153,10 @@ function ProjectForm({
         ? ''
         : String(project.amount),
     description: project?.description ?? '',
+    files,
   }));
   const form = useForm({ defaultValues: saved, shouldFocusError: false });
   const [error, setError] = useState<unknown>();
-  const statusItems = PROJECT_STATUSES.map((value) => ({
-    value,
-    label: format.status(value),
-  }));
   const submit = async () => {
     setError(undefined);
     try {
@@ -180,11 +176,11 @@ function ProjectForm({
             signal,
             json: {
               name: input.name.trim(),
-              status: input.status,
               owner: input.owner.trim() || null,
               dueDate: input.dueDate || null,
               amount: input.amount.trim() ? Number(input.amount) : null,
               description: input.description.trim() || null,
+              fileIds: input.files.map((file) => file.id),
             },
           });
         },
@@ -219,7 +215,7 @@ function ProjectForm({
             form={formId}
             busy={submission.submitting}
             pendingLabel={t('uiReference.saving')}
-            disabled={!session}
+            disabled={!session || uploading}
           >
             {t(project ? 'uiReference.save' : 'uiReference.createAction')}
           </PendingButton>
@@ -273,43 +269,6 @@ function ProjectForm({
                     aria-invalid={fieldState.invalid}
                   />
                   <FieldError errors={[fieldState.error]} />
-                </Field>
-              )}
-            />
-            <Controller
-              control={form.control}
-              name='status'
-              render={({ field }) => (
-                <Field>
-                  <FieldLabel htmlFor={`${formId}-status`}>
-                    {t('uiReference.status')}
-                  </FieldLabel>
-                  <Select
-                    items={statusItems}
-                    value={field.value}
-                    onValueChange={(value) => {
-                      const next = parseStatus(value);
-                      if (next) field.onChange(next);
-                    }}
-                  >
-                    <SelectTrigger
-                      ref={field.ref}
-                      id={`${formId}-status`}
-                      onBlur={field.onBlur}
-                      className='w-full'
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {statusItems.map((item) => (
-                          <SelectItem key={item.value} value={item.value}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
                 </Field>
               )}
             />
@@ -406,6 +365,37 @@ function ProjectForm({
                     {field.value.length} / 2000
                   </FieldDescription>
                   <FieldError errors={[fieldState.error]} />
+                </Field>
+              )}
+            />
+            <Controller
+              control={form.control}
+              name='files'
+              render={({ field }) => (
+                <Field>
+                  <FieldLabel htmlFor={`${formId}-files`}>
+                    {t('uiReference.uploads')}
+                  </FieldLabel>
+                  {/* Uploads start at once; removing one here only unlinks it when the form saves. */}
+                  <div id={`${formId}-files`}>
+                    <FileUploadField
+                      repository={fileRepository}
+                      value={field.value}
+                      onChange={field.onChange}
+                      onStatusChange={(status) => setUploading(status !== 'idle')}
+                      onError={() =>
+                        toaster.show({
+                          type: 'error',
+                          title: t('uiReference.uploadFailed'),
+                        })
+                      }
+                      multiple
+                      maxFiles={10}
+                      maxSize={10 * 1024 * 1024}
+                      removeOnDelete={false}
+                    />
+                  </div>
+                  <FieldDescription>{t('uiReference.uploadsLimit')}</FieldDescription>
                 </Field>
               )}
             />

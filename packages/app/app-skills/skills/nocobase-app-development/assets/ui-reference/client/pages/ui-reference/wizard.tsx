@@ -56,9 +56,8 @@ import { useListData } from '#hooks/use-list-data';
 import { formatDateOnly, parseDateOnly } from '#lib/date-only';
 import { FieldList } from './fields.js';
 import {
-  PROJECT_STATUSES,
+  INITIAL_STATUSES,
   draftScope,
-  parseStatus,
   projectsScope,
   useProjectFormat,
   type Project,
@@ -112,7 +111,9 @@ function fromDraft(draft: Draft): WizardValues {
   return {
     name: text('name'),
     owner: text('owner'),
-    status: parseStatus(text('status')) ?? 'planning',
+    status:
+      INITIAL_STATUSES.find((status) => status === text('status')) ??
+      'planning',
     dueDate: text('dueDate'),
     amount: text('amount'),
     description: text('description'),
@@ -174,7 +175,8 @@ function Wizard({ draft }: { readonly draft: Draft | null }): ReactElement {
     shouldFocusError: false,
   });
   const [error, setError] = useState<unknown>();
-  const statusItems = PROJECT_STATUSES.map((value) => ({
+  // A new project starts in an initial status; later ones are reached by its status flow.
+  const statusItems = INITIAL_STATUSES.map((value) => ({
     value,
     label: format.status(value),
   }));
@@ -382,7 +384,9 @@ function Wizard({ draft }: { readonly draft: Draft | null }): ReactElement {
                           items={statusItems}
                           value={field.value}
                           onValueChange={(value) => {
-                            const status = parseStatus(value);
+                            const status = INITIAL_STATUSES.find(
+                              (item) => item === value,
+                            );
                             if (status) field.onChange(status);
                           }}
                         >

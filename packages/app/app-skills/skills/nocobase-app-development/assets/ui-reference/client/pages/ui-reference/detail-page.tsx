@@ -1,4 +1,6 @@
-// Detail page pattern (independent page): when a record has many fields, sections or actions of its own.
+// Detail page pattern (independent page): when a record has many fields, sections or actions of its own. Its Status
+// card is the record status flow pattern (status-flow.tsx), apart from Edit; its Uploads card shows the files
+// uploaded in the form with the template's file components (project-uploads.tsx).
 // Uses RouteChildPage (covers the list; the shell shows the parent as breadcrumbs and, on a phone, a named arrow, so
 // no BackButton here), PageHeader with one primary (Edit), Loading, FieldList (two-column label–value, "—"),
 // StatusBadge, LongText, and the files section: AttachmentList, TaskProgress, PendingButton, ListFeedback. Its Budget
@@ -27,6 +29,8 @@ import { useAncestorSearch } from '../../routing/route-context.js';
 import { FieldList } from './fields.js';
 import { API, projectScope, useProjectFormat, type Project } from './model.js';
 import { ProjectFiles } from './project-files.js';
+import { ProjectUploads } from './project-uploads.js';
+import { ProjectStatusFlow } from './status-flow.js';
 import { ProjectStatusBadge } from './status-badge.js';
 
 export default function UiReferenceDetailPage(): ReactElement {
@@ -154,6 +158,15 @@ export default function UiReferenceDetailPage(): ReactElement {
                 />
               </CardContent>
             </Card>
+            <Card>
+              <CardHeader>
+                <CardTitle>{t('uiReference.statusCard')}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ProjectStatusFlow project={project} />
+              </CardContent>
+            </Card>
+            <ProjectUploads projectId={project.id} />
             <ProjectFiles projectId={project.id} />
           </div>
         ) : (

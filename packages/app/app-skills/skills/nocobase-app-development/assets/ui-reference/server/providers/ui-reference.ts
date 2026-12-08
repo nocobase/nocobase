@@ -8,21 +8,42 @@ import { ApiError } from '@nocobase/app-server/router';
 
 export type ProjectInput = {
   name: string;
+  /** Only when creating, and only an initial status; afterwards a transition changes it. */
   status?: string;
   owner?: string | null;
   dueDate?: string | null;
   amount?: number | null;
   description?: string | null;
+  /** The uploaded files the project keeps; any other file it had is unlinked. */
+  fileIds?: string[];
 };
 
 export type ProjectSettings = {
   defaultStatus: string;
   exportPrefix: string;
+  /** Unset until someone saves it; the list points to the settings meanwhile. */
+  defaultOwner: string | null;
 };
+
+/**
+ * The project status flow, defined in code: each transition, the statuses it leaves and the one it reaches. The
+ * client draws the same list (`model.ts`); keep both in step. Approvals are not a status flow: they belong to the
+ * workflow plugin.
+ */
+export const PROJECT_TRANSITIONS = [
+  { name: 'start', from: ['planning'], to: 'active' },
+  { name: 'complete', from: ['active'], to: 'done' },
+  { name: 'cancel', from: ['planning', 'active'], to: 'cancelled' },
+  { name: 'reopen', from: ['done'], to: 'active' },
+  { name: 'restore', from: ['cancelled'], to: 'planning' },
+] as const;
+export type ProjectTransition = (typeof PROJECT_TRANSITIONS)[number]['name'];
 
 export interface ProjectListQuery {
   q?: string;
   status?: string;
+  /** Only projects a picker may offer: cancelled ones are left out. */
+  selectable?: boolean;
   sort?: 'name' | 'dueDate' | 'amount';
   order?: 'asc' | 'desc';
 }
@@ -55,6 +76,28 @@ interface ExportRow {
   createdAt: string;
 }
 type SettingsRow = ProjectSettings & { id: string };
+interface StatusChangeRow {
+  id: string;
+  projectId: string;
+  fromStatus: string | null;
+  toStatus: string;
+  transition: string;
+  actorName: string;
+  createdAt: string;
+}
+/** An uploaded file as its file collection stores it. */
+export interface ProjectFileRow {
+  id: string;
+  disk: string;
+  key: string;
+  filename: string;
+  ext: string;
+  mimeType: string;
+  size: number | string;
+  createdAt: string | Date;
+  updatedAt: string | Date;
+  projectId: string | null;
+}
 interface BudgetLineRow {
   id: string;
   projectId: string;
@@ -85,14 +128,15 @@ export type DraftInput = {
 
 export type BatchInput = {
   ids: string[];
-  /** Exactly one field, the same for every selected project. */
-  values: { status: string } | { owner: string | null };
+  /** Exactly one field, the same for every selected project. Status is not one: it changes by transition. */
+  values: { owner: string | null } | { dueDate: string | null };
 };
 
 /** The module has one settings row; reading before the first save answers these. */
 const DEFAULT_SETTINGS: ProjectSettings = {
   defaultStatus: 'planning',
   exportPrefix: 'project',
+  defaultOwner: null,
 };
 const SETTINGS_ID = 'default';
 /** The most lines one budget holds; the route rejects more. */
@@ -107,12 +151,15 @@ export class UiReferenceService {
 
   async list(query: ProjectListQuery = {}) {
     const filter =
-      query.q || query.status
+      query.q || query.status || query.selectable
         ? {
             filter: (f: FilterBuilder) =>
               f.and([
                 ...(query.q ? [f.string('name').includes(query.q)] : []),
                 ...(query.status ? [f.string('status').eq(query.status)] : []),
+                ...(query.selectable
+                  ? [f.string('status').ne('cancelled')]
+                  : []),
               ]),
           }
         : {};
@@ -141,18 +188,28 @@ export class UiReferenceService {
     return project(row);
   }
 
-  async save(input: ProjectInput, id?: string) {
+  /**
+   * Creates or updates a project and links its uploaded files. A new project starts at the settings' default status
+   * and owner unless the input names them, and its history starts with that status.
+   */
+  async save({ fileIds, ...input }: ProjectInput, id?: string, actorName = '') {
     try {
-      // A create without a status starts at the settings' default; an update without one keeps it.
-      const saved = id
-        ? await this.projects().updateOne({ filter: { id }, values: input })
-        : await this.projects().createOne({
-            values: {
-              id: randomUUID(),
-              ...input,
-              status: input.status ?? (await this.settings()).defaultStatus,
-            },
-          });
+      let saved;
+      if (id)
+        saved = await this.projects().updateOne({ filter: { id }, values: input });
+      else {
+        const settings = await this.settings();
+        saved = await this.projects().createOne({
+          values: {
+            id: randomUUID(),
+            ...input,
+            owner: input.owner ?? settings.defaultOwner,
+            status: input.status ?? settings.defaultStatus,
+          },
+        });
+        await this.recordChange(saved.record.id, null, saved.record.status, 'create', actorName);
+      }
+      if (fileIds) await this.linkFiles(saved.record.id, fileIds);
       return project(saved.record);
     } catch (error) {
       if (error instanceof RepositoryError && error.code === 'RECORD_NOT_FOUND')
@@ -166,7 +223,11 @@ export class UiReferenceService {
       .repository<SettingsRow>('uiReferenceSettings')
       .findOne({ filter: { id: SETTINGS_ID } });
     return row
-      ? { defaultStatus: row.defaultStatus, exportPrefix: row.exportPrefix }
+      ? {
+          defaultStatus: row.defaultStatus,
+          exportPrefix: row.exportPrefix,
+          defaultOwner: row.defaultOwner ?? null,
+        }
       : DEFAULT_SETTINGS;
   }
 
@@ -391,6 +452,7 @@ export class UiReferenceService {
         filter: (f) =>
           f.and([
             f.string('status').ne('done'),
+            f.string('status').ne('cancelled'),
             f.string('dueDate').notEmpty(),
           ]),
         limit: 5,
@@ -444,10 +506,116 @@ export class UiReferenceService {
   }
 
   /** Creates the project the wizard collected and removes the draft in the same transaction. */
-  async completeDraft(userId: string, input: ProjectInput) {
-    const created = await this.save(input);
+  async completeDraft(userId: string, input: ProjectInput, actorName: string) {
+    const created = await this.save(input, undefined, actorName);
     await this.deleteDraft(userId);
     return created;
+  }
+
+  /**
+   * Moves a project along the status flow. A transition that does not start from the current status is refused, so
+   * two people acting on the same project cannot both move it; every move is added to the history.
+   */
+  async transition(id: string, name: ProjectTransition, actorName: string) {
+    const current = await this.get(id);
+    const transition = PROJECT_TRANSITIONS.find((item) => item.name === name)!;
+    if (!(transition.from as readonly string[]).includes(current.status))
+      throw new ApiError({
+        status: 'FAILED_PRECONDITION',
+        reason: 'TRANSITION_NOT_ALLOWED',
+        domain: 'examples',
+        message: 'This project has moved on; reload it to see its status.',
+      });
+    // The current status is part of the filter: a concurrent move leaves nothing to update.
+    const result = await this.projects().updateMany({
+      filter: { id, status: current.status },
+      values: { status: transition.to },
+    });
+    if (result.updatedCount !== 1)
+      throw new ApiError({
+        status: 'FAILED_PRECONDITION',
+        reason: 'TRANSITION_NOT_ALLOWED',
+        domain: 'examples',
+        message: 'This project has moved on; reload it to see its status.',
+      });
+    await this.recordChange(id, current.status, transition.to, name, actorName);
+    return this.get(id);
+  }
+
+  /** The project's status changes, newest first. */
+  async history(projectId: string) {
+    await this.get(projectId);
+    const rows = await this.connection
+      .repository<StatusChangeRow>('uiReferenceStatusChanges')
+      .findMany({
+        filter: { projectId },
+        limit: 50,
+        sort: (sort) => [sort.field('createdAt').desc(), sort.field('id').desc()],
+      });
+    return rows.map(({ projectId: _project, ...change }) => change);
+  }
+
+  private async recordChange(
+    projectId: string,
+    fromStatus: string | null,
+    toStatus: string,
+    transition: string,
+    actorName: string,
+  ) {
+    await this.connection
+      .repository<StatusChangeRow>('uiReferenceStatusChanges')
+      .createOne({
+        values: {
+          id: randomUUID(),
+          projectId,
+          fromStatus,
+          toStatus,
+          transition,
+          actorName,
+          createdAt: new Date().toISOString(),
+        },
+      });
+  }
+
+  private files() {
+    return this.connection.repository<ProjectFileRow>('uiReferenceProjectFiles');
+  }
+
+  /** The files uploaded to the project, oldest first; the route adds each file's content URL. */
+  async projectFiles(projectId: string) {
+    await this.get(projectId);
+    return this.files().findMany({
+      filter: { projectId },
+      limit: 20,
+      sort: (sort) => [sort.field('createdAt').asc(), sort.field('id').asc()],
+    });
+  }
+
+  /**
+   * Links the given uploads to the project and unlinks the project's other files. Only a file no project owns yet,
+   * or one this project already owns, can be linked, so a known file id cannot move another project's file.
+   */
+  private async linkFiles(projectId: string, fileIds: readonly string[]) {
+    const keep = [...new Set(fileIds)];
+    const owned = await this.files().findMany({
+      filter: { projectId },
+      limit: 100,
+    });
+    const drop = owned.filter((file) => !keep.includes(file.id));
+    if (drop.length)
+      await this.files().updateMany({
+        filter: (f) => f.or(drop.map((file) => f.string('id').eq(file.id))),
+        values: { projectId: null },
+      });
+    if (keep.length)
+      await this.files().updateMany({
+        filter: (f) =>
+          f.and([
+            f.or(keep.map((id) => f.string('id').eq(id))),
+            f.or([f.string('projectId').empty(), f.string('projectId').eq(projectId)]),
+          ]),
+        values: { projectId },
+      });
   }
 }
 

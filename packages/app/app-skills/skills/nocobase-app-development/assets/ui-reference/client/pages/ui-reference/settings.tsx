@@ -2,6 +2,9 @@
 // Uses RouteChildPage (covers the list; the shell shows the parent), PageHeader, one Card per topic with a title and
 // a one-sentence description, each its own FeedbackForm sending only its own fields and saved by its own primary
 // PendingButton at the Card's bottom right (each Card counts as its own view, L2/T4.2), Loading, #components/ui/*.
+// Its read-only "Status flow" Card draws the allowed status changes with FlowDiagram: use FlowDiagram for any graph
+// you build yourself (a flow, a dependency map) and LifecycleDiagram (status-flow.tsx) for one record's lifecycle,
+// with its current status.
 import {
   ApiClientError,
   useApiClient,
@@ -19,6 +22,7 @@ import {
   type FieldValues,
 } from 'react-hook-form';
 import { FeedbackForm } from '#components/feedback-form';
+import { FlowDiagram } from '#components/flow-diagram';
 import { Loading } from '#components/loading';
 import { PageContainer } from '#components/page-container';
 import { PageHeader } from '#components/page-header';
@@ -38,6 +42,7 @@ import {
   Field,
   FieldDescription,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from '#components/ui/field';
 import { Input } from '#components/ui/input';
@@ -52,8 +57,9 @@ import {
 import { announceDataChange } from '#hooks/use-data-changes';
 import { useListData } from '#hooks/use-list-data';
 import {
+  INITIAL_STATUSES,
   PROJECT_STATUSES,
-  parseStatus,
+  PROJECT_TRANSITIONS,
   settingsScope,
   useProjectFormat,
 } from './model.js';
@@ -61,6 +67,7 @@ import {
 interface ProjectSettings {
   defaultStatus: string;
   exportPrefix: string;
+  defaultOwner: string | null;
 }
 
 export default function UiReferenceSettingsPage(): ReactElement {
@@ -89,6 +96,7 @@ export default function UiReferenceSettingsPage(): ReactElement {
           <div className='flex max-w-2xl flex-col gap-6'>
             <DefaultsCard settings={settings} />
             <ExportsCard settings={settings} />
+            <StatusFlowCard />
           </div>
         ) : (
           <Loading label={t('uiReference.loading')} className='min-h-24' />
@@ -107,9 +115,13 @@ function DefaultsCard({
   const formId = useId();
   const format = useProjectFormat();
   const { form, card } = useSettingsCard('defaults', {
-    defaultStatus: parseStatus(settings.defaultStatus) ?? 'planning',
+    defaultStatus:
+      INITIAL_STATUSES.find((status) => status === settings.defaultStatus) ??
+      'planning',
+    // Optional text starts as '' so its input stays controlled; the server stores '' as unset.
+    defaultOwner: settings.defaultOwner ?? '',
   });
-  const items = PROJECT_STATUSES.map((value) => ({
+  const items = INITIAL_STATUSES.map((value) => ({
     value,
     label: format.status(value),
   }));
@@ -120,6 +132,7 @@ function DefaultsCard({
       description={t('uiReference.defaultsHint')}
       card={card}
     >
+      <FieldGroup>
       <Controller
         control={form.control}
         name='defaultStatus'
@@ -132,7 +145,7 @@ function DefaultsCard({
               items={items}
               value={field.value}
               onValueChange={(value) => {
-                const next = parseStatus(value);
+                const next = INITIAL_STATUSES.find((item) => item === value);
                 if (next) field.onChange(next);
               }}
             >
@@ -157,7 +170,72 @@ function DefaultsCard({
           </Field>
         )}
       />
+      <Controller
+        control={form.control}
+        name='defaultOwner'
+        rules={{
+          validate: (value) =>
+            value.trim().length > 100
+              ? t('uiReference.tooLong', { max: 100 })
+              : true,
+        }}
+        render={({ field, fieldState }) => (
+          <Field data-invalid={fieldState.invalid}>
+            <FieldLabel htmlFor={`${formId}-owner`}>
+              {t('uiReference.defaultOwner')}
+            </FieldLabel>
+            <Input
+              {...field}
+              id={`${formId}-owner`}
+              aria-invalid={fieldState.invalid}
+              className='sm:w-60'
+            />
+            <FieldDescription>{t('uiReference.defaultOwnerHint')}</FieldDescription>
+            <FieldError errors={[fieldState.error]} />
+          </Field>
+        )}
+      />
+      </FieldGroup>
     </SettingsCard>
+  );
+}
+
+/** The allowed status changes as a graph: read-only, so the Card has no form and no Save. */
+function StatusFlowCard(): ReactElement {
+  const { t } = useTranslation();
+  const format = useProjectFormat();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t('uiReference.statusFlowCard')}</CardTitle>
+        <CardDescription>{t('uiReference.statusFlowHint')}</CardDescription>
+      </CardHeader>
+      <CardContent>
+        <FlowDiagram
+          ariaLabel={t('uiReference.statusFlowCard')}
+          nodes={PROJECT_STATUSES.map((status) => ({
+            id: status,
+            label: format.status(status),
+            kind: INITIAL_STATUSES.some((initial) => initial === status)
+              ? 'initial'
+              : status === 'done' || status === 'cancelled'
+                ? 'final'
+                : 'state',
+          }))}
+          edges={PROJECT_TRANSITIONS.flatMap((transition) =>
+            transition.from.map((from) => ({
+              id: `${transition.name}:${from}`,
+              source: from,
+              target: transition.to,
+              label: format.transition(transition.name),
+            })),
+          )}
+          direction='RIGHT'
+          compact
+          autoHeight
+        />
+      </CardContent>
+    </Card>
   );
 }
 

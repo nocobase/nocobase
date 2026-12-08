@@ -1,14 +1,16 @@
 import { defineSeed } from '@nocobase/db';
 
-// Sample data for the second set of UI reference pages, on the sample projects: 30 tasks (every status, long titles
-// and notes, empty assignees and dates, three pages in the queue) and budget lines on every third project. The text
+// Sample data for the second set of UI reference pages, on the sample projects: each project's status history, 30
+// tasks (every status, long titles and notes, empty dates, three pages in the queue, some linked to a second project)
+// and budget lines on every third project. Tasks start unassigned: an assignee is a real user holding the assignee
+// role, which a sample cannot invent. The text
 // follows the application's default language (`i18n.defaultLocale`) like the project sample, with the same records in
 // both languages. Fixed ids keep it idempotent: a record that already exists is left alone.
 const STATUSES = ['open', 'inProgress', 'blocked', 'done'] as const;
 
 const SAMPLE = {
   en: {
-    assignees: ['Alex Chen', null, 'Maria Lopez', 'Sam Patel'],
+    actors: ['Alex Chen', 'Maria Lopez', 'Sam Patel'],
     tasks: [
       'Collect requirements',
       'Review the draft proposal with the steering group, including the cost estimate and the risk register',
@@ -34,7 +36,7 @@ const SAMPLE = {
     ],
   },
   zh: {
-    assignees: ['陈晓', null, '李明', '王芳'],
+    actors: ['陈晓', '李明', '王芳'],
     tasks: [
       '收集需求',
       '与指导小组评审方案初稿，包括成本估算、风险清单以及各阶段的验收标准',
@@ -75,6 +77,44 @@ export default defineSeed({
     const projects = task.repository('uiReferenceProjects');
     const tasks = task.repository('uiReferenceTasks');
     const lines = task.repository('uiReferenceBudgetLines');
+    const links = task.repository('uiReferenceTaskLinks');
+    const changes = task.repository('uiReferenceStatusChanges');
+    // Each project's history leads to its current status: created as planning, then started, completed or cancelled.
+    const STEPS = {
+      planning: [],
+      active: [['start', 'planning', 'active']],
+      done: [
+        ['start', 'planning', 'active'],
+        ['complete', 'active', 'done'],
+      ],
+      cancelled: [['cancel', 'planning', 'cancelled']],
+    } as Record<string, [string, string, string][]>;
+    for (let index = 0; index < 24; index += 1) {
+      const project = await projects.findOne({
+        filter: { id: projectId(index) },
+      });
+      if (!project) continue;
+      if (await changes.findOne({ filter: { projectId: project.id } })) continue;
+      const status = String(project.status);
+      const steps: [string, string | null, string][] = [
+        ['create', null, 'planning'],
+        ...(STEPS[status] ?? []),
+      ];
+      for (const [step, [transition, fromStatus, toStatus]] of steps.entries())
+        await changes.createOne({
+          values: {
+            id: sampleId('c000', index * 10 + step),
+            projectId: project.id,
+            fromStatus,
+            toStatus,
+            transition,
+            actorName: text.actors[(index + step) % text.actors.length],
+            createdAt: new Date(
+              Date.UTC(2026, 10, 1 + step * 7, 9, index),
+            ).toISOString(),
+          },
+        });
+    }
     for (let index = 0; index < 30; index += 1) {
       const id = sampleId('a000', index);
       if (await tasks.findOne({ filter: { id } })) continue;
@@ -88,7 +128,6 @@ export default defineSeed({
           projectId: owner,
           title: text.tasks[index % text.tasks.length],
           status: STATUSES[index % STATUSES.length],
-          assignee: text.assignees[index % text.assignees.length],
           // Every fifth task has no date; the others fall in November 2026 to January 2027.
           dueDate:
             index % 5 === 4
@@ -99,6 +138,12 @@ export default defineSeed({
           updatedAt: new Date(Date.UTC(2026, 11, 1, 8, 30 - index)).toISOString(),
         },
       });
+      // Every fourth task also affects the next project (the multiple relation picker's value).
+      const related = projectId((index % 12) + 1);
+      if (index % 4 === 1 && (await projects.findOne({ filter: { id: related } })))
+        await links.createOne({
+          values: { id: sampleId('d000', index), taskId: id, projectId: related },
+        });
     }
     for (let index = 0; index < 24; index += 3) {
       const owner = projectId(index);

@@ -3,7 +3,8 @@
 // header sort, paging, phone cards with search/filter/sort on one row, Clear filters), RecordLink, StatusBadge,
 // truncate + title for long text, "—" for empty values, and RowActions with every row action in its "⋮" menu.
 // It also starts the batch edit pattern (batch-edit.tsx): a Checkbox selection column, and the count with "Edit
-// selected" in DataTable's `toolbar` while rows are selected.
+// selected" in DataTable's `toolbar` while rows are selected; and a SetupReadiness hint above the table while a
+// setting new projects depend on is missing (setup-hint.tsx).
 import { listStateShowsData, resolveListState } from '@nocobase/app-client';
 import { useTranslation } from '@nocobase/i18n/client';
 import type { ColumnDef } from '@tanstack/react-table';
@@ -48,6 +49,7 @@ import {
   type ProjectList,
 } from './model.js';
 import type { BatchSelection } from './batch-edit.js';
+import { ProjectSetupHint } from './setup-hint.js';
 import { ProjectStatusBadge } from './status-badge.js';
 
 /** The columns the endpoint sorts by; every other header offers no sort. */
@@ -329,6 +331,7 @@ export default function UiReferenceListPage(): ReactElement {
           </>
         }
       />
+      <ProjectSetupHint />
       {current && current.meta.total > current.data.length ? (
         <p className='text-sm text-muted-foreground'>{t('uiReference.cap')}</p>
       ) : null}
