@@ -216,7 +216,9 @@ function DiscardGuard({
   });
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent): void => {
-      if (isDirty()) event.preventDefault();
+      // A reload or leaving the application while a save runs could lose the input if the save fails.
+      if (isDirty() || [...savingRef.current].some((form) => form.isConnected))
+        event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => {
