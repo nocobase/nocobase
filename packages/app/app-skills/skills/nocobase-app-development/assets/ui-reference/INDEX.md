@@ -1,6 +1,6 @@
 # UI reference index
 
-One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Every page works by tap at 390 and 375 px, and its search, filters, sort, page, selection and open dialog, drawer or preview are in the URL, so a reload, a shared link and the browser's back and forward bring them back. Setup and the coverage of every template component: [README.md](README.md).
+One runnable example with one page per standard page pattern, all on the same business-neutral project model (name, status, owner, date, amount, long text, files) and its tasks and budget lines. Copy the page whose pattern you need, then rename its model and fields. Pages live in `client/pages/ui-reference/`; each file starts with when to use its pattern and which components it uses. Every page works by tap at 390 and 375 px, and its search, filters, sort, page, selection and open dialog, drawer, preview or status question are in the URL, so a reload, a shared link and the browser's back and forward bring them back. Setup and the coverage of every template component: [README.md](README.md).
 
 ## Page patterns
 

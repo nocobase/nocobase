@@ -1218,4 +1218,44 @@ describe('on a phone', () => {
     // The status diagram observes its size: unmount it while the test's ResizeObserver stand-in is still in place.
     view.unmount();
   });
+  it('reopens a status question from its URL, and changes nothing until it is confirmed', async () => {
+    const user = userEvent.setup();
+    const moves: unknown[] = [];
+    const view = await mount(
+      <UiReferencePrintPage />,
+      `/ui-reference/${id}/drawer?confirm=complete`,
+      api(({ path, json }) => {
+        if (path.endsWith('/transitions')) {
+          moves.push(json);
+          return { data: { ...project, status: 'done' } };
+        }
+        if (path === 'uiReferenceProjects')
+          return { data: [project], meta: { total: 1 } };
+        return { data: project };
+      }),
+    );
+    // A shared link or a reload brings the question back, and only the question.
+    const question = await screen.findByRole('alertdialog');
+    expect(question).toHaveTextContent(`Complete “${project.name}”?`);
+    expect(moves).toEqual([]);
+    // Cancel closes it without a change; asking again and confirming moves the project.
+    await user.click(
+      within(question).getByRole('button', { name: copy.cancel }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+    expect(moves).toEqual([]);
+    await user.click(
+      await screen.findByRole('button', { name: copy.transition_complete }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: copy.transition_complete,
+      }),
+    );
+    await waitFor(() => expect(moves).toEqual([{ transition: 'complete' }]));
+    // The status diagram observes its size: unmount it while the test's ResizeObserver stand-in is still in place.
+    view.unmount();
+  });
 });

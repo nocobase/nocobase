@@ -4,6 +4,8 @@
 // offers (no button for the others), apart from the Edit form; AlertDialog to confirm a transition that ends the work;
 // PendingButton; the status history as a timeline (from → to, who, when); and LifecycleDiagram with the current status
 // highlighted. LifecycleDiagram draws a record's own lifecycle; FlowDiagram (settings.tsx) draws any other graph.
+// The open confirmation is `?confirm=<transition>` in the URL, so a reload or a shared link reopens the question and
+// the browser's back closes it; the status changes only when the question's own button is pressed.
 import {
   ApiClientError,
   useApiClient,
@@ -14,6 +16,7 @@ import { useAuthentication } from '@nocobase/app-plugin-authentication/client';
 import { useLocale, useTranslation } from '@nocobase/i18n/client';
 import { ArrowRightIcon } from 'lucide-react';
 import { useState, type ReactElement } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { LifecycleDiagram } from '#components/lifecycle-diagram';
 import { Loading } from '#components/loading';
 import { PendingButton } from '#components/pending-button';
@@ -126,8 +129,34 @@ function ProjectStatusActions({
     scope: `${session?.user.id}:uiReference:transition:${project.id}`,
   });
   const [running, setRunning] = useState<string>();
-  const [confirming, setConfirming] = useState<ProjectTransition>();
+  const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const transitions = availableTransitions(project.status);
+  // Only a transition this status offers and that asks first can be open; any other `confirm` is ignored.
+  const confirming = transitions.find(
+    (transition) =>
+      transition.confirm && transition.name === params.get('confirm'),
+  );
+  const setConfirming = (transition: ProjectTransition | undefined) => {
+    // Closing a question this page opened goes back in history, so Back afterwards does not reopen it; one opened
+    // from a link closes by removing `confirm` in place.
+    if (!transition && (location.state as ConfirmState | null)?.confirm) {
+      void navigate(-1);
+      return;
+    }
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (transition) next.set('confirm', transition.name);
+        else next.delete('confirm');
+        return next;
+      },
+      transition
+        ? { state: { confirm: true } satisfies ConfirmState }
+        : { replace: true },
+    );
+  };
   if (!transitions.length) return null;
   const fire = async (transition: ProjectTransition) => {
     setRunning(transition.name);
@@ -166,7 +195,7 @@ function ProjectStatusActions({
         ),
       });
     } finally {
-      setConfirming(undefined);
+      if (confirming) setConfirming(undefined);
       setRunning(undefined);
     }
   };
@@ -278,4 +307,9 @@ function StatusHistory({
       ))}
     </ol>
   );
+}
+
+/** History state of an entry that opened a confirmation. */
+interface ConfirmState {
+  readonly confirm?: boolean;
 }
