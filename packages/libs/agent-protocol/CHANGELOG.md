@@ -1,5 +1,15 @@
 # @nocobase/agent-protocol
 
+## 0.1.0-beta.27
+
+### Minor Changes
+
+- 049ce37: Support configurable CLI distribution paths and package installed Node.js CLI products with `nocobase cli build --package`.
+
+### Patch Changes
+
+- b2eb716: Keep reporting events for long tool titles, and stop the agent with a visible failure reason if the server rejects an event batch.
+
 ## 0.1.0-beta.26
 
 ### Patch Changes

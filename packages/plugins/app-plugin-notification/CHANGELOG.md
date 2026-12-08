@@ -1,5 +1,19 @@
 # @nocobase/app-plugin-notification
 
+## 2.0.0-beta.15
+
+### Minor Changes
+
+- dd350ad: Allow contributors to provide editable, localized application templates in notification settings. Administrators can preview, update or restore each default title and body.
+- f9cda9a: Support sender-managed notification kinds with explicit channel selection per event.
+
+### Patch Changes
+
+- Updated dependencies [246e624]
+- Updated dependencies [d42346c]
+  - @nocobase/app-server@5.0.0-beta.16
+  - @nocobase/app-plugin-authentication@2.0.0-beta.29
+
 ## 2.0.0-beta.14
 
 ### Patch Changes
