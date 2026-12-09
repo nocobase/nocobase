@@ -226,7 +226,7 @@ export const useMobileActionDrawerStyle = genStyleHook('nb-mobile-action-drawer'
       },
 
       '.nb-mobile-action-drawer-footer': {
-        padding: '8px var(--nb-mobile-page-tabs-content-padding)',
+        padding: '8px var(--nb-mobile-page-tabs-content-padding, 12px)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'flex-end',
