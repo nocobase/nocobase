@@ -11,7 +11,7 @@ import { withOpenApiApplication } from '../../lib/openapi-runtime.ts';
 export default class OpenApiCheck extends AppCommand {
   static override summary = 'Check the application’s OpenAPI document.';
   static override description =
-    'Starts the application on temporary SQLite databases without listening for HTTP requests. Reports incomplete route declarations, duplicate operation IDs and schema problems with fixes. Checks application routes by default and exits non-zero if it finds a problem.';
+    'Starts the application with temporary SQLite databases and in-process queues, jobs and realtime messaging without listening for HTTP requests. Reports incomplete route declarations, duplicate operation IDs and schema problems with fixes. Checks application routes by default and exits non-zero if it finds a problem.';
 
   static override flags: { all: Interfaces.BooleanFlag<boolean> } = {
     all: Flags.boolean({

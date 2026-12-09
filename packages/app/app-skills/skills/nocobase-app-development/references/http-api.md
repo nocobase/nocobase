@@ -258,7 +258,7 @@ The application generates an OpenAPI 3.1 document from its routes and serves it 
 
 ### Reading the document
 
-From the application directory, run `pnpm nocobase openapi export --output openapi.json` to read its OpenAPI JSON locally. Omit `--output` to write the document to stdout. The command starts the application on fresh SQLite databases using its migrations and seeds, so it needs neither a running server nor an API key. The running server can also describe schema or configuration changes made only to that instance's data. If an application depends on externally managed database tables or dialect-specific migrations, its runtime may need a SQLite-compatible fixture to start for offline inspection.
+From the application directory, run `pnpm nocobase openapi export --output openapi.json` to read its OpenAPI JSON locally. Omit `--output` to write the document to stdout. Both OpenAPI commands start the application on fresh SQLite databases using its migrations and seeds, with in-process queue, job and realtime backends. Export can run without a server or API key. The running server can also describe schema or configuration changes made only to that instance's data. If an application depends on externally managed database tables or dialect-specific migrations, its runtime may need a SQLite-compatible fixture to start for offline inspection.
 
 Compare the export with `/api/swagger` using the same application configuration. For example, the default authentication cookie name includes the server's port, and the development proxy can give the backend a different port from the public entry URL. An explicit `auth.advanced.cookiePrefix` keeps that name stable across those runtimes.
 

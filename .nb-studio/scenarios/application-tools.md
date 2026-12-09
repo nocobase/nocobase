@@ -70,7 +70,7 @@ function: Application setup and operations
   {
     "key": "application-tools.export-api-document",
     "title": "An app developer exports the API document without starting a server",
-    "expected": "The chosen output file contains the OpenAPI document for the application's operations and schemas."
+    "expected": "The chosen output file contains the application's OpenAPI operations and schemas while the configured PostgreSQL and Redis services are unavailable."
   },
   {
     "key": "application-tools.database-migrate",

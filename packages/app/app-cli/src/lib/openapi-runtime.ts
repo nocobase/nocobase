@@ -28,6 +28,13 @@ export async function withOpenApiApplication<T>(
             env: { APP_STORAGE_DIR: path.join(directory, 'storage') },
           }),
         createApp: async (runtime) => {
+          // Providers start consumers during boot. Use the built-in backends so no offline command
+          // can consume shared work or reuse an explicitly configured on-disk queue or jobs snapshot.
+          runtime.config.overrideRuntimeValues({
+            queue: {},
+            jobs: {},
+            'realtime.broker': { adapter: 'inMemory' },
+          });
           const database = runtime.config.get<AppDatabaseConfig>('database');
           if (database && database.default !== 'none') {
             // Copy schema sources and connection names only. Connection URLs, filenames and custom drivers

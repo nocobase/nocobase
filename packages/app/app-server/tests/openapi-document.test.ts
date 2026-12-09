@@ -680,6 +680,10 @@ describe('API routes behind a runtime dispatcher', () => {
       hidden: false,
       reason: 'A plain function handler.',
     });
+    expect(await findApiDocumentProblems(app)).toContainEqual({
+      message: 'ALL /api/settings/handWritten: A plain function handler.',
+      fix: expect.stringContaining('addApiRouter'),
+    });
   });
 
   it('drops a registration it is told to remove', async () => {

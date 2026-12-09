@@ -9,7 +9,7 @@ import { withOpenApiApplication } from '../../lib/openapi-runtime.ts';
 export default class OpenApiExport extends AppCommand {
   static override summary = 'Export the application’s OpenAPI document.';
   static override description =
-    'Starts the application on temporary SQLite databases and exports the JSON document used by /api/swagger. No running server or API key is required.';
+    'Starts the application with temporary SQLite databases and in-process queues, jobs and realtime messaging, then exports the JSON document used by /api/swagger. No running server or API key is required.';
 
   static override flags: { output: Interfaces.OptionFlag<string | undefined> } =
     {
