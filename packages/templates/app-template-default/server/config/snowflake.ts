@@ -8,6 +8,7 @@ import { SNOWFLAKE_EPOCH_SECONDS } from '@nocobase/snowflake';
 
 const snowflake: AppConfigFactory<SnowflakeIdGeneratorConfig> = defineAppConfig(
   {
+    bootstrap: true,
     defaults: { workerId: 0, epoch: SNOWFLAKE_EPOCH_SECONDS },
     env: {
       SNOWFLAKE_WORKER_ID: envInteger('workerId', {

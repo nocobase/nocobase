@@ -38,6 +38,8 @@ export interface AppConfigAccessor {
   reload(): Promise<AppConfigReloadResult>;
   /** Issues the sections' declared rules find; an accessor without declared rules may omit it. */
   validate?(): Promise<readonly ConfigIssue[]>;
+  /** Checks subscriptions once providers have registered their listeners. */
+  subscriptionIssues?(): readonly ConfigIssue[];
   /** Values the sections publish to the browser; an accessor without declared rules may omit it. */
   publicValues?(): ConfigMap;
   /** Every published path in full, such as `auth.emailAndPassword.disableSignUp`. */

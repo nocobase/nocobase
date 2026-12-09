@@ -18,6 +18,9 @@ import {
   envInteger,
   envString,
 } from '@nocobase/app-server/config';
+import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
+import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
+import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import { configTextRevision } from '@nocobase/config/yaml-editor';
 
 import AppConfigGet from '../src/commands/config/get.ts';
@@ -98,13 +101,21 @@ async function createApplication(
       }),
       logging: defineAppConfig({ defaults: { level: 'info' } }),
       mailers: defineAppConfig({ defaults: {} }),
-      drive: defineAppConfig({ defaults: { main: { driver: 'local' } } }),
+      drive: defineAppConfig({
+        defaults: { main: { driver: 'local' } },
+        variants: { '*': { by: 'driver', fields: { local: ['location'] } } },
+      }),
       caching: defineAppConfig({
         defaults: { providers: { main: { driver: 'memory' } } },
+        variants: {
+          'providers.*': { by: 'driver', fields: { memory: ['maxSize'] } },
+        },
       }),
-      database: defineAppConfig({
-        defaults: { connections: { main: { database: 'example' } } },
-      }),
+      database: defineAppDatabaseConfig(() => ({
+        connections: {
+          main: { dialect: 'postgres', database: 'example' },
+        },
+      })),
       notification: defineAppConfig({ defaults: {} }),
       i18n: defineAppConfig({ defaults: {} }),
     });
@@ -454,6 +465,74 @@ describe('config set --json', () => {
 });
 
 describe('configuration file commands', () => {
+  it('recognizes new caching providers without application variant declarations', async () => {
+    const { rootDir, configFile } = await createApplication({
+      file: 'caching:\n  providers: {}\n',
+    });
+    await writeFile(
+      path.join(rootDir, 'package.json'),
+      JSON.stringify({ name: '@example/config-set' }),
+    );
+    const command = bindAppCommand(AppConfigSet, {
+      rootDir,
+      loadRuntime: () =>
+        resolveStandaloneAppRuntime(
+          {
+            createAppConfig: () => new AppConfig().loadFile(configFile),
+            plugins: defineServerPlugins([]),
+            serviceProviders: [],
+            routes: [],
+          },
+          { rootDir, prepareDatabaseDrivers: false },
+        ),
+    });
+    const assignments = [
+      'caching.providers.local.driver=memory',
+      'caching.providers.local.maxSize=50',
+      'caching.providers.remote.driver=redis',
+      'caching.providers.remote.host=cache.internal',
+    ];
+
+    for (const flags of [['--dry-run'], []]) {
+      const output = await runAppCommand(command, [
+        ...assignments,
+        ...flags,
+        '--json',
+      ]);
+      expect(output.json()).toMatchObject({ ok: true, warnings: [] });
+    }
+    expect(await readFile(configFile, 'utf8')).toContain('maxSize: 50');
+  });
+
+  it('uses the requested dialect for a batch preview and the effective dialect for a write', async () => {
+    const fixture = await createApplication({
+      file: FILE.replace('postgres', 'mysql'),
+    });
+    const actual = await runConfigSet({
+      ...fixture,
+      assignments: [
+        'database.connections.main.host=x',
+        'database.connections.main.filename=x',
+      ],
+    });
+    expect(actual.warnings).toEqual([
+      'database.connections.main.filename does not belong to dialect=mysql.',
+    ]);
+    const preview = await runConfigSet({
+      ...fixture,
+      dryRun: true,
+      assignments: [
+        'database.connections.main.database=x',
+        'database.connections.main.dialect=sqlite',
+        'database.connections.main.filename=y',
+      ],
+    });
+    expect(preview.warnings).toEqual([]);
+    expect(await readFile(fixture.configFile, 'utf8')).toContain(
+      'dialect: mysql',
+    );
+  });
+
   it('warns only about new keys outside the effective config, open maps and variants', async () => {
     const fixture = await createApplication({
       environment: { APP_SERVER_NAME: 'environment-name' },

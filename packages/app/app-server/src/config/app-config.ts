@@ -21,7 +21,13 @@ import type {
   AppConfigSource,
 } from './app-config-types.js';
 import type { AppPaths } from './types.js';
-import type { AppConfigRules } from './define-app-config.js';
+import {
+  mergeAppConfigRules,
+  normalizeAppConfigRules,
+  type AppConfigRuleInput,
+  type AppConfigRules,
+} from './define-app-config.js';
+import { missingSubscriptionIssues } from './declaration-issues.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import {
   AppConfigInvalidError,
@@ -112,24 +118,33 @@ export class AppConfig {
     this.current = next;
   }
 
-  /**
-   * Registers the validators and public paths sections declare, as collected by `defaultAppConfigs`. A section
-   * registered twice keeps both sets: every validator runs and the public paths are combined.
-   */
-  public defineSections(sections: ReadonlyMap<string, AppConfigRules>): void {
+  /** Registers declared rules. Repeated registrations keep all validators and merge the section's metadata. */
+  public defineSections(
+    sections: ReadonlyMap<string, AppConfigRuleInput>,
+  ): void {
     for (const [section, rules] of sections) {
       const existing = this.sections.get(section);
       this.sections.set(
         section,
         existing
-          ? {
-              validators: [...existing.validators, ...rules.validators],
-              public: [...new Set([...existing.public, ...rules.public])],
-              env: { ...existing.env, ...rules.env },
-            }
-          : rules,
+          ? mergeAppConfigRules(existing, rules)
+          : normalizeAppConfigRules(rules),
       );
     }
+  }
+
+  public sectionRules(): ReadonlyMap<string, AppConfigRules> {
+    return new Map(this.sections);
+  }
+
+  /** Subscription diagnostics become available once the application's providers are ready. */
+  public subscriptionIssues(): readonly ConfigIssue[] {
+    if (this.sections.size === 0) return [];
+    return missingSubscriptionIssues(
+      this.requireCurrent().raw(),
+      this.sections,
+      (section) => (this.listeners.get(section)?.size ?? 0) > 0,
+    );
   }
 
   /**
@@ -209,6 +224,7 @@ export class AppConfig {
     return validateConfigSections(
       this.requireCurrent().raw(),
       this.overrides.raw(),
+      this.defaults.raw(),
       this.sections,
     );
   }
@@ -276,6 +292,7 @@ export class AppConfig {
     const issues = await validateConfigSections(
       next.raw(),
       this.overrides.raw(),
+      this.defaults.raw(),
       this.sections,
     );
     if (issues.some((issue) => issue.level === 'error')) {

@@ -222,9 +222,9 @@ export function defineApiConfig(
         ? (definition.validate as readonly ConfigValidator<ApiConfig>[])
         : [definition.validate as ConfigValidator<ApiConfig>];
   return defineAppConfig<ApiConfig>({
+    ...definition,
     defaults: definition.defaults ?? {},
     validate: [validateApiConfig, ...extra],
-    ...(definition.public ? { public: definition.public } : {}),
     env: { ...API_ENVIRONMENT, ...definition.env },
   });
 }

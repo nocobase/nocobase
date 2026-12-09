@@ -22,7 +22,46 @@ export const validateDriveConfig: ConfigValidator<AppDriveConfig> = (
 /** Register Drive's built-in rules before application configuration is validated. */
 export function registerDriveConfig(config: AppConfig): void {
   config.defineSections(
-    new Map([['drive', { validators: [validateDriveConfig], public: [] }]]),
+    new Map([
+      [
+        'drive',
+        {
+          validators: [validateDriveConfig],
+          public: [],
+          variants: {
+            'disks.*': {
+              by: 'driver',
+              fields: {
+                fs: ['location', 'visibility', 'url', 'maxFileSizeMb'],
+                s3: [
+                  'bucket',
+                  'region',
+                  'endpoint',
+                  'cdnUrl',
+                  'forcePathStyle',
+                  'supportsACL',
+                  'encryption',
+                  'credentials',
+                  'visibility',
+                  'maxFileSizeMb',
+                ],
+                oss: [
+                  'region',
+                  'bucket',
+                  'internal',
+                  'domain',
+                  'timeout',
+                  'visibility',
+                  'supportsACL',
+                  'credentials',
+                  'maxFileSizeMb',
+                ],
+              },
+            },
+          },
+        },
+      ],
+    ]),
   );
 }
 

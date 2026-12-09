@@ -19,6 +19,7 @@ const EXPECTED_IDS = [
   'collections:generate',
   'commands',
   'config:check',
+  'config:manifest',
   'config:env',
   'config:get',
   'config:init',
