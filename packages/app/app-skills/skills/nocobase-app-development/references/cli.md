@@ -18,9 +18,12 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | Create `config.yml` for a new checkout                                | `pnpm nocobase config init` (`--dialect <name>` when several drivers are installed)    |
 | Change a configuration value, or read a secret from the environment   | `pnpm nocobase config set key=value`, `--from-env` for secrets                         |
+| Read effective configuration values and their sources                 | `pnpm nocobase config get [path...]`                                                   |
+| Remove YAML configuration values                                      | `pnpm nocobase config unset path` (add `--entry` for a whole map)                      |
 | Confirm the configuration before starting                             | `pnpm nocobase config check`                                                           |
 | See which environment variables the application reads                 | `pnpm nocobase config env`                                                             |
 | Describe every variable for a deployment (`dist/variables.json`)      | `pnpm nocobase config variables`, `--out <file>` to write it                           |
+| Describe section rules and path types (`dist/config-manifest.json`)   | `pnpm nocobase config manifest`, `--out <file>` to write it                            |
 | Apply new migrations and seeds                                        | `pnpm nocobase db apply`                                                               |
 | Undo or rerun the latest migration batch while its branch is open     | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                   |
 | Start the schema over from empty                                      | `pnpm nocobase db reset` — destructive, see below                                      |
@@ -54,6 +57,26 @@ Every command listed takes `--connection <name>` or `--all` where connections ap
 - **Preview first.** `db apply`, `db rollback`, `db redo`, `db reset`, `db repair`, `plugin register`, `plugin unregister`, `plugin remove`, `plugin update`, `package remove` and `skills sync` take `--dry-run`: it changes nothing — it does not even create a SQLite file that does not exist yet — answers `status: "success-noop"`, and returns the plan in `result` — for the `db` commands `result.plan`, one entry per connection and kind with its `action` and the task names. Use it before any change whose effect you have not already confirmed with the user.
 - **Destructive commands need `--force` outside a terminal.** `db reset`, `db rollback`, `db redo` and `db repair` ask for confirmation interactively and refuse without `--force` in CI or any non-interactive shell, which is how an agent runs them: `error.code` is `FORCE_REQUIRED` (exit 2), `error.details.plan` is exactly what the command would do, and `error.suggestions` carry the `--force` and `--dry-run` forms. Do not add `--force` on your own initiative to get past that refusal: `db reset` drops every managed table. Show the user the plan, ask, and never run it against a database whose data matters. `db unlock --force` releases a lock that is still sending heartbeats, which lets a second run start beside a live one — only do it when the user confirms the other run is gone. A command that finds the lock held fails with `DATABASE_LOCKED`; `error.details` names the holder (`lockedBy`, `heartbeatAt`, whether it `expired`), and the suggestions say whether unlocking needs `--force`. Waiting and retrying is the usual answer.
 - **Do not start the application to run a command.** CLI commands work on files and the database directly; none of them needs `pnpm dev` running.
+
+## Reading and editing application configuration
+
+The commands load the application configuration without starting the server. `config get [path...]` shows effective leaf values and their sources. Omit the paths to list everything, or select a map to expand its leaves. `config set <key=value...>` writes YAML scalars in one batch. Use `--from-env` with the environment variable name for secrets. A set can create child keys beneath an empty YAML value such as `mailers:`. Setting a leaf to `null` writes a null value. `config unset <path...>` removes keys in one batch and keeps empty parent maps. Add `--entry` to remove a whole map. Edit JSON and TOML files directly.
+
+Read these fields under `result.data` when using `--json`.
+
+| Command        | Fields                                                                                                                                                                                                                                                                                      |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `config get`   | `revision`, `items: [{ path, value, source, variable?, secret? }]` and `missing`. Sources are `defaults`, `file` or `env`. Secret values appear as `[redacted]`, including whole maps marked as secret. A custom environment source added in `config/index.ts` currently appears as `file`. |
+| `config set`   | `configFile`, `revision`, `changed`, `created`, `unchanged`, `unknownToDefaults`, `shadowed: [{ path, variable? }]` and `unconfirmed`. The original `result.configFile` and `result.changed` fields are also available.                                                                     |
+| `config unset` | `configFile`, `revision`, `removed`, `missing`, `fallback`, `shadowed: [{ path, variable? }]` and `unconfirmed`. The `fallback` object maps removed paths to `default`, `env` or `none`.                                                                                                    |
+
+Connection URLs with an embedded password are masked in full. Sensitive URL query parameters and connection string properties are masked in place. Other fields that contain the exact same secret value are also masked.
+
+Both write commands accept `--dry-run` and `--if-revision <revision>`. A dry run adds `planned: [{ path, op, created }]` and returns the current file revision. A write returns the resulting file revision. A successful `config get --json` returns `status: "success"`. Earlier versions returned `"success-noop"` for reads. The write commands return `"success-noop"` for previews, identical assignments and removals of missing paths. A stale revision yields `REVISION_CONFLICT` with `error.details.currentRevision`. `shadowed` identifies paths still supplied by another source, and `unconfirmed` names paths whose effective value could not be confirmed.
+
+For an agent-driven edit, run `pnpm nocobase config get --json` → preview the write with `--dry-run --json` → write with `--if-revision <revision> --json` using the revision from the read → check `shadowed` and, for removals, `fallback`.
+
+When switching a database connection's `dialect` or `driver`, use `config init` to generate a fresh connection definition. Use `--config` to write it to a separate file if you need to retain the rest of your configuration. Changing individual fields with `config set` can leave fields from the old variant, such as SQLite's `filename` in a MySQL connection.
 
 ## Reading the data model
 

@@ -210,6 +210,37 @@ describe('Sandbox CLI public parser/request compatibility (adapter contracts, no
     expect(send).toHaveBeenCalledTimes(1);
   });
 
+  it('explains a refused run credential in both CLI output formats', async () => {
+    const bash = shell([command], async () =>
+      Response.json(
+        {
+          error: {
+            code: 403,
+            status: 'PERMISSION_DENIED',
+            reason: 'CREDENTIAL_NOT_ACCEPTED',
+            domain: 'authentication',
+            message: 'This endpoint does not accept this credential.',
+          },
+        },
+        { status: 403 },
+      ),
+    );
+    const message = 'This endpoint is not open to the built-in agent.';
+    const json = await bash.exec('acme record update abc --json');
+    expect(JSON.parse(json.stdout)).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CREDENTIAL_NOT_ACCEPTED',
+        message: expect.stringContaining(message),
+        details: { httpStatus: 403 },
+      },
+    });
+    const plain = await bash.exec('acme record update abc');
+    expect(plain.exitCode).toBe(json.exitCode);
+    expect(plain.stderr).toContain(message);
+    expect(plain.stderr).toContain('CREDENTIAL_NOT_ACCEPTED');
+  });
+
   it('refuses real downloads and confirmation requirements without sending or automatically adding --yes', async () => {
     const send = vi.fn<CommandSurface['send']>();
     const bash = shell(

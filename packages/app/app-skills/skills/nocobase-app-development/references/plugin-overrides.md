@@ -25,7 +25,7 @@ The command copies each unit's source file to the path it has in the plugin and 
 In a copy:
 
 - Keep the first line. It records where the copy came from, and the command owns it.
-- A page keeps `useTranslation('<package>')` for the plugin's text. Text the application adds is a key of the application's own, called as `t('orders.phone', { ns: APP_NS })` with `APP_NS` from `@nocobase/i18n/client`.
+- A page that translates the plugin's text keeps `useTranslation('<package>')`. Text the application adds is a key of the application's own, called as `t('orders.phone', { ns: APP_NS })` with `APP_NS` from `@nocobase/i18n/client`.
 - A route keeps its method, its path and the order of its middleware, sign-in and permission first, and registers nothing else. Add to what it accepts and returns by extending the plugin's schemas with `.extend()`, and write added data in the same transaction as the plugin's change.
 - A page that shows or saves more needs its endpoints to return and accept more: eject those too.
 - What several copies share is ordinary application code under `server/` or `client/`. A route copy imports it by a relative path, because the server has no `#` aliases.

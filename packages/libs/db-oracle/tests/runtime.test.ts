@@ -1,7 +1,12 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
+import { expectTypeOf } from 'vitest';
 import { createRequire } from 'node:module';
 import knex from 'knex';
 import { describe, expect, it, vi } from 'vitest';
-import oracle from '../src/index.js';
+import oracle, {
+  connectionConfigFields,
+  type OracleConnectionConfig,
+} from '../src/index.js';
 
 const require = createRequire(import.meta.url);
 const oracledb = require('oracledb') as {
@@ -280,4 +285,11 @@ describe('oracle runtime strategy', () => {
       'app',
     ]);
   });
+});
+
+it('lists every typed Oracle connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof OracleConnectionConfig>();
 });

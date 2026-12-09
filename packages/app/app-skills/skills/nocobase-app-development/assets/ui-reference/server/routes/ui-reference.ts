@@ -14,6 +14,7 @@ import {
   apiErrorResponses,
   apiValidator,
   type AppRouteContribution,
+  cliRoute,
   dataResponse,
   defineApiRoutes,
   describeRoute,
@@ -24,7 +25,7 @@ import {
   defineFileRepositoryApiRoutes,
   serverFileRepositoryManagerToken,
 } from '@nocobase/app-plugin-file/server';
-import { Hono, type Context } from 'hono';
+import { Hono, type Context, type Next } from 'hono';
 import { z } from 'zod';
 import { uiReferenceExportsToken } from '../providers/ui-reference-exports.js';
 import {
@@ -255,6 +256,15 @@ const access = {
   action: 'access',
 } as const;
 
+/** The business action the Agent's read commands name; `server/providers/cli-action-gate.ts` maps it to the page grant. */
+const AGENT_READ_ACTION = 'uiReference/read';
+/** The list and detail reads keep the browser and API key callers and add the Agent's run token. */
+const agentReadSecurity: { [scheme: string]: string[] }[] = [
+  { cookieAuth: [] },
+  { apiKeyAuth: [] },
+  { runToken: [] },
+];
+
 // The page grant manages this reference dataset; no role receives it automatically.
 export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   // Projects and their tasks are two resources behind the same page grant.
@@ -283,18 +293,18 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   const connection = app.container.resolve(databaseManagerToken).connection();
   const service = new UiReferenceService(connection);
   const taskService = new UiReferenceTaskService(connection);
-  for (const resource of [router, tasks])
-    resource.use(
-      '*',
-      app.container
-        .resolve(authenticationToken)
-        .required({ scopedKeys: false }),
-      app.container.resolve(authorizationToken).middleware(),
-      async (c, next) => {
-        await c.get('authz').require(access);
-        await next();
-      },
-    );
+  const auth = app.container.resolve(authenticationToken);
+  // The list and detail reads accept scoped credentials, the built-in Agent's run token included; every other
+  // route keeps a signed-in person's credential. All of them check the same page grant.
+  const agentRead = auth.required({ scopedKeys: true });
+  const person = auth.required({ scopedKeys: false });
+  const authorize = [
+    app.container.resolve(authorizationToken).middleware(),
+    async (c: Context<AuthEnv & AuthorizationEnv>, next: Next) => {
+      await c.get('authz').require(access);
+      await next();
+    },
+  ] as const;
   /** One idempotent write under the caller's key: a retry after a lost response replays the first result. */
   const mutate = <T>(
     c: Context<AuthEnv & AuthorizationEnv>,
@@ -325,9 +335,16 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
     });
   router.get(
     '/',
+    agentRead,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsList',
+      security: agentReadSecurity,
+      ...cliRoute({
+        command: 'ui-reference projects list',
+        action: AGENT_READ_ACTION,
+      }),
       summary: 'List projects',
       description:
         'Requires ui-reference page access. Returns at most 100 projects (only `ids`, comma-separated, when given) whose name contains `q` and whose status equals `status`, ordered by ID or by `sort` (`name`, `dueDate` or `amount`) and `order`, with the matching total.',
@@ -343,9 +360,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/settings',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceSettingsGet',
+      'x-agent-read-opt-out':
+        'Page settings for the people who manage the example; the Agent has no use for them.',
       summary: 'Read the project settings',
       description:
         'Requires ui-reference page access. Returns the defaults before the first save.',
@@ -355,6 +376,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.patch(
     '/settings',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceSettingsUpdate',
@@ -376,9 +399,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/overview',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceOverviewGet',
+      'x-agent-read-opt-out':
+        'The overview totals come from the project list, which the Agent can read.',
       summary: 'Read the project overview',
       description:
         'Requires ui-reference page access. Returns project counts and amounts per status, task counts per status, and the five open projects due next.',
@@ -388,6 +415,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/batch',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsBatchUpdate',
@@ -409,9 +438,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/drafts/current',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftGet',
+      'x-agent-read-opt-out': "The signed-in person's own wizard draft.",
       summary: "Read the caller's wizard draft",
       description:
         "Requires ui-reference page access. Returns the caller's unfinished project wizard, or null.",
@@ -421,6 +453,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.put(
     '/drafts/current',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftSave',
@@ -443,6 +477,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.delete(
     '/drafts/current',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftDelete',
@@ -458,6 +494,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/drafts/current/complete',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceDraftComplete',
@@ -480,9 +518,16 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id',
+    agentRead,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsGet',
+      security: agentReadSecurity,
+      ...cliRoute({
+        command: 'ui-reference projects get',
+        action: AGENT_READ_ACTION,
+      }),
       summary: 'Read a project',
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
@@ -491,6 +536,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsCreate',
@@ -513,6 +560,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.patch(
     '/:id',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsUpdate',
@@ -536,6 +585,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/:id/transitions',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsTransition',
@@ -563,9 +614,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/history',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsHistory',
+      'x-agent-read-opt-out':
+        'Read with the project on its page; the Agent reads the project itself.',
       summary: "List a project's status changes",
       description:
         'Requires ui-reference page access. Returns the latest 50 changes, newest first, each with who made it.',
@@ -580,9 +635,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/files',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceProjectsFiles',
+      'x-agent-read-opt-out':
+        'File metadata for the project page; the Agent reads the project itself.',
       summary: "List a project's uploaded files",
       description:
         'Requires ui-reference page access. Returns the files uploaded in its form, each with its content URL for previews and downloads.',
@@ -599,9 +658,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/budget',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceBudgetGet',
+      'x-agent-read-opt-out':
+        'Budget lines are edited on their own page; the project carries the total the Agent reads.',
       summary: "Read a project's budget",
       description:
         'Requires ui-reference page access. Returns the project, its budget lines in order and their total.',
@@ -613,6 +676,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.put(
     '/:id/budget',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceBudgetSave',
@@ -635,9 +700,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/attachments',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceAttachmentsList',
+      'x-agent-read-opt-out':
+        'Files the system attached, listed for the project page.',
       summary: "List a project's files",
       description:
         'Requires ui-reference page access. Returns the files newest first, without their contents.',
@@ -652,9 +721,12 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/attachments/:attachmentId/file',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceAttachmentsFile',
+      'x-agent-read-opt-out': 'Downloads a file for a signed-in person.',
       summary: 'Download a file',
       description:
         'Requires ui-reference page access. Answers the file as an attachment.',
@@ -677,9 +749,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.get(
     '/:id/exports',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceExportsList',
+      'x-agent-read-opt-out':
+        'Export jobs belong to the person who started them.',
       summary: "List a project's exports",
       description:
         'Requires ui-reference page access. Returns the latest five exports, newest first.',
@@ -694,6 +770,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   router.post(
     '/:id/exports',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceExportsCreate',
@@ -720,9 +798,16 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.get(
     '/',
+    agentRead,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksList',
+      security: agentReadSecurity,
+      ...cliRoute({
+        command: 'ui-reference tasks list',
+        action: AGENT_READ_ACTION,
+      }),
       summary: 'List tasks',
       description:
         "Requires ui-reference page access. Returns at most 100 tasks whose title contains `q` and whose status equals `status`, most recently changed first, each with its project's name, and the matching total.",
@@ -733,9 +818,13 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.get(
     '/assignees',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksAssignees',
+      'x-agent-read-opt-out':
+        'Lists people for the assignee picker, which only a signed-in person uses.',
       summary: 'List the people a task can be assigned to',
       description: `Requires ui-reference page access. Returns at most 20 enabled users holding the \`${ASSIGNEE_ROLE.key}\` role whose name contains \`q\`; an empty list when nobody holds it yet.`,
       responses: {
@@ -749,9 +838,16 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.get(
     '/:id',
+    agentRead,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksGet',
+      security: agentReadSecurity,
+      ...cliRoute({
+        command: 'ui-reference tasks get',
+        action: AGENT_READ_ACTION,
+      }),
       summary: 'Read a task',
       responses: { 200: dataResponse(Task), ...apiErrorResponses },
     }),
@@ -761,6 +857,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.post(
     '/',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksCreate',
@@ -785,6 +883,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.patch(
     '/:id',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksUpdate',
@@ -811,6 +911,8 @@ export const uiReferenceRoutes = defineApiRoutes(async (app: Application) => {
   );
   tasks.post(
     '/:id/status',
+    person,
+    ...authorize,
     describeRoute({
       tags: ['Examples'],
       operationId: 'uiReferenceTasksSetStatus',

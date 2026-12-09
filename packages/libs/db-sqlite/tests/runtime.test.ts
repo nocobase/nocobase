@@ -1,9 +1,15 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
+import { expectTypeOf } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import knex from 'knex';
 import { describe, expect, it, vi } from 'vitest';
-import sqlite from '../src/index.js';
+import sqlite, {
+  connectionConfigAliases,
+  connectionConfigFields,
+  type SqliteConnectionConfig,
+} from '../src/index.js';
 
 function createRuntime() {
   const client = knex({ client: 'better-sqlite3', useNullAsDefault: true });
@@ -152,4 +158,12 @@ describe('sqlite runtime strategy', () => {
       await rm(root, { recursive: true, force: true });
     }
   });
+});
+
+it('lists every typed Sqlite connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof SqliteConnectionConfig>();
+  expect(connectionConfigAliases).toEqual({ database: 'filename' });
 });

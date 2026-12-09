@@ -58,6 +58,11 @@ function: Application setup and operations
     "permission": true
   },
   {
+    "key": "application-tools.agent-read-access-check",
+    "title": "An app developer verifies agent access for business reads",
+    "expected": "The API check names each application-owned GET route missing both run token access and an opt-out on the endpoint itself, including hidden routes and routes under a prefix with a shared opt-out."
+  },
+  {
     "key": "application-tools.database-migrate",
     "title": "An app operator applies pending database migrations",
     "expected": "The application reports the migrations as applied and can read previously stored data."

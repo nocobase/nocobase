@@ -1,5 +1,11 @@
 # @nocobase/worker-thread
 
+## 0.1.0-beta.1
+
+### Patch Changes
+
+- c54e4d8: Preserve inferred host method types so callers can verify Worker RPC compatibility at compile time.
+
 ## 0.1.0-beta.0
 
 ### Minor Changes

@@ -1,4 +1,7 @@
 import {
+  baseConnectionConfigFields,
+  databaseConnectionConfigAliases,
+  databaseConnectionConfigFields,
   resolveDatabaseDriver,
   type ConnectionConfig,
   type DatabaseDriverRegistration,
@@ -6,14 +9,23 @@ import {
 
 import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 
-import type {
-  AppConfigFactory,
-  ConfigValidator,
+import {
+  mergeAppConfigRules,
+  normalizeAppConfigRules,
+  type AppConfigFactory,
+  type ConfigValidator,
 } from '../config/define-app-config.js';
 import type {
   AppDatabaseConfig,
   AppDatabaseConfigFromDrivers,
 } from './types.js';
+
+const databaseDriverFields = Object.fromEntries(
+  Object.entries(databaseConnectionConfigFields).map(([dialect, fields]) => [
+    dialect,
+    [...baseConnectionConfigFields, ...fields, 'migrations', 'seeds'],
+  ]),
+);
 
 type Drivers = Record<string, DatabaseDriverRegistration>;
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
@@ -101,17 +113,20 @@ export function defineAppDatabaseConfig(
   const configure = (
     runtime: Parameters<typeof factory>[0],
   ): AppDatabaseConfig => factory(runtime);
-  return Object.assign(configure, {
-    rules: {
-      validators: [
-        ...(factory.rules?.validators ?? []),
-        validateAppDatabaseConfig,
-        ...toArray(options.validate),
-      ] as readonly ConfigValidator<never>[],
-      public: factory.rules?.public ?? [],
-      env: { ...factory.rules?.env, ...options.env },
+  const rules = mergeAppConfigRules(normalizeAppConfigRules(factory.rules), {
+    validators: [validateAppDatabaseConfig, ...toArray(options.validate)],
+    public: [],
+    env: options.env,
+    bootstrap: true,
+    variants: {
+      'connections.*': {
+        by: 'dialect',
+        fields: databaseDriverFields,
+        aliases: databaseConnectionConfigAliases,
+      },
     },
   });
+  return Object.assign(configure, { rules });
 }
 
 /**

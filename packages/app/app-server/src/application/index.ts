@@ -7,6 +7,7 @@ import { Hono, type ExecutionContext } from 'hono';
 import type { AppConfigAccessor } from '../config/index.js';
 import {
   AppConfigInvalidError,
+  type ConfigIssue,
   type AppIdentityConfig,
 } from '../config/index.js';
 
@@ -164,6 +165,7 @@ export class Application<
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
   private apiRouterValue: Hono | undefined;
+  private ownApiRoutersValue: readonly Hono[] = [];
   private readonly httpMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
     [];
   private readonly apiMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
@@ -248,6 +250,11 @@ export class Application<
    */
   public get apiRouter(): Hono | undefined {
     return this.apiRouterValue;
+  }
+
+  /** Routers contributed by the application's runtime definition, available once it has started. */
+  public get ownApiRouters(): readonly Hono[] {
+    return this.ownApiRoutersValue;
   }
 
   /**
@@ -445,17 +452,19 @@ export class Application<
   }
 
   private async startServiceProviders(): Promise<void> {
-    await this.validateConfig();
+    const configIssues = await this.validateConfig();
     if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
+    this.reportConfigWarnings(configIssues);
     this.reportQueueJobPlugins();
     await this.registerLocales();
     await this.providerRegistry.bootAll();
     await this.registerRoutes();
     await this.providerRegistry.startAll();
     await this.providerRegistry.readyAll();
+    this.reportConfigWarnings(this.config.subscriptionIssues?.() ?? []);
     await this.buildSampleData();
   }
 
@@ -497,10 +506,24 @@ export class Application<
    * runtime is resolved, so commands that only read the configuration, such as `config init` and `config check`, still
    * load it and can report what is wrong.
    */
-  private async validateConfig(): Promise<void> {
+  private async validateConfig(): Promise<readonly ConfigIssue[]> {
     const issues = (await this.config.validate?.()) ?? [];
     if (issues.some((issue) => issue.level === 'error')) {
       throw new AppConfigInvalidError(issues);
+    }
+    return issues;
+  }
+
+  private reportConfigWarnings(issues: readonly ConfigIssue[]): void {
+    if (issues.length === 0) return;
+    const logger = this.container.has(loggingToken)
+      ? this.container.resolve(loggingToken).getLogger('config')
+      : undefined;
+    for (const issue of issues) {
+      if (issue.level !== 'warning') continue;
+      const message = `${issue.path} ${issue.message}`;
+      if (logger) logger.warn(message);
+      else console.warn(message);
     }
   }
 
@@ -637,6 +660,9 @@ export class Application<
     this.router.route('/api', api);
     for (const router of roots) this.router.route('/', router);
     this.apiRouterValue = api;
+    this.ownApiRoutersValue = Object.freeze(
+      apiRouters.filter(({ own }) => own).map(({ router }) => router),
+    );
     apiDocs?.attach({
       api,
       describe: () => this.describeApiDocument(),

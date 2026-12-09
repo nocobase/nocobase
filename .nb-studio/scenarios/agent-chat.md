@@ -96,6 +96,18 @@ function: Agent conversations
     "requires": ["runner"]
   },
   {
+    "key": "agent-chat.business-data-read",
+    "title": "A user asks the built-in agent to look up business data",
+    "expected": "The answer identifies the requested record from the business data available to the signed-in user.",
+    "permission": true
+  },
+  {
+    "key": "agent-chat.business-endpoint-closed",
+    "title": "A user asks the built-in agent about data behind a closed endpoint",
+    "expected": "The reply explains that the endpoint is closed to the agent and gives no result for the requested data.",
+    "permission": true
+  },
+  {
     "key": "agent-chat.usage",
     "title": "A user checks usage for a resumed agent conversation",
     "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",

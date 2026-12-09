@@ -8,8 +8,14 @@ import {
   createAppPaths,
   defaultAppConfigs,
   defineAppConfig,
+  envString,
+  isSecret,
+  matchApply,
+  readonlyReason,
+  variantOf,
   type AppConfigFactory,
 } from '../src/config/index.js';
+import { defineAppDatabaseConfig } from '../src/database/index.js';
 import type { AppRuntimeContext } from '../src/runtime/definition.js';
 import { injectSpaRuntimeHtml } from '../src/spa/index.js';
 
@@ -95,6 +101,246 @@ describe('defineAppConfig', () => {
       'currency',
       'trialDays',
     ]);
+  });
+});
+
+describe('configuration declarations', () => {
+  const variants = {
+    'items.*': {
+      by: 'driver',
+      fields: { file: ['filename'], remote: ['endpoint'] },
+      aliases: { file: { location: 'filename' } },
+    },
+  } as const;
+
+  it('defaults a new section to read-only and restart', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({ defaults: { enabled: false } }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    expect(rules).toMatchObject({
+      writable: [],
+      bootstrap: false,
+      liveMode: 'subscribe',
+      secret: [],
+      variants: {},
+    });
+    expect(matchApply(rules, 'enabled')).toBe('restart');
+  });
+
+  it('matches the most specific policy first, with declaration order breaking ties', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: {},
+        apply: {
+          '*': 'restart-all',
+          '**': 'restart',
+          'items.**': 'restart-all',
+          'items.*.enabled': 'restart',
+          '*.main.enabled': 'restart-all',
+          'items.main.enabled': 'live',
+          'items.*': 'live',
+        },
+      }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    expect(matchApply(rules, 'items.main.enabled')).toBe('live');
+    expect(matchApply(rules, 'items.main')).toBe('live');
+    expect(matchApply(rules, 'items.next.enabled')).toBe('restart');
+    expect(matchApply(rules, 'items.next.flags.enabled')).toBe('restart-all');
+    expect(matchApply(rules, 'other.path')).toBe('restart');
+    expect(matchApply({ apply: [{ '*': 'live' }] }, 'another.deep.path')).toBe(
+      'live',
+    );
+    expect(
+      matchApply(
+        { apply: [{ 'items.*.enabled': 'live', '*.main.enabled': 'restart' }] },
+        'items.main.enabled',
+      ),
+    ).toBe('live');
+  });
+
+  it('merges rule registrations and keeps the strongest apply policy at each path', async () => {
+    const first = defineAppConfig({
+      defaults: { enabled: true, items: {} },
+      writable: ['enabled'],
+      readonly: ['items.private'],
+      apply: { 'items.*': 'restart-all', '*': 'live' },
+      liveMode: 'read-on-use',
+      secret: ['private.**'],
+      env: { FEATURE_TOKEN: envString('credentials.key', { secret: true }) },
+      variants,
+    });
+    const second = defineAppConfig({
+      defaults: {},
+      writable: true,
+      readonly: ['owner'],
+      apply: { '*': 'restart', enabled: 'live' },
+      variants: { 'items.*': { by: 'driver', fields: { memory: ['limit'] } } },
+      secret: ['token'],
+      bootstrap: true,
+    });
+    const config = await createConfig({ feature: first });
+    config.defineSections(new Map([['feature', second.rules!]]));
+    const rules = config.sectionRules().get('feature')!;
+    expect(rules).toMatchObject({
+      bootstrap: true,
+      writable: ['enabled', '**'],
+      readonly: ['items.private', 'owner'],
+      secret: ['private.**', 'credentials.key', 'token'],
+      liveMode: 'subscribe',
+      variants: {
+        'items.*': {
+          fields: {
+            file: ['filename'],
+            remote: ['endpoint'],
+            memory: ['limit'],
+          },
+        },
+      },
+    });
+    expect(matchApply(rules, 'enabled')).toBe('live');
+    expect(matchApply(rules, 'owner')).toBe('restart');
+    expect(matchApply(rules, 'items.main')).toBe('restart-all');
+    expect(isSecret(rules, 'private.inner.key')).toBe(true);
+    expect(isSecret(rules, 'credentials.key.child')).toBe(true);
+    expect(isSecret(rules, 'credentials.label')).toBe(false);
+  });
+
+  it('explains why a path is read-only', async () => {
+    const value = {
+      items: { main: { driver: 'file', filename: 'data', location: 'data' } },
+      enabled: false,
+      owner: 'admin',
+    };
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: value,
+        writable: true,
+        readonly: ['owner'],
+        variants,
+      }),
+    });
+    const rules = config.sectionRules().get('feature')!;
+    const context = { value, environmentPaths: ['items.main.filename'] };
+    expect(readonlyReason(rules, 'items.main.filename', context)).toBe(
+      'shadowedByEnv',
+    );
+    expect(
+      readonlyReason(rules, 'items.main.location', context),
+    ).toBeUndefined();
+    expect(readonlyReason(rules, 'items.main.driver', context)).toBe(
+      'variantKey',
+    );
+    expect(readonlyReason(rules, 'items.main', context)).toBe('unknownPath');
+    expect(readonlyReason(rules, 'absent', context)).toBe('unknownPath');
+    expect(readonlyReason(rules, 'owner', context)).toBe('notWritable');
+    expect(readonlyReason({ ...rules, writable: [] }, 'enabled', context)).toBe(
+      'notWritable',
+    );
+    expect(
+      readonlyReason({ ...rules, bootstrap: true }, 'enabled', context),
+    ).toBe('bootstrap');
+  });
+
+  it('rejects contradictory declarations even when the corresponding values are absent', async () => {
+    const config = await createConfig({
+      feature: defineAppConfig({
+        defaults: { enabled: true, values: ['example-private-value'] },
+        bootstrap: true,
+        writable: true,
+        public: ['credentials.key', 'values'],
+        secret: ['values.*'],
+        env: { FEATURE_TOKEN: envString('credentials.key', { secret: true }) },
+        variants,
+      }),
+    });
+    const second = defineAppConfig({
+      defaults: {},
+      variants: { 'items.*': { by: 'type', fields: { file: ['filename'] } } },
+    });
+    config.defineSections(new Map([['feature', second.rules!]]));
+    expect(config.publicValues()).toEqual({});
+    expect(await config.validate()).toEqual([
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature',
+        message: expect.stringContaining('both bootstrap and writable'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.credentials.key',
+        message: expect.stringContaining('both public and secret'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.values',
+        message: expect.stringContaining('both public and secret'),
+      }),
+      expect.objectContaining({
+        level: 'error',
+        path: 'feature.items.*',
+        message: expect.stringContaining('conflicting variant'),
+      }),
+    ]);
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: '/test/app' }),
+    });
+    await expect(app.start()).rejects.toThrow(
+      /feature.*both bootstrap and writable/u,
+    );
+  });
+
+  it('reports content diagnostics and checks whether live sections have subscribers', async () => {
+    const config = await createConfig(
+      {
+        feature: defineAppConfig({
+          defaults: {
+            enabled: true,
+            options: { limit: 2 },
+            items: { main: { driver: 'file', filename: 'data' } },
+          },
+          writable: ['enabled', 'missing.**', 'options'],
+          apply: 'live',
+          variants,
+        }),
+        other: defineAppConfig({
+          defaults: { enabled: true },
+          apply: 'live',
+          liveMode: 'read-on-use',
+        }),
+      },
+      { feature: { items: { main: { endpoint: 'example-ignored-value' } } } },
+    );
+    expect(await config.validate()).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.missing.**',
+        message: expect.stringContaining('matches no'),
+      }),
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.options',
+        message: expect.stringContaining('matches configuration objects'),
+      }),
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature.items.main.endpoint',
+        message: 'does not belong to driver=file.',
+      }),
+    ]);
+    expect(config.subscriptionIssues()).toEqual([
+      expect.objectContaining({
+        level: 'warning',
+        path: 'feature',
+        message: expect.stringContaining('no subscriber'),
+      }),
+    ]);
+    const unsubscribe = config.subscribe('feature', () => undefined);
+    expect(config.subscriptionIssues()).toEqual([]);
+    unsubscribe();
+    expect(config.subscriptionIssues()).toHaveLength(1);
   });
 });
 
@@ -303,9 +549,73 @@ describe('public configuration', () => {
 });
 
 describe('database section rules', () => {
+  // Entries generated by Pro deployment's mainConnection, over the Default template's SQLite defaults.
+  it.each([
+    ['SQLite', { dialect: 'sqlite', database: 'database.sqlite' }],
+    [
+      'MySQL',
+      {
+        dialect: 'mysql',
+        host: 'database.example',
+        port: 3306,
+        database: 'app',
+        username: 'operator',
+        ssl: false,
+      },
+    ],
+  ])('accepts a connection generated for %s', async (_name, main) => {
+    const config = await createConfig(
+      {
+        database: defineAppDatabaseConfig(() => ({
+          default: 'main',
+          connections: {
+            main: {
+              dialect: 'sqlite',
+              filename: 'default.sqlite',
+              schemaManagement: 'managed',
+              debug: false,
+            },
+          },
+        })),
+      },
+      { database: { connections: { main } } },
+    );
+    expect(await config.validate()).toEqual([]);
+    expect(config.get('database.connections.main')).toMatchObject(main);
+  });
+
+  it('distinguishes SQLite field names and leaves undeclared dialects open', async () => {
+    const config = await createConfig({
+      database: defineAppDatabaseConfig(() => ({
+        connections: {
+          main: { dialect: 'sqlite', filename: '/example.sqlite' },
+        },
+      })),
+    });
+    const rules = config.sectionRules().get('database')!;
+    const classify = (dialect: string, field: string) =>
+      variantOf(
+        rules,
+        { connections: { main: { dialect } } },
+        `connections.main.${field}`,
+      );
+    expect(rules.bootstrap).toBe(true);
+    expect(classify('sqlite', 'filename')).toMatchObject({
+      status: 'field',
+      by: 'dialect',
+      value: 'sqlite',
+    });
+    expect(classify('sqlite', 'database')).toMatchObject({
+      status: 'alias',
+      canonicalField: 'filename',
+    });
+    expect(classify('mysql', 'host')?.status).toBe('field');
+    expect(classify('mysql', 'filename')?.status).toBe('residual');
+    expect(classify('custom-driver', 'customOption')?.status).toBe('unknown');
+    expect(classify('constructor', 'customOption')?.status).toBe('unknown');
+  });
+
   it('checks that the default connection is configured and every connection names a dialect', async () => {
-    const { defineAppDatabaseConfig } =
-      await import('../src/database/index.js');
     const config = await createConfig(
       {
         database: defineAppDatabaseConfig(() => ({
@@ -423,8 +733,6 @@ describe('section environment variables', () => {
 
 describe('database connection options', () => {
   it('asks the dialect driver whether it accepts the options, without connecting', async () => {
-    const { defineAppDatabaseConfig } =
-      await import('../src/database/index.js');
     const { default: sqlite } = await import('@nocobase/db-sqlite');
     const config = await createConfig({
       database: defineAppDatabaseConfig(() => ({

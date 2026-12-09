@@ -4,8 +4,8 @@ import {
 } from '@nocobase/app-server/config';
 import type { CachingConfig } from '@nocobase/caching';
 
-const caching: AppConfigFactory<CachingConfig> = defineAppConfig(
-  (_runtime) => ({
+const caching: AppConfigFactory<CachingConfig> = defineAppConfig({
+  defaults: {
     default: 'memory',
     providers: {
       memory: {
@@ -15,7 +15,7 @@ const caching: AppConfigFactory<CachingConfig> = defineAppConfig(
         useClone: true,
       },
     },
-  }),
-);
+  },
+});
 
 export default caching;

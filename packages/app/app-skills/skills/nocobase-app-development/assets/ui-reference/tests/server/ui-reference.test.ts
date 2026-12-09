@@ -52,6 +52,22 @@ test('gates every route with the page grant and validates projects', async ({
       .status,
   ).toBe(403);
   const admin = await signIn(testApp, DEFAULT_ADMIN_CREDENTIALS);
+  // The list and detail reads are the Agent's read commands, offered to whoever holds `uiReference/read`.
+  const manifest = await admin.fetch('/cli/manifest');
+  expect(manifest.status).toBe(200);
+  expect(await manifest.json()).toMatchObject({
+    data: {
+      commands: expect.arrayContaining(
+        ['projects:list', 'projects:get', 'tasks:list', 'tasks:get'].map(
+          (command) =>
+            expect.objectContaining({
+              id: `ui-reference:${command}`,
+              action: 'uiReference/read',
+            }),
+        ),
+      ),
+    },
+  });
   for (const body of [
     { name: '  ' },
     { name: 'Dated', dueDate: '2027/01/15' },
