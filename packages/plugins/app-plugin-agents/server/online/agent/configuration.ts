@@ -253,10 +253,11 @@ export class OnlineAgentConfigurator {
     result.skill ??= [];
     // A retained list no longer belongs to the selected scopes when they change without supplying models.
     if (
+      result.model?.length &&
       options.scope !== undefined &&
       !isDeepStrictEqual(options.scope, result.scope)
     )
-      delete result.modelFromScope;
+      result.modelFromScope = false;
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
@@ -315,8 +316,7 @@ export class OnlineAgentConfigurator {
       if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
       if (scope.model !== undefined) {
         result.model = [...scope.model];
-        if (layer !== options && result.model.length)
-          result.modelFromScope = true;
+        if (result.model.length) result.modelFromScope = layer !== options;
         else delete result.modelFromScope;
         hasModel = true;
       }

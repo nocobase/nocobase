@@ -20,6 +20,7 @@ import type {
   OnlineAgentContext,
   OnlineAgentOptions,
   OnlineAgentConfigureOptions,
+  OnlineAgentScopeModelSnapshot,
   OnlineAgentRealtimeOptions,
 } from './types.js';
 import { NativeOnlineAgentBackend } from './native/backend.js';
@@ -132,6 +133,16 @@ export class OnlineAgentService {
     );
   }
 
+  /** Records provenance supplied by trusted application code for an owned historical conversation. */
+  async confirmScopeModelSource(
+    context: OnlineAgentContext,
+    id: string,
+    expected: OnlineAgentScopeModelSnapshot,
+  ): Promise<void> {
+    this.trusted(context);
+    return this.nativeBackend().confirmScopeModelSource(context, id, expected);
+  }
+
   async realtime(
     context: OnlineAgentContext,
     options: OnlineAgentRealtimeOptions = {},
@@ -234,7 +245,7 @@ export class OnlineAgentService {
     return { ...resolved, defaultModel: defaults.model };
   }
 
-  private nativeBackend(): OnlineAgentBackend {
+  private nativeBackend(): NativeOnlineAgentBackend {
     if (this.deps.nativeEnabled === false)
       throw invalid('Model services are disabled.');
     return this.native;

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
 import type { NativeExecutionRequest } from './types.js';
 import type { OnlineAgentResendOptions } from '../../../../shared/resend.js';
@@ -29,6 +30,7 @@ import type {
   OnlineAgentConfig,
   OnlineAgentOptions,
   OnlineAgentConfigureOptions,
+  OnlineAgentScopeModelSnapshot,
   OnlineAgentJson,
   OnlineAgentOutcome,
 } from '../types.js';
@@ -398,6 +400,39 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
     const session = await this.deps.sessions.load(context.user.id, id);
     return publicConfiguration(session.config, session.model);
   }
+
+  async confirmScopeModelSource(
+    context: OnlineAgentContext,
+    id: string,
+    expected: OnlineAgentScopeModelSnapshot,
+  ): Promise<void> {
+    this.available();
+    await this.gate(id, async () => {
+      this.available();
+      if (this.active.has(id)) throw conflict('This conversation is busy.');
+      const session = await this.deps.sessions.load(context.user.id, id);
+      const { config } = session;
+      if (!config.model?.length || config.modelFromScope === false)
+        throw invalid(
+          'This conversation has no eligible model list to confirm.',
+        );
+      if (
+        !isDeepStrictEqual(config.scope, expected.scope) ||
+        !isDeepStrictEqual(config.model, expected.model)
+      )
+        throw conflict('The conversation model list or scopes have changed.');
+      if (config.modelFromScope === true) return;
+      this.available();
+      await this.deps.sessions.configure(
+        context.user.id,
+        id,
+        { ...config, modelFromScope: true },
+        session.model,
+        session,
+      );
+    });
+  }
+
   private firstModel(models: string[]): ModelRef {
     const value = models[0];
     if (!value) throw invalid('No enabled chat model is configured.');

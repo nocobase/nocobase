@@ -182,7 +182,7 @@ function: Agent conversations
   {
     "key": "agent-chat.refresh-models",
     "title": "A conversation owner switches an existing scoped conversation to a newly enabled model",
-    "expected": "For a conversation whose model list was recorded as scope-derived, refreshing through the conversation configuration API shows the newly enabled model selected alongside the original prompt and tools.",
+    "expected": "After the application confirms that the historical conversation's model list came from its registered scopes, refreshing through the configuration API shows the newly enabled model alongside the original prompt and tools.",
     "permission": true
   },
   {
