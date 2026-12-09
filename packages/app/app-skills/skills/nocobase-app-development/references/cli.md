@@ -60,7 +60,7 @@ Every command listed takes `--connection <name>` or `--all` where connections ap
 
 ## Reading and editing application configuration
 
-The commands load the application configuration without starting the server. `config get [path...]` shows effective leaf values and their sources. Omit the paths to list everything, or select a map to expand its leaves. `config set <key=value...>` writes YAML scalars in one batch. Use `--from-env` with the environment variable name for secrets. `null` is a scalar value. `config unset <path...>` removes keys in one batch and keeps empty parent maps. Add `--entry` to remove a whole map. Edit JSON and TOML files directly.
+The commands load the application configuration without starting the server. `config get [path...]` shows effective leaf values and their sources. Omit the paths to list everything, or select a map to expand its leaves. `config set <key=value...>` writes YAML scalars in one batch. Use `--from-env` with the environment variable name for secrets. A set can create child keys beneath an empty YAML value such as `mailers:`. Setting a leaf to `null` writes a null value. `config unset <path...>` removes keys in one batch and keeps empty parent maps. Add `--entry` to remove a whole map. Edit JSON and TOML files directly.
 
 Read these fields under `result.data` when using `--json`.
 
@@ -70,7 +70,9 @@ Read these fields under `result.data` when using `--json`.
 | `config set`   | `configFile`, `revision`, `changed`, `created`, `unchanged`, `unknownToDefaults`, `shadowed: [{ path, variable? }]` and `unconfirmed`. The original `result.configFile` and `result.changed` fields are also available.                                                                     |
 | `config unset` | `configFile`, `revision`, `removed`, `missing`, `fallback`, `shadowed: [{ path, variable? }]` and `unconfirmed`. The `fallback` object maps removed paths to `default`, `env` or `none`.                                                                                                    |
 
-Both write commands accept `--dry-run` and `--if-revision <revision>`. A dry run adds `planned: [{ path, op, created }]` and returns the current file revision. A write returns the resulting file revision. `success-noop` means the file was left as it was, including reads, previews, identical assignments and removals of missing paths. A stale revision yields `REVISION_CONFLICT` with `error.details.currentRevision`. `shadowed` identifies paths still supplied by another source, and `unconfirmed` names paths whose effective value could not be confirmed.
+Connection URLs with an embedded password are masked in full. Sensitive URL query parameters and connection string properties are masked in place. Other fields that contain the exact same secret value are also masked.
+
+Both write commands accept `--dry-run` and `--if-revision <revision>`. A dry run adds `planned: [{ path, op, created }]` and returns the current file revision. A write returns the resulting file revision. A successful `config get --json` returns `status: "success"`. Earlier versions returned `"success-noop"` for reads. The write commands return `"success-noop"` for previews, identical assignments and removals of missing paths. A stale revision yields `REVISION_CONFLICT` with `error.details.currentRevision`. `shadowed` identifies paths still supplied by another source, and `unconfirmed` names paths whose effective value could not be confirmed.
 
 For an agent-driven edit, run `pnpm nocobase config get --json` → preview the write with `--dry-run --json` → write with `--if-revision <revision> --json` using the revision from the read → check `shadowed` and, for removals, `fallback`.
 

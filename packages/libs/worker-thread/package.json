@@ -1,6 +1,6 @@
 {
   "name": "@nocobase/worker-thread",
-  "version": "0.1.0-beta.0",
+  "version": "0.1.0-beta.1",
   "description": "Run one task in a Node.js worker thread.",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",

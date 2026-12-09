@@ -135,6 +135,24 @@ async function createApplication(
 }
 
 describe('runConfigSet', () => {
+  it('writes a child under an empty YAML section and preserves comments', async () => {
+    const file = FILE + '# Mail settings\nmailers: # Named senders\n';
+    const fixture = await createApplication({ file });
+    const output = await runAppCommand(bindAppCommand(AppConfigSet, fixture), [
+      'mailers.system.transport=smtp',
+      '--json',
+    ]);
+    expect(output.json()).toMatchObject({
+      status: 'success',
+      result: { data: { created: ['mailers.system.transport'] } },
+    });
+    const updated = await readFile(fixture.configFile, 'utf8');
+    expect(updated.startsWith(FILE)).toBe(true);
+    expect(updated).toContain('# Mail settings');
+    expect(updated).toContain('# Named senders');
+    expect(updated).toContain('  system:\n    transport: smtp\n');
+  });
+
   it('sets several values in one write and keeps every comment', async () => {
     const { rootDir, configFile, loadRuntime } = await createApplication();
 
@@ -880,7 +898,7 @@ describe('configuration file commands', () => {
     expect(output.json()).toMatchObject({
       schemaVersion: 1,
       ok: true,
-      status: 'success-noop',
+      status: 'success',
       result: {
         data: {
           revision: configTextRevision(file),
@@ -980,6 +998,121 @@ describe('configuration file commands', () => {
     expect(
       output.stdout + output.stderr + human.stdout + human.stderr,
     ).not.toMatch(/pg-private|redis-private/u);
+  });
+
+  it.each([
+    {
+      value:
+        'postgres://db.test/app?sslmode=require&P%61sSword=cli%20fixture&password=second-fixture#options',
+      masked:
+        'postgres://db.test/app?sslmode=require&P%61sSword=[redacted]&password=[redacted]#options',
+      copies: ['cli fixture', 'cli%20fixture', 'second-fixture'],
+    },
+    {
+      value:
+        'redis://db.test?AUTH=cache-fixture&name=cache%2Bmain&API_KEY=key-fixture',
+      masked:
+        'redis://db.test?AUTH=[redacted]&name=cache%2Bmain&API_KEY=[redacted]',
+      copies: ['cache-fixture', 'key-fixture'],
+    },
+    {
+      value:
+        'Server=db.test;User Id=sa;;Password="cli;""fixture";Application Name=keep;',
+      masked:
+        'Server=db.test;User Id=sa;;Password=[redacted];Application Name=keep;',
+      copies: ['cli;"fixture'],
+    },
+    {
+      value: "host=db.test user=reader pwd='cli\\' fixture' sslmode=require",
+      masked: 'host=db.test user=reader pwd=[redacted] sslmode=require',
+      copies: ["cli' fixture"],
+    },
+  ])(
+    'redacts connection properties and their exact copies in both output formats',
+    async ({ value, masked, copies }) => {
+      const fixture = await createApplication({
+        file:
+          FILE +
+          'integrations:\n  connectionString: ' +
+          JSON.stringify(value) +
+          '\n' +
+          '  copies: ' +
+          JSON.stringify(copies) +
+          '\n',
+      });
+      const command = bindAppCommand(AppConfigGet, fixture);
+      const output = await runAppCommand(command, ['integrations', '--json']);
+      const maskedCopies = copies.map(() => '[redacted]');
+      expect(output.json()).toMatchObject({
+        status: 'success',
+        result: {
+          data: {
+            items: [
+              { path: 'integrations.connectionString', value: masked },
+              { path: 'integrations.copies', value: maskedCopies },
+            ],
+          },
+        },
+      });
+      const human = await runAppCommand(command, ['integrations']);
+      expect(human.stdout).toContain(
+        'integrations.connectionString = ' + JSON.stringify(masked),
+      );
+      expect(human.stdout).toContain(
+        'integrations.copies = ' + JSON.stringify(maskedCopies),
+      );
+    },
+  );
+
+  it('redacts copies of unselected secret strings and preserves ordinary numbers and booleans', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE +
+        [
+          'integrations:',
+          '  label: file-fixture',
+          '  labels: [env-fixture, public]',
+          '  retries: 1',
+          '  enabled: true',
+          '  credentials:',
+          '    password: file-fixture',
+          '    version: 1',
+          '    enabled: true',
+          '',
+        ].join('\n'),
+      environment: { APP_PRIVATE_VALUE: 'env-fixture' },
+    });
+    const command = bindAppCommand(AppConfigGet, fixture);
+    const paths = [
+      'integrations.label',
+      'integrations.labels',
+      'integrations.retries',
+      'integrations.enabled',
+    ];
+    const output = await runAppCommand(command, [...paths, '--json']);
+    expect(output.json()).toMatchObject({
+      status: 'success',
+      result: {
+        data: {
+          items: [
+            { path: 'integrations.label', value: '[redacted]', secret: true },
+            { path: 'integrations.labels', value: ['[redacted]', 'public'] },
+            { path: 'integrations.retries', value: 1 },
+            { path: 'integrations.enabled', value: true },
+          ],
+        },
+      },
+    });
+    const human = await runAppCommand(command, paths);
+    expect(human.stdout).toContain('integrations.label = "[redacted]"');
+    expect(human.stdout).toContain(
+      'integrations.labels = ["[redacted]","public"]',
+    );
+    expect(human.stdout).toContain('integrations.retries = 1 (file)');
+    expect(human.stdout).toContain('integrations.enabled = true (file)');
+    expect(output.stdout + human.stdout).not.toMatch(
+      /file-fixture|env-fixture/u,
+    );
   });
 
   it('directs an unloadable config to config check without exposing its diagnostic', async () => {

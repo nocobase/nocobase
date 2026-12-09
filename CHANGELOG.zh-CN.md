@@ -2,6 +2,33 @@
 
 本文件记录 NocoBase 3 的所有重要变更，每次发布一节：`nocobase-v3-beta/<日期>.<序号>` 是预览版，`nocobase-v3/<日期>.<序号>` 是正式版。每次发布的包版本见对应的 GitHub Release，各个包自己的变更见包内的 CHANGELOG.md。
 
+## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
+
+### 🎉 新特性
+
+- **[后台任务]**
+  - 在 Worker 线程中执行 CPU 密集型队列消费函数，并在编译时校验所需的应用服务方法。 ([#11881](https://github.com/nocobase/nocobase/pull/11881))
+  - 后台任务和周期任务可以在工作线程中运行 CPU 密集的计算，并从中调用应用服务，请求不再因此被阻塞。 ([#11882](https://github.com/nocobase/nocobase/pull/11882))
+- **[插件开发]**
+  - 应用可以接管不属于自己的页面或接口：`nocobase plugin eject` 把插件的源码复制到 `client/overrides` 或 `server/overrides`，应用里的这份替代插件的那份，接口的覆盖也可以手写。用户管理是第一个支持拷出的插件。 ([#11940](https://github.com/nocobase/nocobase/pull/11940))
+  - 应用现在可以使用 `nocobase plugin eject` 接管并自定义另外 11 个内置插件所支持的页面和 API。 ([#11949](https://github.com/nocobase/nocobase/pull/11949))
+  - 应用可以接管并自定义认证与权限设置页面和 API 接口。 ([#11951](https://github.com/nocobase/nocobase/pull/11951))
+- **[Agent]** 应用可以接管并自定义 Agents 页面和 API 接口。 ([#11950](https://github.com/nocobase/nocobase/pull/11950))
+- **[命令行]** 应用可以分别挂载 CLI 分发清单、平台归档解析和归档下载接口。 ([#11963](https://github.com/nocobase/nocobase/pull/11963))
+- **[配置]** 可查看配置的实际值及来源，并可预览或应用 YAML 配置改动，同时保留注释并检查是否有其他修改。 ([#11965](https://github.com/nocobase/nocobase/pull/11965))
+- **[用户]** 应用可以用 `nocobase plugin eject users invite` 弹出用户插件的邀请页面，并在自己的副本中修改。 ([#11966](https://github.com/nocobase/nocobase/pull/11966))
+
+### 🚀 优化
+
+- **[插件开发]** 应用可以接管并自定义知识库和邮件插件的页面与 API。 ([#11948](https://github.com/nocobase/nocobase/pull/11948))
+- **[Skills]** 用默认模板新建的应用运行 UI 组件检查不再报错，检查结果只指向自己写的代码。 ([#11954](https://github.com/nocobase/nocobase/pull/11954))
+- **[Agent]** 页面可以只带上下文打开 Agent 新会话，不显示空会话的介绍文字。 ([#11956](https://github.com/nocobase/nocobase/pull/11956))
+- **[应用模板]** 状态标签改为紧凑样式并去掉描边，更接近 shadcn 官方徽标。 ([#11958](https://github.com/nocobase/nocobase/pull/11958))
+
+### 🐛 修复
+
+- **[后台任务]** 支持在编译时检查组合后的 Worker RPC host 方法是否符合所需接口。 ([#11942](https://github.com/nocobase/nocobase/pull/11942))
+
 ## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
 
 ### 🎉 新特性

@@ -2,6 +2,33 @@
 
 All notable changes to NocoBase 3 are documented in this file, one section per release: `nocobase-v3-beta/<date>.<n>` for a beta and `nocobase-v3/<date>.<n>` for a stable release. The versions each release published are on its GitHub Release, and every package's own changes are in its CHANGELOG.md.
 
+## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
+
+### 🎉 New Features
+
+- **[Background jobs]**
+  - Run CPU-intensive queue consumers in Worker threads and verify their application service requirements at compile time. ([#11881](https://github.com/nocobase/nocobase/pull/11881))
+  - Background jobs and recurring jobs can run CPU-heavy work in worker threads and call application services from there, so requests stay responsive. ([#11882](https://github.com/nocobase/nocobase/pull/11882))
+- **[Plugin development]**
+  - An application can take over a page or an API route it does not own: `nocobase plugin eject` copies a plugin's source into `client/overrides` or `server/overrides`, where the application's copy takes the place of the plugin's, and a route override can also be written by hand. User management is the first plugin to support ejecting. ([#11940](https://github.com/nocobase/nocobase/pull/11940))
+  - Use `nocobase plugin eject` to customize the pages and API endpoints supplied by 11 more built-in plugins. ([#11949](https://github.com/nocobase/nocobase/pull/11949))
+  - Customize authentication and access settings pages and API endpoints by ejecting them into your application. ([#11951](https://github.com/nocobase/nocobase/pull/11951))
+- **[Agents]** Customize Agents pages and API endpoints by ejecting them into your application. ([#11950](https://github.com/nocobase/nocobase/pull/11950))
+- **[CLI]** Applications can mount CLI distribution manifests, platform resolution, and archive downloads as separate routes. ([#11963](https://github.com/nocobase/nocobase/pull/11963))
+- **[Configuration]** Inspect effective configuration and its sources, and preview or apply YAML edits while preserving comments and checking for concurrent changes. ([#11965](https://github.com/nocobase/nocobase/pull/11965))
+- **[Users]** Applications can eject the Users plugin's invitation page with `nocobase plugin eject users invite` and change it in their own copy. ([#11966](https://github.com/nocobase/nocobase/pull/11966))
+
+### 🚀 Improvements
+
+- **[Plugin development]** Applications can eject and customize Knowledge and Mail pages and API operations. ([#11948](https://github.com/nocobase/nocobase/pull/11948))
+- **[Skills]** The UI component check reports nothing on a new application created from the Default template, so its findings only point at your own code. ([#11954](https://github.com/nocobase/nocobase/pull/11954))
+- **[Agents]** Pages can open the Agent chat on a new conversation with only their context, without the introduction text. ([#11956](https://github.com/nocobase/nocobase/pull/11956))
+- **[App templates]** Status badges are now compact and drawn without an outline, closer to shadcn's badge. ([#11958](https://github.com/nocobase/nocobase/pull/11958))
+
+### 🐛 Bug Fixes
+
+- **[Background jobs]** Check composed Worker RPC host methods against the required interface at compile time. ([#11942](https://github.com/nocobase/nocobase/pull/11942))
+
 ## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
 
 ### 🎉 New Features

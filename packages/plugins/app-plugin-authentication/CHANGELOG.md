@@ -1,5 +1,17 @@
 # @nocobase/app-plugin-authentication
 
+## 2.0.0-beta.30
+
+### Minor Changes
+
+- 0709d4e: Publish editable source for API key, authentication and authorization settings pages and API endpoints, so applications can eject and customize them while keeping their existing routes and access policies.
+
+### Patch Changes
+
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 2.0.0-beta.29
 
 ### Patch Changes

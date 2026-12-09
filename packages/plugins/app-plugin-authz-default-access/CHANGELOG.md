@@ -1,5 +1,20 @@
 # @nocobase/app-plugin-authz-default-access
 
+## 1.0.0-beta.26
+
+### Minor Changes
+
+- 0709d4e: Publish editable source for API key, authentication and authorization settings pages and API endpoints, so applications can eject and customize them while keeping their existing routes and access policies.
+
+### Patch Changes
+
+- Updated dependencies [0709d4e]
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-plugin-authentication@2.0.0-beta.30
+  - @nocobase/app-plugin-authorization@1.0.0-beta.45
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 1.0.0-beta.25
 
 ### Patch Changes
