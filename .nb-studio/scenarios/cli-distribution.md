@@ -18,6 +18,11 @@ function: CLI packaging and distribution
     "key": "cli-distribution.diagnose-missing-bin",
     "title": "A developer identifies why an installed package cannot be packaged as a CLI",
     "expected": "The build command names the selected package and reports that its package.json has no bin entry."
+  },
+  {
+    "key": "cli-distribution.mount-manifest",
+    "title": "A developer publishes only the CLI distribution manifest",
+    "expected": "At the configured distribution path, an authorized caller can retrieve the manifest and receives 404 for the unmounted archive endpoints."
   }
 ]
 ```
