@@ -103,6 +103,10 @@ export const openApiFixes = Object.freeze({
     "Name the business action the route performs in its x-cli extension, ...cliRoute({ action: 'pm.issues/edit' }), " +
     "so the run principal can check the run holds it; a route about the run itself uses the agents plugin's " +
     'RUN_SELF_ACTION. Do not borrow an unrelated action: add a grantable one to the plugin and to the agent catalog.',
+  agentRead:
+    'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
+    "map its CLI action to the route's permission. To keep it closed to agents, set 'x-agent-read-opt-out' " +
+    'to a reason in describeRoute(...).',
   schema:
     'A $ref points nowhere or a component has a generated name. Give a schema that several routes share a unique ' +
     ".meta({ ref: '<PluginName><Thing>' }) and do not reuse a ref for two different schemas; run " +
@@ -111,7 +115,7 @@ export const openApiFixes = Object.freeze({
 
 /**
  * The problems in one application's inspection, each `{ message, fix }`: what is wrong, then what to change.
- * `inspection` is what `check-openapi-app.mjs` writes: `{ routes, schemaProblems, document }`.
+ * `inspection` is what `check-openapi-app.mjs` writes: `{ routes, missingAgentAccess, schemaProblems, document }`.
  */
 export function findOpenApiProblems(inspection) {
   const problems = [];
@@ -130,6 +134,12 @@ export function findOpenApiProblems(inspection) {
             },
       );
     }
+  }
+  for (const { method, path } of inspection.missingAgentAccess ?? []) {
+    problems.push({
+      message: `${method} ${path}: must declare runToken or an explicit agent read opt-out.`,
+      fix: openApiFixes.agentRead,
+    });
   }
   const seen = new Map();
   for (const {

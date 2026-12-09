@@ -98,7 +98,13 @@ async function main() {
     'openapi-check-auth-secret-at-least-32-characters';
 
   const [
-    { inspectApiRoutes, findApiDocumentSchemaProblems, apiDocsToken, cliToken },
+    {
+      inspectApiRoutes,
+      findApiRoutesMissingAgentAccess,
+      findApiDocumentSchemaProblems,
+      apiDocsToken,
+      cliToken,
+    },
     { defineStandaloneServer },
     { resolveAppRuntime, startApplicationInScope },
     { defineServerPlugins },
@@ -198,6 +204,7 @@ async function main() {
       request.output,
       `${JSON.stringify({
         routes,
+        missingAgentAccess: findApiRoutesMissingAgentAccess(application),
         schemaProblems: findApiDocumentSchemaProblems(document),
         document,
         cliCommands: cli ? cli.commandsOf(document) : [],

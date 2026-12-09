@@ -90,6 +90,10 @@ export const procurementRoutes = defineApiRoutes((app: Application) => {
     };
   router.use(
     '*',
+    describeRoute({
+      'x-agent-read-opt-out':
+        'This example keeps supplier information and purchase approvals in the signed-in procurement workflow.',
+    }),
     app.container.resolve(authenticationToken).required({ scopedKeys: false }),
     bodyLimit({
       maxSize: 64 * 1024,

@@ -66,7 +66,7 @@ class PreparedSandbox implements OnlineAgentSandboxPreparation {
       bin
         ? 'Application CLI: ' +
           bin +
-          '. Use --help to discover current commands. Authorization and business rules apply; never retry an uncertain write without checking its result.'
+          ". Use --help to discover current commands. Authorization and business rules apply; never retry an uncertain write without checking its result. If a command returns CREDENTIAL_NOT_ACCEPTED, tell the user the endpoint is not open to this agent. This response tells you nothing about the data or the user's permissions. Do not ask for another credential."
         : 'No application CLI is configured.',
       'Selected skills (read with skill or cat only when needed):',
       ...[...this.loaded.skills].map(

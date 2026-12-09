@@ -1,9 +1,5 @@
 import type { Hono } from 'hono';
-import {
-  generateSpecs,
-  uniqueSymbol,
-  type DescribeRouteOptions,
-} from 'hono-openapi';
+import { generateSpecs, uniqueSymbol } from 'hono-openapi';
 import { findTargetHandler, isMiddleware } from 'hono/utils/handler';
 import type { OpenAPIV3_1 } from 'openapi-types';
 
@@ -13,6 +9,7 @@ import {
   invalidInputDescription,
   invalidInputResponseName,
 } from './components.js';
+import type { DescribeRouteOptions } from './describe.js';
 import { expandRepositoryOperations } from './repository-document.js';
 
 export type ApiDocument = OpenAPIV3_1.Document;
@@ -241,6 +238,10 @@ function joinPath(prefix: string, path: string): string {
 }
 
 function inspectRouter(router: Hono, prefix: string): ApiRouteDeclaration[] {
+  return inspectEndpoints(router, prefix).map(({ declaration }) => declaration);
+}
+
+function inspectEndpoints(router: Hono, prefix: string) {
   const contexts: { readonly prefix: string; spec: DescribeRouteOptions }[] =
     [];
   const endpoints = new Map<
@@ -272,8 +273,7 @@ function inspectRouter(router: Hono, prefix: string): ApiRouteDeclaration[] {
       });
     }
   }
-  const declarations: ApiRouteDeclaration[] = [];
-  for (const endpoint of endpoints.values()) {
+  return [...endpoints.values()].map((endpoint) => {
     const applicable = [
       ...contexts
         .filter(
@@ -294,7 +294,7 @@ function inspectRouter(router: Hono, prefix: string): ApiRouteDeclaration[] {
       if (spec.summary) summary = spec.summary;
       for (const tag of spec.tags ?? []) tags.add(tag);
     }
-    declarations.push({
+    const declaration: ApiRouteDeclaration = {
       method: endpoint.method,
       path: joinPath(prefix, endpoint.path),
       declared: applicable.length > 0,
@@ -302,9 +302,9 @@ function inspectRouter(router: Hono, prefix: string): ApiRouteDeclaration[] {
       ...(operationId ? { operationId } : {}),
       ...(tags.size > 0 ? { tags: [...tags] } : {}),
       ...(summary ? { summary } : {}),
-    });
-  }
-  return declarations;
+    };
+    return { declaration, specs: endpoint.specs, applicable };
+  });
 }
 
 /**
@@ -319,6 +319,36 @@ export function findUndeclaredApiRoutes(
   return inspectApiRoutes(source, prefix)
     .filter((route) => !route.declared)
     .map(({ method, path }) => ({ method, path }));
+}
+
+/**
+ * Application-owned GET routes that neither accept runToken in their own declaration nor explain an opt-out.
+ * Like the authentication middleware, this check reads security from the endpoint itself, since a broader API
+ * document requirement cannot admit an issued credential.
+ */
+export function findApiRoutesMissingAgentAccess(
+  source: Pick<ApiRouterSource, 'apiRouter'> & {
+    readonly ownApiRouters: readonly Hono[];
+  },
+): { readonly method: string; readonly path: string }[] {
+  resolveApiRouter(source);
+  return source.ownApiRouters.flatMap((router) =>
+    inspectEndpoints(router, '/api')
+      .filter(({ declaration, specs, applicable }) => {
+        if (declaration.method !== 'GET' || !declaration.declared) return false;
+        const security = specs
+          .filter((spec) => 'security' in spec)
+          .at(-1)?.security;
+        const optOut = applicable
+          .filter((spec) => 'x-agent-read-opt-out' in spec)
+          .at(-1)?.['x-agent-read-opt-out'];
+        return (
+          !security?.some((requirement) => 'runToken' in requirement) &&
+          !(typeof optOut === 'string' && optOut.trim())
+        );
+      })
+      .map(({ declaration: { method, path } }) => ({ method, path })),
+  );
 }
 
 /**

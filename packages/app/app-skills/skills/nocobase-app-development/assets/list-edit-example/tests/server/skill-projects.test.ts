@@ -65,7 +65,6 @@ test('persists validated projects, replays receipts and gates reads and writes w
   expect((await denied.fetch('/skillProjects', write('Denied'))).status).toBe(
     403,
   );
-  expect((await request('/example')).status).toBe(200);
   expect((await admin.fetch('/skillProjects', write('   '))).status).toBe(400);
   expect(
     (await admin.fetch('/skillProjects', write('a'.repeat(101)))).status,

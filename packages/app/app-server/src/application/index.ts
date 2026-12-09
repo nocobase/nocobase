@@ -164,6 +164,7 @@ export class Application<
   private serviceProvidersRegistered = false;
   private routesRegistered = false;
   private apiRouterValue: Hono | undefined;
+  private ownApiRoutersValue: readonly Hono[] = [];
   private readonly httpMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
     [];
   private readonly apiMiddleware: AppHttpMiddleware<Application<TConfig>>[] =
@@ -248,6 +249,11 @@ export class Application<
    */
   public get apiRouter(): Hono | undefined {
     return this.apiRouterValue;
+  }
+
+  /** Routers contributed by the application's runtime definition, available once it has started. */
+  public get ownApiRouters(): readonly Hono[] {
+    return this.ownApiRoutersValue;
   }
 
   /**
@@ -637,6 +643,9 @@ export class Application<
     this.router.route('/api', api);
     for (const router of roots) this.router.route('/', router);
     this.apiRouterValue = api;
+    this.ownApiRoutersValue = Object.freeze(
+      apiRouters.filter(({ own }) => own).map(({ router }) => router),
+    );
     apiDocs?.attach({
       api,
       describe: () => this.describeApiDocument(),

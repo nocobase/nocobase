@@ -1,8 +1,10 @@
 import type { StandardSchemaV1 } from '@standard-schema/spec';
 import type { Env, MiddlewareHandler, ValidationTargets } from 'hono';
 import {
+  describeRoute as describeOpenApiRoute,
   uniqueSymbol,
   validator,
+  type DescribeRouteOptions as OpenApiRouteOptions,
   type ResolverReturnType,
   type ResponsesWithResolver,
 } from 'hono-openapi';
@@ -25,11 +27,16 @@ import {
  * `hono-openapi` themselves: the metadata is attached to middleware under a symbol that module owns, so a second copy
  * of it would attach metadata the document generator cannot see.
  */
-export {
-  describeRoute,
-  type DescribeRouteOptions,
-  type ResolverReturnType,
-} from 'hono-openapi';
+export interface DescribeRouteOptions extends OpenApiRouteOptions {
+  /** Why an application-owned GET deliberately does not accept agent credentials. */
+  readonly 'x-agent-read-opt-out'?: string;
+}
+
+export function describeRoute(spec: DescribeRouteOptions): MiddlewareHandler {
+  return describeOpenApiRoute(spec);
+}
+
+export type { ResolverReturnType } from 'hono-openapi';
 export type { OpenAPIV3_1 } from 'openapi-types';
 
 /** One entry of `describeRoute({ responses })`: a response object whose schemas may be `resolver()` results. */

@@ -135,6 +135,10 @@ export const customerContactsRoutes = defineApiRoutes((app: Application) => {
   router.onError(apiErrorHandler);
   router.use(
     '/customerContacts/*',
+    describeRoute({
+      'x-agent-read-opt-out':
+        'This example keeps customer, contact and sales representative data in the signed-in CRM workflow.',
+    }),
     app.container.resolve(authenticationToken).required({ scopedKeys: false }),
     app.container.resolve(authorizationToken).middleware(),
     bodyLimit({

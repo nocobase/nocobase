@@ -63,12 +63,14 @@ test('pairs every kind of problem with how to fix it', () => {
     get: operation(undefined, { tags: [] }),
     post: operation('usersListUsers'),
   };
+  inspection.missingAgentAccess = [{ method: 'GET', path: '/api/records' }];
   inspection.schemaProblems.push('#/$defs/User does not resolve.');
   assert.deepEqual(
     findOpenApiProblems(inspection).map(({ fix }) => fix),
     [
       openApiFixes.undeclared,
       openApiFixes.forwarded,
+      openApiFixes.agentRead,
       openApiFixes.missing,
       openApiFixes.duplicate,
       openApiFixes.schema,
