@@ -19,6 +19,6 @@ export class MobileUserMenuBlockModel extends BlockModel {
 }
 
 MobileUserMenuBlockModel.define({
-  label: tExpr('User menu', { ns: NAMESPACE }),
+  label: tExpr('Settings', { ns: NAMESPACE }),
   hide: (ctx) => ctx.layout?.layoutModelClass !== 'MobileLayoutModel',
 });
