@@ -280,14 +280,14 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
     '--all',
     '--json',
   ]);
-  expect(check.exitCode, check.stdout).toBeUndefined();
+  expect(check.exitCode).toBeUndefined();
   expect(check.json()).toMatchObject({ ok: true, result: { problems: [] } });
   const exported = await runAppCommand(bindAppCommand(OpenApiExport, context), [
     '--output',
     output,
     '--json',
   ]);
-  expect(exported.exitCode, exported.stdout).toBeUndefined();
+  expect(exported.exitCode).toBeUndefined();
   expect(exported.json()).toMatchObject({ ok: true, result: { output } });
   expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
     openapi: '3.1.0',
