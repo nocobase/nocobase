@@ -712,7 +712,10 @@ export class AppConfig {
         return;
       secrets.add(text);
       if (ownField || text.length >= minimumEmbeddedSecret) anywhere.add(text);
-      if (text.length < minimumEmbeddedSecret) shortSecretPaths.add(key);
+      // Only the field's own secret gets a value-free message; a value below a secret-named parent, such as a flag
+      // under `emailAndPassword`, keeps the validator's message.
+      if (ownField && text.length < minimumEmbeddedSecret)
+        shortSecretPaths.add(key);
     };
     collect(values, '');
     if (secrets.size === 0) return issues;
