@@ -95,8 +95,9 @@ describe('applyConfigChanges', () => {
         mailers: { system: { transport: 'smtp' } },
       });
       expect(edited.text).toContain(source);
-      expect(edited.text).toContain('# Named senders');
-      expect(edited.text).toContain('# keep mailers');
+      expect(edited.text).toContain(
+        '# Named senders\nmailers:\n  # keep mailers\n  system:',
+      );
     },
   );
 

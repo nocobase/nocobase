@@ -114,8 +114,10 @@ export function applyConfigChanges(
         }
         const child = document.createNode({});
         if (isScalar(node)) {
-          child.comment = node.comment;
-          child.commentBefore = node.commentBefore;
+          // Keep the original value comments above the new children.
+          child.commentBefore =
+            [node.commentBefore, node.comment].filter(Boolean).join('\n') ||
+            undefined;
           child.spaceBefore = node.spaceBefore;
           child.anchor = node.anchor;
         }
