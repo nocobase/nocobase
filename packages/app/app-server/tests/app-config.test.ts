@@ -350,42 +350,53 @@ describe('runtime configuration', () => {
     );
   });
 
-  it('never echoes a numeric secret in validation diagnostics', async () => {
-    const config = new AppConfig();
-    await config.loadAll();
-    config.defineSections(
-      new Map([
-        [
-          'feature',
-          defineAppConfig({
-            defaults: { pin: 1000 },
-            writable: true,
-            secret: ['pin'],
-            validate: (value: { pin: number }, context) => {
-              if (value.pin > 9999) {
-                context.error('pin', `pin ${value.pin} exceeds four digits.`);
-                context.warn('', `value ${value.pin} is unusual.`);
-              }
-            },
-          }).rules!,
-        ],
-      ]),
-    );
-    config.mergeDefaults({ feature: { pin: 1000 } });
-    await config.attachStore(memoryStore());
-    const failure = await config
-      .update([{ op: 'set', path: 'feature.pin', value: 7654321 }], {
-        expectedRevision: '0',
-      })
-      .catch((error: unknown) => error);
-    expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
-    const output = JSON.stringify({
-      message: (failure as Error).message,
-      ...(failure as object),
-    });
-    expect(output).toContain('[redacted]');
-    expect(output).not.toContain('7654321');
-  });
+  it.each([7654321, 123])(
+    'never echoes the numeric secret %s in validation diagnostics',
+    async (pin) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: { pin: 1000 },
+              writable: true,
+              secret: ['pin'],
+              validate: (value: { pin: number }, context) => {
+                if (value.pin < 1000 || value.pin > 9999) {
+                  context.error('pin', `pin ${value.pin} needs four digits.`, {
+                    fix: `Replace ${value.pin}.`,
+                  });
+                  context.warning('', `value ${value.pin} is unusual.`, {
+                    fix: `Review ${value.pin}.`,
+                  });
+                }
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({ feature: { pin: 1000 } });
+      await config.attachStore(memoryStore());
+      const failure = await config
+        .update([{ op: 'set', path: 'feature.pin', value: pin }], {
+          expectedRevision: '0',
+        })
+        .catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
+      const { issues } = failure as { issues: { level: string }[] };
+      expect(issues.map(({ level }) => level).sort()).toEqual([
+        'error',
+        'warning',
+      ]);
+      const output = JSON.stringify({
+        message: (failure as Error).message,
+        ...(failure as object),
+      });
+      expect(output).not.toContain(String(pin));
+    },
+  );
 
   it('lets a subscriber that waits for a reload fail without blocking updates', async () => {
     const config = new AppConfig();
@@ -425,6 +436,88 @@ describe('runtime configuration', () => {
       }),
     ).resolves.toMatchObject({ revision: '2' });
     expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('refuses a subscriber that waits for a reload already queued from outside', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    const unsubscribe = config.subscribe('feature', reentry);
+    const update = config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    const outside = config.reload();
+    await expect(update).resolves.toMatchObject({ revision: '1' });
+    await expect(outside).resolves.toEqual({ changedNamespaces: [] });
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    unsubscribe();
+    // The refusal is not cached: independent reloads and updates still run.
+    await expect(config.reload()).resolves.toEqual({ changedNamespaces: [] });
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2', applied: ['feature.count'] });
+  });
+
+  it('lets a stored value satisfy a read-only section that validates it', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: 20\n');
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({ defaults: { count: 1 }, writable: true }).rules!,
+        ],
+        [
+          'limits',
+          defineAppConfig({
+            defaults: { max: 10 },
+            validate: (value: { max: number }, context) => {
+              if ((context.get('feature.count') as number) > value.max)
+                context.error('max', 'is below feature.count.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+      limits: { max: 10 },
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
   });
 
   it('starts with a valid stored value above an invalid deployment value', async () => {

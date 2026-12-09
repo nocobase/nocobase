@@ -85,8 +85,8 @@ const noRules = normalizeAppConfigRules();
 const redacted = '[redacted]';
 /** Secrets at least this long are masked even inside longer text; shorter ones only as whole values. */
 const minimumEmbeddedSecret = 4;
-/** Set while configuration subscribers run, which happens inside the serialized configuration queue. */
-const notifying = new AsyncLocalStorage<true>();
+/** The configuration whose subscribers are running, inside its serialized configuration queue. */
+const notifying = new AsyncLocalStorage<object>();
 
 interface ConfigCandidate {
   readonly sources: LoadedConfigSources;
@@ -322,8 +322,8 @@ export class AppConfig {
 
   /**
    * Every issue the declared rules find in the desired configuration, warnings included. Before the store is attached,
-   * `storeIndependent` keeps only errors in sections the store cannot change, because a stored value may still correct
-   * the others; attaching the store validates the complete configuration and reports its warnings.
+   * `storeIndependent` keeps only errors in bootstrap sections, because a stored value may still correct any other
+   * section; attaching the store validates the complete configuration and reports its warnings.
    */
   public async validate({
     storeIndependent = false,
@@ -332,13 +332,13 @@ export class AppConfig {
   > {
     const issues = await this.validateCandidate(this.candidate);
     if (!storeIndependent || this.attached) return issues;
-    return issues.filter((issue) => {
-      const rules = this.sections.get(issue.path.split('.')[0]);
-      return (
+    // A validator may read other sections, including writable ones, so only bootstrap settings, which start the
+    // database and select the store, are checked before the store is read.
+    return issues.filter(
+      (issue) =>
         issue.level === 'error' &&
-        (!rules || rules.bootstrap || rules.writable.length === 0)
-      );
-    });
+        this.sections.get(issue.path.split('.')[0])?.bootstrap === true,
+    );
   }
 
   /** The values sections publish to the browser, nested under their section names. */
@@ -568,6 +568,10 @@ export class AppConfig {
   }
 
   public reload(): Promise<AppConfigReloadResult> {
+    // Checked before the shared pending reload is reused, which may already be queued behind the notifying operation.
+    // The refusal is never cached, so later reloads from outside a subscriber still run.
+    if (notifying.getStore() === this)
+      return Promise.reject(subscriberReentry());
     this.reloadPromise ??= this.enqueue(async () => {
       // A request arriving during this read gets one trailing pass.
       this.reloadPromise = undefined;
@@ -588,13 +592,8 @@ export class AppConfig {
 
   private enqueue<T>(run: () => Promise<T>): Promise<T> {
     // A subscriber runs inside the queue, so awaiting another queued operation from it would wait for itself.
-    if (notifying.getStore()) {
-      return Promise.reject(
-        new Error(
-          'A configuration subscriber cannot reload, update or attach the configuration. Read the change it receives instead.',
-        ),
-      );
-    }
+    if (notifying.getStore() === this)
+      return Promise.reject(subscriberReentry());
     const next = this.queue.then(run);
     this.queue = next.then(
       () => undefined,
@@ -696,8 +695,19 @@ export class AppConfig {
       )
         return;
       const text = String(entry);
-      // A number of a few digits under a secret, such as a key's version, is not a secret and is common in messages.
-      if (typeof entry !== 'string' && text.length < minimumEmbeddedSecret)
+      // A number is protected at any length when its own field is a secret, such as a declared `pin`. A short number
+      // that only sits below a secret, such as a key's version, is not a secret and stays readable in messages.
+      const ownField =
+        isSecretPath(key) ||
+        (declared?.secret.some((pattern) =>
+          matchesConfigPath(pattern, parts.join('.')),
+        ) ??
+          false);
+      if (
+        typeof entry !== 'string' &&
+        !ownField &&
+        text.length < minimumEmbeddedSecret
+      )
         return;
       secrets.add(text);
       if (text.length < minimumEmbeddedSecret) shortSecretPaths.add(key);
@@ -1000,7 +1010,7 @@ export class AppConfig {
     for (const namespace of changedNamespaces) {
       for (const listener of [...(this.listeners.get(namespace) ?? [])]) {
         try {
-          await notifying.run(true, () =>
+          await notifying.run(this, () =>
             listener({
               previous: before.get(namespace),
               current: diff.current.get(namespace),
@@ -1026,6 +1036,12 @@ export class AppConfig {
     }
     return this.current;
   }
+}
+
+function subscriberReentry(): Error {
+  return new Error(
+    'A configuration subscriber cannot reload, update or attach the configuration. Read the change it receives instead.',
+  );
 }
 
 function warning(
