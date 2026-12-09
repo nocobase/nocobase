@@ -2,7 +2,7 @@
 
 A page is a React component under `client/pages/`; routes and menus are declared in `client/routes.ts`. For child pages, tabs and navigation groups, see [`child-routes.md`](child-routes.md); for dialogs and drawers, see [`overlay.md`](overlay.md).
 
-Before writing a new page, copy the closest page of the [UI reference](../../../assets/ui-reference/INDEX.md): [`list.tsx`](../../../assets/ui-reference/client/pages/ui-reference/list.tsx) for a list, [`detail-page.tsx`](../../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx) for a record's page, [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx) for a settings page. How a page is judged is in [the rules](../ui-rules.md); how to use each component comes from the shadcn skill ([`shadcn.md`](shadcn.md)).
+Before writing a new page, copy the closest page of the UI reference, as [the page types table](../ui-baseline.md) names it: [`list.tsx`](../../../assets/ui-reference/client/pages/ui-reference/list.tsx) for a list, [`detail-page.tsx`](../../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx) for a record's page, [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx) for a settings page. How a page is judged is in [the rules](../ui-rules.md); how to use each component comes from the shadcn skill ([`shadcn.md`](shadcn.md)).
 
 ## 1. Declare the route
 

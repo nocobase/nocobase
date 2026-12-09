@@ -18,3 +18,5 @@ Each frontend topic is now explained in one reference and linked from the others
 In the Default template's two presets, the chart series follow the brand: `--chart-1` is the primary blue, and `--chart-2` to `--chart-5` are a teal, a violet, an amber and a rose that sit with it, each at least 3:1 against the card in light and dark.
 
 The UI baseline now opens with the order for building a page: copy the UI reference page of the same type, take components from the template and the UI Library (`pnpm exec shadcn search @nocobase`), compose shadcn primitives only when neither has one, and never hand-write a native control or bring in another UI library. The frontend workflow, the Skill's frontend section and the Default template's `AGENTS.md` say the same, and N1 notes that a component the UI Library has is installed, not rewritten.
+
+The table of page types, the file to copy and its route now opens the UI baseline instead of the UI reference index, and the index's component table names each component's source: the template, a UI Library item or shadcn primitives, with UI Library components the example does not use, such as the kanban board, listed after it.

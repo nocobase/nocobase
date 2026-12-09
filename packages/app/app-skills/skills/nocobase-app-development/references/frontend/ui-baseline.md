@@ -1,11 +1,28 @@
 # UI baseline (every frontend page must meet it)
 
 1. **Page**: copy the [UI reference](../../assets/ui-reference/INDEX.md) page of the same type and learn its composition: routes, data, failure handling, phones.
+
+   | Page pattern                        | File                                                                                                                    | Route                                             |
+   | ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+   | List                                | [`list.tsx`](../../assets/ui-reference/client/pages/ui-reference/list.tsx)                                              | `/ui-reference`                                   |
+   | Detail, independent page            | [`detail-page.tsx`](../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx)                                | `/ui-reference/:id`                               |
+   | Detail, drawer                      | [`detail-drawer.tsx`](../../assets/ui-reference/client/pages/ui-reference/detail-drawer.tsx)                            | `/ui-reference/:id/drawer`                        |
+   | Create / edit dialog                | [`form-dialog.tsx`](../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx)                                | `…/new`, `…/edit/:id` (row), `…/:id/edit` (page)  |
+   | Settings page                       | [`settings.tsx`](../../assets/ui-reference/client/pages/ui-reference/settings.tsx)                                      | `/ui-reference/settings`                          |
+   | Standalone page (no shell)          | [`print-page.tsx`](../../assets/ui-reference/client/pages/ui-reference/print-page.tsx)                                  | `/ui-reference/:id/print`                         |
+   | Multi-step wizard with a draft      | [`wizard.tsx`](../../assets/ui-reference/client/pages/ui-reference/wizard.tsx)                                          | `/ui-reference/wizard`                            |
+   | Master–detail (lines with a total)  | [`master-detail.tsx`](../../assets/ui-reference/client/pages/ui-reference/master-detail.tsx)                            | `/ui-reference/:id/budget`                        |
+   | Relation picker (search and choose) | [`relation-picker.tsx`](../../assets/ui-reference/client/pages/ui-reference/relation-picker.tsx)                        | `/ui-reference-tasks/new`, `…/:taskId/edit`       |
+   | Batch edit of selected rows         | [`batch-edit.tsx`](../../assets/ui-reference/client/pages/ui-reference/batch-edit.tsx)                                  | `/ui-reference/batch?ids=…`, the list's selection |
+   | Queue + detail split                | [`queue-split.tsx`](../../assets/ui-reference/client/pages/ui-reference/queue-split.tsx)                                | `/ui-reference-tasks`                             |
+   | Overview (dashboard)                | [`dashboard.tsx`](../../assets/ui-reference/client/pages/ui-reference/dashboard.tsx)                                    | `/ui-reference-overview`                          |
+   | Record with a status flow           | [`status-flow.tsx`](../../assets/ui-reference/client/pages/ui-reference/status-flow.tsx), in the detail page and drawer | `/ui-reference/:id`, `/ui-reference/:id/drawer`   |
+
 2. **Components**: take each one from the template's `client/components/` or the UI Library first: `pnpm exec shadcn search @nocobase -q <word>` (offline, [`ui-library.md`](references/ui-library.md)), read its `-demo`, then `yes n | pnpm exec shadcn add @nocobase/<item>`.
 3. **Neither has it**: compose the shadcn primitives in `client/components/ui/`, adding a missing primitive with the CLI ([`shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest)).
 4. **Never hand-write** a native control or bring in another UI library ([`styling.md`](references/styling.md#3-use-shadcn) has the details).
 
-Read this file before starting any page. Then open the UI reference file named for your page type below and copy it, changing only the model and fields; do not write a page from scratch. The [index](../../assets/ui-reference/INDEX.md) lists every pattern and component. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`, pages in `client/pages/ui-reference/`.
+Copy the file for your page type, changing only the model and fields; never write a page from scratch. Lists, forms and details have more below; the [index](../../assets/ui-reference/INDEX.md) lists every component and where it is shown. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`. Every visible word goes through `t()`, in both languages: column titles, empty states, toasts, button labels and validation messages. The application's copy lives in `client/locales/en-US.ts` and `zh-CN.ts`; the example keeps its own in `locales.ts`, so when you copy a page, add every key it uses to those two files ([frontend copy](references/i18n.md)).
 
 ## Lists: open `list.tsx`
 
@@ -32,10 +49,6 @@ Read this file before starting any page. Then open the UI reference file named f
 - Fields through `FieldList` (`fields.tsx`): label–value, a muted "—" for an empty value.
 - A long text through `LongText` (the description).
 - `RouteChildPage` and `usePageBreadcrumb` for the way back; no `BackButton`.
-
-## Copy
-
-Every visible word goes through `t()`, in both languages: column titles, empty states, toasts, button labels and validation messages. The application's copy lives in `client/locales/en-US.ts` and `zh-CN.ts`; the example keeps its own in `locales.ts`, so when you copy a page, add every key it uses to those two files ([frontend copy](references/i18n.md)).
 
 ## Template components you must use
 
@@ -67,6 +80,4 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-Run the whole `pnpm lint` once before delivering a frontend page, even though [other checks](frontend-dev.md#scoped-checks) are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`.
-
-Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.
+Run the whole `pnpm lint` once before delivering a frontend page, even though [other checks](frontend-dev.md#scoped-checks) are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`. Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.

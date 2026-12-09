@@ -37,23 +37,23 @@ Verify UUID generation and copy actions on a non-secure HTTP origin where `windo
 
 ## Look up by task
 
-| Task                                                                                          | Read                                                                                                                       |
-| --------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| A page's pattern and the example to copy                                                      | [`ui-baseline.md`](ui-baseline.md), the [UI reference index](../../assets/ui-reference/INDEX.md)                           |
-| A new page, its route and menu entry, page permissions, settings pages, back and breadcrumbs  | [`page.md`](references/page.md)                                                                                            |
-| Showing actions by permission (`useCan`), disabling a feature, customizing a plugin's pages   | [`page.md`](references/page.md), [`shell.md`](references/shell.md)                                                         |
-| Child pages, tabs, covering child pages, navigation groups, a record's page with tabs         | [`child-routes.md`](references/child-routes.md)                                                                            |
-| Dialogs and drawers, confirmations, temporary panels, a record opened from another page       | [`overlay.md`](references/overlay.md)                                                                                      |
-| Forms: fields, dependent fields and steps, validation, server errors, file uploads            | [`form.md`](references/form.md); [`ui-library.md`](references/ui-library.md) for `file-component-ui` and `attachment-list` |
-| Calling endpoints, loading data, errors, writes, toasts, keeping views current after a write  | [`api.md`](references/api.md)                                                                                              |
-| Lists: search and filters in the URL, states, columns and row actions, selection, phone cards | [`table.md`](references/table.md)                                                                                          |
-| Which primitives ship, adding one, a primitive's API                                          | [`shadcn.md`](references/shadcn.md); one primitive's docs with `pnpm exec shadcn docs <name>`                              |
-| Components, tokens, buttons, icons, charts, dark mode, changing a template component          | [`styling.md`](references/styling.md)                                                                                      |
-| Theme tokens and presets                                                                      | [`theme.md`](references/theme.md)                                                                                          |
-| Copy, dynamic keys, dates and numbers, languages                                              | [`i18n.md`](references/i18n.md)                                                                                            |
-| Frontend tests                                                                                | [`testing.md`](references/testing.md)                                                                                      |
-| Which component to use, the component checker                                                 | [`component-selection.md`](component-selection.md)                                                                         |
-| Designs or original UI references supplied by the user                                        | [`design-contract.md`](design-contract.md)                                                                                 |
+| Task                                                                                          | Read                                                                                                                                              |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A page's pattern and the example to copy                                                      | The page types table at the top of [`ui-baseline.md`](ui-baseline.md); components in the [UI reference index](../../assets/ui-reference/INDEX.md) |
+| A new page, its route and menu entry, page permissions, settings pages, back and breadcrumbs  | [`page.md`](references/page.md)                                                                                                                   |
+| Showing actions by permission (`useCan`), disabling a feature, customizing a plugin's pages   | [`page.md`](references/page.md), [`shell.md`](references/shell.md)                                                                                |
+| Child pages, tabs, covering child pages, navigation groups, a record's page with tabs         | [`child-routes.md`](references/child-routes.md)                                                                                                   |
+| Dialogs and drawers, confirmations, temporary panels, a record opened from another page       | [`overlay.md`](references/overlay.md)                                                                                                             |
+| Forms: fields, dependent fields and steps, validation, server errors, file uploads            | [`form.md`](references/form.md); [`ui-library.md`](references/ui-library.md) for `file-component-ui` and `attachment-list`                        |
+| Calling endpoints, loading data, errors, writes, toasts, keeping views current after a write  | [`api.md`](references/api.md)                                                                                                                     |
+| Lists: search and filters in the URL, states, columns and row actions, selection, phone cards | [`table.md`](references/table.md)                                                                                                                 |
+| Which primitives ship, adding one, a primitive's API                                          | [`shadcn.md`](references/shadcn.md); one primitive's docs with `pnpm exec shadcn docs <name>`                                                     |
+| Components, tokens, buttons, icons, charts, dark mode, changing a template component          | [`styling.md`](references/styling.md)                                                                                                             |
+| Theme tokens and presets                                                                      | [`theme.md`](references/theme.md)                                                                                                                 |
+| Copy, dynamic keys, dates and numbers, languages                                              | [`i18n.md`](references/i18n.md)                                                                                                                   |
+| Frontend tests                                                                                | [`testing.md`](references/testing.md)                                                                                                             |
+| Which component to use, the component checker                                                 | [`component-selection.md`](component-selection.md)                                                                                                |
+| Designs or original UI references supplied by the user                                        | [`design-contract.md`](design-contract.md)                                                                                                        |
 
 ## Common mistakes
 

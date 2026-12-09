@@ -1,6 +1,6 @@
 # Running the UI reference
 
-The [index](INDEX.md) says which page shows which pattern and component. This file says how to run the example in an application.
+[The UI baseline](../../references/frontend/ui-baseline.md) says which page shows which pattern, and the [index](INDEX.md) which component and where it comes from. This file says how to run the example in an application.
 
 ## Files
 
