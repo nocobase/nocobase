@@ -14,36 +14,41 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 
 ## Find the command by task
 
-| Task                                                                  | Command                                                                                |
-| --------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Create `config.yml` for a new checkout                                | `pnpm nocobase config init` (`--dialect <name>` when several drivers are installed)    |
-| Change a configuration value, or read a secret from the environment   | `pnpm nocobase config set key=value`, `--from-env` for secrets                         |
-| Read effective configuration values and their sources                 | `pnpm nocobase config get [path...]`                                                   |
-| Remove YAML configuration values                                      | `pnpm nocobase config unset path` (add `--entry` for a whole map)                      |
-| Confirm the configuration before starting                             | `pnpm nocobase config check`                                                           |
-| See which environment variables the application reads                 | `pnpm nocobase config env`                                                             |
-| Describe every variable for a deployment (`dist/variables.json`)      | `pnpm nocobase config variables`, `--out <file>` to write it                           |
-| Describe section rules and path types (`dist/config-manifest.json`)   | `pnpm nocobase config manifest`, `--out <file>` to write it                            |
-| Apply new migrations and seeds                                        | `pnpm nocobase db apply`                                                               |
-| Undo or rerun the latest migration batch while its branch is open     | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                   |
-| Start the schema over from empty                                      | `pnpm nocobase db reset` — destructive, see below                                      |
-| Clear a checksum warning after a deliberate, schema-neutral edit      | `pnpm nocobase db repair --dry-run`, then without `--dry-run`                          |
-| Release a migration lock a killed run left behind                     | `pnpm nocobase db unlock`                                                              |
-| Load outstanding sample data in development                           | `pnpm nocobase db sample`                                                              |
-| Read the current data model                                           | the files under `database/<connection>/collections/`, see below                        |
-| Find Collection metadata that disagrees with its table                | `pnpm nocobase collections doctor`                                                     |
-| Check the route declarations and schemas after an API change          | `pnpm nocobase openapi check` (`--all` includes plugin and framework routes)           |
-| Read the OpenAPI document without a running server                    | `pnpm nocobase openapi export --output openapi.json`                                   |
-| Check that client and server declare the same languages               | `pnpm nocobase locales check`                                                          |
-| Add, remove or update a plugin                                        | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update` |
-| Check a plugin's registration without changing anything               | `pnpm nocobase plugin inspect <name> --json`                                           |
-| Remove a direct NocoBase package that is not a plugin                 | `pnpm nocobase package remove <package>`                                               |
-| Change a page or an API route a plugin provides                       | `pnpm nocobase plugin eject`; see [plugin overrides](plugin-overrides.md)              |
-| Check the overrides, also after a plugin upgrade                      | `pnpm nocobase plugin eject --check`, `plugin eject --status`                          |
-| Refresh `.agents/skills/` after an install or upgrade                 | `pnpm nocobase skills sync`                                                            |
-| Build for another platform, or re-check an existing `dist/`           | `pnpm build --target <platform>`; `pnpm nocobase dist retarget`, `dist check`          |
-| Give the application a command line of its own, for people and agents | declare `nocobase.cli` in `package.json`, then `pnpm nocobase cli link`; see below     |
-| Pack that CLI, or the agent runner, for the application to serve      | `pnpm nocobase cli build`, `pnpm nocobase cli build --runner`, `--universal`           |
+| Task                                                                  | Command                                                                                               |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Create `config.yml` for a new checkout                                | `pnpm nocobase config init` (`--dialect <name>` when several drivers are installed)                   |
+| Change a configuration value, or read a secret from the environment   | `pnpm nocobase config set key=value`, `--from-env` for secrets                                        |
+| Read effective configuration values and their sources                 | `pnpm nocobase config get [path...]`                                                                  |
+| Remove YAML configuration values                                      | `pnpm nocobase config unset path` (add `--entry` for a whole map)                                     |
+| Change a running application's configuration                          | `pnpm nocobase config set key=value --target store`                                                   |
+| Return a runtime-changed value to its default                         | `pnpm nocobase config unset path --target store`                                                      |
+| See every instance's configuration state, also with no server running | `pnpm nocobase config status`                                                                         |
+| Explain which layer decides a value, list runtime changes             | `pnpm nocobase config get path --explain`, `pnpm nocobase config list --status customized`            |
+| Move runtime changes between environments                             | `pnpm nocobase config store export --file f.json`, `config store clear`, `config store import f.json` |
+| Confirm the configuration before starting                             | `pnpm nocobase config check`                                                                          |
+| See which environment variables the application reads                 | `pnpm nocobase config env`                                                                            |
+| Describe every variable for a deployment (`dist/variables.json`)      | `pnpm nocobase config variables`, `--out <file>` to write it                                          |
+| Describe section rules and path types (`dist/config-manifest.json`)   | `pnpm nocobase config manifest`, `--out <file>` to write it                                           |
+| Apply new migrations and seeds                                        | `pnpm nocobase db apply`                                                                              |
+| Undo or rerun the latest migration batch while its branch is open     | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                                  |
+| Start the schema over from empty                                      | `pnpm nocobase db reset` — destructive, see below                                                     |
+| Clear a checksum warning after a deliberate, schema-neutral edit      | `pnpm nocobase db repair --dry-run`, then without `--dry-run`                                         |
+| Release a migration lock a killed run left behind                     | `pnpm nocobase db unlock`                                                                             |
+| Load outstanding sample data in development                           | `pnpm nocobase db sample`                                                                             |
+| Read the current data model                                           | the files under `database/<connection>/collections/`, see below                                       |
+| Find Collection metadata that disagrees with its table                | `pnpm nocobase collections doctor`                                                                    |
+| Check the route declarations and schemas after an API change          | `pnpm nocobase openapi check` (`--all` includes plugin and framework routes)                          |
+| Read the OpenAPI document without a running server                    | `pnpm nocobase openapi export --output openapi.json`                                                  |
+| Check that client and server declare the same languages               | `pnpm nocobase locales check`                                                                         |
+| Add, remove or update a plugin                                        | `pnpm nocobase plugin register`, `plugin unregister`, `plugin remove`, `plugin update`                |
+| Check a plugin's registration without changing anything               | `pnpm nocobase plugin inspect <name> --json`                                                          |
+| Remove a direct NocoBase package that is not a plugin                 | `pnpm nocobase package remove <package>`                                                              |
+| Change a page or an API route a plugin provides                       | `pnpm nocobase plugin eject`; see [plugin overrides](plugin-overrides.md)                             |
+| Check the overrides, also after a plugin upgrade                      | `pnpm nocobase plugin eject --check`, `plugin eject --status`                                         |
+| Refresh `.agents/skills/` after an install or upgrade                 | `pnpm nocobase skills sync`                                                                           |
+| Build for another platform, or re-check an existing `dist/`           | `pnpm build --target <platform>`; `pnpm nocobase dist retarget`, `dist check`                         |
+| Give the application a command line of its own, for people and agents | declare `nocobase.cli` in `package.json`, then `pnpm nocobase cli link`; see below                    |
+| Pack that CLI, or the agent runner, for the application to serve      | `pnpm nocobase cli build`, `pnpm nocobase cli build --runner`, `--universal`                          |
 
 Every command listed takes `--connection <name>` or `--all` where connections apply; without either it acts on the default connection.
 
@@ -77,6 +82,23 @@ Connection URLs with an embedded password are masked in full. Sensitive URL quer
 Both write commands accept `--dry-run` and `--if-revision <revision>`. A dry run adds `planned: [{ path, op, created }]` and returns the current file revision. A write returns the resulting file revision. A successful `config get --json` returns `status: "success"`. Earlier versions returned `"success-noop"` for reads. The write commands return `"success-noop"` for previews, identical assignments and removals of missing paths. A stale revision yields `REVISION_CONFLICT` with `error.details.currentRevision`. `shadowed` identifies paths still supplied by another source, and `unconfirmed` names paths whose effective value could not be confirmed.
 
 For an agent-driven edit, run `pnpm nocobase config get --json` → preview the write with `--dry-run --json` → write with `--if-revision <revision> --json` using the revision from the read → check `shadowed` and, for removals, `fallback`.
+
+### The runtime configuration store
+
+`config.yml` holds the deployment defaults and every setting that cannot change at runtime (bootstrap sections and paths not declared writable). The runtime configuration store, on by default (`config.store.type: database`), holds the current value of writable settings changed while the application runs. Environment variables override both; a value they set is locked while they are set. Pick the layer by the effect you want:
+
+| Effect                                          | Command                                                       | Layer        |
+| ----------------------------------------------- | ------------------------------------------------------------- | ------------ |
+| Change the default every instance starts from   | `config set key=value`                                        | `config.yml` |
+| Change a running application without a redeploy | `config set key=value --target store`, or `PATCH /api/config` | store        |
+| Return a runtime change to the default          | `config unset key --target store`                             | store        |
+| Force a value nothing at runtime can change     | set its environment variable                                  | environment  |
+
+`--target store` loads the application without starting a server, writes through the same rules as `PATCH /api/config`, and announces the write to running instances; instances without a shared notifier apply it at their next poll (30 seconds by default). It accepts `--from-env`, `--dry-run` and `--if-revision <store revision>`, not `--entry`. Its JSON result is `{ target: "store", revision, changed, applied, pendingRestart, pendingRestartAll, shadowed, warnings, dryRun, takesEffect, hint, announced }`. `takesEffect` is `now`, `restart`, `restartAll` or `shadowed`; report a change as in effect only when it is `now`, and follow `hint` otherwise (it names the environment variable that shadows a value, or the restart needed). Writing the current stored value changes nothing and keeps the revision (`success-noop`); writing the default keeps the entry and warns `CONFIG_STORE_EQUALS_BASE`, so use `unset --target store` to follow the default. Without a store, the command fails with `CONFIG_STORE_DISABLED` and suggests `--target file`. Errors carry a stable `code` and a suggestion; input errors exit 2 and runtime errors exit 1.
+
+`config get --json` items also carry `baseValue` and `baseSource` (the value without the store), `storeValue` and `shadowedBy` when a higher layer hides a stored value, and `status`: `default`, `customized`, `pendingRestart`, `lockedByEnv` or `readonly`. `config status` reads the store revision and the `configNodes` table directly: each instance's revision, online state, pending restarts and errors, and whether instances read different deployment files or environments. `config store export` keeps sensitive values sealed with the application's secrets keys; `import` writes them back in one revision with the same checks as a write.
+
+For an agent changing a running application through the API, follow: `GET /api/config` (read each item's `status` and `actions`; only an item whose `actions` include `set` can be written) → `PATCH /api/config` with `dryRun: true` → `PATCH /api/config` with `expectedRevision` set to `meta.revision.store` → check `takesEffect` → `GET /api/config/status` to see that every instance applied it. The routes need the «Application configuration · View / Change» permission (`settings:config.application`, `read` / `update`); the built-in Agent's run credential is not accepted.
 
 When switching a database connection's `dialect` or `driver`, use `config init` to generate a fresh connection definition. Use `--config` to write it to a separate file if you need to retain the rest of your configuration. Changing individual fields with `config set` can leave fields from the old variant, such as SQLite's `filename` in a MySQL connection.
 

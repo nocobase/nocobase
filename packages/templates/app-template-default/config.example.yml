@@ -306,11 +306,18 @@ logging:
     # Set true for human-readable terminal output.
     pretty: false
 
-# The runtime configuration store is off by default (none). Set type to database or file, or APP_CONFIG_STORE, to turn
-# it on. Configure this section only as a deployment operator.
+# The runtime configuration store is on by default (database): settings changed at runtime through /api/config or
+# `config set --target store` are saved on the default database connection. Set type to none, or APP_CONFIG_STORE=none,
+# to turn it off. Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: database # none (default), database, or file. Hosted configuration requires database or none.
+#     type: database # database (default), file, or none. Hosted configuration requires database or none.
 #     path: storage/config-store.yml
 #     shared: false
 #   locked: [logging.level]
+#   notifier:
+#     adapter: inProcess # a registered adapter that reaches every instance, such as one a cluster plugin provides
+#   sync:
+#     pollIntervalMs: 30000 # how often each instance checks the store; 0 turns it off (APP_CONFIG_SYNC_POLL_MS)
+#   node:
+#     id: web-1 # this instance's id in the node status; generated when unset (APP_CONFIG_NODE_ID)
