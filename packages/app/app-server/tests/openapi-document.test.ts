@@ -481,17 +481,18 @@ describe('API document', () => {
       ]) {
         Object.assign(get, { 'x-cli': { identities } });
         const problems = await findApiDocumentProblems(app, { document });
-        expect(
-          problems.some(({ message }) =>
-            message.includes('declares no business action'),
-          ),
-        ).toBe(
-          !(
-            Array.isArray(identities) &&
-            identities.length === 1 &&
-            identities[0] === 'person'
-          ),
+        const problem = problems.find(({ message }) =>
+          message.includes('declares no business action'),
         );
+        if (
+          Array.isArray(identities) &&
+          identities.length === 1 &&
+          identities[0] === 'person'
+        ) {
+          expect(problem).toBeUndefined();
+        } else {
+          expect(problem?.fix).toContain("cliRoute({ action: 'orders/read' })");
+        }
       }
       Object.assign(get, { 'x-cli': { action: 'order/read' } });
       expect(

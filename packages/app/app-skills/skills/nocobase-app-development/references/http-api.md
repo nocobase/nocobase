@@ -260,7 +260,13 @@ The application generates an OpenAPI 3.1 document from its routes and serves it 
 
 From the application directory, run `pnpm nocobase openapi export --output openapi.json` to read its OpenAPI JSON locally. Omit `--output` to write the document to stdout. Both OpenAPI commands start the application on fresh SQLite databases using its migrations and seeds, with in-process queue, job and realtime backends. Export can run without a server or API key. The running server can also describe schema or configuration changes made only to that instance's data. If an application depends on externally managed database tables or dialect-specific migrations, its runtime may need a SQLite-compatible fixture to start for offline inspection.
 
-Compare the export with `/api/swagger` using the same application configuration. For example, the default authentication cookie name includes the server's port, and the development proxy can give the backend a different port from the public entry URL. An explicit `auth.advanced.cookiePrefix` keeps that name stable across those runtimes.
+To compare the export with the running application's `/api/swagger`, use the same application configuration and match the backend's actual `APP_SERVER_PORT` and `APP_BASE_PATH`. The default session cookie name in `components.securitySchemes.cookieAuth.name` depends on both. In `pnpm dev`, use `APP_SERVER_PORT` from the backend process for the export, since the public `Local:` URL can use a different port. Use that public URL to fetch `/api/swagger` with a signed-in session or API key. For example, with a backend on port 14000 mounted at `/main`, run:
+
+```bash
+APP_SERVER_PORT=14000 APP_BASE_PATH=/main pnpm nocobase openapi export --output openapi.json
+```
+
+Both `openapi check` and `openapi export` show only application errors by default. Use `--verbose` to see application logs on stderr at their configured levels.
 
 Open `<origin><APP_BASE_PATH>/api/swagger/docs` in a browser where you are signed in, such as `http://127.0.0.1:13000/main/api/swagger/docs` for a local application at the default `/main`. Swagger UI sends the session cookie with every request it makes, so "Try it out" acts as you. To act as an API key instead, enter it under "Authorize"; the page keeps it across reloads.
 

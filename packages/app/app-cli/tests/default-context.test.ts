@@ -16,6 +16,7 @@ import {
   JobExecutorServiceProvider,
   jobExecutorServiceToken,
 } from '@nocobase/app-server/jobs';
+import { LoggingProvider, loggingToken } from '@nocobase/app-server/logging';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import {
   QueueServiceProvider,
@@ -221,11 +222,17 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
       queue: { default: 'remote', backends: { remote: backend } },
       jobs: { default: 'remote', backends: { remote: backend } },
       realtime: { broker: { adapter: 'redis', url: 'redis://127.0.0.1:1' } },
+      logging: { loggers: { workload: { level: 'warn' } } },
     }),
   );
 
   class WorkloadProvider extends ServiceProvider<Application> {
     override async boot(): Promise<void> {
+      const logger = this.app.container
+        .resolve(loggingToken)
+        .getLogger('workload');
+      logger.warn('Workload startup warning');
+      logger.error('Workload startup error');
       await this.app.container
         .resolve(databaseManagerToken)
         .connection()
@@ -259,10 +266,11 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
           serviceProviders: [],
           routes: [],
         },
-        { rootDir, ...options },
+        { rootDir, ...options, consoleLogStream: 'stderr' },
       ),
     createApp: (runtime) => {
       const app = createAppFromRuntime(runtime);
+      app.addServiceProvider(LoggingProvider);
       app.addServiceProvider(DatabaseProvider);
       app.addServiceProvider(QueueServiceProvider, { nodeEnv: 'development' });
       app.addServiceProvider(JobExecutorServiceProvider, {
@@ -280,12 +288,32 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
   ]);
   expect(check.exitCode).toBeUndefined();
   expect(check.json()).toMatchObject({ ok: true, result: { problems: [] } });
+  expect(check.stderr).not.toContain('Workload startup warning');
+  expect(check.stderr).toContain('Workload startup error');
+
+  const verboseCheck = await runAppCommand(
+    bindAppCommand(OpenApiCheck, context),
+    ['--verbose'],
+  );
+  expect(verboseCheck.stdout.trim()).toBe(
+    'OpenAPI documentation check passed.',
+  );
+  expect(verboseCheck.stderr).toContain('Workload startup warning');
+
+  const verboseExport = await runAppCommand(
+    bindAppCommand(OpenApiExport, context),
+    ['--verbose'],
+  );
+  expect(JSON.parse(verboseExport.stdout)).toMatchObject({ openapi: '3.1.0' });
+  expect(verboseExport.stderr).toContain('Workload startup warning');
+
   const exported = await runAppCommand(bindAppCommand(OpenApiExport, context), [
     '--output',
     output,
     '--json',
   ]);
   expect(exported.exitCode).toBeUndefined();
+  expect(exported.stderr).not.toContain('Workload startup warning');
   expect(exported.json()).toMatchObject({ ok: true, result: { output } });
   expect(JSON.parse(readFileSync(output, 'utf8'))).toMatchObject({
     openapi: '3.1.0',

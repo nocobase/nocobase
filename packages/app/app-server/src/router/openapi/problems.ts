@@ -46,14 +46,15 @@ const openApiFixes = Object.freeze({
     'dispatcher. A route declared outside the forwarded path is never reached: move it under that path or delete it.',
   missing:
     'Complete its describeRoute(...): tags is the plugin name in PascalCase, summary an English verb phrase, and ' +
-    'operationId namespace + verb + resource in camelCase, such as workflowsListWorkflowRuns.',
+    'operationId namespace + verb + resource in camelCase, such as ordersListOrders.',
   duplicate:
     'Rename one of the two operationIds. They are unique across the application, so start each with the namespace ' +
     'of the plugin that owns the route.',
   runAction:
-    "Name the business action the route performs in its x-cli extension, ...cliRoute({ action: 'pm.issues/edit' }), " +
-    "so the run principal can check the run holds it; a route about the run itself uses the agents plugin's " +
-    'RUN_SELF_ACTION. Do not borrow an unrelated action: add a grantable one to the plugin and to the agent catalog.',
+    "Declare the route’s business action in describeRoute(...), for example ...cliRoute({ action: 'orders/read' }). " +
+    'Define the action in your application or plugin, map it to the permission the route enforces, and grant it ' +
+    'through the application’s authorization configuration to the runs that should be allowed to call it. ' +
+    'Check that permission in the route’s guard or handler.',
   agentRead:
     'For an application-owned read route, declare runToken in its own security, accept scoped credentials, and ' +
     "map its CLI action to the route's permission. To keep it closed to agents, set 'x-agent-read-opt-out' " +

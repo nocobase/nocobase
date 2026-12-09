@@ -4,6 +4,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 import type { Application } from '@nocobase/app-server';
+import type { AppLoggingConfig } from '@nocobase/app-server/logging';
+import { Flags, type Interfaces } from '@oclif/core';
 import {
   resolveDatabaseConfig,
   type AppDatabaseConfig,
@@ -12,8 +14,16 @@ import {
 import { withAppInstance } from '../command/lifecycle.ts';
 import { appContextOf, type AppCommand } from '../context.ts';
 
+export const openApiVerboseFlag: Interfaces.BooleanFlag<boolean> =
+  Flags.boolean({
+    default: false,
+    description:
+      'Show application logs on stderr, using the configured log levels.',
+  });
+
 export async function withOpenApiApplication<T>(
   command: AppCommand,
+  verbose: boolean,
   use: (app: Application) => Promise<T>,
 ): Promise<T> {
   const context = appContextOf(command);
@@ -28,9 +38,25 @@ export async function withOpenApiApplication<T>(
             env: { APP_STORAGE_DIR: path.join(directory, 'storage') },
           }),
         createApp: async (runtime) => {
+          const logging = runtime.config.get<AppLoggingConfig>('logging');
+          // Use the CLI's stderr destination even when the application has a custom transport.
+          const logOptions = {
+            transport: undefined,
+            ...(verbose ? {} : { level: 'error' }),
+          };
           // Providers start consumers during boot. Use the built-in backends so no offline command
           // can consume shared work or reuse an explicitly configured on-disk queue or jobs snapshot.
           runtime.config.overrideRuntimeValues({
+            logging: {
+              ...logging,
+              ...logOptions,
+              loggers: Object.fromEntries(
+                Object.entries(logging?.loggers ?? {}).map(([name, logger]) => [
+                  name,
+                  { ...logger, ...logOptions },
+                ]),
+              ),
+            },
             queue: {},
             jobs: {},
             'realtime.broker': { adapter: 'inMemory' },
