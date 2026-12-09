@@ -54,8 +54,8 @@ export async function runConfigGet(
   const missing = new Set<string>();
   const isSecret = (key: string, value: ConfigValue): boolean =>
     sensitivePath(key, config) ||
-    sensitiveValues.has(value) ||
-    (typeof value === 'string' && connections.get(value) === REDACTED);
+    (typeof value === 'string' &&
+      (sensitiveValues.has(value) || connections.get(value) === REDACTED));
   const visit = (key: string, value: ConfigValue): void => {
     const secret = isSecret(key, value);
     if (isMapping(value) && !secret) {
@@ -92,16 +92,10 @@ export async function runConfigGet(
 const REDACTED = '[redacted]';
 
 function collectRedactions(config: ConfigSnapshot) {
-  const sensitiveValues = new Set<ConfigValue>();
+  const sensitiveValues = new Set<string>();
   const connections = new Map<string, string>();
-  const remember = (value: ConfigValue): void => {
-    if (
-      (typeof value === 'string' && value !== '') ||
-      typeof value === 'number' ||
-      typeof value === 'boolean'
-    ) {
-      sensitiveValues.add(value);
-    }
+  const remember = (value: string): void => {
+    if (value !== '') sensitiveValues.add(value);
   };
   const scan = (key: string, value: ConfigValue): void => {
     if (Array.isArray(value) || isMapping(value)) {
@@ -110,8 +104,9 @@ function collectRedactions(config: ConfigSnapshot) {
       }
       return;
     }
+    if (typeof value !== 'string') return;
     if (sensitivePath(key, config)) remember(value);
-    if (typeof value !== 'string' || connections.has(value)) return;
+    if (connections.has(value)) return;
     const redacted = redactConnection(value, remember);
     if (redacted !== value) connections.set(value, redacted);
   };

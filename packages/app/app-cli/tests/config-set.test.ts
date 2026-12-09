@@ -985,19 +985,32 @@ describe('configuration file commands', () => {
     },
   );
 
-  it('protects copies of unselected file and environment secrets', async () => {
+  it('redacts copies of unselected secret strings and preserves ordinary numbers and booleans', async () => {
     const fixture = await createApplication({
       file:
         FILE +
-        'integrations:\n  label: file-fixture\n  labels: [env-fixture, public]\n  password: file-fixture\n',
+        [
+          'integrations:',
+          '  label: file-fixture',
+          '  labels: [env-fixture, public]',
+          '  retries: 1',
+          '  enabled: true',
+          '  credentials:',
+          '    password: file-fixture',
+          '    version: 1',
+          '    enabled: true',
+          '',
+        ].join('\n'),
       environment: { APP_PRIVATE_VALUE: 'env-fixture' },
     });
     const command = bindAppCommand(AppConfigGet, fixture);
-    const output = await runAppCommand(command, [
+    const paths = [
       'integrations.label',
       'integrations.labels',
-      '--json',
-    ]);
+      'integrations.retries',
+      'integrations.enabled',
+    ];
+    const output = await runAppCommand(command, [...paths, '--json']);
     expect(output.json()).toMatchObject({
       status: 'success',
       result: {
@@ -1005,10 +1018,22 @@ describe('configuration file commands', () => {
           items: [
             { path: 'integrations.label', value: '[redacted]', secret: true },
             { path: 'integrations.labels', value: ['[redacted]', 'public'] },
+            { path: 'integrations.retries', value: 1 },
+            { path: 'integrations.enabled', value: true },
           ],
         },
       },
     });
+    const human = await runAppCommand(command, paths);
+    expect(human.stdout).toContain('integrations.label = "[redacted]"');
+    expect(human.stdout).toContain(
+      'integrations.labels = ["[redacted]","public"]',
+    );
+    expect(human.stdout).toContain('integrations.retries = 1 (file)');
+    expect(human.stdout).toContain('integrations.enabled = true (file)');
+    expect(output.stdout + human.stdout).not.toMatch(
+      /file-fixture|env-fixture/u,
+    );
   });
 
   it('directs an unloadable config to config check without exposing its diagnostic', async () => {
