@@ -83,6 +83,89 @@ test('recognizes aliased and namespace primitive imports in direct Base UI rende
   );
 });
 
+test('accepts either branch of a conditional passed to a primitive render, but not its test', () => {
+  const result = inspect(`import { Button } from '#components/ui/button';
+    export const Page = ({ page }) => <>
+      <Button render={page ? <a href="/x"/> : (<button type="button"/>)}/>
+      <Button render={<div role="button"/> ? <a href="/x"/> : null}/>
+      <Unknown render={page ? <a href="/x"/> : <button/>}/>
+    </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.tag),
+    ['div', 'button'],
+  );
+});
+
+test('accepts a concealed file input opened by a Button, but not a visible one', () => {
+  const result = inspect(`export const Page = () => <>
+    <input type="file" hidden/><input type='file' hidden={true}/><input type="file" className="sr-only"/>
+    <input type="file"/><input type="file" hidden={false}/><input type="file" className="not-sr-only"/>
+    <input type="text" className="sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only"/><input type="file" className="not-sr-only sr-only"/>
+    <input type="file" className="sr-only sm:not-sr-only!"/><input type="file" className="sr-only !not-sr-only"/>
+    <input type="file" className="sr-only md:hover:not-sr-only!"/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => `${item.tag}:${item.line}`),
+    [
+      'input:3',
+      'input:3',
+      'input:3',
+      'input:4',
+      'input:5',
+      'input:5',
+      'input:6',
+      'input:6',
+      'input:7',
+    ],
+  );
+});
+
+test('accepts a container whose click handler only stops propagation', () => {
+  const result = inspect(`function stop(event) { event.stopPropagation(); }
+    const halt = (event) => event.stopPropagation();
+    export const Page = () => <>
+      <div onClick={stop}/><div onClick={halt}/><span onClick={(event) => { event.stopPropagation(); }}/>
+      <div onClick={(event) => { event.stopPropagation(); open(); }}/>
+      <div onClick={(event) => other.stopPropagation()}/>
+      <div onClick={stop} onPointerDown={drag}/>
+    </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [5, 6, 7],
+  );
+});
+
+test('accepts pointer dragging on a separator, but not a separator acting on keys or clicks', () => {
+  const result = inspect(`export const Page = () => <>
+    <div role="separator" aria-orientation="vertical" onPointerDown={start} onClick={(event) => event.stopPropagation()}/>
+    <div role="separator" onClick={fit}/>
+    <div role="separator" tabIndex={0} onKeyDown={resize}/>
+    <div role="slider" onPointerDown={start}/>
+    <div onPointerDown={start}/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [3, 4, 5, 6],
+  );
+});
+
+test('accepts a canvas that only delegates keys from focusable descendants, but not a focusable, editable or clickable one', () => {
+  const result = inspect(`export const Page = () => <>
+    <div aria-label="Diagram" onFocus={track} onKeyDown={activate}/>
+    <div tabIndex={0} onKeyDown={activate}/>
+    <div role="application" onKeyDown={activate}/>
+    <div onKeyDown={activate} onClick={open}/>
+    <div contentEditable onKeyDown={submitOnEnter}/>
+    <span contentEditable="plaintext-only" onKeyDown={submitOnEnter}/>
+    <div {...focusProps} onKeyDown={activate}/>
+  </>`);
+  assert.deepEqual(
+    result.findings.map((item) => item.line),
+    [3, 4, 5, 6, 7, 8],
+  );
+});
+
 test('does not treat similar paths or type-only imports as a primitive owner', () => {
   const result = inspect(`import { Button } from '#components/ui-fake/button';
     import type { Input } from '#components/ui/input';

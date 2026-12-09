@@ -73,6 +73,7 @@ export function LongText({
   useEffect(() => () => clearTimeout(timerRef.current), []);
   const toggle = (): void => setOpen((current) => !current);
   return (
+    // ui-component-exception: the whole text block folds on click, keeping its text selectable; a Button loses its focus ring and tints the text on hover, and a Collapsible trigger would add a separate "Show more" control
     <div
       ref={ref}
       role={foldable ? 'button' : undefined}
