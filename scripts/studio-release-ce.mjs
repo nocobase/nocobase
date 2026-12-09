@@ -59,7 +59,7 @@ function registryOf(reference) {
 function supportsImageParallelCopies(exec = execFileSync) {
   if (exec === execFileSync && cachedParallelCopiesSupport !== undefined)
     return cachedParallelCopiesSupport;
-  let supported = false;
+  let supported;
   try {
     const help = exec('skopeo', ['copy', '--help'], {
       stdio: ['ignore', 'pipe', 'pipe'],
