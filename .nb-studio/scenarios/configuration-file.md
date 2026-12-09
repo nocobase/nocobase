@@ -7,7 +7,7 @@ function: Application configuration file
   {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
-    "expected": "The CLI lists the requested leaf values with their source and masks secrets, including connection URLs that contain passwords."
+    "expected": "The CLI lists the requested leaf values with their source and masks secrets, including fields declared secret by an application-specific configuration factory and connection URLs that contain passwords."
   },
   {
     "key": "configuration-file.set-yaml",
@@ -33,6 +33,11 @@ function: Application configuration file
     "key": "configuration-file.preview-variant-field",
     "title": "An operator previews a setting for the selected database dialect",
     "expected": "The CLI identifies a field that belongs to a different dialect and accepts fields recognized by the selected dialect."
+  },
+  {
+    "key": "configuration-file.add-caching-provider",
+    "title": "An operator adds a caching provider to an application with no caching variant declaration",
+    "expected": "The CLI accepts the new provider's driver and settings without an unrecognized-key warning."
   },
   {
     "key": "configuration-file.export-manifest",

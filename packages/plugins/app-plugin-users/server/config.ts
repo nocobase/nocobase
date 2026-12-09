@@ -85,9 +85,9 @@ export function defineUsersConfig(
         ? (definition.validate as readonly ConfigValidator<UsersConfig>[])
         : [definition.validate as ConfigValidator<UsersConfig>];
   return defineAppConfig<UsersConfig>({
+    ...definition,
     defaults: definition.defaults ?? {},
     validate: [validate, ...extra],
-    public: definition.public ?? [],
     env: { ...USERS_ENVIRONMENT, ...definition.env },
   });
 }

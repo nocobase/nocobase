@@ -16,20 +16,6 @@ const caching: AppConfigFactory<CachingConfig> = defineAppConfig({
       },
     },
   },
-  variants: {
-    'providers.*': {
-      by: 'driver',
-      fields: {
-        memory: [
-          'defaultTtl',
-          'maxTtl',
-          'maxSize',
-          'checkInterval',
-          'useClone',
-        ],
-      },
-    },
-  },
 });
 
 export default caching;

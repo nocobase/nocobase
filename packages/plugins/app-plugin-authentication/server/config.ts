@@ -194,7 +194,7 @@ export function defineAuthConfig(
         ? (definition.validate as readonly ConfigValidator<AuthConfig>[])
         : [definition.validate as ConfigValidator<AuthConfig>];
   return defineAppConfig<AuthConfig>({
-    defaults: definition.defaults,
+    ...definition,
     validate: [validateAuthConfig, ...extra],
     public: [...new Set([...AUTH_PUBLIC_PATHS, ...(definition.public ?? [])])],
     env: { ...AUTH_ENVIRONMENT, ...definition.env },

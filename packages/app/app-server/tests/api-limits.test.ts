@@ -372,6 +372,22 @@ describe('api.rateLimit', () => {
 describe('api configuration', () => {
   const runtime = {} as AppRuntimeContext;
 
+  it('preserves application write rules', () => {
+    const factory = defineApiConfig({
+      writable: true,
+      readonly: ['rateLimit.**'],
+      apply: { timeout: 'live' },
+      liveMode: 'read-on-use',
+    });
+
+    expect(factory.rules).toMatchObject({
+      writable: ['**'],
+      readonly: ['rateLimit.**'],
+      apply: [{ timeout: 'live' }],
+      liveMode: 'read-on-use',
+    });
+  });
+
   async function validate(api: Record<string, unknown>): Promise<unknown[]> {
     const config = new AppConfig().load({
       name: 'test',

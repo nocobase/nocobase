@@ -293,6 +293,8 @@ Declare sensitive paths in `secret`, and mark sensitive environment mappings wit
 
 Use `pnpm nocobase config manifest --out dist/config-manifest.json` to write section rules, variant fields and aliases, and known paths with their types. `pnpm build` emits the same file alongside `dist/variables.json`. Known paths come from code defaults and `config.example.yml`. The manifest contains no configuration values.
 
+The runtime supplies the built-in variant rule for `caching.providers.*`. Application caching factories can keep their existing defaults and declare additional drivers with `variants` when needed.
+
 The runtime definition declares `createAppConfig` for the loader and `defaultConfigs` for the aggregated configuration factory. `resolveAppRuntime()` assembles `runtime.config`. The entry point then calls `createApp(runtime)`, which binds `runtime.app` and uses the same configuration object. Services start afterwards.
 
 Code configuration executes once per application. Callbacks can capture `runtime` and resolve services through `runtime.app` when invoked; do not resolve services while generating defaults. Code defaults are overridden by file configuration, then explicit environment mappings. Objects merge by field; arrays and callbacks are replaced. Reload reads environment configuration again and retains code defaults. Changing TS configuration requires a restart.
