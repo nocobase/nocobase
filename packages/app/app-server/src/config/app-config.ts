@@ -83,6 +83,13 @@ import {
 const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
 const noRules = normalizeAppConfigRules();
 const redacted = '[redacted]';
+/** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
+type SecretMatch = 'anywhere' | 'number' | 'word';
+const secretMatchRank: Record<SecretMatch, number> = {
+  word: 0,
+  number: 1,
+  anywhere: 2,
+};
 /** Secrets at least this long are masked even inside longer text; shorter ones only as whole values. */
 const minimumEmbeddedSecret = 4;
 /** The configuration whose subscribers are running, inside its serialized configuration queue. */
@@ -485,13 +492,30 @@ export class AppConfig {
     );
   }
 
-  /** A leaf a parent with a secret-looking name does not hide: one a section publishes, or a boolean switch. */
+  /**
+   * A leaf a parent with a secret-looking name does not hide: one a section publishes, or a boolean switch the code
+   * defaults declare. A key outside the declared shape may itself be a credential, such as `apiKeys['sk-…']: true`.
+   */
   private isPlainLeaf(key: string, value: unknown): boolean {
-    if (typeof value === 'boolean') return true;
+    return (
+      this.isPublicPath(key) ||
+      (typeof value === 'boolean' && this.isDeclaredKey(key))
+    );
+  }
+
+  private isPublicPath(key: string): boolean {
     const [section, ...parts] = key.split('.');
     const relative = parts.join('.');
     return (this.sections.get(section)?.public ?? []).some((pattern) =>
       matchesConfigPath(pattern, relative),
+    );
+  }
+
+  /** Whether the code defaults or a published path name this key, so the key itself is part of the declared shape. */
+  private isDeclaredKey(key: string): boolean {
+    return (
+      configValueAt(this.defaults.raw(), key) !== undefined ||
+      this.isPublicPath(key)
     );
   }
 
@@ -690,9 +714,8 @@ export class AppConfig {
       explicitValues,
     );
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
-    const secrets = new Set<string>();
+    const secrets = new Map<string, SecretMatch>();
     const shortSecretPaths = new Set<string>();
-    const anywhere = new Set<string>();
     const collect = (entry: unknown, key: string, sensitive = false): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
@@ -720,23 +743,27 @@ export class AppConfig {
           false);
       const declaredParent =
         declared !== undefined && isSecret(declared, parts.join('.'));
-      // A number is protected when its own field is a secret, such as a declared `pin`, or when it sits below an object
-      // the section declares secret, such as `credentials.code`. A single digit there, such as a key's `version`, hides
-      // nothing and stays readable; so does a short number below a parent whose name only looks secret.
-      if (
-        typeof entry !== 'string' &&
-        !ownField &&
-        !(declaredParent && text.length > 1) &&
-        text.length < minimumEmbeddedSecret
-      )
+      // A number is protected at any length when its own field is a secret, such as a declared `pin`, or when it sits
+      // below an object the section declares secret, such as `credentials.code`. A key's `version` there identifies
+      // the key rather than protecting it, and a short number below a parent whose name only looks secret is ordinary.
+      const numeric = typeof entry !== 'string';
+      const protectedValue =
+        ownField ||
+        (declaredParent && !(numeric && parts.at(-1) === 'version'));
+      if (numeric && !protectedValue && text.length < minimumEmbeddedSecret)
         return;
-      secrets.add(text);
       // A value below an object the section declares secret is as protected as a declared field. A value only below a
       // parent whose name looks secret, such as a flag under `emailAndPassword`, is masked as a whole value and keeps
       // the validator's message.
-      const protectedValue = ownField || declaredParent;
-      if (protectedValue || text.length >= minimumEmbeddedSecret)
-        anywhere.add(text);
+      const mode: SecretMatch =
+        text.length >= minimumEmbeddedSecret || (protectedValue && !numeric)
+          ? 'anywhere'
+          : protectedValue
+            ? 'number'
+            : 'word';
+      const previous = secrets.get(text);
+      if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
+        secrets.set(text, mode);
       if (protectedValue && text.length < minimumEmbeddedSecret)
         shortSecretPaths.add(key);
     };
@@ -744,18 +771,21 @@ export class AppConfig {
     if (secrets.size === 0) return issues;
     const escape = (value: string): string =>
       value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
-    const ordered = [...secrets].sort(
+    const ordered = [...secrets.keys()].sort(
       (left, right) => right.length - left.length,
     );
-    // A secret that is long enough to be distinctive, or is the value of a field declared or named as a secret (a short
-    // PIN, say), is masked wherever it appears, even inside a longer token such as `PIN123`. A short value that is only
-    // below a secret, such as a one-letter cookie name, is masked as a whole value so it does not mask letters in words.
+    // A secret that is long enough to be distinctive, or a protected string (a short code, say), is masked wherever it
+    // appears, even inside a longer token such as `PIN123`. A short protected number is masked wherever it is not part
+    // of a longer number, so `code7` hides the 7 while `version 2` or `17` stay intact. A short value that is only below
+    // a secret-looking name, such as a one-letter cookie name, is masked as a whole value so words stay readable.
     const pattern = new RegExp(
       ordered
         .map((value) =>
-          anywhere.has(value)
+          secrets.get(value) === 'anywhere'
             ? escape(value)
-            : `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
+            : secrets.get(value) === 'number'
+              ? `(?<!\\p{N})${escape(value)}(?!\\p{N})`
+              : `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
         )
         .join('|'),
       'gu',
@@ -782,18 +812,27 @@ export class AppConfig {
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section);
       if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
-      // A mapping whose name only looks secret, such as `emailAndPassword`, keeps its published and boolean leaves
-      // visible and hides the rest. A declared secret, a secret-looking list and their contents stay hidden whole.
+      // A mapping whose name only looks secret, such as `emailAndPassword`, keeps its published and declared boolean
+      // leaves visible and hides the rest. If it holds keys outside the declared shape, which may themselves be
+      // credentials, it stays hidden whole, as do declared secrets and secret-looking lists.
       const looksSecret = namedSecret || (key !== '' && isSecretPath(key));
       if (looksSecret && !isConfigMapping(value))
         return this.isPlainLeaf(key, value) ? value : redacted;
-      if (isConfigMapping(value))
+      if (isConfigMapping(value)) {
+        if (
+          looksSecret &&
+          Object.keys(value).some(
+            (part) => !this.isDeclaredKey(`${key}.${part}`),
+          )
+        )
+          return redacted;
         return Object.fromEntries(
           Object.entries(value).map(([part, child]) => [
             part,
             visit(child, key ? `${key}.${part}` : part, looksSecret),
           ]),
         );
+      }
       if (Array.isArray(value))
         return (value as readonly ConfigValue[]).map((entry, index) =>
           visit(entry, `${key}.${index}`),

@@ -350,7 +350,7 @@ describe('runtime configuration', () => {
     );
   });
 
-  it.each(['x9z', 456])(
+  it.each(['x9z', 456, 7, 0])(
     'hides the short value %s below a declared secret object but keeps messages below secret-looking names',
     async (code) => {
       const config = new AppConfig();
@@ -475,6 +475,27 @@ describe('runtime configuration', () => {
     expect(config.isSensitive('auth.emailAndPassword')).toBe(true);
     expect(config.isSensitive('auth.oauth.enabled', true)).toBe(true);
     expect(config.isSensitive('auth.apiKeys.main', 'x')).toBe(true);
+  });
+
+  it('hides a secret-looking map whose keys are credentials, even with boolean values', async () => {
+    const config = new AppConfig().load(
+      objectProvider({
+        provider: { apiKeys: { 'synthetic-key-for-test': true } },
+      }),
+    );
+    await config.loadAll();
+    config.defineSections(
+      new Map([['provider', defineAppConfig({ defaults: {} }).rules!]]),
+    );
+    config.mergeDefaults({ provider: { apiKeys: {} } });
+    expect(config.desired()).toEqual({ provider: { apiKeys: '[redacted]' } });
+    expect(JSON.stringify(config.layers())).not.toContain(
+      'synthetic-key-for-test',
+    );
+    expect(config.isSensitive('provider.apiKeys')).toBe(true);
+    expect(
+      config.isSensitive('provider.apiKeys.synthetic-key-for-test', true),
+    ).toBe(true);
   });
 
   it.each([7654321, 123])(
