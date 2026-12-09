@@ -19,12 +19,25 @@ import {
   envString,
 } from '@nocobase/app-server/config';
 import { Application } from '@nocobase/app-server/application';
+import { configStoreToken } from '@nocobase/app-server/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
+import {
+  applyConfigStoreChanges,
+  ConfigRevisionConflictError,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import { configTextRevision } from '@nocobase/config/yaml-editor';
 
 import AppConfigGet from '../src/commands/config/get.ts';
+import AppConfigList from '../src/commands/config/list.ts';
+import AppConfigStatus from '../src/commands/config/status.ts';
+import AppConfigStoreClear from '../src/commands/config/store/clear.ts';
+import AppConfigStoreExport from '../src/commands/config/store/export.ts';
+import AppConfigStoreImport from '../src/commands/config/store/import.ts';
 import AppConfigUnset from '../src/commands/config/unset.ts';
 import AppConfigSet from '../src/commands/config/set.ts';
 import type { AppCommandRuntime } from '../src/context.ts';
@@ -67,6 +80,8 @@ async function createApplication(
     readonly file?: string | null;
     readonly environment?: Record<string, string>;
     readonly loads?: boolean;
+    /** Sections added beside the fixture's own. */
+    readonly sections?: Record<string, ReturnType<typeof defineAppConfig>>;
   } = {},
 ) {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'nocobase-config-set-'));
@@ -102,6 +117,9 @@ async function createApplication(
       }),
       logging: defineAppConfig({
         defaults: { level: 'info' },
+        writable: ['level'],
+        apply: { level: 'live' },
+        env: { APP_LOG_LEVEL: envString('level') },
         validate: (value: { level?: string }, context) => {
           // Stands in for the runtime's level check, which refuses startup on an unsupported level.
           if (value.level === 'loud')
@@ -109,6 +127,7 @@ async function createApplication(
         },
       }),
       mailers: defineAppConfig({ defaults: {} }),
+      ...options.sections,
       drive: defineAppConfig({
         defaults: { main: { driver: 'local' } },
         variants: { '*': { by: 'driver', fields: { local: ['location'] } } },
@@ -997,26 +1016,26 @@ describe('configuration file commands', () => {
             {
               path: 'database.connections.main.host',
               value: 'localhost',
-              source: 'file',
+              source: 'deployment',
               sourceName: 'config.yml',
               provenance: { source: 'deployment', sourceName: 'config.yml' },
             },
             {
               path: 'auth.password',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
               path: 'auth.credentials',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
               path: 'auth.endpoints',
               value: [{ token: '[redacted]', host: 'internal' }],
-              source: 'file',
+              source: 'deployment',
             },
           ],
         },
@@ -1054,7 +1073,7 @@ describe('configuration file commands', () => {
             {
               path: 'integrations.url',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
@@ -1211,5 +1230,474 @@ describe('configuration file commands', () => {
     expect(output.stdout + output.stderr).not.toContain(
       'private-runtime-value',
     );
+  });
+});
+
+describe('configuration store commands', () => {
+  async function storeApplication(
+    environment: Record<string, string> = {},
+    store = 'config:\n  store:\n    type: file\n    path: runtime.yml\n',
+  ) {
+    const fixture = await createApplication({
+      file: FILE + store,
+      environment,
+    });
+    const storeFile = path.join(fixture.rootDir, 'runtime.yml');
+    return {
+      ...fixture,
+      storeFile,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+  }
+  const run = (
+    command: Parameters<typeof bindAppCommand>[0],
+    context: Parameters<typeof bindAppCommand>[1],
+    argv: readonly string[],
+  ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
+
+  it('writes, previews and resets stored values without starting the application', async () => {
+    const context = await storeApplication();
+    const preview = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+      '--dry-run',
+    ]);
+    expect(preview.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: {
+          dryRun: true,
+          changed: true,
+          changedPaths: ['logging.level'],
+          takesEffect: 'now',
+        },
+      },
+    });
+    const written = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      status: 'success',
+      result: {
+        data: {
+          target: 'store',
+          changed: true,
+          changedPaths: ['logging.level'],
+          takesEffect: 'now',
+        },
+      },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    expect(await readFile(context.configFile, 'utf8')).not.toContain('debug');
+    const revision = (written.json().result as { data: { revision: string } })
+      .data.revision;
+
+    const again = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(again.json()).toMatchObject({
+      status: 'success-noop',
+      result: { data: { changed: false, changedPaths: [], revision } },
+    });
+    const equal = await run(AppConfigSet, context, [
+      'logging.level=info',
+      '--target',
+      'store',
+    ]);
+    expect(equal.json()).toMatchObject({
+      result: {
+        data: {
+          warnings: [
+            expect.objectContaining({ code: 'CONFIG_STORE_EQUALS_BASE' }),
+          ],
+        },
+      },
+    });
+    const listed = await run(AppConfigList, context, [
+      '--status',
+      'customized',
+    ]);
+    expect(listed.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              path: 'logging.level',
+              value: 'info',
+              baseValue: 'info',
+              baseSource: { source: 'defaults' },
+              status: 'customized',
+              actions: ['set', 'reset'],
+            },
+          ],
+        },
+      },
+    });
+    const explained = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    expect(explained.json()).toMatchObject({
+      result: {
+        data: {
+          explain: [
+            {
+              path: 'logging.level',
+              layers: [
+                { layer: 'defaults', value: 'info' },
+                { layer: 'store', value: 'info' },
+              ],
+              effective: { source: 'store', status: 'customized' },
+            },
+          ],
+        },
+      },
+    });
+
+    const stale = await run(AppConfigSet, context, [
+      'logging.level=warn',
+      '--target',
+      'store',
+      '--if-revision',
+      revision,
+    ]);
+    expect(stale.json()).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG_REVISION_CONFLICT' },
+    });
+    expect(stale.exitCode).toBe(2);
+    const refused = await run(AppConfigSet, context, [
+      'server.port=14000',
+      '--target',
+      'store',
+    ]);
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: { paths: [{ path: 'server.port', reason: 'notWritable' }] },
+      },
+    });
+    expect(refused.exitCode).toBe(2);
+
+    const reset = await run(AppConfigUnset, context, [
+      'logging.level',
+      '--target',
+      'store',
+    ]);
+    expect(reset.json()).toMatchObject({
+      result: { data: { changed: true, changedPaths: ['logging.level'] } },
+    });
+    const after = await run(AppConfigGet, context, ['logging.level']);
+    expect(after.json()).toMatchObject({
+      result: {
+        data: {
+          items: [{ value: 'info', source: 'defaults', status: 'default' }],
+        },
+      },
+    });
+  });
+
+  it('reads values from the environment and reports a stored value an environment variable shadows', async () => {
+    vi.stubEnv('NEXT_LEVEL', 'trace');
+    const context = await storeApplication({ APP_LOG_LEVEL: 'warn' });
+    const written = await run(AppConfigSet, context, [
+      'logging.level=NEXT_LEVEL',
+      '--from-env',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      result: {
+        data: {
+          takesEffect: 'shadowed',
+          shadowed: [{ path: 'logging.level', variable: 'APP_LOG_LEVEL' }],
+          hint: expect.stringContaining('APP_LOG_LEVEL'),
+        },
+      },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('trace');
+    const shown = await run(AppConfigGet, context, ['logging.level']);
+    expect(shown.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              value: 'warn',
+              variable: 'APP_LOG_LEVEL',
+              storeValue: 'trace',
+              status: 'lockedByEnv',
+            },
+          ],
+        },
+      },
+    });
+    // A connection string only the hidden store layer holds is redacted in every output, --explain included.
+    await run(AppConfigSet, context, [
+      'logging.level=postgres://reader:pw-marker-hidden@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    const explained = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    const human = await runAppCommand(bindAppCommand(AppConfigGet, context), [
+      'logging.level',
+      '--explain',
+    ]);
+    expect(explained.stdout + human.stdout).not.toContain('pw-marker');
+    expect(explained.json()).toMatchObject({
+      result: {
+        data: {
+          explain: [
+            {
+              layers: expect.arrayContaining([
+                { layer: 'store', value: '[redacted]' },
+              ]),
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('refuses store commands without a store and points to the file', async () => {
+    const context = await storeApplication(
+      {},
+      'config:\n  store:\n    type: none\n',
+    );
+    const refused = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(refused.json()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG_STORE_DISABLED',
+        suggestions: [
+          expect.objectContaining({
+            run: expect.objectContaining({
+              args: expect.arrayContaining(['--target', 'file']),
+            }),
+          }),
+        ],
+      },
+    });
+    const status = await run(AppConfigStatus, context, []);
+    expect(status.json()).toMatchObject({
+      result: {
+        data: { store: { name: 'none' }, hint: expect.any(String) },
+      },
+    });
+    expect(
+      (
+        await run(AppConfigUnset, context, [
+          'logging.level',
+          '--target',
+          'store',
+          '--entry',
+        ])
+      ).exitCode,
+    ).toBe(2);
+  });
+
+  it('exports, clears and imports the store', async () => {
+    const context = await storeApplication();
+    await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    const file = path.join(context.rootDir, 'export.json');
+    const exported = await run(AppConfigStoreExport, context, ['--file', file]);
+    expect(exported.json()).toMatchObject({
+      result: { data: { entries: { 'logging.level': 'debug' }, omitted: [] } },
+    });
+    const cleared = await run(AppConfigStoreClear, context, []);
+    expect(cleared.json()).toMatchObject({
+      result: { data: { changed: true, changedPaths: ['logging.level'] } },
+    });
+    const imported = await run(AppConfigStoreImport, context, [file]);
+    expect(imported.json()).toMatchObject({
+      result: {
+        data: {
+          changed: true,
+          changedPaths: ['logging.level'],
+          takesEffect: 'now',
+        },
+      },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    await writeFile(file, '{"format":"other"}');
+    expect(
+      (await run(AppConfigStoreImport, context, [file])).json(),
+    ).toMatchObject({ error: { code: 'CONFIG_EXPORT_INVALID' } });
+
+    // A credential in an ordinary field is concealed like a secret path; without secrets keys it is left out.
+    await run(AppConfigSet, context, [
+      'logging.level=postgres://reader:pw-marker@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    const concealed = await run(AppConfigStoreExport, context, []);
+    expect(concealed.stdout).not.toContain('pw-marker');
+    expect(concealed.json()).toMatchObject({
+      result: { data: { entries: {}, omitted: ['logging.level'] } },
+    });
+  });
+
+  it('seals keys below a sensitive name in an export and restores them, and never shows a hidden connection string', async () => {
+    let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+    // A sealed store, as the database store is, so sensitive values can be written.
+    const store: ConfigStore = {
+      name: 'database',
+      shared: false,
+      read: () => Promise.resolve(snapshot),
+      write(changes, options) {
+        if (options.expectedRevision !== snapshot.revision)
+          return Promise.reject(new ConfigRevisionConflictError());
+        snapshot = {
+          revision: String(Number(snapshot.revision) + 1),
+          entries: applyConfigStoreChanges(snapshot.entries, changes),
+        };
+        return Promise.resolve(snapshot);
+      },
+    };
+    const encode = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64');
+    const secrets = {
+      ready: true,
+      seal: (text: string, options: { purpose: string; aad: string[] }) =>
+        `sealed:${encode({ text, ...options })}`,
+      open: (sealed: string, options: { purpose: string; aad: string[] }) => {
+        const opened = JSON.parse(
+          Buffer.from(sealed.slice('sealed:'.length), 'base64').toString(),
+        ) as { text: string; purpose: string; aad: string[] };
+        expect(opened).toMatchObject(options);
+        return opened.text;
+      },
+    };
+    const fixture = await createApplication({
+      file: FILE + 'config:\n  store:\n    type: database\n',
+      environment: { APP_LOG_LEVEL: 'warn' },
+      sections: {
+        vault: defineAppConfig({
+          defaults: { apiKeys: { 'sk-marker-key-name': 'off' } },
+          writable: true,
+          apply: { '*': 'live' },
+        }),
+        // A section that is itself a sensitive mapping: its direct keys are as private as the values.
+        apiKeys: defineAppConfig({
+          defaults: { 'sk-marker-section-key': 'off' },
+          writable: true,
+          apply: { '*': 'live' },
+        }),
+      },
+    });
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.container.instance(configStoreToken, store);
+        app.container.instance(secretsServiceToken, secrets as never);
+        return app;
+      },
+    };
+    const written = await run(AppConfigSet, context, [
+      'vault.apiKeys.sk-marker-key-name=on',
+      'apiKeys.sk-marker-section-key=on',
+      'logging.level=postgres://reader:pw-marker-hidden@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      result: { data: { changed: true, takesEffect: 'shadowed' } },
+    });
+
+    const file = path.join(fixture.rootDir, 'export.json');
+    await run(AppConfigStoreExport, context, ['--file', file]);
+    const exported = await readFile(file, 'utf8');
+    expect(exported).not.toMatch(/marker/u);
+    expect(JSON.parse(exported)).toMatchObject({
+      entries: {},
+      sealed: {
+        'vault.apiKeys': expect.any(String),
+        apiKeys: expect.any(String),
+        'logging.level': expect.any(String),
+      },
+      omitted: [],
+    });
+    expect(Object.keys(JSON.parse(exported).sealed)).toHaveLength(3);
+    const cleared = await run(AppConfigStoreClear, context, []);
+    expect(cleared.stdout).not.toMatch(/marker/u);
+    expect(snapshot.entries).toEqual({});
+
+    // A target that locks a sealed path refuses the import, naming the path only by its public parent.
+    await writeFile(
+      fixture.configFile,
+      FILE +
+        'config:\n  store:\n    type: database\n  locked:\n    - vault.apiKeys\n',
+    );
+    const refused = await run(AppConfigStoreImport, context, [file]);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stdout + refused.stderr).not.toMatch(/marker/u);
+    expect(refused.json()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: { paths: [{ path: 'vault.apiKeys', reason: 'locked' }] },
+      },
+    });
+    expect(snapshot.entries).toEqual({});
+    await writeFile(
+      fixture.configFile,
+      FILE + 'config:\n  store:\n    type: database\n',
+    );
+    const imported = await run(AppConfigStoreImport, context, [file]);
+    expect(imported.stdout).not.toMatch(/marker/u);
+    expect(imported.json()).toMatchObject({
+      result: {
+        data: {
+          changed: true,
+          changedPaths: expect.arrayContaining([
+            'vault.apiKeys',
+            'apiKeys',
+            'logging.level',
+          ]),
+        },
+      },
+    });
+    expect(snapshot.entries).toEqual({
+      'vault.apiKeys.sk-marker-key-name': 'on',
+      'apiKeys.sk-marker-section-key': 'on',
+      'logging.level': 'postgres://reader:pw-marker-hidden@db.example.test/app',
+    });
+
+    // Without secrets keys only the public parent paths are reported as left out.
+    secrets.ready = false;
+    const unsealed = await run(AppConfigStoreExport, context, []);
+    expect(unsealed.stdout).not.toMatch(/marker/u);
+    expect(unsealed.json()).toMatchObject({
+      result: {
+        data: {
+          sealed: {},
+          omitted: expect.arrayContaining([
+            'vault.apiKeys',
+            'apiKeys',
+            'logging.level',
+          ]),
+        },
+      },
+    });
   });
 });

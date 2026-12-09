@@ -4,5 +4,10 @@
     "rootDir": ".",
     "outDir": "dist"
   },
-  "include": ["package.ts", "database/**/*.ts", "server/**/*.ts"]
+  "include": [
+    "package.ts",
+    "database/**/*.ts",
+    "server/**/*.ts",
+    "shared/**/*.ts"
+  ]
 }

@@ -1,0 +1,79 @@
+---
+function: Runtime configuration API and store commands
+---
+
+```json
+[
+  {
+    "key": "configuration-api.list-items",
+    "title": "An administrator reviews the application configuration and where each value comes from",
+    "expected": "`GET /api/config` lists every value with its source, deployment source name or environment variable, default value and status; secrets read [redacted] and read-only values give a reason."
+  },
+  {
+    "key": "configuration-api.permissions",
+    "permission": true,
+    "title": "Only people granted Application configuration can read or change it",
+    "expected": "A user with View reads the configuration but every item shows noPermission and a change is refused with 403; a user without the grant gets 403 and a signed-out request gets 401."
+  },
+  {
+    "key": "configuration-api.change-live",
+    "title": "An administrator changes the log level of a running application through the API after a dry run",
+    "expected": "The dry run changes nothing; the change reports takesEffect now, the instance logs at the new level and the item shows customized with its default."
+  },
+  {
+    "key": "configuration-api.shadowed-by-env",
+    "title": "An administrator stores a value that an environment variable controls",
+    "expected": "The write is saved but reports takesEffect shadowed with the variable name; the item keeps the environment value, shows lockedByEnv and lists the stored value."
+  },
+  {
+    "key": "configuration-api.idempotent-write",
+    "title": "An administrator writes the same value twice and then the default value",
+    "expected": "The repeated write changes nothing and keeps the revision; writing the default keeps the stored value and warns CONFIG_STORE_EQUALS_BASE."
+  },
+  {
+    "key": "configuration-api.conflict",
+    "title": "Two administrators change the configuration from the same revision",
+    "expected": "The later change is refused with 409 and the current revision, and the first change stays stored."
+  },
+  {
+    "key": "configuration-api.restart",
+    "title": "An administrator asks to restart instances after changing a setting that needs a restart",
+    "expected": "`GET /api/config` shows the value still in use with the value after the restart beside it; without a restart orchestrator the request answers that the instances must be restarted by hand, and `/api/config/status` lists the instances waiting for the restart."
+  },
+  {
+    "key": "configuration-api.cluster-sync",
+    "title": "An administrator changes a live setting while several instances share the database",
+    "expected": "Every instance applies the value after the notification or within the poll interval, and `/api/config/status` shows all online instances on the latest revision."
+  },
+  {
+    "key": "configuration-api.cluster-diverged",
+    "title": "An operator checks whether instances run with the same deployment configuration",
+    "expected": "`/api/config/status` reports deploymentRevisionDiverged or envRevisionDiverged when an instance reads a different file or environment, and warns when several instances use a notifier that reaches only one process."
+  },
+  {
+    "key": "configuration-api.cli-store-write",
+    "title": "An operator changes a stored setting from the command line while the server is stopped",
+    "expected": "`config set logging.level=debug --target store` saves the value without starting the server, and the application uses it after it starts."
+  },
+  {
+    "key": "configuration-api.cli-store-running",
+    "title": "An operator changes a stored setting from the command line while the server runs",
+    "expected": "The running instance applies the stored value after the notification or at its next poll."
+  },
+  {
+    "key": "configuration-api.cli-status-offline",
+    "title": "An operator reads the instances' configuration state while no server runs",
+    "expected": "`config status` prints the store revision and every recorded instance with its revision, online state and pending restarts."
+  },
+  {
+    "key": "configuration-api.cli-explain",
+    "title": "An operator finds which layer decides a setting and which settings were changed at runtime",
+    "expected": "`config get <path> --explain` lists the value in each layer and the winning layer; `config list --status customized` lists only values changed in the store."
+  },
+  {
+    "key": "configuration-api.store-transfer",
+    "title": "An operator restores runtime configuration changes after cloning a database",
+    "expected": "`config store export`, `clear` and `import` restore the same stored values, and the export file contains no secret or connection-string credential in plain text."
+  }
+]
+```

@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { createHash } from 'node:crypto';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -29,6 +30,11 @@ import {
 } from '@nocobase/config/providers/env';
 
 import type {
+  AppConfigAuditEvent,
+  AppConfigBaseSource,
+  AppConfigItem,
+  AppConfigRevisions,
+  AppConfigTakesEffect,
   AppConfigChangeListener,
   AppConfigFileOptions,
   ResolvedAppConfigLayers,
@@ -57,6 +63,7 @@ import {
   configValueAt,
   isConfigMapping,
   isSecret,
+  matchApply,
   matchesConfigPath,
   overlapsSecret,
   readonlyReason,
@@ -72,6 +79,7 @@ import {
   type LoadedConfigSources,
 } from './config-sources.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
+import { redactConnection } from './credentials.js';
 import {
   AppConfigInvalidError,
   collectPublicConfig,
@@ -81,6 +89,25 @@ import {
 } from './validation.js';
 
 const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
+
+/** A write based on an older store revision. `current` is the revision the store holds, read while refusing it. */
+/**
+ * The store operations an item allows a caller who may (or may not) update the configuration: `set` writes a value and
+ * `reset` removes the stored one. The configuration API and the CLI report the same operations.
+ */
+export function configItemActions(
+  item: Pick<AppConfigItem, 'storeWritable' | 'stored'>,
+  canUpdate = true,
+): ('set' | 'reset')[] {
+  if (!canUpdate || !item.storeWritable) return [];
+  return item.stored ? ['set', 'reset'] : ['set'];
+}
+
+export class AppConfigRevisionConflictError extends ConfigRevisionConflictError {
+  public constructor(public readonly current: string) {
+    super();
+  }
+}
 const noRules = normalizeAppConfigRules();
 const redacted = '[redacted]';
 /** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
@@ -132,6 +159,12 @@ export class AppConfig {
     Partial<Pick<Logger, 'warn' | 'info'>>;
   private loadDurationMs?: number;
   private loadedVariables: readonly string[] = [];
+  /** Secret values copied anywhere in the configuration, computed once per composed and running configuration. */
+  private copiesCache?: {
+    readonly candidate: ConfigCandidate;
+    readonly current: Config;
+    readonly copies: ReadonlySet<string>;
+  };
 
   /** Attach diagnostics after the logging configuration has been resolved. */
   public setLogger(
@@ -520,6 +553,61 @@ export class AppConfig {
     );
   }
 
+  /**
+   * Whether a value must not leave the application in plain text: a sensitive path, a connection string carrying a
+   * credential, or a copy of a secret held elsewhere in the configuration. The configuration API, `config get` and
+   * store exports share this judgment.
+   */
+  public conceals(key: string, value: unknown): boolean {
+    if (this.isSensitive(key, value)) return true;
+    const copies = this.secretCopies();
+    const visit = (entry: unknown): boolean =>
+      typeof entry === 'string'
+        ? copies.has(entry) || redactConnection(entry) !== entry
+        : Array.isArray(entry) || isConfigMapping(entry)
+          ? Object.values(entry).some(visit)
+          : false;
+    return visit(value);
+  }
+
+  /** Secrets long enough to be distinctive, from every layer, so a copy of one in an ordinary field stays hidden. */
+  private secretCopies(): ReadonlySet<string> {
+    const { candidate } = this;
+    const current = this.requireCurrent();
+    if (
+      this.copiesCache?.candidate === candidate &&
+      this.copiesCache.current === current
+    )
+      return this.copiesCache.copies;
+    const copies = new Set<string>();
+    const remember = (value: string): void => {
+      if (value.length >= minimumEmbeddedSecret) copies.add(value);
+    };
+    const scan = (key: string, value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach((entry, index) => scan(`${key}.${index}`, entry));
+        return;
+      }
+      if (isConfigMapping(value)) {
+        for (const [part, entry] of Object.entries(value))
+          scan(`${key}.${part}`, entry);
+        return;
+      }
+      if (typeof value !== 'string') return;
+      if (this.isSensitive(key, value)) remember(value);
+      redactConnection(value, remember);
+    };
+    for (const layer of [
+      candidate.desired.raw(),
+      current.raw(),
+      candidate.store.raw(),
+      mergedConfig(this.defaults, candidate.sources.deployed).raw(),
+    ])
+      for (const [key, value] of leafEntries(layer)) scan(key, value);
+    this.copiesCache = { candidate, current, copies };
+    return copies;
+  }
+
   public assertSeparateStoreFile(filePath: string): void {
     if (
       this.sources.some(
@@ -550,7 +638,13 @@ export class AppConfig {
       this.issues = issues.filter((issue) => issue.level === 'error');
       if (this.issues.length) throw new AppConfigInvalidError(issues);
       const startupWarnings: AppConfigWarning[] = [];
-      if (!store && candidate.desired.get('config.store.type') === 'database') {
+      // The database store is the default; only an explicit selection without the plugin is worth a warning.
+      const selected = mergedConfig(
+        new Config(),
+        candidate.sources.deployed,
+        candidate.sources.env,
+      ).get('config.store.type');
+      if (!store && selected === 'database') {
         startupWarnings.push(
           warning(
             'CONFIG_STORE_DISABLED',
@@ -589,11 +683,31 @@ export class AppConfig {
     });
   }
 
-  public update(
+  public async update(
     changes: readonly ConfigChange[],
     options: AppConfigUpdateOptions,
   ): Promise<AppConfigUpdateResult> {
-    return this.enqueue(() => this.performUpdate(changes, options));
+    const result = await this.enqueue(() =>
+      this.performUpdate(changes, options),
+    );
+    // Every committed write passes here, whoever calls update, so other instances hear of it and node status follows.
+    if (!result.dryRun && this.hooks.afterUpdate) {
+      try {
+        await this.hooks.afterUpdate({
+          revision: result.revision,
+          changed: result.changed,
+        });
+      } catch {
+        this.reportWarnings([
+          warning(
+            'CONFIG_NOTIFY_FAILED',
+            'config',
+            'Could not announce a configuration change; other instances apply it at their next poll.',
+          ),
+        ]);
+      }
+    }
+    return result;
   }
 
   public subscribe<TValue>(
@@ -885,37 +999,18 @@ export class AppConfig {
     const snapshot = store ? await this.readStore(store) : this.snapshot;
     const previous = this.compose(sources, snapshot);
     const known = previous.known.raw();
-    const locked = this.requireCurrent().get('config.locked');
-    const deployedLocks = configValueAt(known, 'config.locked');
-    const lockedPaths = [locked, deployedLocks].flatMap((paths) =>
-      Array.isArray(paths)
-        ? paths.filter((entry): entry is string => typeof entry === 'string')
-        : [],
-    );
-
     const refusals: AppConfigPathRefusal[] = [];
+    const shadowedByEnv = new Map<string, string | undefined>();
     for (const { path } of requested) {
-      const [section, ...parts] = path.split('.');
-      const rules = this.sections.get(section) ?? noRules;
-      const relative = parts.join('.');
-      const variant = variantOf(rules, configValueAt(known, section), relative);
-      const reason: ConfigReadonlyReason | undefined =
-        readonlyReason(rules, relative, {
-          value: configValueAt(known, section),
-        }) ??
-        (variant?.status === 'unknown' ? 'unknownPath' : undefined) ??
-        (lockedPaths.some(
-          (pattern) =>
-            matchesConfigPath(pattern, path) ||
-            matchesConfigPath(`${pattern}.**`, path),
-        )
-          ? 'locked'
-          : undefined) ??
-        (!store ? 'storeDisabled' : undefined) ??
-        (configValueAt(sources.env, path) !== undefined
-          ? 'shadowedByEnv'
-          : undefined);
+      const reason = this.refusalFor(path, known, Boolean(store));
       if (reason) refusals.push({ path, reason });
+      else if (configValueAt(sources.env, path) !== undefined) {
+        const origin = provenanceFor(path, sources, {});
+        shadowedByEnv.set(
+          path,
+          origin.source === 'env' ? origin.variable : undefined,
+        );
+      }
     }
     if (!store)
       throw new ConfigStoreError(
@@ -965,12 +1060,41 @@ export class AppConfig {
         (path) => !isDeepStrictEqual(snapshot.entries[path], entries[path]),
       );
     const shadowed = requested.flatMap(({ path }) =>
-      this.hostShadows(path)
-        ? [{ path, variable: 'hostedPolicy' }]
-        : this.runtimeOverrideFor(path) !== undefined
-          ? [{ path, variable: 'runtimeOverride' }]
-          : [],
+      shadowedByEnv.has(path)
+        ? [
+            {
+              path,
+              ...(shadowedByEnv.get(path)
+                ? { variable: shadowedByEnv.get(path) }
+                : {}),
+            },
+          ]
+        : this.hostShadows(path)
+          ? [{ path, variable: 'hostedPolicy' }]
+          : this.runtimeOverrideFor(path) !== undefined
+            ? [{ path, variable: 'runtimeOverride' }]
+            : [],
     );
+    // A stored value equal to the default no longer follows later default changes, which is rarely intended.
+    const base = mergedConfig(this.defaults, sources.deployed).raw();
+    const baseWarnings = requested.flatMap((change) =>
+      change.op === 'set' &&
+      isDeepStrictEqual(
+        configValueAt(base, change.path),
+        configStoreValue(change.value),
+      )
+        ? [
+            warning(
+              'CONFIG_STORE_EQUALS_BASE',
+              change.path,
+              'The stored value equals the default, but stays stored and no longer follows the default. Run config unset --target store to follow the default.',
+            ),
+          ]
+        : [],
+    );
+    // A preview against an older revision would describe changes the real write then refuses.
+    if (options.expectedRevision !== snapshot.revision)
+      throw new AppConfigRevisionConflictError(snapshot.revision);
     if (options.dryRun) {
       const { applied, pendingRestart, pendingRestartAll } = preview;
       return {
@@ -980,11 +1104,19 @@ export class AppConfig {
         pendingRestart,
         pendingRestartAll,
         shadowed,
-        warnings: [...proposed.warnings, ...warningsOf(issues)],
+        warnings: [
+          ...proposed.warnings,
+          ...warningsOf(issues),
+          ...baseWarnings,
+        ],
+        dryRun: true,
+        ...takesEffect(
+          requested.map(({ path }) => path),
+          shadowed,
+          preview,
+        ),
       };
     }
-    if (options.expectedRevision !== snapshot.revision)
-      throw new ConfigRevisionConflictError();
     let committed = snapshot;
     if (changed.length > 0) {
       const paths = new Set(changed);
@@ -1002,7 +1134,18 @@ export class AppConfig {
       sources,
       committed,
     );
-    if (changed.length > 0) await this.audit(changed, options.actor);
+    if (changed.length > 0) {
+      const ops = new Map(requested.map(({ path, op }) => [path, op]));
+      await this.recordAudit({
+        action: 'update',
+        paths: changed,
+        actor: options.actor,
+        metadata: {
+          ops: Object.fromEntries(changed.map((path) => [path, ops.get(path)])),
+          revision: { before: snapshot.revision, after: committed.revision },
+        },
+      });
+    }
     return {
       revision: committed.revision,
       changed,
@@ -1010,23 +1153,194 @@ export class AppConfig {
       pendingRestart,
       pendingRestartAll,
       shadowed,
-      warnings: [...this.warnings],
+      warnings: [...this.warnings, ...baseWarnings],
+      dryRun: false,
+      ...takesEffect(
+        requested.map(({ path }) => path),
+        shadowed,
+        { applied, pendingRestart, pendingRestartAll },
+      ),
     };
   }
 
-  private async audit(paths: readonly string[], actor?: string): Promise<void> {
+  /** Records a configuration operation without values. A failure to record is reported but never fails the operation. */
+  public async recordAudit(event: AppConfigAuditEvent): Promise<void> {
     try {
-      if (this.hooks.audit) await this.hooks.audit(paths, actor);
-      else this.logger?.info?.({ paths }, 'config.update');
+      if (this.hooks.audit) await this.hooks.audit(event);
+      else
+        this.logger?.info?.(
+          { paths: event.paths, ...event.metadata },
+          `config.${event.action}`,
+        );
     } catch {
       this.reportWarnings([
         warning(
           'CONFIG_AUDIT_FAILED',
           'config',
-          'Could not record config.update.',
+          `Could not record config.${event.action}.`,
         ),
       ]);
     }
+  }
+
+  /** Why a store write to `path` is refused, leaving out an environment variable, which only hides the stored value. */
+  private refusalFor(
+    path: string,
+    known: ConfigMap,
+    hasStore: boolean,
+  ): ConfigReadonlyReason | undefined {
+    const [section, ...parts] = path.split('.');
+    const rules = this.sections.get(section) ?? noRules;
+    const relative = parts.join('.');
+    const sectionValue = configValueAt(known, section);
+    const lockedPaths = [
+      this.requireCurrent().get('config.locked'),
+      configValueAt(known, 'config.locked'),
+    ].flatMap((paths) =>
+      Array.isArray(paths)
+        ? paths.filter((entry): entry is string => typeof entry === 'string')
+        : [],
+    );
+    return (
+      readonlyReason(rules, relative, { value: sectionValue }) ??
+      (variantOf(rules, sectionValue, relative)?.status === 'unknown'
+        ? 'unknownPath'
+        : undefined) ??
+      (lockedPaths.some(
+        (pattern) =>
+          matchesConfigPath(pattern, path) ||
+          matchesConfigPath(`${pattern}.**`, path),
+      )
+        ? 'locked'
+        : undefined) ??
+      (hasStore ? undefined : 'storeDisabled')
+    );
+  }
+
+  public revisions(): AppConfigRevisions {
+    const { sources } = this.candidate;
+    return {
+      store: this.status().revision,
+      deployment: contentHash(withoutNodeIdentity(sources.deployed)),
+      env: contentHash(withoutNodeIdentity(sources.env)),
+    };
+  }
+
+  public items(): readonly AppConfigItem[] {
+    const { desired, sources, store, known } = this.candidate;
+    const desiredValues = desired.raw();
+    const runningValues = this.requireCurrent().raw();
+    const stored = store.raw();
+    const knownValues = known.raw();
+    const baseValues = mergedConfig(this.defaults, sources.deployed).raw();
+    // Paths come from the redacted trees: a key below a secret-looking mapping can itself be a credential.
+    const shown = this.redact(desiredValues);
+    const shownRunning = this.redact(runningValues);
+    const shownStore = this.redact(stored);
+    const shownBase = this.redact(baseValues);
+    const pending = new Set([
+      ...this.pendingRestart,
+      ...this.pendingRestartAll,
+    ]);
+    const copies = this.secretCopies();
+    // A secret copied into an ordinary field stays hidden, and a connection string loses its credentials.
+    const mask = (value: unknown): unknown =>
+      typeof value === 'string'
+        ? copies.has(value)
+          ? redacted
+          : redactConnection(value)
+        : Array.isArray(value)
+          ? value.map(mask)
+          : isConfigMapping(value)
+            ? Object.fromEntries(
+                Object.entries(value).map(([key, entry]) => [key, mask(entry)]),
+              )
+            : value;
+    const paths = [
+      ...new Set(
+        [...leafEntries(shown), ...leafEntries(shownRunning)].map(
+          ([path]) => path,
+        ),
+      ),
+    ];
+    return paths.map((path): AppConfigItem => {
+      const [section, ...parts] = path.split('.');
+      const rules = this.sections.get(section) ?? noRules;
+      const desiredRaw = configValueAt(desiredValues, path);
+      const runningRaw = configValueAt(runningValues, path);
+      const raw = desiredRaw === undefined ? runningRaw : desiredRaw;
+      const origin = this.provenanceOf(path, sources, stored);
+      const variable = this.hostShadows(path)
+        ? 'hostedPolicy'
+        : origin.source === 'runtime'
+          ? 'runtimeOverride'
+          : origin.source === 'env'
+            ? origin.variable
+            : undefined;
+      const hidden =
+        origin.source === 'env' ||
+        origin.source === 'runtime' ||
+        variable === 'hostedPolicy';
+      const refusal = this.refusalFor(path, knownValues, Boolean(this.store));
+      const storedValue = configValueAt(stored, path);
+      const baseValue = configValueAt(baseValues, path);
+      const secret = this.isSensitive(path, raw);
+      const reveal = (map: ConfigMap): unknown =>
+        secret ? redacted : mask(configValueAt(map, path));
+      const baseOrigin = provenanceFor(path, { ...sources, env: {} }, {});
+      const reason =
+        refusal ??
+        (hidden && variable !== 'hostedPolicy' ? 'shadowedByEnv' : undefined);
+      // A setting waiting for a restart keeps its running value until then; the value after the restart is separate.
+      const waiting =
+        pending.has(path) &&
+        runningRaw !== undefined &&
+        !isDeepStrictEqual(runningRaw, desiredRaw);
+      return {
+        path,
+        type:
+          raw === null
+            ? 'null'
+            : Array.isArray(raw)
+              ? 'array'
+              : isConfigMapping(raw)
+                ? 'object'
+                : (typeof raw as 'string' | 'number' | 'boolean'),
+        value: reveal(runningRaw === undefined ? shown : shownRunning),
+        ...(waiting ? { pendingValue: reveal(shown) } : {}),
+        source: origin.source,
+        ...(origin.source === 'deployment'
+          ? { sourceName: origin.sourceName }
+          : {}),
+        ...(variable ? { variable } : {}),
+        ...(storedValue !== undefined && hidden
+          ? { storeValue: reveal(shownStore), shadowedBy: variable ?? 'env' }
+          : {}),
+        ...(baseValue !== undefined
+          ? {
+              baseValue: reveal(shownBase),
+              baseSource: (baseOrigin.source === 'deployment'
+                ? { source: 'deployment', sourceName: baseOrigin.sourceName }
+                : { source: 'defaults' }) satisfies AppConfigBaseSource,
+            }
+          : {}),
+        editable: reason === undefined && variable !== 'hostedPolicy',
+        ...(reason ? { readonlyReason: reason } : {}),
+        storeWritable: refusal === undefined,
+        stored: storedValue !== undefined,
+        apply: rules.bootstrap ? 'restart' : matchApply(rules, parts.join('.')),
+        secret,
+        status: refusal
+          ? 'readonly'
+          : hidden
+            ? 'lockedByEnv'
+            : pending.has(path)
+              ? 'pendingRestart'
+              : storedValue !== undefined
+                ? 'customized'
+                : 'default',
+      };
+    });
   }
 
   private hostShadows(key: string): boolean {
@@ -1191,4 +1505,70 @@ export function resolveDefaultAppConfigFile(
   const candidate = path.join(paths.deploymentRootDir, 'config');
   const resolved = resolveConfigFilePath(candidate);
   return existsSync(resolved) ? resolved : candidate;
+}
+
+function takesEffect(
+  paths: readonly string[],
+  shadowed: readonly { readonly path: string; readonly variable?: string }[],
+  diff: Pick<ConfigDiff, 'applied' | 'pendingRestart' | 'pendingRestartAll'>,
+): { takesEffect: AppConfigTakesEffect; hint: string } {
+  const requested = new Set(paths);
+  const among = (list: readonly string[]) =>
+    list.filter((path) => requested.has(path));
+  if (shadowed.length > 0) {
+    const names = shadowed.map(
+      ({ path, variable }) =>
+        `${path} (${variable === 'hostedPolicy' ? 'the Host logging policy' : variable === 'runtimeOverride' ? 'a runtime replacement' : variable ? `environment variable ${variable}` : 'the environment'})`,
+    );
+    return {
+      takesEffect: 'shadowed',
+      hint: `Saved, but a higher layer keeps the value in use: ${names.join(', ')}. Remove that override for the stored value to apply.`,
+    };
+  }
+  const restartAll = among(diff.pendingRestartAll);
+  if (restartAll.length > 0)
+    return {
+      takesEffect: 'restartAll',
+      hint: `Restart every instance for ${restartAll.join(', ')} to take effect: POST /api/config/restart, or restart them by hand.`,
+    };
+  const restart = among(diff.pendingRestart);
+  if (restart.length > 0)
+    return {
+      takesEffect: 'restart',
+      hint: `Restart the application for ${restart.join(', ')} to take effect: POST /api/config/restart, or restart it by hand.`,
+    };
+  return {
+    takesEffect: 'now',
+    hint: 'The running instance uses the new values. Other instances apply them when notified, or at their next poll.',
+  };
+}
+
+/** Each instance names itself in `config.node`, so that setting never counts as a difference between instances. */
+function withoutNodeIdentity(values: ConfigMap): ConfigMap {
+  const section = values.config;
+  if (!isConfigMapping(section) || !Object.hasOwn(section, 'node'))
+    return values;
+  const { node: _node, ...rest } = section;
+  const { config: _config, ...others } = values;
+  return Object.keys(rest).length ? { ...others, config: rest } : others;
+}
+
+/** A short, stable hash of a configuration layer, so instances can compare layers without sharing values. */
+function contentHash(values: ConfigMap): string {
+  const stable = (value: unknown): unknown =>
+    isConfigMapping(value)
+      ? Object.fromEntries(
+          Object.keys(value)
+            .sort()
+            .map((key) => [key, stable(value[key])]),
+        )
+      : Array.isArray(value)
+        ? value.map(stable)
+        : typeof value === 'function'
+          ? null
+          : value;
+  return createHash('sha256')
+    .update(JSON.stringify(stable(values)) ?? '')
+    .digest('hex')
+    .slice(0, 16);
 }

@@ -52,9 +52,16 @@ export interface AppConfigAccessor {
     changes: readonly ConfigChange[],
     options: AppConfigUpdateOptions,
   ): Promise<AppConfigUpdateResult>;
+  /** Every leaf with its sources, default and whether a store write can change it. Values are redacted. */
+  items?(): readonly AppConfigItem[];
+  /** The store revision and hashes of the deployment and environment layers. */
+  revisions?(): AppConfigRevisions;
+  /** Records a configuration operation, such as a restart request, in the audit log. Never pass values. */
+  recordAudit?(event: AppConfigAuditEvent): Promise<void>;
   manifest?(): ConfigManifest;
   preview?(filePath: string): Promise<AppConfigPreview>;
   isSensitive?(path: string, value?: unknown): boolean;
+  conceals?(path: string, value: unknown): boolean;
   assertSeparateStoreFile?(filePath: string): void;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
   overrideRuntimeValues?(values: ConfigMap): void;
@@ -131,6 +138,63 @@ export interface AppConfigStatus {
   readonly warnings: readonly AppConfigWarning[];
 }
 
+export interface AppConfigRevisions {
+  readonly store: string;
+  /** A hash of the merged deployment sources; equal on every instance that reads the same deployment configuration. */
+  readonly deployment: string;
+  /** A hash of the values the environment supplies. */
+  readonly env: string;
+}
+
+export type AppConfigItemStatus =
+  'default' | 'customized' | 'pendingRestart' | 'lockedByEnv' | 'readonly';
+
+/** Where an item's value comes from once the store is left out: code defaults or a named deployment source. */
+export type AppConfigBaseSource =
+  | { readonly source: 'defaults' }
+  | { readonly source: 'deployment'; readonly sourceName: string };
+
+/** One configuration leaf as the configuration API and CLI report it. Every value is redacted. */
+export interface AppConfigItem {
+  readonly path: string;
+  /** `object` is a mapping masked as a whole, because its keys may themselves be credentials. */
+  readonly type: 'string' | 'number' | 'boolean' | 'null' | 'array' | 'object';
+  /** The value the running instance uses. */
+  readonly value: unknown;
+  /** The value after a restart, present while the item waits for one. */
+  readonly pendingValue?: unknown;
+  readonly source: AppConfigProvenance['source'];
+  readonly sourceName?: string;
+  /** The environment variable, `hostedPolicy` or `runtimeOverride` that supplies the value. */
+  readonly variable?: string;
+  /** The stored value when a higher layer hides it. */
+  readonly storeValue?: unknown;
+  readonly shadowedBy?: string;
+  /** The value without the store: what `unset --target store` returns to. */
+  readonly baseValue?: unknown;
+  readonly baseSource?: AppConfigBaseSource;
+  /** Whether a store write changes the value the application uses. */
+  readonly editable: boolean;
+  readonly readonlyReason?: ConfigReadonlyReason;
+  /** Whether the store can hold a value for this path, even one a higher layer hides. */
+  readonly storeWritable: boolean;
+  readonly stored: boolean;
+  readonly apply: 'live' | 'restart' | 'restart-all';
+  readonly secret: boolean;
+  readonly status: AppConfigItemStatus;
+}
+
+export interface AppConfigAuditEvent {
+  readonly action: 'update' | 'restart';
+  readonly paths: readonly string[];
+  readonly actor?: string;
+  /** Operation details without values, such as each path's op or the restart scope. */
+  readonly metadata?: Readonly<Record<string, unknown>>;
+}
+
+export type AppConfigTakesEffect =
+  'now' | 'restart' | 'restartAll' | 'shadowed';
+
 export interface AppConfigUpdateOptions {
   readonly expectedRevision: string;
   readonly actor?: string;
@@ -148,6 +212,11 @@ export interface AppConfigUpdateResult {
     readonly variable?: string;
   }[];
   readonly warnings: readonly AppConfigWarning[];
+  readonly dryRun: boolean;
+  /** When the write is visible: `now`, after a restart of this instance or all instances, or never while shadowed. */
+  readonly takesEffect: AppConfigTakesEffect;
+  /** What to do next, such as the variable that hides the value or the restart it needs. */
+  readonly hint: string;
 }
 
 export interface AppConfigPathRefusal {
@@ -176,8 +245,13 @@ export interface AppConfigShadowedPath {
 
 export interface AppConfigRuntimeHooks {
   readonly hostedLoggingLevel?: boolean;
-  readonly audit?: (
-    paths: readonly string[],
-    actor?: string,
-  ) => void | Promise<void>;
+  readonly audit?: (event: AppConfigAuditEvent) => void | Promise<void>;
+  /**
+   * Runs after every update that is not a dry run, whoever called it. `changed` is empty when nothing was written; a
+   * failure is reported as a warning and never fails the update.
+   */
+  readonly afterUpdate?: (event: {
+    readonly revision: string;
+    readonly changed: readonly string[];
+  }) => void | Promise<void>;
 }

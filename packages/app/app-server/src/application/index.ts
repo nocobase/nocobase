@@ -6,6 +6,7 @@ import {
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
+import { ConfigNotifierProvider } from '../config/notifier-provider.js';
 import type { AppRuntimeLogging } from '../logging/config.js';
 import { loggingToken } from '../logging/token.js';
 import { Hono, type ExecutionContext } from 'hono';
@@ -235,6 +236,7 @@ export class Application<
       return dispatch(request, env);
     };
     this.addServiceProvider(MailSenderFactoryProvider);
+    this.addServiceProvider(ConfigNotifierProvider);
     this.addServiceProvider(RouterProvider);
     if (this.usesDefaultWebSocket) {
       this.addServiceProvider(RealtimeProvider);

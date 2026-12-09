@@ -802,9 +802,17 @@ describe('runtime configuration', () => {
       code: 'CONFIG_PATH_NOT_WRITABLE',
       details: [{ reason: 'unknownPath' }],
     });
-    await expect(update('feature.env', 'override')).rejects.toMatchObject({
-      code: 'CONFIG_PATH_NOT_WRITABLE',
-      details: [{ reason: 'shadowedByEnv' }],
+    // An environment variable hides a stored value without refusing it.
+    await expect(
+      config.update([{ op: 'set', path: 'feature.env', value: 'override' }], {
+        expectedRevision: revision,
+        dryRun: true,
+      }),
+    ).resolves.toMatchObject({
+      dryRun: true,
+      takesEffect: 'shadowed',
+      shadowed: [{ path: 'feature.env', variable: 'APP_LABEL' }],
+      hint: expect.stringContaining('APP_LABEL'),
     });
     await expect(update('feature.count', {})).rejects.toMatchObject({
       code: 'CONFIG_VALUE_NOT_LEAF',
@@ -937,9 +945,199 @@ describe('runtime configuration', () => {
       code: 'CONFIG_STORE_DISABLED',
       details: [{ reason: 'storeDisabled' }],
     });
-    expect(config.status().warnings).toEqual([
-      expect.objectContaining({ code: 'CONFIG_STORE_DISABLED' }),
-    ]);
+    // The selection comes from code defaults, where database is the default store: nothing to warn about.
+    expect(config.status().warnings).toEqual([]);
+  });
+
+  it('describes each item with its default, status and the effect of a write', async () => {
+    const { config, store } = await fixture();
+    await config.attachStore(store);
+    const item = (key: string) =>
+      config.items().find(({ path }) => path === key);
+    expect(item('feature.count')).toMatchObject({
+      value: 2,
+      source: 'deployment',
+      sourceName: 'config.yml',
+      baseValue: 2,
+      baseSource: { source: 'deployment', sourceName: 'config.yml' },
+      status: 'default',
+      editable: true,
+      apply: 'live',
+    });
+    expect(item('feature.key')).toMatchObject({
+      value: '[redacted]',
+      baseValue: '[redacted]',
+      secret: true,
+    });
+    expect(item('feature.locked')).toMatchObject({
+      status: 'readonly',
+      readonlyReason: 'locked',
+      editable: false,
+    });
+    const before = config.revisions();
+
+    const write = await config.update(
+      [
+        { op: 'set', path: 'feature.count', value: 4 },
+        { op: 'set', path: 'feature.env', value: 'stored' },
+      ],
+      { expectedRevision: config.status().revision },
+    );
+    expect(write).toMatchObject({
+      changed: ['feature.count', 'feature.env'],
+      applied: ['feature.count'],
+      takesEffect: 'shadowed',
+      shadowed: [{ path: 'feature.env', variable: 'APP_LABEL' }],
+    });
+    expect(config.get('feature.env')).toBe('environment');
+    expect(item('feature.count')).toMatchObject({
+      value: 4,
+      source: 'store',
+      baseValue: 2,
+      status: 'customized',
+    });
+    expect(item('feature.env')).toMatchObject({
+      value: 'environment',
+      source: 'env',
+      variable: 'APP_LABEL',
+      storeValue: 'stored',
+      shadowedBy: 'APP_LABEL',
+      status: 'lockedByEnv',
+      readonlyReason: 'shadowedByEnv',
+      editable: false,
+      storeWritable: true,
+    });
+    expect(config.revisions()).toEqual({
+      ...before,
+      store: write.revision,
+    });
+
+    // Writing the stored value again changes nothing; writing the default keeps the entry and warns.
+    const again = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 4 }],
+      { expectedRevision: write.revision },
+    );
+    expect(again).toMatchObject({
+      changed: [],
+      revision: write.revision,
+      takesEffect: 'now',
+    });
+    const equal = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: write.revision },
+    );
+    expect(equal.warnings).toContainEqual(
+      expect.objectContaining({
+        code: 'CONFIG_STORE_EQUALS_BASE',
+        path: 'feature.count',
+      }),
+    );
+    expect(item('feature.count')).toMatchObject({ status: 'customized' });
+    const reset = await config.update(
+      [{ op: 'unset', path: 'feature.count' }],
+      { expectedRevision: equal.revision },
+    );
+    expect(reset.changed).toEqual(['feature.count']);
+    expect(item('feature.count')).toMatchObject({
+      status: 'default',
+      value: 2,
+    });
+    const restart = await config.update(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: reset.revision, dryRun: true },
+    );
+    expect(restart).toMatchObject({
+      takesEffect: 'restart',
+      hint: expect.stringContaining('feature.label'),
+    });
+  });
+
+  it('keeps credential keys and values out of items and exports, and shows running values until a restart', async () => {
+    const { config, store, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      [
+        'feature:',
+        '  count: 2',
+        '  label: deployment',
+        '  apiKeys:',
+        '    sk-marker-key-name: true',
+        '  url: postgres://reader:pw-marker-url@db.example.test/app',
+        '  endpoint: https://api.example.test/v1?token=tk-marker-query&region=eu',
+        '  copy: pw-marker-url',
+        '  targets:',
+        '    - name: primary',
+        '      url: mysql://writer:pw-marker-list@db.example.test/app',
+        '',
+      ].join('\n'),
+    );
+    await config.reload();
+    await config.attachStore(store);
+    const items = config.items();
+    expect(JSON.stringify(items)).not.toMatch(/marker/u);
+    // An object inside a list keeps its ordinary fields but loses the credential in its connection string.
+    expect(items.find(({ path }) => path === 'feature.targets')).toMatchObject({
+      value: [{ name: 'primary', url: '[redacted]' }],
+    });
+    expect(items.find(({ path }) => path === 'feature.apiKeys')).toMatchObject({
+      type: 'object',
+      value: '[redacted]',
+      secret: true,
+    });
+    expect(items.find(({ path }) => path === 'feature.endpoint')).toMatchObject(
+      {
+        value: 'https://api.example.test/v1?token=[redacted]&region=eu',
+      },
+    );
+    // Store exports share the judgment: a credential in an ordinary field or a copy of one is concealed.
+    expect(config.conceals('feature.url', config.get('feature.url'))).toBe(
+      true,
+    );
+    expect(config.conceals('feature.copy', 'pw-marker-url')).toBe(true);
+    expect(
+      config.conceals('feature.endpoint', config.get('feature.endpoint')),
+    ).toBe(true);
+    expect(config.conceals('feature.label', 'deployment')).toBe(false);
+
+    const afterUpdate = vi.fn();
+    config.setRuntimeHooks({ afterUpdate });
+    const revision = config.status().revision;
+    const write = await config.update(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: revision },
+    );
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: ['feature.label'],
+    });
+    // The running instance keeps its value until it restarts; the value after the restart is reported apart.
+    expect(config.get('feature.label')).toBe('host');
+    expect(
+      config.items().find(({ path }) => path === 'feature.label'),
+    ).toMatchObject({
+      value: 'host',
+      pendingValue: 'next',
+      source: 'store',
+      status: 'pendingRestart',
+    });
+    await config.update([{ op: 'set', path: 'feature.label', value: 'next' }], {
+      expectedRevision: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: [],
+    });
+    // A stale condition fails before a preview, and the conflict carries the revision the store holds.
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+        dryRun: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenCalledTimes(2);
   });
 
   it('uses a file lock and rejects stale writes from independent file store handles', async () => {

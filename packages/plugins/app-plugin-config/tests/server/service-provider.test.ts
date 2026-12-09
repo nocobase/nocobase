@@ -1,87 +1,22 @@
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 
-import {
-  configStoreToken,
-  AppConfig,
-  defaultAppConfigs,
-  defineAppConfig,
-} from '@nocobase/app-server/config';
-import {
-  DatabaseProvider,
-  defineAppDatabaseConfig,
-} from '@nocobase/app-server/database';
-import { defineServerPlugins } from '@nocobase/app-server/plugins';
-import {
-  createAppFromRuntime,
-  defineAppRuntime,
-  resolveAppRuntime,
-  startApplicationInScope,
-} from '@nocobase/app-server/runtime';
-import {
-  createStandaloneServer,
-  type StandaloneServerOptions,
-} from '@nocobase/app-server/node';
-import {
-  defineSecretsConfig,
-  SecretsProvider,
-  secretsServiceToken,
-} from '@nocobase/app-server/secrets';
+import { configStoreToken } from '@nocobase/app-server/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { createTestApp } from '@nocobase/app-testing/server';
 import { expect, it } from 'vitest';
-import plugin from '../../server/index.js';
 
 import qualitySeed from '../fixtures/quality-seed.json';
+import { start } from '../helpers/app.js';
 
 const entryPath = qualitySeed.entities.configEntries[0].id;
 const secret = 'test-fixture-value';
-const rootDir = path.resolve(import.meta.dirname, '../..');
-const definition = defineAppRuntime({
-  plugins: defineServerPlugins([plugin]),
-  routes: [],
-  serviceProviders: [],
-  createAppConfig: ({ configPath }) => new AppConfig().loadFile(configPath!),
-  defaultConfigs: defaultAppConfigs({
-    app: defineAppConfig(() => ({
-      name: 'config-store-test',
-      publicBasePath: '',
-      internalBasePath: '',
-      publicApiUrl: '/api',
-    })),
-    database: defineAppDatabaseConfig(() => ({
-      default: 'main',
-      connections: {},
-    })),
-    secrets: defineSecretsConfig(),
-    feature: defineAppConfig({
-      defaults: { label: 'deployment', key: null as string | null },
-      writable: true,
-      secret: ['key'],
-    }),
-  }),
-});
 
-const start = (options: StandaloneServerOptions) =>
-  createStandaloneServer({
-    ...options,
-    rootDir,
-    paths: {
-      ...options.paths,
-      rootDir,
-      databaseDir: path.join(rootDir, 'tests', 'fixtures', 'database'),
-    },
-    appRuntime: definition,
-    async createServer(scope) {
-      const runtime = await resolveAppRuntime(definition, scope);
-      const app = createAppFromRuntime(runtime);
-      app.addServiceProviders([DatabaseProvider, SecretsProvider]);
-      app.addRuntimeContributions(runtime);
-      return startApplicationInScope(scope, app);
-    },
-  });
-
-it('keeps the store off by default while creating its tables', async () => {
-  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+it('keeps the store off when an operator turns it off', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'none',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
@@ -117,10 +52,8 @@ it('keeps the store off by default while creating its tables', async () => {
 });
 
 it('persists a revisioned batch and seals secrets across application restarts', async () => {
-  const env = {
-    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
-    APP_CONFIG_STORE: 'database',
-  };
+  // The database store is the default.
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;
