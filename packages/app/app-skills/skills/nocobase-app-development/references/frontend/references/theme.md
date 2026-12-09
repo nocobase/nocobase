@@ -55,7 +55,7 @@ The id `default` dates from when that preset was the default. It keeps the id be
 | `--hover`                                           | The light grey of what is picked out: a hovered row or button, the menu's current and hovered entries, a table's header |
 | `--destructive`                                     | Destructive actions and errors                                                                                          |
 | `--border`, `--input`, `--ring`                     | General borders; input borders and surfaces; focus indicators                                                           |
-| `--chart-1` through `--chart-5`                     | Five chart series colors                                                                                                |
+| `--chart-1` through `--chart-5`                     | Five chart series colors; `--chart-1` is `var(--primary)`                                                               |
 | `--sidebar`, `--sidebar-foreground`                 | Navigation surface and text                                                                                             |
 | `--sidebar-primary`, `--sidebar-primary-foreground` | Selected navigation item surface and text                                                                               |
 | `--sidebar-accent`, `--sidebar-accent-foreground`   | Hovered navigation item surface and text                                                                                |
@@ -68,6 +68,8 @@ There is no `--destructive-foreground`. The primitives draw destructive buttons 
 The template's grounds, text and lines are neutral, with zero chroma: `--background`, `--card`, `--popover`, `--muted`, `--secondary`, `--hover`, `--border`, `--input` and the sidebar's grounds. Its color sits in `--primary` (the NocoBase blue) and what follows it — `--accent`, `--ring`, the current navigation entry's words — and in `--destructive`, the status colors and the five chart series.
 
 The status colors are four more variables, outside the 32 and the token test: `--status-success`, `--status-success-background`, `--status-warning` and `--status-warning-background`, set in the light and the dark rule of both template presets. `StatusBadge`'s `success` and `warning` tones draw their text and ground from them; `info` takes `--primary` on a tint of it and `neutral` takes `--muted-foreground` on `--muted`. A preset you add copies the four, and a change to them goes into both template files, light and dark rules alike.
+
+The chart series follow the brand. `--chart-1` is `var(--primary)` in the light and the dark rule of both template presets, so the first series is the brand blue and moves with any preset's primary. `--chart-2` to `--chart-5` are a teal, a violet, an amber and a rose that sit with that blue and stay apart from each other and from it: light `oklch(0.55 0.094 195)`, `oklch(0.55 0.2 300)`, `oklch(0.6 0.127 65)`, `oklch(0.58 0.2 15)`; dark `oklch(0.72 0.11 195)`, `oklch(0.7 0.16 300)`, `oklch(0.78 0.14 75)`, `oklch(0.7 0.17 15)`, the same hues lighter. Each series, the first included, is at least 3:1 against `--card` in its mode (WCAG 1.4.11 for graphics; 4.1:1 to 9.3:1 in the template). A preset that changes `--primary` keeps `--chart-1: var(--primary)`, and one that changes `--card` or the other series checks that ratio again in light and dark.
 
 **Surface and outline tokens carry structure, not decoration.** A preset that forgets this reads as a color clash rather than as a style:
 
@@ -257,11 +259,11 @@ The steps below add a preset with the id `forest`.
      --border: oklch(0.9 0.01 150 / 60%);
      --input: oklch(0.9 0.01 150);
      --ring: oklch(0.55 0.1 150);
-     --chart-1: oklch(0.55 0.13 150);
-     --chart-2: oklch(0.65 0.12 180);
-     --chart-3: oklch(0.72 0.14 120);
-     --chart-4: oklch(0.5 0.08 200);
-     --chart-5: oklch(0.8 0.12 90);
+     --chart-1: var(--primary);
+     --chart-2: oklch(0.52 0.085 200);
+     --chart-3: oklch(0.55 0.16 290);
+     --chart-4: oklch(0.6 0.12 70);
+     --chart-5: oklch(0.57 0.18 20);
      --sidebar: var(--card);
      --sidebar-foreground: var(--card-foreground);
      --sidebar-primary: color-mix(in srgb, var(--primary) 8%, var(--sidebar));
@@ -293,11 +295,11 @@ The steps below add a preset with the id `forest`.
      --border: oklch(1 0 0 / 10%);
      --input: oklch(1 0 0 / 15%);
      --ring: oklch(0.6 0.1 150);
-     --chart-1: oklch(0.7 0.14 150);
-     --chart-2: oklch(0.72 0.12 180);
-     --chart-3: oklch(0.78 0.14 120);
-     --chart-4: oklch(0.62 0.09 200);
-     --chart-5: oklch(0.82 0.12 90);
+     --chart-1: var(--primary);
+     --chart-2: oklch(0.72 0.1 200);
+     --chart-3: oklch(0.72 0.13 290);
+     --chart-4: oklch(0.78 0.13 80);
+     --chart-5: oklch(0.72 0.15 20);
      --sidebar: var(--card);
      --sidebar-foreground: var(--card-foreground);
      --sidebar-primary: color-mix(in srgb, var(--primary) 8%, var(--sidebar));
