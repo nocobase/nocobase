@@ -1,5 +1,14 @@
 # @nocobase/app-plugin-i18n
 
+## 1.0.0-beta.27
+
+### Patch Changes
+
+- f4e2488: Publish source and support ejecting pages and API routes from the database explorer, demo mode, file, foundation, i18n, notification, in-app notification, web push, scheduler, table views and verification plugins. The eject command also accepts hyphenated client route names.
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-server@5.0.0-beta.17
+  - @nocobase/app-client@4.0.0-beta.18
+
 ## 1.0.0-beta.26
 
 ### Patch Changes

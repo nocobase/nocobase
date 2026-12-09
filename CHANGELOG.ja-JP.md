@@ -2,6 +2,33 @@
 
 このファイルには NocoBase 3 の主な変更を、リリースごとに 1 セクションずつ記録します。`nocobase-v3-beta/<日付>.<連番>` はベータ版、`nocobase-v3/<日付>.<連番>` は正式版です。各リリースで公開されたパッケージのバージョンは対応する GitHub Release を、各パッケージ自体の変更はパッケージ内の CHANGELOG.md を参照してください。
 
+## [nocobase-v3-beta/2026-12-09.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-09.1)
+
+### 🎉 新機能
+
+- **[バックグラウンドジョブ]**
+  - CPU 負荷の高いキューコンシューマーを Worker スレッドで実行し、必要なアプリケーションサービスをコンパイル時に検証できます。 ([#11881](https://github.com/nocobase/nocobase/pull/11881))
+  - バックグラウンドジョブと定期ジョブで、CPU 負荷の高い処理をワーカースレッドで実行し、そこからアプリケーションのサービスを呼び出せるため、リクエストの応答性が保たれます。 ([#11882](https://github.com/nocobase/nocobase/pull/11882))
+- **[プラグイン開発]**
+  - アプリケーションは、自身が所有しないページや API ルートを引き継げるようになりました。`nocobase plugin eject` がプラグインのソースを `client/overrides` または `server/overrides` にコピーし、そのコピーがプラグインのものを置き換えます。ルートの上書きは手書きもできます。ユーザー管理がエジェクトに対応する最初のプラグインです。 ([#11940](https://github.com/nocobase/nocobase/pull/11940))
+  - `nocobase plugin eject` で、さらに 11 個の組み込みプラグインが提供するページと API エンドポイントをカスタマイズできるようになりました。 ([#11949](https://github.com/nocobase/nocobase/pull/11949))
+  - 認証とアクセス設定のページや API エンドポイントをアプリに取り出してカスタマイズできます。 ([#11951](https://github.com/nocobase/nocobase/pull/11951))
+- **[Agent]** Agents のページと API エンドポイントをアプリケーションに取り出してカスタマイズできます。 ([#11950](https://github.com/nocobase/nocobase/pull/11950))
+- **[CLI]** アプリケーションは CLI 配布のマニフェスト、プラットフォーム別の解決、アーカイブのダウンロードを個別のルートとして登録できます。 ([#11963](https://github.com/nocobase/nocobase/pull/11963))
+- **[設定]** 設定の有効値と取得元を確認し、コメントを保持して競合を確認しながら YAML 設定の変更をプレビューまたは適用できます。 ([#11965](https://github.com/nocobase/nocobase/pull/11965))
+- **[ユーザー]** アプリケーションは `nocobase plugin eject users invite` でユーザープラグインの招待ページをイジェクトし、自分のコピーで変更できます。 ([#11966](https://github.com/nocobase/nocobase/pull/11966))
+
+### 🚀 改善
+
+- **[プラグイン開発]** アプリケーションでナレッジとメールのページや API を取り出してカスタマイズできます。 ([#11948](https://github.com/nocobase/nocobase/pull/11948))
+- **[Skills]** Default テンプレートから作成した新しいアプリケーションで UI コンポーネントチェックが何も報告しなくなり、結果は自分のコードだけを指すようになります。 ([#11954](https://github.com/nocobase/nocobase/pull/11954))
+- **[Agent]** ページは、紹介文を表示せずにコンテキストだけを付けて Agent の新しい会話を開けます。 ([#11956](https://github.com/nocobase/nocobase/pull/11956))
+- **[アプリテンプレート]** ステータスバッジをコンパクトにし、枠線をなくして shadcn 標準のバッジに近づけました。 ([#11958](https://github.com/nocobase/nocobase/pull/11958))
+
+### 🐛 不具合修正
+
+- **[バックグラウンドジョブ]** 組み合わせた Worker RPC のホストメソッドが必要なインターフェースを満たすか、コンパイル時に確認できます。 ([#11942](https://github.com/nocobase/nocobase/pull/11942))
+
 ## [nocobase-v3-beta/2026-12-08.1](https://github.com/nocobase/nocobase/releases/tag/nocobase-v3-beta%2F2026-12-08.1)
 
 ### 🎉 新機能
