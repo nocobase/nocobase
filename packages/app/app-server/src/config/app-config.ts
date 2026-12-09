@@ -468,7 +468,15 @@ export class AppConfig {
     const shadowed = leafEntries(candidate.sources.file).flatMap(([key]) => {
       const origin = provenanceFor(key, candidate.sources, stored);
       return origin.source === 'store' || origin.source === 'env'
-        ? [{ path: key, by: origin.source, ...('variable' in origin && origin.variable ? { variable: origin.variable } : {}) }]
+        ? [
+            {
+              path: key,
+              by: origin.source,
+              ...('variable' in origin && origin.variable
+                ? { variable: origin.variable }
+                : {}),
+            },
+          ]
         : [];
     });
     return {

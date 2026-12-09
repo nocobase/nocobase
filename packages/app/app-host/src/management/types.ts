@@ -429,7 +429,10 @@ export interface AppConfigHostStatus {
   /** Whether a publish can take effect without a restart. */
   readonly liveReload: boolean;
   /** The last configuration published since the App was deployed. */
-  readonly published?: { readonly revision?: string; readonly publishedAt: string };
+  readonly published?: {
+    readonly revision?: string;
+    readonly publishedAt: string;
+  };
   /** The configuration store's revision in the App. */
   readonly storeRevision?: string;
   /** The SHA-256 of the deployment configuration file the App runs with. */
@@ -440,7 +443,10 @@ export interface AppConfigHostStatus {
   readonly shadowedDeploymentPaths: readonly HostConfigShadowedPath[];
   /** Store entries the App ignores because no deployment path takes them. */
   readonly orphans: readonly string[];
-  readonly errors: readonly { readonly path: string; readonly reason: string }[];
+  readonly errors: readonly {
+    readonly path: string;
+    readonly reason: string;
+  }[];
 }
 
 export interface HostRestartAppOptions {

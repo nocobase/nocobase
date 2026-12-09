@@ -202,7 +202,10 @@ export class IpcHostManagementClient implements HostManagementService {
     return this.call<HostStatus>('getStatus', query);
   }
 
-  restartApp(appId: string, options?: HostRestartAppOptions): Promise<HostStatus> {
+  restartApp(
+    appId: string,
+    options?: HostRestartAppOptions,
+  ): Promise<HostStatus> {
     return this.call<HostStatus>('restartApp', {
       appId,
       ...(options?.reason !== undefined ? { reason: options.reason } : {}),

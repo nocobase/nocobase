@@ -101,7 +101,9 @@ export class AppVolumeManager {
       path.join(this.volumesDir, appId, 'configs')
     )
       return undefined;
-    return /^config\.([a-zA-Z0-9_-]+)\.yml$/.exec(path.basename(configPath))?.[1];
+    return /^config\.([a-zA-Z0-9_-]+)\.yml$/.exec(
+      path.basename(configPath),
+    )?.[1];
   }
 
   /**
@@ -115,7 +117,8 @@ export class AppVolumeManager {
     backupRevision: string,
   ): Promise<string> {
     const revision = this.managedConfigRevision(appId, configPath);
-    if (!revision) throw new Error('App configuration is not managed by this host');
+    if (!revision)
+      throw new Error('App configuration is not managed by this host');
     this.assertAppId(backupRevision);
     const backup = `${configPath}.bak.${backupRevision}`;
     await copyFile(configPath, backup);
@@ -129,7 +132,10 @@ export class AppVolumeManager {
     configPath: string,
     backup: string,
   ): Promise<void> {
-    if (!this.managedConfigRevision(appId, configPath) || !backup.startsWith(`${configPath}.bak.`))
+    if (
+      !this.managedConfigRevision(appId, configPath) ||
+      !backup.startsWith(`${configPath}.bak.`)
+    )
       throw new Error('App configuration is not managed by this host');
     await rename(backup, configPath);
   }

@@ -1885,11 +1885,23 @@ describe('configuration publishing', () => {
       config: { provider: 'file', revision: '15', content: BASE_CONFIG },
       env: { FAIL_RELOAD: path.join(base.volumesDir, 'fail-reload') },
     });
-    const file = path.join(base.volumesDir, 'customer', 'configs', 'config.15.yml');
-    const record = path.join(base.deploymentsDir, 'customer', 'config-published.json');
+    const file = path.join(
+      base.volumesDir,
+      'customer',
+      'configs',
+      'config.15.yml',
+    );
+    const record = path.join(
+      base.deploymentsDir,
+      'customer',
+      'config-published.json',
+    );
     const app = async () =>
       (await (
-        await host.registry.dispatch('customer', new Request('http://localhost/customer/'))
+        await host.registry.dispatch(
+          'customer',
+          new Request('http://localhost/customer/'),
+        )
       ).json()) as { level: string; runtimeId: string };
     return { fixture: base, host, set, file, record, app };
   }
@@ -1935,7 +1947,8 @@ describe('configuration publishing', () => {
     });
     expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
 
-    const published = 'logging.level: debug\nmail.transport: smtp\nmail.from: a\n';
+    const published =
+      'logging.level: debug\nmail.transport: smtp\nmail.from: a\n';
     expect(
       await host.management.publishAppConfig('customer', published, {
         revision: '16',
@@ -1954,7 +1967,10 @@ describe('configuration publishing', () => {
     expect(await readFile(file, 'utf8')).toBe(published);
     expect(await readFile(`${file}.bak.15`, 'utf8')).toBe(BASE_CONFIG);
     expect(host.registry.definition('customer')?.configPath).toBe(file);
-    expect(await app()).toEqual({ level: 'debug', runtimeId: before.runtimeId });
+    expect(await app()).toEqual({
+      level: 'debug',
+      runtimeId: before.runtimeId,
+    });
     expect(JSON.parse(await readFile(record, 'utf8'))).toMatchObject({
       formatVersion: 1,
       revision: '16',
@@ -1969,6 +1985,27 @@ describe('configuration publishing', () => {
     ).toMatchObject({ ok: true, applied: [] });
   });
 
+  it('queues a publish behind a deployment of the same App', async () => {
+    const { host, set, file } = await configHost();
+    await host.management.applyDeploymentSet(set);
+    const spec = set.deployments[0]!;
+    // The deployment is queued first, so the publish sees its file and is refused as older than it.
+    const deployment = host.management.applyDeployment({
+      ...spec,
+      config: { provider: 'file', revision: '20', content: BASE_CONFIG },
+    });
+    const publish = host.management.publishAppConfig(
+      'customer',
+      'logging.level: debug\nmail.transport: smtp\n',
+      { revision: '16', mode: 'live-only' },
+    );
+    await deployment;
+    expect(await publish).toEqual({ ok: false, reason: 'REVISION_NOT_NEWER' });
+    expect(host.registry.definition('customer')?.configPath).toBe(
+      file.replace('config.15.yml', 'config.20.yml'),
+    );
+  });
+
   it('orders revisions, writes nothing for unchanged content and keeps three backups', async () => {
     const { host, set, file, record } = await configHost();
     await host.management.applyDeploymentSet(set);
@@ -1976,11 +2013,15 @@ describe('configuration publishing', () => {
       host.management.publishAppConfig('customer', content, {
         ...(revision ? { revision } : {}),
       });
-    const level = (value: string) => `logging.level: ${value}\nmail.transport: smtp\n`;
+    const level = (value: string) =>
+      `logging.level: ${value}\nmail.transport: smtp\n`;
 
     expect(await publish(level('debug'), '16')).toMatchObject({ ok: true });
     const written = (await fsPromises.stat(file)).mtimeMs;
-    expect(await publish(level('debug'), '16')).toMatchObject({ ok: true, applied: [] });
+    expect(await publish(level('debug'), '16')).toMatchObject({
+      ok: true,
+      applied: [],
+    });
     expect((await fsPromises.stat(file)).mtimeMs).toBe(written);
     expect(await publish(level('warn'), '16')).toEqual({
       ok: false,
@@ -1991,11 +2032,20 @@ describe('configuration publishing', () => {
       reason: 'REVISION_NOT_NEWER',
     });
     // A newer revision of the same content only moves the record forward.
-    expect(await publish(level('debug'), '17')).toMatchObject({ ok: true, revision: '17', applied: [] });
+    expect(await publish(level('debug'), '17')).toMatchObject({
+      ok: true,
+      revision: '17',
+      applied: [],
+    });
     expect((await fsPromises.stat(file)).mtimeMs).toBe(written);
-    expect(JSON.parse(await readFile(record, 'utf8'))).toMatchObject({ revision: '17' });
+    expect(JSON.parse(await readFile(record, 'utf8'))).toMatchObject({
+      revision: '17',
+    });
     // Numbers compare as numbers.
-    expect(await publish(level('warn'), '100')).toMatchObject({ ok: true, revision: '100' });
+    expect(await publish(level('warn'), '100')).toMatchObject({
+      ok: true,
+      revision: '100',
+    });
     expect(await publish(level('error'), '101')).toMatchObject({ ok: true });
     expect(await publish(level('trace'), '102')).toMatchObject({ ok: true });
     expect(await publish(level('fatal'), '103')).toMatchObject({ ok: true });
@@ -2035,7 +2085,9 @@ describe('configuration publishing', () => {
     });
     expect(await readFile(file, 'utf8')).toBe(BASE_CONFIG);
     expect((await app()).level).toBe('info');
-    expect((await host.management.getStatus()).deployments[0]?.needsAttention).toBeUndefined();
+    expect(
+      (await host.management.getStatus()).deployments[0]?.needsAttention,
+    ).toBeUndefined();
 
     // When the previous file cannot be reloaded either, the App is marked until it restarts.
     await writeFile(path.join(fixture.volumesDir, 'fail-reload'), '');
@@ -2056,7 +2108,9 @@ describe('configuration publishing', () => {
     expect((await host.management.getStatus()).deployments[0]).toMatchObject({
       error: null,
     });
-    expect((await host.management.getStatus()).deployments[0]?.needsAttention).toBeUndefined();
+    expect(
+      (await host.management.getStatus()).deployments[0]?.needsAttention,
+    ).toBeUndefined();
   });
 
   it('keeps the published configuration across a Host restart until a newer deployment replaces it', async () => {
@@ -2075,7 +2129,9 @@ describe('configuration publishing', () => {
     await second.host.management.restoreDeploymentSet(second.set);
     expect(await readFile(second.file, 'utf8')).toBe(published);
     expect((await second.app()).level).toBe('debug');
-    expect(await second.host.management.getAppConfigStatus('customer')).toMatchObject({
+    expect(
+      await second.host.management.getAppConfigStatus('customer'),
+    ).toMatchObject({
       published: { revision: '16' },
     });
 
@@ -2086,17 +2142,25 @@ describe('configuration publishing', () => {
     const third = await configHost(first.fixture);
     await third.host.management.restoreDeploymentSet(third.set);
     expect(await readFile(third.file, 'utf8')).toBe(BASE_CONFIG);
-    await expect(readFile(third.record)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(third.record)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
 
     // A deployment of a newer revision replaces the published file, its record and its backups.
-    await third.host.management.publishAppConfig('customer', published, { revision: '16' });
+    await third.host.management.publishAppConfig('customer', published, {
+      revision: '16',
+    });
     await third.host.management.applyDeployment({
       ...spec,
       config: { provider: 'file', revision: '17', content: BASE_CONFIG },
     });
-    await expect(readFile(third.record)).rejects.toMatchObject({ code: 'ENOENT' });
+    await expect(readFile(third.record)).rejects.toMatchObject({
+      code: 'ENOENT',
+    });
     expect(
-      (await readdir(path.dirname(third.file))).filter((name) => name.includes('config.15')),
+      (await readdir(path.dirname(third.file))).filter((name) =>
+        name.includes('config.15'),
+      ),
     ).toEqual([]);
     expect((await third.app()).level).toBe('info');
   });
@@ -2145,7 +2209,9 @@ describe('configuration publishing', () => {
       new Request('http://localhost/customer/restart', { method: 'POST' }),
     );
     expect(await answer.json()).toEqual({ accepted: true });
-    await vi.waitFor(async () => expect((await app()).runtimeId).not.toBe(before.runtimeId));
+    await vi.waitFor(async () =>
+      expect((await app()).runtimeId).not.toBe(before.runtimeId),
+    );
     expect(reload).toHaveBeenCalledWith('customer', {
       reason: 'host app restart: config: mail.transport',
     });

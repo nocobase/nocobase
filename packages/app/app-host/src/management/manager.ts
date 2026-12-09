@@ -110,7 +110,10 @@ export interface HostManagementService {
   ): Promise<HostStatus>;
   /** The Host's status, or one scope's or some Apps' part of it. */
   getStatus(query?: HostStatusQuery): Promise<HostStatus>;
-  restartApp(appId: string, options?: HostRestartAppOptions): Promise<HostStatus>;
+  restartApp(
+    appId: string,
+    options?: HostRestartAppOptions,
+  ): Promise<HostStatus>;
   /**
    * How a deployment with this operation ID ended, from the operation log that outlives the Host process; null when
    * the Host never recorded it. Pass the deployment's scope.

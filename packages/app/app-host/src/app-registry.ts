@@ -201,8 +201,7 @@ export class AppRuntimeRegistry {
   private evictionLoop: NodeJS.Timeout | null = null;
   private dormancy: AppDormancyHooks | undefined;
   private restartHandler:
-    | ((appId: string, reason: string) => Promise<unknown>)
-    | undefined;
+    ((appId: string, reason: string) => Promise<unknown>) | undefined;
   /** The last request (or activation, or registration) per App; it outlives the runtime. */
   private readonly lastAccess = new Map<string, number>();
   private readonly dormantApps = new Set<string>();

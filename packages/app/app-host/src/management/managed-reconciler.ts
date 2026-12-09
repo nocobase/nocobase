@@ -892,7 +892,10 @@ export class ManagedReconciler {
     if (options.revision !== undefined) assertConfigRevision(options.revision);
     const refuse = (
       reason: Extract<PublishAppConfigResult, { ok: false }>['reason'],
-      details: Omit<Extract<PublishAppConfigResult, { ok: false }>, 'ok' | 'reason'> = {},
+      details: Omit<
+        Extract<PublishAppConfigResult, { ok: false }>,
+        'ok' | 'reason'
+      > = {},
     ): PublishAppConfigResult => {
       this.diagnostic.info('config.publish', {
         appId,
@@ -940,7 +943,13 @@ export class ManagedReconciler {
         options.revision !== undefined &&
         compareRevisions(options.revision, currentRevision) > 0
       )
-        await this.recordPublished(appId, configPath, base, options.revision, content);
+        await this.recordPublished(
+          appId,
+          configPath,
+          base,
+          options.revision,
+          content,
+        );
       this.diagnostic.info('config.publish', {
         appId,
         revision,
@@ -962,7 +971,8 @@ export class ManagedReconciler {
           issues: [
             {
               path: '',
-              message: 'The App cannot check configuration before it is published',
+              message:
+                'The App cannot check configuration before it is published',
               level: 'warning',
             },
           ],
@@ -990,7 +1000,10 @@ export class ManagedReconciler {
     let reloaded;
     try {
       reloaded = await this.registry.reloadAppConfig(appId);
-      if (!reloaded) throw new Error(`App "${appId}" stopped while its configuration was published`);
+      if (!reloaded)
+        throw new Error(
+          `App "${appId}" stopped while its configuration was published`,
+        );
     } catch (error) {
       await this.volumes.restoreConfigBackup(appId, configPath, backup);
       try {
@@ -1008,7 +1021,13 @@ export class ManagedReconciler {
       return refuse('CONFIG_PUBLISH_FAILED', { issues: reloadIssues(error) });
     }
 
-    await this.recordPublished(appId, configPath, base, options.revision, content);
+    await this.recordPublished(
+      appId,
+      configPath,
+      base,
+      options.revision,
+      content,
+    );
     await this.volumes
       .pruneConfigBackups(appId, configPath, CONFIG_BACKUPS_KEPT)
       .catch((error: unknown) =>
@@ -1131,8 +1150,8 @@ export class ManagedReconciler {
       .find((candidate) => candidate.kind === definition.backend);
     return Boolean(
       backend &&
-        isServiceBackend(backend) &&
-        backend.capabilities.liveConfigReload,
+      isServiceBackend(backend) &&
+      backend.capabilities.liveConfigReload,
     );
   }
 
@@ -1175,7 +1194,10 @@ export class ManagedReconciler {
     const view = await this.registry.withAppConfig(appId, (config) => {
       const current = config?.status?.();
       if (!config || !current) return {};
-      const shadowed = new Map<string, NonNullable<ReturnType<typeof shadowedPath>>>();
+      const shadowed = new Map<
+        string,
+        NonNullable<ReturnType<typeof shadowedPath>>
+      >();
       for (const layer of config.layers?.().deployment ?? [])
         for (const key of leafPaths(layer.values)) {
           if (shadowed.has(key)) continue;
@@ -1237,7 +1259,11 @@ export class ManagedReconciler {
           },
         );
     }
-    return this.volumes.writeConfig(spec.appId, revision, spec.config!.content!);
+    return this.volumes.writeConfig(
+      spec.appId,
+      revision,
+      spec.config!.content!,
+    );
   }
 
   /** After a deployment switched: forgets a publish whose file the App no longer runs with as published. */
