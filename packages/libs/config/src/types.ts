@@ -3,6 +3,10 @@ export type ConfigPrimitive = string | number | boolean | null;
 export type ConfigValue =
   ConfigPrimitive | undefined | object | ((...args: never[]) => unknown);
 
+export type ConfigChange =
+  | { readonly op: 'set'; readonly path: string; readonly value: ConfigValue }
+  | { readonly op: 'unset'; readonly path: string };
+
 export interface ConfigMap {
   readonly [key: string]: ConfigValue;
 }

@@ -667,6 +667,9 @@ importers:
       '@nocobase/cli-envelope':
         specifier: workspace:^
         version: link:../../libs/cli-envelope
+      '@nocobase/config':
+        specifier: workspace:^
+        version: link:../../libs/config
       '@nocobase/db':
         specifier: workspace:^
         version: link:../../libs/db

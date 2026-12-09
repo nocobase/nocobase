@@ -1,19 +1,38 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  chmod,
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import {
+  AppConfig,
+  createAppPaths,
+  defaultAppConfigs,
+  defineAppConfig,
+  envInteger,
+  envString,
+} from '@nocobase/app-server/config';
+import { configTextRevision } from '@nocobase/config/yaml-editor';
 
+import AppConfigGet from '../src/commands/config/get.ts';
+import AppConfigUnset from '../src/commands/config/unset.ts';
 import AppConfigSet from '../src/commands/config/set.ts';
 import type { AppCommandRuntime } from '../src/context.ts';
 import { ConfigSetError, runConfigSet } from '../src/lib/config-set.ts';
+import { runConfigUnset } from '../src/lib/config-unset.ts';
 import { bindAppCommand } from './app-command.ts';
 import { runAppCommand } from './command-output.ts';
 
 const directories: string[] = [];
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   while (directories.length > 0) {
     await rm(directories.pop()!, { recursive: true, force: true });
   }
@@ -42,7 +61,7 @@ const FILE = [
 async function createApplication(
   options: {
     readonly file?: string | null;
-    readonly environment?: Record<string, unknown>;
+    readonly environment?: Record<string, string>;
     readonly loads?: boolean;
   } = {},
 ) {
@@ -59,31 +78,42 @@ async function createApplication(
 
   const loadRuntime = async (): Promise<AppCommandRuntime> => {
     if (options.loads === false)
-      throw new Error('The configuration does not load.');
-    const config = new AppConfig().loadFile(configFile, { optional: true });
+      throw new Error(
+        'The configuration does not load: private-runtime-value.',
+      );
+    const env = options.environment ?? {};
+    const file = env.APP_CONFIG_FILE
+      ? path.resolve(rootDir, env.APP_CONFIG_FILE)
+      : configFile;
+    const config = new AppConfig().loadFile(file, { optional: true });
     await config.loadAll();
-    config.mergeDefaults({
-      server: {},
-      database: {},
-      notification: {},
-      i18n: {},
-    });
-    const runtime = {
-      config: {
-        layers: () => config.layers(),
-        get: (key: string) => {
-          const override = key
-            .split('.')
-            .reduce<unknown>(
-              (value, segment) =>
-                typeof value === 'object' && value !== null
-                  ? (value as Record<string, unknown>)[segment]
-                  : undefined,
-              options.environment,
-            );
-          return override === undefined ? config.get(key) : override;
+    const sections = defaultAppConfigs({
+      server: defineAppConfig({
+        defaults: { port: 13000 },
+        env: {
+          APP_SERVER_PORT: envInteger('port'),
+          APP_SERVER_NAME: envString('name'),
+          APP_PRIVATE_VALUE: envString('privateValue', { secret: true }),
         },
-      },
+      }),
+      logging: defineAppConfig({ defaults: { level: 'info' } }),
+      mailers: defineAppConfig({ defaults: {} }),
+      drive: defineAppConfig({ defaults: { main: { driver: 'local' } } }),
+      caching: defineAppConfig({
+        defaults: { providers: { main: { driver: 'memory' } } },
+      }),
+      database: defineAppConfig({
+        defaults: { connections: { main: { database: 'example' } } },
+      }),
+      notification: defineAppConfig({ defaults: {} }),
+      i18n: defineAppConfig({ defaults: {} }),
+    });
+    config.mergeDefaults(sections({} as never));
+    config.defineSections(sections.sections!);
+    await config.loadSectionEnvironment(env);
+    const runtime = {
+      config,
+      env,
       paths: createAppPaths({ rootDir, deploymentRootDir: '.' }),
       scope: { destroy: async () => undefined },
     };
@@ -187,7 +217,9 @@ describe('runConfigSet', () => {
     });
 
     expect(await readFile(configFile, 'utf8')).toContain('host: db.internal');
+    expect(result.unconfirmed).toEqual(['database.connections.main.host']);
     expect(result.warnings.join('\n')).toContain('does not load');
+    expect(JSON.stringify(result)).not.toContain('private-runtime-value');
   });
 
   it('reads a value from the environment with --from-env and never echoes it', async () => {
@@ -235,7 +267,7 @@ describe('runConfigSet', () => {
   /** Written, and changing nothing: the one outcome that looks like success. */
   it('reports a key the environment overrides', async () => {
     const { rootDir, loadRuntime } = await createApplication({
-      environment: { server: { port: 15000 } },
+      environment: { APP_SERVER_PORT: '15000' },
     });
 
     const result = await runConfigSet({
@@ -254,6 +286,7 @@ describe('runConfigSet', () => {
 
   it.each([
     ['server.port=[1,2]', 'invalid-assignment'],
+    ['server.port={port: 1}', 'invalid-assignment'],
     ['server.port', 'invalid-assignment'],
     ['server..port=1', 'invalid-assignment'],
     ['notification.channels.type=im', 'not-a-section'],
@@ -323,7 +356,7 @@ describe('config set --json', () => {
   it('returns what it changed, and carries what it could not confirm as warnings', async () => {
     const { output, configFile } = await run(
       ['--json', 'server.port=16000', 'database.connections.main.password=x'],
-      { environment: { server: { port: 15000 } } },
+      { environment: { APP_SERVER_PORT: '15000' } },
     );
 
     expect(output.exitCode).toBeUndefined();
@@ -335,6 +368,16 @@ describe('config set --json', () => {
       result: {
         configFile,
         changed: ['server.port', 'database.connections.main.password'],
+        data: {
+          configFile,
+          revision: configTextRevision(await readFile(configFile, 'utf8')),
+          changed: ['server.port', 'database.connections.main.password'],
+          created: ['database.connections.main.password'],
+          unknownToDefaults: [],
+          unchanged: [],
+          shadowed: [{ path: 'server.port', variable: 'APP_SERVER_PORT' }],
+          unconfirmed: [],
+        },
       },
       warnings: [
         expect.stringContaining('looks like a secret'),
@@ -347,7 +390,7 @@ describe('config set --json', () => {
 
   it('prints the warnings for people on stderr', async () => {
     const { output } = await run(['server.port=16000'], {
-      environment: { server: { port: 15000 } },
+      environment: { APP_SERVER_PORT: '15000' },
     });
 
     expect(output.stdout).toContain('Updated ');
@@ -389,5 +432,494 @@ describe('config set --json', () => {
         },
       },
     });
+  });
+});
+
+describe('configuration file commands', () => {
+  it('warns only about new keys outside the effective config, open maps and variants', async () => {
+    const fixture = await createApplication({
+      environment: { APP_SERVER_NAME: 'environment-name' },
+      file: FILE.replace('postgres', 'mysql').concat(
+        'logging:\n  format: console\n',
+      ),
+    });
+    const result = await runConfigSet({
+      ...fixture,
+      assignments: [
+        'logging.format=json',
+        'logging.level=debug',
+        'logging.levle=debug',
+        'server.name=file-name',
+        'database.connections.main.host=mysql.internal',
+        'database.connections.main.poolSize=5',
+        'drive.backup.region=x',
+        'caching.providers.redis.host=x',
+        'mailers.primary.host=x',
+      ],
+    });
+    expect(result.created).toEqual([
+      'logging.level',
+      'logging.levle',
+      'server.name',
+      'database.connections.main.poolSize',
+      'drive.backup.region',
+      'caching.providers.redis.host',
+      'mailers.primary.host',
+    ]);
+    expect(result.unknownToDefaults).toEqual(['logging.levle']);
+    expect(
+      result.warnings.filter((warning) =>
+        warning.includes('new configuration key'),
+      ),
+    ).toEqual([expect.stringContaining('logging.levle')]);
+    expect(result.shadowed).toEqual([
+      { path: 'server.name', variable: 'APP_SERVER_NAME' },
+    ]);
+  });
+
+  it('previews a set with a usable revision, then reports an unchanged repeat', async () => {
+    const { rootDir, configFile, loadRuntime } = await createApplication();
+    const command = bindAppCommand(AppConfigSet, { rootDir, loadRuntime });
+    const assignment = 'server.port=14500';
+    const revision = configTextRevision(FILE);
+    const preview = await runAppCommand(command, [
+      assignment,
+      '--dry-run',
+      '--if-revision',
+      revision,
+      '--json',
+    ]);
+    expect(preview.json()).toMatchObject({
+      ok: true,
+      status: 'success-noop',
+      result: {
+        data: {
+          revision,
+          planned: [{ path: 'server.port', op: 'set', created: false }],
+        },
+      },
+    });
+    expect(await readFile(configFile, 'utf8')).toBe(FILE);
+    const update = await runAppCommand(command, [
+      assignment,
+      '--if-revision',
+      revision,
+      '--json',
+    ]);
+    expect(update.json()).toMatchObject({ status: 'success' });
+    const written = await readFile(configFile, 'utf8');
+    const repeat = await runAppCommand(command, [assignment, '--json']);
+    expect(repeat.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: {
+          changed: [],
+          unchanged: ['server.port'],
+          revision: configTextRevision(written),
+        },
+      },
+    });
+    expect(await readFile(configFile, 'utf8')).toBe(written);
+  });
+
+  it.each([AppConfigSet, AppConfigUnset])(
+    'reports an existing configuration lock without changing the file',
+    async (type) => {
+      const fixture = await createApplication();
+      const lockPath = `${fixture.configFile}.lock`;
+      await writeFile(lockPath, '');
+      const output = await runAppCommand(bindAppCommand(type, fixture), [
+        type === AppConfigSet ? 'server.port=14500' : 'server.port',
+        '--json',
+      ]);
+      expect(output.exitCode).toBe(1);
+      expect(output.json()).toMatchObject({
+        error: {
+          code: 'CONFIG_FILE_LOCKED',
+          message: expect.stringContaining('configuration file is locked'),
+          details: { lockPath },
+        },
+      });
+      expect(await readFile(fixture.configFile, 'utf8')).toBe(FILE);
+      expect(await readFile(lockPath, 'utf8')).toBe('');
+    },
+  );
+
+  it.each([AppConfigSet, AppConfigUnset])(
+    'rejects a stale revision before writing',
+    async (type) => {
+      const { rootDir, configFile, loadRuntime } = await createApplication();
+      const command = bindAppCommand(type, { rootDir, loadRuntime });
+      const output = await runAppCommand(command, [
+        type === AppConfigSet ? 'server.port=14500' : 'server.port',
+        '--if-revision',
+        '0000000000000000',
+        '--json',
+      ]);
+      expect(output.exitCode).toBe(1);
+      expect(output.json()).toMatchObject({
+        ok: false,
+        error: {
+          code: 'REVISION_CONFLICT',
+          details: { currentRevision: configTextRevision(FILE) },
+          suggestions: [
+            {
+              run: {
+                command: 'pnpm',
+                args: ['nocobase', 'config', 'get', '--json'],
+              },
+            },
+          ],
+        },
+      });
+      expect(await readFile(configFile, 'utf8')).toBe(FILE);
+    },
+  );
+
+  it('does not quote YAML parser diagnostics or a from-env value on failure', async () => {
+    const file = 'server:\n  privateValue: [not-for-output\n';
+    const { rootDir, configFile, loadRuntime } = await createApplication({
+      file,
+    });
+    vi.stubEnv('CONFIG_TEST_VALUE', 'not-for-output-either');
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigSet, { rootDir, loadRuntime }),
+      ['logging.level=CONFIG_TEST_VALUE', '--from-env', '--json'],
+    );
+    expect(output.exitCode).toBe(2);
+    expect(output.json()).toMatchObject({
+      error: { code: 'INVALID_ASSIGNMENT' },
+    });
+    expect(output.stdout + output.stderr).not.toContain('not-for-output');
+    expect(await readFile(configFile, 'utf8')).toBe(file);
+  });
+
+  it('unsets leaves with default, env and absent fallbacks and keeps surrounding text', async () => {
+    const file =
+      '# Settings\nlogging:\n  level: debug\n  # Keep formatting\n  format: pretty\nserver:\n  port: 13000\nunknown:\n  typo: null\n';
+    const fixture = await createApplication({
+      file,
+      environment: { APP_SERVER_PORT: '15000' },
+    });
+    const command = bindAppCommand(AppConfigUnset, fixture);
+    const paths = ['logging.level', 'server.port', 'unknown.typo'];
+    const preview = await runAppCommand(command, [
+      ...paths,
+      '--dry-run',
+      '--json',
+    ]);
+    expect(preview.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: {
+          revision: configTextRevision(file),
+          planned: paths.map((path) => ({ path, op: 'unset', created: false })),
+        },
+      },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(file);
+    const output = await runAppCommand(command, [...paths, '--json']);
+    expect(output.json()).toMatchObject({
+      schemaVersion: 1,
+      ok: true,
+      status: 'success',
+      result: {
+        data: {
+          configFile: fixture.configFile,
+          revision: configTextRevision(
+            await readFile(fixture.configFile, 'utf8'),
+          ),
+          removed: paths,
+          missing: [],
+          fallback: {
+            'logging.level': 'default',
+            'server.port': 'env',
+            'unknown.typo': 'none',
+          },
+          shadowed: [{ path: 'server.port', variable: 'APP_SERVER_PORT' }],
+          unconfirmed: [],
+        },
+      },
+    });
+    const written = await readFile(fixture.configFile, 'utf8');
+    expect(written).toBe(
+      '# Settings\nlogging:\n  # Keep formatting\n  format: pretty\nserver: {}\nunknown: {}\n',
+    );
+    const repeat = await runAppCommand(command, [...paths, '--json']);
+    expect(repeat.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: {
+          removed: [],
+          missing: paths,
+          fallback: {},
+          revision: configTextRevision(written),
+        },
+      },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(written);
+  });
+
+  it('requires --entry for a map and rejects the whole batch without it', async () => {
+    const file = FILE + 'drive:\n  backup:\n    driver: local\n';
+    const fixture = await createApplication({ file });
+    const command = bindAppCommand(AppConfigUnset, fixture);
+    const refused = await runAppCommand(command, [
+      'server.port',
+      'drive.backup',
+      '--json',
+    ]);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'NOT_A_LEAF',
+        suggestions: [
+          {
+            run: {
+              command: 'pnpm',
+              args: ['nocobase', 'config', 'unset', 'drive.backup', '--entry'],
+            },
+          },
+        ],
+      },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(file);
+    const removed = await runAppCommand(command, [
+      'drive.backup',
+      '--entry',
+      '--json',
+    ]);
+    expect(removed.json()).toMatchObject({
+      status: 'success',
+      result: { data: { removed: ['drive.backup'] } },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(
+      FILE + 'drive: {}\n',
+    );
+  });
+
+  it('edits a writable file in a read-only deployment directory', async () => {
+    const fixture = await createApplication();
+    await chmod(fixture.rootDir, 0o500);
+    try {
+      const result = await runConfigSet({
+        ...fixture,
+        assignments: ['server.port=14500'],
+        ifRevision: configTextRevision(FILE),
+      });
+      expect(result.changed).toEqual(['server.port']);
+      expect(await readFile(fixture.configFile, 'utf8')).toBe(
+        FILE.replace('13000', '14500'),
+      );
+    } finally {
+      await chmod(fixture.rootDir, 0o700);
+    }
+  });
+
+  it('uses APP_CONFIG_FILE and leaves unsupported formats untouched', async () => {
+    const fixture = await createApplication();
+    const alternate = path.join(fixture.rootDir, 'alternate.yaml');
+    await writeFile(alternate, 'logging:\n  level: debug\n');
+    await expect(
+      runConfigUnset({
+        ...fixture,
+        paths: ['logging.level'],
+        environment: { APP_CONFIG_FILE: 'alternate' },
+      }),
+    ).resolves.toMatchObject({
+      configFile: alternate,
+      removed: ['logging.level'],
+    });
+    expect(await readFile(alternate, 'utf8')).toBe('logging: {}\n');
+    expect(await readFile(fixture.configFile, 'utf8')).toBe(FILE);
+
+    const jsonFile = path.join(fixture.rootDir, 'alternate.json');
+    await writeFile(jsonFile, '{"logging":{"level":"warn"}}\n');
+    await expect(
+      runConfigUnset({
+        ...fixture,
+        paths: ['logging.level'],
+        environment: { APP_CONFIG_FILE: 'alternate.json' },
+      }),
+    ).rejects.toMatchObject({ reason: 'unsupported-format' });
+    expect(await readFile(jsonFile, 'utf8')).toBe(
+      '{"logging":{"level":"warn"}}\n',
+    );
+  });
+
+  it.each([AppConfigUnset, AppConfigGet])(
+    'reports an application without a config file',
+    async (type) => {
+      const fixture = await createApplication({ file: null });
+      const command = bindAppCommand(type, fixture);
+      const output = await runAppCommand(command, ['logging.level', '--json']);
+      expect(output.exitCode).toBe(1);
+      expect(output.json()).toMatchObject({
+        error: {
+          code: 'NOT_CONFIGURED',
+          suggestions: [
+            { run: { command: 'pnpm', args: ['nocobase', 'config', 'init'] } },
+          ],
+        },
+      });
+    },
+  );
+
+  it.each([AppConfigUnset, AppConfigGet])(
+    'rejects invalid paths',
+    async (type) => {
+      const fixture = await createApplication();
+      const output = await runAppCommand(bindAppCommand(type, fixture), [
+        'server.constructor',
+        '--json',
+      ]);
+      expect(output.exitCode).toBe(2);
+      expect(output.json()).toMatchObject({ error: { code: 'INVALID_PATH' } });
+    },
+  );
+
+  it('gets effective leaves with their sources and redacts secrets in JSON and human output', async () => {
+    const file =
+      FILE +
+      'auth:\n  password: file-private-value\n  credentials:\n    hidden-map-key: nested-private-value\n  endpoints:\n    - token: nested-private-value\n      host: internal\n';
+    const fixture = await createApplication({
+      file,
+      environment: {
+        APP_SERVER_PORT: '15000',
+        APP_PRIVATE_VALUE: 'env-private-value',
+      },
+    });
+    const command = bindAppCommand(AppConfigGet, fixture);
+    const paths = [
+      'logging',
+      'server',
+      'database.connections.main.host',
+      'auth',
+      'absent',
+    ];
+    const output = await runAppCommand(command, [...paths, '--json']);
+    expect(output.json()).toMatchObject({
+      schemaVersion: 1,
+      ok: true,
+      status: 'success-noop',
+      result: {
+        data: {
+          revision: configTextRevision(file),
+          missing: ['absent'],
+          items: [
+            { path: 'logging.level', value: 'info', source: 'defaults' },
+            {
+              path: 'server.port',
+              value: 15000,
+              source: 'env',
+              variable: 'APP_SERVER_PORT',
+            },
+            {
+              path: 'server.privateValue',
+              value: '[redacted]',
+              source: 'env',
+              variable: 'APP_PRIVATE_VALUE',
+              secret: true,
+            },
+            {
+              path: 'database.connections.main.host',
+              value: 'localhost',
+              source: 'file',
+            },
+            {
+              path: 'auth.password',
+              value: '[redacted]',
+              source: 'file',
+              secret: true,
+            },
+            {
+              path: 'auth.credentials',
+              value: '[redacted]',
+              source: 'file',
+              secret: true,
+            },
+            {
+              path: 'auth.endpoints',
+              value: [{ token: '[redacted]', host: 'internal' }],
+              source: 'file',
+            },
+          ],
+        },
+      },
+      warnings: [],
+    });
+    const human = await runAppCommand(command, paths);
+    expect(human.stdout).toContain('server.privateValue = "[redacted]"');
+    expect(
+      output.stdout + output.stderr + human.stdout + human.stderr,
+    ).not.toMatch(/private-value|hidden-map-key/u);
+  });
+
+  it('redacts URL passwords in scalar and list values in both output formats', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE +
+        [
+          'integrations:',
+          '  url: postgresql://reader:pg-private%40example@db.example.test:5432,replica.example.test:5432/app',
+          '  endpoint: https://api.example.test',
+          '  pools:',
+          '    - connectionString: redis://:redis-private@example.test/0',
+          '      name: cache',
+          '',
+        ].join('\n'),
+    });
+    const command = bindAppCommand(AppConfigGet, fixture);
+    const output = await runAppCommand(command, ['integrations', '--json']);
+    expect(output.json()).toMatchObject({
+      ok: true,
+      result: {
+        data: {
+          items: [
+            {
+              path: 'integrations.url',
+              value: '[redacted]',
+              source: 'file',
+              secret: true,
+            },
+            {
+              path: 'integrations.endpoint',
+              value: 'https://api.example.test',
+            },
+            {
+              path: 'integrations.pools',
+              value: [{ connectionString: '[redacted]', name: 'cache' }],
+            },
+          ],
+        },
+      },
+    });
+    const human = await runAppCommand(command, ['integrations']);
+    expect(human.stdout).toContain('integrations.url = "[redacted]"');
+    expect(human.stdout).toContain('"connectionString":"[redacted]"');
+    expect(human.stdout).toContain('https://api.example.test');
+    expect(
+      output.stdout + output.stderr + human.stdout + human.stderr,
+    ).not.toMatch(/pg-private|redis-private/u);
+  });
+
+  it('directs an unloadable config to config check without exposing its diagnostic', async () => {
+    const fixture = await createApplication({ loads: false });
+    const output = await runAppCommand(bindAppCommand(AppConfigGet, fixture), [
+      '--json',
+    ]);
+    expect(output.exitCode).toBe(1);
+    expect(output.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_NOT_LOADABLE',
+        details: { revision: configTextRevision(FILE) },
+        suggestions: [
+          { run: { command: 'pnpm', args: ['nocobase', 'config', 'check'] } },
+        ],
+      },
+    });
+    expect(output.stdout + output.stderr).not.toContain(
+      'private-runtime-value',
+    );
   });
 });
