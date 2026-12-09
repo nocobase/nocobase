@@ -15,6 +15,10 @@
       "types": "./src/index.ts",
       "import": "./src/index.ts"
     },
+    "./yaml-editor": {
+      "types": "./src/yaml-editor.ts",
+      "import": "./src/yaml-editor.ts"
+    },
     "./providers/*": {
       "types": "./src/providers/*.ts",
       "import": "./src/providers/*.ts"
@@ -32,6 +36,10 @@
       ".": {
         "types": "./dist/index.d.ts",
         "import": "./dist/index.js"
+      },
+      "./yaml-editor": {
+        "types": "./dist/yaml-editor.d.ts",
+        "import": "./dist/yaml-editor.js"
       },
       "./providers/*": {
         "types": "./dist/providers/*.d.ts",

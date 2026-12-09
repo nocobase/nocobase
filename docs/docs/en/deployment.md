@@ -203,12 +203,14 @@ Supply the initial administrator password through the server’s INITIAL_ADMIN_P
 **Server · deployment account**
 
 ```bash
-docker run --rm -e INITIAL_ADMIN_PASSWORD \
-  --mount type=bind,src=/srv/apps/purchase/config.yml,dst=/app/config.yml \
+docker run --rm -e INITIAL_ADMIN_PASSWORD -e APP_CONFIG_FILE=/config/config.yml \
+  --mount type=bind,src=/srv/apps/purchase,dst=/config \
   registry.example.com/purchase:release-001 \
   node dist/cli/index.js config set --from-env \
   users.initialAdmin.password=INITIAL_ADMIN_PASSWORD
 ```
+
+In the same container command, use `config get --json` to inspect effective values and their sources with secrets redacted. Use `config unset logging.level` to remove a YAML key, or add `--entry` to remove an entire map. Preview either write command with `--dry-run`.
 
 Keep config.yml and storage/ on the host and reuse them across image updates. The project’s .env is not passed to the container automatically; supply any additional variables with the same -e or --env-file options for configuration checks and startup.
 
