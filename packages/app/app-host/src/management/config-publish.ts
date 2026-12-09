@@ -128,10 +128,17 @@ export const CONFIG_ISSUE_MESSAGES = {
   warning: 'The value needs attention',
 } as const;
 
-export function hostIssues(issues: unknown): HostConfigIssue[] {
+export function hostIssues(
+  issues: unknown,
+  /** The level of an issue that names none. */
+  fallback: HostConfigIssue['level'] = 'warning',
+): HostConfigIssue[] {
   if (!Array.isArray(issues)) return [];
   return issues.map((issue: { path?: unknown; level?: unknown } | null) => {
-    const level = issue?.level === 'error' ? 'error' : 'warning';
+    const level =
+      issue?.level === 'error' || issue?.level === 'warning'
+        ? issue.level
+        : fallback;
     return {
       path: typeof issue?.path === 'string' ? issue.path : '',
       message: CONFIG_ISSUE_MESSAGES[level],

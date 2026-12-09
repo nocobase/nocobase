@@ -75,6 +75,7 @@ export type HostManagementErrorCode =
   | 'BACKUP_FAILED'
   | 'BACKUP_INCOMPLETE'
   | 'BACKUP_ARTIFACT_MISMATCH'
+  | 'BACKUP_CONFIG_MISMATCH'
   | 'OPERATION_CONFLICT';
 
 /** An operation under way, by scope and operation ID. */

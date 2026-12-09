@@ -9,7 +9,7 @@
  * `<appVolumesDir>/<appId>/backups/<backupId>.json`. A control plane never reads either directly: it keeps the
  * `HostBackup` it is answered, restores by ID and deletes by ID.
  */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
@@ -78,69 +78,85 @@ export class HostBackups {
           `App "${appId}" is not deployed on this Host`,
           'APP_NOT_FOUND',
         );
-      // The configuration the App runs with now: one published since it was deployed must not be overwritten.
-      const runner = await this.runnerFor(
-        await this.options.reconciler.commandDefinition(spec, {
-          config: 'current',
-        }),
-      );
-      const configRevision =
-        await this.options.reconciler.configRevision(appId);
-      const name = archiveName(backupId);
-      const archive = `${runner.backupsDir}/${name}`;
-      // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
-      await rm(this.recordPath(appId, backupId), { force: true });
-      await runner.removeBackupFile(name);
+      // The configuration the App runs with now, as a copy with its revision: one published since it was deployed
+      // is backed up as is, and one published while the backup runs changes neither.
+      const prepared = await this.options.reconciler.backupDefinition(spec);
       try {
-        const created = (await runCommand(runner, [
-          'backup',
-          'create',
-          '--output',
-          archive,
-          ...(options.offline ? ['--offline'] : []),
-          '--json',
-        ])) as { size?: unknown; sha256?: unknown };
-        if (
-          typeof created?.sha256 !== 'string' ||
-          typeof created.size !== 'number'
-        )
-          throw new HostManagementError(
-            'backup create did not report the archive it wrote',
-            'BACKUP_FAILED',
-          );
-        await runCommand(runner, [
-          'backup',
-          'verify',
-          archive,
-          '--sha256',
-          created.sha256,
-          '--json',
-        ]);
-        const manifest = (await runCommand(runner, [
-          'backup',
-          'inspect',
-          archive,
-          '--json',
-        ])) as Record<string, unknown>;
-        const backup: HostBackup = {
-          backupId,
-          appId,
-          createdAt: new Date(this.now()).toISOString(),
-          size: created.size,
-          sha256: created.sha256,
-          complete: isComplete(manifest),
-          manifest,
-          version: spec.artifact?.version ?? null,
-          artifact: releaseOf(runner, spec),
-          ...(configRevision !== undefined ? { configRevision } : {}),
-        };
-        await this.writeRecord({ ...backup, location: runner.location });
-        return backup;
-      } catch (error) {
-        await runner.removeBackupFile(name).catch(() => undefined);
-        throw error;
+        return await this.createWith(appId, backupId, spec, prepared, options);
+      } finally {
+        await prepared.dispose();
       }
     });
+  }
+
+  private async createWith(
+    appId: string,
+    backupId: string,
+    spec: HostDeploymentSpec,
+    prepared: {
+      readonly definition: AppDefinition;
+      readonly configRevision?: string;
+      readonly configSha256?: string;
+    },
+    options: { readonly offline?: boolean },
+  ): Promise<HostBackup> {
+    const { configRevision, configSha256 } = prepared;
+    const runner = await this.runnerFor(prepared.definition);
+    const name = archiveName(backupId);
+    const archive = `${runner.backupsDir}/${name}`;
+    // A repeat after an interrupted run starts over: the archive left behind is not known to be verified.
+    await rm(this.recordPath(appId, backupId), { force: true });
+    await runner.removeBackupFile(name);
+    try {
+      const created = (await runCommand(runner, [
+        'backup',
+        'create',
+        '--output',
+        archive,
+        ...(options.offline ? ['--offline'] : []),
+        '--json',
+      ])) as { size?: unknown; sha256?: unknown };
+      if (
+        typeof created?.sha256 !== 'string' ||
+        typeof created.size !== 'number'
+      )
+        throw new HostManagementError(
+          'backup create did not report the archive it wrote',
+          'BACKUP_FAILED',
+        );
+      await runCommand(runner, [
+        'backup',
+        'verify',
+        archive,
+        '--sha256',
+        created.sha256,
+        '--json',
+      ]);
+      const manifest = (await runCommand(runner, [
+        'backup',
+        'inspect',
+        archive,
+        '--json',
+      ])) as Record<string, unknown>;
+      const backup: HostBackup = {
+        backupId,
+        appId,
+        createdAt: new Date(this.now()).toISOString(),
+        size: created.size,
+        sha256: created.sha256,
+        complete: isComplete(manifest),
+        manifest,
+        version: spec.artifact?.version ?? null,
+        artifact: releaseOf(runner, spec),
+        ...(configRevision !== undefined ? { configRevision } : {}),
+        ...(configSha256 !== undefined ? { configSha256 } : {}),
+      };
+      await this.writeRecord({ ...backup, location: runner.location });
+      return backup;
+    } catch (error) {
+      await runner.removeBackupFile(name).catch(() => undefined);
+      throw error;
+    }
   }
 
   /**
@@ -238,6 +254,19 @@ export class HostBackups {
     } finally {
       await preflight.dispose();
     }
+    // The backup's databases were read with the configuration it records: restored with other configuration, the App
+    // would come back on configuration that does not match its data. Refused while the App still runs.
+    const content = options.deployment.config?.content;
+    if (
+      backup.configSha256 !== undefined &&
+      content !== undefined &&
+      configDigest(content) !== backup.configSha256
+    )
+      throw new HostManagementError(
+        `Backup "${backup.backupId}" was taken with configuration revision ${backup.configRevision ?? '?'}; restore it with the deployment of that configuration`,
+        'BACKUP_CONFIG_MISMATCH',
+        { backup: backup.configRevision ?? null },
+      );
     await this.options.reconciler.stopForRestore(appId);
     const runner = await this.runnerFor(
       await this.options.reconciler.commandDefinition(options.deployment),
@@ -481,4 +510,8 @@ function archiveName(backupId: string): string {
 function assertAppId(appId: string): void {
   if (typeof appId !== 'string' || !APP_ID.test(appId))
     throw new Error('Invalid app ID');
+}
+
+function configDigest(content: string): string {
+  return createHash('sha256').update(content).digest('hex');
 }

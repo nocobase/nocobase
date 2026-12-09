@@ -761,25 +761,66 @@ export class ManagedReconciler {
    * directory; an external service's definition as its backend runs it. Queued behind deployments, so a release is
    * never pruned or replaced while it is prepared.
    */
-  commandDefinition(
-    spec: HostDeploymentSpec,
-    options: {
-      /**
-       * Which configuration file the command runs with. By default the spec's, written where the App's deployment
-       * reads it. `current`: the one the App runs with now, as deployed or published since (`publishAppConfig`), which
-       * a backup has to read its databases from.
-       */
-      readonly config?: 'current';
-    } = {},
-  ): Promise<AppDefinition> {
+  commandDefinition(spec: HostDeploymentSpec): Promise<AppDefinition> {
+    return this.enqueue(async () => {
+      validateDeploymentSet({ revision: 1, deployments: [spec] });
+      return await this.definitionFor(spec, await this.prepareConfig(spec));
+    });
+  }
+
+  /**
+   * The definition a backup runs with, and the revision of its configuration: the file the App runs with now (as
+   * deployed or published since), copied to a file of its own in the same queued step that reads its revision. A
+   * publish while the backup runs then changes neither, so the backup's record names the configuration it was taken
+   * with (its revision and, for a file the Host keeps, its SHA-256). `dispose` removes the copy and nothing else.
+   */
+  backupDefinition(spec: HostDeploymentSpec): Promise<{
+    readonly definition: AppDefinition;
+    readonly configRevision?: string;
+    readonly configSha256?: string;
+    readonly dispose: () => Promise<void>;
+  }> {
     return this.enqueue(async () => {
       validateDeploymentSet({ revision: 1, deployments: [spec] });
       const configPath =
-        options.config === 'current'
-          ? ((await this.currentConfig(spec)) ??
-            (await this.prepareConfig(spec)))
-          : await this.prepareConfig(spec);
-      return await this.definitionFor(spec, configPath);
+        (await this.currentConfig(spec)) ?? (await this.prepareConfig(spec));
+      const deployed = spec.config
+        ? (spec.config.revision ?? spec.id)
+        : undefined;
+      if (
+        !configPath ||
+        !this.volumes.managedConfigRevision(spec.appId, configPath)
+      )
+        return {
+          definition: await this.definitionFor(spec, configPath),
+          ...(deployed !== undefined ? { configRevision: deployed } : {}),
+          dispose: () => Promise.resolve(),
+        };
+      const content = await readFile(configPath);
+      const record = await readPublishedRecord(this.deploymentsDir, spec.appId);
+      const configRevision =
+        record &&
+        record.configPath === configPath &&
+        record.sha256 === sha256(content)
+          ? (record.revision ?? record.baseSpecRevision)
+          : (this.volumes.managedConfigRevision(spec.appId, configPath) ??
+            deployed);
+      const snapshot = await this.volumes.writeIsolatedConfig(
+        spec.appId,
+        content.toString('utf8'),
+      );
+      const dispose = (): Promise<void> => rm(snapshot, { force: true });
+      try {
+        return {
+          definition: await this.definitionFor(spec, snapshot),
+          ...(configRevision !== undefined ? { configRevision } : {}),
+          configSha256: sha256(content),
+          dispose,
+        };
+      } catch (error) {
+        await dispose();
+        throw error;
+      }
     });
   }
 
@@ -868,26 +909,6 @@ export class ManagedReconciler {
   /** The spec an App was last deployed or restored with. */
   specOf(appId: string): HostDeploymentSpec | undefined {
     return this.specs.get(appId);
-  }
-
-  /**
-   * The logical revision of the configuration file an App runs with: the last publish's while its file still holds
-   * it, otherwise the deployment's. The file keeps the deployment's revision in its name, so this is what a backup
-   * records.
-   */
-  configRevision(appId: string): Promise<string | undefined> {
-    return this.enqueue(async () => {
-      const spec = this.specs.get(appId);
-      const configPath = this.registry.definition(appId)?.configPath;
-      const record = configPath
-        ? await currentPublishedRecord(this.deploymentsDir, appId, configPath)
-        : null;
-      return (
-        record?.revision ??
-        record?.baseSpecRevision ??
-        (spec?.config ? (spec.config.revision ?? spec.id) : undefined)
-      );
-    });
   }
 
   /**
@@ -996,7 +1017,7 @@ export class ManagedReconciler {
         return refuse('CONFIG_INVALID', { issues: answer.invalid });
       const { preview } = answer;
       if (preview) {
-        const issues = hostIssues(preview.issues);
+        const issues = hostIssues(preview.issues, 'error');
         if (issues.some((issue) => issue.level === 'error'))
           return refuse('CONFIG_INVALID', { issues });
         const applied = pathList(preview.applied);
@@ -1009,17 +1030,28 @@ export class ManagedReconciler {
           shadowed: shadowedPaths(preview.shadowed),
         };
       }
+      // An App that cannot check configuration (a release from before `preview`) would only find an invalid file
+      // once it reads it in place: refused before anything is written, so the caller deploys instead.
+      if (!checked)
+        return refuse('CONFIG_REQUIRES_RESTART', {
+          issues: [
+            {
+              path: '',
+              message:
+                'The App cannot check configuration before it is published',
+              level: 'warning',
+            },
+          ],
+        });
       if (mode === 'live-only') {
-        // An App without a check, or whose check does not classify changes, cannot tell a live change from one that
-        // needs a restart: refused before anything is written.
-        if (!checked?.classified)
+        // An App whose check does not classify changes cannot tell a live change from one that needs a restart.
+        if (!checked.classified)
           return refuse('CONFIG_REQUIRES_RESTART', {
             issues: [
               {
                 path: '',
-                message: checked
-                  ? 'The App cannot tell which changes apply without a restart'
-                  : 'The App cannot check configuration before it is published',
+                message:
+                  'The App cannot tell which changes apply without a restart',
                 level: 'warning',
               },
             ],
@@ -1108,11 +1140,9 @@ export class ManagedReconciler {
       throw new Error(
         `App "${appId}" stopped while its configuration was published`,
       );
+    // Any error the App reports fails the reload, whatever level it gives; levels only shape what is answered.
     const { errors } = reloaded as { errors?: unknown };
-    if (
-      Array.isArray(errors) &&
-      hostIssues(errors).some((issue) => issue.level === 'error')
-    )
+    if (Array.isArray(errors) && errors.length > 0)
       throw Object.assign(new Error('The App reported configuration errors'), {
         issues: errors,
       });
@@ -1543,6 +1573,19 @@ export class ManagedReconciler {
     restoring: boolean = false,
     deploying: boolean = false,
   ): Promise<void> {
+    // Copies of configuration a check or a backup was taking when the Host stopped are not used by anyone now.
+    if (restoring)
+      await this.volumes
+        .removeIsolatedConfigs(spec.appId)
+        .catch((error: unknown) =>
+          this.diagnostic.warn(
+            'Failed to remove leftover configuration copies',
+            {
+              appId: spec.appId,
+              error,
+            },
+          ),
+        );
     if (spec.desiredState !== 'stopped' && spec.backend !== 'in-process') {
       await this.reconcileService(revision, spec, restoring, deploying);
       return;
@@ -2124,7 +2167,8 @@ function unchangedPublish(revision: string): PublishAppConfigResult {
 /** The issues a failed reload reports, without values: a configuration refusal's own, or one naming the failure. */
 function reloadIssues(error: unknown): ReturnType<typeof hostIssues> {
   const issues = (error as { issues?: unknown } | null)?.issues;
-  if (Array.isArray(issues)) return hostIssues(issues);
+  if (Array.isArray(issues) && issues.length > 0)
+    return hostIssues(issues, 'error');
   return [
     {
       path: '',

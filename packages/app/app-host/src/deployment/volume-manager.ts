@@ -55,6 +55,15 @@ export class AppVolumeManager {
     );
   }
 
+  /** Removes every file `writeIsolatedConfig` left for an App, such as when its Host stopped while one was in use. */
+  async removeIsolatedConfigs(appId: string): Promise<void> {
+    this.assertAppId(appId);
+    const directory = path.join(this.volumesDir, appId, 'preflight');
+    for (const entry of await readdir(directory).catch(() => []))
+      if (/^config\.[0-9a-f-]+\.yml$/.test(entry))
+        await rm(path.join(directory, entry), { force: true });
+  }
+
   /** Writes configuration to a file of its own under `<appId>/preflight/`, which the caller removes. */
   async writeIsolatedConfig(appId: string, content: string): Promise<string> {
     this.assertAppId(appId);
