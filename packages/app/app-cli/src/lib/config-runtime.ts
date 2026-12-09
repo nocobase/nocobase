@@ -203,11 +203,39 @@ export async function writeConfigStore(
         ? 'Running instances apply the new values as they receive the change notice, or at their next poll; an instance that starts later reads them at startup.'
         : 'Running instances apply the new values at their next poll; an instance that starts later reads them at startup.'
       : result.hint;
+  // A write can come from a sealed import or a clear of paths nobody typed: report a key below a sensitive name only
+  // by its public parent, as the export does.
+  const hidden = new Map(
+    changes
+      .map(({ path }) => [path, publicStorePath(app, path)] as const)
+      .filter(([path, shown]) => path !== shown),
+  );
+  const show = (paths: readonly string[]) => [
+    ...new Set(paths.map((path) => hidden.get(path) ?? path)),
+  ];
+  const ordered = [...hidden.keys()].sort((a, b) => b.length - a.length);
+  const text = (value: string) =>
+    ordered.reduce(
+      (current, path) => current.split(path).join(hidden.get(path)),
+      value,
+    );
   return {
     ...rest,
+    applied: show(rest.applied),
+    pendingRestart: show(rest.pendingRestart),
+    pendingRestartAll: show(rest.pendingRestartAll),
+    shadowed: rest.shadowed.map((entry) => ({
+      ...entry,
+      path: hidden.get(entry.path) ?? entry.path,
+    })),
+    warnings: rest.warnings.map((warning) => ({
+      ...warning,
+      path: text(warning.path),
+      message: text(warning.message),
+    })),
     changed: changed.length > 0,
-    changedPaths: changed,
-    hint,
+    changedPaths: show(changed),
+    hint: text(hint),
     target: 'store',
     announced,
   };
@@ -258,14 +286,35 @@ export async function readConfigStatus(
 
 const SEALED_PURPOSE = '@nocobase/app-cli/config-store-export';
 
-/** A store export: plain values, and sensitive values sealed with the application's secrets keys. */
+/**
+ * A store export: plain values by path, and concealed values sealed with the application's secrets keys. A concealed
+ * value is sealed together with its path below the nearest public parent, because a key below a secret-looking mapping,
+ * such as `apiKeys['sk-…']`, can itself be a credential.
+ */
 export interface ConfigStoreExport {
   readonly format: 'nocobase-config-store';
   readonly version: 1;
   readonly revision: string;
   readonly entries: Readonly<Record<string, unknown>>;
-  /** Sensitive paths left out because no secrets keys could seal them. */
+  /** By public parent path, a sealed object of the stored paths and values below it. */
+  readonly sealed: Readonly<Record<string, string>>;
+  /** Public parent paths of concealed values left out because no secrets keys could seal them. */
   readonly omitted: readonly string[];
+}
+
+/**
+ * The part of a stored path that may be shown: the path up to the first segment whose name is sensitive, such as
+ * `auth.apiKeys` for `auth.apiKeys.sk-…`, or the whole path when no segment is.
+ */
+export function publicStorePath(app: Application, path: string): string {
+  // A published leaf, such as a flag below `emailAndPassword`, and an ordinary path keep their full path.
+  if (!configOf(app).isSensitive(path)) return path;
+  const parts = path.split('.');
+  for (let length = 2; length < parts.length; length += 1) {
+    const prefix = parts.slice(0, length).join('.');
+    if (configOf(app).isSensitive(prefix)) return prefix;
+  }
+  return path;
 }
 
 function storedEntries(app: Application): [string, unknown][] {
@@ -281,32 +330,42 @@ function storedEntries(app: Application): [string, unknown][] {
   return entries;
 }
 
-export function exportConfigStore(app: Application): ConfigStoreExport {
-  const secrets = app.container.has(secretsServiceToken)
+function secretsOf(app: Application) {
+  return app.container.has(secretsServiceToken)
     ? app.container.resolve(secretsServiceToken)
     : undefined;
+}
+
+export function exportConfigStore(app: Application): ConfigStoreExport {
+  const secrets = secretsOf(app);
   const entries: Record<string, unknown> = {};
-  const omitted: string[] = [];
+  const concealed = new Map<string, Record<string, unknown>>();
   for (const [path, value] of storedEntries(app)) {
     // The same judgment as the configuration API: sensitive paths, credentials in connection strings and copies of a
-    // secret are sealed, never written in plain text.
-    if (!configOf(app).conceals(path, value)) {
+    // secret never appear in plain text, and neither does a key below a sensitive name.
+    const parent = publicStorePath(app, path);
+    if (parent === path && !configOf(app).conceals(path, value)) {
       entries[path] = value;
-    } else if (secrets?.ready) {
-      entries[path] = {
-        $sealed: secrets.seal(JSON.stringify(value), {
-          purpose: SEALED_PURPOSE,
-          aad: [path],
-        }),
-      };
-    } else omitted.push(path);
+      continue;
+    }
+    const group = concealed.get(parent) ?? {};
+    group[path] = value;
+    concealed.set(parent, group);
   }
+  const sealed: Record<string, string> = {};
+  if (secrets?.ready)
+    for (const [parent, group] of concealed)
+      sealed[parent] = secrets.seal(JSON.stringify(group), {
+        purpose: SEALED_PURPOSE,
+        aad: [parent],
+      });
   return {
     format: 'nocobase-config-store',
     version: 1,
     revision: configOf(app).status().revision,
     entries,
-    omitted,
+    sealed,
+    omitted: secrets?.ready ? [] : [...concealed.keys()],
   };
 }
 
@@ -326,37 +385,43 @@ export function importChanges(
     !isMapping(document) ||
     document.format !== 'nocobase-config-store' ||
     document.version !== 1 ||
-    !isMapping(document.entries)
+    !isMapping(document.entries) ||
+    (document.sealed !== undefined && !isMapping(document.sealed))
   )
     throw invalid('The file is not a configuration store export.');
-  const secrets = app.container.has(secretsServiceToken)
-    ? app.container.resolve(secretsServiceToken)
-    : undefined;
-  return Object.entries(document.entries).map(([path, value]) => {
-    if (isMapping(value) && typeof value.$sealed === 'string') {
-      if (!secrets?.ready)
-        throw invalid(
-          `${path} is sealed, and this application has no secrets keys to open it.`,
-        );
-      try {
-        return {
-          op: 'set',
-          path,
-          value: JSON.parse(
-            secrets.open(value.$sealed, {
-              purpose: SEALED_PURPOSE,
-              aad: [path],
-            }),
-          ) as never,
-        };
-      } catch {
-        throw invalid(
-          `${path} was sealed with different secrets keys and cannot be opened.`,
-        );
-      }
+  const changes: ConfigChange[] = Object.entries(document.entries).map(
+    ([path, value]) => ({ op: 'set', path, value: value as never }),
+  );
+  const sealed = Object.entries(document.sealed ?? {});
+  if (sealed.length === 0) return changes;
+  const secrets = secretsOf(app);
+  for (const [parent, text] of sealed) {
+    if (!secrets?.ready)
+      throw invalid(
+        `${parent} is sealed, and this application has no secrets keys to open it.`,
+      );
+    if (typeof text !== 'string')
+      throw invalid('The file is not a configuration store export.');
+    let group: unknown;
+    try {
+      group = JSON.parse(
+        secrets.open(text, { purpose: SEALED_PURPOSE, aad: [parent] }),
+      );
+    } catch {
+      throw invalid(
+        `${parent} was sealed with different secrets keys and cannot be opened.`,
+      );
     }
-    return { op: 'set', path, value: value as never };
-  });
+    if (!isMapping(group))
+      throw invalid('The file is not a configuration store export.');
+    for (const [path, value] of Object.entries(group)) {
+      // A sealed group only holds paths below its own parent, so a tampered file cannot reach other paths unseen.
+      if (path !== parent && !path.startsWith(`${parent}.`))
+        throw invalid('The file is not a configuration store export.');
+      changes.push({ op: 'set', path, value: value as never });
+    }
+  }
+  return changes;
 }
 
 /** The stored paths at or below `prefixes`, or all of them. */

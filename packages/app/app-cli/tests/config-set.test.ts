@@ -19,6 +19,14 @@ import {
   envString,
 } from '@nocobase/app-server/config';
 import { Application } from '@nocobase/app-server/application';
+import { configStoreToken } from '@nocobase/app-server/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
+import {
+  applyConfigStoreChanges,
+  ConfigRevisionConflictError,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
@@ -72,6 +80,8 @@ async function createApplication(
     readonly file?: string | null;
     readonly environment?: Record<string, string>;
     readonly loads?: boolean;
+    /** Sections added beside the fixture's own. */
+    readonly sections?: Record<string, ReturnType<typeof defineAppConfig>>;
   } = {},
 ) {
   const rootDir = await mkdtemp(path.join(os.tmpdir(), 'nocobase-config-set-'));
@@ -117,6 +127,7 @@ async function createApplication(
         },
       }),
       mailers: defineAppConfig({ defaults: {} }),
+      ...options.sections,
       drive: defineAppConfig({
         defaults: { main: { driver: 'local' } },
         variants: { '*': { by: 'driver', fields: { local: ['location'] } } },
@@ -1426,6 +1437,34 @@ describe('configuration store commands', () => {
         },
       },
     });
+    // A connection string only the hidden store layer holds is redacted in every output, --explain included.
+    await run(AppConfigSet, context, [
+      'logging.level=postgres://reader:pw-marker-hidden@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    const explained = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    const human = await runAppCommand(bindAppCommand(AppConfigGet, context), [
+      'logging.level',
+      '--explain',
+    ]);
+    expect(explained.stdout + human.stdout).not.toContain('pw-marker');
+    expect(explained.json()).toMatchObject({
+      result: {
+        data: {
+          explain: [
+            {
+              layers: expect.arrayContaining([
+                { layer: 'store', value: '[redacted]' },
+              ]),
+            },
+          ],
+        },
+      },
+    });
   });
 
   it('refuses store commands without a store and points to the file', async () => {
@@ -1511,6 +1550,114 @@ describe('configuration store commands', () => {
     expect(concealed.stdout).not.toContain('pw-marker');
     expect(concealed.json()).toMatchObject({
       result: { data: { entries: {}, omitted: ['logging.level'] } },
+    });
+  });
+
+  it('seals keys below a sensitive name in an export and restores them, and never shows a hidden connection string', async () => {
+    let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+    // A sealed store, as the database store is, so sensitive values can be written.
+    const store: ConfigStore = {
+      name: 'database',
+      shared: false,
+      read: () => Promise.resolve(snapshot),
+      write(changes, options) {
+        if (options.expectedRevision !== snapshot.revision)
+          return Promise.reject(new ConfigRevisionConflictError());
+        snapshot = {
+          revision: String(Number(snapshot.revision) + 1),
+          entries: applyConfigStoreChanges(snapshot.entries, changes),
+        };
+        return Promise.resolve(snapshot);
+      },
+    };
+    const encode = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64');
+    const secrets = {
+      ready: true,
+      seal: (text: string, options: { purpose: string; aad: string[] }) =>
+        `sealed:${encode({ text, ...options })}`,
+      open: (sealed: string, options: { purpose: string; aad: string[] }) => {
+        const opened = JSON.parse(
+          Buffer.from(sealed.slice('sealed:'.length), 'base64').toString(),
+        ) as { text: string; purpose: string; aad: string[] };
+        expect(opened).toMatchObject(options);
+        return opened.text;
+      },
+    };
+    const fixture = await createApplication({
+      file: FILE + 'config:\n  store:\n    type: database\n',
+      environment: { APP_LOG_LEVEL: 'warn' },
+      sections: {
+        vault: defineAppConfig({
+          defaults: { apiKeys: { 'sk-marker-key-name': 'off' } },
+          writable: true,
+          apply: { '*': 'live' },
+        }),
+      },
+    });
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) => {
+        const app = new Application({
+          config: runtime.config,
+          paths: runtime.paths,
+        });
+        app.container.instance(configStoreToken, store);
+        app.container.instance(secretsServiceToken, secrets as never);
+        return app;
+      },
+    };
+    const written = await run(AppConfigSet, context, [
+      'vault.apiKeys.sk-marker-key-name=on',
+      'logging.level=postgres://reader:pw-marker-hidden@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      result: { data: { changed: true, takesEffect: 'shadowed' } },
+    });
+
+    const file = path.join(fixture.rootDir, 'export.json');
+    await run(AppConfigStoreExport, context, ['--file', file]);
+    const exported = await readFile(file, 'utf8');
+    expect(exported).not.toMatch(/marker/u);
+    expect(JSON.parse(exported)).toMatchObject({
+      entries: {},
+      sealed: {
+        'vault.apiKeys': expect.any(String),
+        'logging.level': expect.any(String),
+      },
+      omitted: [],
+    });
+    const cleared = await run(AppConfigStoreClear, context, []);
+    expect(cleared.stdout).not.toMatch(/marker/u);
+    expect(snapshot.entries).toEqual({});
+    const imported = await run(AppConfigStoreImport, context, [file]);
+    expect(imported.stdout).not.toMatch(/marker/u);
+    expect(imported.json()).toMatchObject({
+      result: {
+        data: {
+          changed: true,
+          changedPaths: expect.arrayContaining([
+            'vault.apiKeys',
+            'logging.level',
+          ]),
+        },
+      },
+    });
+    expect(snapshot.entries).toEqual({
+      'vault.apiKeys.sk-marker-key-name': 'on',
+      'logging.level': 'postgres://reader:pw-marker-hidden@db.example.test/app',
+    });
+
+    // Without secrets keys only the public parent paths are reported as left out.
+    secrets.ready = false;
+    const unsealed = await run(AppConfigStoreExport, context, []);
+    expect(unsealed.stdout).not.toMatch(/marker/u);
+    expect(unsealed.json()).toMatchObject({
+      result: {
+        data: { sealed: {}, omitted: ['vault.apiKeys', 'logging.level'] },
+      },
     });
   });
 });

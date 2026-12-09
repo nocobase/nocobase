@@ -1033,6 +1033,9 @@ describe('runtime configuration', () => {
         '  url: postgres://reader:pw-marker-url@db.example.test/app',
         '  endpoint: https://api.example.test/v1?token=tk-marker-query&region=eu',
         '  copy: pw-marker-url',
+        '  targets:',
+        '    - name: primary',
+        '      url: mysql://writer:pw-marker-list@db.example.test/app',
         '',
       ].join('\n'),
     );
@@ -1040,6 +1043,10 @@ describe('runtime configuration', () => {
     await config.attachStore(store);
     const items = config.items();
     expect(JSON.stringify(items)).not.toMatch(/marker/u);
+    // An object inside a list keeps its ordinary fields but loses the credential in its connection string.
+    expect(items.find(({ path }) => path === 'feature.targets')).toMatchObject({
+      value: [{ name: 'primary', url: '[redacted]' }],
+    });
     expect(items.find(({ path }) => path === 'feature.apiKeys')).toMatchObject({
       type: 'object',
       value: '[redacted]',

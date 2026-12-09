@@ -37,11 +37,11 @@ export default class AppConfigStoreExport extends AppCommand {
       const file = path.resolve(flags.file);
       await writeFile(file, text, { mode: 0o600 });
       this.log(
-        `Exported ${Object.keys(document.entries).length} stored values at revision ${document.revision} to ${file}.`,
+        `Exported ${Object.keys(document.entries).length} stored values and ${Object.keys(document.sealed).length} sealed groups at revision ${document.revision} to ${file}.`,
       );
       for (const omitted of document.omitted)
         this.warn(
-          `${omitted} is sensitive and was left out: no secrets keys can seal it.`,
+          `Sensitive values at or below ${omitted} were left out: no secrets keys can seal them.`,
         );
       return { data: { ...document, file } };
     }

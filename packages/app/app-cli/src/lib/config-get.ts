@@ -212,10 +212,18 @@ function collectRedactions(config: ConfigSnapshot) {
     const redacted = redactConnection(value, remember);
     if (redacted !== value) connections.set(value, redacted);
   };
-  // Include masked layers so a value overridden by the environment is still protected if copied elsewhere.
+  // Every layer is scanned, so a credential that only a hidden layer holds, such as a stored value an environment
+  // variable overrides, is still protected wherever it is shown or copied.
   scan('', config.defaults);
   scan('', config.overrides);
   scan('', config.effective);
+  for (const layer of [
+    config.layers?.defaults,
+    ...(config.layers?.deployment ?? []).map(({ values }) => values),
+    config.layers?.store,
+    config.layers?.env,
+  ])
+    if (layer) scan('', layer);
   return { sensitiveValues, connections };
 }
 
@@ -227,7 +235,9 @@ function jsonValue(
   connections: ReadonlyMap<string, string>,
 ): unknown {
   if (isSecret(key, value)) return REDACTED;
-  if (typeof value === 'string') return connections.get(value) ?? value;
+  // Any string shown, whichever layer it came from, passes the connection-string redaction.
+  if (typeof value === 'string')
+    return connections.get(value) ?? redactConnection(value);
   if (Array.isArray(value)) {
     return (value as readonly ConfigValue[]).map((child, index) =>
       jsonValue(`${key}.${index}`, child, isSecret, connections),

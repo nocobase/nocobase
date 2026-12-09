@@ -568,6 +568,11 @@ export class AppConfig {
         value.forEach((entry, index) => scan(`${key}.${index}`, entry));
         return;
       }
+      if (isConfigMapping(value)) {
+        for (const [part, entry] of Object.entries(value))
+          scan(`${key}.${part}`, entry);
+        return;
+      }
       if (typeof value !== 'string') return;
       if (this.isSensitive(key, value)) remember(value);
       redactConnection(value, remember);
@@ -1226,7 +1231,11 @@ export class AppConfig {
           : redactConnection(value)
         : Array.isArray(value)
           ? value.map(mask)
-          : value;
+          : isConfigMapping(value)
+            ? Object.fromEntries(
+                Object.entries(value).map(([key, entry]) => [key, mask(entry)]),
+              )
+            : value;
     const paths = [
       ...new Set(
         [...leafEntries(shown), ...leafEntries(shownRunning)].map(
