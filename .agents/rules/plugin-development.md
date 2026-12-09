@@ -17,7 +17,11 @@ Select the intended App explicitly; `app-template-default` is only the default. 
 
 ## Ejectable units
 
-A plugin writes every endpoint as one route file and lists its endpoints and changeable pages under `nocobase.ejectable`, as the shared Skill's `references/ejectable-units.md` describes. `packages/plugins/app-plugin-users` follows it; the other plugins are converted in a later change. `scripts/pack-check.mjs` lets a package with a manifest publish its `server/` source, never `database/`.
+Follow the shared [ejectable units guide](../../packages/app/app-skills/skills/nocobase-app-plugin-development/references/ejectable-units.md) for plugins under `packages/plugins/`. Use `packages/plugins/app-plugin-users` as the reference. List each plugin-owned API operation by `operationId` and each plugin-owned route page by route name in `nocobase.ejectable`. A plugin that contributes panels or controls without a route page only lists the units it owns. Framework-generated routes and protocol dispatchers keep their existing registration and access rules.
+
+Keep one API operation per file and its authentication and authorization in that file. Test every listed route in isolation, including the expected anonymous response for operations that intentionally allow access before sign-in. Verify the manifest with `validateEjectableManifest()` and use `nocobase plugin eject` in a Default application to check that a copied endpoint and, when the plugin owns a page, a copied page take over at their original URLs.
+
+Publish the listed units and their required `client/` and `server/` source. Published client imports resolve to TypeScript with declarations in `dist/`, and server runtime imports resolve to compiled output. Omit compiled client JavaScript and the root `database/` directory. Run the scoped `scripts/pack-check.mjs` check on the resulting packages.
 
 ## Dependencies, UI and validation
 
