@@ -18,7 +18,12 @@ import type {
   ConnectionRunRecord,
   DefaultConnectionsService,
 } from '../services/connections.js';
-import type { IntegrationRegistry, ConnectionRecord } from '../tokens.js';
+import type { IntegrationsConfigService } from '../services/integrations-config.js';
+import type {
+  ConnectionRecord,
+  IntegrationDefinition,
+  IntegrationRegistry,
+} from '../tokens.js';
 import {
   ConnectionParams,
   IntegrationSchema,
@@ -34,6 +39,7 @@ import {
   WebhookReceiptSchema,
   type ConnectionRunView,
   type ConnectionView,
+  type IntegrationView,
 } from './schemas.js';
 
 export interface ConnectionsRoutesOptions {
@@ -43,6 +49,8 @@ export interface ConnectionsRoutesOptions {
   readonly authorization: MiddlewareHandler;
   readonly service: DefaultConnectionsService;
   readonly integrations: IntegrationRegistry;
+  /** Writes the connections of integrations that keep their settings in the application configuration. */
+  readonly config: IntegrationsConfigService;
   /** The application's public base path, such as `/main`, for the webhook address an integration is given. */
   readonly publicBasePath: () => string;
 }
@@ -79,14 +87,19 @@ function apiError(error: unknown): unknown {
     case 'WEBHOOK_NOT_SUPPORTED':
       return new ApiError({ status: 'NOT_FOUND', ...base });
     case 'CONNECTION_ALREADY_EXISTS':
+    case 'NAME_TAKEN':
       return new ApiError({ status: 'ALREADY_EXISTS', ...base });
     case 'UNKNOWN_INTEGRATION':
     case 'INVALID_SETTINGS':
+    case 'INVALID_CONFIG':
+    case 'INVALID_NAME':
+    case 'NAME_IMMUTABLE':
     case 'UNKNOWN_SECRET_FIELD':
     case 'UNKNOWN_CAPABILITY':
       return new ApiError({ status: 'INVALID_ARGUMENT', ...base });
     case 'SECRETS_NOT_CONFIGURED':
     case 'SECRET_UNAVAILABLE':
+    case 'TEST_NOT_SUPPORTED':
       return new ApiError({ status: 'FAILED_PRECONDITION', ...base });
     case 'WEBHOOK_REFUSED':
       return new ApiError({ status: 'UNAUTHENTICATED', ...base });
@@ -108,8 +121,14 @@ async function mapped<T>(work: () => Promise<T>): Promise<T> {
 export function createConnectionsRoutes(
   options: ConnectionsRoutesOptions,
 ): Hono<AuthorizationEnv> {
-  const { authenticate, authorization, service, integrations, publicBasePath } =
-    options;
+  const {
+    authenticate,
+    authorization,
+    service,
+    integrations,
+    config,
+    publicBasePath,
+  } = options;
   const routes = new Hono<AuthorizationEnv>();
 
   const gate = (action: 'read' | 'manage') =>
@@ -123,7 +142,33 @@ export function createConnectionsRoutes(
   const read = [authenticate, authorization, gate('read')] as const;
   const manage = [authenticate, authorization, gate('manage')] as const;
 
-  const view = async (record: ConnectionRecord): Promise<ConnectionView> => ({
+  /** How many records depend on each of these connections, for those whose integration counts them. */
+  const usageOf = async (
+    records: readonly ConnectionRecord[],
+  ): Promise<ReadonlyMap<string, number>> => {
+    const counts = new Map<string, number>();
+    const byIntegration = new Map<string, ConnectionRecord[]>();
+    for (const record of records)
+      byIntegration.set(record.integration, [
+        ...(byIntegration.get(record.integration) ?? []),
+        record,
+      ]);
+    for (const [id, items] of byIntegration) {
+      const definition = integrations.get(id);
+      if (!definition?.usage) continue;
+      const usage = await config.usage(
+        definition,
+        items.map((item) => item.name),
+      );
+      for (const item of items) counts.set(item.id, usage[item.name] ?? 0);
+    }
+    return counts;
+  };
+
+  const view = async (
+    record: ConnectionRecord,
+    usage?: ReadonlyMap<string, number>,
+  ): Promise<ConnectionView> => ({
     id: record.id,
     integration: record.integration,
     name: record.name,
@@ -149,9 +194,62 @@ export function createConnectionsRoutes(
     pausedUntil: iso(record.pausedUntil),
     secretsSet: [...(await service.secretsSet(record.id))],
     integrationRegistered: Boolean(integrations.get(record.integration)),
+    usage: (usage ?? (await usageOf([record]))).get(record.id) ?? null,
     createdAt: record.createdAt.toISOString(),
     updatedAt: record.updatedAt.toISOString(),
   });
+
+  const integrationView = async (
+    integration: IntegrationDefinition,
+  ): Promise<IntegrationView> => {
+    const entries = config.staticEntries(integration);
+    const usage = await config.usage(
+      integration,
+      entries.map((entry) => entry.name),
+    );
+    const hidden = new Set([
+      ...integration.secretFields,
+      ...Object.keys(integration.config?.fixed ?? {}),
+    ]);
+    return {
+      id: integration.id,
+      family: integration.family ?? null,
+      secretFields: [...integration.secretFields],
+      capabilities: (integration.capabilities ?? []).map((capability) => ({
+        id: capability.id,
+        default: capability.default !== false,
+      })),
+      webhook: Boolean(integration.webhook),
+      longLived: integration.start !== undefined,
+      testable: integration.test !== undefined,
+      config: integration.config
+        ? {
+            path: integration.config.path,
+            entries: integration.config.entries ?? 'single',
+            defaultName:
+              integration.config.defaultName ??
+              (integration.config.entries === 'named' ? null : integration.id),
+            applied: config.attached,
+            staticEntries: entries.map((entry) => ({
+              name: entry.name,
+              source: entry.source,
+              enabled: entry.value.enabled !== false,
+              // Secret fields are named, never answered.
+              settings: Object.fromEntries(
+                Object.entries(entry.value).filter(([key]) => !hidden.has(key)),
+              ),
+              secretsSet: integration.secretFields.filter(
+                (field) => entry.value[field] !== undefined,
+              ),
+              usage: integration.usage ? (usage[entry.name] ?? 0) : null,
+            })),
+            environmentLocks: config
+              .environmentLocks(integration)
+              .map((lock) => ({ ...lock })),
+          }
+        : null,
+    };
+  };
 
   const found = async (connectionId: string): Promise<ConnectionRecord> => {
     const record = await service.get(connectionId);
@@ -182,7 +280,10 @@ export function createConnectionsRoutes(
     async (context) => {
       const { integration } = context.req.valid('query');
       const records = await service.list(integration);
-      const data = await Promise.all(records.map(view));
+      const usage = await usageOf(records);
+      const data = await Promise.all(
+        records.map((record) => view(record, usage)),
+      );
       return context.json({ data, meta: { total: data.length } });
     },
   );
@@ -201,17 +302,10 @@ export function createConnectionsRoutes(
         ...apiErrorResponses,
       },
     }),
-    (context) => {
-      const data = integrations.list().map((integration) => ({
-        id: integration.id,
-        secretFields: [...integration.secretFields],
-        capabilities: (integration.capabilities ?? []).map((capability) => ({
-          id: capability.id,
-          default: capability.default !== false,
-        })),
-        webhook: Boolean(integration.webhook),
-        longLived: integration.start !== undefined,
-      }));
+    async (context) => {
+      const data = await Promise.all(
+        integrations.list().map((integration) => integrationView(integration)),
+      );
       return context.json({ data, meta: { total: data.length } });
     },
   );
@@ -230,15 +324,18 @@ export function createConnectionsRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'An unknown integration, settings the integration refuses, an unknown secret field, or no secret keys configured.',
+          'An unknown integration, settings the integration or the application configuration refuses (`INVALID_SETTINGS`, `INVALID_CONFIG`, with the problems by field in `metadata.issues`), a name that is not a configuration key (`INVALID_NAME`), an unknown secret field, or no secret keys configured.',
         ),
-        '409': apiErrorResponse(409),
+        '409': apiErrorResponse(
+          409,
+          'The id, or the name of a configuration entry, is taken (`NAME_TAKEN`).',
+        ),
       },
     }),
     apiValidator('json', CreateConnectionInput),
     async (context) => {
       const input = context.req.valid('json');
-      const record = await mapped(() => service.create(input));
+      const record = await mapped(() => config.create(input));
       return context.json({ data: await view(record) }, 201);
     },
   );
@@ -278,7 +375,7 @@ export function createConnectionsRoutes(
         ...apiErrorResponses,
         '400': apiErrorResponse(
           400,
-          'Settings the integration refuses, an unknown secret field, or secrets that cannot be sealed or opened.',
+          'Settings the integration or the application configuration refuses (`INVALID_SETTINGS`, `INVALID_CONFIG`), a changed name of a configuration entry (`NAME_IMMUTABLE`), an unknown secret field, or secrets that cannot be sealed or opened.',
         ),
         '404': apiErrorResponse(404),
       },
@@ -288,7 +385,7 @@ export function createConnectionsRoutes(
     async (context) => {
       const { connectionId } = context.req.valid('param');
       const input = context.req.valid('json');
-      const record = await mapped(() => service.update(connectionId, input));
+      const record = await mapped(() => config.update(connectionId, input));
       return context.json({ data: await view(record) });
     },
   );
@@ -305,6 +402,10 @@ export function createConnectionsRoutes(
       responses: {
         '204': emptyResponse(),
         ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The application configuration refuses itself without the entry (`INVALID_CONFIG`).',
+        ),
         '404': apiErrorResponse(404),
       },
     }),
@@ -312,7 +413,7 @@ export function createConnectionsRoutes(
     async (context) => {
       const { connectionId } = context.req.valid('param');
       await found(connectionId);
-      await service.remove(connectionId);
+      await mapped(() => config.remove(connectionId));
       return context.body(null, 204);
     },
   );
@@ -329,6 +430,10 @@ export function createConnectionsRoutes(
       responses: {
         '200': dataResponse(ConnectionRunOutcomeSchema),
         ...apiErrorResponses,
+        '400': apiErrorResponse(
+          400,
+          'The integration has nothing to test (`TEST_NOT_SUPPORTED`), or the secrets cannot be opened.',
+        ),
         '404': apiErrorResponse(404),
       },
     }),

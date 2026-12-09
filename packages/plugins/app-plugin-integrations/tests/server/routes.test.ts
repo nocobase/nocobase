@@ -5,12 +5,15 @@ import {
   findUndeclaredApiRoutes,
   generateApiDocument,
 } from '@nocobase/app-server/router';
+import { AppConfig } from '@nocobase/app-server/config';
 import { createDatabaseTest } from '@nocobase/app-testing/server';
 import { Hono, type MiddlewareHandler } from 'hono';
 import { describe, expect } from 'vitest';
+import { z } from 'zod';
 
 import routes from '../../server/routes/index.js';
 import { createConnectionsRoutes } from '../../server/routes/connections.js';
+import { attachIntegrationsConfig } from '../../server/services/config-overlay.js';
 import { createService, migrations } from '../helpers/fixtures.js';
 
 const test = createDatabaseTest({ migrations });
@@ -60,6 +63,7 @@ function mount(fixture: ReturnType<typeof createService>): Hono {
       authorization,
       service: fixture.service,
       integrations: fixture.registry,
+      config: fixture.config,
       publicBasePath: () => '/main',
     }),
   );
@@ -423,12 +427,126 @@ describe('connections routes', () => {
     ).toBe(403);
   });
 
+  test('save a configuration-backed connection into app.config, list the file entries without secrets and refuse a taken name', async ({
+    connection,
+  }) => {
+    const config = new AppConfig();
+    config.load({
+      name: 'file',
+      read: () =>
+        Promise.resolve({
+          kind: 'map',
+          value: {
+            mail: {
+              providers: {
+                'from-file': { type: 'gmail', clientId: 'f', secret: 's' },
+              },
+            },
+          },
+        }),
+    });
+    attachIntegrationsConfig(config);
+    await config.loadAll();
+    const fixture = createService(connection, config);
+    fixture.registry.register({
+      id: 'mail-oauth',
+      family: 'mail',
+      secretFields: ['secret'],
+      settingsSchema: z.strictObject({ clientId: z.string() }),
+      config: {
+        path: 'mail.providers',
+        entries: 'named',
+        defaultName: 'google',
+        fixed: { type: 'gmail' },
+      },
+      usage: (names) =>
+        Promise.resolve(Object.fromEntries(names.map((name) => [name, 2]))),
+    });
+    const app = mount(fixture);
+
+    const listed = await app.request('/api/integrations', as('read'));
+    const integrations = (await listed.json()) as {
+      data: { id: string; config: unknown }[];
+    };
+    expect(integrations.data.find(({ id }) => id === 'mail-oauth')).toEqual({
+      id: 'mail-oauth',
+      family: 'mail',
+      secretFields: ['secret'],
+      capabilities: [],
+      webhook: false,
+      longLived: false,
+      testable: false,
+      config: {
+        path: 'mail.providers',
+        entries: 'named',
+        defaultName: 'google',
+        applied: true,
+        staticEntries: [
+          {
+            name: 'from-file',
+            source: 'config',
+            enabled: true,
+            settings: { clientId: 'f' },
+            secretsSet: ['secret'],
+            usage: 2,
+          },
+        ],
+        environmentLocks: [],
+      },
+    });
+
+    const created = await app.request('/api/integrations/connections', {
+      method: 'POST',
+      ...as('manage', {
+        integration: 'mail-oauth',
+        enabled: true,
+        settings: { clientId: 'page' },
+        secrets: { secret: 'hidden' },
+      }),
+    });
+    expect(created.status).toBe(201);
+    const { data } = (await created.json()) as {
+      data: { id: string; name: string; usage: number };
+    };
+    expect(data).toMatchObject({ name: 'google', usage: 2 });
+    expect(JSON.stringify(data)).not.toContain('hidden');
+    expect(config.get('mail.providers.google')).toEqual({
+      type: 'gmail',
+      clientId: 'page',
+      secret: 'hidden',
+    });
+
+    const taken = await app.request('/api/integrations/connections', {
+      method: 'POST',
+      ...as('manage', {
+        integration: 'mail-oauth',
+        name: 'from-file',
+        settings: { clientId: 'x' },
+      }),
+    });
+    expect(taken.status).toBe(409);
+    await expect(taken.json()).resolves.toMatchObject({
+      error: { reason: 'NAME_TAKEN', domain: 'integrations' },
+    });
+    // Nothing to test: the connection shows as configured instead.
+    const tested = await app.request(
+      `/api/integrations/connections/${data.id}/test`,
+      { method: 'POST', ...as('manage') },
+    );
+    expect(tested.status).toBe(400);
+    await expect(tested.json()).resolves.toMatchObject({
+      error: { reason: 'TEST_NOT_SUPPORTED' },
+    });
+  });
+
   test('declare every route for the API document', async ({ connection }) => {
+    const fixture = createService(connection);
     const router = createConnectionsRoutes({
       authenticate,
       authorization,
-      service: createService(connection).service,
-      integrations: createService(connection).registry,
+      service: fixture.service,
+      integrations: fixture.registry,
+      config: fixture.config,
       publicBasePath: () => '/main',
     });
     expect(findUndeclaredApiRoutes(router)).toEqual([]);

@@ -9,7 +9,12 @@ export type ConnectionsErrorCode =
   | 'SECRETS_NOT_CONFIGURED'
   | 'SECRET_UNAVAILABLE'
   | 'WEBHOOK_NOT_SUPPORTED'
-  | 'WEBHOOK_REFUSED';
+  | 'WEBHOOK_REFUSED'
+  | 'TEST_NOT_SUPPORTED'
+  | 'INVALID_NAME'
+  | 'NAME_TAKEN'
+  | 'NAME_IMMUTABLE'
+  | 'INVALID_CONFIG';
 
 export class ConnectionsError extends Error {
   public override readonly name: string = 'ConnectionsError';

@@ -8,7 +8,10 @@ import {
 } from '@nocobase/app-server/router';
 import { Hono } from 'hono';
 
-import { connectionsInternalToken } from '../providers/integrations.js';
+import {
+  connectionsInternalToken,
+  integrationsConfigInternalToken,
+} from '../providers/integrations.js';
 import { integrationsToken } from '../tokens.js';
 import { createConnectionsRoutes } from './connections.js';
 
@@ -24,6 +27,7 @@ export const integrationsApiRoutes: AppApiRouteContribution<AppPluginApplication
         authorization: container.resolve(authorizationToken).middleware(),
         service: container.resolve(connectionsInternalToken),
         integrations: container.resolve(integrationsToken),
+        config: container.resolve(integrationsConfigInternalToken),
         publicBasePath: () => publicBasePath,
       }),
     );

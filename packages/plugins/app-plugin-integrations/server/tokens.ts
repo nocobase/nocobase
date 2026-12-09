@@ -122,15 +122,68 @@ export interface ConnectionWebhookHandler {
 }
 
 /** What an integration plugin registers. */
+/**
+ * Where an integration's saved connections live in the application configuration (`app.config`). A connection saved and
+ * enabled on the page is laid over the configuration files at once, so whatever reads `app.config` sees it without a
+ * restart; environment variables still win over it.
+ */
+export interface IntegrationConfigDefinition {
+  /** The configuration key, such as `mail.providers`; dot-separated segments of letters, digits, `_` and `-`. */
+  readonly path: string;
+  /**
+   * `single` (the default): one connection, its value at `path`. `named`: any number, each under a name chosen when it
+   * is created and never changed afterwards, its value at `<path>.<name>`.
+   */
+  readonly entries?: 'single' | 'named';
+  /** The name a new connection of a `named` integration is offered, such as `google`. */
+  readonly defaultName?: string;
+  /**
+   * Values every connection of this integration carries in the configuration, such as `{ type: 'gmail' }`. An entry the
+   * configuration files hold under `path` belongs to this integration when it has these values.
+   */
+  readonly fixed?: Readonly<Record<string, unknown>>;
+}
+
+/** One problem a configuration value has, at a path relative to the value, such as `imap.port`. */
+export interface IntegrationConfigIssue {
+  readonly path: string;
+  readonly message: string;
+}
+
 export interface IntegrationDefinition {
   /** Stable id stored on every connection, such as `discord`. */
   readonly id: string;
+  /**
+   * The integration this one is a kind of, such as `mail` for `mail-gmail`: the integrations of one family share one
+   * card on the page, titled by the plugin manifest entry whose `id` is the family, and its page has a tab for each.
+   */
+  readonly family?: string;
   /** The names of the secret fields, sealed together; write-only in settings. */
   readonly secretFields: readonly string[];
   /** Validates the non-secret settings before they are saved. */
   readonly settingsSchema?: ZodType<Record<string, unknown>>;
-  /** Checks the credentials against the integration; also run before every scheduled run. */
-  test(connection: OpenConnection): Promise<ConnectionTestResult>;
+  /**
+   * Keeps the connections in the application configuration. Without it the integration keeps its connections to itself,
+   * read through `connectionsToken`, as before.
+   */
+  readonly config?: IntegrationConfigDefinition;
+  /**
+   * Validates the whole configuration value a connection becomes (`{ ...fixed, ...settings, ...secrets }`) before it is
+   * saved, answering its problems, such as a secret it cannot work without. Only for an integration with `config`.
+   */
+  validateConfig?(
+    value: Readonly<Record<string, unknown>>,
+  ): readonly IntegrationConfigIssue[];
+  /**
+   * How many records of the application depend on each named configuration entry, such as the mail accounts connected
+   * through a mail service; the page shows the counts and warns before disabling or deleting an entry in use.
+   */
+  usage?(names: readonly string[]): Promise<Readonly<Record<string, number>>>;
+  /**
+   * Checks the credentials against the integration; also run before every scheduled run. Without it the integration
+   * has nothing to test: its connections show as configured once saved.
+   */
+  test?(connection: OpenConnection): Promise<ConnectionTestResult>;
   readonly webhook?: ConnectionWebhookHandler;
   /** What a connection can be switched to be used for, each with the permissions it asks of the integration. */
   readonly capabilities?: readonly ConnectionCapability[];
@@ -232,4 +285,32 @@ export const integrationsToken: ServiceToken<IntegrationRegistry> =
 export const connectionsToken: ServiceToken<ConnectionsService> =
   createServiceToken<ConnectionsService>(
     '@nocobase/app-plugin-integrations/service',
+  );
+
+/**
+ * Where the connections of integrations that keep their settings in the application configuration are stored. This
+ * release stores them in the `connections` table, secrets sealed by the secrets service; a later one can write the
+ * configuration files instead behind the same contract. Nothing it answers a browser carries a secret's value: a
+ * connection's record names which secret fields hold one (`secretsSet`).
+ */
+export interface IntegrationConfigStore {
+  list(integration?: string): Promise<readonly ConnectionRecord[]>;
+  get(id: string): Promise<ConnectionRecord | undefined>;
+  /** The secret fields that hold a value. */
+  secretsSet(id: string): Promise<readonly string[]>;
+  /** The connection with its secrets, for the server's own use: the configuration value it becomes. */
+  open(id: string): Promise<OpenConnection | undefined>;
+  create(input: ConnectionInput): Promise<ConnectionRecord>;
+  update(
+    id: string,
+    input: Partial<Omit<ConnectionInput, 'integration' | 'id'>>,
+  ): Promise<ConnectionRecord>;
+  remove(id: string): Promise<boolean>;
+  /** Remembers a connection as it is now; the function answered puts it back, for a change the configuration refused. */
+  checkpoint(id: string): Promise<() => Promise<void>>;
+}
+
+export const integrationConfigStoreToken: ServiceToken<IntegrationConfigStore> =
+  createServiceToken<IntegrationConfigStore>(
+    '@nocobase/app-plugin-integrations/config-store',
   );

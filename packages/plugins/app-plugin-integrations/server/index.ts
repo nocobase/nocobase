@@ -11,3 +11,9 @@ export {
   MAX_WEBHOOK_ATTEMPTS,
   RETENTION_DAYS,
 } from './services/connections.js';
+export {
+  attachIntegrationsConfig,
+  IntegrationsConfigOverlay,
+  integrationsConfigOverlayOf,
+} from './services/config-overlay.js';
+export { DatabaseIntegrationConfigStore } from './services/config-store.js';

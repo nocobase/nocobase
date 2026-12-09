@@ -553,6 +553,39 @@ export class DefaultConnectionsService implements ConnectionsService {
     return true;
   }
 
+  /** The stored row as it is, for putting a connection back after a change the configuration refused. */
+  public async snapshot(id: string): Promise<Row | undefined> {
+    const row = await this.row(id);
+    return row ? { ...row } : undefined;
+  }
+
+  /**
+   * Puts a connection back as `snapshot` read it: removes one that did not exist then, and writes back the columns of
+   * one that did, recreating it when it was removed meanwhile.
+   */
+  public async restore(id: string, snapshot: Row | undefined): Promise<void> {
+    if (!snapshot) {
+      await this.remove(id);
+      return;
+    }
+    const columns = Object.fromEntries(
+      Object.entries(snapshot).filter(([column]) => column !== 'id'),
+    );
+    const updated = await this.db()
+      .query.updateTable('connections')
+      .set(columns)
+      .where('id', '=', id)
+      .execute();
+    if ((updated.updatedCount ?? 0) === 0)
+      await this.db()
+        .query.insertInto('connections')
+        .values({ ...snapshot, id })
+        .execute();
+    const integration = stringValue(snapshot.platform);
+    this.emit({ id, integration, type: 'updated' });
+    await this.restart(id);
+  }
+
   private async require(id: string): Promise<ConnectionRecord> {
     const record = await this.get(id);
     if (!record) throw this.notFound(id);
@@ -589,6 +622,12 @@ export class DefaultConnectionsService implements ConnectionsService {
   // Runs
 
   public async test(id: string): Promise<ConnectionRunOutcome> {
+    const record = await this.get(id);
+    if (record && !this.options.integrations.get(record.integration)?.test)
+      throw new ConnectionsError(
+        'TEST_NOT_SUPPORTED',
+        `${record.integration} connections have nothing to test.`,
+      );
     return this.record(id, 'test', { manual: true }, async () => undefined);
   }
 
@@ -681,7 +720,9 @@ export class DefaultConnectionsService implements ConnectionsService {
           secrets: this.unseal(row),
         };
         // The credential check before every run; for a test it is the whole run.
-        identity = (await integration.test(connection)).identity;
+        identity = integration.test
+          ? (await integration.test(connection)).identity
+          : (record.identity ?? {});
         // A person's test also checks what each switched-on capability needs; a scheduled run does not pay for it.
         if (manual)
           checks = await this.checkCapabilities(integration, {

@@ -16,15 +16,27 @@ import {
   INTEGRATIONS_SETTINGS,
   INTEGRATIONS_SECTION,
 } from '../constants.js';
+import { DatabaseIntegrationConfigStore } from '../services/config-store.js';
 import { DefaultConnectionsService } from '../services/connections.js';
+import { IntegrationsConfigService } from '../services/integrations-config.js';
 import { DefaultIntegrationRegistry } from '../services/registry.js';
 import { createConnectionsSecretsStore } from '../services/secrets-store.js';
-import { integrationsToken, connectionsToken } from '../tokens.js';
+import {
+  connectionsToken,
+  integrationConfigStoreToken,
+  integrationsToken,
+} from '../tokens.js';
 
 /** The implementation behind `connectionsToken`, with what only this plugin's routes and jobs use. */
 export const connectionsInternalToken: ServiceToken<DefaultConnectionsService> =
   createServiceToken<DefaultConnectionsService>(
     '@nocobase/app-plugin-integrations/internal',
+  );
+
+/** The service that keeps configuration-backed connections in `app.config`, for this plugin's routes. */
+export const integrationsConfigInternalToken: ServiceToken<IntegrationsConfigService> =
+  createServiceToken<IntegrationsConfigService>(
+    '@nocobase/app-plugin-integrations/config',
   );
 
 const DRAIN_EVERY_MS = 10_000;
@@ -54,9 +66,29 @@ export class IntegrationsProvider extends ServiceProvider<AppPluginApplication> 
     container.singleton(connectionsToken, (resolver) =>
       resolver.resolve(connectionsInternalToken),
     );
+    container.singleton(
+      integrationConfigStoreToken,
+      (resolver) =>
+        new DatabaseIntegrationConfigStore(
+          resolver.resolve(connectionsInternalToken),
+        ),
+    );
+    container.singleton(integrationsConfigInternalToken, (resolver) => {
+      const logger = resolver.resolve(loggingToken).getLogger('integrations');
+      return new IntegrationsConfigService({
+        store: resolver.resolve(integrationConfigStoreToken),
+        integrations: resolver.resolve(integrationsToken),
+        config: this.app.config,
+        logger: {
+          info: (message, details) => logger.info(details ?? {}, message),
+          warn: (message, details) => logger.warn(details ?? {}, message),
+          error: (message, details) => logger.error(details ?? {}, message),
+        },
+      });
+    });
   }
 
-  public override boot(): Promise<void> {
+  public override async boot(): Promise<void> {
     const database = this.app.container.resolve(databaseManagerToken);
     // So `secrets rotate` reseals every connection's secrets along with everything else.
     this.app.container
@@ -84,7 +116,17 @@ export class IntegrationsProvider extends ServiceProvider<AppPluginApplication> 
       { type: 'settings', id: INTEGRATIONS_SETTINGS },
       { section: INTEGRATIONS_SECTION },
     );
-    return Promise.resolve();
+    // What the Integrations page saved joins the configuration now; an integration a plugin registers after this boot
+    // joins it as it is registered, whatever order the plugins boot in.
+    const config = this.app.container.resolve(integrationsConfigInternalToken);
+    const registry = this.app.container.resolve(integrationsToken);
+    const connections = this.app.container.resolve(connectionsInternalToken);
+    if (registry instanceof DefaultIntegrationRegistry)
+      registry.onRegister((integration) => {
+        if (integration.config) void config.refresh();
+      });
+    connections.onChange((change) => config.changed(change.integration));
+    await config.refresh();
   }
 
   public override async start(): Promise<void> {

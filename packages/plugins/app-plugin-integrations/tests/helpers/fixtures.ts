@@ -7,7 +7,11 @@ import {
 import type { DatabaseConnection } from '@nocobase/db';
 import { z } from 'zod';
 
+import type { AppConfigAccessor } from '@nocobase/app-server/config';
+
+import { DatabaseIntegrationConfigStore } from '../../server/services/config-store.js';
 import { DefaultConnectionsService } from '../../server/services/connections.js';
+import { IntegrationsConfigService } from '../../server/services/integrations-config.js';
 import { DefaultIntegrationRegistry } from '../../server/services/registry.js';
 import type {
   IntegrationDefinition,
@@ -110,13 +114,26 @@ export class FakeIntegration implements IntegrationDefinition {
 
 export interface ServiceFixture {
   readonly service: DefaultConnectionsService;
+  readonly config: IntegrationsConfigService;
   readonly integration: FakeIntegration;
   readonly registry: DefaultIntegrationRegistry;
   readonly secrets: SecretsService;
   readonly clock: { now: Date };
 }
 
-export function createService(connection: DatabaseConnection): ServiceFixture {
+/** An application configuration that has loaded nothing and keeps no layers, for tests that do not read it. */
+const emptyConfig = {
+  get: () => undefined,
+  raw: () => ({}),
+  mergeDefaults: () => undefined,
+  reload: () => Promise.resolve({ changedNamespaces: [] }),
+  subscribe: () => () => undefined,
+} satisfies AppConfigAccessor;
+
+export function createService(
+  connection: DatabaseConnection,
+  appConfig: AppConfigAccessor = emptyConfig,
+): ServiceFixture {
   const registry = new DefaultIntegrationRegistry();
   const integration = new FakeIntegration();
   registry.register(integration);
@@ -128,5 +145,11 @@ export function createService(connection: DatabaseConnection): ServiceFixture {
     integrations: registry,
     now: () => clock.now,
   });
-  return { service, integration, registry, secrets, clock };
+  const config = new IntegrationsConfigService({
+    store: new DatabaseIntegrationConfigStore(service),
+    integrations: registry,
+    config: appConfig,
+  });
+  service.onChange((change) => config.changed(change.integration));
+  return { service, config, integration, registry, secrets, clock };
 }

@@ -20,6 +20,8 @@ export interface ConnectionView {
   readonly pausedUntil: string | null;
   readonly secretsSet: string[];
   readonly integrationRegistered: boolean;
+  /** How many records depend on it, for an integration that counts them; null otherwise. */
+  readonly usage: number | null;
   readonly createdAt: string;
   readonly updatedAt: string;
 }
@@ -47,10 +49,38 @@ export interface ConnectionRunView {
 
 export interface IntegrationView {
   readonly id: string;
+  readonly family: string | null;
   readonly secretFields: string[];
   readonly capabilities: ConnectionCapabilityView[];
   readonly webhook: boolean;
   readonly longLived: boolean;
+  readonly testable: boolean;
+  readonly config: IntegrationConfigView | null;
+}
+
+/** Where an integration keeps its connections in the application configuration, and what is there besides them. */
+export interface IntegrationConfigView {
+  readonly path: string;
+  readonly entries: 'single' | 'named';
+  readonly defaultName: string | null;
+  readonly applied: boolean;
+  readonly staticEntries: IntegrationStaticEntryView[];
+  readonly environmentLocks: IntegrationEnvironmentLockView[];
+}
+
+/** An entry the configuration files or code hold, shown read-only; its secret fields are named, never answered. */
+export interface IntegrationStaticEntryView {
+  readonly name: string;
+  readonly source: 'config' | 'code';
+  readonly enabled: boolean;
+  readonly settings: Record<string, unknown>;
+  readonly secretsSet: string[];
+  readonly usage: number | null;
+}
+
+export interface IntegrationEnvironmentLockView {
+  readonly variable: string;
+  readonly path: string;
 }
 
 export interface ConnectionRunOutcomeView {
@@ -136,6 +166,10 @@ export const ConnectionSchema: z.ZodType<ConnectionView> = z
       description:
         'Whether the integration plugin is registered in this application.',
     }),
+    usage: z.number().int().nonnegative().nullable().meta({
+      description:
+        'How many records of the application depend on the connection, such as the mail accounts connected through a mail service; null for an integration that does not count them.',
+    }),
     createdAt: z.string(),
     updatedAt: z.string(),
   })
@@ -156,6 +190,49 @@ export const ConnectionRunSchema: z.ZodType<ConnectionRunView> = z
   })
   .meta({ ref: 'IntegrationsRun' });
 
+const IntegrationConfigSchema: z.ZodType<IntegrationConfigView> = z
+  .object({
+    path: z.string().meta({
+      description: 'The configuration key, such as `mail.providers`.',
+    }),
+    entries: z.enum(['single', 'named']).meta({
+      description:
+        '`single`: one connection at `path`. `named`: one per name, at `<path>.<name>`.',
+    }),
+    defaultName: z.string().nullable(),
+    applied: z.boolean().meta({
+      description:
+        'Whether the application applies saved connections to its configuration at once (`attachIntegrationsConfig` in `server/config.ts`).',
+    }),
+    staticEntries: z
+      .array(
+        z.object({
+          name: z.string(),
+          source: z.enum(['config', 'code']).meta({
+            description:
+              '`config`: the configuration files, such as `config.yml`. `code`: the defaults the application declares.',
+          }),
+          enabled: z.boolean(),
+          settings: jsonObject.meta({
+            description: 'Its values other than secret fields.',
+          }),
+          secretsSet: z.array(z.string()),
+          usage: z.number().int().nonnegative().nullable(),
+        }),
+      )
+      .meta({
+        description:
+          'Entries the configuration holds that the page did not save: shown, not changed.',
+      }),
+    environmentLocks: z
+      .array(z.object({ variable: z.string(), path: z.string() }))
+      .meta({
+        description:
+          'Fields below `path` an environment variable sets, which win over anything saved.',
+      }),
+  })
+  .meta({ ref: 'IntegrationsConfig' });
+
 export const IntegrationSchema: z.ZodType<IntegrationView> = z
   .object({
     id: z.string(),
@@ -166,9 +243,21 @@ export const IntegrationSchema: z.ZodType<IntegrationView> = z
         description:
           'What a connection can be switched on for, and whether a new one is by default.',
       }),
+    family: z.string().nullable().meta({
+      description:
+        'The integration it is a kind of, sharing one card with the others of that family, such as `mail`.',
+    }),
     webhook: z.boolean().meta({ description: 'Whether it takes webhooks.' }),
     longLived: z.boolean().meta({
       description: 'Whether it holds a connection open while enabled.',
+    }),
+    testable: z.boolean().meta({
+      description:
+        'Whether its connections can be tested; one that cannot shows as configured once saved.',
+    }),
+    config: IntegrationConfigSchema.nullable().meta({
+      description:
+        'Where it keeps its connections in the application configuration; null for one that keeps them to itself.',
     }),
   })
   .meta({ ref: 'IntegrationsIntegration' });
