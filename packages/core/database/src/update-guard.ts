@@ -20,19 +20,24 @@ type UpdateValues = {
 
 type UpdateAction = 'create' | 'update';
 
+// Manual forms relay client values after the original request has finished.
+export function isClientInput(context?: { action?: unknown; isClientInput?: boolean }) {
+  return Boolean(context?.action || context?.isClientInput);
+}
+
 export class UpdateGuard {
   model: ModelStatic<any>;
   action: UpdateAction;
   underscored: boolean;
   private associationKeysToBeUpdate: AssociationKeysToBeUpdate;
-  private useContextUser = false;
+  private clientInput = false;
   private blackList: BlackList;
   private whiteList: WhiteList;
 
   static fromOptions(model, options) {
     const guard = new UpdateGuard();
     guard.setModel(model);
-    guard.useContextUser = Boolean(options.context?.action || options.context?.state?.currentUser);
+    guard.clientInput = isClientInput(options.context);
     guard.setWhiteList(options.whitelist);
     guard.setBlackList(options.blacklist);
     guard.setAction(lodash.get(options, 'action', 'update'));
@@ -174,7 +179,7 @@ export class UpdateGuard {
 
       const sanitizeValue = (value) => {
         const associationUpdateGuard = new UpdateGuard();
-        associationUpdateGuard.useContextUser = this.useContextUser;
+        associationUpdateGuard.clientInput = this.clientInput;
         associationUpdateGuard.setModel(associations[association].target);
 
         ['whiteList', 'blackList', 'associationKeysToBeUpdate'].forEach((optionKey) => {
@@ -254,7 +259,7 @@ export class UpdateGuard {
       }
       // The belongsTo mapping above has already copied the target ID for internal writes.
       delete result[name];
-      if (this.useContextUser) {
+      if (this.clientInput) {
         delete result[foreignKey];
       }
     }
