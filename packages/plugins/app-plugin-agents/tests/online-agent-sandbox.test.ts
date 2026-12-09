@@ -49,7 +49,7 @@ import type {
   OnlineAgentSandboxProvider,
   OnlineAgentSandboxSkillCatalog,
 } from '../server/online/sandbox/types.js';
-import { apiRoutes } from '../server/routes/index.js';
+import { apiRoutes } from './helpers/api-routes.js';
 import { agentsToken } from '../server/tokens.js';
 import { AgentsProvider } from '../server/providers/agents.js';
 import {

@@ -332,7 +332,7 @@ export function DeleteProjectButton({
 - Status data needs text; do not rely on color alone to tell values apart.
 - Make each enum (for example project status) one component, shared by the list and the detail view (`ProjectStatusBadge`, see [`i18n.md`](i18n.md)).
 - Icons in a Badge also get `data-icon`; to render it as a link, use `render={<Link … />}`.
-- A badge has two sizes, which `client/styles.css` draws for every `Badge`, the plugins' included. The default one stands on its own: a status in a table's column or among a record's particulars. The small one, `data-size='sm'` (`size='sm'` on `StatusBadge`), sits beside a title or a name, on a card or a board's card, or several to a dense row. Choose between them with the attribute rather than with `h-*`, `px-*` or a `text-[11px]` on the badge, which the stylesheet overrides.
+- A badge has one compact size, close to shadcn's own, which `client/styles.css` draws for every `Badge`, the plugins' included: a status in a table's column, among a record's particulars, beside a title or on a card. `data-size='sm'` (`size='sm'` on `StatusBadge`), which earlier versions drew smaller, is still accepted and draws the same badge. Do not size a badge with `h-*`, `px-*` or a `text-[11px]`, which the stylesheet overrides. `StatusBadge` draws a light ground and coloured text without an outline.
 
 ## 10. Icons
 

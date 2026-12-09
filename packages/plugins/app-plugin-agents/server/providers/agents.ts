@@ -39,7 +39,7 @@ import type { DistConfig } from '../distribution/index.js';
 import { resolveAgentCli, type AgentCli } from '../core/runs/index.js';
 import { runCredentialResolver } from '../cli/run-credential.js';
 import { bindCliSurface, type CliSurface } from '../cli/surface.js';
-import { agentsSecurityFragment } from '../routes/openapi.js';
+import { agentsSecurityFragment } from '../route-support/openapi.js';
 import { agentsToken } from '../tokens.js';
 import { installBusinessActionFallbacks } from './business-actions.js';
 import type { CallerIdentity } from '../core/callers/index.js';
