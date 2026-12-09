@@ -907,6 +907,7 @@ const MobileLayoutComponentContent = observer((props: { model: MobileLayoutModel
           <div className="nb-ui-layout-mobile-frame">
             <div
               className="nb-ui-layout-mobile-viewport"
+              data-nb-mobile-popup-container
               data-nb-mobile-view-stack-depth={model.getMobileViewStackDepth()}
             >
               <MobileHomePlaceholder
