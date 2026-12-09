@@ -472,3 +472,5 @@ The registration page treats `usePasswordRegistration().isSuccess` as request ac
 ## Existing installations of the distributed plugin
 
 If the application still declares `@nocobase/app-plugin-distributed`, remove it with `pnpm nocobase plugin remove @nocobase/app-plugin-distributed` to clean up its registration, dependency and synchronized Skill. The plugin owns no tables; shared backend configuration belongs to the application. To keep the readiness page, first confirm access to the Pro replacement, then register `@nocobase/app-plugin-cluster-readiness` in the same update and change any custom imports or route overrides to use the new package name. The settings URL, status API and existing page grant carry over.
+
+Runtime changes to declared writable settings are stored on the default database connection by the configuration store plugin. `pnpm nocobase config get` shows the source of each value. Use `app.config.update()` to change or unset an override. Restart settings take effect at the next start. If you downgrade to a build without the plugin or change the store, the saved overrides are retained and may become active again when the store is re-enabled.

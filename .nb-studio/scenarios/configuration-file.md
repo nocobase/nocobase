@@ -7,7 +7,7 @@ function: Application configuration file
   {
     "key": "configuration-file.read-effective",
     "title": "An operator identifies where an effective configuration value comes from",
-    "expected": "The CLI lists the requested leaf values with their sources and reports success in JSON. It masks fields declared secret by a configuration factory, secrets in connection URLs and key-value strings, and exact copies of secret values."
+    "expected": "The CLI lists the requested leaf values with their sources, including saved overrides and named deployment sources. It masks declared secrets, credentials in connection strings, and exact copies of secret values."
   },
   {
     "key": "configuration-file.set-yaml",
@@ -43,6 +43,31 @@ function: Application configuration file
     "key": "configuration-file.export-manifest",
     "title": "An operator exports the application's configuration contract",
     "expected": "The exported JSON lists each section's rules, known path types, and variant aliases without exposing any configuration values."
+  },
+  {
+    "key": "configuration-file.runtime-live",
+    "title": "An application developer changes a running application's log level",
+    "expected": "The running application writes debug log entries as soon as the runtime update succeeds."
+  },
+  {
+    "key": "configuration-file.runtime-restart",
+    "title": "An application developer schedules a configuration change for the next restart",
+    "expected": "The application uses the saved value after restarting, and reports it as pending before restarting."
+  },
+  {
+    "key": "configuration-file.runtime-unset",
+    "title": "An application developer removes a stored override",
+    "expected": "The setting falls back to the value provided by deployment configuration or the code default."
+  },
+  {
+    "key": "configuration-file.runtime-conflict",
+    "title": "An application developer avoids overwriting a concurrent runtime edit",
+    "expected": "The second write using the same revision is refused and the first write remains stored."
+  },
+  {
+    "key": "configuration-file.yaml-store-shadowed",
+    "title": "An operator checks whether a YAML edit will change a stored setting",
+    "expected": "The CLI names the application store as the source that overrides the edited YAML value."
   }
 ]
 ```

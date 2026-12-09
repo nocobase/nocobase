@@ -7,7 +7,8 @@ import {
   environmentProvider,
   envInteger,
 } from '@nocobase/config/providers/env';
-import { AppConfig } from '../src/config/index.js';
+import { createFileConfigStore } from '@nocobase/config/file-store';
+import { AppConfig, defineAppConfig } from '../src/config/index.js';
 
 const directories: string[] = [];
 function directory(): string {
@@ -113,6 +114,11 @@ describe('AppConfig', () => {
     config.mergeDefaults({
       feature: { port: 1000, label: 'code', callback, items: ['a'] },
     });
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
     expect(config.get('feature.port')).toBe(3000);
     expect(config.get('feature.label')).toBe('file');
     const listener = vi.fn();
@@ -120,7 +126,9 @@ describe('AppConfig', () => {
     delete env.APP_TEST_PORT;
     writeFileSync(file, '[feature]\nitems=["b"]');
     expect(await config.reload()).toEqual({ changedNamespaces: ['feature'] });
-    expect(config.get('feature.port')).toBe(1000);
+    expect(config.get('feature.port')).toBe(3000);
+    expect(config.desired()).toMatchObject({ feature: { port: 1000 } });
+    expect(config.status().pendingRestart).toEqual(['feature.port']);
     expect(config.get('feature.label')).toBe('code');
     expect(config.get('feature.items')).toEqual(['b']);
     expect(config.get('feature.callback')).toBe(callback);
@@ -154,5 +162,235 @@ describe('AppConfig', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('runtime configuration', () => {
+  async function fixture() {
+    const root = directory();
+    const deployment = path.join(root, 'config.yml');
+    const storePath = path.join(root, 'store.yml');
+    writeFileSync(deployment, 'feature:\n  count: 2\n  label: deployment\n');
+    const config = new AppConfig()
+      .loadFile(deployment)
+      .loadDeployment(
+        { kind: 'host', name: 'host settings' },
+        objectProvider({ feature: { label: 'host' } }),
+      )
+      .load(
+        environmentProvider(
+          { APP_LABEL: 'environment' },
+          { mappings: { APP_LABEL: { path: 'feature.env' } } },
+        ),
+      );
+    await config.loadAll();
+    const feature = defineAppConfig({
+      defaults: { count: 1 },
+      writable: true,
+      apply: { '*': 'restart', count: 'live', cluster: 'restart-all' },
+      secret: ['key'],
+      validate: (value: { count: number }, context) => {
+        if (value.count < 0)
+          context.error('count', 'Use a nonnegative number.');
+      },
+      variants: { 'profiles.*': { by: 'driver', fields: { local: ['size'] } } },
+    });
+    config.defineSections(new Map([['feature', feature.rules!]]));
+    config.mergeDefaults({
+      config: { store: { type: 'database' }, locked: ['feature.locked'] },
+      feature: {
+        count: 1,
+        label: 'code',
+        env: 'code',
+        cluster: false,
+        key: 'private',
+        locked: true,
+        profiles: { main: { driver: 'local', size: 3 } },
+      },
+    });
+    const store = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    return { config, store, deployment, storePath };
+  }
+
+  it('combines named sources, ignores orphaned entries and isolates subscribers', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n  missing: ignored\n');
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    expect(config.get('feature.count')).toBe(2);
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(3);
+    expect(config.layers()).toMatchObject({
+      file: { feature: { label: 'deployment' } },
+      deployment: [
+        { name: 'config.yml', kind: 'file' },
+        { name: 'host settings', kind: 'host' },
+      ],
+      store: { feature: { count: 3 } },
+      env: { feature: { env: 'environment' } },
+    });
+    expect(config.provenance()).toMatchObject({
+      'feature.count': { source: 'store' },
+      'feature.label': { source: 'deployment', sourceName: 'host settings' },
+      'feature.env': { source: 'env', variable: 'APP_LABEL' },
+      'feature.cluster': { source: 'defaults' },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_READ_BEFORE_STORE'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_STORE_ORPHAN'),
+    );
+    config.subscribe('feature', () => {
+      throw new Error('private');
+    });
+    const observer = vi.fn();
+    config.subscribe('feature', observer);
+    const { revision } = config.status();
+    const changes = [
+      { op: 'set', path: 'feature.count', value: 4 },
+      { op: 'set', path: 'feature.label', value: 'saved' },
+      { op: 'set', path: 'feature.cluster', value: true },
+    ] as const;
+    const preview = await config.update(changes, {
+      expectedRevision: revision,
+      dryRun: true,
+    });
+    expect(preview).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(config.status().revision).toBe(revision);
+    expect(config.get('feature.count')).toBe(3);
+    const update = await config.update(changes, { expectedRevision: revision });
+    expect(update).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(observer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        current: expect.objectContaining({ count: 4, label: 'host' }),
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('private');
+    expect(config.desired()).toMatchObject({
+      feature: { label: 'saved', key: '[redacted]' },
+    });
+
+    await config.update([{ op: 'unset', path: 'feature.count' }], {
+      expectedRevision: update.revision,
+    });
+    expect(config.get('feature.count')).toBe(2);
+    expect(config.provenance('feature.count')).toEqual({
+      source: 'deployment',
+      sourceName: 'config.yml',
+    });
+  });
+
+  it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {
+    const { config, store, deployment } = await fixture();
+    const { revision } = await store.read();
+    await config.attachStore(store);
+    const update = (key: string, value: string | number | object) =>
+      config.update([{ op: 'set', path: key, value }], {
+        expectedRevision: revision,
+      });
+    await expect(update('feature.locked', 'wrong')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'locked' }],
+    });
+    await expect(
+      update('feature.profiles.main.driver', 'remote'),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'variantKey' }],
+    });
+    await expect(update('feature.absent', 5)).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'unknownPath' }],
+    });
+    await expect(update('feature.env', 'override')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'shadowedByEnv' }],
+    });
+    await expect(update('feature.count', {})).rejects.toMatchObject({
+      code: 'CONFIG_VALUE_NOT_LEAF',
+    });
+    await expect(
+      update('feature.count', 'different type'),
+    ).rejects.toMatchObject({ code: 'CONFIG_TYPE_MISMATCH' });
+    await expect(
+      update('feature.key', 'different secret'),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    await expect(update('feature.count', -1)).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    await expect(update('feature.key', '[redacted]')).resolves.toMatchObject({
+      changed: [],
+      revision,
+    });
+    expect(await store.read()).toEqual({ revision, entries: {} });
+    writeFileSync(deployment, 'feature:\n  count: -1\n');
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status().errors).toEqual([
+      {
+        level: 'error',
+        path: 'feature.count',
+        message: 'Use a nonnegative number.',
+      },
+    ]);
+    expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('reports disabled writes when a database store is absent', async () => {
+    const { config } = await fixture();
+    await config.attachStore();
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '0',
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_DISABLED',
+      details: [{ reason: 'storeDisabled' }],
+    });
+    expect(config.status().warnings).toEqual([
+      expect.objectContaining({ code: 'CONFIG_STORE_DISABLED' }),
+    ]);
+  });
+
+  it('uses a file lock and rejects stale writes from independent file store handles', async () => {
+    const { config, store, storePath } = await fixture();
+    const peer = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    const { revision } = await store.read();
+    writeFileSync(storePath + '.lock', '');
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    rmSync(storePath + '.lock');
+    const [first, second] = await Promise.allSettled([
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+      peer.write([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+      }),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
   });
 });

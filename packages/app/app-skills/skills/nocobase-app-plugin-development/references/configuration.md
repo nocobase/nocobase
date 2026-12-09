@@ -69,3 +69,24 @@ Configuration and registration are separate contracts. A plugin being registered
 ## Consume application-owned concurrency
 
 The @nocobase/app-plugin-concurrency plugin owns its service contract, original Token, Provider, named configuration and pure configuration factory. Import its Server definition and Token from /server, and defineConcurrencyConfig from /config; register both explicitly in the application. Default includes the plugin with a process-local Mutex configuration. Follow its packaged nocobase-app-plugin-concurrency Skill for consumption, lifecycle, renewable lease durations (local Mutex validates but ignores ttl), no-argument runners and public instance extensions. These APIs do not belong to app-server. Follow [commercial dependency access](registration.md#required-commercial-dependencies) when the target App needs this backend. Commercial Redis integration belongs to @nocobase/app-plugin-concurrency-redis, which imports the OSS owner's Token rather than declaring another one.
+
+## Runtime writes and effective configuration
+
+Call `app.config.status()` to read the store revision. Pass that revision as `expectedRevision` to `app.config.update([{ op: 'set', path: 'logging.level', value: 'debug' }], { expectedRevision })`. The runtime accepts only existing leaf paths declared writable. A deployment can further lock paths or own them through environment variables. Use `dryRun: true` to validate and see the proposed apply modes, and `{ op: 'unset', path }` to remove an override and reveal the deployment value or default. Refresh the revision before retrying a conflict. Configuration output uses `[redacted]` for secrets and treats that value as a request to leave a setting alone.
+
+Read writable configuration in `boot()` or later. The database provider completes its startup migrations and the application loads the store before business providers boot. Reading a writable section in `register()` can capture the pre-store value and emits a startup warning. For live values, subscribe in `boot()` and unsubscribe in `shutdown()`. Consume the effective change delivered to the listener. A `read-on-use` setting reads from `get()` during the operation and needs a test showing an actual behavior change after `update()`. Restart is the default apply mode. `desired()` reports the redacted requested configuration and `status()` lists paths waiting for restart. `reload()` reports only the namespaces whose live values took effect.
+
+Logging level updates change existing and future loggers. A Host policy with an explicit level takes precedence and the update reports `hostedPolicy` in `shadowed`. Concurrency's default backend can change for new lookups. Existing managers and locks keep their original backend, so switch the default only where callers can move between those lock domains. Backend options take effect on restart.
+
+The runtime's bootstrap `config` section selects `store.type` with `database` (default), `file`, or `none`, and accepts a deployment-owned `locked` list. The Default template registers `@nocobase/app-plugin-config`. It uses the default connection and seals sensitive entries with the secrets service. Applications without the plugin fall back to disabled runtime writes. The YAML store uses a dedicated file (`storage/config-store.yml` by default), accepts `store.path` and `store.shared`, and refuses sensitive values. A Host-managed deployment must use `database` or `none`. Changing `APP_CONFIG_STORE` after installation can make previously saved settings inactive while retaining their data. A later upgrade or store switch can reactivate them.
+
+| Runtime provenance | Deployment or Pro equivalent |
+| --- | --- |
+| `defaults` | Code default |
+| `deployment` with `sourceName` | A value from deployment configuration, such as `config.yml` or settings supplied by Main |
+| `store` | An application-owned override |
+| `env` with `variable` | A variable supplied by the deployment operator |
+
+Deployment sources are read in order. The store overlays deployment sources and environment variables win over the store. `config get` prints the source, and `config check` reports ignored store entries and saved restart settings relative to the deployment configuration. While a CLI check can read a shared store, each running instance owns its effective values until it reloads or restarts.
+
+The built-in `caching.providers.*` declaration describes the accepted fields of the `memory` driver. A declaration for that same variant must agree on fields and aliases or configuration validation reports a conflicting variant. Keep the built-in memory shape and use a distinct driver name and declaration for your custom provider.

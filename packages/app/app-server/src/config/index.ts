@@ -70,3 +70,8 @@ export {
   type ConfigManifestSection,
   type ConfigManifestPath,
 } from './config-manifest.js';
+export {
+  configStoreToken,
+  defineConfigStoreSettings,
+  type AppConfigStoreSettings,
+} from './store-config.js';

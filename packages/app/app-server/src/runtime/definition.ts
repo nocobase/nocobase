@@ -1,8 +1,9 @@
+import { databaseConnectionSecretPaths } from '../database/define-app-database-config.js';
 import { resolveDatabaseConfig } from '../database/resolve-config.js';
 import type { AppDatabaseConfig } from '../database/types.js';
 import type { AppConfigFactory } from '../config/index.js';
 import type { ConfigMap } from '@nocobase/config';
-import { AppConfig } from '../config/index.js';
+import { AppConfig, defineConfigStoreSettings } from '../config/index.js';
 import { registerBackupConfig } from '../backup/config.js';
 import { registerCachingConfig } from '../caching/config.js';
 import { registerDriveConfig } from '../drive/config.js';
@@ -115,6 +116,19 @@ export async function resolveAppRuntime(
   registerDriveConfig(appConfig);
   registerCachingConfig(appConfig);
   registerBackupConfig(appConfig);
+  appConfig.defineSections(
+    new Map([
+      [
+        'database',
+        {
+          validators: [],
+          public: [],
+          bootstrap: true,
+          secret: databaseConnectionSecretPaths,
+        },
+      ],
+    ]),
+  );
 
   const runtime: AppRuntimeContext = {
     ...base,
@@ -129,13 +143,19 @@ export async function resolveAppRuntime(
     config: appConfig,
     locales: definition.locales,
   };
+  appConfig.mergeDefaults({
+    config: { ...defineConfigStoreSettings(runtime) },
+  });
+  appConfig.defineSections(
+    new Map([['config', defineConfigStoreSettings.rules!]]),
+  );
   if (definition.defaultConfigs) {
     runtime.config.mergeDefaults(definition.defaultConfigs(runtime));
     if (definition.defaultConfigs.sections) {
       runtime.config.defineSections(definition.defaultConfigs.sections);
-      await runtime.config.loadSectionEnvironment(context.environment);
     }
   }
+  await appConfig.loadSectionEnvironment(context.environment);
   if (options.prepareDatabaseDrivers !== false)
     await prepareRuntimeDatabaseDrivers(appConfig);
   return runtime;

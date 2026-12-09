@@ -26,6 +26,9 @@ export function createAppFromRuntime(runtime: AppRuntimeContext): Application {
     paths: runtime.paths,
     configurationFile: runtime.scope.configPath ?? runtime.env.APP_CONFIG_FILE,
     runtimeLogging: runtime.scope.logging,
+    managedConfig:
+      runtime.scope.managedConfig ??
+      runtime.env.NOCOBASE_HOST_MANAGED_CONFIG === 'true',
     consoleLogStream: runtime.scope.consoleLogStream,
   });
   runtime.app = app;

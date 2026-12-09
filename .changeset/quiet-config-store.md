@@ -1,0 +1,17 @@
+---
+"@nocobase/config": minor
+"@nocobase/app-server": minor
+"@nocobase/app-plugin-config": minor
+"@nocobase/app-plugin-concurrency": minor
+"@nocobase/app-host": patch
+"@nocobase/app-cli": minor
+"@nocobase/app-skills": patch
+"@nocobase/app-template-default": minor
+"@nocobase/audit": patch
+"@nocobase/caching": patch
+"@nocobase/drive": patch
+"@nocobase/logging": minor
+"@nocobase/service-provider": minor
+---
+
+Write declared configuration values at runtime with revision checks and a database or YAML store. Configuration layers now include the deployment source list, file, store and environment in addition to defaults and legacy overrides. Reload reports only namespaces with live changes. Restart settings remain at their running values until startup loads the desired configuration. Switch the default concurrency backend for new lookups and change the application log level live. Existing acquired locks retain their backend, and a Host log level policy takes precedence.

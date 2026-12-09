@@ -811,6 +811,7 @@ export class ManagedReconciler {
       isolation: spec.backend,
       dataDir: await this.volumes.prepareStorageDir(spec.appId),
       configPath,
+      managedConfig: true,
       env: spec.env ? { ...spec.env } : undefined,
     };
   }
@@ -1105,6 +1106,7 @@ export class ManagedReconciler {
           {
             ...artifact.definition,
             deploymentId: spec.operationId,
+            managedConfig: true,
             logging: spec.logging,
             id: spec.appId,
             appName: spec.appId,
@@ -1243,6 +1245,7 @@ export class ManagedReconciler {
       id: spec.appId,
       appName: spec.appId,
       deploymentId: spec.operationId,
+      managedConfig: true,
       ...(spec.logging ? { logging: spec.logging } : {}),
       basePath: spec.basePath ?? `/${spec.appId}`,
       enabled: true,

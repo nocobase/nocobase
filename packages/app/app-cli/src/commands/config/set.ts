@@ -47,6 +47,7 @@ export default class AppConfigSet extends AppCommand {
     try {
       const { warnings, ...result } = await runConfigSet({
         rootDir: this.rootDir,
+        createApp: appContextOf(this).createApp,
         assignments: argv.map(String),
         fromEnv: flags['from-env'],
         dryRun: flags['dry-run'],

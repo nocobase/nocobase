@@ -14,7 +14,8 @@ import {
   type ConnectionCheckResult,
 } from '@nocobase/app-server/database';
 
-import type { AppCommandRuntime } from '../context.ts';
+import { inspectConfigStore } from './config-store.ts';
+import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
 import {
   detectConfigInitMode,
   installCommand,
@@ -39,7 +40,12 @@ export type ConfigCheckCode =
   | 'unknown-key'
   | 'unexpanded-reference'
   | 'invalid'
-  | 'connection-failed';
+  | 'connection-failed'
+  | 'CONFIG_STORE_ORPHAN'
+  | 'CONFIG_STORE_DISABLED'
+  | 'CONFIG_STORE_UNAVAILABLE'
+  | 'CONFIG_STORE_FILE_UNDER_HOST'
+  | 'CONFIG_READ_BEFORE_STORE';
 
 export type ConfigCheckFinding =
   | DriverDependencyFinding
@@ -67,6 +73,7 @@ export interface ConfigCheckOptions {
   readonly rootDir: string;
   /** Loads the application exactly as a start would, without starting it. */
   readonly loadRuntime: () => Promise<AppCommandRuntime>;
+  readonly createApp?: AppCommandContext['createApp'];
   readonly connect?: ConfigCheckConnectMode;
   readonly connectTimeoutMs?: number;
   readonly retry?: string;
@@ -80,6 +87,8 @@ export interface ConfigCheckResult {
   readonly configFile?: string;
   readonly findings: readonly ConfigCheckFinding[];
   readonly connections: readonly ConnectionCheckResult[];
+  readonly pendingRestart?: readonly string[];
+  readonly pendingRestartAll?: readonly string[];
   /**
    * What the browser receives through `config.public`, nested under section names. Lets a change be checked without
    * opening the application.
@@ -136,7 +145,7 @@ export async function runConfigCheck(
       });
     }
 
-    const layers = runtime.config.layers();
+    const layers = runtime.config.layers({ redacted: false });
     const known = new Set([
       ...Object.keys(layers.defaults),
       ...(await exampleSections(runtime.paths.deploymentRootDir)),
@@ -167,6 +176,42 @@ export async function runConfigCheck(
     }
     const database = runtime.config.get<AppDatabaseConfig>('database');
     const connectMode = options.connect ?? 'auto';
+    try {
+      const warnings = await inspectConfigStore(
+        runtime,
+        options.createApp,
+        connectMode !== 'never',
+      );
+      for (const warning of warnings) {
+        const code =
+          warning.code === 'CONFIG_STORE_ORPHAN' ||
+          warning.code === 'CONFIG_STORE_DISABLED' ||
+          warning.code === 'CONFIG_STORE_UNAVAILABLE' ||
+          warning.code === 'CONFIG_READ_BEFORE_STORE'
+            ? warning.code
+            : 'invalid';
+        findings.push({
+          level: warning.level,
+          code,
+          key: warning.path,
+          message: warning.message,
+        });
+      }
+    } catch (error) {
+      if (!(
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
+      ))
+        throw error;
+      findings.push({
+        level: 'error',
+        code: error.code,
+        key: 'config.store.type',
+        message: error.message,
+      });
+    }
+    const { pendingRestart, pendingRestartAll } = runtime.config.status();
     const connections =
       database === undefined ||
       database.default === 'none' ||
@@ -194,6 +239,8 @@ export async function runConfigCheck(
       configFile: existsSync(configFile) ? configFile : undefined,
       findings,
       connections,
+      pendingRestart,
+      pendingRestartAll,
       public: runtime.config.publicValues(),
     };
   } finally {

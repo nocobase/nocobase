@@ -1665,6 +1665,7 @@ export class AppRuntimeRegistry {
       id,
       deploymentId: options.deploymentId,
       logging: options.logging,
+      managedConfig: options.managedConfig,
       appName: options.appName,
       basePath: options.basePath ?? `/${options.appName ?? id}`,
       enabled: options.enabled ?? true,

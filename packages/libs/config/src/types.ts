@@ -28,6 +28,7 @@ export interface ConfigProviderMetadata {
   readonly revision?: string;
   readonly etag?: string;
   readonly lastModified?: Date;
+  readonly environmentVariables?: Readonly<Record<string, string>>;
 }
 
 export type ConfigProviderResult =
@@ -43,6 +44,7 @@ export type ConfigProviderResult =
     };
 
 export interface ConfigProvider {
+  readonly kind?: 'environment';
   readonly name: string;
   read(context: ConfigProviderContext): Promise<ConfigProviderResult>;
 }

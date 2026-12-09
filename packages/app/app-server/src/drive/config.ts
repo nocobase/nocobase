@@ -1,4 +1,9 @@
-import { readMaxFileSizeMb, type AppDriveConfig } from '@nocobase/drive';
+import {
+  driveDiskConfigAliases,
+  driveDiskConfigFields,
+  readMaxFileSizeMb,
+  type AppDriveConfig,
+} from '@nocobase/drive';
 import type {
   AppConfig,
   AppConfigAccessor,
@@ -28,35 +33,20 @@ export function registerDriveConfig(config: AppConfig): void {
         {
           validators: [validateDriveConfig],
           public: [],
+          secret: [
+            'disks.*.credentials',
+            'disks.*.accessKey',
+            'disks.*.accessKeyId',
+            'disks.*.accessKeySecret',
+            'disks.*.secretKey',
+            'disks.*.secretAccessKey',
+            'disks.*.sessionToken',
+          ],
           variants: {
             'disks.*': {
               by: 'driver',
-              fields: {
-                fs: ['location', 'visibility', 'url', 'maxFileSizeMb'],
-                s3: [
-                  'bucket',
-                  'region',
-                  'endpoint',
-                  'cdnUrl',
-                  'forcePathStyle',
-                  'supportsACL',
-                  'encryption',
-                  'credentials',
-                  'visibility',
-                  'maxFileSizeMb',
-                ],
-                oss: [
-                  'region',
-                  'bucket',
-                  'internal',
-                  'domain',
-                  'timeout',
-                  'visibility',
-                  'supportsACL',
-                  'credentials',
-                  'maxFileSizeMb',
-                ],
-              },
+              fields: driveDiskConfigFields,
+              aliases: driveDiskConfigAliases,
             },
           },
         },

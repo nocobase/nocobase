@@ -1,0 +1,17 @@
+{
+  "identities": [],
+  "projects": [],
+  "entities": {
+    "configEntries": [{ "id": "feature.label", "path": "feature.label" }],
+    "configMeta": [{ "id": "store" }]
+  },
+  "protected": [],
+  "bindings": { "values": {}, "writes": {}, "paths": {} },
+  "declarations": [
+    {
+      "on": ["configEntries", "configMeta"],
+      "access": "none",
+      "reason": "The configuration provider uses both tables internally. This plugin registers no HTTP operations."
+    }
+  ]
+}

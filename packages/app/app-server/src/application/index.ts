@@ -1,3 +1,8 @@
+import {
+  appFileConfigStore,
+  configStoreToken,
+  resolveConfigStoreType,
+} from '../config/store-config.js';
 import { enterRunningApplication } from '../backup/runtime-guard.js';
 import type { ReleaseStorageLock } from '@nocobase/drive';
 import { MailSenderFactoryProvider } from '../mailers/index.js';
@@ -99,6 +104,7 @@ export interface ApplicationOptions<
   readonly configurationFile?: string;
   readonly websocket?: ApplicationWebSocketFactory;
   readonly runtimeLogging?: AppRuntimeLogging;
+  readonly managedConfig?: boolean;
   /** Where console log records go; see `AppScope.consoleLogStream`. */
   readonly consoleLogStream?: 'stdout' | 'stderr';
   readonly strictStartup?: boolean;
@@ -142,6 +148,7 @@ export class Application<
 > {
   public readonly strictStartup: boolean;
   public readonly runtimeLogging: AppRuntimeLogging | undefined;
+  private readonly managedConfig: boolean;
   public readonly consoleLogStream: 'stdout' | 'stderr' | undefined;
   public readonly config: TConfig;
   public readonly mode: 'standalone' | 'embedded';
@@ -203,6 +210,10 @@ export class Application<
   public constructor(options: ApplicationOptions<TConfig>) {
     this.strictStartup = options.strictStartup ?? false;
     this.runtimeLogging = options.runtimeLogging;
+    this.managedConfig = options.managedConfig ?? false;
+    options.config.setRuntimeHooks?.({
+      hostedLoggingLevel: Boolean(options.runtimeLogging?.level),
+    });
     this.consoleLogStream = options.consoleLogStream;
     this.config = options.config;
     this.mode = options.mode ?? 'embedded';
@@ -452,20 +463,44 @@ export class Application<
   }
 
   private async startServiceProviders(): Promise<void> {
+    if (this.config.attachStore)
+      resolveConfigStoreType(this.config, this.managedConfig);
     const configIssues = await this.validateConfig();
     if (this.config.get('drive') || this.config.get('database')) {
       this.releaseStorage = await enterRunningApplication(this.paths);
     }
     this.registerProviders();
+    await this.registerLocales();
+    await this.providerRegistry.bootAll(
+      this.config.attachStore
+        ? {
+            first: '@nocobase/app-server/database',
+            afterFirst: () => this.attachConfigStore(),
+          }
+        : undefined,
+    );
     this.reportConfigWarnings(configIssues);
     this.reportQueueJobPlugins();
-    await this.registerLocales();
-    await this.providerRegistry.bootAll();
     await this.registerRoutes();
     await this.providerRegistry.startAll();
     await this.providerRegistry.readyAll();
     this.reportConfigWarnings(this.config.subscriptionIssues?.() ?? []);
     await this.buildSampleData();
+  }
+
+  /** Attach the store after database startup, or to an already migrated database in a read-only command. */
+  public async attachConfigStore(options?: {
+    readonly previewRestart?: boolean;
+  }): Promise<void> {
+    if (!this.config.attachStore) return;
+    const type = resolveConfigStoreType(this.config, this.managedConfig);
+    const store =
+      type === 'file'
+        ? appFileConfigStore(this.config, this.paths)
+        : type === 'database' && this.container.has(configStoreToken)
+          ? this.container.resolve(configStoreToken)
+          : undefined;
+    await this.config.attachStore(store, options);
   }
 
   /**

@@ -1,3 +1,7 @@
+import type {
+  AppConfigProvenance,
+  AppConfigWarning,
+} from '@nocobase/app-server/config';
 import type { ConfigValue } from '@nocobase/config';
 import { isConfigPath } from '@nocobase/config/yaml-editor';
 
@@ -16,7 +20,9 @@ import {
 export interface ConfigGetItem {
   readonly path: string;
   readonly value: unknown;
-  readonly source: 'defaults' | 'file' | 'env';
+  readonly source: 'defaults' | 'file' | 'env' | 'store';
+  readonly sourceName?: string;
+  readonly provenance?: AppConfigProvenance;
   readonly variable?: string;
   readonly secret?: true;
 }
@@ -25,6 +31,7 @@ export interface ConfigGetResult {
   readonly items: readonly ConfigGetItem[];
   readonly missing: readonly string[];
   readonly revision: string;
+  readonly warnings?: readonly AppConfigWarning[];
 }
 
 export async function runConfigGet(
@@ -64,15 +71,31 @@ export async function runConfigGet(
       return;
     }
     if (value === undefined || items.has(key)) return;
-    const variable = variableFor(config, key);
+    const provenance = Object.hasOwn(config.provenance ?? {}, key)
+      ? config.provenance?.[key]
+      : undefined;
+    const variable =
+      provenance?.source === 'env'
+        ? provenance.variable
+        : variableFor(config, key);
     items.set(key, {
       path: key,
       value: jsonValue(key, value, isSecret, connections),
       source: variable
         ? 'env'
-        : valueAt(config.overrides, key) === undefined
-          ? 'defaults'
-          : 'file',
+        : provenance
+          ? provenance.source === 'deployment'
+            ? 'file'
+            : provenance.source
+          : variable
+            ? 'env'
+            : valueAt(config.overrides, key) === undefined
+              ? 'defaults'
+              : 'file',
+      ...(provenance?.source === 'deployment'
+        ? { sourceName: provenance.sourceName }
+        : {}),
+      ...(provenance ? { provenance } : {}),
       ...(variable ? { variable } : {}),
       ...(secret ? { secret: true } : {}),
     });
@@ -86,7 +109,12 @@ export async function runConfigGet(
       else visit(key, value);
     }
   }
-  return { items: [...items.values()], missing: [...missing], revision };
+  return {
+    items: [...items.values()],
+    missing: [...missing],
+    revision,
+    ...(config.warnings?.length ? { warnings: config.warnings } : {}),
+  };
 }
 
 const REDACTED = '[redacted]';

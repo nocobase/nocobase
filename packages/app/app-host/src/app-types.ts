@@ -20,6 +20,8 @@ export type AppDisposer = () => void | Promise<void>;
 
 export interface AppScope {
   readonly logging?: AppRuntimeLogging;
+  /** The Host owns the deployment configuration. */
+  readonly managedConfig?: boolean;
   readonly id: string;
   readonly appName?: string;
   readonly version: number;
@@ -149,6 +151,7 @@ export interface AppRuntimeEndpoint {
 
 export interface AppDefinition {
   deploymentId?: string;
+  managedConfig?: boolean;
   logging?: AppRuntimeLogging;
   id: string;
   appName?: string;
@@ -191,6 +194,7 @@ export interface AppDefinition {
 
 export interface CreateAppDefinitionOptions {
   deploymentId?: string;
+  managedConfig?: boolean;
   logging?: AppRuntimeLogging;
   appName?: string;
   basePath?: string;

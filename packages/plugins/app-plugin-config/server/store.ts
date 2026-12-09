@@ -1,0 +1,177 @@
+import {
+  applyConfigStoreChanges,
+  configStoreValue,
+  ConfigRevisionConflictError,
+  ConfigStoreError,
+  ConfigStoreUnavailableError,
+  maxConfigStoreEntries,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+  type ConfigStoreValue,
+} from '@nocobase/config';
+import type { SecretsService } from '@nocobase/app-server/secrets';
+import type { DatabaseConnection } from '@nocobase/db';
+
+export const configEntriesTable = 'configEntries';
+export const configSealingPurpose = '@nocobase/app-plugin-config/entry';
+
+interface StoredEntry {
+  readonly path: string;
+  readonly value: { readonly value: ConfigStoreValue } | null;
+  readonly sealedValue: string | null;
+}
+
+interface StoreOptions {
+  readonly connection: () => DatabaseConnection;
+  readonly secrets: () => SecretsService | undefined;
+  readonly isSensitive: (path: string, value?: unknown) => boolean;
+}
+
+export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
+  const readRevision = async (db: DatabaseConnection): Promise<number> => {
+    const meta = await db.query
+      .selectFrom('configMeta')
+      .select(['revision'])
+      .where('id', '=', 'store')
+      .executeTakeFirst<{ revision: number }>();
+    if (!meta)
+      throw new ConfigStoreUnavailableError(
+        'The configuration store migration has not been applied.',
+      );
+    return meta.revision;
+  };
+
+  const readRows = (db: DatabaseConnection): Promise<StoredEntry[]> =>
+    db.query
+      .selectFrom(configEntriesTable)
+      .select(['path', 'value', 'sealedValue'])
+      .limit(maxConfigStoreEntries + 1)
+      .execute<StoredEntry>();
+
+  const decode = (
+    rows: readonly StoredEntry[],
+  ): ConfigStoreSnapshot['entries'] => {
+    if (rows.length > maxConfigStoreEntries) {
+      throw new ConfigStoreError(
+        'CONFIG_STORE_FULL',
+        'The configuration store is limited to 2000 entries.',
+      );
+    }
+    return Object.fromEntries(
+      rows.map(({ path, value, sealedValue }) => {
+        if (sealedValue === null && !options.isSensitive(path, value?.value)) {
+          return [path, configStoreValue(value?.value ?? null)];
+        }
+        const secrets = options.secrets();
+        if (!secrets?.ready || !sealedValue) throw sealedStoreError();
+        const plaintext = secrets.open(sealedValue, {
+          purpose: configSealingPurpose,
+          aad: [path],
+        });
+        return [path, configStoreValue(JSON.parse(plaintext) as unknown)];
+      }),
+    );
+  };
+
+  return {
+    name: 'database',
+    shared: true,
+    read: () =>
+      accessStore(async () => {
+        const db = options.connection();
+        // A writer commits the revision and entries together. Check that the rows are from the revision we return.
+        for (let attempt = 0; attempt < 3; attempt++) {
+          const revision = await readRevision(db);
+          const rows = await readRows(db);
+          if (revision === (await readRevision(db)))
+            return { revision: String(revision), entries: decode(rows) };
+        }
+        throw new ConfigRevisionConflictError();
+      }),
+    write: (changes, { expectedRevision, actor }) =>
+      accessStore(() => {
+        const revision = Number(expectedRevision);
+        if (
+          !Number.isSafeInteger(revision) ||
+          revision < 0 ||
+          String(revision) !== expectedRevision
+        ) {
+          throw new ConfigRevisionConflictError();
+        }
+        const updatedAt = new Date().toISOString();
+        return options.connection().transaction(async (db) => {
+          const result = await db.query
+            .updateTable('configMeta')
+            .set({ revision: revision + 1, updatedAt })
+            .where('id', '=', 'store')
+            .where('revision', '=', revision)
+            .execute();
+          if (result.updatedCount !== 1)
+            throw new ConfigRevisionConflictError();
+
+          const rows = await readRows(db);
+          const before = decode(rows);
+          const next = applyConfigStoreChanges(before, changes);
+          const latest = new Map(
+            changes.map((change) => [change.path, change]),
+          );
+          for (const [path, change] of latest) {
+            if (change.op === 'unset') {
+              await db.query
+                .deleteFrom(configEntriesTable)
+                .where('path', '=', path)
+                .execute();
+              continue;
+            }
+            const value = next[path];
+            const sensitive = options.isSensitive(path, value);
+            const secrets = sensitive ? options.secrets() : undefined;
+            if (sensitive && !secrets?.ready) throw sealedStoreError();
+            const data = {
+              value: sensitive ? null : { value },
+              sealedValue:
+                secrets?.seal(JSON.stringify(value), {
+                  purpose: configSealingPurpose,
+                  aad: [path],
+                }) ?? null,
+              updatedAt,
+              updatedBy: actor ?? null,
+            };
+            // The revision row serializes all writers, so both branches work on every supported SQL dialect.
+            if (Object.hasOwn(before, path)) {
+              await db.query
+                .updateTable(configEntriesTable)
+                .set(data)
+                .where('path', '=', path)
+                .execute();
+            } else {
+              await db.query
+                .insertInto(configEntriesTable)
+                .values({ path, ...data })
+                .execute();
+            }
+          }
+          return { revision: String(revision + 1), entries: next };
+        });
+      }),
+  };
+}
+
+function sealedStoreError(): ConfigStoreError {
+  return new ConfigStoreError(
+    'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+    'Configure the application secrets keys before storing sensitive values.',
+  );
+}
+
+async function accessStore<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (error instanceof ConfigStoreError) throw error;
+    // Driver messages may contain query bindings. Keep the store error free of values and driver diagnostics.
+    throw new ConfigStoreUnavailableError(
+      'Could not access the database configuration store. Verify the default database and apply outstanding migrations.',
+    );
+  }
+}

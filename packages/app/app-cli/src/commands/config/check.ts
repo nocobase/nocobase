@@ -21,7 +21,7 @@ export default class AppConfigCheck extends AppCommand {
   static override summary =
     'Check the configuration the way a start would read it.';
   static override description =
-    'Loads the configuration through the application itself — its files, its environment and its code defaults — without starting it, and reports what would stop it from starting or quietly misbehave: a file that does not parse, a database driver missing from the application’s production dependencies or installation, secrets keys that are missing, weak or still the placeholder, a session key that is regenerated on every start, a section name that nothing reads, and a ${NAME} reference that is used as literal text. Databases other than SQLite are also connected to, one connection each, taken from the pool and handed straight back; no SQL runs and nothing is migrated. Use --connect to include SQLite, or --no-connect to stay offline. Exits non-zero when any error is found, and with --strict when any warning is.';
+    'Loads the configuration through the application itself — its files, its environment and its code defaults — without starting it, and reports what would stop it from starting or quietly misbehave: a file that does not parse, a database driver missing from the application’s production dependencies or installation, secrets keys that are missing, weak or still the placeholder, a session key that is regenerated on every start, a section name that nothing reads, and a ${NAME} reference that is used as literal text. Databases other than SQLite are also connected to, one connection each, taken from the pool and handed straight back; nothing is migrated. The command reads the configured store and lists saved settings that need a restart compared with deployment configuration. Use --connect to include SQLite, or --no-connect to stay offline. Exits non-zero when any error is found, and with --strict when any warning is.';
 
   static override examples: Command.Example[] = [
     '<%= config.bin %> <%= command.id %>',
@@ -57,6 +57,7 @@ export default class AppConfigCheck extends AppCommand {
       // than an error; runConfigCheck destroys the scope of one that loads.
       checked = await runConfigCheck({
         rootDir: this.rootDir,
+        createApp: appContextOf(this).createApp,
         loadRuntime: () =>
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
         retry,
@@ -126,6 +127,10 @@ export default class AppConfigCheck extends AppCommand {
         this.log(`  ${path} = ${JSON.stringify(value)}`);
       }
     }
+    for (const path of result.pendingRestart ?? [])
+      this.log(`  ${path} requires restart.`);
+    for (const path of result.pendingRestartAll ?? [])
+      this.log(`  ${path} requires restarting all instances.`);
     if (result.findings.length === 0) {
       this.log('No problems found.');
       return;

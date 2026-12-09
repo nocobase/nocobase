@@ -922,6 +922,8 @@ describe('configuration file commands', () => {
               path: 'database.connections.main.host',
               value: 'localhost',
               source: 'file',
+              sourceName: 'config.yml',
+              provenance: { source: 'deployment', sourceName: 'config.yml' },
             },
             {
               path: 'auth.password',
@@ -1108,8 +1110,8 @@ describe('configuration file commands', () => {
     expect(human.stdout).toContain(
       'integrations.labels = ["[redacted]","public"]',
     );
-    expect(human.stdout).toContain('integrations.retries = 1 (file)');
-    expect(human.stdout).toContain('integrations.enabled = true (file)');
+    expect(human.stdout).toContain('integrations.retries = 1 (config.yml)');
+    expect(human.stdout).toContain('integrations.enabled = true (config.yml)');
     expect(output.stdout + human.stdout).not.toMatch(
       /file-fixture|env-fixture/u,
     );
