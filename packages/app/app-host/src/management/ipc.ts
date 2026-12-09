@@ -29,6 +29,8 @@ import type {
   HostDeploymentSpec,
   HostDeploymentSet,
   HostDescription,
+  HostRestartAppOptions,
+  PublishAppConfigOptions,
   HostOperation,
   HostCancelResult,
   HostDeploymentProgress,
@@ -43,6 +45,7 @@ type IpcMethod =
   | 'cancelDeployment'
   | 'deploymentProgress'
   | 'publishAppConfig'
+  | 'getAppConfigStatus'
   | 'restoreDeploymentSet'
   | 'reloadAppConfig'
   | 'applyDeploymentSet'
@@ -102,8 +105,18 @@ export class IpcHostManagementClient implements HostManagementService {
   publishAppConfig(
     appId: string,
     content: string,
+    options?: PublishAppConfigOptions,
   ): ReturnType<HostManagementService['publishAppConfig']> {
-    return this.call('publishAppConfig', { appId, content });
+    return this.call('publishAppConfig', {
+      appId,
+      content,
+      ...(options ? { options } : {}),
+    });
+  }
+  getAppConfigStatus(
+    appId: string,
+  ): ReturnType<HostManagementService['getAppConfigStatus']> {
+    return this.call('getAppConfigStatus', { appId });
   }
   restoreDeploymentSet(
     deploymentSet: HostDeploymentSet,
@@ -189,8 +202,11 @@ export class IpcHostManagementClient implements HostManagementService {
     return this.call<HostStatus>('getStatus', query);
   }
 
-  restartApp(appId: string): Promise<HostStatus> {
-    return this.call<HostStatus>('restartApp', { appId });
+  restartApp(appId: string, options?: HostRestartAppOptions): Promise<HostStatus> {
+    return this.call<HostStatus>('restartApp', {
+      appId,
+      ...(options?.reason !== undefined ? { reason: options.reason } : {}),
+    });
   }
 
   getOperation(
@@ -309,7 +325,11 @@ export class IpcHostManagementServer {
         result = await this.service.publishAppConfig(
           payloadAppId(request),
           (request.payload as { content: string }).content,
+          (request.payload as { options?: PublishAppConfigOptions }).options,
         );
+        break;
+      case 'getAppConfigStatus':
+        result = await this.service.getAppConfigStatus(payloadAppId(request));
         break;
       case 'prepareRotation':
         if (!this.service.prepareRotation)
@@ -390,6 +410,9 @@ export class IpcHostManagementServer {
         this.accept(request);
         result = await this.service.restartApp(
           (request.payload as { appId: string }).appId,
+          (request.payload as { reason?: string }).reason !== undefined
+            ? { reason: (request.payload as { reason: string }).reason }
+            : undefined,
         );
         break;
       case 'cancelDeployment':

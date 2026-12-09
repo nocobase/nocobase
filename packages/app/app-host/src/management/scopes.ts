@@ -221,6 +221,7 @@ export class ManagedScopes {
             keepBackupsOnPurge: true,
             logs: true,
             urlModes: ['path'],
+            liveConfigReload: true,
           },
           configSchema: {
             type: 'object',
@@ -243,7 +244,12 @@ export class ManagedScopes {
       mode,
       hostId: this.hostId,
       backends,
-      capabilities: { partialRestore: true },
+      capabilities: {
+        partialRestore: true,
+        configPublish: 2,
+        configStatus: true,
+        appRestart: true,
+      },
     };
   }
 

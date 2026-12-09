@@ -53,7 +53,24 @@ import {
   validateSetEnvelope,
   type DeploymentIssue,
 } from './deployment-set.ts';
+import {
+  assertConfigRevision,
+  compareRevisions,
+  CONFIG_BACKUPS_KEPT,
+  currentPublishedRecord,
+  hostIssues,
+  leafPaths,
+  readPublishedRecord,
+  removePublishedRecord,
+  sha256,
+  shadowedPath,
+  writePublishedRecord,
+} from './config-publish.ts';
+import type { AppConfigPreview } from '@nocobase/app-server/config';
 import type {
+  AppConfigHostStatus,
+  PublishAppConfigOptions,
+  PublishAppConfigResult,
   ApplyDeploymentSetResult,
   HostDeploymentSet,
   HostDeploymentSpec,
@@ -473,6 +490,7 @@ export class ManagedReconciler {
             definitionUpdated = true;
           }
           app = await this.registry.ensureActive(deployment.appId);
+          await this.settlePublished(deployment.appId, configPath);
           if (previousConfigPath && previousConfigPath !== configPath) {
             await this.volumes
               .removeConfig(deployment.appId, previousConfigPath)
@@ -547,13 +565,7 @@ export class ManagedReconciler {
     spec: HostDeploymentSpec,
     previousConfigPath?: string,
   ): Promise<string | undefined> {
-    if (spec.config?.content !== undefined) {
-      return await this.volumes.writeConfig(
-        spec.appId,
-        spec.config.revision ?? spec.id,
-        spec.config.content,
-      );
-    }
+    if (spec.config?.content !== undefined) return this.writeSpecConfig(spec);
     return spec.config
       ? (spec.config.path ??
           previousConfigPath ??
@@ -851,32 +863,415 @@ export class ManagedReconciler {
     return this.specs.get(appId);
   }
 
+  /**
+   * Publishes an App's configuration file while it runs: the content is checked by the App first (`preview`), then
+   * replaces the file in place with the previous one kept as a backup, and the App reloads it. A refusal changes
+   * neither the file nor the running App; a reload that fails puts the previous file back. Queued with the App's
+   * deployments, starts, stops and restarts.
+   */
   publishAppConfig(
     appId: string,
     content: string,
-  ): ReturnType<AppRuntimeRegistry['reloadAppConfig']> {
-    return this.enqueue(async () => {
-      const definition = this.registry.definition(appId);
-      if (!definition) {
-        throw new Error(
-          `App "${appId}" is not registered; configuration was not published`,
-        );
-      }
-      if (!definition.configPath) {
-        throw new Error(
-          `App "${appId}" has no runtime configuration file; configuration was not published`,
-        );
-      }
-      await this.volumes.publishConfig(appId, definition.configPath, content);
-      return this.registry.reloadAppConfig(appId);
-    });
+    options: PublishAppConfigOptions = {},
+  ): Promise<PublishAppConfigResult> {
+    return this.enqueue(() =>
+      this.publishAppConfigUnlocked(appId, content, options),
+    );
   }
 
-  restartApp(appId: string): Promise<HostStatus> {
+  private async publishAppConfigUnlocked(
+    appId: string,
+    content: string,
+    options: PublishAppConfigOptions,
+  ): Promise<PublishAppConfigResult> {
+    if (typeof content !== 'string')
+      throw new Error('Configuration content must be a string');
+    const mode = options.mode ?? 'any';
+    if (mode !== 'any' && mode !== 'live-only')
+      throw new Error('Invalid configuration publish mode');
+    if (options.revision !== undefined) assertConfigRevision(options.revision);
+    const refuse = (
+      reason: Extract<PublishAppConfigResult, { ok: false }>['reason'],
+      details: Omit<Extract<PublishAppConfigResult, { ok: false }>, 'ok' | 'reason'> = {},
+    ): PublishAppConfigResult => {
+      this.diagnostic.info('config.publish', {
+        appId,
+        revision: options.revision,
+        mode,
+        outcome: reason,
+      });
+      return { ok: false, reason, ...details };
+    };
+    const definition = this.registry.definition(appId);
+    if (!definition || !this.registry.isActive(appId))
+      return refuse('APP_NOT_RUNNING');
+    const configPath = definition.configPath;
+    const base =
+      configPath && this.volumes.managedConfigRevision(appId, configPath);
+    if (!configPath || !base) return refuse('CONFIG_NOT_HOST_MANAGED');
+    const liveReload = this.liveReload(definition);
+    if (!liveReload && mode === 'live-only')
+      return refuse('CONFIG_REQUIRES_RESTART', {
+        issues: [
+          {
+            path: '',
+            message: 'The App backend cannot reload configuration in place',
+            level: 'warning',
+          },
+        ],
+      });
+
+    const current = await readFile(configPath, 'utf8');
+    const published = await currentPublishedRecord(
+      this.deploymentsDir,
+      appId,
+      configPath,
+    );
+    const currentRevision = published?.revision ?? base;
+    if (options.revision !== undefined) {
+      const order = compareRevisions(options.revision, currentRevision);
+      if (order < 0 || (order === 0 && content !== current))
+        return refuse('REVISION_NOT_NEWER');
+    }
+    const revision = options.revision ?? sha256(content);
+    if (content === current) {
+      // A newer revision of the same content moves the record forward without touching the App.
+      if (
+        options.revision !== undefined &&
+        compareRevisions(options.revision, currentRevision) > 0
+      )
+        await this.recordPublished(appId, configPath, base, options.revision, content);
+      this.diagnostic.info('config.publish', {
+        appId,
+        revision,
+        mode,
+        outcome: 'unchanged',
+      });
+      return unchangedPublish(revision);
+    }
+
+    let preview: AppConfigPreview | undefined;
+    if (liveReload) {
+      const checked = await this.previewConfig(appId, content);
+      if (checked === null) return refuse('APP_NOT_RUNNING');
+      if ('invalid' in checked)
+        return refuse('CONFIG_INVALID', { issues: checked.invalid });
+      preview = checked.preview;
+      if (!preview && mode === 'live-only')
+        return refuse('CONFIG_REQUIRES_RESTART', {
+          issues: [
+            {
+              path: '',
+              message: 'The App cannot check configuration before it is published',
+              level: 'warning',
+            },
+          ],
+        });
+      if (preview) {
+        if (preview.issues.some((issue) => issue.level === 'error'))
+          return refuse('CONFIG_INVALID', {
+            issues: hostIssues(preview.issues),
+          });
+        const pending = [
+          ...preview.pendingRestart,
+          ...preview.pendingRestartAll,
+        ];
+        if (mode === 'live-only' && pending.length > 0)
+          return refuse('CONFIG_REQUIRES_RESTART', { paths: pending });
+      }
+    }
+
+    const backup = await this.volumes.replaceConfig(
+      appId,
+      configPath,
+      content,
+      currentRevision,
+    );
+    let reloaded;
+    try {
+      reloaded = await this.registry.reloadAppConfig(appId);
+      if (!reloaded) throw new Error(`App "${appId}" stopped while its configuration was published`);
+    } catch (error) {
+      await this.volumes.restoreConfigBackup(appId, configPath, backup);
+      try {
+        await this.registry.reloadAppConfig(appId);
+      } catch (rollbackError) {
+        this.diagnostic.error(
+          'The previous app configuration was put back but could not be reloaded',
+          { appId, error: rollbackError },
+        );
+        this.markNeedsAttention(
+          appId,
+          'The previous configuration was put back after a failed publish but could not be reloaded',
+        );
+      }
+      return refuse('CONFIG_PUBLISH_FAILED', { issues: reloadIssues(error) });
+    }
+
+    await this.recordPublished(appId, configPath, base, options.revision, content);
+    await this.volumes
+      .pruneConfigBackups(appId, configPath, CONFIG_BACKUPS_KEPT)
+      .catch((error: unknown) =>
+        this.diagnostic.warn('Failed to prune app configuration backups', {
+          appId,
+          error,
+        }),
+      );
+    const result: PublishAppConfigResult = {
+      ok: true,
+      revision,
+      applied: liveReload
+        ? [...(preview?.applied ?? reloaded.changedNamespaces ?? [])]
+        : ['*'],
+      pendingRestart: [...(preview?.pendingRestart ?? [])],
+      pendingRestartAll: [...(preview?.pendingRestartAll ?? [])],
+      shadowed: [...(preview?.shadowed ?? [])],
+      ...(liveReload ? {} : { restarted: true }),
+      changedNamespaces: [...(reloaded.changedNamespaces ?? [])],
+    };
+    this.diagnostic.info('config.publish', {
+      appId,
+      revision,
+      mode,
+      outcome: 'published',
+      applied: result.applied.length,
+      pendingRestart:
+        result.pendingRestart.length + result.pendingRestartAll.length,
+    });
+    return result;
+  }
+
+  /**
+   * Has the running App check configuration written to a file of its own: `preview` when it could, `invalid` when the
+   * file cannot be read, an empty answer when the App cannot check, null when it stopped.
+   */
+  private async previewConfig(
+    appId: string,
+    content: string,
+  ): Promise<
+    | { preview?: AppConfigPreview }
+    | { invalid: ReturnType<typeof hostIssues> }
+    | null
+  > {
+    const isolated = await this.volumes.writeIsolatedConfig(appId, content);
+    try {
+      return await this.registry.withAppConfig(appId, async (config) => {
+        if (!config?.preview) return {};
+        try {
+          return { preview: await config.preview(isolated) };
+        } catch (error) {
+          // A parser's message can quote the file, so only the kind of error is kept.
+          this.diagnostic.warn('Published configuration could not be read', {
+            appId,
+            error: error instanceof Error ? error.name : 'Error',
+          });
+          return {
+            invalid: [
+              {
+                path: '',
+                message: 'The configuration file could not be read',
+                level: 'error' as const,
+              },
+            ],
+          };
+        }
+      });
+    } finally {
+      await rm(isolated, { force: true });
+    }
+  }
+
+  private async recordPublished(
+    appId: string,
+    configPath: string,
+    base: string,
+    revision: string | undefined,
+    content: string,
+  ): Promise<void> {
+    await writePublishedRecord(this.deploymentsDir, appId, {
+      formatVersion: 1,
+      ...(revision !== undefined ? { revision } : {}),
+      sha256: sha256(content),
+      configPath,
+      publishedAt: new Date().toISOString(),
+      baseSpecRevision: base,
+    });
+    const spec = this.specs.get(appId);
+    // The spec keeps its revision: it names the file the App reads, which a publish replaces in place.
+    if (spec?.config?.content !== undefined)
+      this.specs.set(appId, { ...spec, config: { ...spec.config, content } });
+  }
+
+  private markNeedsAttention(appId: string, error: string): void {
+    const status = [...this.statuses.values()].find(
+      (candidate) => candidate.appId === appId,
+    );
+    if (status)
+      this.statuses.set(status.id, {
+        ...status,
+        needsAttention: true,
+        error,
+        errorCode: 'CONFIG_ROLLBACK_FAILED',
+      });
+  }
+
+  private clearNeedsAttention(appId: string): void {
+    for (const [id, status] of this.statuses) {
+      if (status.appId !== appId || !status.needsAttention) continue;
+      const { needsAttention: _cleared, ...rest } = status;
+      this.statuses.set(id, { ...rest, error: null, errorCode: undefined });
+    }
+  }
+
+  /** Whether configuration published to an App takes effect without restarting it. */
+  private liveReload(definition: AppDefinition): boolean {
+    if (definition.backend === 'in-process') return true;
+    const backend = this.registry
+      .listBackends()
+      .find((candidate) => candidate.kind === definition.backend);
+    return Boolean(
+      backend &&
+        isServiceBackend(backend) &&
+        backend.capabilities.liveConfigReload,
+    );
+  }
+
+  /**
+   * Where a running App's configuration stands, without values: the last publish, what waits for a restart, and the
+   * deployment paths the store or the environment overrides. Null when the App does not run.
+   */
+  async getAppConfigStatus(appId: string): Promise<AppConfigHostStatus | null> {
+    const definition = this.registry.definition(appId);
+    if (!definition || !this.registry.isActive(appId)) return null;
+    const configPath = definition.configPath;
+    const record = configPath
+      ? await currentPublishedRecord(this.deploymentsDir, appId, configPath)
+      : null;
+    const liveReload = this.liveReload(definition);
+    const status: AppConfigHostStatus = {
+      appId,
+      backend: definition.backend,
+      liveReload,
+      ...(record
+        ? {
+            published: {
+              ...(record.revision !== undefined
+                ? { revision: record.revision }
+                : {}),
+              publishedAt: record.publishedAt,
+            },
+          }
+        : {}),
+      pendingRestart: [],
+      pendingRestartAll: [],
+      shadowedDeploymentPaths: [],
+      orphans: [],
+      errors: [],
+    };
+    if (!liveReload) return status;
+    const deploymentRevision = configPath
+      ? await readFile(configPath).then(sha256, () => undefined)
+      : undefined;
+    const view = await this.registry.withAppConfig(appId, (config) => {
+      const current = config?.status?.();
+      if (!config || !current) return {};
+      const shadowed = new Map<string, NonNullable<ReturnType<typeof shadowedPath>>>();
+      for (const layer of config.layers?.().deployment ?? [])
+        for (const key of leafPaths(layer.values)) {
+          if (shadowed.has(key)) continue;
+          const found = shadowedPath(key, config.provenance?.(key));
+          if (found) shadowed.set(key, found);
+        }
+      return {
+        storeRevision: current.revision,
+        pendingRestart: [...current.pendingRestart],
+        pendingRestartAll: [...current.pendingRestartAll],
+        shadowedDeploymentPaths: [...shadowed.values()],
+        orphans: current.warnings
+          .filter((warning) => warning.code === 'CONFIG_STORE_ORPHAN')
+          .map((warning) => warning.path),
+        errors: current.errors.map((error) => ({
+          path: error.path,
+          reason: error.message,
+        })),
+      };
+    });
+    if (view === null) return null;
+    return {
+      ...status,
+      ...(deploymentRevision ? { deploymentRevision } : {}),
+      ...view,
+    };
+  }
+
+  /**
+   * The configuration file a spec's inline content goes to. A file published since the same deployment is kept rather
+   * than written over, while it still holds what was published: a restarted Host given its deployments again keeps
+   * what was published last.
+   */
+  private async writeSpecConfig(spec: HostDeploymentSpec): Promise<string> {
+    const revision = spec.config!.revision ?? spec.id;
+    const target = this.volumes.managedConfigPath(spec.appId, revision);
+    const record = await readPublishedRecord(this.deploymentsDir, spec.appId);
+    if (record) {
+      if (
+        record.baseSpecRevision === revision &&
+        (await currentPublishedRecord(this.deploymentsDir, spec.appId, target))
+      ) {
+        this.diagnostic.info(
+          'Keeping the configuration published since the deployment',
+          { appId: spec.appId, revision: record.revision },
+        );
+        return target;
+      }
+      if (
+        record.revision !== undefined &&
+        compareRevisions(record.revision, revision) > 0
+      )
+        this.diagnostic.warn(
+          'CONFIG_REVISION_REGRESSION: the deployment configuration is older than the one published; using the deployment',
+          {
+            appId: spec.appId,
+            deploymentRevision: revision,
+            publishedRevision: record.revision,
+          },
+        );
+    }
+    return this.volumes.writeConfig(spec.appId, revision, spec.config!.content!);
+  }
+
+  /** After a deployment switched: forgets a publish whose file the App no longer runs with as published. */
+  private async settlePublished(
+    appId: string,
+    configPath: string | undefined,
+  ): Promise<void> {
+    this.clearNeedsAttention(appId);
+    const record = await readPublishedRecord(this.deploymentsDir, appId);
+    if (!record) return;
+    if (
+      configPath &&
+      (await currentPublishedRecord(this.deploymentsDir, appId, configPath))
+    )
+      return;
+    await removePublishedRecord(this.deploymentsDir, appId);
+    await this.volumes
+      .removeConfigBackups(appId, record.configPath)
+      .catch(() => undefined);
+  }
+
+  restartApp(
+    appId: string,
+    options: { readonly reason?: string } = {},
+  ): Promise<HostStatus> {
     return this.enqueue(async () => {
       if (!this.registry.isActive(appId))
         throw new Error(`App "${appId}" is not running`);
-      await this.registry.reload(appId, { reason: 'host app restart' });
+      await this.registry.reload(appId, {
+        reason: options.reason
+          ? `host app restart: ${options.reason}`
+          : 'host app restart',
+      });
+      this.clearNeedsAttention(appId);
       return this.getStatus();
     });
   }
@@ -1092,11 +1487,7 @@ export class ManagedReconciler {
         );
         const configPath =
           spec.config?.content !== undefined
-            ? await this.volumes.writeConfig(
-                spec.appId,
-                spec.config.revision ?? spec.id,
-                spec.config.content,
-              )
+            ? await this.writeSpecConfig(spec)
             : spec.config
               ? (spec.config.path ?? this.volumes.configPath(spec.appId))
               : undefined;
@@ -1152,6 +1543,7 @@ export class ManagedReconciler {
         });
         await artifact.commit();
         this.specs.set(spec.appId, spec);
+        await this.settlePublished(spec.appId, configPath);
         if (previousConfigPath && previousConfigPath !== configPath) {
           await this.volumes
             .removeConfig(spec.appId, previousConfigPath)
@@ -1363,6 +1755,7 @@ export class ManagedReconciler {
         activated: Boolean(result.app),
       });
       this.specs.set(spec.appId, spec);
+      await this.settlePublished(spec.appId, configPath);
       this.statuses.set(spec.id, {
         id: spec.id,
         appId: spec.appId,
@@ -1587,4 +1980,29 @@ function serviceOptions(spec: HostDeploymentSpec): Record<string, unknown> {
     configFile: spec.config !== undefined,
     routing: spec.hostname ? 'subdomain' : 'path',
   };
+}
+
+function unchangedPublish(revision: string): PublishAppConfigResult {
+  return {
+    ok: true,
+    revision,
+    applied: [],
+    pendingRestart: [],
+    pendingRestartAll: [],
+    shadowed: [],
+    changedNamespaces: [],
+  };
+}
+
+/** The issues a failed reload reports, without values: a configuration refusal's own, or one naming the failure. */
+function reloadIssues(error: unknown): ReturnType<typeof hostIssues> {
+  const issues = (error as { issues?: unknown } | null)?.issues;
+  if (Array.isArray(issues)) return hostIssues(issues);
+  return [
+    {
+      path: '',
+      message: 'The App could not reload the configuration',
+      level: 'error',
+    },
+  ];
 }

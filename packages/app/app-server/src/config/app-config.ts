@@ -463,12 +463,24 @@ export class AppConfig {
       await loadConfigSources(sources),
       this.snapshot,
     );
+    const diff = this.diff(candidate);
+    const stored = candidate.store.raw();
+    const shadowed = leafEntries(candidate.sources.file).flatMap(([key]) => {
+      const origin = provenanceFor(key, candidate.sources, stored);
+      return origin.source === 'store' || origin.source === 'env'
+        ? [{ path: key, by: origin.source, ...('variable' in origin && origin.variable ? { variable: origin.variable } : {}) }]
+        : [];
+    });
     return {
       desired: this.redact(candidate.desired.raw()),
       issues: [
         ...candidate.warnings,
-        ...(await this.validateCandidate(candidate)),
+        ...(await this.validateTransition(candidate, diff)),
       ],
+      applied: diff.applied,
+      pendingRestart: diff.pendingRestart,
+      pendingRestartAll: diff.pendingRestartAll,
+      shadowed,
     };
   }
 

@@ -80,6 +80,8 @@ export const DOCKER_BACKEND_CAPABILITIES: HostBackendCapabilities = {
   keepBackupsOnPurge: true,
   logs: true,
   urlModes: ['path', 'subdomain'],
+  // A container reads its configuration file when it starts: a published file takes effect after a restart.
+  liveConfigReload: false,
 };
 
 export interface DockerBackendOptions {

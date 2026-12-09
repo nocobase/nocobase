@@ -33,6 +33,10 @@ import type {
   HostDeploymentSet,
   HostDescription,
   HostOperation,
+  AppConfigHostStatus,
+  HostRestartAppOptions,
+  PublishAppConfigOptions,
+  PublishAppConfigResult,
   HostCancelResult,
   HostDeploymentProgress,
   HostScope,
@@ -74,10 +78,17 @@ export interface HostManagementService {
     deploymentSet: HostDeploymentSet,
   ): Promise<ApplyDeploymentSetResult>;
   reloadAppConfig(appId: string): Promise<AppConfigReloadResult | null>;
+  /**
+   * Publishes a running App's configuration file after the App checked it, with the previous file kept as a backup
+   * and put back when the reload fails (managed mode). A refusal is a result, not an error, and changes nothing.
+   */
   publishAppConfig(
     appId: string,
     content: string,
-  ): Promise<AppConfigReloadResult | null>;
+    options?: PublishAppConfigOptions,
+  ): Promise<PublishAppConfigResult>;
+  /** Where a running App's configuration stands, without values; null when the App does not run (managed mode). */
+  getAppConfigStatus(appId: string): Promise<AppConfigHostStatus | null>;
   applyDeploymentSet(
     deploymentSet: HostDeploymentSet,
   ): Promise<ApplyDeploymentSetResult>;
@@ -99,7 +110,7 @@ export interface HostManagementService {
   ): Promise<HostStatus>;
   /** The Host's status, or one scope's or some Apps' part of it. */
   getStatus(query?: HostStatusQuery): Promise<HostStatus>;
-  restartApp(appId: string): Promise<HostStatus>;
+  restartApp(appId: string, options?: HostRestartAppOptions): Promise<HostStatus>;
   /**
    * How a deployment with this operation ID ended, from the operation log that outlives the Host process; null when
    * the Host never recorded it. Pass the deployment's scope.
@@ -213,11 +224,17 @@ export class HostManager implements HostManagementService {
   publishAppConfig(
     appId: string,
     content: string,
-  ): Promise<AppConfigReloadResult | null> {
+    options?: PublishAppConfigOptions,
+  ): Promise<PublishAppConfigResult> {
     if (this.state.mode !== 'managed')
       throw new Error('Configuration publishing requires managed host mode');
     this.state.scopes.assertAccepting();
-    return this.state.reconciler.publishAppConfig(appId, content);
+    return this.state.reconciler.publishAppConfig(appId, content, options);
+  }
+  getAppConfigStatus(appId: string): Promise<AppConfigHostStatus | null> {
+    if (this.state.mode !== 'managed')
+      throw new Error('Configuration status requires managed host mode');
+    return this.state.reconciler.getAppConfigStatus(appId);
   }
   restoreDeploymentSet(
     deploymentSet: HostDeploymentSet,
@@ -275,6 +292,10 @@ export class HostManager implements HostManagementService {
         }),
       };
     }
+    // An in-process App restarts itself through this Host (`AppScope.restartOrchestrator`).
+    this.registry.setRestartHandler((appId, reason) =>
+      this.restartApp(appId, { reason }),
+    );
   }
 
   initialize(): Promise<StandaloneReconcileResult | null> {
@@ -510,15 +531,22 @@ export class HostManager implements HostManagementService {
     };
   }
 
-  async restartApp(appId: string): Promise<HostStatus> {
+  async restartApp(
+    appId: string,
+    options: HostRestartAppOptions = {},
+  ): Promise<HostStatus> {
     if (this.state.mode === 'managed') {
       this.state.scopes.assertAccepting();
-      return this.state.reconciler.restartApp(appId);
+      return this.state.reconciler.restartApp(appId, options);
     }
     if (!this.registry.isActive(appId)) {
       throw new Error(`App "${appId}" is not running`);
     }
-    await this.registry.reload(appId, { reason: 'host app restart' });
+    await this.registry.reload(appId, {
+      reason: options.reason
+        ? `host app restart: ${options.reason}`
+        : 'host app restart',
+    });
     return this.getStatus();
   }
 }
