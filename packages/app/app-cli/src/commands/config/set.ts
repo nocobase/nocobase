@@ -135,15 +135,15 @@ export function reportStoreWrite(
   result: ConfigStoreWriteResult,
 ): boolean {
   command.log(
-    result.changed.length > 0
-      ? `${result.dryRun ? 'Would store' : 'Stored'} ${result.changed.join(', ')} (store revision ${result.revision}).`
+    result.changed
+      ? `${result.dryRun ? 'Would store' : 'Stored'} ${result.changedPaths.join(', ')} (store revision ${result.revision}).`
       : `No changes to the configuration store (revision ${result.revision}).`,
   );
-  if (result.changed.length > 0)
+  if (result.changed)
     command.log(`Takes effect: ${result.takesEffect}. ${result.hint}`);
   for (const warning of result.warnings)
     command.warn(
       `${warning.code ? `${warning.code}: ` : ''}${warning.path} ${warning.message}`,
     );
-  return result.dryRun || result.changed.length === 0;
+  return result.dryRun || !result.changed;
 }

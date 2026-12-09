@@ -5,6 +5,9 @@ import {
 } from '@nocobase/app-plugin-authorization';
 import {
   AppConfigInvalidError,
+  AppConfigRevisionConflictError,
+  configItemActions,
+  configNodeStatusReaderToken,
   type AppConfigAccessor,
 } from '@nocobase/app-server/config';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
@@ -60,10 +63,13 @@ const inputReasons = new Set([
   'CONFIG_STORE_DISABLED',
 ]);
 
-/** Translates the configuration's own errors to the standard error body; anything else goes to `apiErrorHandler`. */
+/**
+ * Translates the configuration's own errors to the standard error body; anything else goes to `apiErrorHandler`.
+ * `current` is the store revision a conflict reports when the error does not carry the one it was refused against.
+ */
 export function configApiError(
   error: unknown,
-  current?: () => string,
+  current?: string,
 ): ApiError | undefined {
   const fail = (
     status: ConstructorParameters<typeof ApiError>[0]['status'],
@@ -101,7 +107,10 @@ export function configApiError(
   if (!(error instanceof ConfigStoreError)) return undefined;
   if (error.code === 'CONFIG_REVISION_CONFLICT')
     return fail('ABORTED', error.code, error.message, {
-      current: current?.(),
+      current:
+        error instanceof AppConfigRevisionConflictError
+          ? error.current
+          : current,
       hint: 'Read GET /api/config again and resubmit against revision.store.',
     });
   if (error.code === 'CONFIG_STORE_UNAVAILABLE')
@@ -139,7 +148,9 @@ export function configApiError(
 }
 
 type Config = AppConfigAccessor &
-  Required<Pick<AppConfigAccessor, 'items' | 'revisions' | 'status'>>;
+  Required<
+    Pick<AppConfigAccessor, 'items' | 'revisions' | 'status' | 'update'>
+  >;
 
 const allow =
   (action: ConfigAccessAction) =>
@@ -184,11 +195,18 @@ const route: AppApiRouteContribution<AppPluginApplication> =
     const authorization = container.resolve(authorizationToken);
 
     router
-      .onError((error, context) => {
-        const translated = configApiError(
-          error,
-          () => config.status().revision,
-        );
+      .onError(async (error, context) => {
+        // A conflict the store itself detected during the write carries no revision; read the authoritative one.
+        const current =
+          error instanceof ConfigStoreError &&
+          error.code === 'CONFIG_REVISION_CONFLICT' &&
+          !(error instanceof AppConfigRevisionConflictError)
+            ? await container
+                .resolve(configNodeStatusReaderToken)
+                .storeRevision()
+                .catch(() => undefined)
+            : undefined;
+        const translated = configApiError(error, current);
         return apiErrorHandler(translated ?? error, context);
       })
       .get(
@@ -230,21 +248,16 @@ const route: AppApiRouteContribution<AppPluginApplication> =
                 readonlyReason,
                 ...item
               }): ConfigItemView => {
-                const permitted = canUpdate && storeWritable;
-                const reason = canUpdate
-                  ? readonlyReason
-                  : item.editable
-                    ? 'noPermission'
-                    : readonlyReason;
+                // Without update permission nothing is writable for this caller, whatever else would also stop it.
+                const reason = canUpdate ? readonlyReason : 'noPermission';
                 return {
                   ...item,
                   editable: item.editable && canUpdate,
                   ...(reason ? { readonlyReason: reason } : {}),
-                  actions: permitted
-                    ? stored
-                      ? ['set', 'reset']
-                      : ['set']
-                    : [],
+                  actions: configItemActions(
+                    { storeWritable, stored },
+                    canUpdate,
+                  ),
                 };
               },
             )
@@ -320,7 +333,7 @@ const route: AppApiRouteContribution<AppPluginApplication> =
         async (context) => {
           const { changes, expectedRevision, dryRun } =
             context.req.valid('json');
-          const data = await sync().update(
+          const result = await config.update(
             changes.map((change) =>
               change.op === 'set'
                 ? {
@@ -332,7 +345,14 @@ const route: AppApiRouteContribution<AppPluginApplication> =
             ),
             { expectedRevision, dryRun, actor: actor(context) },
           );
-          return context.json({ data });
+          const { changed, ...rest } = result;
+          return context.json({
+            data: {
+              ...rest,
+              changed: changed.length > 0,
+              changedPaths: changed,
+            },
+          });
         },
       )
       .get(

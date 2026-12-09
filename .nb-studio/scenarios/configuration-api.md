@@ -38,7 +38,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.restart",
     "title": "An administrator asks to restart instances after changing a setting that needs a restart",
-    "expected": "Without a restart orchestrator the request answers that the instances must be restarted by hand; `/api/config/status` lists the instances waiting for the restart."
+    "expected": "`GET /api/config` shows the value still in use with the value after the restart beside it; without a restart orchestrator the request answers that the instances must be restarted by hand, and `/api/config/status` lists the instances waiting for the restart."
   },
   {
     "key": "configuration-api.cluster-sync",
@@ -73,7 +73,7 @@ function: Runtime configuration API and store commands
   {
     "key": "configuration-api.store-transfer",
     "title": "An operator restores runtime configuration changes after cloning a database",
-    "expected": "`config store export`, `clear` and `import` restore the same stored values, and the export file contains no secret in plain text."
+    "expected": "`config store export`, `clear` and `import` restore the same stored values, and the export file contains no secret or connection-string credential in plain text."
   }
 ]
 ```

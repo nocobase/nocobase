@@ -1005,26 +1005,26 @@ describe('configuration file commands', () => {
             {
               path: 'database.connections.main.host',
               value: 'localhost',
-              source: 'file',
+              source: 'deployment',
               sourceName: 'config.yml',
               provenance: { source: 'deployment', sourceName: 'config.yml' },
             },
             {
               path: 'auth.password',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
               path: 'auth.credentials',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
               path: 'auth.endpoints',
               value: [{ token: '[redacted]', host: 'internal' }],
-              source: 'file',
+              source: 'deployment',
             },
           ],
         },
@@ -1062,7 +1062,7 @@ describe('configuration file commands', () => {
             {
               path: 'integrations.url',
               value: '[redacted]',
-              source: 'file',
+              source: 'deployment',
               secret: true,
             },
             {
@@ -1256,7 +1256,12 @@ describe('configuration store commands', () => {
     expect(preview.json()).toMatchObject({
       status: 'success-noop',
       result: {
-        data: { dryRun: true, changed: ['logging.level'], takesEffect: 'now' },
+        data: {
+          dryRun: true,
+          changed: true,
+          changedPaths: ['logging.level'],
+          takesEffect: 'now',
+        },
       },
     });
     const written = await run(AppConfigSet, context, [
@@ -1269,7 +1274,8 @@ describe('configuration store commands', () => {
       result: {
         data: {
           target: 'store',
-          changed: ['logging.level'],
+          changed: true,
+          changedPaths: ['logging.level'],
           takesEffect: 'now',
         },
       },
@@ -1286,7 +1292,7 @@ describe('configuration store commands', () => {
     ]);
     expect(again.json()).toMatchObject({
       status: 'success-noop',
-      result: { data: { changed: [], revision } },
+      result: { data: { changed: false, changedPaths: [], revision } },
     });
     const equal = await run(AppConfigSet, context, [
       'logging.level=info',
@@ -1316,6 +1322,7 @@ describe('configuration store commands', () => {
               baseValue: 'info',
               baseSource: { source: 'defaults' },
               status: 'customized',
+              actions: ['set', 'reset'],
             },
           ],
         },
@@ -1373,7 +1380,7 @@ describe('configuration store commands', () => {
       'store',
     ]);
     expect(reset.json()).toMatchObject({
-      result: { data: { changed: ['logging.level'] } },
+      result: { data: { changed: true, changedPaths: ['logging.level'] } },
     });
     const after = await run(AppConfigGet, context, ['logging.level']);
     expect(after.json()).toMatchObject({
@@ -1476,16 +1483,34 @@ describe('configuration store commands', () => {
     });
     const cleared = await run(AppConfigStoreClear, context, []);
     expect(cleared.json()).toMatchObject({
-      result: { data: { changed: ['logging.level'] } },
+      result: { data: { changed: true, changedPaths: ['logging.level'] } },
     });
     const imported = await run(AppConfigStoreImport, context, [file]);
     expect(imported.json()).toMatchObject({
-      result: { data: { changed: ['logging.level'], takesEffect: 'now' } },
+      result: {
+        data: {
+          changed: true,
+          changedPaths: ['logging.level'],
+          takesEffect: 'now',
+        },
+      },
     });
     expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
     await writeFile(file, '{"format":"other"}');
     expect(
       (await run(AppConfigStoreImport, context, [file])).json(),
     ).toMatchObject({ error: { code: 'CONFIG_EXPORT_INVALID' } });
+
+    // A credential in an ordinary field is concealed like a secret path; without secrets keys it is left out.
+    await run(AppConfigSet, context, [
+      'logging.level=postgres://reader:pw-marker@db.example.test/app',
+      '--target',
+      'store',
+    ]);
+    const concealed = await run(AppConfigStoreExport, context, []);
+    expect(concealed.stdout).not.toContain('pw-marker');
+    expect(concealed.json()).toMatchObject({
+      result: { data: { entries: {}, omitted: ['logging.level'] } },
+    });
   });
 });

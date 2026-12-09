@@ -103,10 +103,19 @@ const BaseSource = z.union([
 export const ConfigItemSchema: z.ZodType<ConfigItemView> = z
   .object({
     path: z.string(),
-    type: z.enum(['string', 'number', 'boolean', 'null', 'array']),
+    type: z
+      .enum(['string', 'number', 'boolean', 'null', 'array', 'object'])
+      .meta({
+        description:
+          '`object` is a mapping masked as a whole, because its keys may themselves be credentials.',
+      }),
     value: z.unknown().meta({
       description:
-        'The value the configuration resolves to; secrets and credentials are `[redacted]`.',
+        'The value the running instance uses; secrets and credentials are `[redacted]`.',
+    }),
+    pendingValue: z.unknown().optional().meta({
+      description:
+        'The value after a restart, while the item waits for one; redacted alike.',
     }),
     source: z.enum(['defaults', 'deployment', 'store', 'env', 'runtime']),
     sourceName: z.string().optional().meta({
@@ -201,12 +210,21 @@ export const ConfigUpdateBody: z.ZodType<{
   changes: z.array(Change).min(1).max(100),
 });
 
-export const ConfigUpdateSchema: z.ZodType<AppConfigUpdateResult> = z
+/** The update result as the API and `config set --target store` report it: `changed` says whether anything was written. */
+export type ConfigUpdateView = Omit<AppConfigUpdateResult, 'changed'> & {
+  readonly changed: boolean;
+  readonly changedPaths: readonly string[];
+};
+
+export const ConfigUpdateSchema: z.ZodType<ConfigUpdateView> = z
   .object({
     revision: z.string(),
-    changed: z.array(z.string()).meta({
+    changed: z.boolean().meta({
       description:
-        'Paths whose stored value changed; empty when nothing changed, which leaves the revision as it was.',
+        'Whether the store changed. `false` leaves the revision as it was and notifies no instance.',
+    }),
+    changedPaths: z.array(z.string()).meta({
+      description: 'The paths whose stored value changed.',
     }),
     applied: z.array(z.string()),
     pendingRestart: z.array(z.string()),

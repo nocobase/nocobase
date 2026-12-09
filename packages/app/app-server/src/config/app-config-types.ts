@@ -61,6 +61,7 @@ export interface AppConfigAccessor {
   manifest?(): ConfigManifest;
   preview?(filePath: string): Promise<AppConfigPreview>;
   isSensitive?(path: string, value?: unknown): boolean;
+  conceals?(path: string, value: unknown): boolean;
   assertSeparateStoreFile?(filePath: string): void;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
   overrideRuntimeValues?(values: ConfigMap): void;
@@ -156,8 +157,12 @@ export type AppConfigBaseSource =
 /** One configuration leaf as the configuration API and CLI report it. Every value is redacted. */
 export interface AppConfigItem {
   readonly path: string;
-  readonly type: 'string' | 'number' | 'boolean' | 'null' | 'array';
+  /** `object` is a mapping masked as a whole, because its keys may themselves be credentials. */
+  readonly type: 'string' | 'number' | 'boolean' | 'null' | 'array' | 'object';
+  /** The value the running instance uses. */
   readonly value: unknown;
+  /** The value after a restart, present while the item waits for one. */
+  readonly pendingValue?: unknown;
   readonly source: AppConfigProvenance['source'];
   readonly sourceName?: string;
   /** The environment variable, `hostedPolicy` or `runtimeOverride` that supplies the value. */
@@ -227,4 +232,12 @@ export interface AppConfigPreview {
 export interface AppConfigRuntimeHooks {
   readonly hostedLoggingLevel?: boolean;
   readonly audit?: (event: AppConfigAuditEvent) => void | Promise<void>;
+  /**
+   * Runs after every update that is not a dry run, whoever called it. `changed` is empty when nothing was written; a
+   * failure is reported as a warning and never fails the update.
+   */
+  readonly afterUpdate?: (event: {
+    readonly revision: string;
+    readonly changed: readonly string[];
+  }) => void | Promise<void>;
 }

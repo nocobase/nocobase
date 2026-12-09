@@ -5,6 +5,7 @@ import type { Application } from '@nocobase/app-server';
 import {
   AppConfig,
   AppConfigInvalidError,
+  AppConfigRevisionConflictError,
   configNodeStatusReaderToken,
   configNotifierToken,
   summarizeConfigNodes,
@@ -56,7 +57,21 @@ const HINTS: Readonly<Record<string, string>> = {
     'Check the default database and apply pending migrations with db apply.',
   CONFIG_SECRET_REQUIRES_SEALED_STORE:
     'Configure secrets.keys, or use the database store, before storing a sensitive value.',
+  CONFIG_PATH_INVALID:
+    'Pass a dotted path that config get lists, such as logging.level.',
+  CONFIG_VALUE_NOT_LEAF:
+    'Set each leaf below the path separately; config get <path> lists them.',
+  CONFIG_VALUE_TOO_LARGE:
+    'Store a smaller value, or keep large values in the deployment file with --target file.',
+  CONFIG_STORE_FULL:
+    'Remove stored values you no longer need with config store clear --path <path>, or move them to the deployment file.',
+  CONFIG_STORE_DISABLED:
+    'Write the deployment file with --target file, or set config.store.type to database.',
 };
+
+/** What to try for a store error the CLI has no specific advice for. */
+const GENERIC_HINT =
+  'Run config status to check the configuration store, and config get <path> --explain to see how the path resolves.';
 
 /** Exit codes follow the CLI convention: 2 for what the caller asked, 1 for what the application could not do. */
 export function configStoreCommandError(error: unknown): CommandError {
@@ -80,9 +95,11 @@ export function configStoreCommandError(error: unknown): CommandError {
             .filter((issue) => issue.level === 'error')
             .map((issue) => ({ path: issue.path, reason: 'invalid' })),
         }
-      : error instanceof ConfigStoreError && error.details
-        ? { paths: [error.details].flat() }
-        : undefined;
+      : error instanceof AppConfigRevisionConflictError
+        ? { current: error.current }
+        : error instanceof ConfigStoreError && error.details
+          ? { paths: [error.details].flat() }
+          : undefined;
   return new CommandError(
     error instanceof AppConfigInvalidError
       ? 'The changed configuration does not pass its validation.'
@@ -90,7 +107,7 @@ export function configStoreCommandError(error: unknown): CommandError {
     {
       code,
       exit: INPUT_CODES.has(code) ? 2 : 1,
-      suggestions: HINTS[code] ? [HINTS[code]] : [],
+      suggestions: [HINTS[code] ?? GENERIC_HINT],
       details,
       cause: error,
     },
@@ -150,7 +167,14 @@ async function announce(app: Application, revision: string): Promise<boolean> {
   }
 }
 
-export interface ConfigStoreWriteResult extends AppConfigUpdateResult {
+/** The update result `PATCH /api/config` returns, for a store write from the command line. */
+export interface ConfigStoreWriteResult extends Omit<
+  AppConfigUpdateResult,
+  'changed'
+> {
+  /** Whether the store changed; `false` keeps the revision and announces nothing. */
+  readonly changed: boolean;
+  readonly changedPaths: readonly string[];
   readonly target: 'store';
   /** Whether running instances were told at once; otherwise they apply the change at their next poll. */
   readonly announced: boolean;
@@ -167,18 +191,26 @@ export async function writeConfigStore(
     dryRun: options.dryRun,
     actor: 'cli',
   });
+  const { changed, ...rest } = result;
   const announced =
-    !result.dryRun && result.revision !== before
+    !result.dryRun && changed.length > 0
       ? await announce(app, result.revision)
       : false;
   // This command is not one of the running instances, so "now" means each running instance applies it on notice.
   const hint =
-    result.takesEffect === 'now' && result.changed.length > 0
+    result.takesEffect === 'now' && changed.length > 0
       ? announced
         ? 'Running instances apply the new values as they receive the change notice, or at their next poll; an instance that starts later reads them at startup.'
         : 'Running instances apply the new values at their next poll; an instance that starts later reads them at startup.'
       : result.hint;
-  return { ...result, hint, target: 'store', announced };
+  return {
+    ...rest,
+    changed: changed.length > 0,
+    changedPaths: changed,
+    hint,
+    target: 'store',
+    announced,
+  };
 }
 
 export interface ConfigStatusResult {
@@ -256,7 +288,9 @@ export function exportConfigStore(app: Application): ConfigStoreExport {
   const entries: Record<string, unknown> = {};
   const omitted: string[] = [];
   for (const [path, value] of storedEntries(app)) {
-    if (!configOf(app).isSensitive(path, value)) {
+    // The same judgment as the configuration API: sensitive paths, credentials in connection strings and copies of a
+    // secret are sealed, never written in plain text.
+    if (!configOf(app).conceals(path, value)) {
       entries[path] = value;
     } else if (secrets?.ready) {
       entries[path] = {

@@ -3,8 +3,6 @@ import { randomUUID } from 'node:crypto';
 import {
   summarizeConfigNodes,
   type AppConfigAccessor,
-  type AppConfigUpdateOptions,
-  type AppConfigUpdateResult,
   type ConfigChangeNotifier,
   type ConfigClusterStatus,
   type ConfigNodeStatus,
@@ -12,7 +10,6 @@ import {
   type ConfigRestartScope,
   type RestartOrchestrator,
 } from '@nocobase/app-server/config';
-import type { ConfigChange } from '@nocobase/config';
 import type { DatabaseConnection } from '@nocobase/db';
 
 export const configNodesTable: string = 'configNodes';
@@ -24,7 +21,7 @@ type Config = AppConfigAccessor &
   Required<
     Pick<
       AppConfigAccessor,
-      'update' | 'items' | 'revisions' | 'status' | 'recordAudit'
+      'items' | 'revisions' | 'status' | 'recordAudit' | 'setRuntimeHooks'
     >
   >;
 
@@ -110,6 +107,8 @@ export class ConfigSyncService {
   public readonly nodeId: string;
   private readonly startedAt = new Date().toISOString();
   private reconciledAt = this.startedAt;
+  /** The store revision this node's row last recorded. */
+  private recordedRevision?: string;
   private readonly reader: ConfigNodeStatusReader;
   private timers: ReturnType<typeof setInterval>[] = [];
   private unsubscribe?: () => void;
@@ -121,6 +120,9 @@ export class ConfigSyncService {
   }
 
   public async start(): Promise<void> {
+    this.options.config.setRuntimeHooks({
+      afterUpdate: (event) => this.afterUpdate(event),
+    });
     await this.record();
     this.unsubscribe = this.options.notifier().subscribe(async (event) => {
       // An event never carries values; it only says that another instance wrote.
@@ -139,25 +141,26 @@ export class ConfigSyncService {
     every(heartbeatIntervalMs, () => this.heartbeat());
   }
 
-  public async update(
-    changes: readonly ConfigChange[],
-    options: AppConfigUpdateOptions,
-  ): Promise<AppConfigUpdateResult> {
-    const before = this.options.config.status().revision;
-    const result = await this.options.config.update(changes, options);
-    if (!result.dryRun && result.revision !== before) {
-      await this.record().catch(() => undefined);
-      await this.options
-        .notifier()
-        .publish({ revision: result.revision, nodeId: this.nodeId })
-        .catch(() => {
-          // The other instances still apply the change at their next poll.
-          this.options.logger?.warn(
-            'Could not announce a configuration change; other instances apply it at their next poll.',
-          );
-        });
-    }
-    return result;
+  /**
+   * Runs after every committed update of this instance's configuration, whoever called it: records the node's new
+   * state, and announces a write that changed the store. An update that changed nothing announces nothing.
+   */
+  public async afterUpdate(event: {
+    readonly revision: string;
+    readonly changed: readonly string[];
+  }): Promise<void> {
+    if (this.stopped) return;
+    await this.record().catch(() => undefined);
+    if (event.changed.length === 0) return;
+    await this.options
+      .notifier()
+      .publish({ revision: event.revision, nodeId: this.nodeId })
+      .catch(() => {
+        // The other instances still apply the change at their next poll.
+        this.options.logger?.warn(
+          'Could not announce a configuration change; other instances apply it at their next poll.',
+        );
+      });
   }
 
   /** Reads the store again after another instance's write. A refused snapshot is recorded as this node's errors. */
@@ -254,17 +257,22 @@ export class ConfigSyncService {
     const revision = await this.reader.storeRevision();
     if (revision !== this.options.config.status().revision)
       await this.reconcile('poll');
+    else if (revision !== this.recordedRevision) await this.record();
   }
 
   private async heartbeat(): Promise<void> {
     if (this.stopped) return;
     const now = new Date();
     const db = this.options.connection();
-    const updated = await db.query
-      .updateTable(configNodesTable)
-      .set({ heartbeatAt: now.toISOString() })
-      .where('nodeId', '=', this.nodeId)
-      .execute();
+    // A row that fell behind this node's configuration is rewritten in full, which also restores a deleted row.
+    const updated =
+      this.recordedRevision !== this.options.config.status().revision
+        ? { updatedCount: 0 }
+        : await db.query
+            .updateTable(configNodesTable)
+            .set({ heartbeatAt: now.toISOString() })
+            .where('nodeId', '=', this.nodeId)
+            .execute();
     if (updated.updatedCount === 0) await this.record();
     await db.query
       .deleteFrom(configNodesTable)
@@ -311,6 +319,7 @@ export class ConfigSyncService {
         .insertInto(configNodesTable)
         .values({ nodeId: this.nodeId, startedAt: this.startedAt, ...data })
         .execute();
+    this.recordedRevision = revisions.store;
   }
 }
 

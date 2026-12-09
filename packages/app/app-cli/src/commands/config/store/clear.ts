@@ -44,7 +44,8 @@ export default class AppConfigStoreClear extends AppCommand {
         const { revision } = app.config.status!();
         return {
           revision,
-          changed: [],
+          changed: false,
+          changedPaths: [],
           applied: [],
           pendingRestart: [],
           pendingRestartAll: [],

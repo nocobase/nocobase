@@ -1,4 +1,9 @@
-export { AppConfig, resolveDefaultAppConfigFile } from './app-config.js';
+export {
+  AppConfig,
+  AppConfigRevisionConflictError,
+  configItemActions,
+  resolveDefaultAppConfigFile,
+} from './app-config.js';
 export {
   envBoolean,
   envInteger,
@@ -71,6 +76,7 @@ export {
   type ConfigManifestPath,
 } from './config-manifest.js';
 export * from './sync.js';
+export { isCredentialProperty, redactConnection } from './credentials.js';
 export { ConfigNotifierProvider } from './notifier-provider.js';
 export {
   configStoreToken,

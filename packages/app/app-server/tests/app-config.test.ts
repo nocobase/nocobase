@@ -1020,6 +1020,87 @@ describe('runtime configuration', () => {
     });
   });
 
+  it('keeps credential keys and values out of items and exports, and shows running values until a restart', async () => {
+    const { config, store, deployment } = await fixture();
+    writeFileSync(
+      deployment,
+      [
+        'feature:',
+        '  count: 2',
+        '  label: deployment',
+        '  apiKeys:',
+        '    sk-marker-key-name: true',
+        '  url: postgres://reader:pw-marker-url@db.example.test/app',
+        '  endpoint: https://api.example.test/v1?token=tk-marker-query&region=eu',
+        '  copy: pw-marker-url',
+        '',
+      ].join('\n'),
+    );
+    await config.reload();
+    await config.attachStore(store);
+    const items = config.items();
+    expect(JSON.stringify(items)).not.toMatch(/marker/u);
+    expect(items.find(({ path }) => path === 'feature.apiKeys')).toMatchObject({
+      type: 'object',
+      value: '[redacted]',
+      secret: true,
+    });
+    expect(items.find(({ path }) => path === 'feature.endpoint')).toMatchObject(
+      {
+        value: 'https://api.example.test/v1?token=[redacted]&region=eu',
+      },
+    );
+    // Store exports share the judgment: a credential in an ordinary field or a copy of one is concealed.
+    expect(config.conceals('feature.url', config.get('feature.url'))).toBe(
+      true,
+    );
+    expect(config.conceals('feature.copy', 'pw-marker-url')).toBe(true);
+    expect(
+      config.conceals('feature.endpoint', config.get('feature.endpoint')),
+    ).toBe(true);
+    expect(config.conceals('feature.label', 'deployment')).toBe(false);
+
+    const afterUpdate = vi.fn();
+    config.setRuntimeHooks({ afterUpdate });
+    const revision = config.status().revision;
+    const write = await config.update(
+      [{ op: 'set', path: 'feature.label', value: 'next' }],
+      { expectedRevision: revision },
+    );
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: ['feature.label'],
+    });
+    // The running instance keeps its value until it restarts; the value after the restart is reported apart.
+    expect(config.get('feature.label')).toBe('host');
+    expect(
+      config.items().find(({ path }) => path === 'feature.label'),
+    ).toMatchObject({
+      value: 'host',
+      pendingValue: 'next',
+      source: 'store',
+      status: 'pendingRestart',
+    });
+    await config.update([{ op: 'set', path: 'feature.label', value: 'next' }], {
+      expectedRevision: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenLastCalledWith({
+      revision: write.revision,
+      changed: [],
+    });
+    // A stale condition fails before a preview, and the conflict carries the revision the store holds.
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+        dryRun: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_REVISION_CONFLICT',
+      current: write.revision,
+    });
+    expect(afterUpdate).toHaveBeenCalledTimes(2);
+  });
+
   it('uses a file lock and rejects stale writes from independent file store handles', async () => {
     const { config, store, storePath } = await fixture();
     const peer = createFileConfigStore(storePath, {

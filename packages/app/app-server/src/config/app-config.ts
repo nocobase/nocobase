@@ -79,6 +79,7 @@ import {
   type LoadedConfigSources,
 } from './config-sources.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
+import { redactConnection } from './credentials.js';
 import {
   AppConfigInvalidError,
   collectPublicConfig,
@@ -88,6 +89,25 @@ import {
 } from './validation.js';
 
 const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
+
+/** A write based on an older store revision. `current` is the revision the store holds, read while refusing it. */
+/**
+ * The store operations an item allows a caller who may (or may not) update the configuration: `set` writes a value and
+ * `reset` removes the stored one. The configuration API and the CLI report the same operations.
+ */
+export function configItemActions(
+  item: Pick<AppConfigItem, 'storeWritable' | 'stored'>,
+  canUpdate = true,
+): ('set' | 'reset')[] {
+  if (!canUpdate || !item.storeWritable) return [];
+  return item.stored ? ['set', 'reset'] : ['set'];
+}
+
+export class AppConfigRevisionConflictError extends ConfigRevisionConflictError {
+  public constructor(public readonly current: string) {
+    super();
+  }
+}
 const noRules = normalizeAppConfigRules();
 const redacted = '[redacted]';
 /** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
@@ -139,6 +159,12 @@ export class AppConfig {
     Partial<Pick<Logger, 'warn' | 'info'>>;
   private loadDurationMs?: number;
   private loadedVariables: readonly string[] = [];
+  /** Secret values copied anywhere in the configuration, computed once per composed and running configuration. */
+  private copiesCache?: {
+    readonly candidate: ConfigCandidate;
+    readonly current: Config;
+    readonly copies: ReadonlySet<string>;
+  };
 
   /** Attach diagnostics after the logging configuration has been resolved. */
   public setLogger(
@@ -507,6 +533,56 @@ export class AppConfig {
     );
   }
 
+  /**
+   * Whether a value must not leave the application in plain text: a sensitive path, a connection string carrying a
+   * credential, or a copy of a secret held elsewhere in the configuration. The configuration API, `config get` and
+   * store exports share this judgment.
+   */
+  public conceals(key: string, value: unknown): boolean {
+    if (this.isSensitive(key, value)) return true;
+    const copies = this.secretCopies();
+    const visit = (entry: unknown): boolean =>
+      typeof entry === 'string'
+        ? copies.has(entry) || redactConnection(entry) !== entry
+        : Array.isArray(entry) || isConfigMapping(entry)
+          ? Object.values(entry).some(visit)
+          : false;
+    return visit(value);
+  }
+
+  /** Secrets long enough to be distinctive, from every layer, so a copy of one in an ordinary field stays hidden. */
+  private secretCopies(): ReadonlySet<string> {
+    const { candidate } = this;
+    const current = this.requireCurrent();
+    if (
+      this.copiesCache?.candidate === candidate &&
+      this.copiesCache.current === current
+    )
+      return this.copiesCache.copies;
+    const copies = new Set<string>();
+    const remember = (value: string): void => {
+      if (value.length >= minimumEmbeddedSecret) copies.add(value);
+    };
+    const scan = (key: string, value: unknown): void => {
+      if (Array.isArray(value)) {
+        value.forEach((entry, index) => scan(`${key}.${index}`, entry));
+        return;
+      }
+      if (typeof value !== 'string') return;
+      if (this.isSensitive(key, value)) remember(value);
+      redactConnection(value, remember);
+    };
+    for (const layer of [
+      candidate.desired.raw(),
+      current.raw(),
+      candidate.store.raw(),
+      mergedConfig(this.defaults, candidate.sources.deployed).raw(),
+    ])
+      for (const [key, value] of leafEntries(layer)) scan(key, value);
+    this.copiesCache = { candidate, current, copies };
+    return copies;
+  }
+
   public assertSeparateStoreFile(filePath: string): void {
     if (
       this.sources.some(
@@ -582,11 +658,31 @@ export class AppConfig {
     });
   }
 
-  public update(
+  public async update(
     changes: readonly ConfigChange[],
     options: AppConfigUpdateOptions,
   ): Promise<AppConfigUpdateResult> {
-    return this.enqueue(() => this.performUpdate(changes, options));
+    const result = await this.enqueue(() =>
+      this.performUpdate(changes, options),
+    );
+    // Every committed write passes here, whoever calls update, so other instances hear of it and node status follows.
+    if (!result.dryRun && this.hooks.afterUpdate) {
+      try {
+        await this.hooks.afterUpdate({
+          revision: result.revision,
+          changed: result.changed,
+        });
+      } catch {
+        this.reportWarnings([
+          warning(
+            'CONFIG_NOTIFY_FAILED',
+            'config',
+            'Could not announce a configuration change; other instances apply it at their next poll.',
+          ),
+        ]);
+      }
+    }
+    return result;
   }
 
   public subscribe<TValue>(
@@ -971,6 +1067,9 @@ export class AppConfig {
           ]
         : [],
     );
+    // A preview against an older revision would describe changes the real write then refuses.
+    if (options.expectedRevision !== snapshot.revision)
+      throw new AppConfigRevisionConflictError(snapshot.revision);
     if (options.dryRun) {
       const { applied, pendingRestart, pendingRestartAll } = preview;
       return {
@@ -993,8 +1092,6 @@ export class AppConfig {
         ),
       };
     }
-    if (options.expectedRevision !== snapshot.revision)
-      throw new ConfigRevisionConflictError();
     let committed = snapshot;
     if (changed.length > 0) {
       const paths = new Set(changed);
@@ -1106,35 +1203,43 @@ export class AppConfig {
 
   public items(): readonly AppConfigItem[] {
     const { desired, sources, store, known } = this.candidate;
+    const desiredValues = desired.raw();
+    const runningValues = this.requireCurrent().raw();
     const stored = store.raw();
     const knownValues = known.raw();
-    const base = mergedConfig(this.defaults, sources.deployed);
-    const shown = this.redact(desired.raw());
+    const baseValues = mergedConfig(this.defaults, sources.deployed).raw();
+    // Paths come from the redacted trees: a key below a secret-looking mapping can itself be a credential.
+    const shown = this.redact(desiredValues);
+    const shownRunning = this.redact(runningValues);
     const shownStore = this.redact(stored);
-    const shownBase = this.redact(base.raw());
+    const shownBase = this.redact(baseValues);
     const pending = new Set([
       ...this.pendingRestart,
       ...this.pendingRestartAll,
     ]);
-    // A secret copied into an ordinary field, such as a password repeated in a URL-free host field, stays hidden too.
-    const secretCopies = new Set<string>();
-    for (const layer of [desired.raw(), stored, base.raw()])
-      for (const [path, value] of leafEntries(layer))
-        if (
-          typeof value === 'string' &&
-          value.length >= minimumEmbeddedSecret &&
-          this.isSensitive(path, value)
-        )
-          secretCopies.add(value);
-    const hideCopies = (value: unknown): unknown =>
-      typeof value === 'string' && secretCopies.has(value)
-        ? redacted
+    const copies = this.secretCopies();
+    // A secret copied into an ordinary field stays hidden, and a connection string loses its credentials.
+    const mask = (value: unknown): unknown =>
+      typeof value === 'string'
+        ? copies.has(value)
+          ? redacted
+          : redactConnection(value)
         : Array.isArray(value)
-          ? value.map(hideCopies)
+          ? value.map(mask)
           : value;
-    return leafEntries(desired.raw()).map(([path, raw]): AppConfigItem => {
+    const paths = [
+      ...new Set(
+        [...leafEntries(shown), ...leafEntries(shownRunning)].map(
+          ([path]) => path,
+        ),
+      ),
+    ];
+    return paths.map((path): AppConfigItem => {
       const [section, ...parts] = path.split('.');
       const rules = this.sections.get(section) ?? noRules;
+      const desiredRaw = configValueAt(desiredValues, path);
+      const runningRaw = configValueAt(runningValues, path);
+      const raw = desiredRaw === undefined ? runningRaw : desiredRaw;
       const origin = this.provenanceOf(path, sources, stored);
       const variable = this.hostShadows(path)
         ? 'hostedPolicy'
@@ -1149,16 +1254,19 @@ export class AppConfig {
         variable === 'hostedPolicy';
       const refusal = this.refusalFor(path, knownValues, Boolean(this.store));
       const storedValue = configValueAt(stored, path);
-      const baseValue = configValueAt(base.raw(), path);
+      const baseValue = configValueAt(baseValues, path);
       const secret = this.isSensitive(path, raw);
       const reveal = (map: ConfigMap): unknown =>
-        secret
-          ? redacted
-          : hideCopies(maskCredentials(configValueAt(map, path)));
+        secret ? redacted : mask(configValueAt(map, path));
       const baseOrigin = provenanceFor(path, { ...sources, env: {} }, {});
       const reason =
         refusal ??
         (hidden && variable !== 'hostedPolicy' ? 'shadowedByEnv' : undefined);
+      // A setting waiting for a restart keeps its running value until then; the value after the restart is separate.
+      const waiting =
+        pending.has(path) &&
+        runningRaw !== undefined &&
+        !isDeepStrictEqual(runningRaw, desiredRaw);
       return {
         path,
         type:
@@ -1166,8 +1274,11 @@ export class AppConfig {
             ? 'null'
             : Array.isArray(raw)
               ? 'array'
-              : (typeof raw as 'string' | 'number' | 'boolean'),
-        value: reveal(shown),
+              : isConfigMapping(raw)
+                ? 'object'
+                : (typeof raw as 'string' | 'number' | 'boolean'),
+        value: reveal(runningRaw === undefined ? shown : shownRunning),
+        ...(waiting ? { pendingValue: reveal(shown) } : {}),
         source: origin.source,
         ...(origin.source === 'deployment'
           ? { sourceName: origin.sourceName }
@@ -1431,20 +1542,4 @@ function contentHash(values: ConfigMap): string {
     .update(JSON.stringify(stable(values)) ?? '')
     .digest('hex')
     .slice(0, 16);
-}
-
-const credentialText = [
-  /^\s*[a-z][a-z0-9+.-]*:\/\/[^/?#@\s]*:[^/?#@\s]*@/iu,
-  /[?&;\s](?:password|passwd|pwd|secret|token|api_?key)\s*=/iu,
-  /^\s*(?:password|passwd|pwd)\s*=/iu,
-];
-
-/** A connection string carrying a password or a token is masked as a whole. */
-function maskCredentials(value: unknown): unknown {
-  if (typeof value === 'string')
-    return credentialText.some((pattern) => pattern.test(value))
-      ? redacted
-      : value;
-  if (Array.isArray(value)) return value.map(maskCredentials);
-  return value;
 }
