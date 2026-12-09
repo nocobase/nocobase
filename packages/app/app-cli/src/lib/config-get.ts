@@ -1,4 +1,6 @@
 import type {
+  AppConfigBaseSource,
+  AppConfigItemStatus,
   AppConfigProvenance,
   AppConfigWarning,
 } from '@nocobase/app-server/config';
@@ -6,6 +8,7 @@ import type { ConfigValue } from '@nocobase/config';
 import { isConfigPath } from '@nocobase/config/yaml-editor';
 
 import { nocobaseCommand } from '../command/invocation.ts';
+import { explainPath, type ConfigExplanation } from './config-runtime.ts';
 import {
   ConfigFileError,
   isMapping,
@@ -25,17 +28,28 @@ export interface ConfigGetItem {
   readonly provenance?: AppConfigProvenance;
   readonly variable?: string;
   readonly secret?: true;
+  /** The value without the store, which `config unset --target store` returns to. */
+  readonly baseValue?: unknown;
+  readonly baseSource?: AppConfigBaseSource;
+  readonly storeValue?: unknown;
+  readonly shadowedBy?: string;
+  readonly status?: AppConfigItemStatus;
 }
 
 export interface ConfigGetResult {
   readonly items: readonly ConfigGetItem[];
   readonly missing: readonly string[];
+  /** With --explain: each requested leaf's value in every layer and the layer that wins. */
+  readonly explain?: readonly ConfigExplanation[];
   readonly revision: string;
   readonly warnings?: readonly AppConfigWarning[];
 }
 
 export async function runConfigGet(
-  options: ConfigFileOptions & { readonly paths: readonly string[] },
+  options: ConfigFileOptions & {
+    readonly paths: readonly string[];
+    readonly explain?: boolean;
+  },
 ): Promise<ConfigGetResult> {
   if (options.paths.some((key) => !isConfigPath(key))) {
     throw new ConfigFileError(
@@ -57,6 +71,9 @@ export async function runConfigGet(
   }
 
   const { sensitiveValues, connections } = collectRedactions(config);
+  const described = new Map(
+    (config.items ?? []).map((item) => [item.path, item]),
+  );
   const items = new Map<string, ConfigGetItem>();
   const missing = new Set<string>();
   const isSecret = (key: string, value: ConfigValue): boolean =>
@@ -98,6 +115,9 @@ export async function runConfigGet(
       ...(provenance ? { provenance } : {}),
       ...(variable ? { variable } : {}),
       ...(secret ? { secret: true } : {}),
+      ...describedFields(described.get(key), (shown) =>
+        jsonValue(key, shown as ConfigValue, isSecret, connections),
+      ),
     });
   };
   if (options.paths.length === 0) {
@@ -109,15 +129,63 @@ export async function runConfigGet(
       else visit(key, value);
     }
   }
+  const explain =
+    options.explain && config.layers
+      ? [...items.keys()].flatMap((key) => {
+          const item = described.get(key);
+          if (!item) return [];
+          const explained = explainPath(config.layers!, {
+            ...item,
+            secret: item.secret || Boolean(items.get(key)?.secret),
+          });
+          // Mask each layer the way values are masked, connection strings included.
+          return [
+            {
+              ...explained,
+              layers: explained.layers.map((layer) => ({
+                ...layer,
+                value: jsonValue(
+                  key,
+                  layer.value as ConfigValue,
+                  isSecret,
+                  connections,
+                ),
+              })),
+              effective: {
+                ...explained.effective,
+                value: items.get(key)?.value,
+              },
+            },
+          ];
+        })
+      : undefined;
   return {
     items: [...items.values()],
     missing: [...missing],
+    ...(explain ? { explain } : {}),
     revision,
     ...(config.warnings?.length ? { warnings: config.warnings } : {}),
   };
 }
 
 const REDACTED = '[redacted]';
+
+/** Adds the item's default, stored value and state, masked the same way as its value. */
+function describedFields(
+  item: NonNullable<ConfigSnapshot['items']>[number] | undefined,
+  shown: (value: unknown) => unknown,
+): Partial<ConfigGetItem> {
+  if (!item) return {};
+  return {
+    ...(item.baseValue !== undefined
+      ? { baseValue: shown(item.baseValue), baseSource: item.baseSource }
+      : {}),
+    ...(item.storeValue !== undefined
+      ? { storeValue: shown(item.storeValue), shadowedBy: item.shadowedBy }
+      : {}),
+    status: item.status,
+  };
+}
 
 function collectRedactions(config: ConfigSnapshot) {
   const sensitiveValues = new Set<string>();

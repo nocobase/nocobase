@@ -146,7 +146,10 @@ export interface ConfigNodeStatus {
   readonly pendingRestart: readonly string[];
   readonly pendingRestartAll: readonly string[];
   readonly shadowed: readonly string[];
-  readonly errors: readonly { readonly reason: string; readonly path: string }[];
+  readonly errors: readonly {
+    readonly reason: string;
+    readonly path: string;
+  }[];
   readonly startedAt: string;
   readonly reconciledAt: string;
   readonly heartbeatAt: string;

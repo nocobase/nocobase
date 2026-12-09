@@ -25,6 +25,11 @@ import { defineServerPlugins } from '@nocobase/app-server/plugins';
 import { configTextRevision } from '@nocobase/config/yaml-editor';
 
 import AppConfigGet from '../src/commands/config/get.ts';
+import AppConfigList from '../src/commands/config/list.ts';
+import AppConfigStatus from '../src/commands/config/status.ts';
+import AppConfigStoreClear from '../src/commands/config/store/clear.ts';
+import AppConfigStoreExport from '../src/commands/config/store/export.ts';
+import AppConfigStoreImport from '../src/commands/config/store/import.ts';
 import AppConfigUnset from '../src/commands/config/unset.ts';
 import AppConfigSet from '../src/commands/config/set.ts';
 import type { AppCommandRuntime } from '../src/context.ts';
@@ -102,6 +107,9 @@ async function createApplication(
       }),
       logging: defineAppConfig({
         defaults: { level: 'info' },
+        writable: ['level'],
+        apply: { level: 'live' },
+        env: { APP_LOG_LEVEL: envString('level') },
         validate: (value: { level?: string }, context) => {
           // Stands in for the runtime's level check, which refuses startup on an unsupported level.
           if (value.level === 'loud')
@@ -1211,5 +1219,273 @@ describe('configuration file commands', () => {
     expect(output.stdout + output.stderr).not.toContain(
       'private-runtime-value',
     );
+  });
+});
+
+describe('configuration store commands', () => {
+  async function storeApplication(
+    environment: Record<string, string> = {},
+    store = 'config:\n  store:\n    type: file\n    path: runtime.yml\n',
+  ) {
+    const fixture = await createApplication({
+      file: FILE + store,
+      environment,
+    });
+    const storeFile = path.join(fixture.rootDir, 'runtime.yml');
+    return {
+      ...fixture,
+      storeFile,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+  }
+  const run = (
+    command: Parameters<typeof bindAppCommand>[0],
+    context: Parameters<typeof bindAppCommand>[1],
+    argv: readonly string[],
+  ) => runAppCommand(bindAppCommand(command, context), [...argv, '--json']);
+
+  it('writes, previews and resets stored values without starting the application', async () => {
+    const context = await storeApplication();
+    const preview = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+      '--dry-run',
+    ]);
+    expect(preview.json()).toMatchObject({
+      status: 'success-noop',
+      result: {
+        data: { dryRun: true, changed: ['logging.level'], takesEffect: 'now' },
+      },
+    });
+    const written = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      status: 'success',
+      result: {
+        data: {
+          target: 'store',
+          changed: ['logging.level'],
+          takesEffect: 'now',
+        },
+      },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    expect(await readFile(context.configFile, 'utf8')).not.toContain('debug');
+    const revision = (written.json().result as { data: { revision: string } })
+      .data.revision;
+
+    const again = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(again.json()).toMatchObject({
+      status: 'success-noop',
+      result: { data: { changed: [], revision } },
+    });
+    const equal = await run(AppConfigSet, context, [
+      'logging.level=info',
+      '--target',
+      'store',
+    ]);
+    expect(equal.json()).toMatchObject({
+      result: {
+        data: {
+          warnings: [
+            expect.objectContaining({ code: 'CONFIG_STORE_EQUALS_BASE' }),
+          ],
+        },
+      },
+    });
+    const listed = await run(AppConfigList, context, [
+      '--status',
+      'customized',
+    ]);
+    expect(listed.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              path: 'logging.level',
+              value: 'info',
+              baseValue: 'info',
+              baseSource: { source: 'defaults' },
+              status: 'customized',
+            },
+          ],
+        },
+      },
+    });
+    const explained = await run(AppConfigGet, context, [
+      'logging.level',
+      '--explain',
+    ]);
+    expect(explained.json()).toMatchObject({
+      result: {
+        data: {
+          explain: [
+            {
+              path: 'logging.level',
+              layers: [
+                { layer: 'defaults', value: 'info' },
+                { layer: 'store', value: 'info' },
+              ],
+              effective: { source: 'store', status: 'customized' },
+            },
+          ],
+        },
+      },
+    });
+
+    const stale = await run(AppConfigSet, context, [
+      'logging.level=warn',
+      '--target',
+      'store',
+      '--if-revision',
+      revision,
+    ]);
+    expect(stale.json()).toMatchObject({
+      ok: false,
+      error: { code: 'CONFIG_REVISION_CONFLICT' },
+    });
+    expect(stale.exitCode).toBe(2);
+    const refused = await run(AppConfigSet, context, [
+      'server.port=14000',
+      '--target',
+      'store',
+    ]);
+    expect(refused.json()).toMatchObject({
+      error: {
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: { paths: [{ path: 'server.port', reason: 'notWritable' }] },
+      },
+    });
+    expect(refused.exitCode).toBe(2);
+
+    const reset = await run(AppConfigUnset, context, [
+      'logging.level',
+      '--target',
+      'store',
+    ]);
+    expect(reset.json()).toMatchObject({
+      result: { data: { changed: ['logging.level'] } },
+    });
+    const after = await run(AppConfigGet, context, ['logging.level']);
+    expect(after.json()).toMatchObject({
+      result: {
+        data: {
+          items: [{ value: 'info', source: 'defaults', status: 'default' }],
+        },
+      },
+    });
+  });
+
+  it('reads values from the environment and reports a stored value an environment variable shadows', async () => {
+    vi.stubEnv('NEXT_LEVEL', 'trace');
+    const context = await storeApplication({ APP_LOG_LEVEL: 'warn' });
+    const written = await run(AppConfigSet, context, [
+      'logging.level=NEXT_LEVEL',
+      '--from-env',
+      '--target',
+      'store',
+    ]);
+    expect(written.json()).toMatchObject({
+      result: {
+        data: {
+          takesEffect: 'shadowed',
+          shadowed: [{ path: 'logging.level', variable: 'APP_LOG_LEVEL' }],
+          hint: expect.stringContaining('APP_LOG_LEVEL'),
+        },
+      },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('trace');
+    const shown = await run(AppConfigGet, context, ['logging.level']);
+    expect(shown.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              value: 'warn',
+              variable: 'APP_LOG_LEVEL',
+              storeValue: 'trace',
+              status: 'lockedByEnv',
+            },
+          ],
+        },
+      },
+    });
+  });
+
+  it('refuses store commands without a store and points to the file', async () => {
+    const context = await storeApplication(
+      {},
+      'config:\n  store:\n    type: none\n',
+    );
+    const refused = await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    expect(refused.json()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG_STORE_DISABLED',
+        suggestions: [
+          expect.objectContaining({
+            run: expect.objectContaining({
+              args: expect.arrayContaining(['--target', 'file']),
+            }),
+          }),
+        ],
+      },
+    });
+    const status = await run(AppConfigStatus, context, []);
+    expect(status.json()).toMatchObject({
+      result: {
+        data: { store: { name: 'none' }, hint: expect.any(String) },
+      },
+    });
+    expect(
+      (
+        await run(AppConfigUnset, context, [
+          'logging.level',
+          '--target',
+          'store',
+          '--entry',
+        ])
+      ).exitCode,
+    ).toBe(2);
+  });
+
+  it('exports, clears and imports the store', async () => {
+    const context = await storeApplication();
+    await run(AppConfigSet, context, [
+      'logging.level=debug',
+      '--target',
+      'store',
+    ]);
+    const file = path.join(context.rootDir, 'export.json');
+    const exported = await run(AppConfigStoreExport, context, ['--file', file]);
+    expect(exported.json()).toMatchObject({
+      result: { data: { entries: { 'logging.level': 'debug' }, omitted: [] } },
+    });
+    const cleared = await run(AppConfigStoreClear, context, []);
+    expect(cleared.json()).toMatchObject({
+      result: { data: { changed: ['logging.level'] } },
+    });
+    const imported = await run(AppConfigStoreImport, context, [file]);
+    expect(imported.json()).toMatchObject({
+      result: { data: { changed: ['logging.level'], takesEffect: 'now' } },
+    });
+    expect(await readFile(context.storeFile, 'utf8')).toContain('debug');
+    await writeFile(file, '{"format":"other"}');
+    expect(
+      (await run(AppConfigStoreImport, context, [file])).json(),
+    ).toMatchObject({ error: { code: 'CONFIG_EXPORT_INVALID' } });
   });
 });

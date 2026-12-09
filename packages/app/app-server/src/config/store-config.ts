@@ -56,7 +56,7 @@ export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings>
       }),
       APP_CONFIG_NODE_ID: envString('node.id', {
         description:
-          'This instance\'s id in the configuration node status. Generated when unset.',
+          "This instance's id in the configuration node status. Generated when unset.",
       }),
     },
     validate(value, context) {

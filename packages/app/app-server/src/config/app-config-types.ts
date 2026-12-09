@@ -146,11 +146,7 @@ export interface AppConfigRevisions {
 }
 
 export type AppConfigItemStatus =
-  | 'default'
-  | 'customized'
-  | 'pendingRestart'
-  | 'lockedByEnv'
-  | 'readonly';
+  'default' | 'customized' | 'pendingRestart' | 'lockedByEnv' | 'readonly';
 
 /** Where an item's value comes from once the store is left out: code defaults or a named deployment source. */
 export type AppConfigBaseSource =
@@ -191,7 +187,8 @@ export interface AppConfigAuditEvent {
   readonly metadata?: Readonly<Record<string, unknown>>;
 }
 
-export type AppConfigTakesEffect = 'now' | 'restart' | 'restartAll' | 'shadowed';
+export type AppConfigTakesEffect =
+  'now' | 'restart' | 'restartAll' | 'shadowed';
 
 export interface AppConfigUpdateOptions {
   readonly expectedRevision: string;

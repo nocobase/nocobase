@@ -15,8 +15,10 @@ import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
 import {
   isSecret,
   type AppConfigRules,
+  type AppConfigItem,
   type AppConfigProvenance,
   type AppConfigWarning,
+  type ResolvedAppConfigLayers,
 } from '@nocobase/app-server/config';
 import { isSecretPath } from '@nocobase/config/providers/env';
 import {
@@ -116,15 +118,23 @@ export interface ConfigWriteOptions extends ConfigFileOptions {
 export type ConfigWriteFlags = {
   'dry-run': Interfaces.BooleanFlag<boolean>;
   'if-revision': Interfaces.OptionFlag<string | undefined>;
+  target: Interfaces.OptionFlag<'file' | 'store'>;
 };
 
 export const configWriteFlags: ConfigWriteFlags = {
   'dry-run': Flags.boolean({
-    description: 'Preview changes without writing the file.',
+    description: 'Preview changes without writing.',
   }),
   'if-revision': Flags.string({
-    description: 'Write only if the file still has this revision.',
+    description:
+      'Write only if the target still has this revision: the file revision, or with --target store the store revision.',
   }),
+  target: Flags.option({
+    options: ['file', 'store'] as const,
+    default: 'file' as const,
+    description:
+      'file writes the deployment configuration file, the default every instance starts from. store writes the runtime configuration store, which running instances apply without a redeploy.',
+  })(),
 };
 
 export interface ConfigSnapshot {
@@ -135,6 +145,10 @@ export interface ConfigSnapshot {
   readonly rules: ReadonlyMap<string, AppConfigRules>;
   readonly provenance?: Readonly<Record<string, AppConfigProvenance>>;
   readonly warnings?: readonly AppConfigWarning[];
+  /** Each leaf with its default, status and store details, redacted. */
+  readonly items?: readonly AppConfigItem[];
+  /** The redacted layers, for explaining how one path resolves. */
+  readonly layers?: ResolvedAppConfigLayers;
 }
 
 export interface ShadowedPath {
@@ -287,6 +301,8 @@ function snapshot(
     rules: config.sectionRules(),
     provenance: config.provenance(),
     warnings,
+    items: config.items(),
+    layers: config.layers(),
   };
 }
 

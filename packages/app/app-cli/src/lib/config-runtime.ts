@@ -1,0 +1,390 @@
+// Store writes and node status read through the application itself: the runtime is loaded and its providers are
+// registered, but no server starts. A write announces itself through the application's notifier, so running instances
+// with a shared notifier apply it at once and the others at their next poll.
+import type { Application } from '@nocobase/app-server';
+import {
+  AppConfig,
+  AppConfigInvalidError,
+  configNodeStatusReaderToken,
+  configNotifierToken,
+  summarizeConfigNodes,
+  type AppConfigItem,
+  type AppConfigUpdateResult,
+  type ConfigClusterStatus,
+} from '@nocobase/app-server/config';
+import { secretsServiceToken } from '@nocobase/app-server/secrets';
+import {
+  ConfigStoreError,
+  type ConfigChange,
+  type ConfigMap,
+} from '@nocobase/config';
+
+import { CommandError } from '../command/errors.ts';
+import { nocobaseCommand } from '../command/invocation.ts';
+import { withAppInstance } from '../command/lifecycle.ts';
+import type { AppCommandContext } from '../context.ts';
+import { valueAt, isMapping } from './config-edit.ts';
+
+type Context = Pick<AppCommandContext, 'loadRuntime' | 'createApp'>;
+
+/** Applications built from a runtime carry the layered configuration with every operation. */
+function configOf(app: Application): AppConfig {
+  return app.config as AppConfig;
+}
+
+/** Errors that describe the request rather than the application, which exit 2 like other input errors. */
+const INPUT_CODES = new Set([
+  'CONFIG_PATH_NOT_WRITABLE',
+  'CONFIG_PATH_INVALID',
+  'CONFIG_TYPE_MISMATCH',
+  'CONFIG_VALUE_NOT_LEAF',
+  'CONFIG_VALUE_TOO_LARGE',
+  'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+  'CONFIG_INVALID',
+  'CONFIG_REVISION_CONFLICT',
+  'CONFIG_EXPORT_INVALID',
+]);
+
+const HINTS: Readonly<Record<string, string>> = {
+  CONFIG_PATH_NOT_WRITABLE:
+    'Run config list --status readonly to see which paths only the deployment file or environment can set, and set those with --target file.',
+  CONFIG_TYPE_MISMATCH: 'Keep the type the current value has.',
+  CONFIG_INVALID: 'Correct the value; --dry-run validates without writing.',
+  CONFIG_REVISION_CONFLICT:
+    'Read the current store revision with config status and retry with --if-revision set to it.',
+  CONFIG_STORE_UNAVAILABLE:
+    'Check the default database and apply pending migrations with db apply.',
+  CONFIG_SECRET_REQUIRES_SEALED_STORE:
+    'Configure secrets.keys, or use the database store, before storing a sensitive value.',
+};
+
+/** Exit codes follow the CLI convention: 2 for what the caller asked, 1 for what the application could not do. */
+export function configStoreCommandError(error: unknown): CommandError {
+  if (error instanceof CommandError) return error;
+  const code =
+    error instanceof AppConfigInvalidError
+      ? 'CONFIG_INVALID'
+      : error instanceof ConfigStoreError
+        ? error.code
+        : undefined;
+  if (!code)
+    return new CommandError('Could not access the configuration store.', {
+      code: 'CONFIG_STORE_UNAVAILABLE',
+      suggestions: [HINTS.CONFIG_STORE_UNAVAILABLE],
+      cause: error,
+    });
+  const details =
+    error instanceof AppConfigInvalidError
+      ? {
+          paths: error.issues
+            .filter((issue) => issue.level === 'error')
+            .map((issue) => ({ path: issue.path, reason: 'invalid' })),
+        }
+      : error instanceof ConfigStoreError && error.details
+        ? { paths: [error.details].flat() }
+        : undefined;
+  return new CommandError(
+    error instanceof AppConfigInvalidError
+      ? 'The changed configuration does not pass its validation.'
+      : (error as Error).message,
+    {
+      code,
+      exit: INPUT_CODES.has(code) ? 2 : 1,
+      suggestions: HINTS[code] ? [HINTS[code]] : [],
+      details,
+      cause: error,
+    },
+  );
+}
+
+function storeDisabled(): CommandError {
+  return new CommandError(
+    'The application has no configuration store to write: config.store.type is none, or the store plugin is not registered.',
+    {
+      code: 'CONFIG_STORE_DISABLED',
+      exit: 2,
+      suggestions: [
+        {
+          message: 'Write the deployment configuration file instead:',
+          run: nocobaseCommand([
+            'config',
+            'set',
+            '<path>=<value>',
+            '--target',
+            'file',
+          ]),
+        },
+      ],
+    },
+  );
+}
+
+/** Loads the application, attaches its configuration store and runs `fn`; the application is never started. */
+export async function withConfigStore<T>(
+  context: Context,
+  fn: (app: Application) => Promise<T>,
+): Promise<T> {
+  try {
+    return await withAppInstance(context, async (app) => {
+      app.registerProviders();
+      await app.attachConfigStore();
+      if (configOf(app).status().store.name === 'none') throw storeDisabled();
+      return fn(app);
+    });
+  } catch (error) {
+    throw configStoreCommandError(error);
+  }
+}
+
+/** Announces a committed write to running instances. Polling still delivers it when the announcement fails. */
+async function announce(app: Application, revision: string): Promise<boolean> {
+  if (!app.container.has(configNotifierToken)) return false;
+  try {
+    await app.container
+      .resolve(configNotifierToken)
+      .publish({ revision, nodeId: `cli:${process.pid}` });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export interface ConfigStoreWriteResult extends AppConfigUpdateResult {
+  readonly target: 'store';
+  /** Whether running instances were told at once; otherwise they apply the change at their next poll. */
+  readonly announced: boolean;
+}
+
+export async function writeConfigStore(
+  app: Application,
+  changes: readonly ConfigChange[],
+  options: { readonly dryRun?: boolean; readonly ifRevision?: string },
+): Promise<ConfigStoreWriteResult> {
+  const before = configOf(app).status().revision;
+  const result = await configOf(app).update(changes, {
+    expectedRevision: options.ifRevision ?? before,
+    dryRun: options.dryRun,
+    actor: 'cli',
+  });
+  const announced =
+    !result.dryRun && result.revision !== before
+      ? await announce(app, result.revision)
+      : false;
+  return { ...result, target: 'store', announced };
+}
+
+export interface ConfigStatusResult {
+  readonly store: { readonly name: string; readonly shared: boolean };
+  /** Shared node status from the store tables; absent when the store plugin is not registered or the store is off. */
+  readonly cluster?: ConfigClusterStatus;
+  readonly hint?: string;
+}
+
+/** Reads the store revision and node table directly, so it works while no instance runs. */
+export async function readConfigStatus(
+  context: Context,
+): Promise<ConfigStatusResult> {
+  try {
+    return await withAppInstance(context, async (app) => {
+      app.registerProviders();
+      await app.attachConfigStore();
+      const store = configOf(app).status().store;
+      if (
+        store.name !== 'database' ||
+        !app.container.has(configNodeStatusReaderToken)
+      )
+        return {
+          store,
+          hint:
+            store.name === 'none'
+              ? 'The configuration store is off or its plugin is not registered, so there is no shared node status. Register @nocobase/app-plugin-config and leave config.store.type at database.'
+              : 'Node status is kept only by the database store.',
+        };
+      const reader = app.container.resolve(configNodeStatusReaderToken);
+      const notifier = app.container.resolve(configNotifierToken);
+      return {
+        store,
+        cluster: summarizeConfigNodes({
+          storeRevision: await reader.storeRevision(),
+          nodes: await reader.nodes(),
+          notifier: { adapter: notifier.adapter, sharing: notifier.sharing },
+        }),
+      };
+    });
+  } catch (error) {
+    throw configStoreCommandError(error);
+  }
+}
+
+const SEALED_PURPOSE = '@nocobase/app-cli/config-store-export';
+
+/** A store export: plain values, and sensitive values sealed with the application's secrets keys. */
+export interface ConfigStoreExport {
+  readonly format: 'nocobase-config-store';
+  readonly version: 1;
+  readonly revision: string;
+  readonly entries: Readonly<Record<string, unknown>>;
+  /** Sensitive paths left out because no secrets keys could seal them. */
+  readonly omitted: readonly string[];
+}
+
+function storedEntries(app: Application): [string, unknown][] {
+  const stored = configOf(app).layers({ redacted: false }).store;
+  const entries: [string, unknown][] = [];
+  const visit = (value: unknown, key: string) => {
+    if (isMapping(value)) {
+      for (const [part, child] of Object.entries(value))
+        visit(child, key ? `${key}.${part}` : part);
+    } else if (value !== undefined) entries.push([key, value]);
+  };
+  visit(stored, '');
+  return entries;
+}
+
+export function exportConfigStore(app: Application): ConfigStoreExport {
+  const secrets = app.container.has(secretsServiceToken)
+    ? app.container.resolve(secretsServiceToken)
+    : undefined;
+  const entries: Record<string, unknown> = {};
+  const omitted: string[] = [];
+  for (const [path, value] of storedEntries(app)) {
+    if (!configOf(app).isSensitive(path, value)) {
+      entries[path] = value;
+    } else if (secrets?.ready) {
+      entries[path] = {
+        $sealed: secrets.seal(JSON.stringify(value), {
+          purpose: SEALED_PURPOSE,
+          aad: [path],
+        }),
+      };
+    } else omitted.push(path);
+  }
+  return {
+    format: 'nocobase-config-store',
+    version: 1,
+    revision: configOf(app).status().revision,
+    entries,
+    omitted,
+  };
+}
+
+export function importChanges(
+  app: Application,
+  document: unknown,
+): ConfigChange[] {
+  const invalid = (message: string) =>
+    new CommandError(message, {
+      code: 'CONFIG_EXPORT_INVALID',
+      exit: 2,
+      suggestions: [
+        'Pass a file written by config store export from an application with the same secrets keys.',
+      ],
+    });
+  if (
+    !isMapping(document) ||
+    document.format !== 'nocobase-config-store' ||
+    document.version !== 1 ||
+    !isMapping(document.entries)
+  )
+    throw invalid('The file is not a configuration store export.');
+  const secrets = app.container.has(secretsServiceToken)
+    ? app.container.resolve(secretsServiceToken)
+    : undefined;
+  return Object.entries(document.entries).map(([path, value]) => {
+    if (isMapping(value) && typeof value.$sealed === 'string') {
+      if (!secrets?.ready)
+        throw invalid(
+          `${path} is sealed, and this application has no secrets keys to open it.`,
+        );
+      try {
+        return {
+          op: 'set',
+          path,
+          value: JSON.parse(
+            secrets.open(value.$sealed, {
+              purpose: SEALED_PURPOSE,
+              aad: [path],
+            }),
+          ) as never,
+        };
+      } catch {
+        throw invalid(
+          `${path} was sealed with different secrets keys and cannot be opened.`,
+        );
+      }
+    }
+    return { op: 'set', path, value: value as never };
+  });
+}
+
+/** The stored paths at or below `prefixes`, or all of them. */
+export function storedPaths(
+  app: Application,
+  prefixes: readonly string[],
+): string[] {
+  return storedEntries(app)
+    .map(([path]) => path)
+    .filter(
+      (path) =>
+        prefixes.length === 0 ||
+        prefixes.some(
+          (prefix) => path === prefix || path.startsWith(`${prefix}.`),
+        ),
+    );
+}
+
+/** Explains how one path resolves, layer by layer, from items and redacted layers of an attached configuration. */
+export interface ConfigExplanation {
+  readonly path: string;
+  readonly layers: readonly {
+    readonly layer: 'defaults' | 'deployment' | 'store' | 'env';
+    readonly name?: string;
+    readonly value: unknown;
+  }[];
+  readonly effective: Pick<
+    AppConfigItem,
+    'value' | 'source' | 'sourceName' | 'variable' | 'status'
+  >;
+}
+
+export function explainPath(
+  layers: {
+    readonly defaults: ConfigMap;
+    readonly deployment?: readonly { name: string; values: ConfigMap }[];
+    readonly store?: ConfigMap;
+    readonly env?: ConfigMap;
+  },
+  item: AppConfigItem,
+): ConfigExplanation {
+  const present = (value: unknown) => value !== undefined;
+  const rows: ConfigExplanation['layers'][number][] = [];
+  const defaults = valueAt(layers.defaults, item.path);
+  if (present(defaults)) rows.push({ layer: 'defaults', value: defaults });
+  for (const source of layers.deployment ?? []) {
+    const value = valueAt(source.values, item.path);
+    if (present(value))
+      rows.push({ layer: 'deployment', name: source.name, value });
+  }
+  const stored = layers.store && valueAt(layers.store, item.path);
+  if (present(stored)) rows.push({ layer: 'store', value: stored });
+  const env = layers.env && valueAt(layers.env, item.path);
+  if (present(env))
+    rows.push({
+      layer: 'env',
+      ...(item.variable ? { name: item.variable } : {}),
+      value: env,
+    });
+  return {
+    path: item.path,
+    layers: item.secret
+      ? rows.map((row) => ({ ...row, value: '[redacted]' }))
+      : rows,
+    effective: {
+      value: item.value,
+      source: item.source,
+      ...(item.sourceName ? { sourceName: item.sourceName } : {}),
+      ...(item.variable ? { variable: item.variable } : {}),
+      status: item.status,
+    },
+  };
+}

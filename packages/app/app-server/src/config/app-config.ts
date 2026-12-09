@@ -1112,7 +1112,26 @@ export class AppConfig {
     const shown = this.redact(desired.raw());
     const shownStore = this.redact(stored);
     const shownBase = this.redact(base.raw());
-    const pending = new Set([...this.pendingRestart, ...this.pendingRestartAll]);
+    const pending = new Set([
+      ...this.pendingRestart,
+      ...this.pendingRestartAll,
+    ]);
+    // A secret copied into an ordinary field, such as a password repeated in a URL-free host field, stays hidden too.
+    const secretCopies = new Set<string>();
+    for (const layer of [desired.raw(), stored, base.raw()])
+      for (const [path, value] of leafEntries(layer))
+        if (
+          typeof value === 'string' &&
+          value.length >= minimumEmbeddedSecret &&
+          this.isSensitive(path, value)
+        )
+          secretCopies.add(value);
+    const hideCopies = (value: unknown): unknown =>
+      typeof value === 'string' && secretCopies.has(value)
+        ? redacted
+        : Array.isArray(value)
+          ? value.map(hideCopies)
+          : value;
     return leafEntries(desired.raw()).map(([path, raw]): AppConfigItem => {
       const [section, ...parts] = path.split('.');
       const rules = this.sections.get(section) ?? noRules;
@@ -1133,10 +1152,13 @@ export class AppConfig {
       const baseValue = configValueAt(base.raw(), path);
       const secret = this.isSensitive(path, raw);
       const reveal = (map: ConfigMap): unknown =>
-        secret ? redacted : maskCredentials(configValueAt(map, path));
+        secret
+          ? redacted
+          : hideCopies(maskCredentials(configValueAt(map, path)));
       const baseOrigin = provenanceFor(path, { ...sources, env: {} }, {});
       const reason =
-        refusal ?? (hidden && variable !== 'hostedPolicy' ? 'shadowedByEnv' : undefined);
+        refusal ??
+        (hidden && variable !== 'hostedPolicy' ? 'shadowedByEnv' : undefined);
       return {
         path,
         type:
