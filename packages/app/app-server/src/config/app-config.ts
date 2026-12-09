@@ -107,6 +107,8 @@ export class AppConfig {
   private readonly runtimeOverrides = new Map<string, ConfigMap[string]>();
   private candidate!: ConfigCandidate;
   private snapshot = emptyStore;
+  /** The latest store revision read, which can be ahead of `snapshot` after a refused reload. */
+  private observedRevision?: string;
   private store?: ConfigStore;
   private attached = false;
   private startupEnv: ConfigMap = {};
@@ -423,7 +425,7 @@ export class AppConfig {
 
   public status(): AppConfigStatus {
     return {
-      revision: this.snapshot.revision,
+      revision: this.observedRevision ?? this.snapshot.revision,
       store: {
         name: this.store?.name ?? 'none',
         shared: this.store?.shared ?? false,
@@ -466,17 +468,30 @@ export class AppConfig {
   public isSensitive(key: string, value?: unknown): boolean {
     const [section, ...parts] = key.split('.');
     const rules = this.sections.get(section) ?? noRules;
+    if (overlapsSecret(rules, parts.join('.')) || isSecretPath(key))
+      return true;
+    if (Array.isArray(value) || isConfigMapping(value))
+      return Object.entries(value).some(([part, child]) =>
+        this.isSensitive(`${key}.${part}`, child),
+      );
+    // Below a parent whose name only looks secret, such as `emailAndPassword`, a published or boolean leaf is not.
     return (
-      overlapsSecret(rules, parts.join('.')) ||
       key
         .split('.')
+        .slice(0, -1)
         .some((_part, index, all) =>
           isSecretPath(all.slice(0, index + 1).join('.')),
-        ) ||
-      ((Array.isArray(value) || isConfigMapping(value)) &&
-        Object.entries(value).some(([part, child]) =>
-          this.isSensitive(`${key}.${part}`, child),
-        ))
+        ) && !this.isPlainLeaf(key, value)
+    );
+  }
+
+  /** A leaf a parent with a secret-looking name does not hide: one a section publishes, or a boolean switch. */
+  private isPlainLeaf(key: string, value: unknown): boolean {
+    if (typeof value === 'boolean') return true;
+    const [section, ...parts] = key.split('.');
+    const relative = parts.join('.');
+    return (this.sections.get(section)?.public ?? []).some((pattern) =>
+      matchesConfigPath(pattern, relative),
     );
   }
 
@@ -697,29 +712,29 @@ export class AppConfig {
       )
         return;
       const text = String(entry);
-      // A number is protected at any length when its own field is a secret, such as a declared `pin`. A short number
-      // that only sits below a secret, such as a key's version, is not a secret and stays readable in messages.
       const ownField =
         isSecretPath(key) ||
         (declared?.secret.some((pattern) =>
           matchesConfigPath(pattern, parts.join('.')),
         ) ??
           false);
+      const declaredParent =
+        declared !== undefined && isSecret(declared, parts.join('.'));
+      // A number is protected when its own field is a secret, such as a declared `pin`, or when it sits below an object
+      // the section declares secret, such as `credentials.code`. A single digit there, such as a key's `version`, hides
+      // nothing and stays readable; so does a short number below a parent whose name only looks secret.
       if (
         typeof entry !== 'string' &&
         !ownField &&
+        !(declaredParent && text.length > 1) &&
         text.length < minimumEmbeddedSecret
       )
         return;
       secrets.add(text);
-      // A string below an object the section declares secret, such as `credentials.code`, is as protected as a
-      // declared field. A value only below a parent whose name looks secret, such as a flag under `emailAndPassword`,
-      // is masked as a whole value and keeps the validator's message.
-      const protectedValue =
-        ownField ||
-        (typeof entry === 'string' &&
-          declared !== undefined &&
-          isSecret(declared, parts.join('.')));
+      // A value below an object the section declares secret is as protected as a declared field. A value only below a
+      // parent whose name looks secret, such as a flag under `emailAndPassword`, is masked as a whole value and keeps
+      // the validator's message.
+      const protectedValue = ownField || declaredParent;
       if (protectedValue || text.length >= minimumEmbeddedSecret)
         anywhere.add(text);
       if (protectedValue && text.length < minimumEmbeddedSecret)
@@ -759,19 +774,24 @@ export class AppConfig {
   }
 
   private redact(values: ConfigMap): ConfigMap {
-    const visit = (value: ConfigValue, key: string): ConfigValue => {
+    const visit = (
+      value: ConfigValue,
+      key: string,
+      namedSecret = false,
+    ): ConfigValue => {
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section);
-      if (
-        key &&
-        (isSecretPath(key) || (rules && isSecret(rules, parts.join('.'))))
-      )
-        return redacted;
+      if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
+      // A mapping whose name only looks secret, such as `emailAndPassword`, keeps its published and boolean leaves
+      // visible and hides the rest. A declared secret, a secret-looking list and their contents stay hidden whole.
+      const looksSecret = namedSecret || (key !== '' && isSecretPath(key));
+      if (looksSecret && !isConfigMapping(value))
+        return this.isPlainLeaf(key, value) ? value : redacted;
       if (isConfigMapping(value))
         return Object.fromEntries(
           Object.entries(value).map(([part, child]) => [
             part,
-            visit(child, key ? `${key}.${part}` : part),
+            visit(child, key ? `${key}.${part}` : part, looksSecret),
           ]),
         );
       if (Array.isArray(value))
@@ -1009,10 +1029,14 @@ export class AppConfig {
     const diff = this.diff(candidate);
     const issues = await this.validateTransition(candidate, diff);
     this.issues = issues.filter((issue) => issue.level === 'error');
-    this.snapshot = snapshot;
     this.warnings = [...candidate.warnings, ...warningsOf(issues)];
     this.reportWarnings(this.warnings);
+    // A refused snapshot never becomes the base for later default merges or previews. Its revision is still reported,
+    // so a caller can write a correction against the store's current revision.
+    this.observedRevision = snapshot.revision;
     if (this.issues.length > 0) throw new AppConfigInvalidError(issues);
+    this.snapshot = snapshot;
+    this.observedRevision = undefined;
     const before = this.requireCurrent();
     const changedNamespaces = [
       ...new Set(diff.applied.map((key) => key.split('.')[0])),

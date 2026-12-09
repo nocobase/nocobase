@@ -350,66 +350,131 @@ describe('runtime configuration', () => {
     );
   });
 
-  it('hides short values below a declared secret object but keeps messages below secret-looking names', async () => {
+  it.each(['x9z', 456])(
+    'hides the short value %s below a declared secret object but keeps messages below secret-looking names',
+    async (code) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: {},
+              secret: ['credentials'],
+              validate: (
+                value: {
+                  credentials: { code: string | number; version: number };
+                  emailAndPassword: { disableSignUp: unknown };
+                },
+                context,
+              ) => {
+                const { code } = value.credentials;
+                context.error('credentials.code', `code ${code} is rejected.`, {
+                  fix: `Replace ${code}.`,
+                });
+                context.warning(
+                  '',
+                  `ref-${code}! looks reused at version ${value.credentials.version}.`,
+                  { fix: `Rotate key${code}.` },
+                );
+                if (typeof value.emailAndPassword.disableSignUp !== 'boolean')
+                  context.error(
+                    'emailAndPassword.disableSignUp',
+                    'must be true or false.',
+                  );
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({
+        feature: {
+          credentials: { code, version: 2 },
+          emailAndPassword: { disableSignUp: 'yes' },
+        },
+      });
+      const issues = await config.validate();
+      expect(JSON.stringify(issues)).not.toContain(String(code));
+      expect(issues).toEqual([
+        {
+          level: 'error',
+          path: 'feature.credentials.code',
+          message: 'has an invalid value.',
+        },
+        {
+          level: 'warning',
+          path: 'feature',
+          message: 'ref-[redacted]! looks reused at version 2.',
+          fix: 'Rotate key[redacted].',
+        },
+        {
+          level: 'error',
+          path: 'feature.emailAndPassword.disableSignUp',
+          message: 'must be true or false.',
+        },
+      ]);
+    },
+  );
+
+  it('shows published and boolean leaves below a secret-looking name and hides the rest', async () => {
     const config = new AppConfig();
     await config.loadAll();
     config.defineSections(
       new Map([
         [
-          'feature',
+          'auth',
           defineAppConfig({
             defaults: {},
-            secret: ['credentials'],
-            validate: (
-              value: {
-                credentials: { code: string };
-                emailAndPassword: { disableSignUp: unknown };
-              },
-              context,
-            ) => {
-              const { code } = value.credentials;
-              context.error('credentials.code', `code ${code} is rejected.`, {
-                fix: `Replace ${code}.`,
-              });
-              context.warning('', `ref-${code}! looks reused.`, {
-                fix: `Rotate key${code}.`,
-              });
-              if (typeof value.emailAndPassword.disableSignUp !== 'boolean')
-                context.error(
-                  'emailAndPassword.disableSignUp',
-                  'must be true or false.',
-                );
-            },
+            writable: true,
+            public: [
+              'emailAndPassword.enabled',
+              'emailAndPassword.disableSignUp',
+            ],
+            secret: ['oauth'],
           }).rules!,
         ],
       ]),
     );
     config.mergeDefaults({
-      feature: {
-        credentials: { code: 'x9z' },
-        emailAndPassword: { disableSignUp: 'yes' },
+      auth: {
+        emailAndPassword: {
+          enabled: true,
+          disableSignUp: false,
+          pepper: 'private-pepper',
+          strict: true,
+        },
+        apiKeys: { main: 'private-key' },
+        passwords: ['private-a'],
+        oauth: { enabled: true },
       },
     });
-    const issues = await config.validate();
-    expect(JSON.stringify(issues)).not.toContain('x9z');
-    expect(issues).toEqual([
-      {
-        level: 'error',
-        path: 'feature.credentials.code',
-        message: 'has an invalid value.',
+    const expected = {
+      auth: {
+        emailAndPassword: {
+          enabled: true,
+          disableSignUp: false,
+          pepper: '[redacted]',
+          strict: true,
+        },
+        apiKeys: { main: '[redacted]' },
+        passwords: '[redacted]',
+        oauth: '[redacted]',
       },
-      {
-        level: 'warning',
-        path: 'feature',
-        message: 'ref-[redacted]! looks reused.',
-        fix: 'Rotate key[redacted].',
-      },
-      {
-        level: 'error',
-        path: 'feature.emailAndPassword.disableSignUp',
-        message: 'must be true or false.',
-      },
-    ]);
+    };
+    expect(config.desired()).toEqual(expected);
+    expect(config.layers().defaults).toEqual(expected);
+    expect(config.publicValues()).toEqual({
+      auth: { emailAndPassword: { enabled: true, disableSignUp: false } },
+    });
+    expect(config.isSensitive('auth.emailAndPassword.enabled')).toBe(false);
+    expect(config.isSensitive('auth.emailAndPassword.strict', true)).toBe(
+      false,
+    );
+    expect(config.isSensitive('auth.emailAndPassword.pepper', 'x')).toBe(true);
+    expect(config.isSensitive('auth.emailAndPassword')).toBe(true);
+    expect(config.isSensitive('auth.oauth.enabled', true)).toBe(true);
+    expect(config.isSensitive('auth.apiKeys.main', 'x')).toBe(true);
   });
 
   it.each([7654321, 123])(
@@ -707,6 +772,64 @@ describe('runtime configuration', () => {
       },
     ]);
     expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('keeps the accepted store snapshot after a refused reload and lets a write repair it', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'sample',
+          defineAppConfig({
+            defaults: { count: 0 },
+            writable: true,
+            apply: 'live',
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ sample: { count: 0 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    const store = memoryStore();
+    await config.attachStore(store);
+    await config.update([{ op: 'set', path: 'sample.count', value: 1 }], {
+      expectedRevision: '0',
+    });
+    // Another writer stores a value the validator refuses.
+    await store.write([{ op: 'set', path: 'sample.count', value: -1 }], {
+      expectedRevision: '1',
+    });
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status()).toMatchObject({
+      revision: '2',
+      errors: [expect.objectContaining({ path: 'sample.count' })],
+    });
+    expect(config.get('sample.count')).toBe(1);
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    // Merging another section's defaults rebuilds from the accepted snapshot, not the refused one.
+    config.mergeDefaults({ other: { enabled: true } });
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    expect(config.layers().store).toEqual({ sample: { count: 1 } });
+    // The reported revision is the store's, so a correction passes the revision check and a stale one does not.
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: config.status().revision,
+      }),
+    ).resolves.toMatchObject({ revision: '3', applied: ['sample.count'] });
+    expect(config.get('sample.count')).toBe(3);
+    expect(config.status()).toMatchObject({ revision: '3', errors: [] });
   });
 
   it('runs a single trailing reconcile for concurrent reload requests', async () => {
