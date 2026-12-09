@@ -55,6 +55,7 @@ export interface IntegrationView {
   readonly webhook: boolean;
   readonly longLived: boolean;
   readonly testable: boolean;
+  readonly context: Record<string, unknown> | null;
   readonly config: IntegrationConfigView | null;
 }
 
@@ -254,6 +255,10 @@ export const IntegrationSchema: z.ZodType<IntegrationView> = z
     testable: z.boolean().meta({
       description:
         'Whether its connections can be tested; one that cannot shows as configured once saved.',
+    }),
+    context: jsonObject.nullable().meta({
+      description:
+        'What its settings form needs from the server, such as an OAuth callback address; never a secret.',
     }),
     config: IntegrationConfigSchema.nullable().meta({
       description:

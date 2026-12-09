@@ -142,6 +142,7 @@ const koKR: IntegrationsResource = {
     pullRequests: 'PR',
     code: '코드',
     notifications: '알림',
+    mail: 'Mail',
   },
   capabilities: {
     title: '기능',

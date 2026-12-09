@@ -141,6 +141,7 @@ const viVN: IntegrationsResource = {
     pullRequests: 'Pull request',
     code: 'Mã nguồn',
     notifications: 'Thông báo',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Chức năng',

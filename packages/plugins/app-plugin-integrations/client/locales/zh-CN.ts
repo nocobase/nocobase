@@ -132,6 +132,7 @@ const zhCN: IntegrationsResource = {
     pullRequests: 'PR',
     code: '代码',
     notifications: '通知',
+    mail: '邮件',
   },
   capabilities: {
     title: '功能',

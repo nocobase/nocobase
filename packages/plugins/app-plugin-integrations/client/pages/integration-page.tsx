@@ -666,6 +666,7 @@ function StaticEntryPanel({
               errors={{}}
               disabled
               name={entry.name}
+              context={kind.definition?.context ?? {}}
             />
           </fieldset>
         ) : null}

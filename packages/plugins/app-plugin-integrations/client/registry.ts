@@ -50,6 +50,8 @@ export interface IntegrationFormProps {
    * variable wins over anything saved, so the form shows them locked.
    */
   readonly lockedFields?: Readonly<Record<string, string>>;
+  /** What the integration's server side tells its form (`clientContext`), such as an OAuth callback address. */
+  readonly context?: Readonly<Record<string, unknown>>;
 }
 
 /**

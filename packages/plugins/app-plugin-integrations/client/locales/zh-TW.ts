@@ -133,6 +133,7 @@ const zhTW: IntegrationsResource = {
     pullRequests: 'PR',
     code: '程式碼',
     notifications: '通知',
+    mail: '郵件',
   },
   capabilities: {
     title: '功能',

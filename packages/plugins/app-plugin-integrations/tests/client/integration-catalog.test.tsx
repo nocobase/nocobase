@@ -75,6 +75,7 @@ const definitions: IntegrationView[] = ['svc-oauth', 'svc-server'].map(
     webhook: false,
     longLived: false,
     testable: false,
+    context: null,
     config: {
       path: 'mail.providers',
       entries: 'named',

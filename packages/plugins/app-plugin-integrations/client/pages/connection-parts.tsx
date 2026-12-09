@@ -1035,6 +1035,7 @@ export function ConnectionEditor({
             disabled={busy}
             name={named ? name : null}
             lockedFields={lockedFields}
+            context={definition?.context ?? {}}
           />
         ) : mode === 'edit' ? (
           <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>

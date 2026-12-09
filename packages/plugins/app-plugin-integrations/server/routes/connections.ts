@@ -201,6 +201,7 @@ export function createConnectionsRoutes(
 
   const integrationView = async (
     integration: IntegrationDefinition,
+    origin: string,
   ): Promise<IntegrationView> => {
     const entries = config.staticEntries(integration);
     const usage = await config.usage(
@@ -222,6 +223,9 @@ export function createConnectionsRoutes(
       webhook: Boolean(integration.webhook),
       longLived: integration.start !== undefined,
       testable: integration.test !== undefined,
+      context: integration.clientContext
+        ? { ...(await integration.clientContext({ origin })) }
+        : null,
       config: integration.config
         ? {
             path: integration.config.path,
@@ -304,7 +308,11 @@ export function createConnectionsRoutes(
     }),
     async (context) => {
       const data = await Promise.all(
-        integrations.list().map((integration) => integrationView(integration)),
+        integrations
+          .list()
+          .map((integration) =>
+            integrationView(integration, new URL(context.req.url).origin),
+          ),
       );
       return context.json({ data, meta: { total: data.length } });
     },

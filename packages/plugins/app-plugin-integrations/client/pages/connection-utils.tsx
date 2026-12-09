@@ -146,6 +146,7 @@ const PURPOSES = new Set([
   'pullRequests',
   'code',
   'notifications',
+  'mail',
 ]);
 
 /** A purpose's name: the integration's own where its form gives one (Jira's work items for `issues`), else this plugin's. */

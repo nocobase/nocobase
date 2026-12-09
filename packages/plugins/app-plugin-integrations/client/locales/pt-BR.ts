@@ -143,6 +143,7 @@ const ptBR: IntegrationsResource = {
     pullRequests: 'Pull requests',
     code: 'Código',
     notifications: 'Notificações',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Funções',

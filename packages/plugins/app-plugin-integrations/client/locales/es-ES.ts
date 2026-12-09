@@ -143,6 +143,7 @@ const esES: IntegrationsResource = {
     pullRequests: 'Pull requests',
     code: 'Código',
     notifications: 'Notificaciones',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Funciones',

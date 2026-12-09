@@ -141,6 +141,7 @@ const enUS = {
     pullRequests: 'Pull requests',
     code: 'Code',
     notifications: 'Notifications',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Capabilities',

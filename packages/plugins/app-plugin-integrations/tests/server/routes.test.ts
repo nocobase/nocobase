@@ -478,6 +478,7 @@ describe('connections routes', () => {
       webhook: false,
       longLived: false,
       testable: false,
+      context: null,
       config: {
         path: 'mail.providers',
         entries: 'named',

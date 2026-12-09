@@ -145,6 +145,7 @@ const deDE: IntegrationsResource = {
     pullRequests: 'Pull Requests',
     code: 'Code',
     notifications: 'Benachrichtigungen',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Funktionen',

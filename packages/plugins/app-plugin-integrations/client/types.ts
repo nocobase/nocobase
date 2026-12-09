@@ -57,6 +57,8 @@ export interface IntegrationView {
   readonly longLived: boolean;
   /** Whether its connections can be tested; one that cannot shows as configured once saved. */
   readonly testable: boolean;
+  /** What its settings form needs from the server, such as an OAuth callback address. */
+  readonly context: Readonly<Record<string, unknown>> | null;
   /** Where it keeps its connections in the application configuration; null for one that keeps them to itself. */
   readonly config: IntegrationConfigView | null;
 }

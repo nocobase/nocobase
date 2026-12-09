@@ -141,6 +141,7 @@ const jaJP: IntegrationsResource = {
     pullRequests: 'PR',
     code: 'コード',
     notifications: '通知',
+    mail: 'Mail',
   },
   capabilities: {
     title: '機能',

@@ -142,6 +142,7 @@ const idID: IntegrationsResource = {
     pullRequests: 'Pull request',
     code: 'Kode',
     notifications: 'Notifikasi',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Fungsi',

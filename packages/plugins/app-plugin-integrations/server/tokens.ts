@@ -180,6 +180,15 @@ export interface IntegrationDefinition {
    */
   usage?(names: readonly string[]): Promise<Readonly<Record<string, number>>>;
   /**
+   * What the integration's settings form needs to know from the server and nothing secret, such as the OAuth callback
+   * address to enter in a provider's console. `origin` is the address the browser asking is at.
+   */
+  clientContext?(request: {
+    readonly origin: string;
+  }):
+    | Readonly<Record<string, unknown>>
+    | Promise<Readonly<Record<string, unknown>>>;
+  /**
    * Checks the credentials against the integration; also run before every scheduled run. Without it the integration
    * has nothing to test: its connections show as configured once saved.
    */

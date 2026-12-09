@@ -142,6 +142,7 @@ const ruRU: IntegrationsResource = {
     pullRequests: 'Pull Request',
     code: 'Код',
     notifications: 'Уведомления',
+    mail: 'Mail',
   },
   capabilities: {
     title: 'Функции',
