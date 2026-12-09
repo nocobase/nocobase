@@ -103,7 +103,7 @@ async function createApplication(
         defaults: { providers: { main: { driver: 'memory' } } },
       }),
       database: defineAppConfig({
-        defaults: { connections: { main: { dialect: 'sqlite' } } },
+        defaults: { connections: { main: { database: 'example' } } },
       }),
       notification: defineAppConfig({ defaults: {} }),
       i18n: defineAppConfig({ defaults: {} }),
