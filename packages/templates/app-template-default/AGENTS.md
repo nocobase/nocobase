@@ -20,7 +20,7 @@ This file stays at most 32 KB and must not grow without bound, because every age
 
 ## Load the development skills
 
-**Frontend pages:** before writing any page or component, read [the UI baseline](.agents/skills/nocobase-app-development/references/frontend/ui-baseline.md), start from the example it names, and run its checks before finishing.
+**Frontend pages:** before writing any page or component, read [the UI baseline](.agents/skills/nocobase-app-development/references/frontend/ui-baseline.md), start from the example it names, take components from the UI Library before composing your own, and run its checks before finishing.
 
 For creating or maintaining a plugin in this App, read [the project plugin development Skill](.agents/skills/nocobase-app-plugin-development/SKILL.md). It ships with `@nocobase/app-skills`; do not install a global copy. If an older global Skill has the same name, read this project's file by path and follow the upgrade Skill's migration guidance to retire the global copy after verifying the replacement.
 

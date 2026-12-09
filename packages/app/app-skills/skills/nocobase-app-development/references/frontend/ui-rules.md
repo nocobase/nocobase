@@ -38,6 +38,8 @@ A failed Must fails the delivery. "Lint" and "checker" are checked by `pnpm lint
 | M3.2  | Everything the desktop page does works on a phone by touch: search, filters, sort, paging, create, edit, row and status actions; nothing needs hover, double-click, right-click or drag | browser          | `list.tsx` (`renderCard`, phone Sort menu)  |
 | M6.5  | A form can be filled and submitted on a phone: its submit button stays reachable and the keyboard covers neither the current field nor the footer                                       | browser          | `form-dialog.tsx` (`RouteDialog` footer)    |
 
+N1 also means: a component the UI Library already has is installed and used, not written again (checked in review; [the UI baseline](ui-baseline.md) gives the order).
+
 Also enforced by the checker, without being Must rules: no arbitrary font size, spacing, radius or shadow values such as `text-[13px]`, `p-[7px]` or `rounded-[5px]` (F2, F3, F4).
 
 ## Should: checked by the quality module (26)

@@ -1,5 +1,10 @@
 # UI baseline (every frontend page must meet it)
 
+1. **Page**: copy the [UI reference](../../assets/ui-reference/INDEX.md) page of the same type and learn its composition: routes, data, failure handling, phones.
+2. **Components**: take each one from the template's `client/components/` or the UI Library first: `pnpm exec shadcn search @nocobase -q <word>` (offline, [`ui-library.md`](references/ui-library.md)), read its `-demo`, then `yes n | pnpm exec shadcn add @nocobase/<item>`.
+3. **Neither has it**: compose the shadcn primitives in `client/components/ui/`, adding a missing primitive with the CLI ([`shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest)).
+4. **Never hand-write** a native control or bring in another UI library ([`styling.md`](references/styling.md#3-use-shadcn) has the details).
+
 Read this file before starting any page. Then open the UI reference file named for your page type below and copy it, changing only the model and fields; do not write a page from scratch. The [index](../../assets/ui-reference/INDEX.md) lists every pattern and component. In an application the example is under `.agents/skills/nocobase-app-development/assets/ui-reference/`, pages in `client/pages/ui-reference/`.
 
 ## Lists: open `list.tsx`

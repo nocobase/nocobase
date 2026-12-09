@@ -1,10 +1,10 @@
 # Component selection and source review
 
-Apply this order to application and plugin UI before writing interaction code:
+Apply the order at the top of [the UI baseline](ui-baseline.md) to application and plugin UI before writing interaction code; [section 3 of `styling.md`](references/styling.md#3-use-shadcn) has the commands. What each step means for the source you write:
 
-1. Reuse an existing business component or supported NocoBase composition that already provides the behavior, such as `DataTable`, `DatePicker` or a route overlay. Inspect its source and reuse its underlying shadcn primitives. A plugin uses its own components or public exports, never private host imports.
-2. Reuse the owning package's installed shadcn primitive. Inspect its actual API and variants instead of rebuilding the interaction to match a screenshot.
-3. If the primitive is missing, add it from the configured registry using the owning Skill's commands. Missing installation is not a reason to hand-write a substitute. Follow [section 1 of `shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest); plugins use their component generation instructions.
+1. Reuse an existing business component or supported NocoBase composition that already provides the behavior, such as `DataTable`, `DatePicker` or a route overlay, or install the UI Library item that does. Inspect its source and reuse its underlying shadcn primitives. A plugin uses its own components or public exports, never private host imports.
+2. Otherwise reuse the owning package's installed shadcn primitive. Inspect its actual API and variants instead of rebuilding the interaction to match a screenshot.
+3. If the primitive is missing, add it from the configured registry: missing installation is not a reason to hand-write a substitute ([section 1 of `shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest); plugins use their component generation instructions).
 4. Compose a business-specific component from those primitives when needed. Implement a custom primitive only when existing components and composition cannot provide the required behavior, or an explicit user instruction requires it. Record the gap, alternatives considered, owner, scope and behavior to verify. Keep reasonable semantic HTML for document structure; a `main`, `form`, `label`, navigation link or layout container does not need a shadcn replacement.
 
 A UI reference authorizes its visual requirements, not an automatic replacement of the component foundation. For example, implement a blue rounded action with `Button` tokens/variants; do not create a second button interaction. A custom wrapper's name does not prove reuse: follow its imports to the primitive. Preserve a confirmed native/specialized interaction when justified; do not force an unrelated shadcn widget onto it.
