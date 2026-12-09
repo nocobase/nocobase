@@ -519,7 +519,8 @@ export class AppConfig {
           ),
         );
       }
-      for (const section of this.earlyReads) {
+      // Without a store an early read cannot miss a stored value.
+      for (const section of store ? this.earlyReads : []) {
         startupWarnings.push(
           warning(
             'CONFIG_READ_BEFORE_STORE',

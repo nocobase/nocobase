@@ -18,7 +18,9 @@ export async function inspectConfigStore(
   if (!createApp) return [];
   const { config, paths } = runtime;
   const type =
-    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'database';
+    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
+  // The store is off by default: nothing is read and there is nothing to report.
+  if (type === 'none') return [];
   const database = config.get<AppDatabaseConfig>('database');
   if (type === 'database') {
     if (

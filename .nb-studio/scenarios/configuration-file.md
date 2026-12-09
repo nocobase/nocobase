@@ -46,28 +46,33 @@ function: Application configuration file
   },
   {
     "key": "configuration-file.runtime-live",
-    "title": "An application developer changes a running application's log level",
+    "title": "With the configuration store enabled, an application developer changes a running application's log level",
     "expected": "The running application writes debug log entries as soon as the runtime update succeeds."
   },
   {
     "key": "configuration-file.runtime-restart",
-    "title": "An application developer schedules a configuration change for the next restart",
+    "title": "With the configuration store enabled, an application developer schedules a configuration change for the next restart",
     "expected": "The application uses the saved value after restarting, and reports it as pending before restarting."
   },
   {
     "key": "configuration-file.runtime-unset",
-    "title": "An application developer removes a stored override",
+    "title": "With the configuration store enabled, an application developer removes a stored override",
     "expected": "The setting falls back to the value provided by deployment configuration or the code default."
   },
   {
     "key": "configuration-file.runtime-conflict",
-    "title": "An application developer avoids overwriting a concurrent runtime edit",
+    "title": "With the configuration store enabled, an application developer avoids overwriting a concurrent runtime edit",
     "expected": "The second write using the same revision is refused and the first write remains stored."
   },
   {
     "key": "configuration-file.yaml-store-shadowed",
-    "title": "An operator checks whether a YAML edit will change a stored setting",
+    "title": "With the configuration store enabled, an operator checks whether a YAML edit will change a stored setting",
     "expected": "The CLI names the application store as the source that overrides the edited YAML value."
+  },
+  {
+    "key": "configuration-file.store-off-default",
+    "title": "An operator runs a new application without enabling the configuration store",
+    "expected": "The application starts normally, `config get` shows no store source, `config check` reports no store warning, and a runtime write is refused because the store is disabled."
   }
 ]
 ```

@@ -26,7 +26,7 @@ export const configStoreToken: ServiceToken<ConfigStore> =
 export const defineConfigStoreSettings: AppConfigFactory<AppConfigStoreSettings> =
   defineAppConfig<AppConfigStoreSettings>({
     bootstrap: true,
-    defaults: { store: { type: 'database', shared: false }, locked: [] },
+    defaults: { store: { type: 'none', shared: false }, locked: [] },
     env: {
       APP_CONFIG_STORE: envString('store.type', {
         description:
@@ -65,7 +65,7 @@ export function resolveConfigStoreType(
   managedConfig: boolean,
 ): NonNullable<NonNullable<AppConfigStoreSettings['store']>['type']> {
   const type =
-    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'database';
+    config.get<AppConfigStoreSettings>('config')?.store?.type ?? 'none';
   if (type === 'file' && managedConfig) {
     throw new ConfigStoreError(
       'CONFIG_STORE_FILE_UNDER_HOST',

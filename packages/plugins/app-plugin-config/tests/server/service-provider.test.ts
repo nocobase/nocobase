@@ -80,8 +80,47 @@ const start = (options: StandaloneServerOptions) =>
     },
   });
 
-it('persists a revisioned batch and seals secrets across application restarts', async () => {
+it('keeps the store off by default while creating its tables', async () => {
   const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    expect(config.status!()).toMatchObject({
+      store: { name: 'none' },
+      warnings: [],
+    });
+    await expect(
+      config.update!([{ op: 'set', path: entryPath, value: 'stored' }], {
+        expectedRevision: config.status!().revision,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_DISABLED',
+      details: [{ path: entryPath, reason: 'storeDisabled' }],
+    });
+    expect(config.get('feature.label')).toBe('deployment');
+    expect(config.provenance!('feature.label')).toEqual({ source: 'defaults' });
+    await expect(
+      fixture.connection.query
+        .selectFrom('configMeta')
+        .select(['id'])
+        .execute(),
+    ).resolves.toEqual(qualitySeed.entities.configMeta);
+    await expect(
+      fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['path'])
+        .execute(),
+    ).resolves.toEqual([]);
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('persists a revisioned batch and seals secrets across application restarts', async () => {
+  const env = {
+    SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}`,
+    APP_CONFIG_STORE: 'database',
+  };
   const fixture = await createTestApp({ createServer: start, server: { env } });
   try {
     const { config } = fixture.application;

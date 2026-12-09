@@ -306,10 +306,11 @@ logging:
     # Set true for human-readable terminal output.
     pretty: false
 
-# The application store defaults to database. Configure this section only as a deployment operator.
+# The runtime configuration store is off by default (none). Set type to database or file, or APP_CONFIG_STORE, to turn
+# it on. Configure this section only as a deployment operator.
 # config:
 #   store:
-#     type: file # database, file, or none. Hosted configuration requires database or none.
+#     type: database # none (default), database, or file. Hosted configuration requires database or none.
 #     path: storage/config-store.yml
 #     shared: false
 #   locked: [logging.level]
