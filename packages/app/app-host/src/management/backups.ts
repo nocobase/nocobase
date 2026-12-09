@@ -174,6 +174,8 @@ export class HostBackups {
       readonly backupId: string;
       readonly sha256?: string;
       readonly deployment: HostDeploymentSpec;
+      /** The restore operation's ID, which names the copy of its configuration a retry deploys. */
+      readonly operationId?: string;
       readonly checkpoint?: OperationCheckpoint;
       /** Deploys the App once its data is restored. */
       readonly deploy: (spec: HostDeploymentSpec) => Promise<HostStatus>;
@@ -185,62 +187,135 @@ export class HostBackups {
       throw new Error(
         `The deployment to restore must be one of App "${appId}"`,
       );
+    if (options.operationId !== undefined)
+      assertOperationId(options.operationId);
     return this.locked(appId, async () => {
       const previous = options.checkpoint?.previous;
-      // The configuration is read once and checked against the backup here, then carried inline: the check, the
-      // restore command, the App started afterwards and a retry from the checkpoint all use these same bytes, also
-      // when the deployment names a file that changes meanwhile.
-      const backup = await this.read(appId, options.backupId);
-      const pinned = backup
-        ? await this.pinnedDeployment(backup, options.deployment)
-        : { deployment: options.deployment };
-      const { deployment } = pinned;
-      let restore: Record<string, unknown>;
-      if (previous?.name === RESTORED) {
-        if (pinned.mismatch) throw pinned.mismatch;
-        restore =
-          (previous.result as { restore?: Record<string, unknown> } | null)
-            ?.restore ?? {};
-      } else
-        restore = await this.restoreData(appId, {
-          ...options,
-          deployment,
-          ...(pinned.mismatch ? { mismatch: pinned.mismatch } : {}),
-        });
-      const status = await options.deploy(deployment);
-      const deployed = status.deployments.find(
-        (deployment) => deployment.appId === appId,
-      );
-      if (!deployed || deployed.observedState === 'failed')
-        throw new HostManagementError(
-          `The backup was restored, but App "${appId}" did not start: ${deployed?.error ?? 'the Host did not report it'}`,
-          'RESTORE_START_FAILED',
-          { restore, deployment: deployed ?? null },
+      const copy = options.operationId
+        ? this.restoreConfigPath(appId, options.operationId)
+        : undefined;
+      try {
+        let deployment: HostDeploymentSpec;
+        let restore: Record<string, unknown>;
+        if (previous?.name === RESTORED) {
+          // A retry only deploys the App, with the configuration the first run checked and restored the data with.
+          const result = previous.result as {
+            restore?: Record<string, unknown>;
+            config?: { sha256: string; revision: string };
+          } | null;
+          restore = result?.restore ?? {};
+          deployment = result?.config
+            ? await this.checkedDeployment(
+                options.deployment,
+                result.config,
+                copy,
+              )
+            : options.deployment;
+        } else {
+          // The configuration is read once and checked against the backup, then carried inline and kept as a copy:
+          // the check, the restore command, the App started afterwards and a retry all use these same bytes, also
+          // when the deployment names a file that changes meanwhile or the backup is deleted.
+          const backup = await this.read(appId, options.backupId);
+          const pinned = await this.pinnedDeployment(
+            backup,
+            options.deployment,
+          );
+          deployment = pinned.deployment;
+          restore = await this.restoreData(appId, {
+            ...options,
+            deployment,
+            ...(copy ? { copy } : {}),
+            ...(pinned.mismatch ? { mismatch: pinned.mismatch } : {}),
+          });
+        }
+        const status = await options.deploy(deployment);
+        const deployed = status.deployments.find(
+          (deployment) => deployment.appId === appId,
         );
-      return { restore, status };
+        if (!deployed || deployed.observedState === 'failed')
+          throw new HostManagementError(
+            `The backup was restored, but App "${appId}" did not start: ${deployed?.error ?? 'the Host did not report it'}`,
+            'RESTORE_START_FAILED',
+            { restore, deployment: deployed ?? null },
+          );
+        return { restore, status };
+      } finally {
+        // Kept only when the Host stops meanwhile, for the retry of the operation it leaves interrupted.
+        if (copy) await rm(copy, { force: true });
+      }
     });
   }
 
+  /** Where a restore keeps the configuration it checked, for a retry: `<volumes>/<app>/restores/<operation>.yml`. */
+  private restoreConfigPath(appId: string, operationId: string): string {
+    return path.join(
+      this.options.volumesDir,
+      appId,
+      'restores',
+      `${operationId}.yml`,
+    );
+  }
+
   /**
-   * The deployment a restore runs with: for a backup that records its configuration (`configSha256`), the deployment's
-   * configuration, inline or in the file it names, read once and carried inline from then on, with `mismatch` when it
-   * is other configuration than the backup's (another revision of the same is accepted).
+   * The deployment a retry deploys: the configuration the first run checked, from its copy, which must still hold
+   * what was checked. Refused before the App starts when the copy is missing or holds something else.
+   */
+  private async checkedDeployment(
+    deployment: HostDeploymentSpec,
+    checked: { readonly sha256: string; readonly revision: string },
+    copy: string | undefined,
+  ): Promise<HostDeploymentSpec> {
+    const content = copy
+      ? await readFile(copy, 'utf8').catch(() => null)
+      : null;
+    if (content === null)
+      throw new HostManagementError(
+        `The configuration this restore was checked with is no longer on this Host; the App is not started with another`,
+        'RESTORE_CONFIG_MISSING',
+        { revision: checked.revision },
+      );
+    if (configDigest(content) !== checked.sha256)
+      throw new HostManagementError(
+        `The configuration this restore was checked with has changed on this Host; the App is not started with it`,
+        'BACKUP_CONFIG_MISMATCH',
+        { revision: checked.revision },
+      );
+    return {
+      ...deployment,
+      config: { provider: 'file', content, revision: checked.revision },
+    };
+  }
+
+  /**
+   * The deployment a restore runs with: its configuration, inline or in the file it names, read once and carried inline
+   * from then on, with `mismatch` when the backup records other configuration (`configSha256`; another revision of the
+   * same is accepted).
    */
   private async pinnedDeployment(
-    backup: HostBackup,
+    backup: HostBackup | null,
     deployment: HostDeploymentSpec,
   ): Promise<{
     readonly deployment: HostDeploymentSpec;
     readonly mismatch?: HostManagementError;
   }> {
-    if (backup.configSha256 === undefined) return { deployment };
     const revision = deployment.config
       ? (deployment.config.revision ?? deployment.id)
       : undefined;
     const content =
-      await this.options.reconciler.deploymentConfigContent(deployment);
+      revision === undefined
+        ? undefined
+        : await this.options.reconciler.deploymentConfigContent(deployment);
     if (content === undefined || revision === undefined)
-      return { deployment, mismatch: configMismatch(backup, revision) };
+      return backup?.configSha256 === undefined
+        ? { deployment }
+        : { deployment, mismatch: configMismatch(backup, revision) };
+    if (backup?.configSha256 === undefined)
+      return {
+        deployment: {
+          ...deployment,
+          config: { provider: 'file', content, revision },
+        },
+      };
     return {
       deployment: {
         ...deployment,
@@ -261,6 +336,8 @@ export class HostBackups {
       readonly checkpoint?: OperationCheckpoint;
       /** The deployment carries other configuration than the backup's: refused once the other checks passed. */
       readonly mismatch?: HostManagementError;
+      /** Where to keep the checked configuration for a retry. */
+      readonly copy?: string;
     },
   ): Promise<Record<string, unknown>> {
     const backup = await this.read(appId, options.backupId);
@@ -307,15 +384,22 @@ export class HostBackups {
       : undefined;
     // Refused while the App still runs.
     if (options.mismatch) throw options.mismatch;
+    const content = options.deployment.config?.content;
+    const checked =
+      content !== undefined
+        ? {
+            sha256: configDigest(content),
+            revision:
+              options.deployment.config!.revision ?? options.deployment.id,
+          }
+        : undefined;
+    if (checked && options.copy) await writePrivate(options.copy, content!);
     await this.options.reconciler.stopForRestore(appId);
     // The command, and the deployment after it, run with the file written here: checked again, as it is what counts.
     const prepared = await this.options.reconciler.restoreDefinition(
       options.deployment,
     );
-    if (
-      backup.configSha256 !== undefined &&
-      prepared.configSha256 !== backup.configSha256
-    )
+    if (prepared.configSha256 !== (checked?.sha256 ?? prepared.configSha256))
       throw configMismatch(backup, deploymentRevision);
     const runner = await this.runnerFor(prepared.definition);
     const restore = (await runCommand(runner, [
@@ -326,7 +410,12 @@ export class HostBackups {
       sha256,
       '--json',
     ])) as Record<string, unknown>;
-    await options.checkpoint?.save(RESTORED, { restore });
+    // The checkpoint names the configuration the data was restored with (its digest, never its content), which a
+    // retry deploys from the copy.
+    await options.checkpoint?.save(RESTORED, {
+      restore,
+      ...(checked && options.copy ? { config: checked } : {}),
+    });
     return restore;
   }
 
@@ -573,4 +662,16 @@ function configMismatch(
 
 function configDigest(content: string): string {
   return createHash('sha256').update(content).digest('hex');
+}
+
+/** Writes a file only its owner reads, whole: beside the target first, then renamed over it. */
+async function writePrivate(target: string, content: string): Promise<void> {
+  await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+  const temporary = `${target}.${randomUUID()}.tmp`;
+  try {
+    await writeFile(temporary, content, { mode: 0o600 });
+    await rename(temporary, target);
+  } finally {
+    await rm(temporary, { force: true });
+  }
 }
