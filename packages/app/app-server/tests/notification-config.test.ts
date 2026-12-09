@@ -21,7 +21,7 @@ describe('notification configuration aliases', () => {
     };
     expect(config.raw()).toEqual(expected);
     expect(config.get('notification')).toEqual(expected.notification);
-    expect(config.layers()).toEqual({ defaults: {}, overrides: input });
+    expect(config.layers()).toMatchObject({ defaults: {}, overrides: input });
   });
 
   it('normalizes merged defaults without changing source layers or unrelated configuration', async () => {
@@ -47,10 +47,10 @@ describe('notification configuration aliases', () => {
       placeholder: { enabled: false },
     });
     expect(config.get('custom')).toEqual(defaults.custom);
-    expect(config.layers()).toEqual({ defaults, overrides });
+    expect(config.layers()).toMatchObject({ defaults, overrides });
   });
 
-  it('recomputes aliases for environment changes and reload subscribers without retaining stale aliases', async () => {
+  it('keeps running aliases until an environment change can take effect on restart', async () => {
     const config = new AppConfig();
     await config.loadAll();
     config.mergeDefaults({
@@ -72,15 +72,21 @@ describe('notification configuration aliases', () => {
     const listener = vi.fn();
     config.subscribe('notification', listener);
     delete environment.TEST_CHANNEL_TYPE;
-    expect(await config.reload()).toEqual({
-      changedNamespaces: ['notification'],
-    });
-    expect(listener).toHaveBeenCalledExactlyOnceWith({
-      previous: { channels: { inbox: { type: 'custom', provider: 'custom' } } },
-      current: { channels: { inbox: { type: 'in-app', provider: 'in-app' } } },
-    });
     expect(await config.reload()).toEqual({ changedNamespaces: [] });
-    expect(listener).toHaveBeenCalledOnce();
+    expect(config.get('notification.channels.inbox')).toEqual({
+      type: 'custom',
+      provider: 'custom',
+    });
+    expect(config.desired()).toMatchObject({
+      notification: {
+        channels: { inbox: { type: 'in-app', provider: 'in-app' } },
+      },
+    });
+    expect(config.status().pendingRestart).toEqual([
+      'notification.channels.inbox.provider',
+      'notification.channels.inbox.type',
+    ]);
+    expect(listener).not.toHaveBeenCalled();
   });
 
   it.each([

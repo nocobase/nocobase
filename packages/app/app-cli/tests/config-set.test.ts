@@ -18,6 +18,7 @@ import {
   envInteger,
   envString,
 } from '@nocobase/app-server/config';
+import { Application } from '@nocobase/app-server/application';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
@@ -99,7 +100,14 @@ async function createApplication(
           APP_PRIVATE_VALUE: envString('privateValue', { secret: true }),
         },
       }),
-      logging: defineAppConfig({ defaults: { level: 'info' } }),
+      logging: defineAppConfig({
+        defaults: { level: 'info' },
+        validate: (value: { level?: string }, context) => {
+          // Stands in for the runtime's level check, which refuses startup on an unsupported level.
+          if (value.level === 'loud')
+            context.error('level', 'Use a supported logging level.');
+        },
+      }),
       mailers: defineAppConfig({ defaults: {} }),
       drive: defineAppConfig({
         defaults: { main: { driver: 'local' } },
@@ -465,6 +473,74 @@ describe('config set --json', () => {
 });
 
 describe('configuration file commands', () => {
+  it('reports the store source and detects it shadowing a YAML edit', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE + '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+    });
+    await writeFile(
+      path.join(fixture.rootDir, 'runtime.yml'),
+      'logging:\n  level: debug\n',
+    );
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+    const get = await runAppCommand(bindAppCommand(AppConfigGet, context), [
+      'logging.level',
+      '--json',
+    ]);
+    expect(get.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              path: 'logging.level',
+              source: 'store',
+              value: 'debug',
+              provenance: { source: 'store' },
+            },
+          ],
+        },
+      },
+    });
+    const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
+      'logging.level=trace',
+      '--json',
+    ]);
+    expect(edit.json()).toMatchObject({
+      result: { data: { shadowed: [{ path: 'logging.level', by: 'store' }] } },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain(
+      'level: trace',
+    );
+    expect(
+      await readFile(path.join(fixture.rootDir, 'runtime.yml'), 'utf8'),
+    ).toContain('level: debug');
+  });
+
+  it('fixes an invalid YAML value while a store is configured', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE +
+        'logging:\n  level: loud\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain('level: loud');
+    await writeFile(path.join(fixture.rootDir, 'runtime.yml'), '{}\n');
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+    const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
+      'logging.level=info',
+      '--json',
+    ]);
+    expect(edit.json()).toMatchObject({ ok: true });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain('level: info');
+  });
+
   it('recognizes new caching providers without application variant declarations', async () => {
     const { rootDir, configFile } = await createApplication({
       file: 'caching:\n  providers: {}\n',
@@ -922,6 +998,8 @@ describe('configuration file commands', () => {
               path: 'database.connections.main.host',
               value: 'localhost',
               source: 'file',
+              sourceName: 'config.yml',
+              provenance: { source: 'deployment', sourceName: 'config.yml' },
             },
             {
               path: 'auth.password',
@@ -1108,8 +1186,8 @@ describe('configuration file commands', () => {
     expect(human.stdout).toContain(
       'integrations.labels = ["[redacted]","public"]',
     );
-    expect(human.stdout).toContain('integrations.retries = 1 (file)');
-    expect(human.stdout).toContain('integrations.enabled = true (file)');
+    expect(human.stdout).toContain('integrations.retries = 1 (config.yml)');
+    expect(human.stdout).toContain('integrations.enabled = true (config.yml)');
     expect(output.stdout + human.stdout).not.toMatch(
       /file-fixture|env-fixture/u,
     );

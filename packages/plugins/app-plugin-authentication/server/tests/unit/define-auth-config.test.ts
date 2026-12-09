@@ -76,6 +76,13 @@ describe('defineAuthConfig', () => {
     expect(config.publicValues()).toEqual({
       auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
     });
+    // Configuration snapshots show the same published switches instead of masking the whole group.
+    expect(config.desired()).toMatchObject({
+      auth: { emailAndPassword: { enabled: true, disableSignUp: true } },
+    });
+    expect(config.isSensitive('auth.emailAndPassword.disableSignUp')).toBe(
+      false,
+    );
   });
 
   it('rejects a sign-up switch that is not a boolean', async () => {

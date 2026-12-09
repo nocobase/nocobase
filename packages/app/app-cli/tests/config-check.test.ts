@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { Application } from '@nocobase/app-server/application';
 import {
   AppConfig,
   createAppPaths,
@@ -531,6 +532,86 @@ describe('config check --json', () => {
     );
     return { output, destroyed, rootDir };
   };
+
+  it('lists saved restart paths and orphaned store records without starting providers', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file:
+        SECRETS +
+        '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    await writeFile(
+      path.join(rootDir, 'runtime.yml'),
+      'feature:\n  enabled: true\n  removed: true\n',
+    );
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => new Application({ config, paths }),
+    });
+    expect(result).toMatchObject({
+      pendingRestart: ['feature.enabled'],
+      pendingRestartAll: [],
+      findings: expect.arrayContaining([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_ORPHAN',
+          key: 'feature.removed',
+        }),
+      ]),
+    });
+  });
+
+  it('validates with the stored values startup applies', async () => {
+    const check = async (stored: string) => {
+      const { rootDir, runtime } = await createRuntime({
+        file:
+          SECRETS +
+          '\nfeature:\n  level: loud\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+        sections: {
+          feature: defineAppConfig({
+            defaults: { level: 'info' },
+            writable: true,
+            validate: (value: { level: string }, context) => {
+              if (!['info', 'debug'].includes(value.level))
+                context.error('level', 'is not a supported level.');
+            },
+          }),
+        },
+      });
+      await writeFile(path.join(rootDir, 'runtime.yml'), stored);
+      return runConfigCheck({
+        rootDir,
+        connect: 'never',
+        loadRuntime: async () => runtime,
+        createApp: ({ config, paths }) => new Application({ config, paths }),
+      });
+    };
+    // A valid stored value replaces the invalid deployment value, so the application starts.
+    const corrected = await check('feature:\n  level: debug\n');
+    expect(corrected.findings).not.toContainEqual(
+      expect.objectContaining({ key: 'feature.level' }),
+    );
+    expect(corrected.ok).toBe(true);
+    // Without the stored value the deployment value still stops startup.
+    const invalid = await check('{}\n');
+    expect(invalid.ok).toBe(false);
+    expect(invalid.findings).toContainEqual(
+      expect.objectContaining({
+        level: 'error',
+        key: 'feature.level',
+        message: expect.stringContaining('is not a supported level.'),
+      }),
+    );
+    expect(invalid.findings).not.toContainEqual(
+      expect.objectContaining({ code: 'CONFIG_STORE_UNAVAILABLE' }),
+    );
+  });
 
   it('returns findings, connections and what the browser receives', async () => {
     const { output, destroyed, rootDir } = await run({

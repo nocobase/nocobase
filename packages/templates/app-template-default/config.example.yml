@@ -305,3 +305,12 @@ logging:
     enabled: true
     # Set true for human-readable terminal output.
     pretty: false
+
+# The runtime configuration store is off by default (none). Set type to database or file, or APP_CONFIG_STORE, to turn
+# it on. Configure this section only as a deployment operator.
+# config:
+#   store:
+#     type: database # none (default), database, or file. Hosted configuration requires database or none.
+#     path: storage/config-store.yml
+#     shared: false
+#   locked: [logging.level]

@@ -40,6 +40,28 @@ describe('Logging', () => {
     expect(request.bindings()).toMatchObject({ logger: 'request' });
   });
 
+  it('applies named and global level changes to existing and future loggers', async () => {
+    const logging = createLogging({
+      level: 'warn',
+      loggers: { disabled: { enabled: false } },
+    });
+    try {
+      const request = logging.getLogger('request');
+      logging.setLevel('debug', 'request');
+      logging.setLevel('trace', 'later');
+      expect(request.level).toBe('debug');
+      expect(logging.getLogger('later').level).toBe('trace');
+      expect(logging.getLogger('app').level).toBe('warn');
+      logging.setLevel('info');
+      expect(request.level).toBe('info');
+      expect(logging.getLogger('later').level).toBe('info');
+      expect(logging.getLogger('fresh').level).toBe('info');
+      expect(logging.getLogger('disabled').level).toBe('silent');
+    } finally {
+      await logging.close();
+    }
+  });
+
   it('merges named logger bindings with the top-level defaults', () => {
     const logging = createLogging({
       base: { service: 'nocobase', environment: 'test' },

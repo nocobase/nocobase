@@ -1,10 +1,9 @@
 import { baseConnectionConfigFields } from '@nocobase/db';
-import { expectTypeOf } from 'vitest';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import knex from 'knex';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import sqlite, {
   connectionConfigAliases,
   connectionConfigFields,

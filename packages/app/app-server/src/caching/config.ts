@@ -1,3 +1,7 @@
+import {
+  cacheProviderConfigFields,
+  cacheProviderConfigAliases,
+} from '@nocobase/caching';
 import type { AppConfig } from '../config/index.js';
 
 export type { CachingConfig } from '@nocobase/caching';
@@ -14,15 +18,8 @@ export function registerCachingConfig(config: AppConfig): void {
           variants: {
             'providers.*': {
               by: 'driver',
-              fields: {
-                memory: [
-                  'defaultTtl',
-                  'maxTtl',
-                  'maxSize',
-                  'checkInterval',
-                  'useClone',
-                ],
-              },
+              fields: cacheProviderConfigFields,
+              aliases: cacheProviderConfigAliases,
             },
           },
         },

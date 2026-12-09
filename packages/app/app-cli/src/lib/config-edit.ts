@@ -12,7 +12,12 @@ import {
 import path from 'node:path';
 
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
-import { isSecret, type AppConfigRules } from '@nocobase/app-server/config';
+import {
+  isSecret,
+  type AppConfigRules,
+  type AppConfigProvenance,
+  type AppConfigWarning,
+} from '@nocobase/app-server/config';
 import { isSecretPath } from '@nocobase/config/providers/env';
 import {
   applyConfigChanges,
@@ -23,7 +28,8 @@ import { Flags, type Interfaces } from '@oclif/core';
 
 import { CommandError, type CommandSuggestion } from '../command/errors.ts';
 import { nocobaseCommand } from '../command/invocation.ts';
-import type { AppCommandRuntime } from '../context.ts';
+import type { AppCommandContext, AppCommandRuntime } from '../context.ts';
+import { inspectConfigStore } from './config-store.ts';
 import {
   ConfigInitError,
   configErrorCode,
@@ -78,6 +84,13 @@ export function configFileCommandError(
       details: error.details,
     });
   }
+  if (
+    error instanceof Error &&
+    'code' in error &&
+    error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
+  ) {
+    return new CommandError(error.message, { code: error.code });
+  }
   if (error instanceof ConfigInitError) {
     return new CommandError(error.message, {
       code: configErrorCode(error.reason),
@@ -91,6 +104,7 @@ export function configFileCommandError(
 export interface ConfigFileOptions {
   readonly rootDir: string;
   readonly loadRuntime: () => Promise<AppCommandRuntime>;
+  readonly createApp?: AppCommandContext['createApp'];
   readonly environment?: NodeJS.ProcessEnv;
 }
 
@@ -119,10 +133,13 @@ export interface ConfigSnapshot {
   readonly effective: ConfigMap;
   readonly variables: ReadonlyMap<string, string>;
   readonly rules: ReadonlyMap<string, AppConfigRules>;
+  readonly provenance?: Readonly<Record<string, AppConfigProvenance>>;
+  readonly warnings?: readonly AppConfigWarning[];
 }
 
 export interface ShadowedPath {
   readonly path: string;
+  readonly by?: 'store';
   readonly variable?: string;
 }
 
@@ -162,7 +179,11 @@ export async function readConfigFile(
     configFile = configuredPath
       ? configuredConfigFile(rootDir, configuredPath)
       : activeConfigFile(rootDir, deploymentRootDir, runtime, environment);
-    config = runtime && snapshot(runtime);
+    if (runtime)
+      config = snapshot(
+        runtime,
+        await inspectConfigStore(runtime, options.createApp),
+      );
   } finally {
     await runtime?.scope.destroy();
   }
@@ -224,11 +245,12 @@ async function loadFileEnvironment(
 
 export async function loadConfigSnapshot(
   loadRuntime: ConfigFileOptions['loadRuntime'],
+  createApp?: ConfigFileOptions['createApp'],
 ): Promise<ConfigSnapshot | undefined> {
   const runtime = await tryLoadRuntime(loadRuntime);
   if (!runtime) return undefined;
   try {
-    return snapshot(runtime);
+    return snapshot(runtime, await inspectConfigStore(runtime, createApp));
   } finally {
     await runtime.scope.destroy();
   }
@@ -245,8 +267,11 @@ async function tryLoadRuntime(
   }
 }
 
-function snapshot({ config }: AppCommandRuntime): ConfigSnapshot {
-  const { defaults, overrides } = config.layers();
+function snapshot(
+  { config }: AppCommandRuntime,
+  warnings: readonly AppConfigWarning[],
+): ConfigSnapshot {
+  const { defaults, overrides } = config.layers({ redacted: false });
   const variables = new Map<string, string>();
   const loaded = new Set(config.loadedEnvironmentVariables());
   for (const [name, mapping] of Object.entries(
@@ -260,6 +285,8 @@ function snapshot({ config }: AppCommandRuntime): ConfigSnapshot {
     effective: config.raw(),
     variables,
     rules: config.sectionRules(),
+    provenance: config.provenance(),
+    warnings,
   };
 }
 

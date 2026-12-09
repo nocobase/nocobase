@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { objectProvider } from '@nocobase/config/providers/object';
@@ -7,7 +8,15 @@ import {
   environmentProvider,
   envInteger,
 } from '@nocobase/config/providers/env';
-import { AppConfig } from '../src/config/index.js';
+import { createFileConfigStore } from '@nocobase/config/file-store';
+import {
+  applyConfigStoreChanges,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
+import { Application } from '../src/application/index.js';
+import { createAppPaths } from '../src/config/index.js';
+import { AppConfig, defineAppConfig } from '../src/config/index.js';
 
 const directories: string[] = [];
 function directory(): string {
@@ -134,6 +143,11 @@ describe('AppConfig', () => {
     config.mergeDefaults({
       feature: { port: 1000, label: 'code', callback, items: ['a'] },
     });
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
     expect(config.get('feature.port')).toBe(3000);
     expect(config.get('feature.label')).toBe('file');
     const listener = vi.fn();
@@ -141,7 +155,9 @@ describe('AppConfig', () => {
     delete env.APP_TEST_PORT;
     writeFileSync(file, '[feature]\nitems=["b"]');
     expect(await config.reload()).toEqual({ changedNamespaces: ['feature'] });
-    expect(config.get('feature.port')).toBe(1000);
+    expect(config.get('feature.port')).toBe(3000);
+    expect(config.desired()).toMatchObject({ feature: { port: 1000 } });
+    expect(config.status().pendingRestart).toEqual(['feature.port']);
     expect(config.get('feature.label')).toBe('code');
     expect(config.get('feature.items')).toEqual(['b']);
     expect(config.get('feature.callback')).toBe(callback);
@@ -177,3 +193,777 @@ describe('AppConfig', () => {
     }
   });
 });
+
+describe('runtime configuration', () => {
+  async function fixture() {
+    const root = directory();
+    const deployment = path.join(root, 'config.yml');
+    const storePath = path.join(root, 'store.yml');
+    writeFileSync(deployment, 'feature:\n  count: 2\n  label: deployment\n');
+    const config = new AppConfig()
+      .loadFile(deployment)
+      .loadDeployment(
+        { kind: 'host', name: 'host settings' },
+        objectProvider({ feature: { label: 'host' } }),
+      )
+      .load(
+        environmentProvider(
+          { APP_LABEL: 'environment' },
+          { mappings: { APP_LABEL: { path: 'feature.env' } } },
+        ),
+      );
+    await config.loadAll();
+    const feature = defineAppConfig({
+      defaults: { count: 1 },
+      writable: true,
+      apply: { '*': 'restart', count: 'live', cluster: 'restart-all' },
+      secret: ['key'],
+      validate: (value: { count: number }, context) => {
+        if (value.count < 0)
+          context.error('count', 'Use a nonnegative number.');
+      },
+      variants: { 'profiles.*': { by: 'driver', fields: { local: ['size'] } } },
+    });
+    config.defineSections(new Map([['feature', feature.rules!]]));
+    config.mergeDefaults({
+      config: { store: { type: 'database' }, locked: ['feature.locked'] },
+      feature: {
+        count: 1,
+        label: 'code',
+        env: 'code',
+        cluster: false,
+        key: 'private',
+        locked: true,
+        profiles: { main: { driver: 'local', size: 3 } },
+      },
+    });
+    const store = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    return { config, store, deployment, storePath };
+  }
+
+  it('combines named sources, ignores orphaned entries and isolates subscribers', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n  missing: ignored\n');
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    expect(config.get('feature.count')).toBe(2);
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(3);
+    expect(config.layers()).toMatchObject({
+      file: { feature: { label: 'deployment' } },
+      deployment: [
+        { name: 'config.yml', kind: 'file' },
+        { name: 'host settings', kind: 'host' },
+      ],
+      store: { feature: { count: 3 } },
+      env: { feature: { env: 'environment' } },
+    });
+    expect(config.provenance()).toMatchObject({
+      'feature.count': { source: 'store' },
+      'feature.label': { source: 'deployment', sourceName: 'host settings' },
+      'feature.env': { source: 'env', variable: 'APP_LABEL' },
+      'feature.cluster': { source: 'defaults' },
+    });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_READ_BEFORE_STORE'),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_STORE_ORPHAN'),
+    );
+    config.subscribe('feature', () => {
+      throw new Error('private');
+    });
+    const observer = vi.fn();
+    config.subscribe('feature', observer);
+    const { revision } = config.status();
+    const changes = [
+      { op: 'set', path: 'feature.count', value: 4 },
+      { op: 'set', path: 'feature.label', value: 'saved' },
+      { op: 'set', path: 'feature.cluster', value: true },
+    ] as const;
+    const preview = await config.update(changes, {
+      expectedRevision: revision,
+      dryRun: true,
+    });
+    expect(preview).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(config.status().revision).toBe(revision);
+    expect(config.get('feature.count')).toBe(3);
+    const update = await config.update(changes, { expectedRevision: revision });
+    expect(update).toMatchObject({
+      applied: ['feature.count'],
+      pendingRestart: ['feature.label'],
+      pendingRestartAll: ['feature.cluster'],
+    });
+    expect(observer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        current: expect.objectContaining({ count: 4, label: 'host' }),
+      }),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    expect(warn.mock.calls.flat().join(' ')).not.toContain('private');
+    expect(config.desired()).toMatchObject({
+      feature: { label: 'saved', key: '[redacted]' },
+    });
+
+    await config.update([{ op: 'unset', path: 'feature.count' }], {
+      expectedRevision: update.revision,
+    });
+    expect(config.get('feature.count')).toBe(2);
+    expect(config.provenance('feature.count')).toEqual({
+      source: 'deployment',
+      sourceName: 'config.yml',
+    });
+  });
+
+  it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n');
+    config.overrideRuntimeValues({ 'feature.count': 7 });
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(7);
+    expect(config.layers().store).toEqual({ feature: { count: 3 } });
+    expect(config.provenance('feature.count')).toEqual({ source: 'runtime' });
+
+    const update = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 4 }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(update).toMatchObject({
+      changed: ['feature.count'],
+      applied: [],
+      shadowed: [{ path: 'feature.count', variable: 'runtimeOverride' }],
+    });
+    expect(config.layers().store).toEqual({ feature: { count: 4 } });
+    expect(config.get('feature.count')).toBe(7);
+    await config.reload();
+    expect(config.get('feature.count')).toBe(7);
+    expect(() => config.overrideRuntimeValues({ 'feature.count': 8 })).toThrow(
+      'before the application starts',
+    );
+  });
+
+  it.each(['x9z', 456, 7, 0])(
+    'hides the short value %s below a declared secret object but keeps messages below secret-looking names',
+    async (code) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: {},
+              secret: ['credentials'],
+              validate: (
+                value: {
+                  credentials: { code: string | number; version: number };
+                  emailAndPassword: { disableSignUp: unknown };
+                },
+                context,
+              ) => {
+                const { code } = value.credentials;
+                context.error('credentials.code', `code ${code} is rejected.`, {
+                  fix: `Replace ${code}.`,
+                });
+                context.warning(
+                  '',
+                  `ref-${code}! looks reused at version ${value.credentials.version}.`,
+                  { fix: `Rotate key${code}.` },
+                );
+                if (typeof value.emailAndPassword.disableSignUp !== 'boolean')
+                  context.error(
+                    'emailAndPassword.disableSignUp',
+                    'must be true or false.',
+                  );
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({
+        feature: {
+          credentials: { code, version: 2 },
+          emailAndPassword: { disableSignUp: 'yes' },
+        },
+      });
+      const issues = await config.validate();
+      expect(JSON.stringify(issues)).not.toContain(String(code));
+      expect(issues).toEqual([
+        {
+          level: 'error',
+          path: 'feature.credentials.code',
+          message: 'has an invalid value.',
+        },
+        {
+          level: 'warning',
+          path: 'feature',
+          message: 'ref-[redacted]! looks reused at version 2.',
+          fix: 'Rotate key[redacted].',
+        },
+        {
+          level: 'error',
+          path: 'feature.emailAndPassword.disableSignUp',
+          message: 'must be true or false.',
+        },
+      ]);
+    },
+  );
+
+  it('shows only published leaves below a secret-looking name, even beside extra fields', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      'auth:\n  emailAndPassword:\n    minPasswordLength: 12\n    pepper: private-pepper\n',
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'auth',
+          defineAppConfig({
+            defaults: {},
+            writable: true,
+            public: [
+              'emailAndPassword.enabled',
+              'emailAndPassword.disableSignUp',
+            ],
+            secret: ['oauth'],
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      auth: {
+        emailAndPassword: { enabled: true, disableSignUp: false, strict: true },
+        apiKeys: { main: 'private-key' },
+        passwords: ['private-a'],
+        oauth: { enabled: true },
+      },
+    });
+    const expected = {
+      auth: {
+        emailAndPassword: { enabled: true, disableSignUp: false },
+        apiKeys: '[redacted]',
+        passwords: '[redacted]',
+        oauth: '[redacted]',
+      },
+    };
+    expect(config.desired()).toEqual(expected);
+    expect((await config.preview(file)).desired).toEqual(expected);
+    expect(config.layers().file).toEqual({
+      auth: { emailAndPassword: '[redacted]' },
+    });
+    const layers = JSON.stringify(config.layers());
+    expect(layers).not.toContain('private-');
+    expect(layers).not.toContain('pepper');
+    expect(config.publicValues()).toEqual({
+      auth: { emailAndPassword: { enabled: true, disableSignUp: false } },
+    });
+    expect(config.isSensitive('auth.emailAndPassword.enabled')).toBe(false);
+    expect(config.isSensitive('auth.emailAndPassword.strict', true)).toBe(true);
+    expect(config.isSensitive('auth.emailAndPassword.pepper', 'x')).toBe(true);
+    expect(config.isSensitive('auth.emailAndPassword')).toBe(true);
+    expect(config.isSensitive('auth.oauth.enabled', true)).toBe(true);
+  });
+
+  it.each(['defaults', 'file'] as const)(
+    'never shows credential keys of a secret-looking map from %s',
+    async (source) => {
+      const credentials = { apiKeys: { 'synthetic-key-for-test': true } };
+      const file = path.join(directory(), 'config.yml');
+      writeFileSync(
+        file,
+        source === 'file'
+          ? 'provider:\n  apiKeys:\n    synthetic-key-for-test: true\n'
+          : 'provider: {}\n',
+      );
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      config.defineSections(
+        new Map([['provider', defineAppConfig({ defaults: {} }).rules!]]),
+      );
+      config.mergeDefaults({
+        provider: source === 'defaults' ? credentials : { apiKeys: {} },
+      });
+      expect(config.desired()).toEqual({ provider: { apiKeys: '[redacted]' } });
+      for (const view of [
+        config.desired(),
+        config.layers(),
+        await config.preview(file),
+      ])
+        expect(JSON.stringify(view)).not.toContain('synthetic-key-for-test');
+      expect(config.isSensitive('provider.apiKeys')).toBe(true);
+      expect(
+        config.isSensitive('provider.apiKeys.synthetic-key-for-test', true),
+      ).toBe(true);
+    },
+  );
+
+  it.each([7654321, 123])(
+    'never echoes the numeric secret %s in validation diagnostics',
+    async (pin) => {
+      const config = new AppConfig();
+      await config.loadAll();
+      config.defineSections(
+        new Map([
+          [
+            'feature',
+            defineAppConfig({
+              defaults: { pin: 1000, version: 2 },
+              writable: true,
+              secret: ['pin'],
+              validate: (value: { pin: number; version: number }, context) => {
+                if (value.pin < 1000 || value.pin > 9999) {
+                  context.error('pin', `pin ${value.pin} needs four digits.`, {
+                    fix: `Replace ${value.pin}.`,
+                  });
+                  // Section-level text that joins the secret to other characters.
+                  context.warning(
+                    '',
+                    `PIN${value.pin} is unusual after version ${value.version}.`,
+                    { fix: `Review code-${value.pin}x.` },
+                  );
+                }
+              },
+            }).rules!,
+          ],
+        ]),
+      );
+      config.mergeDefaults({ feature: { pin: 1000, version: 2 } });
+      await config.attachStore(memoryStore());
+      const failure = await config
+        .update([{ op: 'set', path: 'feature.pin', value: pin }], {
+          expectedRevision: '0',
+        })
+        .catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
+      const { issues } = failure as {
+        issues: { level: string; message: string; fix?: string }[];
+      };
+      expect(issues.map(({ level }) => level).sort()).toEqual([
+        'error',
+        'warning',
+      ]);
+      expect(issues.find(({ level }) => level === 'warning')).toEqual(
+        expect.objectContaining({
+          message: 'PIN[redacted] is unusual after version 2.',
+          fix: 'Review code-[redacted]x.',
+        }),
+      );
+      const output = JSON.stringify({
+        message: (failure as Error).message,
+        ...(failure as object),
+      });
+      expect(output).not.toContain(String(pin));
+    },
+  );
+
+  it('lets a subscriber that waits for a reload fail without blocking updates', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    config.subscribe('feature', reentry);
+    const first = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    expect(first).toMatchObject({ revision: '1', applied: ['feature.count'] });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2' });
+    expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('refuses a subscriber that waits for a reload already queued from outside', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    const unsubscribe = config.subscribe('feature', reentry);
+    const update = config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    const outside = config.reload();
+    await expect(update).resolves.toMatchObject({ revision: '1' });
+    await expect(outside).resolves.toEqual({ changedNamespaces: [] });
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    unsubscribe();
+    // The refusal is not cached: independent reloads and updates still run.
+    await expect(config.reload()).resolves.toEqual({ changedNamespaces: [] });
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2', applied: ['feature.count'] });
+  });
+
+  it('lets a stored value satisfy a read-only section that validates it', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: 20\n');
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({ defaults: { count: 1 }, writable: true }).rules!,
+        ],
+        [
+          'limits',
+          defineAppConfig({
+            defaults: { max: 10 },
+            validate: (value: { max: number }, context) => {
+              if ((context.get('feature.count') as number) > value.max)
+                context.error('max', 'is below feature.count.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+      limits: { max: 10 },
+    });
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
+  });
+
+  it('starts with a valid stored value above an invalid deployment value', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: -1\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
+    // Without the stored value the deployment value still stops startup, after the store is read.
+    writeFileSync(path.join(root, 'store.yml'), '{}\n');
+    const invalid = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await invalid.loadAll();
+    invalid.defineSections(config.sectionRules());
+    invalid.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    const failing = new Application({
+      config: invalid,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await expect(failing.start()).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    } finally {
+      await failing.shutdown();
+    }
+  });
+
+  it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {
+    const { config, store, deployment } = await fixture();
+    const { revision } = await store.read();
+    await config.attachStore(store);
+    const update = (key: string, value: string | number | object) =>
+      config.update([{ op: 'set', path: key, value }], {
+        expectedRevision: revision,
+      });
+    await expect(update('feature.locked', 'wrong')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'locked' }],
+    });
+    await expect(
+      update('feature.profiles.main.driver', 'remote'),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'variantKey' }],
+    });
+    await expect(update('feature.absent', 5)).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'unknownPath' }],
+    });
+    await expect(update('feature.env', 'override')).rejects.toMatchObject({
+      code: 'CONFIG_PATH_NOT_WRITABLE',
+      details: [{ reason: 'shadowedByEnv' }],
+    });
+    await expect(update('feature.count', {})).rejects.toMatchObject({
+      code: 'CONFIG_VALUE_NOT_LEAF',
+    });
+    await expect(
+      update('feature.count', 'different type'),
+    ).rejects.toMatchObject({ code: 'CONFIG_TYPE_MISMATCH' });
+    await expect(
+      update('feature.key', 'different secret'),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    await expect(update('feature.count', -1)).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    await expect(update('feature.key', '[redacted]')).resolves.toMatchObject({
+      changed: [],
+      revision,
+    });
+    expect(await store.read()).toEqual({ revision, entries: {} });
+    writeFileSync(deployment, 'feature:\n  count: -1\n');
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status().errors).toEqual([
+      {
+        level: 'error',
+        path: 'feature.count',
+        message: 'Use a nonnegative number.',
+      },
+    ]);
+    expect(config.get('feature.count')).toBe(2);
+  });
+
+  it('keeps the accepted store snapshot after a refused reload and lets a write repair it', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'sample',
+          defineAppConfig({
+            defaults: { count: 0 },
+            writable: true,
+            apply: 'live',
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ sample: { count: 0 } });
+    config.setLogger({ debug: vi.fn(), warn: vi.fn() });
+    const store = memoryStore();
+    await config.attachStore(store);
+    await config.update([{ op: 'set', path: 'sample.count', value: 1 }], {
+      expectedRevision: '0',
+    });
+    // Another writer stores a value the validator refuses.
+    await store.write([{ op: 'set', path: 'sample.count', value: -1 }], {
+      expectedRevision: '1',
+    });
+    await expect(config.reload()).rejects.toMatchObject({
+      code: 'CONFIG_INVALID',
+    });
+    expect(config.status()).toMatchObject({
+      revision: '2',
+      errors: [expect.objectContaining({ path: 'sample.count' })],
+    });
+    expect(config.get('sample.count')).toBe(1);
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    // Merging another section's defaults rebuilds from the accepted snapshot, not the refused one.
+    config.mergeDefaults({ other: { enabled: true } });
+    expect(config.desired()).toMatchObject({ sample: { count: 1 } });
+    expect(config.layers().store).toEqual({ sample: { count: 1 } });
+    // The reported revision is the store's, so a correction passes the revision check and a stale one does not.
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    await expect(
+      config.update([{ op: 'set', path: 'sample.count', value: 3 }], {
+        expectedRevision: config.status().revision,
+      }),
+    ).resolves.toMatchObject({ revision: '3', applied: ['sample.count'] });
+    expect(config.get('sample.count')).toBe(3);
+    expect(config.status()).toMatchObject({ revision: '3', errors: [] });
+  });
+
+  it('runs a single trailing reconcile for concurrent reload requests', async () => {
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let reads = 0;
+    const config = new AppConfig().load({
+      name: 'controlled deployment',
+      async read() {
+        reads++;
+        if (reads === 2) {
+          started.resolve();
+          await gate.promise;
+        }
+        return { kind: 'map', value: { feature: { count: reads } } };
+      },
+    });
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
+    const first = config.reload();
+    await started.promise;
+    const second = config.reload();
+    expect(config.reload()).toBe(second);
+    gate.resolve();
+    await Promise.all([first, second]);
+    expect(reads).toBe(3);
+    expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('reports disabled writes when a database store is absent', async () => {
+    const { config } = await fixture();
+    await config.attachStore();
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '0',
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_DISABLED',
+      details: [{ reason: 'storeDisabled' }],
+    });
+    expect(config.status().warnings).toEqual([
+      expect.objectContaining({ code: 'CONFIG_STORE_DISABLED' }),
+    ]);
+  });
+
+  it('uses a file lock and rejects stale writes from independent file store handles', async () => {
+    const { config, store, storePath } = await fixture();
+    const peer = createFileConfigStore(storePath, {
+      isSecret: (key) => config.isSensitive(key),
+    });
+    const { revision } = await store.read();
+    writeFileSync(storePath + '.lock', '');
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    // A lock left by an exited process on this host is reported with its recovery step instead of a conflict.
+    const exited = spawnSync(process.execPath, ['-e', '']).pid;
+    writeFileSync(
+      storePath + '.lock',
+      JSON.stringify({ host: hostname(), pid: exited }),
+    );
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_UNAVAILABLE',
+      message: expect.stringContaining('Remove that file'),
+    });
+    rmSync(storePath + '.lock');
+    const [first, second] = await Promise.allSettled([
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+      peer.write([{ op: 'set', path: 'feature.count', value: 5 }], {
+        expectedRevision: revision,
+      }),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+  });
+});
+
+function memoryStore(): ConfigStore {
+  let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+  return {
+    name: 'memory',
+    shared: false,
+    read: async () => snapshot,
+    write: async (changes) => {
+      snapshot = {
+        revision: String(Number(snapshot.revision) + 1),
+        entries: applyConfigStoreChanges(snapshot.entries, changes),
+      };
+      return snapshot;
+    },
+  };
+}

@@ -1,7 +1,6 @@
 import { baseConnectionConfigFields } from '@nocobase/db';
-import { expectTypeOf } from 'vitest';
 import knex from 'knex';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import mssql, {
   connectionConfigFields,
   type MssqlConnectionConfig,

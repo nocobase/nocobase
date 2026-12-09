@@ -340,7 +340,9 @@ it('registers one factory from the startup snapshot; consumers own and close the
   const factory = app.container.resolve(mailSenderFactoryToken);
   source = { mailers: { ...source.mailers, default: 'other' } };
   await config.reload();
-  expect(config.get('mailers.default')).toBe('other');
+  // A restart setting waits for the next start, so the running snapshot and the factory keep the startup value.
+  expect(config.get('mailers.default')).toBe('main');
+  expect(config.status().pendingRestart).toContain('mailers.default');
   expect(factory.defaultMailer).toBe('main');
   expect(app.container.resolve(mailSenderFactoryToken)).toBe(factory);
   await app.shutdown();

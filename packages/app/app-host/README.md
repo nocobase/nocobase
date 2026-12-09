@@ -198,7 +198,7 @@ through `@nocobase/app-websocket`. The Host imports App Server types only;
 it does not load its runtime module. `management.reloadAppConfig(appId)`
 calls the active instance's `config.reload()` under the per-App lifecycle
 lock without replacing the runtime. It returns `null` for an inactive App
-and does not activate it. Configuration reload errors propagate to the caller.
+and does not activate it. Configuration reload errors propagate to the caller. The result's `changedNamespaces` lists namespaces with live changes. Settings that require a restart remain pending in the application. A Host logging policy with an explicit level controls the managed instance's log level.
 
 Managed host startup uses `restoreDeploymentSet` to register installed local
 revisions and activate eager Apps asynchronously. Restoration does not download

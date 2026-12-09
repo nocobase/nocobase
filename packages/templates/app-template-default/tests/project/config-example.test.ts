@@ -31,6 +31,16 @@ describe('config.example.yml', () => {
     );
   });
 
+  it('keeps bootstrap store selection as a comment-only example', async () => {
+    const example = await read();
+    expect(example).toContain('#     type: database');
+    const config = new AppConfig().loadFile(
+      fileURLToPath(new URL('../../config.example.yml', import.meta.url)),
+    );
+    await config.loadAll();
+    expect(config.get('config')).toBeUndefined();
+  });
+
   it('keeps audit opt-in and ships a valid rolling file example', async () => {
     const exampleFile = fileURLToPath(
       new URL('../../config.example.yml', import.meta.url),

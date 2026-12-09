@@ -1,4 +1,5 @@
 import concurrency from '@nocobase/app-plugin-concurrency/server';
+import config from '@nocobase/app-plugin-config/server';
 import messageBroker from '@nocobase/app-plugin-message-broker/server';
 import agents from '@nocobase/app-plugin-agents/server';
 import foundation from '@nocobase/app-plugin-foundation/server';
@@ -24,6 +25,7 @@ import mail from '@nocobase/app-plugin-mail/server';
 
 const serverPlugins: AppServerPlugins = defineServerPlugins([
   concurrency,
+  config,
   messageBroker,
   authentication,
   authorization,

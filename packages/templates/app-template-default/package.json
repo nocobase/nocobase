@@ -42,7 +42,6 @@
     "@nocobase/db-sqlite": "workspace:*",
     "@nocobase/dev-config": "workspace:*",
     "@nocobase/drive": "workspace:*",
-    "@nocobase/logging": "workspace:*",
     "@nocobase/markdown-mermaid": "workspace:*",
     "@nocobase/session": "workspace:*",
     "@playwright/test": "catalog:",
@@ -180,6 +179,7 @@
   "dependencies": {
     "@nocobase/concurrency": "workspace:*",
     "@nocobase/app-plugin-concurrency": "workspace:*",
+    "@nocobase/app-plugin-config": "workspace:*",
     "@nocobase/app-plugin-message-broker": "workspace:*",
     "zod": "catalog:",
     "@nocobase/app-plugin-agents": "workspace:*",
@@ -200,6 +200,7 @@
     "@nocobase/audit": "workspace:*",
     "@nocobase/config": "workspace:*",
     "@nocobase/db": "workspace:*",
+    "@nocobase/logging": "workspace:*",
     "@nocobase/service-provider": "workspace:*",
     "@nocobase/snowflake": "workspace:*",
     "@oclif/core": "catalog:",

@@ -103,7 +103,7 @@ export async function runConfigSet(
   );
   const wrote = !options.dryRun && edit.changed.length > 0;
   const config = wrote
-    ? await loadConfigSnapshot(options.loadRuntime)
+    ? await loadConfigSnapshot(options.loadRuntime, options.createApp)
     : file.config;
   const proposed =
     wrote && config
@@ -140,6 +140,13 @@ export async function runConfigSet(
   }
   const shadowed: ShadowedPath[] = [];
   for (const { path, value } of assignments.values()) {
+    if (config?.provenance?.[path]?.source === 'store') {
+      shadowed.push({ path, by: 'store' });
+      warnings.push(
+        `${path} is overridden by the application configuration store.`,
+      );
+      continue;
+    }
     const variable = variableFor(config, path);
     const different =
       config && !isDeepStrictEqual(valueAt(config.effective, path), value);

@@ -22,17 +22,19 @@ export default class AppConfigGet extends AppCommand {
     try {
       const result = await runConfigGet({
         rootDir: this.rootDir,
+        createApp: appContextOf(this).createApp,
         paths: argv.map(String),
         loadRuntime: () =>
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
       });
       for (const item of result.items) {
         this.log(
-          `${item.path} = ${JSON.stringify(item.value)} (${item.variable ?? item.source})`,
+          `${item.path} = ${JSON.stringify(item.value)} (${item.variable ?? item.sourceName ?? item.source})`,
         );
       }
       if (result.missing.length > 0)
         this.log(`Missing: ${result.missing.join(', ')}.`);
+      for (const warning of result.warnings ?? []) this.warn(warning.message);
       this.log(`Revision: ${result.revision}`);
       return { data: result };
     } catch (error) {

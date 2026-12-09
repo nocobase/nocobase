@@ -15,6 +15,7 @@ import {
 import { defineRootRoutes } from '@nocobase/app-server/router';
 import { Application } from '@nocobase/app-server/application';
 import { AppConfig, createAppPaths } from '@nocobase/app-server/config';
+import { defineConcurrencyConfig } from '../../config/index.js';
 import concurrencyPlugin, {
   ConcurrencyServiceProvider,
   concurrencyServiceToken,
@@ -166,4 +167,49 @@ describe('host concurrency provider in a real Application', () => {
       ),
     ).toBe(true);
   });
+});
+
+it('changes the backend used by new default lookups through a running application update', async () => {
+  const app = await application({
+    default: 'first',
+    backends: {
+      first: { adapter: 'mutex', namespace: 'first' },
+      second: { adapter: 'mutex', namespace: 'second' },
+    },
+  });
+  app.config.mergeDefaults({ config: { store: { type: 'file' } } });
+  app.config.defineSections(
+    new Map([
+      [
+        'concurrency',
+        defineConcurrencyConfig({
+          writable: ['default'],
+          apply: { default: 'live' },
+        }).rules!,
+      ],
+    ]),
+  );
+  await app.start();
+  const concurrency = app.container.resolve(concurrencyServiceToken);
+  const old = await concurrency.getManager();
+  const named = await concurrency.getManager('second');
+  const held = await (await named.createLock('operation')).lock();
+  try {
+    const result = await app.config.update(
+      [{ op: 'set', path: 'concurrency.default', value: 'second' }],
+      {
+        expectedRevision: app.config.status().revision,
+      },
+    );
+    expect(result.applied).toEqual(['concurrency.default']);
+    expect(await concurrency.getManager()).toBe(named);
+    expect(await concurrency.getManager('first')).toBe(old);
+    expect(
+      await (
+        await (await concurrency.getManager()).createLock('operation')
+      ).tryLock(),
+    ).toBeUndefined();
+  } finally {
+    await held.release();
+  }
 });

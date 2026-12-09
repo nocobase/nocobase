@@ -26,6 +26,10 @@
     "./parsers/*": {
       "types": "./src/parsers/*.ts",
       "import": "./src/parsers/*.ts"
+    },
+    "./file-store": {
+      "types": "./src/file-store.ts",
+      "import": "./src/file-store.ts"
     }
   },
   "files": [
@@ -48,6 +52,10 @@
       "./parsers/*": {
         "types": "./dist/parsers/*.d.ts",
         "import": "./dist/parsers/*.js"
+      },
+      "./file-store": {
+        "types": "./dist/file-store.d.ts",
+        "import": "./dist/file-store.js"
       }
     },
     "access": "public"

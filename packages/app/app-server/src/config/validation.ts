@@ -25,6 +25,7 @@ export interface ConfigIssue {
  * Recognised by `name` as well as by class, so a second copy of this package in the process is still recognised.
  */
 export class AppConfigInvalidError extends Error {
+  public readonly code = 'CONFIG_INVALID';
   public readonly issues: readonly ConfigIssue[];
 
   public constructor(issues: readonly ConfigIssue[]) {

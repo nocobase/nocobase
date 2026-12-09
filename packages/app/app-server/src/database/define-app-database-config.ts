@@ -27,6 +27,30 @@ const databaseDriverFields = Object.fromEntries(
   ]),
 );
 
+export const databaseConnectionSecretPaths = [
+  'connections.*.**.password',
+  'connections.*.**.passwd',
+  'connections.*.**.pass',
+  'connections.*.**.passphrase',
+  'connections.*.**.credentials',
+  'connections.*.**.accessKey',
+  'connections.*.**.accessKeyId',
+  'connections.*.**.accessKeySecret',
+  'connections.*.**.secretKey',
+  'connections.*.**.secretAccessKey',
+  'connections.*.**.privateKey',
+  'connections.*.**.ssl.key',
+  'connections.*.**.ssl.pfx',
+  'connections.*.**.auth',
+  'connections.*.**.clientSecret',
+  'connections.*.**.token',
+  'connections.*.**.accessToken',
+  'connections.*.**.refreshToken',
+  'connections.*.**.apiKey',
+  'connections.*.**.connectionString',
+  'connections.*.**.dsn',
+] as const;
+
 type Drivers = Record<string, DatabaseDriverRegistration>;
 type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 
@@ -118,6 +142,7 @@ export function defineAppDatabaseConfig(
     public: [],
     env: options.env,
     bootstrap: true,
+    secret: databaseConnectionSecretPaths,
     variants: {
       'connections.*': {
         by: 'dialect',

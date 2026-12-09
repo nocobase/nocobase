@@ -85,11 +85,11 @@ describe('createSecretsService', () => {
 describe('secrets configuration', () => {
   it('reads SECRETS_KEYS and rejects weak, placeholder and duplicate keys', async () => {
     const config = await createConfig({
-      SECRETS_KEYS: `2:${v2.key},1:short,2:${PLACEHOLDER_SECRET}`,
+      SECRETS_KEYS: `2:${v2.key},1:abc123,2:${PLACEHOLDER_SECRET}`,
     });
     expect(config.get('secrets.keys')).toEqual([
       v2,
-      { version: 1, key: 'short' },
+      { version: 1, key: 'abc123' },
       { version: 2, key: PLACEHOLDER_SECRET },
     ]);
     const issues = await config.validate();

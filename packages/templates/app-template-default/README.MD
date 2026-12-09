@@ -472,3 +472,9 @@ The registration page treats `usePasswordRegistration().isSuccess` as request ac
 ## Existing installations of the distributed plugin
 
 If the application still declares `@nocobase/app-plugin-distributed`, remove it with `pnpm nocobase plugin remove @nocobase/app-plugin-distributed` to clean up its registration, dependency and synchronized Skill. The plugin owns no tables; shared backend configuration belongs to the application. To keep the readiness page, first confirm access to the Pro replacement, then register `@nocobase/app-plugin-cluster-readiness` in the same update and change any custom imports or route overrides to use the new package name. The settings URL, status API and existing page grant carry over.
+
+## Runtime configuration store
+
+The runtime configuration store is off by default (`config.store.type: none`): `app.config.update()` refuses writes with `CONFIG_STORE_DISABLED`, and settings come only from code defaults, `config.yml` and environment variables. The template registers the configuration store plugin, whose migrations create its tables either way. Editing settings through an HTTP API, the CLI or a settings page is planned separately.
+
+To turn the store on, set `config.store.type: database` in `config.yml`, or `APP_CONFIG_STORE=database` in the environment, and restart. Overrides are then saved on the default database connection. Read the current revision with `app.config.status()` and pass it as `expectedRevision` to `app.config.update([{ op: 'set', path, value }], { expectedRevision })`; use `{ op: 'unset', path }` to remove an override and fall back to `config.yml` or the code default. Live settings such as `logging.level` take effect at once; restart settings take effect at the next start. `pnpm nocobase config get` shows the source of each value. If you downgrade to a build without the plugin or change the store, the saved overrides are retained and may become active again when the store is re-enabled.

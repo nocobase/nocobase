@@ -115,7 +115,11 @@ describe('application runtime definition', () => {
     expect(callback).toHaveBeenCalledWith(runtime.app);
     deploymentLabel = undefined;
     await runtime.config.reload();
-    expect(runtime.config.get('feature.label')).toBe('code');
+    expect(runtime.config.get('feature.label')).toBe('deployment');
+    expect(runtime.config.desired()).toMatchObject({
+      feature: { label: 'code' },
+    });
+    expect(runtime.config.status().pendingRestart).toEqual(['feature.label']);
     expect(runtime.config.get('feature.callback')).toBe(action);
     expect(configure).toHaveBeenCalledOnce();
   });

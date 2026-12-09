@@ -1,8 +1,22 @@
-import { existsSync } from 'node:fs';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
-import { Config, type ConfigMap } from '@nocobase/config';
+import {
+  applyConfigStoreChanges,
+  checkConfigStorePath,
+  Config,
+  ConfigRevisionConflictError,
+  ConfigStoreError,
+  ConfigStoreUnavailableError,
+  configStoreValue,
+  type ConfigChange,
+  type ConfigMap,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+  type ConfigValue,
+} from '@nocobase/config';
 import { jsonParser } from '@nocobase/config/parsers/json';
 import { tomlParser } from '@nocobase/config/parsers/toml';
 import { yamlParser } from '@nocobase/config/parsers/yaml';
@@ -10,17 +24,27 @@ import type { Logger } from '@nocobase/logging';
 import { fileProvider } from '@nocobase/config/providers/file';
 import {
   environmentProvider,
+  isSecretPath,
   type EnvironmentMapping,
 } from '@nocobase/config/providers/env';
 
 import type {
   AppConfigChangeListener,
   AppConfigFileOptions,
-  AppConfigLayers,
+  ResolvedAppConfigLayers,
+  AppConfigPathRefusal,
+  AppConfigPreview,
+  AppConfigProvenance,
+  AppConfigRuntimeHooks,
+  AppConfigStatus,
+  AppConfigUpdateOptions,
+  AppConfigUpdateResult,
+  AppConfigWarning,
   AppConfigReloadResult,
   AppConfigSource,
 } from './app-config-types.js';
 import type { AppPaths } from './types.js';
+import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
   mergeAppConfigRules,
   normalizeAppConfigRules,
@@ -28,6 +52,25 @@ import {
   type AppConfigRules,
 } from './define-app-config.js';
 import { missingSubscriptionIssues } from './declaration-issues.js';
+import { buildConfigManifest, type ConfigManifest } from './config-manifest.js';
+import {
+  configValueAt,
+  isConfigMapping,
+  isSecret,
+  matchesConfigPath,
+  overlapsSecret,
+  readonlyReason,
+  variantOf,
+  type ConfigReadonlyReason,
+} from './config-rules.js';
+import {
+  deploymentFile,
+  leafEntries,
+  loadConfigSources,
+  mergedConfig,
+  provenanceFor,
+  type LoadedConfigSources,
+} from './config-sources.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import {
   AppConfigInvalidError,
@@ -37,6 +80,29 @@ import {
   type ConfigIssue,
 } from './validation.js';
 
+const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
+const noRules = normalizeAppConfigRules();
+const redacted = '[redacted]';
+/** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
+type SecretMatch = 'anywhere' | 'number' | 'word';
+const secretMatchRank: Record<SecretMatch, number> = {
+  word: 0,
+  number: 1,
+  anywhere: 2,
+};
+/** Secrets at least this long are masked even inside longer text; shorter ones only as whole values. */
+const minimumEmbeddedSecret = 4;
+/** The configuration whose subscribers are running, inside its serialized configuration queue. */
+const notifying = new AsyncLocalStorage<object>();
+
+interface ConfigCandidate {
+  readonly sources: LoadedConfigSources;
+  readonly known: Config;
+  readonly store: Config;
+  readonly desired: Config;
+  readonly warnings: readonly AppConfigWarning[];
+}
+
 export class AppConfig {
   private readonly sources: AppConfigSource[] = [];
   private readonly listeners = new Map<
@@ -45,16 +111,32 @@ export class AppConfig {
   >();
   private current: Config | undefined;
   private defaults = new Config();
-  private overrides = new Config();
   private readonly runtimeOverrides = new Map<string, ConfigMap[string]>();
+  private candidate!: ConfigCandidate;
+  private snapshot = emptyStore;
+  /** The latest store revision read, which can be ahead of `snapshot` after a refused reload. */
+  private observedRevision?: string;
+  private store?: ConfigStore;
+  private attached = false;
+  private startupEnv: ConfigMap = {};
+  private hooks: AppConfigRuntimeHooks = {};
+  private readonly earlyReads = new Set<string>();
+  private warnings: readonly AppConfigWarning[] = [];
+  private issues: readonly ConfigIssue[] = [];
+  private pendingRestart: readonly string[] = [];
+  private pendingRestartAll: readonly string[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
   private readonly sections = new Map<string, AppConfigRules>();
   private reloadPromise: Promise<AppConfigReloadResult> | undefined;
-  private logger?: Pick<Logger, 'debug'>;
+  private logger?: Pick<Logger, 'debug'> &
+    Partial<Pick<Logger, 'warn' | 'info'>>;
   private loadDurationMs?: number;
   private loadedVariables: readonly string[] = [];
 
   /** Attach diagnostics after the logging configuration has been resolved. */
-  public setLogger(logger: Pick<Logger, 'debug'>): void {
+  public setLogger(
+    logger: Pick<Logger, 'debug'> & Partial<Pick<Logger, 'warn' | 'info'>>,
+  ): void {
     this.logger = logger;
     if (this.loadDurationMs !== undefined) {
       logger.debug(
@@ -77,67 +159,74 @@ export class AppConfig {
     return this;
   }
 
+  public loadDeployment(
+    deployment: NonNullable<AppConfigSource['deployment']>,
+    provider: AppConfigSource['provider'],
+    parser?: AppConfigSource['parser'],
+    options?: AppConfigSource['options'],
+  ): this {
+    this.load(provider, parser, options);
+    this.sources[this.sources.length - 1] = {
+      provider,
+      parser,
+      options,
+      deployment,
+    };
+    return this;
+  }
+
   public loadFile(filePath: string, options: AppConfigFileOptions = {}): this {
-    const resolvedPath = resolveConfigFilePath(filePath);
-    const extension = path.extname(resolvedPath).toLowerCase();
-    const parser =
-      extension === '.toml'
-        ? tomlParser()
-        : extension === '.yml' || extension === '.yaml'
-          ? yamlParser()
-          : extension === '.json'
-            ? jsonParser()
-            : undefined;
-    if (!parser) {
-      throw new Error(
-        `Unsupported application config file extension "${extension || '(none)'}". Expected .toml, .yml, .yaml, or .json.`,
-      );
-    }
-    return this.load(fileProvider(resolvedPath, options), parser);
+    if (this.current)
+      throw new Error('Config sources cannot be added after loading.');
+    this.sources.push(configFileSource(filePath, options));
+    return this;
   }
 
   public async loadAll(): Promise<void> {
+    if (this.attached) {
+      await this.reload();
+      return;
+    }
     const startedAt = Date.now();
-    const next = await this.loadConfig();
-    this.current = next;
+    this.initialize(await loadConfigSources(this.sources));
     this.loadDurationMs = Date.now() - startedAt;
     if (this.logger) this.setLogger(this.logger);
   }
 
   public get<TValue = unknown>(key: string): TValue | undefined {
+    const section = key.split('.')[0];
+    if (!this.attached && this.sections.get(section)?.writable.length) {
+      this.earlyReads.add(section);
+    }
     return this.requireCurrent().get(key) as TValue | undefined;
   }
 
   public mergeDefaults(values: ConfigMap): void {
     this.requireCurrent();
-    const defaults = this.defaults.copy();
-    defaults.merge(new Config({}, values));
-    const next = defaults.copy();
-    next.merge(this.overrides);
-    this.applyRuntimeOverrides(next);
-    normalizeNotificationChannelAliases(next);
-    this.defaults = defaults;
-    this.current = next;
+    this.defaults.merge(new Config({}, values));
+    if (this.attached) {
+      this.candidate = this.compose(this.candidate.sources, this.snapshot);
+    } else {
+      this.initialize(this.candidate.sources);
+    }
   }
 
   /**
-   * Replaces values for this runtime before startup, without editing their sources.
-   * Startup and reload validate the effective values. Reload and default merges keep the replacements.
+   * Replaces values for this process only, above every layer, without editing their sources or the store.
+   * Call it before the configuration store is attached, which happens when the application starts. Startup, reload,
+   * default merges and store writes keep the replacements and validate the effective values.
    */
   public overrideRuntimeValues(values: ConfigMap): void {
-    const current = this.requireCurrent().copy();
+    this.requireCurrent();
+    if (this.attached) {
+      throw new Error(
+        'Runtime configuration replacements must be set before the application starts.',
+      );
+    }
     for (const [key, value] of Object.entries(values)) {
       this.runtimeOverrides.set(key, value);
     }
-    this.applyRuntimeOverrides(current);
-    normalizeNotificationChannelAliases(current);
-    this.current = current;
-  }
-
-  private applyRuntimeOverrides(config: Config): void {
-    for (const [key, value] of this.runtimeOverrides) {
-      config.set(key, value);
-    }
+    this.initialize(this.candidate.sources);
   }
 
   /** Registers declared rules. Repeated registrations keep all validators and merge the section's metadata. */
@@ -200,7 +289,7 @@ export class AppConfig {
         mappings,
       }),
     });
-    this.current = await this.loadConfig();
+    this.initialize(await loadConfigSources(this.sources));
   }
 
   /**
@@ -240,34 +329,251 @@ export class AppConfig {
     return variables;
   }
 
-  /** Every issue the declared rules find in the current configuration, warnings included. Throws nothing. */
-  public async validate(): Promise<readonly ConfigIssue[]> {
-    if (this.sections.size === 0) return [];
-    return this.validateValues(this.requireCurrent());
+  /**
+   * Every issue the declared rules find in the desired configuration, warnings included. Before the store is attached,
+   * `storeIndependent` keeps only errors in bootstrap sections, because a stored value may still correct any other
+   * section; attaching the store validates the complete configuration and reports its warnings.
+   */
+  public async validate({
+    storeIndependent = false,
+  }: { readonly storeIndependent?: boolean } = {}): Promise<
+    readonly ConfigIssue[]
+  > {
+    const issues = await this.validateCandidate(this.candidate);
+    if (!storeIndependent || this.attached) return issues;
+    // A validator may read other sections, including writable ones, so only bootstrap settings, which start the
+    // database and select the store, are checked before the store is read.
+    return issues.filter(
+      (issue) =>
+        issue.level === 'error' &&
+        this.sections.get(issue.path.split('.')[0])?.bootstrap === true,
+    );
   }
 
   /** The values sections publish to the browser, nested under their section names. */
   public publicValues(): ConfigMap {
-    if (this.sections.size === 0) return {};
     return collectPublicConfig(this.requireCurrent().raw(), this.sections);
   }
 
-  /** Every published path in full, such as `auth.emailAndPassword.disableSignUp`. */
   public publicPaths(): readonly string[] {
     return listPublicPaths(this.sections);
   }
 
+  /** Trusted application code uses this snapshot to run services. */
   public raw(): ConfigMap {
     return this.requireCurrent().raw();
   }
 
-  /** The defaults and the values the application's own sources supply, kept apart. See {@link AppConfigLayers}. */
-  public layers(): AppConfigLayers {
-    this.requireCurrent();
+  public layers({
+    redacted: mask = true,
+  }: { readonly redacted?: boolean } = {}): ResolvedAppConfigLayers {
+    const { sources, store } = this.candidate;
+    const expose = (values: ConfigMap): ConfigMap =>
+      mask ? this.redact(values) : new Config({}, values).raw();
     return {
-      defaults: this.defaults.copy().raw(),
-      overrides: this.overrides.copy().raw(),
+      defaults: expose(this.defaults.raw()),
+      file: expose(sources.file),
+      deployment: sources.deployment.map((source) => ({
+        ...source,
+        values: expose(source.values),
+      })),
+      store: expose(store.raw()),
+      env: expose(sources.env),
+      overrides: expose(
+        mergedConfig(new Config(), sources.deployed, sources.env).raw(),
+      ),
     };
+  }
+
+  public desired(): ConfigMap {
+    return this.redact(this.candidate.desired.raw());
+  }
+
+  public provenance(key: string): AppConfigProvenance | undefined;
+  public provenance(): Readonly<Record<string, AppConfigProvenance>>;
+  public provenance(
+    key?: string,
+  ):
+    | AppConfigProvenance
+    | Readonly<Record<string, AppConfigProvenance>>
+    | undefined {
+    const { desired, sources, store } = this.candidate;
+    const stored = store.raw();
+    if (key !== undefined) {
+      return desired.get(key) === undefined
+        ? undefined
+        : this.provenanceOf(key, sources, stored);
+    }
+    return Object.fromEntries(
+      leafEntries(desired.raw()).map(([path]) => [
+        path,
+        this.provenanceOf(path, sources, stored),
+      ]),
+    );
+  }
+
+  private provenanceOf(
+    key: string,
+    sources: LoadedConfigSources,
+    stored: ConfigMap,
+  ): AppConfigProvenance {
+    return this.runtimeOverrideFor(key) === undefined
+      ? provenanceFor(key, sources, stored)
+      : { source: 'runtime' };
+  }
+
+  /** The replaced path that covers `key`, if any: `queue` covers `queue.adapter`. */
+  private runtimeOverrideFor(key: string): string | undefined {
+    for (const replaced of this.runtimeOverrides.keys()) {
+      if (key === replaced || key.startsWith(`${replaced}.`)) return replaced;
+    }
+    return undefined;
+  }
+
+  public status(): AppConfigStatus {
+    return {
+      revision: this.observedRevision ?? this.snapshot.revision,
+      store: {
+        name: this.store?.name ?? 'none',
+        shared: this.store?.shared ?? false,
+      },
+      pendingRestart: [...this.pendingRestart],
+      pendingRestartAll: [...this.pendingRestartAll],
+      errors: [...this.issues],
+      warnings: [...this.warnings],
+    };
+  }
+
+  public manifest(): ConfigManifest {
+    return buildConfigManifest(
+      this.sections,
+      this.defaults.raw(),
+      this.candidate.known.raw(),
+    );
+  }
+
+  public async preview(filePath: string): Promise<AppConfigPreview> {
+    const replacement = configFileSource(filePath);
+    const first = this.sources.findIndex(
+      (source) => source.filePath !== undefined,
+    );
+    const sources = [...this.sources];
+    sources.splice(first === -1 ? 0 : first, first === -1 ? 0 : 1, replacement);
+    const candidate = this.compose(
+      await loadConfigSources(sources),
+      this.snapshot,
+    );
+    return {
+      desired: this.redact(candidate.desired.raw()),
+      issues: [
+        ...candidate.warnings,
+        ...(await this.validateCandidate(candidate)),
+      ],
+    };
+  }
+
+  public isSensitive(key: string, value?: unknown): boolean {
+    const [section, ...parts] = key.split('.');
+    const rules = this.sections.get(section) ?? noRules;
+    if (overlapsSecret(rules, parts.join('.')) || isSecretPath(key))
+      return true;
+    if (Array.isArray(value) || isConfigMapping(value))
+      return Object.entries(value).some(([part, child]) =>
+        this.isSensitive(`${key}.${part}`, child),
+      );
+    // Below a parent whose name only looks secret, such as `emailAndPassword`, only a published leaf is not sensitive.
+    return (
+      key
+        .split('.')
+        .slice(0, -1)
+        .some((_part, index, all) =>
+          isSecretPath(all.slice(0, index + 1).join('.')),
+        ) && !this.isPublicPath(key)
+    );
+  }
+
+  private isPublicPath(key: string): boolean {
+    const [section, ...parts] = key.split('.');
+    const relative = parts.join('.');
+    return (this.sections.get(section)?.public ?? []).some((pattern) =>
+      matchesConfigPath(pattern, relative),
+    );
+  }
+
+  public assertSeparateStoreFile(filePath: string): void {
+    if (
+      this.sources.some(
+        (source) =>
+          source.filePath &&
+          canonicalFile(source.filePath) === canonicalFile(filePath),
+      )
+    ) {
+      throw new ConfigStoreUnavailableError(
+        'Use a dedicated configuration store file separate from the deployment configuration.',
+      );
+    }
+  }
+
+  public setRuntimeHooks(hooks: AppConfigRuntimeHooks): void {
+    this.hooks = { ...this.hooks, ...hooks };
+  }
+
+  public attachStore(
+    store?: ConfigStore,
+    { previewRestart = false }: { readonly previewRestart?: boolean } = {},
+  ): Promise<void> {
+    return this.enqueue(async () => {
+      if (this.attached) return;
+      const snapshot = store ? await this.readStore(store) : emptyStore;
+      const candidate = this.compose(this.candidate.sources, snapshot);
+      const issues = await this.validateCandidate(candidate);
+      this.issues = issues.filter((issue) => issue.level === 'error');
+      if (this.issues.length) throw new AppConfigInvalidError(issues);
+      const startupWarnings: AppConfigWarning[] = [];
+      if (!store && candidate.desired.get('config.store.type') === 'database') {
+        startupWarnings.push(
+          warning(
+            'CONFIG_STORE_DISABLED',
+            'config.store.type',
+            'The database configuration store is not registered. Runtime writes are disabled.',
+          ),
+        );
+      }
+      // Without a store an early read cannot miss a stored value.
+      for (const section of store ? this.earlyReads : []) {
+        startupWarnings.push(
+          warning(
+            'CONFIG_READ_BEFORE_STORE',
+            section,
+            'A writable section was read before the configuration store was attached.',
+          ),
+        );
+      }
+      if (previewRestart) {
+        const diff = this.diff(candidate);
+        this.pendingRestart = diff.pendingRestart;
+        this.pendingRestartAll = diff.pendingRestartAll;
+      }
+      this.store = store;
+      this.attached = true;
+      this.snapshot = snapshot;
+      this.candidate = candidate;
+      this.current = candidate.desired;
+      this.startupEnv = candidate.sources.env;
+      this.warnings = [
+        ...startupWarnings,
+        ...candidate.warnings,
+        ...warningsOf(issues),
+      ];
+      this.reportWarnings(this.warnings);
+    });
+  }
+
+  public update(
+    changes: readonly ConfigChange[],
+    options: AppConfigUpdateOptions,
+  ): Promise<AppConfigUpdateResult> {
+    return this.enqueue(() => this.performUpdate(changes, options));
   }
 
   public subscribe<TValue>(
@@ -283,89 +589,509 @@ export class AppConfig {
   }
 
   public reload(): Promise<AppConfigReloadResult> {
-    const startedAt = Date.now();
-    this.reloadPromise ??= this.performReload()
-      .then((result) => {
-        this.logger?.debug(
-          {
-            changedNamespaces: result.changedNamespaces,
-            durationMs: Date.now() - startedAt,
-          },
-          'App configuration reloaded',
-        );
-        return result;
-      })
-      .finally(() => {
-        this.reloadPromise = undefined;
-      });
+    // Checked before the shared pending reload is reused, which may already be queued behind the notifying operation.
+    // The refusal is never cached, so later reloads from outside a subscriber still run.
+    if (notifying.getStore() === this)
+      return Promise.reject(subscriberReentry());
+    this.reloadPromise ??= this.enqueue(async () => {
+      // A request arriving during this read gets one trailing pass.
+      this.reloadPromise = undefined;
+      const startedAt = Date.now();
+      const sources = await loadConfigSources(this.sources);
+      const snapshot = this.store
+        ? await this.readStore(this.store)
+        : this.snapshot;
+      const { changedNamespaces } = await this.reconcile(sources, snapshot);
+      this.logger?.debug(
+        { changedNamespaces, durationMs: Date.now() - startedAt },
+        'App configuration reloaded',
+      );
+      return { changedNamespaces };
+    });
     return this.reloadPromise;
   }
 
-  private async performReload(): Promise<AppConfigReloadResult> {
-    const previous = this.requireCurrent();
-    const previousOverrides = this.overrides;
-    const next = await this.loadConfig();
-    // A reload that breaks a declared rule is refused and the running configuration stays as it was.
-    const issues = await this.validateValues(next);
-    if (issues.some((issue) => issue.level === 'error')) {
-      this.overrides = previousOverrides;
-      throw new AppConfigInvalidError(issues);
-    }
-    const namespaces = new Set([...previous.mapKeys(''), ...next.mapKeys('')]);
-    const changedNamespaces = [...namespaces]
-      .filter(
-        (namespace) =>
-          !isDeepStrictEqual(previous.get(namespace), next.get(namespace)),
-      )
-      .sort();
-    if (changedNamespaces.length === 0) {
-      return { changedNamespaces };
-    }
-
-    this.current = next;
-
-    for (const namespace of changedNamespaces) {
-      const listeners = this.listeners.get(namespace);
-      if (!listeners) continue;
-      for (const listener of listeners) {
-        await listener({
-          previous: previous.get(namespace),
-          current: next.get(namespace),
-        });
-      }
-    }
-
-    return { changedNamespaces };
+  private enqueue<T>(run: () => Promise<T>): Promise<T> {
+    // A subscriber runs inside the queue, so awaiting another queued operation from it would wait for itself.
+    if (notifying.getStore() === this)
+      return Promise.reject(subscriberReentry());
+    const next = this.queue.then(run);
+    this.queue = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   }
 
-  private validateValues(config: Config): Promise<ConfigIssue[]> {
-    const sourceValues = this.overrides.raw();
-    // Variant checks also need to distinguish explicit runtime fields from inherited defaults.
-    // Custom validators still see only file and environment fields as user-supplied.
-    const explicitValues = this.runtimeOverrides.size
-      ? this.overrides.copy()
-      : undefined;
-    if (explicitValues) this.applyRuntimeOverrides(explicitValues);
-    return validateConfigSections(
-      config.raw(),
-      sourceValues,
+  private initialize(sources: LoadedConfigSources): void {
+    this.candidate = this.compose(sources, emptyStore);
+    this.current = this.candidate.desired;
+    this.startupEnv = sources.env;
+  }
+
+  private compose(
+    sources: LoadedConfigSources,
+    snapshot: ConfigStoreSnapshot,
+  ): ConfigCandidate {
+    const known = mergedConfig(this.defaults, sources.deployed, sources.env);
+    const beforeEnv = mergedConfig(this.defaults, sources.deployed);
+    const store = new Config();
+    const warnings: AppConfigWarning[] = [];
+    const knownValues = known.raw();
+    for (const [key, value] of Object.entries(snapshot.entries)) {
+      const knownValue = configValueAt(knownValues, key);
+      const [section, ...parts] = key.split('.');
+      const rules = this.sections.get(section) ?? noRules;
+      if (
+        knownValue === undefined ||
+        isConfigMapping(knownValue) ||
+        typeof knownValue === 'function' ||
+        rules.bootstrap ||
+        variantOf(rules, configValueAt(knownValues, section), parts.join('.'))
+          ?.status === 'selector'
+      ) {
+        warnings.push(
+          warning(
+            'CONFIG_STORE_ORPHAN',
+            key,
+            'Ignored a configuration store entry without an eligible deployment path.',
+          ),
+        );
+        continue;
+      }
+      store.set(key, value);
+    }
+    const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
+    for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
+    normalizeNotificationChannelAliases(desired);
+    return { sources, known, store, desired, warnings };
+  }
+
+  private async validateCandidate(
+    candidate: ConfigCandidate,
+  ): Promise<readonly ConfigIssue[]> {
+    const { desired, sources, store } = candidate;
+    const overrides = mergedConfig(
+      new Config(),
+      sources.deployed,
+      store.raw(),
+      sources.env,
+    );
+    const values = desired.raw();
+    // Variant checks also count runtime replacements as explicit fields, so a replaced entry is not compared with
+    // inherited defaults. Custom validators still see only source, store and environment fields as user-supplied.
+    let explicitValues: ConfigMap | undefined;
+    if (this.runtimeOverrides.size) {
+      const explicit = overrides.copy();
+      for (const [key, value] of this.runtimeOverrides)
+        explicit.set(key, value);
+      explicitValues = explicit.raw();
+    }
+    const issues = await validateConfigSections(
+      values,
+      overrides.raw(),
       this.defaults.raw(),
       this.sections,
-      explicitValues?.raw(),
+      explicitValues,
+    );
+    // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
+    const secrets = new Map<string, SecretMatch>();
+    const shortSecretPaths = new Set<string>();
+    const collect = (entry: unknown, key: string, sensitive = false): void => {
+      const [section, ...parts] = key.split('.');
+      const declared = this.sections.get(section);
+      const hidden =
+        sensitive ||
+        (declared && isSecret(declared, parts.join('.'))) ||
+        isSecretPath(key);
+      if (isConfigMapping(entry) || Array.isArray(entry)) {
+        for (const [part, child] of Object.entries(entry))
+          collect(child, key ? `${key}.${part}` : part, hidden);
+        return;
+      }
+      if (
+        !hidden ||
+        !['string', 'number', 'bigint'].includes(typeof entry) ||
+        entry === ''
+      )
+        return;
+      const text = String(entry);
+      const ownField =
+        isSecretPath(key) ||
+        (declared?.secret.some((pattern) =>
+          matchesConfigPath(pattern, parts.join('.')),
+        ) ??
+          false);
+      const declaredParent =
+        declared !== undefined && isSecret(declared, parts.join('.'));
+      // A number is protected at any length when its own field is a secret, such as a declared `pin`, or when it sits
+      // below an object the section declares secret, such as `credentials.code`. A key's `version` there identifies
+      // the key rather than protecting it, and a short number below a parent whose name only looks secret is ordinary.
+      const numeric = typeof entry !== 'string';
+      const protectedValue =
+        ownField ||
+        (declaredParent && !(numeric && parts.at(-1) === 'version'));
+      if (numeric && !protectedValue && text.length < minimumEmbeddedSecret)
+        return;
+      // A value below an object the section declares secret is as protected as a declared field. A value only below a
+      // parent whose name looks secret, such as a flag under `emailAndPassword`, is masked as a whole value and keeps
+      // the validator's message.
+      const mode: SecretMatch =
+        text.length >= minimumEmbeddedSecret || (protectedValue && !numeric)
+          ? 'anywhere'
+          : protectedValue
+            ? 'number'
+            : 'word';
+      const previous = secrets.get(text);
+      if (!previous || secretMatchRank[mode] > secretMatchRank[previous])
+        secrets.set(text, mode);
+      if (protectedValue && text.length < minimumEmbeddedSecret)
+        shortSecretPaths.add(key);
+    };
+    collect(values, '');
+    if (secrets.size === 0) return issues;
+    const escape = (value: string): string =>
+      value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const ordered = [...secrets.keys()].sort(
+      (left, right) => right.length - left.length,
+    );
+    // A secret that is long enough to be distinctive, or a protected string (a short code, say), is masked wherever it
+    // appears, even inside a longer token such as `PIN123`. A short protected number is masked wherever it is not part
+    // of a longer number, so `code7` hides the 7 while `version 2` or `17` stay intact. A short value that is only below
+    // a secret-looking name, such as a one-letter cookie name, is masked as a whole value so words stay readable.
+    const pattern = new RegExp(
+      ordered
+        .map((value) =>
+          secrets.get(value) === 'anywhere'
+            ? escape(value)
+            : secrets.get(value) === 'number'
+              ? `(?<!\\p{N})${escape(value)}(?!\\p{N})`
+              : `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
+        )
+        .join('|'),
+      'gu',
+    );
+    const redact = (text: string): string => text.replace(pattern, redacted);
+    return issues.map(({ message, fix, ...issue }) =>
+      // An issue about a short secret itself could quote it inside other text, so it gets a message without the value.
+      shortSecretPaths.has(issue.path)
+        ? { ...issue, message: 'has an invalid value.' }
+        : {
+            ...issue,
+            message: redact(message),
+            ...(fix ? { fix: redact(fix) } : {}),
+          },
     );
   }
 
-  private async loadConfig(): Promise<Config> {
-    const overrides = new Config();
-    for (const source of this.sources) {
-      await overrides.load(source.provider, source.parser, source.options);
+  private redact(values: ConfigMap): ConfigMap {
+    /**
+     * Inside a mapping whose name only looks secret, such as `emailAndPassword`, only the paths a section publishes
+     * are shown. Every other key is left out rather than masked, because a key may itself be a credential, such as
+     * `apiKeys['sk-…']: true`, whether it came from code defaults or a deployment source. With nothing published, the
+     * whole mapping is masked.
+     */
+    const published = (
+      value: ConfigValue,
+      key: string,
+    ): ConfigValue | undefined => {
+      const [section, ...parts] = key.split('.');
+      const rules = this.sections.get(section);
+      if (rules && isSecret(rules, parts.join('.'))) return undefined;
+      if (!isConfigMapping(value))
+        return this.isPublicPath(key) ? value : undefined;
+      const entries = Object.entries(value).flatMap(([part, child]) => {
+        const shown = published(child, `${key}.${part}`);
+        return shown === undefined ? [] : [[part, shown] as const];
+      });
+      return entries.length ? Object.fromEntries(entries) : undefined;
+    };
+    const visit = (value: ConfigValue, key: string): ConfigValue => {
+      const [section, ...parts] = key.split('.');
+      const rules = this.sections.get(section);
+      if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
+      if (key !== '' && isSecretPath(key))
+        return published(value, key) ?? redacted;
+      if (isConfigMapping(value)) {
+        return Object.fromEntries(
+          Object.entries(value).map(([part, child]) => [
+            part,
+            visit(child, key ? `${key}.${part}` : part),
+          ]),
+        );
+      }
+      if (Array.isArray(value))
+        return (value as readonly ConfigValue[]).map((entry, index) =>
+          visit(entry, `${key}.${index}`),
+        );
+      return value;
+    };
+    return visit(values, '') as ConfigMap;
+  }
+
+  private reportWarnings(warnings: readonly AppConfigWarning[]): void {
+    for (const issue of warnings) {
+      const message = `${issue.code ? issue.code + ': ' : ''}${issue.path} ${issue.message}`;
+      if (this.logger?.warn) this.logger.warn(message);
+      else console.warn(message);
     }
-    const next = this.defaults.copy();
-    next.merge(overrides);
-    this.applyRuntimeOverrides(next);
-    normalizeNotificationChannelAliases(next);
-    this.overrides = overrides;
-    return next;
+  }
+
+  private async readStore(store: ConfigStore): Promise<ConfigStoreSnapshot> {
+    try {
+      return await store.read();
+    } catch (error) {
+      if (error instanceof ConfigStoreError) throw error;
+      throw new ConfigStoreUnavailableError();
+    }
+  }
+
+  private async performUpdate(
+    changes: readonly ConfigChange[],
+    options: AppConfigUpdateOptions,
+  ): Promise<AppConfigUpdateResult> {
+    const { store } = this;
+    for (const { path } of changes) checkConfigStorePath(path);
+    const requested = [
+      ...new Map(
+        changes
+          .filter(
+            (change) => change.op === 'unset' || change.value !== redacted,
+          )
+          .map((change) => [change.path, change]),
+      ).values(),
+    ];
+    const sources = await loadConfigSources(this.sources);
+    const snapshot = store ? await this.readStore(store) : this.snapshot;
+    const previous = this.compose(sources, snapshot);
+    const known = previous.known.raw();
+    const locked = this.requireCurrent().get('config.locked');
+    const deployedLocks = configValueAt(known, 'config.locked');
+    const lockedPaths = [locked, deployedLocks].flatMap((paths) =>
+      Array.isArray(paths)
+        ? paths.filter((entry): entry is string => typeof entry === 'string')
+        : [],
+    );
+
+    const refusals: AppConfigPathRefusal[] = [];
+    for (const { path } of requested) {
+      const [section, ...parts] = path.split('.');
+      const rules = this.sections.get(section) ?? noRules;
+      const relative = parts.join('.');
+      const variant = variantOf(rules, configValueAt(known, section), relative);
+      const reason: ConfigReadonlyReason | undefined =
+        readonlyReason(rules, relative, {
+          value: configValueAt(known, section),
+        }) ??
+        (variant?.status === 'unknown' ? 'unknownPath' : undefined) ??
+        (lockedPaths.some(
+          (pattern) =>
+            matchesConfigPath(pattern, path) ||
+            matchesConfigPath(`${pattern}.**`, path),
+        )
+          ? 'locked'
+          : undefined) ??
+        (!store ? 'storeDisabled' : undefined) ??
+        (configValueAt(sources.env, path) !== undefined
+          ? 'shadowedByEnv'
+          : undefined);
+      if (reason) refusals.push({ path, reason });
+    }
+    if (!store)
+      throw new ConfigStoreError(
+        'CONFIG_STORE_DISABLED',
+        'Runtime configuration writes are disabled.',
+        refusals,
+      );
+    if (refusals.length)
+      throw new ConfigStoreError(
+        'CONFIG_PATH_NOT_WRITABLE',
+        'One or more configuration paths are read-only.',
+        refusals,
+      );
+    for (const change of requested) {
+      if (change.op === 'unset') continue;
+      const value = configStoreValue(change.value);
+      const original = configValueAt(known, change.path);
+      if (
+        original !== null &&
+        (value === null ||
+          typeof original !== typeof value ||
+          Array.isArray(original) !== Array.isArray(value))
+      ) {
+        throw new ConfigStoreError(
+          'CONFIG_TYPE_MISMATCH',
+          'The configuration value must keep its type.',
+          { path: change.path },
+        );
+      }
+      if (store.name === 'file' && this.isSensitive(change.path, value)) {
+        throw new ConfigStoreError(
+          'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+          'Use a sealed configuration store for sensitive values.',
+          { path: change.path },
+        );
+      }
+    }
+    const entries = applyConfigStoreChanges(snapshot.entries, requested);
+    const proposed = this.compose(sources, { ...snapshot, entries });
+    const preview = this.diff(proposed);
+    const issues = await this.validateTransition(proposed, preview);
+    if (issues.some((issue) => issue.level === 'error'))
+      throw new AppConfigInvalidError(issues);
+    const changed = requested
+      .map(({ path }) => path)
+      .filter(
+        (path) => !isDeepStrictEqual(snapshot.entries[path], entries[path]),
+      );
+    const shadowed = requested.flatMap(({ path }) =>
+      this.hostShadows(path)
+        ? [{ path, variable: 'hostedPolicy' }]
+        : this.runtimeOverrideFor(path) !== undefined
+          ? [{ path, variable: 'runtimeOverride' }]
+          : [],
+    );
+    if (options.dryRun) {
+      const { applied, pendingRestart, pendingRestartAll } = preview;
+      return {
+        revision: snapshot.revision,
+        changed,
+        applied,
+        pendingRestart,
+        pendingRestartAll,
+        shadowed,
+        warnings: [...proposed.warnings, ...warningsOf(issues)],
+      };
+    }
+    if (options.expectedRevision !== snapshot.revision)
+      throw new ConfigRevisionConflictError();
+    let committed = snapshot;
+    if (changed.length > 0) {
+      const paths = new Set(changed);
+      try {
+        committed = await store.write(
+          requested.filter(({ path }) => paths.has(path)),
+          options,
+        );
+      } catch (error) {
+        if (error instanceof ConfigStoreError) throw error;
+        throw new ConfigStoreUnavailableError();
+      }
+    }
+    const { applied, pendingRestart, pendingRestartAll } = await this.reconcile(
+      sources,
+      committed,
+    );
+    if (changed.length > 0) await this.audit(changed, options.actor);
+    return {
+      revision: committed.revision,
+      changed,
+      applied,
+      pendingRestart,
+      pendingRestartAll,
+      shadowed,
+      warnings: [...this.warnings],
+    };
+  }
+
+  private async audit(paths: readonly string[], actor?: string): Promise<void> {
+    try {
+      if (this.hooks.audit) await this.hooks.audit(paths, actor);
+      else this.logger?.info?.({ paths }, 'config.update');
+    } catch {
+      this.reportWarnings([
+        warning(
+          'CONFIG_AUDIT_FAILED',
+          'config',
+          'Could not record config.update.',
+        ),
+      ]);
+    }
+  }
+
+  private hostShadows(key: string): boolean {
+    return key === 'logging.level' && this.hooks.hostedLoggingLevel === true;
+  }
+
+  private diff(candidate: ConfigCandidate): ConfigDiff {
+    return diffConfig({
+      previous: this.requireCurrent(),
+      desired: candidate.desired,
+      startupEnv: this.startupEnv,
+      desiredEnv: candidate.sources.env,
+      sections: this.sections,
+      hostShadows: (key) => this.hostShadows(key),
+    });
+  }
+
+  private async validateTransition(
+    candidate: ConfigCandidate,
+    diff: ConfigDiff,
+  ): Promise<readonly ConfigIssue[]> {
+    const issues = await this.validateCandidate(candidate);
+    if (
+      issues.some((issue) => issue.level === 'error') ||
+      diff.applied.length === 0 ||
+      (diff.pendingRestart.length === 0 && diff.pendingRestartAll.length === 0)
+    ) {
+      return issues;
+    }
+    // A live setting cannot rely on a restart setting that the running application has yet to load.
+    const effectiveIssues = await this.validateCandidate({
+      ...candidate,
+      desired: diff.current,
+    });
+    return [
+      ...issues,
+      ...effectiveIssues.filter((issue) => issue.level === 'error'),
+    ];
+  }
+
+  private async reconcile(
+    sources: LoadedConfigSources,
+    snapshot: ConfigStoreSnapshot,
+  ): Promise<ConfigDiff & AppConfigReloadResult> {
+    const candidate = this.compose(sources, snapshot);
+    const diff = this.diff(candidate);
+    const issues = await this.validateTransition(candidate, diff);
+    this.issues = issues.filter((issue) => issue.level === 'error');
+    this.warnings = [...candidate.warnings, ...warningsOf(issues)];
+    this.reportWarnings(this.warnings);
+    // A refused snapshot never becomes the base for later default merges or previews. Its revision is still reported,
+    // so a caller can write a correction against the store's current revision.
+    this.observedRevision = snapshot.revision;
+    if (this.issues.length > 0) throw new AppConfigInvalidError(issues);
+    this.snapshot = snapshot;
+    this.observedRevision = undefined;
+    const before = this.requireCurrent();
+    const changedNamespaces = [
+      ...new Set(diff.applied.map((key) => key.split('.')[0])),
+    ].sort();
+    this.current = diff.current;
+    this.candidate = candidate;
+    this.pendingRestart = diff.pendingRestart;
+    this.pendingRestartAll = diff.pendingRestartAll;
+    for (const namespace of changedNamespaces) {
+      for (const listener of [...(this.listeners.get(namespace) ?? [])]) {
+        try {
+          await notifying.run(this, () =>
+            listener({
+              previous: before.get(namespace),
+              current: diff.current.get(namespace),
+            }),
+          );
+        } catch {
+          const issue = warning(
+            'CONFIG_SUBSCRIBER_FAILED',
+            namespace,
+            'A configuration subscriber failed.',
+          );
+          this.warnings = [...this.warnings, issue];
+          this.reportWarnings([issue]);
+        }
+      }
+    }
+    return { ...diff, changedNamespaces };
   }
 
   private requireCurrent(): Config {
@@ -374,6 +1100,60 @@ export class AppConfig {
     }
     return this.current;
   }
+}
+
+function subscriberReentry(): Error {
+  return new Error(
+    'A configuration subscriber cannot reload, update or attach the configuration. Read the change it receives instead.',
+  );
+}
+
+function warning(
+  code: string,
+  path: string,
+  message: string,
+): AppConfigWarning {
+  return { level: 'warning', code, path, message };
+}
+
+function warningsOf(issues: readonly ConfigIssue[]): AppConfigWarning[] {
+  return issues.filter(
+    (issue): issue is AppConfigWarning => issue.level === 'warning',
+  );
+}
+
+function canonicalFile(filePath: string): string {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return path.resolve(filePath);
+  }
+}
+
+function configFileSource(
+  filePath: string,
+  options: AppConfigFileOptions = {},
+): AppConfigSource {
+  const resolvedPath = resolveConfigFilePath(filePath);
+  const extension = path.extname(resolvedPath).toLowerCase();
+  const parser =
+    extension === '.toml'
+      ? tomlParser()
+      : extension === '.yml' || extension === '.yaml'
+        ? yamlParser()
+        : extension === '.json'
+          ? jsonParser()
+          : undefined;
+  if (!parser)
+    throw new Error(
+      `Unsupported application config file extension "${extension || '(none)'}". Expected .toml, .yml, .yaml, or .json.`,
+    );
+  return {
+    provider: fileProvider(resolvedPath, options),
+    parser,
+    deployment: deploymentFile(resolvedPath),
+    filePath: resolvedPath,
+  };
 }
 
 function resolveConfigFilePath(filePath: string): string {
