@@ -108,8 +108,10 @@ export class OnlineAgentConfigurator {
     context: OnlineAgentContext,
     previous: OnlineAgentConfig,
   ): Promise<OnlineAgentConfig> {
-    if (!previous.model?.length)
-      throw invalid('This conversation has no scoped model list to refresh.');
+    if (previous.modelFromScope !== true || !previous.model?.length)
+      throw invalid(
+        'Only a model list recorded as scope-derived can be refreshed.',
+      );
 
     const layers = [
       ...this.globals,
@@ -249,6 +251,12 @@ export class OnlineAgentConfigurator {
           toolVersions: {},
         };
     result.skill ??= [];
+    // A retained list no longer belongs to the selected scopes when they change without supplying models.
+    if (
+      options.scope !== undefined &&
+      !isDeepStrictEqual(options.scope, result.scope)
+    )
+      delete result.modelFromScope;
     const layers: {
       value: OnlineAgentScope | OnlineAgentScopeProvider;
       selected: boolean;
@@ -307,6 +315,9 @@ export class OnlineAgentConfigurator {
       if (scope.skill !== undefined) result.skill = [...new Set(scope.skill)];
       if (scope.model !== undefined) {
         result.model = [...scope.model];
+        if (layer !== options && result.model.length)
+          result.modelFromScope = true;
+        else delete result.modelFromScope;
         hasModel = true;
       }
       if (layer === options) {

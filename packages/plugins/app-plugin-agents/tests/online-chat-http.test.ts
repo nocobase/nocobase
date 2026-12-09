@@ -20,6 +20,13 @@ import { ProtocolError } from '../server/kernel/errors.js';
 
 let h: Harness;
 let service: OnlineAgentService;
+const onlineContext = (id: string) => ({
+  user: { id },
+  authorization: {
+    identity: { principal: { type: 'user', id } },
+  } as AuthorizationContext,
+  credentials: { fixture: id },
+});
 afterEach(async () => {
   await service?.shutdown();
   await h?.close();
@@ -123,13 +130,7 @@ async function fixture() {
       can: async () => false,
       scope: async () => 'none',
       chatAudience: async () => 'all' as const,
-      onlineContext: {
-        user: { id },
-        authorization: {
-          identity: { principal: { type: 'user', id } },
-        } as AuthorizationContext,
-        credentials: { fixture: id },
-      },
+      onlineContext: onlineContext(id),
     });
     await next();
   };
@@ -484,6 +485,7 @@ it('refreshes the scoped models of an existing conversation and can select a new
   const path = `/conversations/${(await created.json()).data.id}/config`;
   const read = async () => (await (await f.request(path)).json()).data;
   const before = await read();
+  expect(before).not.toHaveProperty('modelFromScope');
   expect(before).toMatchObject({
     model: ['fixture/chat'],
     selectedModel: { modelService: 'fixture', model: 'chat' },
@@ -551,6 +553,45 @@ it('refreshes the scoped models of an existing conversation and can select a new
   expect(await read()).toEqual(after);
   expect(template).not.toHaveBeenCalled();
 });
+
+it.each(['explicit at creation', 'explicit after creation', 'legacy'])(
+  'rejects an HTTP refresh for a model restriction with %s provenance',
+  async (provenance) => {
+    const f = await fixture();
+    const scoped = vi.fn(() => ({ model: ['fixture/chat', 'fixture/second'] }));
+    service.configurator.registerOnlineAgentScope('catalog', scoped);
+    const actor = onlineContext('alice');
+    const restriction = { model: ['fixture/chat'] };
+    const conversation = await service.realtime(actor, {
+      scope: ['catalog'],
+      ...(provenance === 'explicit at creation' ? restriction : {}),
+    });
+    const id = conversation.sessionId;
+    if (provenance === 'explicit after creation')
+      await service.configure(actor, id, restriction);
+    if (provenance === 'legacy') {
+      const repo = h.database.connection().repository('agConversations');
+      const row = await repo.findOne({ filter: { id } });
+      const metadata = structuredClone(row!.metadata);
+      delete metadata.onlineAgent.config.modelFromScope;
+      metadata.onlineAgent.config.model = restriction.model;
+      await repo.updateMany({ filter: { id }, values: { metadata } });
+    }
+    const path = `/conversations/${id}/config`;
+    const read = async () => (await (await f.request(path)).json()).data;
+    const before = await read();
+    expect(before.model).toEqual(restriction.model);
+    scoped.mockClear();
+    const refresh = await f.request(path, 'PATCH', {
+      config: { refreshModels: true },
+      selectedModel: { modelService: 'fixture', model: 'second' },
+    });
+    expect(refresh.status).toBe(400);
+    expect((await refresh.json()).error.message).toContain('scope-derived');
+    expect(await read()).toEqual(before);
+    expect(scoped).not.toHaveBeenCalled();
+  },
+);
 
 it('lets only the owner stop an unbound historical run even after its agent becomes unavailable', async () => {
   const f = await fixture();

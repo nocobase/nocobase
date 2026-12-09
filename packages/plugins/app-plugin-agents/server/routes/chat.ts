@@ -143,7 +143,7 @@ const UpdateConfigSchema = z.strictObject({
       .literal(true)
       .optional()
       .describe(
-        'Refresh the allowed models of an idle native conversation from its saved scopes. Send alone in config, with optional top-level selectedModel.',
+        'Refresh an idle native conversation’s model list when it was recorded as scope-derived. Send alone in config, with optional top-level selectedModel.',
       ),
   }).superRefine((config, context) => {
     if (config.refreshModels && Object.keys(config).length > 1)
@@ -1711,7 +1711,7 @@ export function createChatRoutes(
       const input = context.req.valid('json');
       const id = conversationId(context);
       const { refreshModels, ...overrides } = input.config;
-      // Refresh requires a nonempty saved scope model list in the native backend.
+      // The native backend checks that the saved model list came from scopes.
       const options = refreshModels
         ? { refreshModels }
         : {

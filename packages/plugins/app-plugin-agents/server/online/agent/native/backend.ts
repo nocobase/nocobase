@@ -57,6 +57,14 @@ function acceptance(): OnlineAgentAcceptance {
   return { promise, resolve, reject };
 }
 
+function publicConfiguration(
+  config: OnlineAgentConfig,
+  selectedModel: ModelRef,
+): OnlineAgentConfiguration {
+  const { modelFromScope: _modelFromScope, ...snapshot } = config;
+  return { ...snapshot, selectedModel };
+}
+
 export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   readonly kind = 'native' as const;
   readonly configurator: OnlineAgentConfigurator;
@@ -331,7 +339,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
     options: OnlineAgentConfigureOptions,
     selectedModel?: ModelRef,
     boundary?: 'http',
-  ): Promise<OnlineAgentConfig & { selectedModel: ModelRef | null }> {
+  ): Promise<OnlineAgentConfiguration> {
     this.available();
     return this.gate(id, async () => {
       this.available();
@@ -379,7 +387,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
         model,
         refresh ? session : undefined,
       );
-      return { ...config, selectedModel: model };
+      return publicConfiguration(config, model);
     });
   }
   async configuration(
@@ -388,7 +396,7 @@ export class NativeOnlineAgentBackend implements OnlineAgentBackend {
   ): Promise<OnlineAgentConfiguration> {
     this.available();
     const session = await this.deps.sessions.load(context.user.id, id);
-    return { ...session.config, selectedModel: session.model };
+    return publicConfiguration(session.config, session.model);
   }
   private firstModel(models: string[]): ModelRef {
     const value = models[0];
