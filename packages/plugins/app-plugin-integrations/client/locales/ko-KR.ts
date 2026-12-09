@@ -5,21 +5,18 @@ const koKR: IntegrationsResource = {
     integrations: '연동',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: '연결',
-    connectionsDescription:
-      '외부 플랫폼과의 각 연결에 대한 자격 증명, 상태, 실행 기록',
-    connectionDetail: '연결 상세',
-    connectIntegration: '플랫폼 연결',
+    connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: '자격 증명을 입력하면 이 플랫폼에 연결할 수 있습니다.',
-    title: '연결',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      '외부 플랫폼과의 각 연결: 정상 동작 여부, 마지막 오류, 실행 내역.',
-    loading: '연결을 불러오는 중…',
-    loadFailed: '연결을 불러오지 못했습니다.',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      '아직 연결할 수 있는 플랫폼이 없습니다. Slack, GitHub 같은 플랫폼 플러그인을 애플리케이션에 등록하면 여기에 표시됩니다.',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: '기타',
     purposeSeparator: ' · ',
     integrationMissing: '플랫폼 플러그인이 등록되지 않음',
@@ -35,6 +32,8 @@ const koKR: IntegrationsResource = {
     manage: '관리',
     view: '보기',
     saveConnection: '연결 저장',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: '이름',
@@ -54,6 +53,8 @@ const koKR: IntegrationsResource = {
     unchecked: '확인 안 됨',
     failures: '연속 실패: {{count}}회',
     pausedUntil: '{{time}}까지 일시 중지',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: '연결이 정상입니다.',
@@ -67,7 +68,7 @@ const koKR: IntegrationsResource = {
     enabled: '활성화',
     noForm:
       '이 플랫폼의 플러그인은 여기에 설정 양식을 제공하지 않으므로 활성화 여부만 변경할 수 있습니다.',
-    saved: '연결을 저장했습니다.',
+    saved: 'Saved.',
     savedConnected: '저장했고 연결되었습니다.',
     savedTestFailed: '저장했지만 연결 테스트에 실패했습니다.',
     savedCapabilitiesMissing:
@@ -81,6 +82,16 @@ const koKR: IntegrationsResource = {
       '서버에 비밀 키(SECRETS_KEYS)가 설정되지 않아 자격 증명을 저장할 수 없습니다.',
     secretUnavailable:
       '저장된 자격 증명을 현재 설정된 키로 열 수 없습니다. 다시 입력하세요.',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: '삭제 예정',
@@ -152,7 +163,9 @@ const koKR: IntegrationsResource = {
     runs: '실행 기록',
     notFound:
       '이 연결은 존재하지 않습니다. 이미 연결이 해제되었을 수 있습니다.',
-    unknownIntegration: '이 플랫폼의 플러그인이 활성화되어 있지 않습니다.',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: '복사',
@@ -178,6 +191,51 @@ const koKR: IntegrationsResource = {
       '저장된 자격 증명, 실행 기록, 웹훅 수신함이 삭제되고 플랫폼은 다시 연결되지 않은 상태가 됩니다. 되돌릴 수 없습니다.',
     done: '연결을 해제했습니다.',
     failed: '연결을 해제하지 못했습니다.',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 

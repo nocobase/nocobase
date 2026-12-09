@@ -5,21 +5,18 @@ const jaJP: IntegrationsResource = {
     integrations: '連携',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: '接続',
-    connectionsDescription:
-      '外部プラットフォームへの各接続の認証情報、状態、実行履歴',
-    connectionDetail: '接続の詳細',
-    connectIntegration: 'プラットフォームを接続',
+    connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: '認証情報を入力すると、このプラットフォームに接続できます。',
-    title: '接続',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      '外部プラットフォームへの各接続：動作状況、直近のエラー、実行内容。',
-    loading: '接続を読み込み中…',
-    loadFailed: '接続を読み込めませんでした。',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      '接続できるプラットフォームがまだありません。Slack や GitHub などのプラットフォームプラグインをアプリケーションに登録すると、ここに表示されます。',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'その他',
     purposeSeparator: '・',
     integrationMissing: 'プラットフォームのプラグインが未登録',
@@ -35,6 +32,8 @@ const jaJP: IntegrationsResource = {
     manage: '管理',
     view: '表示',
     saveConnection: '接続を保存',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: '名前',
@@ -54,6 +53,8 @@ const jaJP: IntegrationsResource = {
     unchecked: '未確認',
     failures: '{{count}} 回連続で失敗',
     pausedUntil: '{{time}} まで一時停止',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: '接続は正常です。',
@@ -67,7 +68,7 @@ const jaJP: IntegrationsResource = {
     enabled: '有効',
     noForm:
       'このプラットフォームのプラグインは設定フォームを提供していないため、有効化のみ変更できます。',
-    saved: '接続を保存しました。',
+    saved: 'Saved.',
     savedConnected: '保存しました。接続できています。',
     savedTestFailed: '保存しましたが、接続テストに失敗しました。',
     savedCapabilitiesMissing:
@@ -80,6 +81,16 @@ const jaJP: IntegrationsResource = {
       'サーバーにシークレットキー（SECRETS_KEYS）が設定されていないため、認証情報を保存できません。',
     secretUnavailable:
       '保存済みの認証情報を現在のキーで開けません。もう一度入力してください。',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: '削除予定',
@@ -150,8 +161,9 @@ const jaJP: IntegrationsResource = {
     pausedUntil: '一時停止の終了',
     runs: '実行履歴',
     notFound: 'この接続は存在しません。切断された可能性があります。',
-    unknownIntegration:
-      'このプラットフォームのプラグインは有効になっていません。',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: 'コピー',
@@ -177,6 +189,51 @@ const jaJP: IntegrationsResource = {
       '保存された認証情報、実行履歴、Webhook の受信箱が削除され、プラットフォームは未接続に戻ります。元に戻せません。',
     done: '接続を解除しました。',
     failed: '接続を解除できませんでした。',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 

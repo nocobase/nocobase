@@ -4,19 +4,18 @@ const zhCN: IntegrationsResource = {
   navigation: {
     integrations: '第三方集成',
     integrationsDescription: '应用连接的第三方服务，以及每个服务的配置',
-    connections: '连接',
-    connectionsDescription: '对接外部平台的每个连接的凭据、状态和运行记录',
-    connectionDetail: '连接详情',
-    connectIntegration: '连接平台',
+    connectIntegration: '连接第三方服务',
+    integrationDetail: '集成详情',
   },
   page: {
-    connectHint: '填写凭据即可连接这个平台。',
-    title: '连接',
-    description: '对接外部平台的每个连接：是否可用、最近的错误和运行记录。',
-    loading: '正在加载连接…',
-    loadFailed: '无法加载连接。',
+    connectHint: '填写配置即可连接。',
+    title: '第三方集成',
+    description:
+      '这个应用连接的第三方服务：每个服务是否可用、怎么配置，以及还没启用的怎么启用。',
+    loading: '正在加载第三方集成…',
+    loadFailed: '第三方集成加载失败。',
     empty:
-      '还没有可连接的平台。平台插件（如 Slack、GitHub）在应用中注册后，会出现在这里。',
+      '还没有第三方集成。应用装上带集成的插件（比如邮件）后，这里就会出现。',
     otherGroup: '其他',
     purposeSeparator: '、',
     integrationMissing: '平台插件未注册',
@@ -32,6 +31,8 @@ const zhCN: IntegrationsResource = {
     manage: '管理',
     view: '查看',
     saveConnection: '保存连接',
+    howToEnable: '启用方法',
+    addAnother: '再加一个',
   },
   columns: {
     name: '名称',
@@ -51,6 +52,8 @@ const zhCN: IntegrationsResource = {
     unchecked: '未检查',
     failures: '连续失败 {{count}} 次',
     pausedUntil: '暂停至 {{time}}',
+    configured: '已配置',
+    notEnabled: '未启用',
   },
   test: {
     succeeded: '连接正常。',
@@ -63,7 +66,7 @@ const zhCN: IntegrationsResource = {
     integration: '平台',
     enabled: '启用',
     noForm: '该平台的插件没有在此提供设置表单，只能修改是否启用。',
-    saved: '连接已保存。',
+    saved: '已保存。',
     savedConnected: '已保存，连接可用。',
     savedTestFailed: '已保存，但连接测试失败。',
     savedCapabilitiesMissing: '已保存并连接，但部分功能缺少权限。',
@@ -73,6 +76,13 @@ const zhCN: IntegrationsResource = {
     invalidSettings: '部分设置无效。',
     secretsNotConfigured: '服务器未配置密钥（SECRETS_KEYS），无法保存凭据。',
     secretUnavailable: '已保存的凭据无法用当前密钥解开，请重新填写。',
+    name: '名称',
+    nameHint: '在配置里的键名，保存后不能修改：字母、数字、“_”和“-”。',
+    nameTaken: '已经有名为“{{name}}”的条目。',
+    nameInvalid: '只能用字母、数字、“_”和“-”，以字母或数字开头。',
+    environmentLocked: '由环境变量设置，优先于这里保存的值：{{fields}}',
+    notApplied:
+      '这个应用还不会把这里保存的值用到配置里：需要在 server/config.ts 里调用 attachIntegrationsConfig(config)。',
   },
   secret: {
     cleared: '将被清除',
@@ -142,7 +152,9 @@ const zhCN: IntegrationsResource = {
     pausedUntil: '暂停至',
     runs: '运行记录',
     notFound: '这个连接不存在，可能已经断开。',
-    unknownIntegration: '这个平台的插件没有启用。',
+    unknownIntegration: '应用里没有这个集成。',
+    entries: '条目',
+    nothingSaved: '还没有保存任何配置。',
   },
   copyField: {
     copy: '复制',
@@ -168,6 +180,48 @@ const zhCN: IntegrationsResource = {
       '将清除保存的凭据、运行记录和 Webhook 收件箱，平台会回到未连接状态，且无法恢复。',
     done: '已断开连接。',
     failed: '无法断开连接。',
+  },
+  card: {
+    entries: '连接',
+    entriesCount_one: '{{count}} 个',
+    entriesCount_other: '{{count}} 个',
+  },
+  source: {
+    page: '来源：页面保存',
+    config: '来源：配置文件',
+    code: '来源：应用代码',
+    configReadOnly:
+      '写在应用的配置文件（config.yml）里，这里只读。在文件里修改后重启应用。',
+    codeReadOnly: '在应用代码里声明，这里只读。',
+  },
+  disable: {
+    title: '要停用吗？',
+    confirm: '停用',
+  },
+  enable: {
+    title: '启用 {{title}}',
+    description: '在应用的代码目录执行：',
+    promptDescription:
+      '启用它需要在应用里写代码。把这段提示词交给在应用代码里工作的开发 Agent。',
+    requires: '{{title}}依赖{{names}}，它也还没启用，命令里已经带上。',
+    development: '本地开发：执行后重启 pnpm dev，刷新这个页面。',
+    live: '线上：提交代码，pnpm build --tar 后用安装器升级。',
+    liveDeployed:
+      '这个应用是构建后运行的：在源码项目里执行，重新构建后用安装器升级。',
+    data: '首次启动会创建它的数据表。之后用 plugin unregister 停用，数据保留。',
+    unknown:
+      '这个应用构建时还没有记录命令行注册了哪些插件，这里无法给出启用方法。重新执行 pnpm build 并部署。',
+    copy: '复制命令',
+    copied: '已复制',
+    copyFailed: '复制失败，请选中命令后手动复制。',
+    close: '知道了',
+  },
+  prompt: {
+    title: '给开发 Agent 的提示词',
+    label: '提示词',
+    copy: '复制提示词',
+    copied: '已复制提示词。',
+    hint: '复制前可以先修改。',
   },
 };
 

@@ -1,0 +1,479 @@
+import {
+  answerApi,
+  renderWithApp,
+  type ApiCall,
+} from '@nocobase/app-testing/client';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import type { ReactElement } from 'react';
+import { Route, Routes } from 'react-router';
+import { describe, expect, it, vi } from 'vitest';
+
+import type { ClientApplication } from '@nocobase/app-client';
+import { defineClientPlugin } from '@nocobase/app-client/plugins';
+import { ServiceProvider } from '@nocobase/service-provider';
+
+import integrations, {
+  INTEGRATIONS_NS,
+  IntegrationsPageCard,
+  integrationsPageToken,
+  integrationTabsToken,
+  type ConnectionView,
+  type IntegrationCatalogEntryView,
+  type IntegrationFormProps,
+  type IntegrationView,
+} from '../../client/index.js';
+import IntegrationsPage from '../../client/pages/integrations-page.js';
+import { IntegrationDetailPage } from '../../client/pages/integration-page.js';
+
+const grants = vi.hoisted(() => ({ manage: true }));
+vi.mock('@nocobase/app-plugin-authorization/client', () => ({
+  useCan: () => ({
+    can: grants.manage,
+    isPending: false,
+    error: undefined,
+    retry: () => undefined,
+  }),
+}));
+
+// A kind's form: one setting, and the environment variables that lock it.
+function HostForm(props: IntegrationFormProps): ReactElement {
+  return (
+    <label>
+      Host
+      <input
+        value={String(props.settings.host ?? '')}
+        disabled={props.disabled || Boolean(props.lockedFields?.host)}
+        onChange={(event) =>
+          props.onSettingsChange({
+            ...props.settings,
+            host: event.target.value,
+          })
+        }
+      />
+      {props.errors['settings.host'] ? (
+        <span role='alert'>{props.errors['settings.host']}</span>
+      ) : null}
+    </label>
+  );
+}
+
+const t = (key: string) => ({ key, ns: INTEGRATIONS_NS });
+
+/** A mail-like family: two kinds keeping named entries under one key, neither with a test. */
+const definitions: IntegrationView[] = ['svc-oauth', 'svc-server'].map(
+  (id) => ({
+    id,
+    family: 'svc',
+    secretFields: [],
+    capabilities: [],
+    webhook: false,
+    longLived: false,
+    testable: false,
+    config: {
+      path: 'mail.providers',
+      entries: 'named',
+      defaultName: id === 'svc-oauth' ? 'google' : 'imap-smtp',
+      applied: true,
+      staticEntries:
+        id === 'svc-oauth'
+          ? [
+              {
+                name: 'from-file',
+                source: 'config',
+                enabled: true,
+                settings: { host: 'file.example.com' },
+                secretsSet: [],
+                usage: 1,
+              },
+            ]
+          : [],
+      environmentLocks:
+        id === 'svc-server'
+          ? [{ variable: 'SALES_HOST', path: 'imap-sales.host' }]
+          : [],
+    },
+  }),
+);
+
+const connection = (
+  id: string,
+  name: string,
+  changes: Partial<ConnectionView> = {},
+): ConnectionView => ({
+  id,
+  integration: 'svc-server',
+  name,
+  enabled: true,
+  settings: { host: `${name}.example.com` },
+  identity: null,
+  capabilities: [],
+  capabilityChecks: null,
+  state: 'off',
+  lastError: null,
+  checkedAt: null,
+  failures: 0,
+  pausedUntil: null,
+  secretsSet: [],
+  integrationRegistered: true,
+  usage: 4,
+  createdAt: '2026-12-01T00:00:00.000Z',
+  updatedAt: '2026-12-01T00:00:00.000Z',
+  ...changes,
+});
+
+const ICON = '<svg xmlns="http://www.w3.org/2000/svg"/>';
+
+const catalogEntry = (
+  changes: Partial<IntegrationCatalogEntryView>,
+): IntegrationCatalogEntryView => ({
+  id: 'svc',
+  packageName: '@acme/app-plugin-svc',
+  title: { 'en-US': 'Service', 'zh-CN': '服务' },
+  description: 'Where the mail comes from',
+  icon: ICON,
+  purposes: [],
+  enabled: true,
+  registrationUnknown: false,
+  register: [],
+  prompt: null,
+  ...changes,
+});
+
+// The application's own tab and card, as it adds them from its client ServiceProvider.
+class ApplicationExtensions extends ServiceProvider<ClientApplication> {
+  public override boot(): Promise<void> {
+    this.app.container.resolve(integrationTabsToken).register({
+      id: 'app.replies',
+      title: t('page.otherGroup'),
+      integrations: ['svc'],
+      Component: ({ connections }) => (
+        <p>Replies for {connections.length} connections</p>
+      ),
+    });
+    this.app.container.resolve(integrationsPageToken).addCard({
+      id: 'app.portal',
+      Component: () => (
+        <IntegrationsPageCard icon='P' title='Customer portal' />
+      ),
+    });
+    return Promise.resolve();
+  }
+}
+
+const pages = (
+  <Routes>
+    <Route path='/integrations' element={<IntegrationsPage />}>
+      <Route
+        path=':integration'
+        element={
+          <div data-testid='child'>
+            <IntegrationDetailPage />
+          </div>
+        }
+      />
+    </Route>
+  </Routes>
+);
+
+async function render(options: {
+  readonly route?: string;
+  readonly connections?: ConnectionView[];
+  readonly catalog?: IntegrationCatalogEntryView[];
+  readonly calls?: ApiCall[];
+  readonly answer?: (call: ApiCall) => unknown;
+}) {
+  const list = [...(options.connections ?? [])];
+  return renderWithApp(pages, {
+    route: options.route ?? '/integrations',
+    namespace: INTEGRATIONS_NS,
+    plugins: [
+      integrations({
+        forms: definitions.map((definition) => ({
+          id: definition.id,
+          title: t(
+            definition.id === 'svc-oauth' ? 'form.name' : 'columns.state',
+          ),
+          Form: HostForm,
+          usage: {
+            title: t('columns.account'),
+            count: t('detail.tabFailures'),
+            warning: t('delete.description'),
+          },
+        })),
+      }),
+      defineClientPlugin({
+        packageName: 'app',
+        serviceProviders: [ApplicationExtensions],
+      })(),
+    ],
+    fetch: answerApi((call) => {
+      options.calls?.push(call);
+      const answered = options.answer?.(call);
+      if (answered !== undefined) return answered;
+      if (call.method === 'GET' && call.path === 'integrations')
+        return { data: definitions, meta: { total: definitions.length } };
+      if (call.method === 'GET' && call.path === 'integrations/connections')
+        return { data: list, meta: { total: list.length } };
+      if (call.method === 'GET' && call.path === 'integrations/catalog')
+        return {
+          data: options.catalog ?? [catalogEntry({})],
+          meta: {
+            total: 1,
+            deployed: false,
+            publicOrigin: 'https://crm.example.com',
+            publicBasePath: '/main',
+          },
+        };
+      if (call.method === 'POST' && call.path === 'integrations/connections') {
+        const created = connection('c9', String(call.json?.name), {
+          usage: 0,
+        });
+        list.push(created);
+        return { data: created };
+      }
+      return new Response(null, { status: 404 });
+    }),
+  });
+}
+
+const cards = async () => within(await screen.findByRole('list'));
+const childPage = async () => within(await screen.findByTestId('child'));
+
+describe('integrations kept in the application configuration', () => {
+  it('shows a family as one configured card titled by its manifest, counting its services and what depends on them', async () => {
+    await render({
+      connections: [
+        connection('c1', 'imap-sales'),
+        connection('c2', 'imap-support'),
+      ],
+    });
+    const list = await cards();
+    const [card, own] = await list.findAllByRole('listitem');
+    expect(within(card!).getByText('Service')).toBeInTheDocument();
+    // Nothing to test: saved and enabled is configured.
+    expect(within(card!).getByText('Configured')).toBeInTheDocument();
+    // Two saved on the page and one in config.yml; four accounts on each saved one and one on the file's.
+    expect(
+      within(card!).getByText('Connections').nextSibling,
+    ).toHaveTextContent('3');
+    expect(within(card!).getByText('9 failed')).toBeInTheDocument();
+    expect(card!.querySelector('img')?.getAttribute('src')).toContain(
+      'data:image/svg+xml',
+    );
+    // The application's own card joins the list.
+    expect(within(own!).getByText('Customer portal')).toBeInTheDocument();
+  });
+
+  it('gives each kind a tab, switches between named entries, and adds another under a new name', async () => {
+    const calls: ApiCall[] = [];
+    await render({
+      route: '/integrations/svc?tab=svc-server',
+      connections: [
+        connection('c1', 'imap-sales'),
+        connection('c2', 'imap-support'),
+      ],
+      calls,
+    });
+    const page = await childPage();
+    expect(
+      (await page.findAllByRole('tab')).map((tab) => tab.textContent),
+    ).toEqual(['Name', 'State', 'Other']);
+    const panel = page.getByRole('tabpanel', { name: 'State' });
+    const switcher = within(panel).getByRole('group', { name: 'Entries' });
+    expect(
+      within(switcher)
+        .getAllByRole('button')
+        .map((button) => button.textContent),
+    ).toEqual(['imap-sales', 'imap-support', 'Add another']);
+    // The first entry is open, saved on the page, its host locked by the environment.
+    expect(
+      within(panel).getByText('Source: saved on this page'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Host')).toBeDisabled();
+    expect(
+      within(panel).getByText(
+        /Set by environment variables.*host \(SALES_HOST\)/u,
+      ),
+    ).toBeInTheDocument();
+    fireEvent.click(
+      within(switcher).getByRole('button', { name: 'imap-support' }),
+    );
+    expect(within(panel).getByLabelText('Host')).toHaveValue(
+      'imap-support.example.com',
+    );
+
+    fireEvent.click(
+      within(switcher).getByRole('button', { name: 'Add another' }),
+    );
+    const name = await within(panel).findByLabelText(/^Name/u);
+    // The default name is offered while no entry has it.
+    expect(name).toHaveValue('imap-smtp');
+    fireEvent.change(name, { target: { value: 'imap-billing' } });
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save connection' }),
+      );
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'POST')?.json).toMatchObject({
+        integration: 'svc-server',
+        name: 'imap-billing',
+        enabled: true,
+      }),
+    );
+    // Nothing to test, so nothing is tested.
+    expect(calls.some((call) => call.path.endsWith('/test'))).toBe(false);
+    // The extra tab the application registers for the family.
+    fireEvent.click(page.getByRole('tab', { name: 'Other' }));
+    expect(
+      await page.findByText(/Replies for \d connections/u),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the file’s entry read-only with its source, and says on the name field when a name is taken', async () => {
+    await render({
+      route: '/integrations/svc',
+      answer: (call) =>
+        call.method === 'POST'
+          ? new Response(
+              JSON.stringify({
+                error: {
+                  code: 409,
+                  status: 'ALREADY_EXISTS',
+                  reason: 'NAME_TAKEN',
+                  domain: 'integrations',
+                  message: 'Taken',
+                },
+              }),
+              { status: 409, headers: { 'content-type': 'application/json' } },
+            )
+          : undefined,
+    });
+    const page = await childPage();
+    const panel = await page.findByRole('tabpanel', { name: 'Name' });
+    expect(
+      within(panel).getByText('Source: configuration file'),
+    ).toBeInTheDocument();
+    expect(within(panel).getByLabelText('Host')).toHaveValue(
+      'file.example.com',
+    );
+    expect(
+      within(panel).queryByRole('button', { name: 'Save connection' }),
+    ).toBeNull();
+
+    fireEvent.click(within(panel).getByRole('button', { name: 'Add another' }));
+    const name = await within(panel).findByLabelText(/^Name/u);
+    fireEvent.change(name, { target: { value: 'from-file' } });
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save connection' }),
+      );
+    });
+    expect(
+      await within(panel).findByText(
+        'Another entry is already named "from-file".',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('asks before disabling an entry that accounts depend on', async () => {
+    const calls: ApiCall[] = [];
+    await render({
+      route: '/integrations/svc?tab=svc-server',
+      connections: [connection('c1', 'imap-sales')],
+      calls,
+    });
+    const page = await childPage();
+    const panel = await page.findByRole('tabpanel', { name: 'State' });
+    fireEvent.click(within(panel).getByRole('switch', { name: 'Enabled' }));
+    await act(async () => {
+      fireEvent.click(
+        within(panel).getByRole('button', { name: 'Save connection' }),
+      );
+    });
+    const confirm = await screen.findByRole('dialog', { name: 'Disable it?' });
+    expect(calls.some((call) => call.method === 'PATCH')).toBe(false);
+    expect(
+      within(confirm).getByText(/This cannot be undone/u),
+    ).toBeInTheDocument();
+    await act(async () => {
+      fireEvent.click(within(confirm).getByRole('button', { name: 'Disable' }));
+    });
+    await waitFor(() =>
+      expect(calls.find((call) => call.method === 'PATCH')?.json).toMatchObject(
+        {
+          enabled: false,
+        },
+      ),
+    );
+  });
+});
+
+describe('integrations whose plugin is not enabled', () => {
+  it('draws a dashed card that gives the register command with what it needs first', async () => {
+    await render({
+      catalog: [
+        catalogEntry({
+          id: 'chat',
+          title: 'Chat',
+          enabled: false,
+          register: ['@nocobase/app-plugin-messaging', '@acme/app-plugin-chat'],
+        }),
+      ],
+    });
+    const list = await cards();
+    const card = (await list.findByText('Chat')).closest('li')!;
+    expect(card).toHaveClass('border-dashed');
+    expect(within(card).getByText('Not enabled')).toBeInTheDocument();
+    fireEvent.click(
+      within(card).getByRole('button', { name: 'How to enable Chat' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Enable Chat' });
+    expect(
+      within(dialog).getByText(
+        'pnpm nocobase plugin register messaging @acme/app-plugin-chat',
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(dialog).getByText(
+        /Chat depends on @nocobase\/app-plugin-messaging/u,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('gives the prompt its manifest names instead, with the command and the application filled in', async () => {
+    await render({
+      catalog: [
+        catalogEntry({
+          id: 'chat',
+          title: 'Chat',
+          enabled: false,
+          register: ['@acme/app-plugin-chat'],
+          prompt: {
+            'en-US':
+              'Run {{registerCommand}} for {{appName}} at {{origin}}{{basePath}}. Keep {{unknown}}.',
+          },
+        }),
+      ],
+    });
+    fireEvent.click(
+      await (
+        await cards()
+      ).findByRole('button', { name: 'How to enable Chat' }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Enable Chat' });
+    const prompt = within(dialog).getByRole('textbox', { name: 'Prompt' });
+    expect(prompt).toHaveValue(
+      `Run pnpm nocobase plugin register @acme/app-plugin-chat for ${document.title.trim() || 'NocoBase'} at https://crm.example.com/main. Keep {{unknown}}.`,
+    );
+    // It can be edited before it is copied.
+    fireEvent.change(prompt, { target: { value: 'Edited' } });
+    expect(prompt).toHaveValue('Edited');
+  });
+});

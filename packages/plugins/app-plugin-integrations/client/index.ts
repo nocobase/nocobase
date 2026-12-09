@@ -3,18 +3,20 @@
 export { default } from './plugin.js';
 export type { IntegrationsClientOptions } from './options.js';
 /**
- * The settings page and the two pages that cover it, at `connect/:integration` and `:connectionId` below it, for an
- * application that routes them itself (`routes: false`).
+ * The settings page and the two pages that cover it, at `connect/:integration` and `:integration` below it, for an
+ * application that routes them itself (`routes: false`). They read their own namespace, so they translate wherever the
+ * application routes them.
  */
-// It reads its own namespace, so it translates wherever the application routes it.
+export { default as IntegrationsPage } from './pages/integrations-page.js';
 export {
-  default as IntegrationsPage,
   IntegrationConnectPage,
-  ConnectionDetailPage,
+  IntegrationDetailPage,
+} from './pages/integration-page.js';
+export {
   IntegrationWebhookSection,
   FORM_SAVED_EVENT,
   FORM_SUBMIT_EVENT,
-} from './pages/connections.js';
+} from './pages/connection-parts.js';
 export {
   integrationFormsToken,
   integrationsPageToken,
@@ -32,6 +34,7 @@ export {
   type IntegrationFormProps,
   type IntegrationFormRegistry,
   type IntegrationFamily,
+  familyIdOf,
   type IntegrationTitle,
   type IntegrationSecretsDraft,
 } from './registry.js';
@@ -56,6 +59,9 @@ export {
 export { INTEGRATIONS_NS } from './constants.js';
 export type {
   IntegrationView,
+  IntegrationConfigView,
+  IntegrationStaticEntryView,
+  IntegrationCatalogEntryView,
   ConnectionRunView,
   ConnectionView,
 } from './types.js';

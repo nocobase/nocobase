@@ -1,15 +1,12 @@
 import {
   ApiClientError,
-  usePageBreadcrumb,
   useApiClient,
   useService,
   useToaster,
 } from '@nocobase/app-client';
-import { useCan } from '@nocobase/app-plugin-authorization/client';
 import { useTranslation } from '@nocobase/i18n/client';
 import { cn } from 'cn';
 import {
-  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   CircleCheckIcon,
@@ -18,29 +15,16 @@ import {
   Loader2Icon,
   TriangleAlertIcon,
   RefreshCwIcon,
-  UnplugIcon,
 } from 'lucide-react';
 import {
   type ReactElement,
   type ReactNode,
-  Suspense,
   useCallback,
-  useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
 } from 'react';
-import {
-  Link,
-  Outlet,
-  useLocation,
-  useNavigate,
-  useOutletContext,
-  useParams,
-  useResolvedPath,
-  useSearchParams,
-} from 'react-router';
+import { useSearchParams } from 'react-router';
 
 import { Button } from '../components/ui/button.js';
 import {
@@ -52,12 +36,13 @@ import {
   DialogTitle,
 } from '../components/ui/dialog.js';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../components/ui/dropdown-menu.js';
-import { FieldError, FieldGroup } from '../components/ui/field.js';
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from '../components/ui/field.js';
+import { Input } from '../components/ui/input.js';
 import { Label } from '../components/ui/label.js';
 import { Switch } from '../components/ui/switch.js';
 import {
@@ -68,135 +53,38 @@ import {
 } from '../components/ui/tabs.js';
 
 import { IntegrationCopyField } from '../components/copy-field.js';
-import { IntegrationsPageCard } from '../components/page-card.js';
-import { INTEGRATIONS_NS, INTEGRATIONS_SETTINGS } from '../constants.js';
+import { IntegrationRequiredMark } from '../components/required-mark.js';
+import { INTEGRATIONS_NS } from '../constants.js';
 import {
   integrationFormsToken,
-  integrationsPageToken,
   integrationTabsToken,
   type IntegrationFormDefinition,
-  type IntegrationGroupDefinition,
   type IntegrationSecretsDraft,
 } from '../registry.js';
 import type {
   ConnectionCapabilityCheckView,
   ConnectionCapabilityView,
-  IntegrationView,
   ConnectionRunView,
   ConnectionView,
+  IntegrationView,
 } from '../types.js';
-
-type T = (key: string, options?: Record<string, unknown>) => string;
-
-function reasonOf(error: unknown): string | undefined {
-  return error instanceof ApiClientError ? error.reason : undefined;
-}
-
-function statusOf(error: unknown): number | undefined {
-  return error instanceof ApiClientError ? error.status : undefined;
-}
-
-/** A time in the interface's language, not the browser's. */
-function formatTime(value: string | null, locale: string): string {
-  if (!value) return '—';
-  const date = new Date(value);
-  return Number.isNaN(date.getTime())
-    ? '—'
-    : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });
-}
-
-/** What the list shows of a connection's state: one never checked is not called working. */
-type DisplayState = 'disabled' | 'unchecked' | 'ok' | 'error';
-
-function displayStateOf(connection: ConnectionView): DisplayState {
-  if (!connection.enabled) return 'disabled';
-  if (connection.state === 'error') return 'error';
-  if (connection.state === 'ok' && connection.checkedAt) return 'ok';
-  return 'unchecked';
-}
-
-/**
- * The account a connection is signed in as, from the identity its last successful test returned: the bot's or user's
- * name or login, and the workspace it belongs to when the integration has one.
- */
-function accountOf(
-  connection: ConnectionView,
-  form: IntegrationFormDefinition | undefined,
-  t: T,
-): string | null {
-  // The integration knows best what its identity is and where it lives; the guess below is for one that does not say.
-  if (form?.describeIdentity)
-    return form.describeIdentity(connection, (key, options) =>
-      t(key, { ...options, ns: form.title.ns }),
-    );
-  const identity = connection.identity ?? {};
-  const pick = (...keys: string[]) => {
-    for (const key of keys) {
-      const value = identity[key];
-      if (typeof value === 'string' && value.trim()) return value.trim();
-    }
-    return null;
-  };
-  const parts = [
-    pick('name', 'login', 'email', 'userId'),
-    pick('teamName', 'workspace', 'tenantName'),
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
-/** What an integration calls the identity its connections sign in as: Account unless its form names it. */
-function accountLabel(
-  form: IntegrationFormDefinition | undefined,
-  t: T,
-): string {
-  return form?.account
-    ? t(form.account.key, { ns: form.account.ns })
-    : t('columns.account');
-}
-
-/**
- * The name the page gives an integration's cards and pages: its family's, the service, when it has one, since the way it is
- * connected shows in the page's description and the card's account line; else its own.
- */
-function nameOf(form: IntegrationFormDefinition, t: T): string {
-  const title = form.family?.title ?? form.title;
-  return t(title.key, { ns: title.ns });
-}
-
-/** How the page names a connection: its integration, and the account it signs in as once a check has read it. */
-function labelOf(
-  connection: ConnectionView,
-  integrationTitle: string,
-  form: IntegrationFormDefinition | undefined,
-  t: T,
-): string {
-  const account = accountOf(connection, form, t);
-  return account ? `${integrationTitle} · ${account}` : integrationTitle;
-}
-
-function useLoad<TData>(load: () => Promise<TData>) {
-  const [state, setState] = useState<{
-    readonly data?: TData;
-    readonly error?: unknown;
-  }>({});
-  const [version, setVersion] = useState(0);
-  useEffect(() => {
-    let active = true;
-    load().then(
-      (data) => {
-        if (active) setState({ data });
-      },
-      (error: unknown) => {
-        if (active) setState({ error });
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [load, version]);
-  const reload = useCallback(() => setVersion((value) => value + 1), []);
-  return { ...state, reload };
-}
+import {
+  accountLabel,
+  accountOf,
+  displayStateOf,
+  formatTime,
+  labelOf,
+  lockedFieldsOf,
+  missingOf,
+  purposeLabel,
+  reasonOf,
+  statusOf,
+  tagsOf,
+  useLoad,
+  useUsageWarning,
+  type DisplayState,
+  type T,
+} from './connection-utils.js';
 
 /** Two settings documents with the same values, whatever the order of their keys. */
 function sameSettings(
@@ -242,330 +130,30 @@ function announceSubmit(
   );
 }
 
-/** Route `/settings/integrations`: every connection to an external integration, its state, runs and test. */
-export default function IntegrationsPage(): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const api = useApiClient();
-  const forms = useService(integrationFormsToken);
-  const manage = useCan({
-    resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
-    action: 'manage',
-  });
-  const loadConnections = useCallback(
-    () =>
-      api.request<{ data: ConnectionView[] }>({
-        path: 'integrations/connections',
-      }),
-    [api],
-  );
-  const loadIntegrations = useCallback(
-    () =>
-      api.request<{ data: IntegrationView[] }>({
-        path: 'integrations',
-      }),
-    [api],
-  );
-  const connections = useLoad(loadConnections);
-  const integrations = useLoad(loadIntegrations);
-  const groups = useService(integrationsPageToken).groups();
-  // A link to a group (`#tasks`) lands on it once the cards are there to scroll to.
-  const { hash } = useLocation();
-  const loaded = Boolean(connections.data);
-  useEffect(() => {
-    if (!loaded || hash.length < 2) return;
-    document
-      .getElementById(decodeURIComponent(hash.slice(1)))
-      ?.scrollIntoView();
-  }, [hash, loaded]);
-
-  // An integration can be connected when its server side is registered and a form for it is.
-  const creatable = useMemo(
-    () =>
-      (integrations.data?.data ?? [])
-        .map((integration) => forms.get(integration.id))
-        .filter((form): form is IntegrationFormDefinition => Boolean(form)),
-    [forms, integrations.data],
-  );
-  // Every integration a plugin brings shows on the page, connected or not: one with no connection yet has a card to connect it.
-  const unconnected = useMemo(
-    () =>
-      creatable.filter(
-        (form) =>
-          !(connections.data?.data ?? []).some(
-            (connection) => connection.integration === form.id,
-          ),
-      ),
-    [creatable, connections.data],
-  );
-  // A family's integrations not yet connected share one card when more than one of them waits; the rest have their own.
-  // Once one way of a family is connected the service is, so its other ways offer no card of their own.
-  const waiting = useMemo(() => {
-    const connected = new Set(
-      (connections.data?.data ?? []).flatMap((connection) => {
-        const family = forms.get(connection.integration)?.family?.id;
-        return family === undefined ? [] : [family];
-      }),
-    );
-    const cards: IntegrationFormDefinition[][] = [];
-    const families = new Map<string, IntegrationFormDefinition[]>();
-    for (const form of unconnected) {
-      const family = form.family?.id;
-      if (family !== undefined && connected.has(family)) continue;
-      const members = family === undefined ? undefined : families.get(family);
-      if (members) members.push(form);
-      else {
-        const card = [form];
-        if (family !== undefined) families.set(family, card);
-        cards.push(card);
-      }
-    }
-    return cards;
-  }, [connections.data, forms, unconnected]);
-  const orderOf = (integration: string): number => {
-    const index = creatable.findIndex((form) => form.id === integration);
-    return index === -1 ? creatable.length : index;
-  };
-  const titleOf = useCallback(
-    (integration: string) => {
-      const form = forms.get(integration);
-      return form ? t(form.title.key, { ns: form.title.ns }) : integration;
-    },
-    [forms, t],
-  );
-  const nameOfIntegration = useCallback(
-    (integration: string) => {
-      const form = forms.get(integration);
-      return form ? nameOf(form, t) : integration;
-    },
-    [forms, t],
-  );
-
-  return (
-    <div className='flex flex-col gap-6 p-4 md:p-6'>
-      <header className='flex flex-wrap items-start justify-between gap-4'>
-        <div className='flex min-w-0 flex-col gap-1'>
-          <h1 className='text-xl font-semibold'>{t('page.title')}</h1>
-          <p className='text-sm text-muted-foreground'>
-            {t('page.description')}
-          </p>
-        </div>
-      </header>
-      {connections.error ? (
-        <div
-          role='alert'
-          className='flex flex-wrap items-center gap-3 rounded-lg border p-4 text-sm'
-        >
-          <span>{t('page.loadFailed')}</span>
-          <Button variant='outline' size='sm' onClick={connections.reload}>
-            {t('actions.retry')}
-          </Button>
-        </div>
-      ) : !connections.data ? (
-        <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-          <Loader2Icon className='size-4 animate-spin' />
-          {t('page.loading')}
-        </div>
-      ) : connections.data.data.length === 0 &&
-        unconnected.length === 0 &&
-        groups.length === 0 ? (
-        <p className='rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground'>
-          {t('page.empty')}
-        </p>
-      ) : (
-        <ConnectionsList
-          groups={groups}
-          items={[
-            ...connections.data.data.map((connection) => {
-              const form = forms.get(connection.integration);
-              const declared = integrations.data?.data.find(
-                (integration) => integration.id === connection.integration,
-              )?.capabilities;
-              return {
-                key: connection.id,
-                integration: connection.integration,
-                purposes: tagsOf(connection, form, declared) ?? [],
-                render: () => (
-                  <ConnectionCard
-                    key={connection.id}
-                    connection={connection}
-                    form={form}
-                    declared={declared}
-                    integrationTitle={nameOfIntegration(connection.integration)}
-                    editable={manage.can}
-                    to={encodeURIComponent(connection.id)}
-                  />
-                ),
-              };
-            }),
-            ...waiting.map(([form, ...others]) =>
-              others.length === 0 || !form.family
-                ? {
-                    key: `integration:${form.id}`,
-                    integration: form.id,
-                    purposes: form.purposes ?? [],
-                    render: () => (
-                      <IntegrationCard
-                        key={`integration:${form.id}`}
-                        form={form}
-                        integrationTitle={nameOfIntegration(form.id)}
-                        editable={manage.can}
-                        to={`connect/${encodeURIComponent(form.id)}`}
-                      />
-                    ),
-                  }
-                : {
-                    key: `family:${form.family.id}`,
-                    integration: form.id,
-                    // In every group one of its ways serves, as each way's own card would be.
-                    purposes: [
-                      ...new Set(
-                        [form, ...others].flatMap(
-                          (item) => item.purposes ?? [],
-                        ),
-                      ),
-                    ],
-                    render: () => (
-                      <FamilyCard
-                        key={`family:${form.family?.id ?? form.id}`}
-                        forms={[form, ...others]}
-                        titleOf={titleOf}
-                        editable={manage.can}
-                      />
-                    ),
-                  },
-            ),
-          ]
-            // In the order the integrations' plugins are registered, an integration's
-            // connections together; an integration with no form here goes last. The sort is stable, so a
-            // integration's connections keep the server's order, oldest first.
-            .sort(
-              (left, right) =>
-                orderOf(left.integration) - orderOf(right.integration),
-            )}
-        />
-      )}
-      {/* A connection's page and an integration's connect page cover this one; they reload it when they change it. */}
-      <Outlet
-        context={{ reload: connections.reload } satisfies ConnectionsOutlet}
-      />
-    </div>
-  );
-}
-
-/** One card of the list: a connection or an integration to connect, with the purposes that place it in groups. */
-interface ListItem {
-  readonly key: string;
-  readonly integration: string;
-  readonly purposes: readonly string[];
-  readonly render: () => ReactElement;
-}
-
-/** The page's cards in one grid, at every width: a connection is read as a whole, not compared column by column. */
-const CARDS = 'grid gap-3 sm:grid-cols-2 xl:grid-cols-3';
-
-/**
- * The cards, in one list, or under the groups registered through `integrationsPageToken`: each group holds the cards
- * whose purposes it names, between the cards added to it, and those no group takes follow under Other. A group with
- * nothing to show is left out.
- */
-function ConnectionsList({
-  groups,
-  items,
-}: {
-  readonly groups: readonly IntegrationGroupDefinition[];
-  readonly items: readonly ListItem[];
-}): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const page = useService(integrationsPageToken);
-  if (groups.length === 0)
-    return <ul className={CARDS}>{items.map((item) => item.render())}</ul>;
-  const inGroup = (item: ListItem, group: IntegrationGroupDefinition) =>
-    item.purposes.some((purpose) => group.purposes.includes(purpose));
-  const others = items.filter(
-    (item) => !groups.some((group) => inGroup(item, group)),
-  );
-  return (
-    <div className='flex flex-col gap-10'>
-      {groups.map((group) => {
-        const cards = page.cards(group.id);
-        const added = (position: 'start' | 'end') =>
-          cards
-            .filter((card) => (card.position ?? 'end') === position)
-            .map(({ id, Component }) => (
-              // A card may be lazy, to load with the page rather than with the application.
-              <Suspense key={id} fallback={null}>
-                <Component />
-              </Suspense>
-            ));
-        return (
-          <ListGroup
-            key={group.id}
-            id={group.id}
-            title={t(group.title.key, { ns: group.title.ns })}
-            description={
-              group.description
-                ? t(group.description.key, { ns: group.description.ns })
-                : undefined
-            }
-          >
-            {added('start')}
-            {items
-              .filter((item) => inGroup(item, group))
-              .map((item) => item.render())}
-            {added('end')}
-          </ListGroup>
-        );
-      })}
-      {others.length > 0 ? (
-        <ListGroup id='other' title={t('page.otherGroup')}>
-          {others.map((item) => item.render())}
-        </ListGroup>
-      ) : null}
-    </div>
-  );
-}
-
-/** A group's heading, what it is for, and its cards; hidden while none of its cards renders. */
-function ListGroup({
-  id,
-  title,
-  description,
-  children,
-}: {
-  readonly id: string;
-  readonly title: string;
-  readonly description?: string;
-  readonly children: ReactNode;
-}): ReactElement {
-  return (
-    <section
-      id={id}
-      aria-labelledby={`${id}-title`}
-      // A card an application adds may render nothing for this viewer, so whether the group has a card is known only
-      // once they render.
-      className='hidden scroll-mt-20 flex-col gap-4 has-[li]:flex'
-    >
-      <div className='flex flex-col gap-1'>
-        <h2 id={`${id}-title`} className='text-base font-medium'>
-          {title}
-        </h2>
-        {description ? (
-          <p className='text-sm text-muted-foreground'>{description}</p>
-        ) : null}
-      </div>
-      <ul className={CARDS}>{children}</ul>
-    </section>
-  );
-}
-
-function StateBadge({
+export function StateBadge({
   connection,
+  testable = true,
   t,
 }: {
-  readonly connection: ConnectionView;
+  readonly connection: Pick<ConnectionView, 'enabled' | 'state' | 'checkedAt'>;
+  readonly testable?: boolean;
   readonly t: T;
 }): ReactElement {
-  const state = displayStateOf(connection);
+  return <DisplayStateTag state={displayStateOf(connection, testable)} t={t} />;
+}
+
+/** A display state as its tag. */
+export function DisplayStateTag({
+  state,
+  t,
+}: {
+  readonly state: DisplayState | 'notConnected' | 'notEnabled';
+  readonly t: T;
+}): ReactElement {
+  if (state === 'notConnected' || state === 'notEnabled')
+    return <StatusTag tone='none'>{t(`state.${state}`)}</StatusTag>;
+  if (state === 'configured')
+    return <StatusTag tone='ok'>{t('state.configured')}</StatusTag>;
   if (state === 'ok') return <StatusTag tone='ok'>{t('state.ok')}</StatusTag>;
   if (state === 'error')
     return <StatusTag tone='error'>{t('state.error')}</StatusTag>;
@@ -588,7 +176,7 @@ const STATUS_TONES = {
   none: 'border border-dashed border-border text-muted-foreground',
 } as const;
 
-function StatusTag({
+export function StatusTag({
   tone,
   children,
 }: {
@@ -607,51 +195,8 @@ function StatusTag({
   );
 }
 
-/** The badge, and below it how long a failing connection is paused and how often it failed in a row. */
-const PURPOSES = new Set([
-  'messaging',
-  'issues',
-  'pullRequests',
-  'code',
-  'notifications',
-]);
-
-/** A purpose's name: the integration's own where its form gives one (Jira's work items for `issues`), else this plugin's. */
-function purposeLabel(
-  t: T,
-  purpose: string,
-  form: IntegrationFormDefinition | undefined,
-): string {
-  const own = form?.purposeTitles?.[purpose];
-  if (own) return t(own.key, { ns: own.ns });
-  return PURPOSES.has(purpose) ? t(`purposes.${purpose}`) : purpose;
-}
-
-/**
- * What a connection's tags show: what it is switched on for, where its integration declares capabilities, and otherwise
- * what its integration is for.
- */
-function tagsOf(
-  connection: ConnectionView,
-  form: IntegrationFormDefinition | undefined,
-  declared: readonly ConnectionCapabilityView[] | undefined,
-): readonly string[] | undefined {
-  return declared && declared.length > 0
-    ? connection.capabilities
-    : form?.purposes;
-}
-
-/** The switched-on capabilities whose last test found a permission missing. */
-function missingOf(connection: ConnectionView): ReadonlySet<string> {
-  return new Set(
-    connection.capabilities.filter(
-      (id) => connection.capabilityChecks?.[id]?.state === 'missing',
-    ),
-  );
-}
-
 /** What an integration's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
-function PurposeTags({
+export function PurposeTags({
   purposes,
   form,
   missing,
@@ -689,7 +234,7 @@ function PurposeTags({
   );
 }
 
-function StateCell({
+export function StateCell({
   connection,
 }: {
   readonly connection: ConnectionView;
@@ -767,7 +312,7 @@ function useConnectionTest(
   return { testing, test };
 }
 
-function TestButton({
+export function TestButton({
   connection,
   unsaved = false,
   onChanged,
@@ -798,513 +343,9 @@ function TestButton({
   );
 }
 
-function ConnectionCard({
-  connection,
-  form,
-  declared,
-  integrationTitle,
-  editable,
-  to,
-}: {
-  readonly connection: ConnectionView;
-  readonly form: IntegrationFormDefinition | undefined;
-  /** What its integration's server side declares it can be switched on for. */
-  readonly declared: readonly ConnectionCapabilityView[] | undefined;
-  readonly integrationTitle: string;
-  readonly editable: boolean;
-  /** The connection's page, relative to this one. */
-  readonly to: string;
-}): ReactElement {
-  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
-  // Every card has the same lines, even where one repeats another, so cards line up and read alike.
-  const account = accountOf(connection, form, t);
-
-  return (
-    <IntegrationsPageCard
-      icon={markOf(form, integrationTitle)}
-      title={
-        <>
-          {integrationTitle}
-          {connection.integrationRegistered ? null : (
-            <span className='ml-2 text-xs font-normal text-muted-foreground'>
-              {t('page.integrationMissing')}
-            </span>
-          )}
-        </>
-      }
-      aside={
-        <PurposeTags
-          purposes={tagsOf(connection, form, declared)}
-          form={form}
-          missing={missingOf(connection)}
-        />
-      }
-    >
-      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
-        <dt className='flex h-6 items-center text-muted-foreground'>
-          {t('columns.state')}
-        </dt>
-        <dd>
-          <StateCell connection={connection} />
-        </dd>
-        <dt className='text-muted-foreground'>{accountLabel(form, t)}</dt>
-        <dd className='min-w-0 truncate' title={account ?? undefined}>
-          {account ?? '—'}
-        </dd>
-        <dt className='text-muted-foreground'>{t('columns.checkedAt')}</dt>
-        <dd>{formatTime(connection.checkedAt, i18n.language)}</dd>
-        {connection.lastError ? (
-          <>
-            <dt className='text-muted-foreground'>{t('columns.lastError')}</dt>
-            <dd
-              className='line-clamp-2 min-w-0 break-words text-destructive'
-              title={connection.lastError}
-            >
-              {connection.lastError}
-            </dd>
-          </>
-        ) : null}
-      </dl>
-      {/* The one way in, laid out as an unconnected integration's Connect: the connection's page is where it is tested,
-          edited and disconnected. */}
-      <Button
-        variant='outline'
-        className='mt-auto w-full'
-        // Every card has one: the integration tells them apart to a screen reader.
-        aria-label={`${editable ? t('actions.manage') : t('actions.view')} ${integrationTitle}`}
-        nativeButton={false}
-        render={<Link to={to} />}
-      >
-        {editable ? t('actions.manage') : t('actions.view')}
-      </Button>
-    </IntegrationsPageCard>
-  );
-}
-
-/** An integration whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
-function IntegrationCard({
-  form,
-  integrationTitle,
-  editable,
-  to,
-}: {
-  readonly form: IntegrationFormDefinition;
-  readonly integrationTitle: string;
-  readonly editable: boolean;
-  /** The integration's connect page, relative to this one. */
-  readonly to: string;
-}): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  return (
-    <IntegrationsPageCard
-      dashed
-      icon={markOf(form, integrationTitle)}
-      title={integrationTitle}
-      aside={<PurposeTags purposes={form.purposes} form={form} />}
-    >
-      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
-        <dt className='flex h-6 items-center text-muted-foreground'>
-          {t('columns.state')}
-        </dt>
-        <dd>
-          <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
-        </dd>
-      </dl>
-      <p className='text-sm text-muted-foreground'>{t('page.connectHint')}</p>
-      {editable ? (
-        <Button
-          variant='outline'
-          className='mt-auto w-full'
-          aria-label={`${t('actions.connect')} ${integrationTitle}`}
-          nativeButton={false}
-          render={<Link to={to} />}
-        >
-          {t('actions.connect')}
-        </Button>
-      ) : null}
-    </IntegrationsPageCard>
-  );
-}
-
-/**
- * The integrations of one family not yet connected, such as a chat service's bot and a channel's webhook: one card named
- * for the service, with every purpose its ways serve, whose Connect asks which way before opening that integration's
- * connect page. Each way in the menu says what it is for, so the choice reads without knowing the integrations.
- */
-function FamilyCard({
-  forms,
-  titleOf,
-  editable,
-}: {
-  /** Two or more, the first giving the card its icon. */
-  readonly forms: readonly IntegrationFormDefinition[];
-  readonly titleOf: (integration: string) => string;
-  readonly editable: boolean;
-}): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const navigate = useNavigate();
-  const [first] = forms;
-  const family = first.family;
-  const title = family ? t(family.title.key, { ns: family.title.ns }) : '';
-  const purposes = [...new Set(forms.flatMap((form) => form.purposes ?? []))];
-  return (
-    <IntegrationsPageCard
-      dashed
-      icon={markOf(first, title)}
-      title={title}
-      aside={<PurposeTags purposes={purposes} form={first} />}
-    >
-      <dl className='grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm'>
-        <dt className='flex h-6 items-center text-muted-foreground'>
-          {t('columns.state')}
-        </dt>
-        <dd>
-          <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
-        </dd>
-      </dl>
-      <p className='text-sm text-muted-foreground'>{t('page.connectHint')}</p>
-      {editable ? (
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                variant='outline'
-                className='mt-auto w-full'
-                aria-label={`${t('actions.connect')} ${title}`}
-              />
-            }
-          >
-            {t('actions.connect')}
-            <ChevronDownIcon data-icon='inline-end' />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent>
-            {forms.map((form) => (
-              <DropdownMenuItem
-                key={form.id}
-                className='flex-col items-start gap-0.5 py-1.5'
-                onClick={() =>
-                  void navigate(`connect/${encodeURIComponent(form.id)}`)
-                }
-              >
-                <span className='font-medium'>{titleOf(form.id)}</span>
-                <span className='text-xs text-muted-foreground'>
-                  {(form.purposes ?? [])
-                    .map((purpose) => purposeLabel(t, purpose, form))
-                    .join(t('page.purposeSeparator'))}
-                </span>
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      ) : null}
-    </IntegrationsPageCard>
-  );
-}
-
-/** What the connections page hands the pages that cover it. */
-interface ConnectionsOutlet {
-  /** Reads the connections again, after a page changed one. */
-  readonly reload: () => void;
-}
-
-// A connection's page and an integration's connect page: in the middle, as wide as the application's pages (`max-w-page`,
-// 1440px in the template's theme), with the list's padding.
-const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
-
-/** Route `/settings/integrations/connect/:integration`: connecting an integration through its form. */
-export function IntegrationConnectPage(): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const { integration = '' } = useParams();
-  const forms = useService(integrationFormsToken);
-  const navigate = useNavigate();
-  const outlet = useOutletContext<ConnectionsOutlet | undefined>();
-  const [enabled, setEnabled] = useState(true);
-  const api = useApiClient();
-  const loadIntegrations = useCallback(
-    () =>
-      api.request<{ data: IntegrationView[] }>({
-        path: 'integrations',
-      }),
-    [api],
-  );
-  const integrations = useLoad(loadIntegrations);
-  const form = forms.get(integration);
-  const declared =
-    integrations.data?.data.find((item) => item.id === integration)
-      ?.capabilities ?? [];
-  // The tabs the connection's page will have once it is saved: a section for each purpose switched on by default, in
-  // the order of the switches, then Runs.
-  const defaults = declared.length
-    ? declared.filter((item) => item.default).map((item) => item.id)
-    : (form?.purposes ?? []);
-  const sections = useService(integrationTabsToken).for(form);
-  const laterTabs = [
-    ...sections
-      .map((tab) => ({
-        tab,
-        rank: Math.min(
-          ...tab.purposes
-            .map((purpose) => defaults.indexOf(purpose))
-            .filter((index) => index >= 0),
-        ),
-      }))
-      .filter(({ rank }) => Number.isFinite(rank))
-      .sort((a, b) => a.rank - b.rank)
-      .map(({ tab }) => ({
-        id: tab.id,
-        title: t(tab.title.key, { ns: tab.title.ns }),
-      })),
-    ...(form && form.runs !== false
-      ? [{ id: RUNS_TAB, title: t('detail.runs') }]
-      : []),
-  ];
-  const integrationTitle = form ? nameOf(form, t) : null;
-  useIntegrationCrumb(
-    useResolvedPath('../..', { relative: 'path' }).pathname,
-    integrationTitle,
-  );
-  if (!form)
-    return (
-      <div className={PAGE}>
-        <PageMessage>{t('detail.unknownIntegration')}</PageMessage>
-      </div>
-    );
-  return (
-    <div className={PAGE}>
-      <IntegrationHeader
-        form={form}
-        integrationTitle={integrationTitle ?? integration}
-      />
-      {/* A new connection starts with what the integration switches on by default, so the form waits for the integration. */}
-      {!integrations.data ? (
-        integrations.error ? (
-          <PageMessage>
-            <span>{t('page.loadFailed')}</span>
-            <Button variant='outline' size='sm' onClick={integrations.reload}>
-              {t('actions.retry')}
-            </Button>
-          </PageMessage>
-        ) : (
-          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-            <Loader2Icon className='size-4 animate-spin' />
-            {t('page.loading')}
-          </div>
-        )
-      ) : (
-        <ConnectionEditor
-          mode='create'
-          enabled={enabled}
-          connection={null}
-          form={form}
-          declared={declared}
-          // Laid out as a saved connection's page is: its state and the switch above the tabs, the form under the
-          // Connection tab, and the tabs a saved connection gains shown but not yet open.
-          frame={(content, actions) => (
-            <div className='flex flex-col gap-4'>
-              <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
-                <StatusTag tone='none'>{t('state.notConnected')}</StatusTag>
-                <div className='ms-auto'>
-                  <EnabledSwitch
-                    checked={enabled}
-                    onCheckedChange={setEnabled}
-                  />
-                </div>
-              </div>
-              <Tabs value={CONNECTION_TAB} className='gap-4'>
-                <TabsList
-                  variant='line'
-                  className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
-                >
-                  <TabsTrigger
-                    value={CONNECTION_TAB}
-                    className='flex-none px-2'
-                  >
-                    {t('detail.connection')}
-                  </TabsTrigger>
-                  {laterTabs.map((tab) => (
-                    <TabsTrigger
-                      key={tab.id}
-                      value={tab.id}
-                      disabled
-                      className='flex-none px-2'
-                    >
-                      {tab.title}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-                <TabsContent value={CONNECTION_TAB}>
-                  <DetailCard footer={actions}>{content}</DetailCard>
-                </TabsContent>
-              </Tabs>
-            </div>
-          )}
-          onCancel={() => void navigate('../..', { relative: 'path' })}
-          // Once connected, the connection's own page shows how it stands and its runs.
-          onSaved={(id) => {
-            outlet?.reload();
-            void navigate(`../../${encodeURIComponent(id)}`, {
-              relative: 'path',
-              replace: true,
-            });
-          }}
-        />
-      )}
-    </div>
-  );
-}
-
-/** Route `/settings/integrations/:connectionId`: one connection, how it stands, its form and its runs. */
-export function ConnectionDetailPage(): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const { connectionId = '' } = useParams();
-  const api = useApiClient();
-  const forms = useService(integrationFormsToken);
-  const navigate = useNavigate();
-  const outlet = useOutletContext<ConnectionsOutlet | undefined>();
-  const manage = useCan({
-    resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
-    action: 'manage',
-  });
-  const loadConnection = useCallback(
-    () =>
-      api.request<{ data: ConnectionView }>({
-        path: `integrations/connections/${encodeURIComponent(connectionId)}`,
-      }),
-    [api, connectionId],
-  );
-  const loadIntegrations = useCallback(
-    () =>
-      api.request<{ data: IntegrationView[] }>({
-        path: 'integrations',
-      }),
-    [api],
-  );
-  const detail = useLoad(loadConnection);
-  const reloadDetail = detail.reload;
-  const integrations = useLoad(loadIntegrations);
-  const [deleting, setDeleting] = useState(false);
-  const [runsVersion, setRunsVersion] = useState(0);
-  // A test or a save changes the connection and records a run, so both are read again, and the list beneath.
-  const refresh = useCallback(() => {
-    reloadDetail();
-    outlet?.reload();
-    setRunsVersion((value) => value + 1);
-  }, [reloadDetail, outlet]);
-
-  const connection = detail.data?.data;
-  const form = connection ? forms.get(connection.integration) : undefined;
-  const integrationView = connection
-    ? integrations.data?.data.find(
-        (integration) => integration.id === connection.integration,
-      )
-    : undefined;
-  const declared = integrationView?.capabilities;
-  const integrationTitle = connection
-    ? form
-      ? nameOf(form, t)
-      : connection.integration
-    : null;
-  useIntegrationCrumb(
-    useResolvedPath('..', { relative: 'path' }).pathname,
-    integrationTitle,
-  );
-  if (!connection)
-    return (
-      <div className={PAGE}>
-        {detail.error ? (
-          statusOf(detail.error) === 404 ? (
-            <PageMessage>{t('detail.notFound')}</PageMessage>
-          ) : (
-            <PageMessage>
-              <span>{t('page.loadFailed')}</span>
-              <Button variant='outline' size='sm' onClick={detail.reload}>
-                {t('actions.retry')}
-              </Button>
-            </PageMessage>
-          )
-        ) : (
-          <div className='flex items-center gap-2 text-sm text-muted-foreground'>
-            <Loader2Icon className='size-4 animate-spin' />
-            {t('page.loading')}
-          </div>
-        )}
-      </div>
-    );
-  return (
-    <div className={PAGE}>
-      <IntegrationHeader
-        form={form}
-        integrationTitle={integrationTitle ?? connection.integration}
-        purposes={tagsOf(connection, form, declared)}
-        missing={missingOf(connection)}
-      />
-      <ConnectionBody
-        moreActions={(unsaved) => (
-          <>
-            <TestButton
-              connection={connection}
-              unsaved={unsaved}
-              onChanged={refresh}
-            />
-            <Button
-              type='button'
-              variant='ghost'
-              className='ms-3 px-0 text-destructive hover:bg-transparent hover:text-destructive/70'
-              onClick={() => setDeleting(true)}
-            >
-              <UnplugIcon data-icon='inline-start' />
-              {t('actions.delete')}
-            </Button>
-          </>
-        )}
-        connection={connection}
-        form={form}
-        declared={declared ?? []}
-        takesWebhooks={Boolean(integrationView?.webhook)}
-        editable={manage.can}
-        runsVersion={runsVersion}
-        onChanged={refresh}
-      />
-      {deleting ? (
-        <DeleteDialog
-          connection={connection}
-          form={form}
-          integrationTitle={integrationTitle ?? connection.integration}
-          onClose={() => setDeleting(false)}
-          // The connection is gone, so its page is too.
-          onDeleted={() => {
-            outlet?.reload();
-            void navigate('..', { relative: 'path', replace: true });
-          }}
-        />
-      ) : null}
-    </div>
-  );
-}
-
-/**
- * The header's trail on a connection's page and an integration's connect page: the connections list, then the integration by
- * name in place of the route's generic title. Until the integration is known the route's own trail shows.
- */
-function useIntegrationCrumb(
-  listPath: string,
-  integrationTitle: string | null,
-): void {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const listLabel = t('navigation.connections');
-  const levels = useMemo(
-    () =>
-      integrationTitle
-        ? [{ label: listLabel, to: listPath }, { label: integrationTitle }]
-        : null,
-    [listLabel, listPath, integrationTitle],
-  );
-  usePageBreadcrumb(levels);
-}
-
 /** The connection page's own tabs, around those other plugins register: the connection itself first, its runs last. */
-const CONNECTION_TAB = 'connection';
-const RUNS_TAB = 'runs';
+export const CONNECTION_TAB = 'connection';
+export const RUNS_TAB = 'runs';
 
 /**
  * A connection's page below its header: where the connection stands, then tabs. Connection holds its form (and, where
@@ -1313,29 +354,43 @@ const RUNS_TAB = 'runs';
  * a link can open one. Every panel stays mounted, so a typed change survives a look at another tab, and a tab whose
  * section reports failures shows how many on its trigger.
  */
-function ConnectionBody({
+export function ConnectionBody({
   connection,
+  connections = [connection],
+  integration,
   form,
-  declared,
-  takesWebhooks,
+  definition,
   editable,
   runsVersion,
   moreActions,
   onChanged,
+  flat = false,
 }: {
   readonly connection: ConnectionView;
+  /** Every saved connection of the integration's card, for the tabs other plugins add. */
+  readonly connections?: readonly ConnectionView[];
+  /** The integration's id on the page: its family's for a family. */
+  readonly integration: string;
   readonly form: IntegrationFormDefinition | undefined;
-  /** What the integration declares a connection can be switched on for. */
-  readonly declared: readonly ConnectionCapabilityView[];
-  readonly takesWebhooks: boolean;
+  /** The integration's server side: what a connection can be switched on for, whether it takes webhooks and tests. */
+  readonly definition: IntegrationView | undefined;
   readonly editable: boolean;
   /** Shown after an editor's Save connection: Test connection and Disconnect, told whether the form has unsaved changes. */
   readonly moreActions: (unsaved: boolean) => ReactNode;
   /** Changes whenever the runs are to be read again. */
   readonly runsVersion: number;
   readonly onChanged: () => void;
+  /**
+   * One of several on a page, in a tab of its own: no tabs of its own then, the runs under the form and the tabs other
+   * plugins add left to the page.
+   */
+  readonly flat?: boolean;
 }): ReactElement {
   const { t, i18n } = useTranslation(INTEGRATIONS_NS);
+  const declared = definition?.capabilities ?? [];
+  const takesWebhooks = Boolean(definition?.webhook);
+  const testable = definition?.testable !== false;
+  const usageWarning = useUsageWarning(form, connection.usage);
   // What other plugins show for an integration of this purpose, such as its chats: a card each, between the form and the runs.
   // Where the integration declares capabilities, only for those the saved connection is switched on for: a connection with
   // chat off shows no chats.
@@ -1346,16 +401,21 @@ function ConnectionBody({
       .filter((index) => index >= 0);
     return found.length ? Math.min(...found) : switchedOn.length;
   };
+  const named = [integration, connection.integration];
   const tabs = useService(integrationTabsToken)
-    .for(form)
-    .filter((tab) =>
-      tab.purposes.some((purpose) => switchedOn.includes(purpose)),
+    .for(form, named)
+    .filter(
+      (tab) =>
+        !flat &&
+        ((tab.integrations ?? []).some((id) => named.includes(id)) ||
+          (tab.purposes ?? []).some((purpose) => switchedOn.includes(purpose))),
     )
     // As the capability switches are ordered, the order they were registered in where two share one.
     .map((tab, index) => ({ tab, index }))
     .sort(
       (a, b) =>
-        rank(a.tab.purposes) - rank(b.tab.purposes) || a.index - b.index,
+        rank(a.tab.purposes ?? []) - rank(b.tab.purposes ?? []) ||
+        a.index - b.index,
     )
     .map(({ tab }) => tab);
   const [alerts, setAlerts] = useState<Readonly<Record<string, number>>>({});
@@ -1374,7 +434,14 @@ function ConnectionBody({
   // was last checked is the newest run, on the Runs tab.
   const status = (
     <div className='flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
-      <StateBadge connection={connection} t={t} />
+      <StateBadge connection={connection} testable={testable} t={t} />
+      {definition?.config?.entries === 'named' ? (
+        <span className='font-medium'>{connection.name}</span>
+      ) : null}
+      {definition?.config ? (
+        <span className='text-muted-foreground'>{t('source.page')}</span>
+      ) : null}
+      <UsageLine form={form} usage={connection.usage} />
       {account ? (
         <span
           className='min-w-0 truncate text-muted-foreground'
@@ -1425,7 +492,8 @@ function ConnectionBody({
       enabled={enabled}
       connection={connection}
       form={form}
-      declared={declared}
+      definition={definition}
+      disableWarning={usageWarning}
       frame={(content, actions) => (
         <DetailCard footer={actions}>
           {lastError}
@@ -1456,6 +524,15 @@ function ConnectionBody({
     ...tabs.map((tab) => tab.id),
     ...(showsRuns ? [RUNS_TAB] : []),
   ];
+  // One of several in a tab of the page's own: the runs follow the form.
+  if (flat)
+    return (
+      <div className='flex flex-col gap-4'>
+        {status}
+        {editor}
+        {runs}
+      </div>
+    );
   // Nothing beside the connection itself: no tabs to choose between.
   if (ids.length === 1)
     return (
@@ -1526,6 +603,8 @@ function ConnectionBody({
             <DetailCard>
               <tab.Component
                 connection={connection}
+                connections={connections}
+                integration={integration}
                 editable={editable}
                 onAlerts={reportAlerts(tab.id)}
               />
@@ -1542,8 +621,25 @@ function ConnectionBody({
   );
 }
 
+/** The line that says how many records depend on a connection, as its integration's form names them. */
+export function UsageLine({
+  form,
+  usage,
+}: {
+  readonly form: IntegrationFormDefinition | undefined;
+  readonly usage: number | null;
+}): ReactElement | null {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  if (usage === null || !form?.usage) return null;
+  return (
+    <span className='text-muted-foreground'>
+      {t(form.usage.count.key, { ns: form.usage.count.ns, count: usage })}
+    </span>
+  );
+}
+
 /** A message in place of a page's content, such as a connection that is gone. */
-function PageMessage({
+export function PageMessage({
   children,
 }: {
   readonly children: ReactNode;
@@ -1562,7 +658,7 @@ function PageMessage({
  * A card on a connection's page: a header line (its title, where the connection stands, the enabled switch) over its
  * content, and a footer for its actions, each set apart by a rule.
  */
-function DetailCard({
+export function DetailCard({
   title,
   description,
   aside,
@@ -1613,26 +709,33 @@ function DetailCard({
 }
 
 /** A connection page's header: the integration's mark beside its name and purposes, what the integration is on the line below, from the page's edge. */
-function IntegrationHeader({
+export function IntegrationHeader({
   form,
+  mark,
   integrationTitle,
+  description,
   purposes = form?.purposes,
   missing,
 }: {
+  /** The integration's form, for its own names of the purposes. */
   readonly form: IntegrationFormDefinition | undefined;
+  /** What `markOf` draws for it. */
+  readonly mark: ReactNode;
   readonly integrationTitle: string;
+  readonly description: string | null;
   /** The tags after the name: a connection's switched-on capabilities, or what the integration is for. */
   readonly purposes?: readonly string[] | undefined;
   readonly missing?: ReadonlySet<string>;
 }): ReactElement {
-  const { t } = useTranslation(INTEGRATIONS_NS);
-  const description = form?.description
-    ? t(form.description.key, { ns: form.description.ns })
-    : null;
   return (
     <header className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-x-3 gap-y-2'>
-        <IntegrationMark definition={form} title={integrationTitle} />
+        <span
+          aria-hidden
+          className='flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-sm font-medium text-foreground'
+        >
+          {mark}
+        </span>
         <div className='flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-2'>
           <h1 className='min-w-0 truncate text-xl font-semibold'>
             {integrationTitle}
@@ -1649,7 +752,7 @@ function IntegrationHeader({
 }
 
 /** Whether the connection is enabled, on its card's title line; it is saved with the form. */
-function EnabledSwitch({
+export function EnabledSwitch({
   checked,
   onCheckedChange,
 }: {
@@ -1669,22 +772,27 @@ function EnabledSwitch({
 }
 
 /** A connection's form, for a new one or an existing one, with its Save button for the page to frame. */
-function ConnectionEditor({
+export function ConnectionEditor({
   mode,
   connection,
   form,
-  declared,
+  definition,
+  integrationId,
   enabled,
   frame,
   moreActions,
   onCancel,
   onSaved,
+  defaultName,
+  disableWarning = null,
 }: {
   readonly mode: 'create' | 'edit';
   readonly connection: ConnectionView | null;
   readonly form: IntegrationFormDefinition | undefined;
-  /** What the integration declares a connection can be switched on for; empty when it declares nothing. */
-  readonly declared: readonly ConnectionCapabilityView[];
+  /** The integration's server side: its capabilities, whether it tests, and where it keeps its configuration. */
+  readonly definition: IntegrationView | undefined;
+  /** The integration a new connection is of, when there is no form to say. */
+  readonly integrationId?: string;
   /** Whether the connection is enabled; the page shows the switch on its card's title line. */
   readonly enabled: boolean;
   /** Puts the form and its buttons in a card, with the connection's state above them. */
@@ -1694,13 +802,24 @@ function ConnectionEditor({
   /** Cancel, where the page offers one. */
   readonly onCancel?: () => void;
   readonly onSaved: (id: string) => void;
+  /** The name a new entry of an integration with named entries is offered. */
+  readonly defaultName?: string;
+  /** Asked before a save that disables a connection something depends on. */
+  readonly disableWarning?: string | null;
 }): ReactElement {
   const formId = useId();
+  const nameId = useId();
   const formRef = useRef<HTMLFormElement>(null);
   const { t } = useTranslation(INTEGRATIONS_NS);
   const api = useApiClient();
   const toaster = useToaster();
-  const integration = connection?.integration ?? form?.id;
+  const declared = definition?.capabilities ?? [];
+  const testable = definition?.testable !== false;
+  const named = definition?.config?.entries === 'named';
+  const integration = connection?.integration ?? integrationId ?? form?.id;
+  const [name, setName] = useState(
+    connection?.name ?? defaultName ?? definition?.config?.defaultName ?? '',
+  );
   const [settings, setSettings] = useState<Readonly<Record<string, unknown>>>(
     connection?.settings ?? form?.defaultSettings ?? {},
   );
@@ -1727,6 +846,8 @@ function ConnectionEditor({
       !sameSettings(settings, saved.settings));
   const [errors, setErrors] = useState<Readonly<Record<string, string>>>({});
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const lockedFields = lockedFieldsOf(definition, named ? name : null);
 
   async function save(): Promise<void> {
     setErrors({});
@@ -1747,7 +868,7 @@ function ConnectionEditor({
           ? await api.request<{ data: { id: string } }>({
               path: 'integrations/connections',
               method: 'POST',
-              json: { integration, ...body },
+              json: { integration, ...(named ? { name } : {}), ...body },
             })
           : await api.request<{ data: { id: string } }>({
               path: `integrations/connections/${encodeURIComponent(connection!.id)}`,
@@ -1755,7 +876,8 @@ function ConnectionEditor({
               json: body,
             });
       // An enabled connection is checked as soon as it is saved, so it shows connected or its error, not "not checked".
-      if (enabled) {
+      // An integration with nothing to test is configured once saved.
+      if (enabled && testable) {
         const outcome = await api
           .request<{
             data: {
@@ -1804,18 +926,25 @@ function ConnectionEditor({
     } catch (failure: unknown) {
       const reason = reasonOf(failure);
       setErrors(
-        reason === 'INVALID_SETTINGS'
+        reason === 'INVALID_SETTINGS' || reason === 'INVALID_CONFIG'
           ? fieldErrors(failure, t('form.invalidSettings'))
-          : {
-              root:
-                reason === 'SECRETS_NOT_CONFIGURED'
-                  ? t('form.secretsNotConfigured')
-                  : reason === 'SECRET_UNAVAILABLE'
-                    ? t('form.secretUnavailable')
-                    : statusOf(failure) === 403
-                      ? t('form.forbidden')
-                      : t('form.saveFailed'),
-            },
+          : reason === 'NAME_TAKEN' || reason === 'INVALID_NAME'
+            ? {
+                name:
+                  reason === 'NAME_TAKEN'
+                    ? t('form.nameTaken', { name })
+                    : t('form.nameInvalid'),
+              }
+            : {
+                root:
+                  reason === 'SECRETS_NOT_CONFIGURED'
+                    ? t('form.secretsNotConfigured')
+                    : reason === 'SECRET_UNAVAILABLE'
+                      ? t('form.secretUnavailable')
+                      : statusOf(failure) === 403
+                        ? t('form.forbidden')
+                        : t('form.saveFailed'),
+              },
       );
     } finally {
       setTimeout(() => announceSubmit(formElement, 'end'), 0);
@@ -1837,6 +966,16 @@ function ConnectionEditor({
           element.querySelector<HTMLElement>(':invalid')?.focus();
           return;
         }
+        // Switching off what records depend on asks first.
+        if (
+          mode === 'edit' &&
+          saved.enabled &&
+          !enabled &&
+          disableWarning !== null
+        ) {
+          setConfirming(true);
+          return;
+        }
         void save();
       }}
     >
@@ -1852,6 +991,36 @@ function ConnectionEditor({
       {/* An integration's form is its own field group: on a page as wide as this one its fields go two to a row, its
           setup steps across both. */}
       <FieldGroup className='md:*:data-[slot=field-group]:grid md:*:data-[slot=field-group]:grid-cols-2 md:*:data-[slot=field-group]:gap-x-6 [&>[data-slot=field-group]>details]:col-span-full'>
+        {named && mode === 'create' ? (
+          <Field data-invalid={errors.name ? true : undefined}>
+            <FieldLabel htmlFor={nameId}>
+              {t('form.name')}
+              <IntegrationRequiredMark />
+            </FieldLabel>
+            <Input
+              id={nameId}
+              required
+              pattern='[A-Za-z0-9][A-Za-z0-9_\-]{0,63}'
+              value={name}
+              disabled={busy}
+              aria-invalid={errors.name ? true : undefined}
+              onChange={(event) => setName(event.target.value)}
+            />
+            <FieldDescription>{t('form.nameHint')}</FieldDescription>
+            {errors.name ? (
+              <FieldError errors={[{ message: errors.name }]} />
+            ) : null}
+          </Field>
+        ) : null}
+        {Object.keys(lockedFields).length > 0 ? (
+          <p className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'>
+            {t('form.environmentLocked', {
+              fields: Object.entries(lockedFields)
+                .map(([field, variable]) => `${field} (${variable})`)
+                .join(t('capabilities.separator')),
+            })}
+          </p>
+        ) : null}
         {IntegrationForm ? (
           <IntegrationForm
             mode={mode}
@@ -1864,6 +1033,8 @@ function ConnectionEditor({
             capabilities={capabilities}
             errors={errors}
             disabled={busy}
+            name={named ? name : null}
+            lockedFields={lockedFields}
           />
         ) : mode === 'edit' ? (
           <p className='text-sm text-muted-foreground'>{t('form.noForm')}</p>
@@ -1872,6 +1043,38 @@ function ConnectionEditor({
           <FieldError errors={[{ message: errors.root }]} />
         ) : null}
       </FieldGroup>
+      {confirming ? (
+        <Dialog
+          open
+          onOpenChange={(open) => (open ? undefined : setConfirming(false))}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>{t('disable.title')}</DialogTitle>
+              <DialogDescription>{disableWarning}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button
+                type='button'
+                variant='outline'
+                onClick={() => setConfirming(false)}
+              >
+                {t('actions.cancel')}
+              </Button>
+              <Button
+                type='button'
+                variant='destructive'
+                onClick={() => {
+                  setConfirming(false);
+                  void save();
+                }}
+              >
+                {t('disable.confirm')}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      ) : null}
     </form>
   );
   // At the card's foot, from its start: Save connection, then what the page adds (Test connection, Disconnect), then
@@ -1885,7 +1088,7 @@ function ConnectionEditor({
         {t('actions.saveConnection')}
       </Button>
       {moreActions?.(unsaved)}
-      {unsaved && moreActions ? (
+      {unsaved && moreActions && testable ? (
         <span className='text-sm text-muted-foreground'>
           {t('form.saveBeforeTest')}
         </span>
@@ -2131,33 +1334,6 @@ function CapabilityList({
       )}
     </section>
   );
-}
-
-/** An integration's icon, or its initial when it brings none. */
-function IntegrationMark({
-  definition,
-  title,
-}: {
-  readonly definition: IntegrationFormDefinition | undefined;
-  readonly title: string;
-}): ReactElement {
-  return (
-    <span
-      aria-hidden
-      className='flex size-9 shrink-0 items-center justify-center rounded-md border bg-background text-sm font-medium text-foreground'
-    >
-      {markOf(definition, title)}
-    </span>
-  );
-}
-
-/** An integration's mark inside its square: its icon, or the first letter of its title without one. */
-function markOf(
-  definition: IntegrationFormDefinition | undefined,
-  title: string,
-): ReactNode {
-  const Icon = definition?.icon;
-  return Icon ? <Icon className='size-5' /> : title.slice(0, 1).toUpperCase();
 }
 
 /** The settings issues the server answered, keyed `settings.<path>`, with a summary for the form. */
@@ -2546,16 +1722,19 @@ function RunsList({
   );
 }
 
-function DeleteDialog({
+export function DeleteDialog({
   connection,
   form,
   integrationTitle,
+  entryName = null,
   onClose,
   onDeleted,
 }: {
   readonly connection: ConnectionView;
   readonly form: IntegrationFormDefinition | undefined;
   readonly integrationTitle: string;
+  /** The name of a named configuration entry, which tells it apart from the others of its kind. */
+  readonly entryName?: string | null;
   readonly onClose: () => void;
   readonly onDeleted: () => void;
 }): ReactElement {
@@ -2563,6 +1742,7 @@ function DeleteDialog({
   const api = useApiClient();
   const toaster = useToaster();
   const [busy, setBusy] = useState(false);
+  const usageWarning = useUsageWarning(form, connection.usage);
   async function remove(): Promise<void> {
     setBusy(true);
     try {
@@ -2583,11 +1763,21 @@ function DeleteDialog({
         <DialogHeader>
           <DialogTitle>
             {t('delete.title', {
-              name: labelOf(connection, integrationTitle, form, t),
+              name: entryName
+                ? `${integrationTitle} · ${entryName}`
+                : labelOf(connection, integrationTitle, form, t),
             })}
           </DialogTitle>
           <DialogDescription>{t('delete.description')}</DialogDescription>
         </DialogHeader>
+        {usageWarning ? (
+          <p
+            role='alert'
+            className='rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive'
+          >
+            {usageWarning}
+          </p>
+        ) : null}
         <DialogFooter>
           <Button variant='outline' onClick={onClose} disabled={busy}>
             {t('actions.cancel')}

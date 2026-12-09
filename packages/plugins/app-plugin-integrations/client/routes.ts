@@ -13,9 +13,10 @@ import type { IntegrationsClientOptions } from './options.js';
 export const INTEGRATIONS_PATH = '/integrations';
 
 /**
- * The pages that cover the integrations page: an integration's connect page, and a connection's own page. An
- * application that routes `IntegrationsPage` itself (`routes: false`) declares the same two children with the exported
- * `IntegrationConnectPage` and `ConnectionDetailPage`, at these paths, so the cards' links resolve.
+ * The pages that cover the integrations page: a new connection of one integration, and an integration's own page,
+ * by the id its card has (its family's for a family). An application that routes `IntegrationsPage` itself
+ * (`routes: false`) declares the same two children with the exported `IntegrationConnectPage` and
+ * `IntegrationDetailPage`, at these paths, so the cards' links resolve.
  */
 const integrationsChildRoutes: readonly AppClientRouteDefinition[] = [
   {
@@ -29,18 +30,18 @@ const integrationsChildRoutes: readonly AppClientRouteDefinition[] = [
     breadcrumb: { title: 'navigation.connectIntegration' },
     presentation: { kind: 'child-page' },
     componentLoader: () =>
-      import('./pages/connections.js').then((module) => ({
+      import('./pages/integration-page.js').then((module) => ({
         default: module.IntegrationConnectPage,
       })),
   },
   {
     name: 'integrationsSettingsDetail',
-    path: ':connectionId',
-    breadcrumb: { title: 'navigation.connectionDetail' },
+    path: ':integration',
+    breadcrumb: { title: 'navigation.integrationDetail' },
     presentation: { kind: 'child-page' },
     componentLoader: () =>
-      import('./pages/connections.js').then((module) => ({
-        default: module.ConnectionDetailPage,
+      import('./pages/integration-page.js').then((module) => ({
+        default: module.IntegrationDetailPage,
       })),
   },
 ];
@@ -72,7 +73,7 @@ export default function routes(
           icon: Cable,
         },
         breadcrumb: { title: 'navigation.integrations' },
-        componentLoader: () => import('./pages/connections.js'),
+        componentLoader: () => import('./pages/integrations-page.js'),
         children: integrationsChildRoutes,
       },
     ]),

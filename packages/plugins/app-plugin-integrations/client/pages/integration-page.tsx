@@ -1,0 +1,675 @@
+import { useService } from '@nocobase/app-client';
+import { useCan } from '@nocobase/app-plugin-authorization/client';
+import { useTranslation } from '@nocobase/i18n/client';
+import { Loader2Icon, PlusIcon, UnplugIcon } from 'lucide-react';
+import {
+  type ReactElement,
+  type ReactNode,
+  useCallback,
+  useMemo,
+  useState,
+} from 'react';
+import {
+  useNavigate,
+  useOutletContext,
+  useParams,
+  useResolvedPath,
+  useSearchParams,
+} from 'react-router';
+
+import { Button } from '../components/ui/button.js';
+import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from '../components/ui/tabs.js';
+import { INTEGRATIONS_NS, INTEGRATIONS_SETTINGS } from '../constants.js';
+import { integrationFormsToken, integrationTabsToken } from '../registry.js';
+import type { ConnectionView, IntegrationStaticEntryView } from '../types.js';
+import {
+  ConnectionBody,
+  ConnectionEditor,
+  DeleteDialog,
+  DetailCard,
+  DisplayStateTag,
+  EnabledSwitch,
+  IntegrationHeader,
+  PageMessage,
+  TestButton,
+  UsageLine,
+} from './connection-parts.js';
+import { markOf, useIntegrationCrumb } from './connection-utils.js';
+import type { IntegrationsOutlet } from './integrations-page.js';
+import {
+  buildCards,
+  cardDescription,
+  cardPurposes,
+  cardTitle,
+  isSingle,
+  kindTitle,
+  type IntegrationCardModel,
+  type IntegrationKind,
+} from './model.js';
+import { useIntegrationsData } from './use-integrations.js';
+
+// An integration's page: in the middle, as wide as the application's pages (`max-w-page`, 1440px in the template's
+// theme), with the list's padding.
+const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
+
+/** The integration's card, its title and header, read the way the list reads them. */
+function useCard(key: string): {
+  readonly card: IntegrationCardModel | undefined;
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly reload: () => void;
+  readonly title: string | null;
+  readonly header: ReactNode;
+} {
+  const { t, i18n } = useTranslation(INTEGRATIONS_NS);
+  const forms = useService(integrationFormsToken);
+  const data = useIntegrationsData();
+  const loaded = Boolean(data.connections.data && data.definitions.data);
+  const card = useMemo(
+    () =>
+      loaded
+        ? buildCards({
+            definitions: data.definitions.data?.data ?? [],
+            connections: data.connections.data?.data ?? [],
+            catalog: data.catalog.data?.data ?? [],
+            forms,
+          }).find(
+            (candidate) =>
+              candidate.key === key ||
+              candidate.kinds.some((kind) => kind.id === key),
+          )
+        : undefined,
+    [
+      loaded,
+      key,
+      data.definitions.data,
+      data.connections.data,
+      data.catalog.data,
+      forms,
+    ],
+  );
+  const title = card ? cardTitle(card, t, i18n.language) : null;
+  const [first] = card?.kinds ?? [];
+  const header =
+    card && title ? (
+      <IntegrationHeader
+        form={first?.form}
+        mark={markOf(first?.form, title, card.manifest?.icon)}
+        integrationTitle={title}
+        description={cardDescription(card, t, i18n.language)}
+        purposes={cardPurposes(card)}
+      />
+    ) : null;
+  return {
+    card,
+    loading: !loaded && !(data.connections.error ?? data.definitions.error),
+    error: data.connections.error ?? data.definitions.error,
+    reload: data.reload,
+    title,
+    header,
+  };
+}
+
+/** Loading, a failure to load, or an integration that is not there, in place of the page. */
+function PagePlaceholder({
+  loading,
+  error,
+  onRetry,
+}: {
+  readonly loading: boolean;
+  readonly error: unknown;
+  readonly onRetry: () => void;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  return (
+    <div className={PAGE}>
+      {loading ? (
+        <div className='flex items-center gap-2 text-sm text-muted-foreground'>
+          <Loader2Icon className='size-4 animate-spin' />
+          {t('page.loading')}
+        </div>
+      ) : error ? (
+        <PageMessage>
+          <span>{t('page.loadFailed')}</span>
+          <Button variant='outline' size='sm' onClick={onRetry}>
+            {t('actions.retry')}
+          </Button>
+        </PageMessage>
+      ) : (
+        <PageMessage>{t('detail.unknownIntegration')}</PageMessage>
+      )}
+    </div>
+  );
+}
+
+/**
+ * Route `/settings/integrations/:integration`: an integration, or a family of them, by the id its card has. One kept as
+ * a single connection is that connection's page, or its form until one is saved; a family has a tab for each kind,
+ * an integration with named entries a switcher above each form; then the tabs other plugins add.
+ */
+export function IntegrationDetailPage(): ReactElement {
+  const { integration: key = '' } = useParams();
+  const outlet = useOutletContext<IntegrationsOutlet | undefined>();
+  const { card, loading, error, reload, title, header } = useCard(key);
+  const manage = useCan({
+    resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
+    action: 'manage',
+  });
+  const [runsVersion, setRunsVersion] = useState(0);
+  // A save, a test or a delete changes what this page and the list beneath it show, and records a run.
+  const refresh = useCallback(() => {
+    reload();
+    outlet?.reload();
+    setRunsVersion((value) => value + 1);
+  }, [reload, outlet]);
+  useIntegrationCrumb(
+    useResolvedPath('..', { relative: 'path' }).pathname,
+    title,
+  );
+  if (!card || card.kinds.length === 0 || !title)
+    return <PagePlaceholder loading={loading} error={error} onRetry={reload} />;
+  const context: PanelContext = {
+    card,
+    title,
+    editable: manage.can,
+    runsVersion,
+    refresh,
+  };
+  const [first] = card.kinds;
+  return (
+    <div className={PAGE}>
+      {header}
+      {isSingle(card) && first ? (
+        <KindPanel kind={first} context={context} />
+      ) : (
+        <KindTabs context={context} />
+      )}
+    </div>
+  );
+}
+
+/**
+ * Route `/settings/integrations/connect/:integration`: a new connection of one integration, by its own id, laid out as
+ * its page will be; once saved, its integration's page.
+ */
+export function IntegrationConnectPage(): ReactElement {
+  const { integration: id = '' } = useParams();
+  const navigate = useNavigate();
+  const outlet = useOutletContext<IntegrationsOutlet | undefined>();
+  const { card, loading, error, reload, title, header } = useCard(id);
+  useIntegrationCrumb(
+    useResolvedPath('../..', { relative: 'path' }).pathname,
+    title,
+  );
+  const kind = card?.kinds.find((candidate) => candidate.id === id);
+  if (!card || !kind || !title)
+    return <PagePlaceholder loading={loading} error={error} onRetry={reload} />;
+  return (
+    <div className={PAGE}>
+      {header}
+      <CreatePanel
+        kind={kind}
+        taken={[]}
+        onCancel={() => void navigate('../..', { relative: 'path' })}
+        onSaved={() => {
+          outlet?.reload();
+          void navigate(`../../${encodeURIComponent(card.key)}`, {
+            relative: 'path',
+            replace: true,
+          });
+        }}
+      />
+    </div>
+  );
+}
+
+interface PanelContext {
+  readonly card: IntegrationCardModel;
+  readonly title: string;
+  readonly editable: boolean;
+  readonly runsVersion: number;
+  readonly refresh: () => void;
+}
+
+/** Every saved connection of a card, the first of them what the tabs other plugins add are about. */
+function connectionsOf(card: IntegrationCardModel): readonly ConnectionView[] {
+  return card.kinds.flatMap((kind) => kind.connections);
+}
+
+/**
+ * A family's page, or one with named entries: a tab for each kind, titled as the kind, then the tabs other plugins
+ * add for this integration, open once something is saved. The open tab is the address's `tab`.
+ */
+function KindTabs({
+  context,
+}: {
+  readonly context: PanelContext;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const { card, editable } = context;
+  const [params, setParams] = useSearchParams();
+  const connections = connectionsOf(card);
+  const [primary] = connections;
+  const extra = useService(integrationTabsToken)
+    .for(undefined, [card.key, ...card.kinds.map((kind) => kind.id)])
+    .filter((tab) => (tab.integrations ?? []).length > 0);
+  const ids = [
+    ...card.kinds.map((kind) => kind.id),
+    ...extra.map((tab) => tab.id),
+  ];
+  const [only] = card.kinds;
+  // One kind and nothing added beside it: no tabs to choose between.
+  if (card.kinds.length === 1 && only && extra.length === 0)
+    return <KindPanel kind={only} context={context} />;
+  const requested = params.get('tab');
+  const open =
+    requested && ids.includes(requested) ? requested : (ids[0] ?? '');
+  const select = (value: unknown) =>
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (typeof value !== 'string' || value === ids[0]) next.delete('tab');
+        else next.set('tab', value);
+        return next;
+      },
+      { replace: true },
+    );
+  return (
+    <Tabs value={open} onValueChange={select} className='gap-4'>
+      <TabsList
+        variant='line'
+        className='h-auto max-w-full flex-wrap justify-start border-b pb-1'
+      >
+        {card.kinds.map((kind) => (
+          <TabsTrigger key={kind.id} value={kind.id} className='flex-none px-2'>
+            {kindTitle(kind, t)}
+          </TabsTrigger>
+        ))}
+        {extra.map((tab) => (
+          <TabsTrigger
+            key={tab.id}
+            value={tab.id}
+            disabled={!primary}
+            className='flex-none px-2'
+          >
+            {t(tab.title.key, { ns: tab.title.ns })}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {card.kinds.map((kind) => (
+        <TabsContent key={kind.id} value={kind.id} keepMounted>
+          <KindPanel kind={kind} context={context} />
+        </TabsContent>
+      ))}
+      {primary
+        ? extra.map((tab) => (
+            <TabsContent key={tab.id} value={tab.id} keepMounted>
+              <DetailCard>
+                <tab.Component
+                  connection={primary}
+                  connections={connections}
+                  integration={card.key}
+                  editable={editable}
+                />
+              </DetailCard>
+            </TabsContent>
+          ))
+        : null}
+    </Tabs>
+  );
+}
+
+type Selection =
+  | { readonly kind: 'connection'; readonly id: string }
+  | { readonly kind: 'static'; readonly name: string }
+  | { readonly kind: 'new' };
+
+/** The name a new entry is offered: the integration's default, unless one of this page's entries has it. */
+function suggestedName(
+  kind: IntegrationKind,
+  taken: readonly string[],
+): string {
+  const name = kind.definition?.config?.defaultName ?? '';
+  return taken.includes(name) ? '' : name;
+}
+
+/**
+ * One kind of an integration: its connection's page, its form until one is saved, or, for named entries, a switcher of
+ * its entries above the open one, with Add another beside it. An entry of the configuration files shows read-only.
+ */
+function KindPanel({
+  kind,
+  context,
+}: {
+  readonly kind: IntegrationKind;
+  readonly context: PanelContext;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const navigate = useNavigate();
+  const { card, editable, refresh } = context;
+  const named = kind.definition?.config?.entries === 'named';
+  const items: Selection[] = [
+    ...kind.connections.map((connection): Selection => ({
+      kind: 'connection',
+      id: connection.id,
+    })),
+    ...kind.staticEntries.map((entry): Selection => ({
+      kind: 'static',
+      name: entry.name,
+    })),
+  ];
+  const [chosen, setChosen] = useState<Selection>();
+  // What is chosen and still there; else the first entry, or a new one when there is none.
+  const exists = (selection: Selection | undefined) =>
+    selection !== undefined &&
+    (selection.kind === 'new'
+      ? editable
+      : items.some((item) => sameSelection(item, selection)));
+  const selected: Selection = exists(chosen)
+    ? chosen!
+    : (items[0] ?? { kind: 'new' });
+  const taken = card.kinds.flatMap((other) =>
+    other.definition?.config?.path === kind.definition?.config?.path
+      ? [
+          ...other.connections.map((connection) => connection.name),
+          ...other.staticEntries.map((entry) => entry.name),
+        ]
+      : [],
+  );
+  const nameOf = (item: Selection) =>
+    item.kind === 'connection'
+      ? (kind.connections.find((connection) => connection.id === item.id)
+          ?.name ?? item.id)
+      : item.kind === 'static'
+        ? item.name
+        : '';
+  const switcher =
+    named && (items.length > 1 || (items.length === 1 && editable)) ? (
+      <div
+        role='group'
+        aria-label={t('detail.entries')}
+        className='flex flex-wrap items-center gap-2'
+      >
+        {items.length > 1
+          ? items.map((item) => (
+              <Button
+                key={nameOf(item)}
+                type='button'
+                size='sm'
+                variant={sameSelection(item, selected) ? 'secondary' : 'ghost'}
+                aria-pressed={sameSelection(item, selected)}
+                onClick={() => setChosen(item)}
+              >
+                {nameOf(item)}
+              </Button>
+            ))
+          : null}
+        {editable ? (
+          <Button
+            type='button'
+            size='sm'
+            variant={selected.kind === 'new' ? 'secondary' : 'outline'}
+            aria-pressed={selected.kind === 'new'}
+            onClick={() => setChosen({ kind: 'new' })}
+          >
+            <PlusIcon data-icon='inline-start' />
+            {t('actions.addAnother')}
+          </Button>
+        ) : null}
+      </div>
+    ) : null;
+
+  let content: ReactNode;
+  if (selected.kind === 'new')
+    content = editable ? (
+      <CreatePanel
+        key={`new:${kind.id}`}
+        kind={kind}
+        taken={taken}
+        onCancel={items[0] ? () => setChosen(items[0]) : undefined}
+        onSaved={(id) => {
+          setChosen({ kind: 'connection', id });
+          refresh();
+        }}
+      />
+    ) : (
+      <PageMessage>{t('detail.nothingSaved')}</PageMessage>
+    );
+  else if (selected.kind === 'static') {
+    const entry = kind.staticEntries.find(
+      (candidate) => candidate.name === selected.name,
+    )!;
+    content = <StaticEntryPanel key={entry.name} kind={kind} entry={entry} />;
+  } else {
+    const connection = kind.connections.find(
+      (candidate) => candidate.id === selected.id,
+    )!;
+    content = (
+      <SavedPanel
+        key={connection.id}
+        kind={kind}
+        connection={connection}
+        context={context}
+        flat={!isSingle(card)}
+        onDeleted={() => {
+          setChosen(undefined);
+          refresh();
+          // A single connection gone, its page has nothing left to show: back to the list.
+          if (isSingle(card))
+            void navigate('..', { relative: 'path', replace: true });
+        }}
+      />
+    );
+  }
+  return (
+    <div className='flex flex-col gap-4'>
+      {switcher}
+      {content}
+    </div>
+  );
+}
+
+function sameSelection(left: Selection, right: Selection): boolean {
+  if (left.kind !== right.kind) return false;
+  if (left.kind === 'connection' && right.kind === 'connection')
+    return left.id === right.id;
+  if (left.kind === 'static' && right.kind === 'static')
+    return left.name === right.name;
+  return true;
+}
+
+/** A saved connection: where it stands, its form, Test where the integration tests, and Disconnect. */
+function SavedPanel({
+  kind,
+  connection,
+  context,
+  flat,
+  onDeleted,
+}: {
+  readonly kind: IntegrationKind;
+  readonly connection: ConnectionView;
+  readonly context: PanelContext;
+  readonly flat: boolean;
+  readonly onDeleted: () => void;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const [deleting, setDeleting] = useState(false);
+  const testable = kind.definition?.testable !== false;
+  return (
+    <>
+      <ConnectionBody
+        connection={connection}
+        connections={connectionsOf(context.card)}
+        integration={context.card.key}
+        form={kind.form}
+        definition={kind.definition}
+        editable={context.editable}
+        runsVersion={context.runsVersion}
+        onChanged={context.refresh}
+        flat={flat}
+        moreActions={(unsaved) => (
+          <>
+            {testable ? (
+              <TestButton
+                connection={connection}
+                unsaved={unsaved}
+                onChanged={context.refresh}
+              />
+            ) : null}
+            <Button
+              type='button'
+              variant='ghost'
+              className='ms-3 px-0 text-destructive hover:bg-transparent hover:text-destructive/70'
+              onClick={() => setDeleting(true)}
+            >
+              <UnplugIcon data-icon='inline-start' />
+              {t('actions.delete')}
+            </Button>
+          </>
+        )}
+      />
+      {deleting ? (
+        <DeleteDialog
+          connection={connection}
+          form={kind.form}
+          integrationTitle={
+            isSingle(context.card) ? context.title : kindTitle(kind, t)
+          }
+          entryName={
+            kind.definition?.config?.entries === 'named'
+              ? connection.name
+              : null
+          }
+          onClose={() => setDeleting(false)}
+          onDeleted={() => {
+            setDeleting(false);
+            onDeleted();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/** A new connection of one kind: its state line with the enabled switch, then its form with Save and Cancel. */
+function CreatePanel({
+  kind,
+  taken,
+  onCancel,
+  onSaved,
+}: {
+  readonly kind: IntegrationKind;
+  /** The names entries under the same key already have. */
+  readonly taken: readonly string[];
+  readonly onCancel?: () => void;
+  readonly onSaved: (id: string) => void;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const [enabled, setEnabled] = useState(true);
+  return (
+    <div className='flex flex-col gap-4'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+        <DisplayStateTag state='notConnected' t={t} />
+        <div className='ms-auto'>
+          <EnabledSwitch checked={enabled} onCheckedChange={setEnabled} />
+        </div>
+      </div>
+      <NotAppliedNotice kind={kind} />
+      <ConnectionEditor
+        mode='create'
+        enabled={enabled}
+        connection={null}
+        form={kind.form}
+        definition={kind.definition}
+        integrationId={kind.id}
+        defaultName={suggestedName(kind, taken)}
+        frame={(content, actions) => (
+          <DetailCard footer={actions}>{content}</DetailCard>
+        )}
+        onCancel={onCancel}
+        onSaved={onSaved}
+      />
+    </div>
+  );
+}
+
+/** Says, where the application never attached the overlay, that what is saved here is not applied. */
+function NotAppliedNotice({
+  kind,
+}: {
+  readonly kind: IntegrationKind;
+}): ReactElement | null {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  if (!kind.definition?.config || kind.definition.config.applied) return null;
+  return (
+    <p
+      role='status'
+      className='rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground'
+    >
+      {t('form.notApplied')}
+    </p>
+  );
+}
+
+/**
+ * An entry the configuration files or the application's code hold: shown with the integration's form, nothing to
+ * change, and where it comes from. Its secret fields say only whether they are set.
+ */
+function StaticEntryPanel({
+  kind,
+  entry,
+}: {
+  readonly kind: IntegrationKind;
+  readonly entry: IntegrationStaticEntryView;
+}): ReactElement {
+  const { t } = useTranslation(INTEGRATIONS_NS);
+  const Form = kind.form?.Form;
+  return (
+    <div className='flex flex-col gap-4'>
+      <div className='flex flex-wrap items-center gap-x-3 gap-y-1 text-sm'>
+        <DisplayStateTag
+          state={entry.enabled ? 'configured' : 'disabled'}
+          t={t}
+        />
+        {kind.definition?.config?.entries === 'named' ? (
+          <span className='font-medium'>{entry.name}</span>
+        ) : null}
+        <span className='text-muted-foreground'>
+          {t(entry.source === 'config' ? 'source.config' : 'source.code')}
+        </span>
+        <UsageLine form={kind.form} usage={entry.usage} />
+      </div>
+      <DetailCard>
+        <p className='text-sm text-muted-foreground'>
+          {t(
+            entry.source === 'config'
+              ? 'source.configReadOnly'
+              : 'source.codeReadOnly',
+          )}
+        </p>
+        {Form ? (
+          <fieldset disabled className='contents'>
+            <Form
+              mode='edit'
+              connection={null}
+              settings={entry.settings}
+              onSettingsChange={() => undefined}
+              secrets={{}}
+              onSecretsChange={() => undefined}
+              secretsSet={entry.secretsSet}
+              capabilities={[]}
+              errors={{}}
+              disabled
+              name={entry.name}
+            />
+          </fieldset>
+        ) : null}
+      </DetailCard>
+    </div>
+  );
+}

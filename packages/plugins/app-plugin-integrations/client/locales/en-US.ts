@@ -5,21 +5,18 @@ const enUS = {
     integrations: 'Integrations',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: 'Connections',
-    connectionsDescription:
-      'Credentials, state and runs of every connection to an external integration',
-    connectionDetail: 'Connection',
     connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: 'Fill in its credentials to connect this integration.',
-    title: 'Connections',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      'Each connection to an external integration: whether it works, the last error, and what it ran.',
-    loading: 'Loading connections…',
-    loadFailed: 'The connections could not be loaded.',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      'No integrations to connect yet. Once an integration plugin such as Slack or GitHub is registered in the application, it appears here.',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Other',
     purposeSeparator: ' · ',
     integrationMissing: 'Integration plugin not registered',
@@ -35,6 +32,8 @@ const enUS = {
     manage: 'Manage',
     view: 'View',
     saveConnection: 'Save connection',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: 'Name',
@@ -54,6 +53,8 @@ const enUS = {
     unchecked: 'Not checked',
     failures: 'Failed {{count}} times in a row',
     pausedUntil: 'Paused until {{time}}',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: 'The connection works.',
@@ -67,7 +68,7 @@ const enUS = {
     enabled: 'Enabled',
     noForm:
       'The plugin for this integration adds no settings form here, so only whether it is enabled can be changed.',
-    saved: 'Connection saved.',
+    saved: 'Saved.',
     savedConnected: 'Saved and connected.',
     savedTestFailed: 'Saved, but the connection test failed.',
     savedCapabilitiesMissing:
@@ -80,6 +81,16 @@ const enUS = {
       'Secret keys are not configured on the server (SECRETS_KEYS), so credentials cannot be saved.',
     secretUnavailable:
       'The saved credentials cannot be opened with the configured keys. Enter them again.',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: 'Will be cleared',
@@ -150,7 +161,9 @@ const enUS = {
     pausedUntil: 'Paused until',
     runs: 'Runs',
     notFound: 'This connection no longer exists.',
-    unknownIntegration: 'No plugin for this integration is enabled.',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: 'Copy',
@@ -176,6 +189,51 @@ const enUS = {
       'The saved credentials, runs and webhook inbox are removed and the integration shows as not connected again. This cannot be undone.',
     done: 'Disconnected.',
     failed: 'The connection could not be disconnected.',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 

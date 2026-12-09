@@ -5,19 +5,18 @@ const zhTW: IntegrationsResource = {
     integrations: '第三方整合',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: '連線',
-    connectionsDescription: '對接外部平台的每個連線的憑證、狀態與執行紀錄',
-    connectionDetail: '連接詳情',
-    connectIntegration: '連接平台',
+    connectIntegration: '連接第三方服務',
+    integrationDetail: '整合詳情',
   },
   page: {
-    connectHint: '填寫憑證即可連線這個平台。',
-    title: '連線',
-    description: '對接外部平台的每個連線：是否可用、最近的錯誤與執行紀錄。',
-    loading: '正在載入連線…',
-    loadFailed: '無法載入連線。',
+    connectHint: '填寫設定即可連接。',
+    title: '第三方整合',
+    description:
+      '這個應用連接的第三方服務：每個服務是否可用、如何設定，以及尚未啟用的如何啟用。',
+    loading: '正在載入第三方整合…',
+    loadFailed: '第三方整合載入失敗。',
     empty:
-      '尚無可連線的平台。平台外掛（如 Slack、GitHub）在應用中註冊後，會出現在這裡。',
+      '還沒有第三方整合。應用安裝帶整合的外掛（例如郵件）後，這裡就會出現。',
     otherGroup: '其他',
     purposeSeparator: '、',
     integrationMissing: '平台外掛未註冊',
@@ -33,6 +32,8 @@ const zhTW: IntegrationsResource = {
     manage: '管理',
     view: '檢視',
     saveConnection: '儲存連接',
+    howToEnable: '啟用方法',
+    addAnother: '再加一個',
   },
   columns: {
     name: '名稱',
@@ -52,6 +53,8 @@ const zhTW: IntegrationsResource = {
     unchecked: '未檢查',
     failures: '連續失敗 {{count}} 次',
     pausedUntil: '暫停至 {{time}}',
+    configured: '已設定',
+    notEnabled: '未啟用',
   },
   test: {
     succeeded: '連線正常。',
@@ -64,7 +67,7 @@ const zhTW: IntegrationsResource = {
     integration: '平台',
     enabled: '啟用',
     noForm: '此平台的外掛未在此提供設定表單，只能修改是否啟用。',
-    saved: '連線已儲存。',
+    saved: '已儲存。',
     savedConnected: '已儲存，連線可用。',
     savedTestFailed: '已儲存，但連線測試失敗。',
     savedCapabilitiesMissing: '已儲存並連線，但部分功能缺少權限。',
@@ -74,6 +77,13 @@ const zhTW: IntegrationsResource = {
     invalidSettings: '部分設定無效。',
     secretsNotConfigured: '伺服器未設定金鑰（SECRETS_KEYS），無法儲存憑證。',
     secretUnavailable: '已儲存的憑證無法以目前金鑰解開，請重新輸入。',
+    name: '名稱',
+    nameHint: '在設定裡的鍵名，儲存後不能修改：字母、數字、「_」和「-」。',
+    nameTaken: '已經有名為「{{name}}」的項目。',
+    nameInvalid: '只能用字母、數字、「_」和「-」，以字母或數字開頭。',
+    environmentLocked: '由環境變數設定，優先於這裡儲存的值：{{fields}}',
+    notApplied:
+      '這個應用還不會把這裡儲存的值套用到設定：需要在 server/config.ts 裡呼叫 attachIntegrationsConfig(config)。',
   },
   secret: {
     cleared: '將被清除',
@@ -143,7 +153,9 @@ const zhTW: IntegrationsResource = {
     pausedUntil: '暫停至',
     runs: '執行記錄',
     notFound: '這個連接不存在，可能已經斷開。',
-    unknownIntegration: '這個平台的外掛沒有啟用。',
+    unknownIntegration: '應用裡沒有這個整合。',
+    entries: '項目',
+    nothingSaved: '還沒有儲存任何設定。',
   },
   copyField: {
     copy: '複製',
@@ -169,6 +181,48 @@ const zhTW: IntegrationsResource = {
       '將清除儲存的憑證、執行紀錄和 Webhook 收件匣，平台會回到未連線狀態，且無法復原。',
     done: '已中斷連線。',
     failed: '無法中斷連線。',
+  },
+  card: {
+    entries: '連線',
+    entriesCount_one: '{{count}} 個',
+    entriesCount_other: '{{count}} 個',
+  },
+  source: {
+    page: '來源：頁面儲存',
+    config: '來源：設定檔',
+    code: '來源：應用程式碼',
+    configReadOnly:
+      '寫在應用的設定檔（config.yml）裡，這裡唯讀。在檔案裡修改後重新啟動應用。',
+    codeReadOnly: '在應用程式碼裡宣告，這裡唯讀。',
+  },
+  disable: {
+    title: '要停用嗎？',
+    confirm: '停用',
+  },
+  enable: {
+    title: '啟用 {{title}}',
+    description: '在應用的程式碼目錄執行：',
+    promptDescription:
+      '啟用它需要在應用裡寫程式碼。把這段提示詞交給在應用程式碼裡工作的開發 Agent。',
+    requires: '{{title}}依賴{{names}}，它也還沒啟用，指令裡已經帶上。',
+    development: '本機開發：執行後重新啟動 pnpm dev，重新整理這個頁面。',
+    live: '線上：提交程式碼，pnpm build --tar 後用安裝器升級。',
+    liveDeployed:
+      '這個應用是建置後執行的：在原始碼專案裡執行，重新建置後用安裝器升級。',
+    data: '首次啟動會建立它的資料表。之後用 plugin unregister 停用，資料保留。',
+    unknown:
+      '這個應用建置時還沒有記錄命令列註冊了哪些外掛，這裡無法給出啟用方法。重新執行 pnpm build 並部署。',
+    copy: '複製指令',
+    copied: '已複製',
+    copyFailed: '複製失敗，請選取指令後手動複製。',
+    close: '知道了',
+  },
+  prompt: {
+    title: '給開發 Agent 的提示詞',
+    label: '提示詞',
+    copy: '複製提示詞',
+    copied: '已複製提示詞。',
+    hint: '複製前可以先修改。',
   },
 };
 

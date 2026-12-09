@@ -5,21 +5,18 @@ const ptBR: IntegrationsResource = {
     integrations: 'Integrações',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: 'Conexões',
-    connectionsDescription:
-      'Credenciais, estado e execuções de cada conexão com uma plataforma externa',
-    connectionDetail: 'Conexão',
-    connectIntegration: 'Conectar uma plataforma',
+    connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: 'Preencha as credenciais para conectar esta plataforma.',
-    title: 'Conexões',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      'Cada conexão com uma plataforma externa: se funciona, o último erro e o que executou.',
-    loading: 'Carregando conexões…',
-    loadFailed: 'Não foi possível carregar as conexões.',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      'Ainda não há plataformas para conectar. Quando um plugin de plataforma, como Slack ou GitHub, for registrado na aplicação, ele aparecerá aqui.',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Outras',
     purposeSeparator: ' · ',
     integrationMissing: 'Plugin da plataforma não registrado',
@@ -35,6 +32,8 @@ const ptBR: IntegrationsResource = {
     manage: 'Gerenciar',
     view: 'Ver',
     saveConnection: 'Salvar conexão',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: 'Nome',
@@ -54,6 +53,8 @@ const ptBR: IntegrationsResource = {
     unchecked: 'Não verificada',
     failures: '{{count}} falhas seguidas',
     pausedUntil: 'Pausada até {{time}}',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: 'A conexão funciona.',
@@ -68,7 +69,7 @@ const ptBR: IntegrationsResource = {
     enabled: 'Ativada',
     noForm:
       'O plugin desta plataforma não adiciona um formulário de configurações aqui, então só é possível alterar se está ativada.',
-    saved: 'Conexão salva.',
+    saved: 'Saved.',
     savedConnected: 'Salva e conectada.',
     savedTestFailed: 'Salva, mas o teste de conexão falhou.',
     savedCapabilitiesMissing:
@@ -81,6 +82,16 @@ const ptBR: IntegrationsResource = {
       'O servidor não tem chaves secretas configuradas (SECRETS_KEYS), então as credenciais não podem ser salvas.',
     secretUnavailable:
       'As credenciais salvas não podem ser abertas com as chaves configuradas. Informe-as novamente.',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: 'Será removido',
@@ -152,7 +163,9 @@ const ptBR: IntegrationsResource = {
     pausedUntil: 'Pausada até',
     runs: 'Execuções',
     notFound: 'Esta conexão não existe mais.',
-    unknownIntegration: 'Nenhum plugin está ativado para esta plataforma.',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: 'Copiar',
@@ -178,6 +191,51 @@ const ptBR: IntegrationsResource = {
       'As credenciais salvas, as execuções e a caixa de webhooks são removidas, e a plataforma volta a aparecer como não conectada. Isso não pode ser desfeito.',
     done: 'Desconectado.',
     failed: 'Não foi possível desconectar.',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 

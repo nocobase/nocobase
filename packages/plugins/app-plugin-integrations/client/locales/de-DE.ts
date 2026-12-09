@@ -5,21 +5,18 @@ const deDE: IntegrationsResource = {
     integrations: 'Integrationen',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: 'Verbindungen',
-    connectionsDescription:
-      'Zugangsdaten, Status und Läufe jeder Verbindung zu einer externen Plattform',
-    connectionDetail: 'Verbindung',
-    connectIntegration: 'Plattform verbinden',
+    connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: 'Zugangsdaten eintragen, um diese Plattform zu verbinden.',
-    title: 'Verbindungen',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      'Jede Verbindung zu einer externen Plattform: ob sie funktioniert, der letzte Fehler und was sie ausgeführt hat.',
-    loading: 'Verbindungen werden geladen…',
-    loadFailed: 'Die Verbindungen konnten nicht geladen werden.',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      'Noch keine Plattformen zum Verbinden. Sobald ein Plattform-Plugin wie Slack oder GitHub in der Anwendung registriert ist, erscheint es hier.',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Weitere',
     purposeSeparator: ' · ',
     integrationMissing: 'Plattform-Plugin nicht registriert',
@@ -35,6 +32,8 @@ const deDE: IntegrationsResource = {
     manage: 'Verwalten',
     view: 'Ansehen',
     saveConnection: 'Verbindung speichern',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: 'Name',
@@ -54,6 +53,8 @@ const deDE: IntegrationsResource = {
     unchecked: 'Nicht geprüft',
     failures: '{{count}}-mal in Folge fehlgeschlagen',
     pausedUntil: 'Pausiert bis {{time}}',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: 'Die Verbindung funktioniert.',
@@ -69,7 +70,7 @@ const deDE: IntegrationsResource = {
     enabled: 'Aktiviert',
     noForm:
       'Das Plugin dieser Plattform stellt hier kein Einstellungsformular bereit, daher lassen sich nur die Aktivierung ändern.',
-    saved: 'Verbindung gespeichert.',
+    saved: 'Saved.',
     savedConnected: 'Gespeichert und verbunden.',
     savedTestFailed:
       'Gespeichert, aber der Verbindungstest ist fehlgeschlagen.',
@@ -83,6 +84,16 @@ const deDE: IntegrationsResource = {
       'Auf dem Server sind keine geheimen Schlüssel konfiguriert (SECRETS_KEYS), daher können keine Zugangsdaten gespeichert werden.',
     secretUnavailable:
       'Die gespeicherten Zugangsdaten lassen sich mit den konfigurierten Schlüsseln nicht öffnen. Geben Sie sie erneut ein.',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: 'Wird entfernt',
@@ -154,7 +165,9 @@ const deDE: IntegrationsResource = {
     pausedUntil: 'Pausiert bis',
     runs: 'Läufe',
     notFound: 'Diese Verbindung gibt es nicht mehr.',
-    unknownIntegration: 'Für diese Plattform ist kein Plugin aktiviert.',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: 'Kopieren',
@@ -181,6 +194,51 @@ const deDE: IntegrationsResource = {
       'Gespeicherte Zugangsdaten, Läufe und der Webhook-Eingang werden entfernt, die Plattform gilt wieder als nicht verbunden. Dies kann nicht rückgängig gemacht werden.',
     done: 'Getrennt.',
     failed: 'Die Verbindung konnte nicht getrennt werden.',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 

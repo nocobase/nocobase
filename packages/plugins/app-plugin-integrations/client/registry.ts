@@ -16,12 +16,12 @@ export interface IntegrationTitle {
 export type IntegrationSecretsDraft = Readonly<Record<string, string | null>>;
 
 /**
- * What the Connections page hands an integration's form. The page owns the name, the enabled switch, saving and testing;
- * the form edits only the integration's `settings` and secret fields, and reports each change.
+ * What the Integrations page hands an integration's form. The page owns the name, the enabled switch, saving and
+ * testing; the form edits only the integration's `settings` and secret fields, and reports each change.
  */
 export interface IntegrationFormProps {
   readonly mode: 'create' | 'edit';
-  /** The saved connection when editing. */
+  /** The saved connection when editing; null while creating and for an entry of the configuration files. */
   readonly connection: ConnectionView | null;
   readonly settings: Readonly<Record<string, unknown>>;
   readonly onSettingsChange: (
@@ -40,26 +40,40 @@ export interface IntegrationFormProps {
   /** Field errors the server answered, keyed by field path such as `settings.team`. */
   readonly errors: Readonly<Record<string, string>>;
   readonly disabled: boolean;
+  /**
+   * For an integration that keeps its settings in the application configuration: the entry's name, such as
+   * `google` under `mail.providers`, as typed so far while creating.
+   */
+  readonly name?: string | null;
+  /**
+   * Fields an environment variable sets, by field path (`clientId`, `imap.host`), with the variable's name: the
+   * variable wins over anything saved, so the form shows them locked.
+   */
+  readonly lockedFields?: Readonly<Record<string, string>>;
 }
 
 /**
- * Several integrations that are one service connected in different ways, such as a Discord bot and a Discord channel's
- * webhook. Their integrations not yet connected share one card on the Connections page, named for the service, whose
- * Connect asks which way.
+ * The service several integrations are kinds of, such as Mail for Gmail, Microsoft 365 and IMAP/SMTP. The server
+ * side names it too (`family` on the definition); its card and page are one, titled by the plugin manifest entry whose
+ * `id` is the family, or by `title` here for an application's own integration without a manifest.
  */
 export interface IntegrationFamily {
-  /** Shared by the family's forms, such as `discord`. */
+  /** Shared by the family's forms, such as `mail`. */
   readonly id: string;
-  /** The service's name, such as Discord. */
-  readonly title: IntegrationTitle;
+  readonly title?: IntegrationTitle;
 }
 
-/** What an integration plugin registers so its connections can be created and edited on the Connections page. */
+/** What an integration plugin registers so its connections can be created and edited on the Integrations page. */
 export interface IntegrationFormDefinition {
   /** The integration id its server side registers, such as `discord`. */
   readonly id: string;
-  readonly title: IntegrationTitle;
+  /**
+   * The integration's name, such as Gmail: a tab's title on a family's page. Its card takes the title the plugin
+   * manifest declares (`nocobase.integrations`); give one here for an integration without a manifest entry.
+   */
+  readonly title?: IntegrationTitle;
   readonly description?: IntegrationTitle;
+  /** The card's mark when the manifest names no icon. */
   readonly icon?: ComponentType<{ readonly className?: string }>;
   readonly Form: ComponentType<IntegrationFormProps>;
   /** Settings a new connection starts from. */
@@ -67,7 +81,8 @@ export interface IntegrationFormDefinition {
   /**
    * What the application does with a connection to this integration, shown as tags on its card: `messaging` (two-way
    * chat), `issues` (following issues), `pullRequests` (following pull requests), `code` (reading a repository) and
-   * `notifications` (posting notifications) are named by this plugin; any other id shows as written.
+   * `notifications` (posting notifications) are named by this plugin; any other id shows as written. The manifest's
+   * `purposes` take their place on the card when it declares them.
    */
   readonly purposes?: readonly string[];
   /**
@@ -108,11 +123,36 @@ export interface IntegrationFormDefinition {
    */
   readonly webhookInForm?: boolean;
   /**
-   * The service this integration is one way of connecting, with the other integrations that name the same family id. Those
-   * not yet connected show as one card, its Connect a choice between them; one alone shows as its own card. The first
-   * form registered gives the card its icon.
+   * The service this integration is a kind of, when its server side does not name it, as an id or with a title for a
+   * family without a manifest entry. The integrations of one family share one card and one page with a tab for each.
    */
-  readonly family?: IntegrationFamily;
+  readonly family?: string | IntegrationFamily;
+  /**
+   * What the card calls the connections of a family or of an integration with named entries, and how it counts them,
+   * such as `Services` and `{{count}} services`. Connections without it.
+   */
+  readonly entries?: {
+    readonly title: IntegrationTitle;
+    readonly count: IntegrationTitle;
+  };
+  /**
+   * What depends on a connection, which the server side counts with `usage`, such as the mail accounts connected through
+   * a mail service: its name on the card (`title`), how it is counted (`count`, given `count`), and the warning before a
+   * connection in use is disabled or deleted (`warning`, given `count`).
+   */
+  readonly usage?: {
+    readonly title: IntegrationTitle;
+    readonly count: IntegrationTitle;
+    readonly warning: IntegrationTitle;
+  };
+}
+
+/** The family id a form names, whichever way it names it. */
+export function familyIdOf(
+  form: Pick<IntegrationFormDefinition, 'family'> | undefined,
+): string | undefined {
+  const family = form?.family;
+  return typeof family === 'string' ? family : family?.id;
 }
 
 export interface IntegrationFormRegistry {
@@ -127,7 +167,7 @@ export class DefaultIntegrationFormRegistry implements IntegrationFormRegistry {
   public register(definition: IntegrationFormDefinition): void {
     if (this.forms.has(definition.id))
       throw new Error(
-        `A connection form for "${definition.id}" is already registered.`,
+        `An integration form for "${definition.id}" is already registered.`,
       );
     this.forms.set(definition.id, definition);
   }
@@ -142,18 +182,23 @@ export class DefaultIntegrationFormRegistry implements IntegrationFormRegistry {
 }
 
 /**
- * The client registry of integration forms. An integration plugin resolves it in its client ServiceProvider's `boot()` and
- * registers its form; this plugin binds it in `register()`, so it is there by then.
+ * The client registry of integration forms. An integration plugin resolves it in its client ServiceProvider's `boot()`
+ * and registers its form; this plugin binds it in `register()`, so it is there by then.
  */
 export const integrationFormsToken: ServiceToken<IntegrationFormRegistry> =
   createServiceToken<IntegrationFormRegistry>(
     '@nocobase/app-plugin-integrations/client/forms',
   );
 
-/** What a connection's tab is given: the connection, and whether the viewer may manage it. */
+/** What a tab another plugin adds is given: the integration's connections, and whether the viewer may manage them. */
 export interface IntegrationTabProps {
+  /** The connection the tab is about: the integration's first saved connection. */
   readonly connection: ConnectionView;
-  /** Whether the viewer holds `manage` on the Connections settings item, so may act on what the tab shows. */
+  /** Every saved connection of the integration, of every kind its card holds. */
+  readonly connections: readonly ConnectionView[];
+  /** The integration's id on the page: its family's for a family, such as `mail`. */
+  readonly integration: string;
+  /** Whether the viewer holds `manage` on the Integrations settings item, so may act on what the tab shows. */
   readonly editable: boolean;
   /**
    * Tells the page how many failures the tab shows, such as messages that could not be handled, for its trigger to
@@ -163,24 +208,28 @@ export interface IntegrationTabProps {
 }
 
 /**
- * A tab another plugin adds to a connection's page, between Connection and Runs, such as the messaging plugin's chats.
- * It shows on the page of an integration whose form registers one of its `purposes` (where the integration declares
- * capabilities, while one of them is switched on), ordered as the capability switches are.
+ * A tab another plugin or the application adds to an integration's page, such as the messaging plugin's chats. It shows
+ * on the page of an integration it names in `integrations` (an integration's id or its family's), or whose form registers
+ * one of its `purposes` (where the integration declares capabilities, while one of them is switched on). It follows
+ * the page's own tabs: after the connection, or after a family's kinds.
  */
 export interface IntegrationTabDefinition {
   /** Unique among tabs, such as `messaging.chats`. */
   readonly id: string;
   readonly title: IntegrationTitle;
+  /** The integrations it is for, by id or family id, such as `['feishu']`. */
+  readonly integrations?: readonly string[];
   /** The purposes it serves; it shows for an integration whose form names one of them. */
-  readonly purposes: readonly string[];
+  readonly purposes?: readonly string[];
   readonly Component: ComponentType<IntegrationTabProps>;
 }
 
 export interface IntegrationTabRegistry {
   register(definition: IntegrationTabDefinition): void;
-  /** The tabs for an integration's form, in the order they were registered. */
+  /** The tabs that name one of these integration or family ids, or serve a purpose of the form, in registration order. */
   for(
     form: IntegrationFormDefinition | undefined,
+    integrations?: readonly string[],
   ): readonly IntegrationTabDefinition[];
 }
 
@@ -190,24 +239,27 @@ export class DefaultIntegrationTabRegistry implements IntegrationTabRegistry {
   public register(definition: IntegrationTabDefinition): void {
     if (this.tabs.has(definition.id))
       throw new Error(
-        `A connection tab "${definition.id}" is already registered.`,
+        `An integration tab "${definition.id}" is already registered.`,
       );
     this.tabs.set(definition.id, definition);
   }
 
   public for(
     form: IntegrationFormDefinition | undefined,
+    integrations: readonly string[] = [],
   ): readonly IntegrationTabDefinition[] {
     const purposes = new Set(form?.purposes ?? []);
-    return [...this.tabs.values()].filter((tab) =>
-      tab.purposes.some((purpose) => purposes.has(purpose)),
+    return [...this.tabs.values()].filter(
+      (tab) =>
+        (tab.integrations ?? []).some((id) => integrations.includes(id)) ||
+        (tab.purposes ?? []).some((purpose) => purposes.has(purpose)),
     );
   }
 }
 
 /**
- * The client registry of tabs other plugins add to a connection's page. A plugin resolves it in its client
- * ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by then.
+ * The client registry of tabs other plugins and the application add to an integration's page. A plugin resolves it in
+ * its client ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by then.
  */
 export const integrationTabsToken: ServiceToken<IntegrationTabRegistry> =
   createServiceToken<IntegrationTabRegistry>(
@@ -215,8 +267,8 @@ export const integrationTabsToken: ServiceToken<IntegrationTabRegistry> =
   );
 
 /**
- * A heading on the Connections page that gathers what serves one purpose, such as where an application's work comes
- * from. Without any group the page shows one list of every connection.
+ * A heading on the Integrations page that gathers what serves one purpose, such as where an application's work comes
+ * from. The plugin adds none: without a group the page is one list of cards.
  */
 export interface IntegrationGroupDefinition {
   /** Unique among groups; also the section's anchor, so `#<id>` in the page's address scrolls to it. */
@@ -224,24 +276,23 @@ export interface IntegrationGroupDefinition {
   readonly title: IntegrationTitle;
   readonly description?: IntegrationTitle;
   /**
-   * The purposes whose connections and unconnected integrations it holds: a connection's switched-on capabilities, or its
-   * form's `purposes` where the integration declares none. One with purposes in two groups, such as a bot that chats and
-   * posts notifications, has a card in each.
+   * The purposes whose integrations it holds: a connection's switched-on capabilities, or the purposes its card shows.
+   * One with purposes in two groups has a card in each.
    */
   readonly purposes: readonly string[];
 }
 
 /**
- * A card an application adds to a group, for something it connects that is not a connection integration, such as a
- * mailbox or a public form. Its component renders one `IntegrationsPageCard`, or nothing for a viewer who may not see it;
- * a group with no card to show is left out.
+ * A card the application adds to the page, for something it connects that is not an integration, such as a public form.
+ * It has no page of its own here: where its button leads is the component's. Its component renders one
+ * `IntegrationsPageCard`, or nothing for a viewer who may not see it.
  */
 export interface IntegrationCardDefinition {
   /** Unique among cards. */
   readonly id: string;
-  /** The group it belongs to. */
-  readonly group: string;
-  /** Before the group's connections, or after them, the default. Cards on one side keep the order they were added in. */
+  /** The group it belongs to; without one it joins the page's list, or Other once there are groups. */
+  readonly group?: string;
+  /** Before the integrations' cards, or after them, the default. Cards on one side keep the order they were added in. */
   readonly position?: 'start' | 'end';
   /** May be `lazy()`: the page waits for it without holding up the other cards. */
   readonly Component: ComponentType;
@@ -252,8 +303,8 @@ export interface IntegrationsPageRegistry {
   addCard(definition: IntegrationCardDefinition): void;
   /** The groups, in the order they were added. */
   groups(): readonly IntegrationGroupDefinition[];
-  /** A group's cards, in the order they were added. */
-  cards(group: string): readonly IntegrationCardDefinition[];
+  /** A group's cards, or with no group those added without one, in the order they were added. */
+  cards(group?: string): readonly IntegrationCardDefinition[];
 }
 
 export class DefaultIntegrationsPageRegistry implements IntegrationsPageRegistry {
@@ -263,7 +314,7 @@ export class DefaultIntegrationsPageRegistry implements IntegrationsPageRegistry
   public addGroup(definition: IntegrationGroupDefinition): void {
     if (this.groupMap.has(definition.id))
       throw new Error(
-        `A connections group "${definition.id}" is already registered.`,
+        `An integrations group "${definition.id}" is already registered.`,
       );
     this.groupMap.set(definition.id, definition);
   }
@@ -271,7 +322,7 @@ export class DefaultIntegrationsPageRegistry implements IntegrationsPageRegistry
   public addCard(definition: IntegrationCardDefinition): void {
     if (this.cardMap.has(definition.id))
       throw new Error(
-        `A connections card "${definition.id}" is already registered.`,
+        `An integrations card "${definition.id}" is already registered.`,
       );
     this.cardMap.set(definition.id, definition);
   }
@@ -280,15 +331,14 @@ export class DefaultIntegrationsPageRegistry implements IntegrationsPageRegistry
     return [...this.groupMap.values()];
   }
 
-  public cards(group: string): readonly IntegrationCardDefinition[] {
+  public cards(group?: string): readonly IntegrationCardDefinition[] {
     return [...this.cardMap.values()].filter((card) => card.group === group);
   }
 }
 
 /**
- * The client registry of the Connections page's groups and the cards an application adds to them. An application or
- * plugin resolves it in its client ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by
- * then.
+ * The client registry of the Integrations page's groups and the cards an application adds. An application or plugin
+ * resolves it in its client ServiceProvider's `boot()`; this plugin binds it in `register()`, so it is there by then.
  */
 export const integrationsPageToken: ServiceToken<IntegrationsPageRegistry> =
   createServiceToken<IntegrationsPageRegistry>(

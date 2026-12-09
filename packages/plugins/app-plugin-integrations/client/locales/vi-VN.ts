@@ -5,21 +5,18 @@ const viVN: IntegrationsResource = {
     integrations: 'Tích hợp',
     integrationsDescription:
       'Third-party services the application connects to, and how each one is set up',
-    connections: 'Kết nối',
-    connectionsDescription:
-      'Thông tin xác thực, trạng thái và lần chạy của mỗi kết nối tới nền tảng bên ngoài',
-    connectionDetail: 'Kết nối',
-    connectIntegration: 'Kết nối nền tảng',
+    connectIntegration: 'Connect an integration',
+    integrationDetail: 'Integration',
   },
   page: {
-    connectHint: 'Điền thông tin xác thực để kết nối nền tảng này.',
-    title: 'Kết nối',
+    connectHint: 'Fill in its settings to connect it.',
+    title: 'Integrations',
     description:
-      'Mỗi kết nối tới nền tảng bên ngoài: có hoạt động không, lỗi gần nhất và những gì đã chạy.',
-    loading: 'Đang tải kết nối…',
-    loadFailed: 'Không thể tải các kết nối.',
+      'The third-party services this application connects to: whether each one works, how it is set up, and how to enable the ones not enabled yet.',
+    loading: 'Loading integrations…',
+    loadFailed: 'The integrations could not be loaded.',
     empty:
-      'Chưa có nền tảng nào để kết nối. Khi một plugin nền tảng như Slack hoặc GitHub được đăng ký trong ứng dụng, nó sẽ xuất hiện ở đây.',
+      'No integrations yet. Once a plugin that brings one, such as Mail, is installed in the application, it appears here.',
     otherGroup: 'Khác',
     purposeSeparator: ' · ',
     integrationMissing: 'Plugin của nền tảng chưa được đăng ký',
@@ -35,6 +32,8 @@ const viVN: IntegrationsResource = {
     manage: 'Quản lý',
     view: 'Xem',
     saveConnection: 'Lưu kết nối',
+    howToEnable: 'How to enable',
+    addAnother: 'Add another',
   },
   columns: {
     name: 'Tên',
@@ -54,6 +53,8 @@ const viVN: IntegrationsResource = {
     unchecked: 'Chưa kiểm tra',
     failures: 'Thất bại {{count}} lần liên tiếp',
     pausedUntil: 'Tạm dừng đến {{time}}',
+    configured: 'Configured',
+    notEnabled: 'Not enabled',
   },
   test: {
     succeeded: 'Kết nối hoạt động.',
@@ -67,7 +68,7 @@ const viVN: IntegrationsResource = {
     enabled: 'Bật',
     noForm:
       'Plugin của nền tảng này không cung cấp biểu mẫu cài đặt tại đây, nên chỉ có thể bật hoặc tắt.',
-    saved: 'Đã lưu kết nối.',
+    saved: 'Saved.',
     savedConnected: 'Đã lưu và đã kết nối.',
     savedTestFailed: 'Đã lưu, nhưng kiểm tra kết nối không thành công.',
     savedCapabilitiesMissing:
@@ -80,6 +81,16 @@ const viVN: IntegrationsResource = {
       'Máy chủ chưa cấu hình khóa bí mật (SECRETS_KEYS), nên không thể lưu thông tin xác thực.',
     secretUnavailable:
       'Không thể mở thông tin xác thực đã lưu bằng các khóa đã cấu hình. Hãy nhập lại.',
+    name: 'Name',
+    nameHint:
+      'The key it is kept under in the configuration. It cannot be changed once saved: letters, digits, "_" and "-".',
+    nameTaken: 'Another entry is already named "{{name}}".',
+    nameInvalid:
+      'Use letters, digits, "_" and "-", starting with a letter or digit.',
+    environmentLocked:
+      'Set by environment variables, which win over what is saved here: {{fields}}',
+    notApplied:
+      'This application does not apply what is saved here to its configuration yet: server/config.ts has to call attachIntegrationsConfig(config).',
   },
   secret: {
     cleared: 'Sẽ bị xóa',
@@ -150,7 +161,9 @@ const viVN: IntegrationsResource = {
     pausedUntil: 'Tạm dừng đến',
     runs: 'Lần chạy',
     notFound: 'Kết nối này không còn tồn tại.',
-    unknownIntegration: 'Chưa bật plugin nào cho nền tảng này.',
+    unknownIntegration: 'This integration is not in the application.',
+    entries: 'Entries',
+    nothingSaved: 'Nothing is saved yet.',
   },
   copyField: {
     copy: 'Sao chép',
@@ -176,6 +189,51 @@ const viVN: IntegrationsResource = {
       'Thông tin xác thực đã lưu, lịch sử chạy và hộp thư webhook sẽ bị xóa, nền tảng trở lại trạng thái chưa kết nối. Không thể hoàn tác.',
     done: 'Đã ngắt kết nối.',
     failed: 'Không thể ngắt kết nối.',
+  },
+  card: {
+    entries: 'Connections',
+    entriesCount_one: '{{count}}',
+    entriesCount_other: '{{count}}',
+  },
+  source: {
+    page: 'Source: saved on this page',
+    config: 'Source: configuration file',
+    code: 'Source: application code',
+    configReadOnly:
+      "Written in the application's configuration file (config.yml), so it is read-only here. Change it in the file and restart the application.",
+    codeReadOnly:
+      "Declared in the application's code, so it is read-only here.",
+  },
+  disable: {
+    title: 'Disable it?',
+    confirm: 'Disable',
+  },
+  enable: {
+    title: 'Enable {{title}}',
+    description: 'Run in the application’s code directory:',
+    promptDescription:
+      "Enabling it takes code in the application. Hand this prompt to the development agent working in the application's code.",
+    requires:
+      '{{title}} depends on {{names}}, which is not enabled yet either; the command includes it.',
+    development:
+      'Local development: restart pnpm dev after running it, then refresh this page.',
+    live: 'Live application: commit the change, run pnpm build --tar, and upgrade with the installer.',
+    liveDeployed:
+      'This application runs from a build: run it in the source project, build again and upgrade with the installer.',
+    data: 'Its first start creates its tables. Disabling it later with plugin unregister keeps its data.',
+    unknown:
+      "This application was built before the build recorded which command-line plugins it registers, so how to enable this one can't be told here. Run pnpm build again and redeploy.",
+    copy: 'Copy command',
+    copied: 'Copied',
+    copyFailed: 'Copying failed; select the command and copy it.',
+    close: 'Got it',
+  },
+  prompt: {
+    title: 'Prompt for the development agent',
+    label: 'Prompt',
+    copy: 'Copy prompt',
+    copied: 'Prompt copied.',
+    hint: 'Edit it if you like before copying it.',
   },
 };
 
