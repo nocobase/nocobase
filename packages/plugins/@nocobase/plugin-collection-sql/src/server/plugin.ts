@@ -42,6 +42,12 @@ export class PluginCollectionSQLServer extends Plugin {
         return;
       }
 
+      const { resourceName, actionName, params } = ctx.action;
+      const isApply = resourceName === 'collections' && actionName === 'apply';
+      const isCreate = resourceName === 'collections' && actionName === 'create' && model.isNewRecord;
+      // Apply merges settings first, then gives explicit top-level values precedence.
+      const values = isApply ? params.values || ctx.request.body : params.values;
+      const submittedSQL = isApply && values?.sql === undefined ? values?.settings?.sql : values?.sql;
       const sql = model.get('sql');
       if (!model.isNewRecord) {
         if (!model.changed('options')) {
@@ -53,21 +59,17 @@ export class PluginCollectionSQLServer extends Plugin {
           transaction,
           lock: true,
         });
-        if (sql !== stored?.get('sql')) {
-          ctx.throw(403);
+        if (sql === stored?.get('sql')) {
+          return;
         }
+      } else if (sql === undefined && submittedSQL === undefined) {
         return;
       }
 
-      const { resourceName, actionName, params } = ctx.action;
-      const isCreate = resourceName === 'collections' && actionName === 'create';
-      if (sql === undefined && (!isCreate || params.values?.sql === undefined)) {
-        return;
-      }
-      if (!isCreate) {
+      if (!isCreate && !isApply) {
         ctx.throw(403);
       }
-      if (typeof sql !== 'string' || sql !== params.values?.sql) {
+      if (typeof sql !== 'string' || sql !== submittedSQL) {
         ctx.throw(400);
       }
       try {

@@ -407,20 +407,57 @@ describe('sql collection', () => {
     expect(db.getCollection(name).fields.has('total')).toBe(true);
   });
 
-  it('does not let collections:apply create or replace a SQL definition', async () => {
+  it('creates and updates SQL collections through collections:apply', async () => {
     const name = 'reportRows';
-    const sql = 'select 1 as total';
     const collections = agent.resource('collections');
-    const repo = db.getRepository('collections');
-    const applied = await collections.apply({ values: { name, sql } });
-    expect(applied.status).toBe(403);
-    expect(await repo.findOne({ filterByTk: name })).toBeFalsy();
-
-    const created = await collections.create({ values: { name, template: 'sql', sql } });
+    const stored = () => db.getRepository('collections').findOne({ filterByTk: name });
+    const sql = 'select 1 as total';
+    const created = await collections.apply({
+      values: { name, template: 'sql', sql, fields: [{ name: 'total', interface: 'integer' }] },
+    });
     expect(created.status).toBe(200);
-    const edit = await collections.apply({ values: { name, settings: { sql: 'select 2 as total' } } });
-    expect(edit.status).toBe(403);
-    expect((await repo.findOne({ filterByTk: name })).get('sql')).toBe(sql);
+    expect((await stored()).get('sql')).toBe(sql);
+    expect((db.getModel(name) as typeof SQLModel).sql).toBe(sql);
+
+    const updatedSQL = 'select 2 as total';
+    const edit = await collections.apply({ values: { name, settings: { sql: updatedSQL } } });
+    expect(edit.status).toBe(200);
+    expect((await stored()).get('sql')).toBe(updatedSQL);
+    expect((db.getModel(name) as typeof SQLModel).sql).toBe(updatedSQL);
+
+    const rows = await agent.resource(name).list();
+    expect(rows.status).toBe(200);
+    expect(rows.body.data).toMatchObject([{ total: 2 }]);
+
+    const rename = await collections.apply({ values: { name, title: 'Totals' } });
+    expect(rename.status).toBe(200);
+    expect((await stored()).get()).toMatchObject({ title: 'Totals', sql: updatedSQL });
+  });
+
+  it('checks the effective SQL before collections:apply creates or updates a collection', async () => {
+    const name = 'reportRows';
+    const collections = agent.resource('collections');
+    const stored = () => db.getRepository('collections').findOne({ filterByTk: name });
+    const invalid = 'not a query';
+    const create = await collections.apply({ values: { name, template: 'sql', sql: invalid } });
+    expect(create.status).toBe(400);
+    expect(create.body.errors[0].message).toMatch('Only supports SELECT statements or WITH clauses');
+    expect(await stored()).toBeFalsy();
+
+    const sql = 'select 1 as total';
+    const created = await collections.apply({ values: { name, template: 'sql', sql } });
+    expect(created.status).toBe(200);
+    for (const values of [
+      { sql: invalid },
+      { settings: { sql: invalid } },
+      { options: { sql: 'select 3 as total' } },
+      { sql: null },
+    ]) {
+      const edit = await collections.apply({ values: { name, ...values } });
+      expect(edit.status).toBe(400);
+      expect((await stored()).get('sql')).toBe(sql);
+      expect((db.getModel(name) as typeof SQLModel).sql).toBe(sql);
+    }
   });
 
   it('should check sql when creating', async () => {
