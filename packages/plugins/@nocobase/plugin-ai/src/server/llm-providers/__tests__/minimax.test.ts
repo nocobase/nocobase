@@ -117,7 +117,10 @@ describe('MiniMax provider', () => {
 
   it.each(
     ['https://api.minimax.io/v1', 'https://api.minimaxi.com/v1', 'https://custom.example.com/v1'].flatMap((baseURL) =>
-      ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7', 'saved-custom-model'].map((model) => [baseURL, model]),
+      ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3', 'MiniMax-M2.7', 'saved-custom-model'].map((model) => [
+        baseURL,
+        model,
+      ]),
     ),
   )('sends %s OpenAI-compatible requests for %s', async (baseURL, model) => {
     const expectedURL = `${baseURL}/chat/completions`;
@@ -139,12 +142,12 @@ describe('MiniMax provider', () => {
     const body = await requestJSON(input, init);
     expect(body.model).toBe(model);
     expect(body.reasoning_split).toBe(true);
-    expect(body.reasoning_effort).toBe(model === 'MiniMax-M3.1-Flash' ? 'high' : undefined);
+    expect(body.reasoning_effort).toBe(['MiniMax-M3.1-Flash', 'MiniMax-M4'].includes(model) ? 'high' : undefined);
     if (model === 'MiniMax-M3') {
       expect(body.thinking).toEqual({ type: 'adaptive' });
       expect(body.service_tier).toBe('priority');
     } else {
-      if (model === 'MiniMax-M3.1-Flash') {
+      if (['MiniMax-M3.1-Flash', 'MiniMax-M4'].includes(model)) {
         expect(body.thinking).toEqual({ type: 'adaptive' });
       } else {
         expect(body).not.toHaveProperty('thinking');
@@ -155,7 +158,10 @@ describe('MiniMax provider', () => {
 
   it.each(
     ['https://api.minimax.io/anthropic', 'https://api.minimaxi.com/anthropic'].flatMap((baseURL) =>
-      ['MiniMax-M3.1-Flash', 'MiniMax-M3', 'MiniMax-M2.7', 'saved-custom-model'].map((model) => [baseURL, model]),
+      ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3', 'MiniMax-M2.7', 'saved-custom-model'].map((model) => [
+        baseURL,
+        model,
+      ]),
     ),
   )('sends %s Anthropic-compatible requests for %s', async (baseURL, model) => {
     const expectedURL = `${baseURL}/v1/messages`;
@@ -239,13 +245,13 @@ describe('MiniMax provider', () => {
     expect(provider.requestModelKwargs()).toEqual({ reasoning_split: true });
   });
 
-  it('accepts multimodal attachments only for MiniMax-M3', () => {
+  it.each(['MiniMax-M3', 'MiniMax-M4'])('accepts image and video attachments for %s', (model) => {
     process.env.SERVER_REQUEST_WHITELIST = 'api.minimax.io';
 
-    const m3Provider = new TestMiniMaxProvider({
+    const multimodalProvider = new TestMiniMaxProvider({
       app: createApp(),
       serviceOptions: { apiKey: 'test-key' },
-      modelOptions: { model: 'MiniMax-M3' },
+      modelOptions: { model },
     });
     const m27Provider = new TestMiniMaxProvider({
       app: createApp(),
@@ -253,9 +259,9 @@ describe('MiniMax provider', () => {
       modelOptions: { model: 'MiniMax-M2.7' },
     });
 
-    expect(m3Provider.supportsAttachment('image/png')).toBe(true);
-    expect(m3Provider.supportsAttachment('video/mp4')).toBe(true);
-    expect(m3Provider.supportsAttachment('audio/mpeg')).toBe(false);
+    expect(multimodalProvider.supportsAttachment('image/png')).toBe(true);
+    expect(multimodalProvider.supportsAttachment('video/mp4')).toBe(true);
+    expect(multimodalProvider.supportsAttachment('audio/mpeg')).toBe(false);
     expect(m27Provider.supportsAttachment('image/png')).toBe(false);
     expect(m27Provider.supportsAttachment('video/mp4')).toBe(false);
   });
@@ -345,7 +351,7 @@ describe('MiniMax provider', () => {
   });
 
   it('exposes only the current models in priority order in both pickers', async () => {
-    const models = ['MiniMax-M3.1-Flash', 'MiniMax-M3'];
+    const models = ['MiniMax-M3.1-Flash', 'MiniMax-M4', 'MiniMax-M3'];
     expect(minimaxProviderOptions.title).toBe('MiniMax');
     expect(minimaxProviderOptions.models?.[SupportedModel.LLM]).toEqual(models);
     expect(getRecommendedModels('minimax').map(({ value }) => value)).toEqual(models);

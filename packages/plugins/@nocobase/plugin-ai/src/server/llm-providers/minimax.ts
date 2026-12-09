@@ -18,6 +18,7 @@ import { ReasoningChatOpenAI } from './common/reasoning';
 import { LLMProvider, ParsedAttachmentResult } from './provider';
 
 const MINIMAX_FLASH = 'MiniMax-M3.1-Flash';
+const MINIMAX_M4 = 'MiniMax-M4';
 const MINIMAX_M3 = 'MiniMax-M3';
 
 function isThinkingMode(value: unknown): value is 'adaptive' | 'disabled' {
@@ -46,13 +47,14 @@ export class MiniMaxProvider extends LLMProvider {
     const modelKwargs: Record<string, unknown> = {
       reasoning_split: true,
     };
-    if (modelOptions.model === MINIMAX_FLASH) {
+    const requiresAdaptiveThinking = modelOptions.model === MINIMAX_FLASH || modelOptions.model === MINIMAX_M4;
+    if (requiresAdaptiveThinking) {
       modelKwargs.thinking = { type: 'adaptive' };
       if (['low', 'medium', 'high', 'xhigh', 'max'].includes(reasoningEffort)) {
         modelKwargs.reasoning_effort = reasoningEffort;
       }
     }
-    if (modelOptions.model !== MINIMAX_FLASH && modelOptions.model !== MINIMAX_M3 && reasoningEffort !== undefined) {
+    if (!requiresAdaptiveThinking && modelOptions.model !== MINIMAX_M3 && reasoningEffort !== undefined) {
       modelOptions.reasoningEffort = reasoningEffort;
     }
     if (modelOptions.model === MINIMAX_M3 && isThinkingMode(thinking)) {
@@ -78,7 +80,7 @@ export class MiniMaxProvider extends LLMProvider {
   }
 
   protected isApiSupportedAttachment(attachment: AttachmentModel): boolean {
-    if (this.modelOptions?.model !== MINIMAX_M3) {
+    if (![MINIMAX_M3, MINIMAX_M4].includes(this.modelOptions?.model)) {
       return false;
     }
     return ['image/', 'video/'].some((prefix) => attachment?.mimetype?.startsWith(prefix));
@@ -136,7 +138,7 @@ export const minimaxProviderOptions: LLMProviderMeta = {
   title: 'MiniMax',
   supportedModel: [SupportedModel.LLM],
   models: {
-    [SupportedModel.LLM]: [MINIMAX_FLASH, MINIMAX_M3],
+    [SupportedModel.LLM]: [MINIMAX_FLASH, MINIMAX_M4, MINIMAX_M3],
   },
   provider: MiniMaxProvider,
 };

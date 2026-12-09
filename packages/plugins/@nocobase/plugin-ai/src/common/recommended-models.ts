@@ -14,6 +14,7 @@
 export const recommendedModels: Record<string, { label: string; value: string }[]> = {
   minimax: [
     { label: 'MiniMax-M3.1-Flash', value: 'MiniMax-M3.1-Flash' },
+    { label: 'MiniMax-M4', value: 'MiniMax-M4' },
     { label: 'MiniMax-M3', value: 'MiniMax-M3' },
   ],
 };
