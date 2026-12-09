@@ -6349,6 +6349,9 @@ importers:
       '@nocobase/lifecycle':
         specifier: workspace:*
         version: link:../../libs/lifecycle
+      '@nocobase/logging':
+        specifier: workspace:*
+        version: link:../../libs/logging
       '@nocobase/message-broker':
         specifier: workspace:*
         version: link:../../libs/message-broker
@@ -6449,9 +6452,6 @@ importers:
       '@nocobase/drive':
         specifier: workspace:*
         version: link:../../libs/drive
-      '@nocobase/logging':
-        specifier: workspace:*
-        version: link:../../libs/logging
       '@nocobase/markdown-mermaid':
         specifier: workspace:*
         version: link:../../libs/markdown-mermaid
