@@ -682,7 +682,22 @@ describe('Connections settings page', () => {
               meta: { total: 1 },
             }
           : call.path === 'integrations'
-            ? { data: [], meta: { total: 0 } }
+            ? {
+                data: [
+                  {
+                    id: 'fake',
+                    family: null,
+                    secretFields: ['token'],
+                    capabilities: [],
+                    webhook: false,
+                    longLived: false,
+                    testable: true,
+                    context: null,
+                    config: null,
+                  },
+                ],
+                meta: { total: 1 },
+              }
             : new Response(null, { status: 404 }),
       ),
     });

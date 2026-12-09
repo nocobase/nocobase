@@ -200,9 +200,8 @@ export function buildCards(input: {
     )
       add(definition.id);
   }
-  // Connections of an integration no longer registered keep a card, so they can still be seen and removed.
-  for (const connection of input.connections)
-    if (!definitions.has(connection.integration)) add(connection.integration);
+  // Connections of an integration no longer registered have no card: nothing on the page can open or change them, and
+  // the plugin's manifest card says how to enable it again, when they come back as they were.
 
   const manifests = new Map(input.catalog.map((entry) => [entry.id, entry]));
   const result: IntegrationCardModel[] = [...cards].map(([key, kinds]) => ({

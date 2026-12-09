@@ -12,7 +12,6 @@ const title = (key: string) => ({
 const shared = {
   family: 'mail',
   runs: false,
-  purposes: ['mail'],
   entries: { title: title('services'), count: title('servicesCount') },
   usage: {
     title: title('accounts'),
