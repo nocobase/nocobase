@@ -53,7 +53,7 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
       .limit(maxConfigStoreEntries + 1)
       .execute<StoredEntry>();
 
-  /** Decodes every row; a sealed value the current keys cannot open is reported and left out instead of failing. */
+  /** Decodes every row; an entry that cannot be used as stored is reported and left out instead of failing. */
   const decode = (
     rows: readonly StoredEntry[],
   ): Pick<ConfigStoreSnapshot, 'entries' | 'unsealable'> => {
@@ -70,9 +70,15 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
         entries[path] = configStoreValue(value);
         continue;
       }
+      // Plain text where a sealed value belongs, as after a migration moved a value to a path that is now secret, is
+      // never used as a secret; only that entry falls back.
+      if (sealedValue === null) {
+        unsealable.push({ path, reason: 'plaintext' });
+        continue;
+      }
       const secrets = options.secrets();
       // Without keys nothing sealed can be read or written; that stays a store-wide error.
-      if (!secrets?.ready || !sealedValue) throw sealedStoreError();
+      if (!secrets?.ready) throw sealedStoreError();
       const reason = openEntry(secrets, path, sealedValue, (opened) => {
         entries[path] = opened;
       });

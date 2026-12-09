@@ -338,6 +338,77 @@ it('moves stored values to renamed paths in a plugin migration', async () => {
   }
 });
 
+it('starts with the value below the store when a migration moved plain text to a secret path', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    // `feature.mode` is not secret, so it is stored in plain text; the next version renames it to the secret `key`.
+    await store.write(
+      [
+        { op: 'set', path: 'feature.mode', value: 'plain value' },
+        { op: 'set', path: 'feature.label', value: 'stored' },
+      ],
+      { expectedRevision: config.status!().revision },
+    );
+    await fixture.server.close();
+    // The helper cannot tell that the new path is secret, so it moves the plain text as it is.
+    await expect(
+      renameConfigStoreEntry(
+        {
+          builder: fixture.connection.builder,
+          query: fixture.connection.query,
+          container: new ServiceContainer(),
+        },
+        'feature.mode',
+        'feature.key',
+      ),
+    ).resolves.toBe('renamed');
+
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const migrated = await restart(fixture, env);
+    try {
+      const migratedConfig = migrated.application.config;
+      expect(migratedConfig.get('feature.key')).toBeNull();
+      expect(migratedConfig.get('feature.label')).toBe('stored');
+      const { warnings } = migratedConfig.status!();
+      expect(warnings).toEqual([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_UNSEALABLE',
+          path: 'feature.key',
+          message: expect.stringContaining('kept unencrypted'),
+        }),
+      ]);
+      expect(JSON.stringify([warnings, warn.mock.calls])).not.toContain(
+        'plain value',
+      );
+
+      // Setting the path again seals the new value over the plain text.
+      await migratedConfig.update!(
+        [{ op: 'set', path: 'feature.key', value: secret }],
+        { expectedRevision: migratedConfig.status!().revision },
+      );
+      expect(migratedConfig.status!().warnings).toEqual([]);
+      await expect(
+        fixture.connection.query
+          .selectFrom('configEntries')
+          .select(['value', 'sealedValue'])
+          .where('path', '=', 'feature.key')
+          .executeTakeFirst(),
+      ).resolves.toMatchObject({
+        value: null,
+        sealedValue: expect.any(String),
+      });
+    } finally {
+      await migrated.close();
+      warn.mockRestore();
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
 it('keeps a sealed entry where it is when a migration cannot seal it for its new path', async () => {
   const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({ createServer: start, server: { env } });

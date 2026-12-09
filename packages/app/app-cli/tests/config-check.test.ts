@@ -574,9 +574,12 @@ describe('config check --json', () => {
         '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
       sections: {
         feature: defineAppConfig({
-          defaults: { token: null as string | null },
+          defaults: {
+            token: null as string | null,
+            password: null as string | null,
+          },
           writable: true,
-          secret: ['token'],
+          secret: ['token', 'password'],
         }),
       },
     });
@@ -587,7 +590,11 @@ describe('config check --json', () => {
       read: async () => ({
         revision: '3',
         entries: {},
-        unsealable: [{ path: 'feature.token', reason: 'keyMismatch' as const }],
+        unsealable: [
+          { path: 'feature.token', reason: 'keyMismatch' as const },
+          // Plain text a migration moved to the secret path.
+          { path: 'feature.password', reason: 'plaintext' as const },
+        ],
       }),
       write: () => Promise.reject(new Error('read-only')),
     };
@@ -608,6 +615,13 @@ describe('config check --json', () => {
       key: 'feature.token',
       message: expect.stringContaining('unset it to restore the default'),
       fix: 'pnpm nocobase config unset feature.token --target store',
+    });
+    expect(result.findings).toContainEqual({
+      level: 'warning',
+      code: 'CONFIG_STORE_UNSEALABLE',
+      key: 'feature.password',
+      message: expect.stringContaining('kept unencrypted'),
+      fix: 'pnpm nocobase config unset feature.password --target store',
     });
   });
 

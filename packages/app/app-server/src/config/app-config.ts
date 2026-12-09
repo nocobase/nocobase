@@ -16,6 +16,7 @@ import {
   type ConfigMap,
   type ConfigStore,
   type ConfigStoreSnapshot,
+  type ConfigStoreUnsealableReason,
   type ConfigValue,
 } from '@nocobase/config';
 import { jsonParser } from '@nocobase/config/parsers/json';
@@ -109,6 +110,13 @@ export class AppConfigRevisionConflictError extends ConfigRevisionConflictError 
   }
 }
 const noRules = normalizeAppConfigRules();
+const unsealableReasons: Record<ConfigStoreUnsealableReason, string> = {
+  keyMismatch:
+    'Could not decrypt the stored value (sealed with another secrets key)',
+  corrupted: 'Could not decrypt the stored value (damaged sealed data)',
+  plaintext:
+    'Ignored a stored value kept unencrypted for a setting that must be encrypted',
+};
 const redacted = '[redacted]';
 /** How a secret value is matched in diagnostic text, from the widest match to the narrowest. */
 type SecretMatch = 'anywhere' | 'number' | 'word';
@@ -812,7 +820,7 @@ export class AppConfig {
         warning(
           'CONFIG_STORE_UNSEALABLE',
           path,
-          `Could not decrypt the stored value (${reason === 'keyMismatch' ? 'sealed with another secrets key' : 'damaged sealed data'}), so the value below the store applies. Set it again, or unset it to restore the default.`,
+          `${unsealableReasons[reason]}, so the value below the store applies. Set it again, or unset it to restore the default.`,
         ),
       );
     }
