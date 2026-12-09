@@ -14,12 +14,12 @@ This document shows how to write overlays. How they are judged is in [the rules]
 | Child page that covers the content area (non-modal), or a form too long for a dialog | `RouteChildPage` (child route) | URL                        |
 | Temporary panel that represents no record or location (explanations, help)           | `Sheet`                        | Component state            |
 
-- **Building dialogs and drawers that represent a page, form, editor or detail view as child routes is the recommended default**, even when the user does not mention "routing": `RouteDialog` and `RouteDrawer` give them a URL automatically, and browser back and forward work. Only a detail page or drawer needs its own URL ([I6 in the rules](../ui-rules.md)); a create or edit dialog need not be shareable or restorable after a refresh, so this is the common practice rather than a requirement. Follow an explicit user request for a different interaction.
-- For these overlays, do not use an `open` state inside the component, do not add an `open` prop to `RouteDialog`/`RouteDrawer`, and do not build a separate route-overlay implementation. Route matching decides whether the overlay exists: the child route's URL opens it, and the parent route's URL closes it.
-- **An overlay opens over the view the user is on**: the page, or on a page with tabs, the tab being shown. A record shown on a dashboard, a board or another record's tab opens the same drawer as in its list, declared under that page ([section 2.1](#21-declare-the-child-routes)). Never link to the list's overlay URL from another page, and never open a page's header overlay beside its tabs (["Overlays opened from the header of a page with tabs" in `child-routes.md`](child-routes.md#overlays-opened-from-the-header-of-a-page-with-tabs)).
+- **Dialogs and drawers that represent a page, form, editor or detail view are child routes by default**, even when the user does not mention "routing": `RouteDialog` and `RouteDrawer` get a URL, and browser back and forward work. Only a detail page or drawer must have its own URL ([I6 in the rules](../ui-rules.md)); a create or edit dialog need not be shareable or survive a refresh, so for it this is common practice, not a requirement. Follow an explicit user request for a different interaction.
+- For these overlays, do not keep an `open` state in the component, do not add an `open` prop to `RouteDialog`/`RouteDrawer`, and do not build a separate route-overlay implementation: the child route's URL opens the overlay, and the parent route's URL closes it.
+- **An overlay opens over the view the user is on**: the page, or on a page with tabs, the tab being shown ([section 2.1](#21-declare-the-child-routes)).
 - A confirmation is an `AlertDialog`, not a `Dialog` with two buttons (destructive actions: I2 in [the rules](../ui-rules.md)).
-- Stacking: a drawer can open dialogs and confirmation dialogs on top of it; a dialog can open only a confirmation dialog on top of it. Esc and clicking the backdrop close only the topmost layer. The templates' `tests/client/route-overlay.test.tsx` walks the drawer → edit dialog → confirmation path one layer at a time. A dialog, confirmation or sheet opened inside another overlay must cover the one below with its own backdrop: Base UI leaves a nested backdrop out unless it is forced, and without it a tap on the Save below the confirmation still saves. The templates' `Dialog`, `AlertDialog` and `Sheet` therefore render their overlay with `forceRender`, as `RouteDialog` does; keep it when updating or re-adding those primitives.
-- This table replaces the overlay table of the shadcn skill, which gives record details to `Sheet` ([`shadcn.md`](shadcn.md)).
+- Stacking: a drawer can open dialogs and confirmation dialogs on top of it; a dialog can open only a confirmation dialog. Esc and the backdrop close only the topmost layer; the template's `tests/client/route-overlay.test.tsx` walks drawer → edit dialog → confirmation one layer at a time. A dialog, confirmation or sheet opened inside another overlay must cover the one below with its own backdrop: Base UI leaves a nested backdrop out unless forced, and without it a tap on the Save below the confirmation still saves. The template's `Dialog`, `AlertDialog` and `Sheet` therefore render their overlay with `forceRender`, as `RouteDialog` does; keep it when updating or re-adding those primitives.
+- This table replaces the shadcn skill's, which gives record details to `Sheet` ([`shadcn.md`](shadcn.md#nocobase-overrides)).
 
 Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
@@ -29,20 +29,72 @@ Component locations: `#components/route-dialog`, `#components/route-drawer`, `#c
 2. Place `<Outlet />` in the parent page and pass the refresh function down through `context`.
 3. In the child route's page, wrap the content in `RouteDialog` or `RouteDrawer`.
 4. Close the overlay by calling `useRouteOverlay()` in a component inside it.
-5. Put the form in a `FeedbackForm` with `values` and `savedValues` and a `type='submit'` save button ([section 2.5](#25-saving-unsaved-changes-and-beforeclose)): the overlay then stays open while it saves and asks before discarding any unsaved difference on every way out.
+5. Put the form in a `FeedbackForm` with `values` and `savedValues` and a `type='submit'` save button ([section 2.5](#25-saving-unsaved-changes-and-beforeclose)).
 
 ### 2.1 Declare the child routes
 
-The projects route with its overlay children is declared in [section 1 of `page.md`](page.md#1-declare-the-route): `new` (`/projects/new`, the create dialog), `edit/:projectId` (`/projects/edit/12`, the edit dialog opened from a row's menu), `:projectId` (`/projects/12`, the detail drawer) and, inside it, `edit` (`/projects/12/edit`, the same edit dialog opened from the drawer). Static segments such as `new` and `edit` take precedence over `:projectId`.
+Declare overlays in the parent route's `children` in `defineAppRoutes()` in `client/routes.ts`, not in a page component file. The projects list (its top-level fields are in [section 1 of `page.md`](page.md#1-declare-the-route)) declares four overlays: `new` (`/projects/new`, the create dialog), `edit/:projectId` (`/projects/edit/12`, the edit dialog opened from a row's menu), `:projectId` (`/projects/12`, the detail drawer) and, inside it, `edit` (`/projects/12/edit`, the same edit dialog opened from the drawer). Static segments such as `new` and `edit` take precedence over `:projectId`. The drawer and its edit dialog come from a function, because every page that opens a project declares the same pair under itself ([below](#the-same-drawer-over-another-page)):
 
-- Declare them in `defineAppRoutes()` in `client/routes.ts`, not in a page component file.
-- **An overlay is a child route of the view it opens over, and closing returns to that view.** Create and detail are children of the list route. Edit is declared twice, with the same module: under the list as `edit/:projectId`, so a row's menu opens the dialog alone and closing returns to the list; and under the detail drawer as `edit`, so the drawer's "Edit" stacks the dialog on the drawer and closing returns to the drawer. The two cannot both be `:projectId/edit`: registration rejects a second route whose path differs only in parameter names. On a page with tabs, an overlay the page's header opens is declared under every tab ([`child-routes.md`](child-routes.md#overlays-opened-from-the-header-of-a-page-with-tabs)).
-- Child routes declare no `navigation` and no `breadcrumb` (an overlay is not a destination), and follow the `authz` inheritance of [section 4 of `page.md`](page.md#4-authz-page-authorization); the parent route's check always applies first.
+```ts
+/** The project drawer and the edit dialog stacked on it, under a page that opens projects; `owner` keeps the names unique. */
+function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
+  return [
+    {
+      // …/:projectId: detail drawer (RouteDrawer), over the page that declares it
+      name: `${owner}-detail`,
+      path: ':projectId',
+      authz: 'skip',
+      presentation: { kind: 'drawer', title: 'projects.detail' },
+      componentLoader: () => import('./pages/projects/detail/index.js'),
+      children: [
+        {
+          // …/:projectId/edit: edit dialog, stacked on the drawer
+          name: `${owner}-detail-edit`,
+          path: 'edit',
+          authz: 'skip',
+          presentation: { kind: 'dialog', title: 'projects.edit.title' },
+          componentLoader: () => import('./pages/projects/detail/edit.js'),
+        },
+      ],
+    },
+  ];
+}
+
+{
+  name: 'projects',
+  path: '/projects',
+  // … auth, authz, navigation and componentLoader
+  children: [
+    {
+      // /projects/new: create dialog (RouteDialog)
+      name: 'project-new',
+      path: 'new',
+      authz: 'skip',
+      presentation: { kind: 'dialog', title: 'projects.create.title' },
+      componentLoader: () => import('./pages/projects/new.js'),
+    },
+    {
+      // /projects/edit/:projectId: edit dialog opened from a row's menu, alone over the list
+      name: 'project-edit',
+      path: 'edit/:projectId',
+      authz: 'skip',
+      presentation: { kind: 'dialog', title: 'projects.edit.title' },
+      componentLoader: () => import('./pages/projects/detail/edit.js'),
+    },
+    // /projects/:projectId (project-detail) and /projects/:projectId/edit (project-detail-edit)
+    ...projectDetailRoutes('project'),
+  ],
+},
+```
+
+- **An overlay is a child route of the view it opens over, and closing returns to that view.** Create and detail are children of the list route. Edit is declared twice, with the same module: under the list as `edit/:projectId`, so a row's menu opens the dialog alone and closing returns to the list (a row's "Edit" never links to `:id/edit`); and under the detail drawer as `edit`, so the drawer's "Edit" stacks the dialog on the drawer and closing returns to the drawer. The two cannot both be `:projectId/edit`: registration rejects a second route whose path differs only in parameter names.
+- On a page with tabs, an overlay the page's header opens is declared under every tab, never once beside the tabs ([`child-routes.md`](child-routes.md#overlays-opened-from-the-header-of-a-page-with-tabs)).
+- Child routes declare no `navigation` and no `breadcrumb` (an overlay is not a destination), and follow the `authz` inheritance of [section 4 of `page.md`](page.md#4-authz-page-authorization); the parent route's check always applies first. Every overlay route declares its `presentation` ([section 2.3](#declare-the-presentation)).
 - Lay out files by what they show, not by every URL that reaches them: `new.tsx`, `detail/index.tsx` and `detail/edit.tsx`, which both edit routes load ([`child-routes.md`](child-routes.md#2-file-layout)).
 
 #### The same drawer over another page
 
-A page that shows records whose details a drawer already presents — a dashboard's recent projects, a board's cards, a customer's projects tab — opens that drawer over itself. It declares the drawer and its edit dialog under its own route, with the same modules, and renders an `Outlet` with the drawer's context ([section 2.2](#22-place-the-outlet-in-the-parent-page)). `projectDetailRoutes(owner)` declares the pair, so each page adds one line; `owner` keeps the route names unique:
+A page that shows records whose details a drawer already presents — a dashboard's recent projects, a board's cards, a customer's projects tab — opens that drawer over itself; never link to the list's overlay URL from another page. It declares the drawer and its edit dialog under its own route with `projectDetailRoutes(owner)`, the same modules in one line, and renders an `Outlet` with the drawer's context ([section 2.2](#22-place-the-outlet-in-the-parent-page)):
 
 ```ts
 {
@@ -105,16 +157,7 @@ What the components already do:
 
 #### Declare the presentation
 
-Declare every route whose page renders `RouteDialog` or `RouteDrawer` as its root with a `presentation`, so the overlay opens on the click and not when the module, the authorization check and the data have all arrived:
-
-```ts
-{
-  name: 'project-new',
-  path: 'new',
-  presentation: { kind: 'dialog', title: 'projects.new' },
-  componentLoader: () => import('./pages/projects/new.js'),
-},
-```
+Declare every route whose page renders `RouteDialog` or `RouteDrawer` as its root with a `presentation`, as every route in [section 2.1](#21-declare-the-child-routes) does (`presentation: { kind: 'dialog', title: 'projects.create.title' }`), so the overlay opens on the click and not when the module, the authorization check and the data have all arrived.
 
 - The application opens one panel at once with `title`, a static translation key in the route's package that must not depend on the record. A plugin whose route definitions an application registers under its own package adds `namespace: '<plugin package>'` so the key resolves in the plugin's translations. The authorization check, the module wait, a denial and a load failure render inside it. Retry loads only this module again; a retry that fails too also offers Reload page, because a browser may keep answering a failed module import without fetching it again.
 - The page keeps rendering `RouteDialog` or `RouteDrawer` exactly as before. Inside the opened panel it configures that panel instead of opening a second one: its `title`, `description`, `footer`, `closeTo` and `beforeClose` replace the opened panel's. Render it unconditionally as the page's root. Its `className` moves onto the opened panel once the page is ready, so the panel takes the route's default width while it waits.
@@ -126,7 +169,7 @@ Declare every route whose page renders `RouteDialog` or `RouteDrawer` as its roo
 
 #### Asynchronous overlay lifecycle
 
-For one opening, identify the owner of the overlay container through route fallback, lazy module loading, data loading, failure/retry and ready content. Prefer one stable `RouteDrawer` or `RouteDialog` with state-specific children: keep the drawer outside the conditional that chooses loading, error or detail content, and on a record change key the record-specific child by its id when its draft must reset. Do not key the container by loading state, request count or data version. React preserves identity by component type, position and key: a loading branch returning a drawer and a ready branch returning a business component that creates another drawer remount even when both look identical, and components defined inside render get a new type on each render. Inspect the rendered hierarchy, not just JSX names.
+Through route fallback, module loading, data loading, failure and retry, and ready content, one opening should keep one container. Prefer one stable `RouteDrawer` or `RouteDialog` with state-specific children: keep it outside the conditional that chooses loading, error or detail content, and key only the record-specific child by its id when its draft must reset on a record change. Never key the container by loading state, request count or data version. React preserves identity by component type, position and key: a loading branch returning a drawer and a ready branch returning a component that creates another drawer remount even when they look identical, and a component defined inside render gets a new type on each render. Inspect the rendered hierarchy, not just JSX names.
 
 When route resolution must replace the container, define the handoff across module loading so there is no blank interval, second entrance, duplicate backdrop or competing focus restoration, and close/back behavior and unsaved-change protection are preserved. A normal new opening and a nested edit dialog each keep their own entrance, backdrop, focus and closing lifecycle. Verify the transition with pending requests in the actual application browser ([`testing.md`](testing.md)).
 
@@ -142,7 +185,6 @@ When route resolution must replace the container, define the handoff across modu
 ```tsx
 // Wrong: NewProjectPage renders the RouteDialog, so it is itself outside that RouteDialog.
 export default function NewProjectPage(): ReactElement {
-  // Throws when there is no overlay outside; when another overlay is outside, it gets that outer close and closes the wrong layer.
   const { close } = useRouteOverlay();
   return (
     <RouteDialog
@@ -155,28 +197,27 @@ export default function NewProjectPage(): ReactElement {
 }
 ```
 
-- With no overlay outside, it throws `useRouteOverlay must be used inside RouteDialog or RouteDrawer`. When nested, it silently gets the parent overlay's `close`. Context follows the React component tree, regardless of the source file or the DOM node a portal renders into.
+- With no overlay outside, it throws `useRouteOverlay must be used inside RouteDialog or RouteDrawer`; inside another overlay, it silently gets that outer overlay's `close` and closes the wrong layer. Context follows the React component tree, regardless of the source file or the DOM node a portal renders into.
 - The right way: the page component only renders `RouteDialog`; split the parts that need to close into separate components (`NewProjectBody`, `NewProjectFooter`, the `CancelButton` of `form-dialog.tsx`) and render them as JSX (`<NewProjectFooter />`, not the call `NewProjectFooter()`, or the hook does not run inside the overlay).
 - By default, closing goes to the parent route and keeps the query parameters. Pass `closeTo` only when going somewhere else. It is not how an overlay returns to the view it opened from: that view is its parent route, and an overlay that needs `closeTo`, `location.state` or a query parameter to get back there is declared under the wrong route. The one reason to pass it on the way back is an overlay that writes parameters of its own, such as a drawer with a search box: it closes to `{ pathname: '..', search: withoutParams(location.search, [...]) }` with those parameters listed. Do not close with `navigate(-1)`: a child route opened directly may have no previous history entry.
 - When `beforeClose` throws, `close()` rejects and the overlay stays open. When it can throw (for example, it sends a request), handle the rejection: `close().catch((error: unknown) => { console.error('Failed to close route overlay', error); })`. Otherwise `void close()` is enough.
 
 ### 2.5 Saving, unsaved changes and beforeClose
 
-The form inside a create or edit overlay is a `FeedbackForm` with `values={form.getValues}` (`values={() => values}` for a form kept in `useState`) and `savedValues` (the stored record when editing, the blank values when creating, never a restored draft), and its save button is a real submit button, `type='submit'` with `form={formId}`. With that, the overlay handles saving and leaving by itself; [`form-dialog.tsx`](../../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx) is the complete pattern.
+This section is the behavior; how to write the form (props, footer, success flow) is in [`form.md`](form.md#feedbackform). The form inside a create or edit overlay is a `FeedbackForm` with `values={form.getValues}` (`values={() => values}` for a form kept in `useState`) and `savedValues` (the stored record as the form shows it when editing, the blank values when creating, never a restored draft), and its save button is a real submit button, `type='submit'` with `form={formId}`. With that, the overlay handles saving and leaving by itself; [`form-dialog.tsx`](../../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx) is the complete pattern.
 
 **While the save runs, the overlay stays open.** From the submit until the `FeedbackForm`'s `onSubmit` settles, `RouteDialog` and `RouteDrawer` ignore Esc, the backdrop, ×, Cancel through `close()` and browser back, so a failed save still finds its input. Write no `beforeClose` and no guard of your own for this; disable Cancel with `submission.submitting` only to show that it is unavailable. A `RouteChildPage` given a `FeedbackForm` holds browser back the same way.
 
-**The save leaves without asking.** A navigation or `close()` made while the `FeedbackForm` is still running its `onSubmit` is the save's own: await the request and navigate inside `onSubmit`, as `form-dialog.tsx` does. A failed or rejected save keeps the question for every later way out.
+**The save leaves without asking.** A navigation or `close()` made while the `FeedbackForm` is still running its `onSubmit` is the save's own: await the request and navigate inside `onSubmit`, as `form-dialog.tsx` does. After a failed or rejected save, every later way out asks, browser back and reload included.
 
-**An unknown outcome is not a lock.** With [`useSubmission`](../../submission.md), `submission.pending` stays true after a lost response, a 5xx or a timeout so the same key can be retried; the request is over. Nothing reads `pending` to block leaving: Cancel, ×, Esc, the backdrop and browser back ask "Discard changes?" while the values differ from the saved ones, "Keep editing" keeps the input for the retry, and "Discard" closes. The key stays in session storage, so reopening the form offers the same retry. A form that blocks leaving on `pending` locks the person in after every server failure.
+**An unknown outcome is not a lock.** With [`useSubmission`](../../submission.md), `submission.pending` stays true after a lost response, a 5xx or a timeout so the same key can be retried; the request is over. Nothing reads `pending` to block leaving: every way out asks "Discard changes?" while the values differ from the saved ones, "Keep editing" keeps the input for the retry, and "Discard" closes. The key stays in session storage, so reopening the form offers the same retry. A form that blocks leaving on `pending` locks the person in after every server failure.
 
-**Discard question.** Every `RouteDialog`, `RouteDrawer` and `RouteChildPage` asks by itself, without a prop: while a `FeedbackForm` inside has values that differ from its `savedValues` (or, without them, once the user typed in it), or while the overlay's `dirty` is true, it asks "Discard changes?" ("Keep editing", "Discard") before every way out — ×, Esc, the backdrop and `close()` through the close navigation; browser back and forward, the phone's back gesture and any link directly. It holds the navigation while it asks, keeps the input mounted, restores the URL on "Keep editing", and warns before a reload or closing the tab.
+**Discard question.** Every `RouteDialog`, `RouteDrawer` and `RouteChildPage` asks by itself, without a prop: while a `FeedbackForm` inside has values that differ from its `savedValues` (or, without them, once the user typed in it), or while the overlay's `dirty` is true, it asks "Discard changes?" ("Keep editing", "Discard") before every way out — ×, Esc, the backdrop, Cancel and `close()` through the close navigation; browser back and forward, the phone's back gesture and any link directly. It holds the navigation while it asks, keeps the input mounted, restores the URL on "Keep editing", and warns before a reload or closing the tab. The confirmation is a layer above the overlay whose backdrop covers it, so only its buttons take a tap.
 
 - **What counts as a change**: the current values are compared with `savedValues` when the user tries to leave, so every field counts the same way: typing, a Select, a date or relation picker, an upload, and a restored draft. Empty text, `null` and `undefined` count as equal, dates compare by time and files by identity, so a value changed and changed back does not ask. A page that restores a draft starts the form from it (`defaultValues: draft ?? saved`) and keeps `savedValues={saved}`, so leaving with the restored draft asks; React Hook Form's `formState.isDirty` cannot say this, because the restored draft is its default. A `FeedbackForm` without `values` counts typing or change events; the overlay's `dirty` adds anything else (once passed, typing in any `<form>` inside counts too), and leaving it out or passing `false` never switches the question off. Nothing depends on a saved draft or a storage flag.
-- **What does not ask**: an overlay nobody typed in, a read-only drawer (a search form with `role='search'` is not unsaved input), and the save.
-- A plain `<form>` reports no save of its own, so the overlay still asks after its successful save; use `FeedbackForm`. A disabled save button, such as while validation fails, does not count as unchanged.
-- Do not ask in `beforeClose` or in a navigation guard of your own as well, and do not write a `beforeunload` handler or a draft-based `dirty`. `OwnDiscardQuestion` is only for a form whose own guard asks about its unsaved input (the settings forms' `usePageLeave`, the onboarding wizard); a kept draft or working storage is not such a question. Only a form on an ordinary page outside these layers needs `useNavigationGuard` from `@nocobase/app-client`.
-- The confirmation is a layer above the overlay; its backdrop covers the overlay, so only its buttons take a tap.
+- **What does not ask**: an overlay nobody typed in, a read-only drawer (a search form with `role='search'` is not unsaved input), and the save. A disabled save button, such as while validation fails, does not count as unchanged.
+- A plain `<form>` asks once a field differs from how it was before the user first touched it, but cannot tell a restored draft from saved input, nor report its own save, so the overlay still asks after a successful save; create and edit forms use `FeedbackForm`.
+- Do not ask in `beforeClose` or in a navigation guard of your own as well, and do not write a `beforeunload` handler or a draft-based `dirty`. `OwnDiscardQuestion` is only for a form whose own guard asks about its unsaved input (the settings forms' `usePageLeave`, the onboarding wizard), so the question is asked once; a kept draft or working storage is not such a question. A form on an ordinary page outside these layers uses `useNavigationGuard` ("Where forms go" in [`form.md`](form.md#where-forms-go)).
 
 **`beforeClose`** remains for checks that belong to closing only, other than the save in flight. It applies to ×, Esc, the backdrop and `close()`, not to browser back and forward; returning `false` (or a Promise resolving to `false`) keeps the overlay open.
 
@@ -195,7 +236,7 @@ A confirmation dialog concerns a single action, so it uses component state. Make
 
 ## 4. Sheet: temporary panels
 
-Use `Sheet` for side panels that do not represent a record or a location and need no direct link (explanations, help), and keep the open state in the component. Use `RouteDrawer` for record details. `Sheet` (`#components/ui/sheet`) ships with the template.
+Use `Sheet` (`#components/ui/sheet`, shipped with the template) for side panels that represent no record or location and need no direct link (explanations, help), with the open state in the component; record details use `RouteDrawer`.
 
 ```tsx
 <Sheet>
@@ -228,7 +269,7 @@ The details below describe `sheet.tsx` as the registry writes it today; the file
 - Use `SheetTrigger render={<Button />}` and `SheetClose render={<Button />}`. To control opening from code, pass `open` and `onOpenChange` to `Sheet`.
 - `side` defaults to `'right'`; the other options are `'left'`, `'top'` and `'bottom'`. On the left and right the width is `w-3/4 sm:max-w-sm`. Widen it with the side's prefix, `className='w-full data-[side=right]:sm:max-w-xl'`: the registry writes the default as `data-[side=right]:sm:max-w-sm`, and a bare `sm:max-w-xl` loses to it.
 - `SheetContent` is a vertical flex container and does not scroll itself: give the content area `min-h-0 flex-1 overflow-y-auto`. `SheetFooter` sits at the bottom, with its buttons stacked vertically.
-- `SheetContent` has a built-in close button (turn it off with `showCloseButton={false}`). The registry names it with the English "Close"; replace that literal with `{t('actions.close')}` as "English built into primitives" in [`shadcn.md`](shadcn.md) shows.
+- `SheetContent` has a built-in close button (turn it off with `showCloseButton={false}`). The registry names it with the English "Close", which the template's `sheet.tsx` translates; keep that when re-adding it (["English built into primitives" in `shadcn.md`](shadcn.md#english-built-into-primitives)).
 
 ## 5. Plain dialogs: sizes and scrolling
 
@@ -261,7 +302,7 @@ Existing applications own their copied CSS and Registry components: package upda
 
 ## 6. Permission rechecks and drafts
 
-The application keeps a previously allowed page's state in a hidden Activity during permission rechecks. Activity disconnects form effects, including unsaved-change registrations; preserving a `beforeClose` function alone cannot protect those forms. The stable ClientRoute blocks route departures and warns on native document leave while an already mounted page is being rechecked. The overlay host refuses Esc, ×, backdrop and shared `close()` without consulting disconnected form guards, and invalidates pending closes so recovery never resumes an old request. Once allowed again, form effects reconnect and normal draft confirmation applies. A settled denial unmounts protected content and releases the temporary block; cold permission/module loading remains closable. Browser reload/tab-close confirmation is a native warning, not persistent draft recovery.
+During a permission recheck the application keeps a previously allowed page's state in a hidden Activity, which disconnects form effects, unsaved-change registrations included, so a preserved `beforeClose` alone cannot protect those forms. While an already mounted page is rechecked, the stable ClientRoute blocks route departures and warns on native document leave, and the overlay host refuses Esc, ×, the backdrop and shared `close()` without consulting the disconnected guards, invalidating pending closes so recovery never resumes an old request. Once allowed again, form effects reconnect and the normal discard question applies; a settled denial unmounts the protected content and releases the block. Cold permission or module loading stays closable. The reload or tab-close confirmation is a native warning, not draft recovery.
 
 When merging copied routing and Registry source, update both `client-route.tsx` and `route-leave-boundary.tsx` with `route-overlay.tsx`. The shell boundary cancels pending leave confirmations when concealed, retains registrations during hiding and prunes them on actual removal. Route overlay frames also conceal their own Portal on effect disconnection so a parent route hiding a DOM wrapper cannot leave a nested panel visible. Nested confirmation portals can live outside the hidden form DOM: their boundary must conceal the portal and cancel its question on effect disconnection, because hidden state updates can wait for recovery. Keep the ordinary `useUnsavedChanges` cleanup: a removed form must stop reporting dirty. Verify a real child form, an already open confirmation, parent rechecks/nested panels, recovery and denial; a synthetic `beforeClose={() => false}` misses dirty registration cleanup.
 

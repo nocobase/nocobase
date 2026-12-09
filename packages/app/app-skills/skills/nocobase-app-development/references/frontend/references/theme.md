@@ -2,7 +2,7 @@
 
 Theme presets belong to the application, not to a plugin. This document is the complete reference for the theme tokens, the steps for adding, changing and removing presets, and how the color mode and preset a user picks are saved and defaulted. For how to use the tokens while writing components, see [`styling.md`](styling.md); the rules they serve (F1, A5) are in [the rules](../ui-rules.md).
 
-The theming in the shadcn skill does not apply here: no `shadcn apply`, `shadcn init` or `--preset`, no variables added to `:root` and `.dark` in `client/styles.css`, and no `next-themes` setup of your own ([section 3 of `shadcn.md`](shadcn.md#3-where-this-application-departs-from-the-skill)). This application's presets, below, replace all of it.
+The theming in the shadcn skill (`shadcn apply`, `shadcn init`, `--preset`, variables in `:root` and `.dark`, a `next-themes` setup) does not apply here ([section 3 of `shadcn.md`](shadcn.md#3-where-this-application-departs-from-the-skill)); this application's presets, below, replace it.
 
 ## 1. Files and mechanism
 
@@ -61,7 +61,7 @@ The id `default` dates from when that preset was the default. It keeps the id be
 | `--sidebar-accent`, `--sidebar-accent-foreground`   | Hovered navigation item surface and text                                                                                |
 | `--sidebar-border`, `--sidebar-ring`                | Navigation dividers and focus indicators                                                                                |
 
-The matching classes are `bg-card text-card-foreground`, `border-input`, `ring-ring`, `bg-sidebar text-sidebar-foreground` and so on. Charts must reference the series explicitly with `fill-chart-1`, `stroke-chart-2` or `var(--chart-1)`; a chart library does not pick these variables up on its own.
+The matching classes, and which to use where, are in [section 7 of `styling.md`](styling.md#7-semantic-tokens); how a chart references the series is under [Charts](styling.md#charts).
 
 There is no `--destructive-foreground`. The primitives draw destructive buttons and badges as `text-destructive` on a `bg-destructive/10` tint (`/20` in dark), so `--destructive` must read as text on the page, card and popover surfaces and on its own tint.
 
@@ -151,8 +151,6 @@ Each size has two variables, `--text-<size>` and `--text-<size>--line-height`. S
 | 8xl  | 6                  | 1                   | 1                    |
 | 9xl  | 8                  | 1                   | 1                    |
 
-The Spacious line heights are Tailwind's defaults.
-
 `body` uses `text-base` and the primitives `text-sm`. A `leading-*` class or the `text-sm/6` shorthand overrides the matching line height. Do not add shared typography tokens on your own.
 
 ### Spacing
@@ -206,7 +204,7 @@ Each adapter has this form:
 
 ### Fixed-size exceptions
 
-Arbitrary values (`text-[14px]`, `mt-[7px]`, `rounded-[…]`), container widths (`max-w-2xl`, `w-xs`), percentages and viewport units do not follow the theme, and neither do `rounded-xs`, `rounded-full` or `shadow-none`. The component check reports arbitrary font size, spacing, radius and shadow values outside `client/components/ui/` (F2–F4 in [the rules](../ui-rules.md)); a value there that must stay fixed takes a `ui-component-exception:` comment with the reason on the line before it ([`component-selection.md`](../component-selection.md#run-the-targeted-check)). The template's own exceptions:
+Arbitrary values (`text-[14px]`, `mt-[7px]`, `rounded-[…]`), container widths (`max-w-2xl`, `w-xs`), percentages and viewport units do not follow the theme, and neither do `rounded-xs`, `rounded-full` or `shadow-none`. The component check reports arbitrary font size, spacing, radius and shadow values outside `client/components/ui/` (F2–F4 in [the rules](../ui-rules.md)); a value there that must stay fixed takes a `ui-component-exception:` comment with the reason on the line before it ([`component-selection.md`](../component-selection.md#run-the-targeted-check)). A deliberate fixed value, such as an image size or a viewport limit, must still not override the theme's line heights or shadow colors. The template's own exceptions:
 
 - The small sizes of buttons, toggles and native selects cap their radius (see "Radius").
 - `index.html` sets `<meta name="theme-color" content="#171717">`, which colors the browser UI on some mobile browsers and does not follow the theme; change it by hand when a preset's page color changes noticeably.
@@ -342,7 +340,7 @@ The steps below add a preset with the id `forest`.
 
    `ThemePresetId` is derived from the array, so the new id is accepted wherever a preset id is typed. `defaultThemePreset` does not decide the fallback, and no template code reads it; keep it equal to the first entry.
 
-5. **Add the label** to `appearance.themes` in every application locale file, spreading the system group as [`i18n.md`](i18n.md) describes; removing or renaming a template preset rewords its key after the spread rather than editing `client/locales/system/`. `zh-CN.ts` is typed from `en-US.ts`, so the two must have the same keys or the type check fails; a label missing from both fails `tests/client/app-locale-coverage.test.ts`, which reads the registry's `labelKey` (without the label the submenu would show the capitalized id). Give each preset a distinct label: it is the accessible name of the preset's radio option. Translation rules are in [`i18n.md`](i18n.md).
+5. **Add the label** to `appearance.themes` in every application locale file, spreading the system group as [`i18n.md`](i18n.md#where-copy-lives) describes; removing or renaming a template preset rewords its key after the spread rather than editing `client/locales/system/`. A label missing from both locales fails `tests/client/app-locale-coverage.test.ts`, which reads the registry's `labelKey` (without the label the submenu would show the capitalized id). Give each preset a distinct label: it is the accessible name of the preset's radio option.
 
    ```ts
    // client/locales/en-US.ts
@@ -368,16 +366,16 @@ The steps below add a preset with the id `forest`.
    };
    ```
 
-6. **Reuse the Theme submenu.** The account menu lists every registered preset as a menu radio item in registry order and takes each label from the locale. Guest and optional pages inherit the saved theme; do not add a second theme selector or palette in JavaScript.
+6. **Reuse the Theme submenu.** The account menu lists every registered preset as a menu radio item in registry order and takes each label from the locale ([section 5](#5-preferences-at-runtime)). Do not add a second theme selector or palette in JavaScript.
 7. **Check it.** Add the resources and the Chinese and system fallbacks for any new font. Then run the checks in [section 7](#7-verify).
 
 ## 4. Change or remove a preset
 
 - Change a preset's look in its CSS file. Do not restyle components or edit `components.json` for it.
 - Do not add shared tokens or change component APIs, routes or plugin interfaces without design approval.
-- Keep the id when the look or the label changes. The id is what browsers save and what `client.app.defaultTheme` names; that is why `default` keeps its id under the label Spacious.
+- Keep the id when the look or the label changes: it is what browsers save and what `client.app.defaultTheme` names.
 - **The primary color**, the most common change: set `--primary` and `--primary-foreground` (and `--ring`, when focus rings should match) in the light rule and in the dark rule of both `compact.css` and `default.css`. `--sidebar-primary` and `--sidebar-primary-foreground` derive from `--primary` and follow. Measure `--primary-foreground` on `--primary` in both modes ([section 7](#7-verify)).
-- A change to the colors, fonts or shadows of Compact or Spacious goes into both files ([section 2](#2-token-reference), "Constraints from the token test"). To change the whole application's typography, spacing or shadows, change the value in every preset file.
+- To change the whole application's typography, spacing or shadows, change the value in every preset file; colors, fonts and shadows of Compact and Spacious must stay identical ("Constraints from the token test" in [section 2](#2-token-reference)).
 - To remove a preset you added, remove its registry entry, its CSS import and file, and its label in every locale together. If `client.app.defaultTheme` names it, change that too; otherwise the configured default is ignored and the first registered preset applies. A browser that saved the removed id falls back to the configured default, or to the first registered preset (`compact`), and the stale value stays in storage, ignored, until the next choice replaces it. Do not write a development-data migration for it.
 - Removing, renaming or reordering `compact` or `default` changes the template's theme, not just a preset: `theme-preferences.test.ts` expects `compact` first, `client-theme.test.tsx` expects the Compact and Spacious options and the fallback to `compact`, `theme-tokens.test.ts` compares the two files, and `config.example.yml` names `compact`. Update them deliberately and explain why. To change which preset new visitors get, set `client.app.defaultTheme` instead ([section 6](#6-application-defaults)).
 

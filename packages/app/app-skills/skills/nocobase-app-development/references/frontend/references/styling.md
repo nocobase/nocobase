@@ -29,7 +29,7 @@ A `Select` passes its options as `items`, so the `SelectValue` in the trigger sh
 
 For flowcharts and process diagrams, reuse UI Library `@nocobase/flow-diagram` (React Flow + ELK); for `@nocobase/lifecycle` descriptions use `@nocobase/lifecycle-diagram`. Both inherit the application theme, including its primary color. See [diagram setup and execution highlights](../../lifecycle.md) and the [offline catalog](ui-library.md) before writing a custom canvas.
 
-The template ships only the primitives its shell and compositions use. First check whether `client/components/ui/` has the component you need; if not, add it from the shadcn registry with `yes n | pnpm exec shadcn add <names>`, then format and translate what it created ([`shadcn.md`](shadcn.md) has the steps). Do not hand-write a button, dialog or select that shadcn already provides, and do not copy one from another project. `pnpm exec shadcn search @shadcn -q <word>` finds an item by keyword (it takes a registry name and a query, not a component name), and `pnpm exec shadcn docs <name>` gives its documentation and examples; the other commands are in the skill's [`cli.md`](../shadcn/cli.md).
+First check whether `client/components/ui/` has the primitive you need; add a missing one as [section 1 of `shadcn.md`](shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest) describes. Do not hand-write a button, dialog or select that shadcn already provides, and do not copy one from another project. `pnpm exec shadcn search @shadcn -q <word>` finds an item by keyword (it takes a registry name and a query, not a component name); the other commands are in the skill's [`cli.md`](../shadcn/cli.md).
 
 `components.json` also configures the `@nocobase` registry, the NocoBase UI Library: business components and blocks — page layout, route overlays, authentication pages, boards, issue and project pages, permission editors, comments, attachments — many of them wired to a plugin's API. `yes n | pnpm exec shadcn add @nocobase/<item>` writes a single component to `client/components/` and a complete feature to `client/extensions/nocobase-<item>/`.
 
@@ -48,7 +48,7 @@ When a component provided by the template or a registry (for example `nocobase-a
    - The new component must genuinely control the behavior you need (hiding a hard-coded link with CSS or DOM manipulation is not customization), and it keeps theme tokens, accessibility, validation, and loading and error handling; do not reimplement the underlying service.
 3. **Change the original component only as a last resort**: modify a template-provided component only when the user explicitly asks for it or composition genuinely cannot do the job; keep the change as small as possible and explain why. The application owns this code, but editing `client/extensions/` is not the default way to customize.
 
-Keep the primitives in `client/components/ui/` as the CLI writes them, apart from formatting and translating their built-in English ([`shadcn.md`](shadcn.md)); for a different look use props such as `variant` and `size`, or change the theme ([`theme.md`](theme.md)). When changing a shared composed component under `client/components/`, only add optional props and keep the default behavior unchanged ([`table.md`](table.md)).
+Keep the primitives in `client/components/ui/` as the CLI writes them ([section 1 of `shadcn.md`](shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest)); for a different look use props such as `variant` and `size`, or change the theme ([`theme.md`](theme.md)). When changing a shared composed component under `client/components/`, only add optional props and keep the default behavior unchanged ([`table.md`](table.md)).
 
 ## 5. Compose upward
 
@@ -61,13 +61,7 @@ Keep the primitives in `client/components/ui/` as the CLI writes them, apart fro
 | `@nocobase/page-container`, `@nocobase/page-header`                              | `PageContainer`, `PageHeader`                  | Page frame: padding, title, description, actions area                                                                       |
 | `@nocobase/route-dialog`, `@nocobase/route-drawer`, `@nocobase/route-child-page` | `RouteDialog`, `RouteDrawer`, `RouteChildPage` | Dialogs, drawers, and covering child pages opened by URL ([`overlay.md`](overlay.md), [`child-routes.md`](child-routes.md)) |
 
-Three are the template's own:
-
-| Component     | Purpose                                                                                                                                                           |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BackButton`  | The way back from a page below another one, above its title; leads to the parent route with the query string ([`page.md`](page.md))                               |
-| `Breadcrumbs` | The header's trail, which the layouts render from routes' `breadcrumb` declarations or a page's `usePageBreadcrumb`; pages do not place it ([`page.md`](page.md)) |
-| `Loading`     | The shared loading indicator                                                                                                                                      |
+Three are the template's own: `Breadcrumbs` and `BackButton`, whose use is in [section 7 of `page.md`](page.md#7-breadcrumbs-back-navigation-and-detail-pages), and `Loading` ([section 13](#13-loading-empty-and-error-states)).
 
 A date field is the application's own `DatePicker` (`client/components/date-picker.tsx`), composed from `Popover` plus `Calendar` as shadcn's Date Picker guide does ([`form.md`](form.md)). The template does not ship one: copy it from the [UI reference](../../../assets/ui-reference/client/components/date-picker.tsx), whose `form-dialog.tsx` uses it.
 
@@ -75,7 +69,7 @@ A composition uses the full structure of the primitives it is built from, such a
 
 ### Charts
 
-Charts use `recharts` through the `chart` primitive, which the template does not ship: add it with `yes n | pnpm exec shadcn add chart`, format the created file, and move the `recharts` it installs to `devDependencies` ([`shadcn.md`](shadcn.md)). `pnpm exec shadcn docs chart` has the API and every chart type; [`dashboard.tsx`](../../../assets/ui-reference/client/pages/ui-reference/dashboard.tsx) is a complete one. In this application:
+Charts use `recharts` through the `chart` primitive, which the template does not ship: add it as [section 1 of `shadcn.md`](shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest) describes. `pnpm exec shadcn docs chart` has the API and every chart type; [`dashboard.tsx`](../../../assets/ui-reference/client/pages/ui-reference/dashboard.tsx) is a complete one. In this application:
 
 - Colors come from the theme's chart tokens: `color: 'var(--chart-1)'` through `var(--chart-5)` in the `ChartConfig`, whose keys match the `dataKey`s. `ChartContainer` writes each key's color to `--color-<key>`, so set the shapes' `fill` and `stroke` to `var(--color-<key>)`. The chart library does not pick theme colors on its own; referenced this way, the colors follow light, dark and every preset.
 - The `label` of each `ChartConfig` key, which the tooltip and the legend show, and the category names in the data go through `t` like any other copy.
@@ -84,12 +78,25 @@ Charts use `recharts` through the `chart` primitive, which the template does not
 
 ## 6. Toasts
 
-How to call `toaster.show` is in [`api.md`](api.md). What the shell provides, and must keep providing:
+Get the toaster with `const toaster = useToaster()` from `@nocobase/app-client` at the top of the component, and call `toaster.show({ type, title })` in event handlers; plugin pages use the same `useToaster()`.
 
-- How a toast is presented is decided once, in `client/lib/toaster.ts`, for the application's toasts and the plugins' alike: it forwards to the Base UI `toast` manager and announces an error written as plain text to screen readers at once. Any other error — one with an action, or whose title or description is an element rather than text — keeps the default priority, because it may hold a control, and Base UI hides a high-priority toast's controls from assistive technology until its viewport is focused. Clicking an action runs its `onClick` and leaves the toast open.
-- `client/react-providers.ts` mounts the application's `Toaster` once, in the `application` layer, and `client/service-provider.ts` registers the toaster service that feeds it: toasts appear in the bottom-right corner and take their colors from `--popover`, `--popover-foreground`, and `--border`, so they follow the theme. Mounting another one renders every toast twice, because both listen to the same `toast` manager.
+| `type`      | Use                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `'success'` | The action succeeded                                                                                                                               |
+| `'info'`    | Information, for example that the record to delete has already been deleted by someone else                                                        |
+| `'error'`   | A single-click action without a dialog, or a background operation, failed                                                                          |
+| `'warning'` | Something succeeded with a caveat the user should know about                                                                                       |
+| `'loading'` | A background operation is running and never closes by itself: `show` returns an id, and a second `show` with that `id` replaces it with the result |
+
+- `description` adds a second line, `action: { label, onClick }` a button that runs its `onClick` and leaves the toast open, and `duration` how long the toast stays in milliseconds (`0` keeps it open). `show` returns the toast's id, and `toaster.close(id)` closes it.
+- Copy goes through translation, for example `t('projects.complete.success', { name: project.name })`. Failures inside a form or dialog show there, not in a toast. What a write shows on success and failure is in ["Write operations" in `api.md`](api.md#write-operations).
+- The call says what happened, not how it is presented. That is decided once, in `client/lib/toaster.ts`, for the application's toasts and the plugins' alike: it forwards to the Base UI `toast` manager and announces an error written as plain text to screen readers at once. Any other error — one with an action, or whose title or description is an element rather than text — keeps the default priority, because it may hold a control, and Base UI hides a high-priority toast's controls from assistive technology until its viewport is focused. Call the `toast` manager in `#components/ui/toast` directly only for what `show` cannot express, such as `toast.promise`.
+
+What the shell provides, and must keep providing:
+
+- `client/service-provider.ts` registers the toaster service, and the `toaster` entry in `client/react-providers.ts` mounts the one `Toaster` component that renders it, in the `application` layer. Keep both when you customize these files: without the registration nothing throws, but every toast is only logged to the browser console. Do not mount another `Toaster`: both would listen to the same `toast` manager and render every toast twice.
+- Toasts appear in the bottom-right corner and take their colors from `--popover`, `--popover-foreground` and `--border`, so they follow the theme.
 - Toasts stay above dialogs, sheets and popovers because a `[data-slot='toast-viewport']` rule at the end of `client/styles.css` lifts the viewport to `z-index: 100`. Every overlay in `client/components/ui/` uses `z-50`, and the toaster, mounted first, would otherwise paint under a dialog opened later. Keep that rule, and leave the generated component's `z-50` alone.
-- Plugin pages report through the same `useToaster()`. Keep the toaster service's registration in `client/service-provider.ts` and the `toaster` entry that mounts the `Toaster` component in `client/react-providers.ts` when you customize them: without the registration nothing throws, but every toast is only logged to the browser console.
 
 ## 7. Semantic tokens
 
@@ -113,12 +120,12 @@ The full token reference (names, meanings, defaults, units) is in [`theme.md`](t
 | Chart series              | `fill-chart-1` … `fill-chart-5`, `stroke-chart-2`, or `var(--chart-1)` | Hex colors                       |
 | Sidebar                   | `bg-sidebar text-sidebar-foreground` and the other `sidebar-*` classes |                                  |
 
-Tokens are defined separately for light and dark in `client/theme/themes/*.css`, so token classes need no `dark:` prefix. Each surface token is a layer, not a shade: `bg-background` is the page, `bg-card` a panel on it, `bg-popover` a surface floating above (dialog, drawer, menu). Form controls name no surface and inherit the one they sit on (the shared `Input` and `Textarea` are `bg-transparent`). An opaque sticky header or footer names the surface of the scroll area it sits in, not the page's: `bg-card` in a panel, `bg-popover` in a dialog. A `bg-background` inside a panel is invisible under a preset where page and card colors nearly match, and obvious under one where they differ.
+Each surface token is a layer, not a shade: `bg-background` is the page, `bg-card` a panel on it, `bg-popover` a surface floating above (dialog, drawer, menu). Form controls name no surface and inherit the one they sit on (the shared `Input` and `Textarea` are `bg-transparent`). An opaque sticky header or footer names the surface of the scroll area it sits in, not the page's: `bg-card` in a panel, `bg-popover` in a dialog. A `bg-background` inside a panel is invisible under a preset where page and card colors nearly match, and obvious under one where they differ.
 
 ### Fonts and scales
 
-- Fonts: `body` is `font-sans text-base`; `h1`–`h6` use `font-heading`; `code`, `pre`, `kbd` and `samp` use `font-mono`. A heading rendered with another element needs `font-heading`; bold text and button text keep the body font. Font variables take effect only after the font resources have loaded ([`theme.md`](theme.md)).
-- Scales: font sizes `text-xs`, `text-sm`, `text-base`, … (components come with `text-sm`; page body text matches them), spacing `gap-*` and `p-*` (between stacked blocks `gap-*` in a `flex flex-col`, never `space-y-*`; `PageContainer` already spaces a page's blocks), sizes `h-8`, `size-4`, `w-64` (they scale with `--spacing`), radius and shadows usually the component defaults. Arbitrary font size, spacing, radius or shadow values such as `text-[13px]` or `mt-[7px]` bypass the theme (F2–F4); a deliberate fixed value (an image size, a viewport limit) must not override the theme's line heights or shadow colors.
+- Fonts: `body`, `h1`–`h6` and `code`, `pre`, `kbd`, `samp` already take the theme's fonts ([Fonts in `theme.md`](theme.md#fonts)). A heading rendered with another element adds `font-heading`; bold text and button text keep the body font.
+- Scales: font sizes `text-xs`, `text-sm`, `text-base`, … (components come with `text-sm`; page body text matches them), spacing `gap-*` and `p-*` (between stacked blocks `gap-*` in a `flex flex-col`, never `space-y-*`; `PageContainer` already spaces a page's blocks), sizes `h-8`, `size-4`, `w-64` ([Spacing in `theme.md`](theme.md#spacing)), radius and shadows usually the component defaults. Arbitrary values such as `text-[13px]` or `mt-[7px]` bypass the theme (F2–F4); when a value must stay fixed, follow [Fixed-size exceptions in `theme.md`](theme.md#fixed-size-exceptions).
 
 ### Common layouts
 
@@ -209,7 +216,7 @@ A different look is changed globally, in the tokens of `client/theme/themes/*.cs
 
 ## 12. Dark mode
 
-`client/theme/` owns the theme Provider and the account menu's Theme submenu (`theme-settings.tsx`): the color mode is light, dark or the system's, and the density preset Compact (the default) or Spacious. Light and dark come from the same tokens, so a page using tokens needs no `dark:` prefix; use it only for what tokens cannot express. Check both modes, and both presets when spacing, type, radius or shadow changed.
+The user picks the color mode (light, dark or the system's) and the density preset (Compact, the default, or Spacious) in the account menu's Theme submenu ([`theme.md`](theme.md)). Every token has a light and a dark value, so a page using tokens needs no `dark:` prefix; use it only for what tokens cannot express. Check both modes, and both presets when spacing, type, radius or shadow changed.
 
 ## 13. Loading, empty, and error states
 

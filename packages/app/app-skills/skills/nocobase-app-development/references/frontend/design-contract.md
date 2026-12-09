@@ -15,7 +15,7 @@ Read the user's reference and existing design documentation before choosing a pa
 
 Use the applicable parts of [the system template](templates/system-design.md) for system-wide decisions, and the reference and departure sections of [the page design template](templates/design.md) when a page has decisions worth keeping. A routine page that follows the UI reference, or a copy edit, needs no design record. If a repository already has `DESIGN.md` or another design record, extend it rather than introduce a competing source of truth.
 
-These records belong to the application, not `.agents/skills/`, `.claude/skills/`, `node_modules` or temporary `storage/`. Skills synchronization and package upgrades may replace package-owned guidance; they must not overwrite the application's design decisions. Update the record when an agreed decision changes; do not keep a description of every component or the whole conversation.
+These records belong to the application, not `.agents/skills/`, `.claude/skills/`, `node_modules` or temporary `storage/`: Skills synchronization and package upgrades may replace package-owned guidance but must not overwrite the application's design decisions. Update a record when an agreed decision changes; do not keep a description of every component or the whole conversation.
 
 ## Decide what the reference means
 
@@ -42,7 +42,7 @@ An unexplained difference between two confirmed records is a conflict, not permi
 
 A user's request or a confirmed design may replace a visual default, even a Must rule; usability and correctness outcomes (keyboard and focus, reachable actions, readable text, server permission checks, validation and failure recovery, no duplicate writes, accurate data, host theme integration) are kept however the page looks. Changing a detail view from a drawer to a page does not waive returning to the originating view. Express reference colors and sizes through the existing theme and component mechanisms rather than overriding every call site or changing unrelated host globals; an aesthetic exception is not a new runtime API, feature flag or reason to rewrite the shell.
 
-Record a departure as: rule id, old default, replacement, affected pages or components, reason, authorization (user instruction or confirmed design), and acceptance criterion. A proposed exception stays visibly unresolved until decided; an unrecorded deviation is still an issue.
+Record a departure as: rule id, old default, replacement, affected pages or components, reason, authorization (user instruction or confirmed design), and acceptance criterion ([the page design template](templates/design.md#12-rule-departures) has the table). A proposed exception stays visibly Pending until decided; an unrecorded deviation is still an issue.
 
 ## Design across modules
 
@@ -56,6 +56,4 @@ When establishing or changing a system-wide theme or component pattern, use an e
 
 ## Keep the decisions
 
-Before deleting temporary task notes, transfer confirmed reference mappings, exceptions and reusable decisions to the application-owned records. Keep outstanding questions visibly unresolved. Preserve original user references and existing design files; screenshots alone are not a durable record of why a design was chosen.
-
-The integration sources and update boundaries are documented in [sources and maintenance](design-sources.md).
+Before deleting temporary task notes, transfer confirmed reference mappings, exceptions and reusable decisions to the application-owned records, and keep outstanding questions visibly unresolved. Preserve original user references and existing design files; screenshots alone are not a durable record of why a design was chosen.

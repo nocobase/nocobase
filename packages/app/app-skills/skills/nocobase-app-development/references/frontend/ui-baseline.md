@@ -62,6 +62,6 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-Run the whole `pnpm lint` once before delivering a frontend page, even though other checks are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`.
+Run the whole `pnpm lint` once before delivering a frontend page, even though [other checks](frontend-dev.md#scoped-checks) are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`.
 
 Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.

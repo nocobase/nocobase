@@ -19,7 +19,7 @@ Where shared logic goes: write it in the component first. When the same logic wo
 
 **Imports**: use package-local subpaths such as `#components/ui/button`, `#hooks/use-mobile` and `#extensions/nocobase-auth-forms/form-parts`. `package.json#imports` maps them to this application's `client/` files; do not add a Vite alias or TypeScript `paths` mapping. Add an exact mapping for a directory entry point. Relative imports use the `.js` extension (the source files are `.ts`/`.tsx`).
 
-**Primitives**: the template ships only the ones its shell uses; add any other with `yes n | pnpm exec shadcn add <name>` before a file imports it, format the files it creates, translate the English they carry, and otherwise keep them as the CLI writes them. The `DatePicker` and `DataTable` are the application's own components built on primitives. Base UI composition: `render` instead of `asChild`, `nativeButton={false}` for a Button rendered as a link, `items` on `Select`, every item and label inside its group, `data-icon` on an icon in a button ([`references/shadcn.md`](references/shadcn.md), [`references/styling.md`](references/styling.md)). Toasts come from `useToaster()` of `@nocobase/app-client`, never a second `Toaster`.
+**Primitives**: add a missing one before a file imports it, as [`references/shadcn.md`](references/shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest) describes, and otherwise keep it as the CLI writes it. The `DatePicker` and `DataTable` are the application's own components built on primitives. Base UI composition differs from the Radix examples on the web ([section 2 of `references/styling.md`](references/styling.md#2-components-are-built-on-base-ui-not-radix)); toasts come from `useToaster()` ([section 6 of `references/styling.md`](references/styling.md#6-toasts)).
 
 ## Browser API compatibility
 
@@ -57,9 +57,9 @@ Verify UUID generation and copy actions on a non-secure HTTP origin where `windo
 
 ## Common mistakes
 
-Each is explained in the document the task table names:
+Each is explained in the linked document:
 
-- A hook called outside a component or custom hook, in a handler, a condition or a loop; `useRouteOverlay()` called in the component that renders the overlay.
+- A hook called outside a component or custom hook, in a handler, a condition or a loop; `useRouteOverlay()` called in the component that renders the overlay instead of one inside it ([`overlay.md`](references/overlay.md)).
 - Overlays recreated during loading or retry ([`overlay.md`](references/overlay.md)).
 - Navigation metadata cleared with every list request, or old results kept across resource or authorization changes ([`api.md`](references/api.md)).
 - A detail page or drawer opened from component state, so it has no URL of its own (I6 in [the rules](ui-rules.md)). Create and edit dialogs open as child routes by default too, but their URL is not a delivery condition ([`overlay.md`](references/overlay.md)).
@@ -88,10 +88,10 @@ pnpm exec prettier --check <changed-files>
 pnpm exec vitest run <related-test-files>
 ```
 
-- Before delivering a frontend page, run the whole `pnpm lint` once, without file arguments: it runs oxlint on the application and then the component check on the business pages, and it takes no file list (arguments reach only the component check).
-- In a project with `eslint.config.js`, use `pnpm exec eslint --max-warnings 0 <changed-files>` for the scoped check. Prettier takes every changed file, CSS and Markdown too; primitives the change added are changed files too.
-- Choose the related tests by searching `tests/` for the changed component, page or route name. A changed route always includes `tests/client/client-routes.test.ts`; a changed `t()` key or route title always includes `tests/client/app-locale-coverage.test.ts`. Confirm that every test file you named ran ([`testing.md`](references/testing.md)).
+- Before delivering a frontend page, run the whole `pnpm lint` once, without file arguments: it runs oxlint on the application and then the [component checker](component-selection.md#run-the-targeted-check) on the business pages under `client/pages/`, and it takes no file list (arguments reach only the component check). Run the checker by hand for changed files outside `client/pages/`, such as shared components.
+- In a project with `eslint.config.js`, use `pnpm exec eslint --max-warnings 0 <changed-files>` for the scoped lint. Changed test files are linted like any other. Prettier takes every changed file, CSS and Markdown too; primitives the change added are changed files too.
+- `tsconfig.json` includes only `client/`, so the type check does not cover `tests/client/`; do not claim tests were type-checked without checking the includes. When you changed server or database code as well, also run `pnpm exec tsc -p tsconfig.server.json --noEmit`; when you changed a browser test under `tests/playwright/`, also run `pnpm exec tsc -p tsconfig.node.json --noEmit`.
+- Choose the related tests by searching `tests/` for the changed component, page or route name. A changed route always includes `tests/client/client-routes.test.ts`; a changed `t()` key or route title always includes `tests/client/app-locale-coverage.test.ts`. Confirm that every test file you named ran ([`testing.md`](references/testing.md#running-tests)).
 - A component test with `matchMedia` stubbed to a phone locks the card list and the sort menu (the template's `tests/client/data-table-cards.test.tsx` shows the stub).
-- When you changed server or database code as well, also run `pnpm exec tsc -p tsconfig.server.json --noEmit`; when you changed a browser test under `tests/playwright/`, also run `pnpm exec tsc -p tsconfig.node.json --noEmit`.
 
 Passing these commands shows only that the code compiles and that the assertions hold. In your report, state what you ran, the results, and what you did not verify and why.

@@ -9,12 +9,12 @@ For route fields, `auth`, `authz`, menus and breadcrumbs, see [`page.md`](page.m
 - **Child routes go in the parent route's `children`**, declared in `client/routes.ts`, not in page component files.
 - A child route's `path` is relative to its parent and is appended to the parent's path. A leading `/` is stripped before joining, so `new` and `/new` behave the same; this handbook writes the form without `/`.
 - **The parent page must place `<Outlet />` itself**, where the child content should appear. Pages do not insert an Outlet automatically, and neither do `RouteChildPage`, `RouteDialog` or `RouteDrawer`; only a plain navigation group gets its Outlet from the route renderer.
-- **A child route that is a page of its own returns `RouteChildPage`.** Only tab content renders inline. Returned bare, a child's `PageContainer` renders at the parent's `Outlet`, below everything the parent shows. A page that returns a bare `PageContainer` belongs on a top-level route instead.
-- Child routes inherit the entry route's `auth` and cannot change it, and follow the `authz` inheritance rules in [section 4 of `page.md`](page.md#4-authz-page-authorization): a child page renders only after the parent page's check passes.
+- **A child route that is a page of its own returns `RouteChildPage`.** Only tab content renders inline; a bare `PageContainer` would render at the parent's `Outlet`, below the parent's content ([section 2 of `page.md`](page.md#2-the-page-component)).
+- Child routes inherit the entry route's `auth` and follow the `authz` inheritance of [section 4 of `page.md`](page.md#4-authz-page-authorization): a child page renders only after the parent page's check passes.
 - Link to a child route with a relative path and keep the query string. A relative path resolves against the route that renders the link, not the URL on screen ([section 2 of `page.md`](page.md#2-the-page-component)).
 - Route declarations have no `index` field. Do not invent an index route, and do not register a child route at the parent's own path; when "opening the parent URL shows a particular child page" is needed, use the redirect in [section 4](#4-page-tabs).
-- Menu entries come only from `navigation` on routes ([section 6 of `page.md`](page.md#6-menus)); do not change the shell, the route renderer or the ServiceProvider to add one.
-- Design paths around business needs; there is no fixed naming format. Do not write the deployment base path `/main`.
+- Menu entries come only from `navigation` on routes ([section 6 of `page.md`](page.md#6-menus)).
+- Design paths around business needs; there is no fixed naming format.
 
 ## 2. File layout
 
@@ -371,7 +371,7 @@ export default function ProjectImportPage(): ReactElement {
 
 The list page links to it from its header with `<Button variant='outline' nativeButton={false} render={<Link to={{ pathname: 'import', search: location.search }} />}>`. [`detail-page.tsx`](../../../assets/ui-reference/client/pages/ui-reference/detail-page.tsx), [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx) and [`wizard.tsx`](../../../assets/ui-reference/client/pages/ui-reference/wizard.tsx) are runnable covering pages.
 
-- The route's `breadcrumb` names this page ("Projects > Import projects"), and the shell breadcrumb and phone parent arrow return to the list with its recorded query. Put no "Back to list" button in `actions` and no `BackButton`; a dynamic or logical parent declares its trail with `usePageBreadcrumb` ([section 7 of `page.md`](page.md#7-breadcrumbs-back-navigation-and-detail-pages)).
+- The route's `breadcrumb` names this page ("Projects > Import projects"); the shell's breadcrumb and parent arrow lead back, so add no "Back to list" button or `BackButton`. A dynamic or logical parent: [section 7 of `page.md`](page.md#7-breadcrumbs-back-navigation-and-detail-pages).
 - Put the deeper `<Outlet />` beside `RouteChildPage`, not inside it, so the next level is a sibling of this page's layer and covers the content area as this one does. A child page that can only render inside — a covering page under a tab of this page, through the tab's `Outlet` — still covers this page whole: `RouteChildPage` positions from an outer element that does not scroll, and switches off everything of this page around it.
 - The covered parent page keeps its own DOM, including half-filled form input and the scroll position. While covering, `RouteChildPage` makes the sibling elements before it `inert` and restores them when it leaves.
 - It is not modal: the sidebar and header remain usable. It has no close button and does not respond to Esc; users follow the shell parent link or the browser's back button.
@@ -396,7 +396,7 @@ A page that shows a record whose detail is a page of its own — an orders list'
 ```
 
 - The link is relative — `{ pathname: String(row.customerId), search: location.search }` — never the other module's path (`/customers/12`). It keeps the whole query string, the orders page's own filters included. The customer page and its tabs name their own parameters apart from the orders page's, read only those, and remove them on the way back.
-- **The declared breadcrumb on the shared page follows its actual owner**: resolve it with `useResolvedPath('..')` and its recorded query ([section 7 of `page.md`](page.md#7-breadcrumbs-back-navigation-and-detail-pages)); a hard-coded `to` sends the user who came from `/orders` to `/customers`. The page's Cancel, close and redirect paths follow the same rule.
+- **The shared page's breadcrumb, Cancel, close and redirect paths follow its actual owner** (`useResolvedPath('..')`, [section 7 of `page.md`](page.md#7-breadcrumbs-back-navigation-and-detail-pages)); a hard-coded `to` sends the user who came from `/orders` to `/customers`.
 - Route names are unique across the application, so the function composes every name from its owner, outside in — `order-customer-detail`, `order-customer-detail-orders`, `order-customer-detail-orders-edit` — and the added routes join the route test's page-grant list ([section 12 of `page.md`](page.md#12-update-the-route-test)).
 - The shared page returns `RouteChildPage` under every parent.
 
@@ -407,9 +407,7 @@ A page that shows a record whose detail is a page of its own — an orders list'
 - Groups can contain groups. A group's `name` must be unique, like a route name.
 - **How a group shows in the menu**: a top-level group is a section, its title a small heading over its entries, which are always shown. A group inside another group is a collapsible sub-menu. `NavigationMenu`'s `sections={false}` draws top-level groups as collapsible sub-menus too.
 - **Clickable parent**: a page can also have `navigation` and child pages with `navigation`. In the menu it is then both a link and expandable: the link and the expand button are two separate controls.
-- Pages that should not appear in the menu, such as details and tab content, have no `navigation`. A descendant can still declare `navigation` when its ancestor does not. A path with a parameter cannot have `navigation`.
-- `navigation.order` sets the order among siblings; lower numbers come first.
-- Collapsible groups keep their expanded or collapsed state while the navigation tree stays mounted; opening a new page automatically expands its ancestor groups.
+- A descendant can declare `navigation` when its ancestor does not; which pages get none, `order` and the parameter-path rule are in [section 6 of `page.md`](page.md#6-menus).
 
 ## 7. Settings pages
 
@@ -428,7 +426,7 @@ Write these as tests in `tests/` ([`testing.md`](testing.md)):
 
 ## List-tab breadcrumbs and private conditions
 
-Register each detail under its actual list tab, including when several tabs open the same detail component. The list places `Outlet` after its table and the detail returns `RouteChildPage`. For a tab layout, pass `tabState.source` through outlet context and use it as the list level of `usePageBreadcrumb` in the detail, followed by the detail's label: this links to the source tab and its recorded list query instead of the tab group's default redirect. Keep existing enclosing breadcrumb levels. A direct detail has no recorded list query and uses the source tab's default list. Never hard-code the other module's list for a shared detail.
+Register each detail under its actual list tab, including when several tabs open the same detail component. The list places `Outlet` after its table and the detail returns `RouteChildPage`; its breadcrumb uses the source tab as the list level ([section 7 of `page.md`](page.md#a-detail-under-its-source-list)).
 
 Keep sensitive conditions in the mounted list's `useState` only — never in URLs, history state, browser storage, logs or a global cache. Refresh resets them; the template's identity-keyed session boundary unmounts the list on account changes. Keep page and sorting state in that same local owner when they depend on private conditions, and reset to page one when a condition changes. A private condition must filter the complete authorized dataset before computing its total and slicing a page; filtering only the fetched server page loses matching records and leaves the total wrong. For a small bounded dataset, fetch the complete authorized collection through its existing API and keep the condition, pagination and sorting in list memory; for larger data, use an existing approved private query channel rather than adding URL or persistent state. Test with a condition that matches a record outside the previously visible page, then verify the total, the return paths, refresh and account changes.
 

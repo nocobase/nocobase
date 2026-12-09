@@ -16,13 +16,11 @@ Tests never go beside the source. The client Vitest project discovers `tests/cli
 | Page or component     | What it renders in each state (loading, empty, no results, failed) and what happens after an interaction: the request sent, the state change, the toast, the error shown where the action started                                                                                                                                                                                                                                                                                                                                                                                         |
 | Overlay (child route) | Opening its URL renders the overlay over the parent; closing returns to the parent URL with the query kept; with a dirty form, Cancel, Esc and browser back each ask before discarding and "Keep editing" keeps the input and URL; opened from a view other than the first one the page shows — every tab of a page whose header opens it — the URL keeps that view and closing returns to it                                                                                                                                                                                             |
 | Covering child page   | Opening its URL covers the parent: the parent's content stays in the document, and `RouteChildPage` makes what it covers `inert`, so `expect(screen.getByRole('heading', { name: parentTitle }).closest('[inert]')).not.toBeNull()` passes, and fails for a child route that renders inline below the parent's content; the back button returns to the parent URL with the query kept; with a form changed, Cancel, the back button and browser back each ask before discarding — a test that cancels and only checks that the input comes back from a draft is not a passing cancel path |
-| Route declarations    | `tests/client/client-routes.test.ts` already checks that every page loads and pins each page's resolved `authz`; when you add a page that requires sign-in, add it to the test's page grant list, as [`page.md`](page.md) describes                                                                                                                                                                                                                                                                                                                                                       |
+| Route declarations    | `tests/client/client-routes.test.ts` already checks that every page loads and pins each page's resolved `authz`; when you add a page that requires sign-in, add it to the test's page grant list, as [`page.md`](page.md) describes. `tests/client/page-permission-titles.test.ts` also runs: it requires a translated name for every page permission, including overlays without navigation or breadcrumbs, and keeps the complete resource/action identity list                                                                                                                         |
 | Copy                  | `tests/client/app-locale-coverage.test.ts` passes: every key the application's code passes to `t()` or names as a route `title`, and every dynamic key family, exists in both locale files. Component tests render with the real i18n runtime (below) rather than a mocked `t`, so both languages show real text, not keys                                                                                                                                                                                                                                                                |
 | A bug fix             | A test that fails before the fix and passes after it, when jsdom can reproduce the bug                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 
 ## Building the test harness
-
-Also run `tests/client/page-permission-titles.test.ts` when adding or changing routes. It requires translated names for every application page permission, including overlays without navigation/breadcrumbs, and preserves the complete resource/action identity list. See [`page.md`](page.md).
 
 For a page or component that uses application services, start from the [complete `@nocobase/app-testing/client` example](../../testing/client/page.md). `renderWithApp()` supplies the real API client, router, translations and toaster. Supply HTTP responses through `answerApi()`, load the application's locale map, and assert visible state and `view.toasts()`. Register the client plugins or service doubles that the page actually consumes; avoid mocking the whole `@nocobase/app-client` module.
 
@@ -34,8 +32,8 @@ The template's local Vitest inline rules transform client plugins in any scope, 
 
 For anything else, start from the test that already sets it up:
 
-- **A second language**: pass the `client/locales/index.ts` loader map and switch with `changeLanguage` inside `act`, as the next section shows; `tests/client/primitive-labels.test.tsx` renders in Chinese from the start with `locale: 'zh-CN'`.
-- **Overlay behavior in depth** (staying open while saving, `beforeClose`, nested layers, focus): `tests/client/route-overlay.test.tsx`. Staying open while a `FeedbackForm` saves is the overlay's own behavior, tested there; a page writes no `beforeClose` for it.
+- **A second language**: as the next section shows; `tests/client/primitive-labels.test.tsx` renders in Chinese from the start.
+- **Overlay behavior in depth** (staying open while saving, the discard question, `beforeClose`, nested layers, focus): `tests/client/route-overlay.test.tsx`. Staying open while a `FeedbackForm` saves is the overlay's own behavior ([section 2.5 of `overlay.md`](overlay.md#25-saving-unsaved-changes-and-beforeclose)), tested there; a page test does not repeat it.
 - **A UI Library item**: it passes its English as `defaultValue`, but the strict runtime still fails on a key `client/locales/` lacks, so add the keys the item's README lists before testing a page that renders it.
 
 - Assert what the user can see: text, roles and accessible names, the result of a click (`@testing-library/react`, `@testing-library/user-event` and the jest-dom assertions are set up). Do not assert internal state.
@@ -55,7 +53,7 @@ For a primitive that needs translations alone, `createTestI18nRuntime()` and `Te
 - **Do not mock `@nocobase/i18n/client`.** A mocked `t` returns what the test told it to, so a misspelt key, a key the locale file lacks, or a component reading the wrong namespace all pass. The test runtime is strict: a key missing from the whole fallback chain throws, even when the call passes a `defaultValue`.
 - When a strict runtime throws, fix the locale file or the component, not the test. Pass `strict: false` only for strings that are not keys, such as route titles passed through as their own `defaultValue`.
 - Omit `namespace` on `TestI18nProvider` for a component a plugin exports for the application to render, so the test proves the component names its own namespace.
-- To check a second language with `renderWithApp()`, pass the loader map in `namespaces` and set `locale: 'zh-CN'`. With a directly created i18n runtime, pass the loader map instead of one resource and call `runtime.changeLanguage('zh-CN')` inside `act`.
+- To check a second language with `renderWithApp()`, pass the `client/locales/index.ts` loader map in `namespaces` and set `locale: 'zh-CN'`. With a directly created i18n runtime, pass the loader map instead of one resource and call `runtime.changeLanguage('zh-CN')` inside `act`.
 
 `packages/libs/i18n/README.md` in the `@nocobase/i18n` package documents every option.
 
@@ -144,19 +142,7 @@ Investigate intermittent failures as possible product races first: if a late res
 
 ## Running tests
 
-Run the related test files with the application's matching React configuration, then lint them. Inspect its tsconfig includes before claiming the tests were typechecked; many templates exclude Vitest tests from their build configs. The complete client example uses `--config vitest.client.config.ts`:
-
-```bash
-pnpm exec vitest run <related-test-files>
-```
-
-```bash
-pnpm exec oxlint --type-aware --deny-warnings <related-test-files>
-```
-
-Before delivering, run the whole `pnpm lint` once as well ([the UI baseline](../ui-baseline.md#run-before-delivering)).
-
-In a project with `eslint.config.js`, run `pnpm exec eslint --max-warnings 0 <related-test-files>` for the scoped check.
+Run the related test files with `pnpm exec vitest run <related-test-files>` and the application's matching React configuration (the complete client example uses `--config vitest.client.config.ts`), then lint and typecheck them with the [scoped checks](../frontend-dev.md#scoped-checks), which also choose the related tests. Inspect the tsconfig includes before claiming the tests were typechecked; many templates exclude Vitest tests from their build configs.
 
 `vitest.config.ts` sets `passWithNoTests: true`, so a mistyped or missing path prints "No test files found" and exits 0 without running anything. Confirm that the summary line counts every file you named (`Test Files  N passed (N)`).
 

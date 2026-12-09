@@ -24,7 +24,7 @@ Read [the shared design contract](../design-contract.md). Link the application's
 | ------------ | ---------------------------------- | ---------------------------------- | -------------------- | ------------------ | -------------- | -------------------- |
 | REF1         |                                    |                                    |                      |                    |                | D1                   |
 
-If there is no UI reference, say so and use the current system design and defaults. If a reference is inaccessible or its intended use is unresolved, state that; do not invent its contents. Give each required detail its own stable `REF` ID. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
+One row per must-preserve detail, or "No UI reference"; [the design contract](../design-contract.md#decide-what-the-reference-means) covers choosing the mode and an inaccessible or unclear reference. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
 
 ## 2. Data and endpoints
 
@@ -52,7 +52,7 @@ Sketch only structure that the UI reference page and the design references do no
 | ------------------ | ---------------------------------- | ------------------------------------------- | ---------------------------------- | ----------------------------------------- |
 |                    |                                    |                                             |                                    |                                           |
 
-Follow [component selection](../component-selection.md): reuse existing business components, then installed primitives, then add missing registry items. List the source of local wrappers and their underlying primitives. For custom/native interactions, explain why reuse or composition cannot satisfy the requirement (or cite the explicit user instruction), and map their behavior to acceptance criteria. Use the owning plugin's paths for plugin UI.
+Fill it as [component selection](../component-selection.md#record-and-verify-the-source) describes, listing local wrappers with their underlying primitives and the owning plugin's paths for plugin UI. Map each custom/native interaction's behavior to an acceptance criterion.
 
 ## 5. States
 
@@ -117,7 +117,7 @@ Record changes made after the design was written.
 
 ## 12. Rule departures
 
-Name each rule of [the rules](../ui-rules.md) this feature departs from, with its scope, reason and authorization under [the design contract](../design-contract.md). Mark unresolved proposals as Pending; they are not approved exceptions.
+One row per rule of [the rules](../ui-rules.md) this feature departs from, authorized as [the design contract](../design-contract.md#resolve-precedence) describes. A Pending row is not an approved exception.
 
 | Rule id | Default and replacement | Scope and reason | Authorization: user instruction / confirmed design / Pending | Acceptance criterion |
 | ------- | ----------------------- | ---------------- | ------------------------------------------------------------ | -------------------- |

@@ -17,8 +17,8 @@ Leave search and filtering to the backend: pass the filters as endpoint paramete
 
 Server pagination passes `manualPagination`, `rowCount`, controlled `paginationState` and `onPaginationChange`; server sorting adds `manualSorting`, `sortingState` and `onSortingChange`. The component then does not paginate or sort the server page again. `useTableUrlState` ([section 9](#9-restore-list-position)) supplies all of these from the URL: spread it into `DataTable`.
 
-- Keep `page`, `pageSize` and the sort in the URL beside `q` and the filters, include them in the request path, and reset `page` when a filter, the search, the sort or the page size changes.
-- Sort on the server, never one page in the browser; the endpoint must accept every sortable column.
+- Keep `page`, `pageSize` and the sort in the URL beside `q` and the filters, include them in the request path, and reset `page` when a filter, the search, the sort or the page size changes, keeping the other parameters.
+- Sort on the server, never one page in the browser; the endpoint must accept every sortable column in `orderBy`.
 - While a page loads, keep the previous page's rows on screen. Decide "empty" by the endpoint's `total`, not by an empty page: a page past the end is empty while records exist.
 
 ## 2. DataTable props
@@ -28,7 +28,7 @@ Server pagination passes `manualPagination`, `rowCount`, controlled `paginationS
 | `columns`                                                               | `ColumnDef<T>[]`, created with `useMemo`                                                                                                                                               |
 | `data`                                                                  | Row data, `T[]`                                                                                                                                                                        |
 | `getRowId`                                                              | Returns a stable row id, for example `(row) => row.id`; selection then follows records across reloads                                                                                  |
-| `listState`, `onRetry`, `loading`                                       | The resolved list state ([section 5](#5-list-feedback-states)), Retry (`request.reload`), and the busy flag, which disables paging controls while keeping visible rows                 |
+| `listState`, `onRetry`, `loading`, `loadingIdentity`                    | State and identity ([section 5](#5-list-feedback-states)), Retry (`request.reload`), and the busy flag, which disables paging but keeps rows                                           |
 | `emptyMessage`, `emptyAction`                                           | Optional business-specific content for a successful unfiltered empty response only; never the standard create button (L7)                                                              |
 | `search`, `filters`, `filterCount`, `summary`                           | `DataTableSearch`, the `DataTableFilter`s with the number applied, and an optional result count; `DataTable` lays them out and on a phone collapses the filters into a "Filters" sheet |
 | `filtered`, `onClearFilters`                                            | Whether a search or filter is applied, and the clear callback; the toolbar then shows "Clear filters"                                                                                  |
@@ -79,20 +79,23 @@ Use the application-owned `#hooks/use-list-data`, `#hooks/use-list-location` and
 
 ## 5. List feedback states
 
-Resolve the request snapshot with `resolveListState` from `@nocobase/app-client` and pass the result to `DataTable` as `listState`, or render `ListFeedback` from `#components/list-feedback` around a card list. The Default template ships the sources with English and Chinese text; an older application follows the upgrade Skill's list feedback source checklist, since updating a dependency does not change copied source.
+Resolve the request snapshot with `resolveListState(snapshot, rowCount, filtered)` from `@nocobase/app-client` and pass the result to `DataTable` as `listState`, or render `ListFeedback` from `#components/list-feedback` around a card list. `resolveListState` neither fetches nor caches; `listStateShowsData(state)` is true for `ready` and `refresh-failed`, the only states whose rows may be shown. The Default template ships the sources with English and Chinese text (the `listFeedback` keys in `client/locales/system/`); an older application follows the upgrade Skill's list feedback source checklist, since updating a dependency does not change copied source, and an installed `@nocobase/list-feedback` merges the `listFeedback` translations its README lists.
 
-Each state shows one icon and one short line: Loading, No data yet, No results, Access denied, Session expired, Unable to load list, or Refresh failed; showing previous data. `DataTable` keeps its column headers and toolbar mounted and renders the feedback in a full-width body row; states that deny or lack current data hide rows, and a refresh failure puts its line before the retained rows. `ListFeedbackActions` supplies the clear, retry and sign-in controls in the host's existing toolbar; `DataTable` places them itself when `onClearFilters` or `onRetry` is passed.
+Loading keeps the body's footprint at once and shows the indicator and one status after 300ms; every other state except `ready` shows one icon and one short line. `DataTable` keeps its column headers and toolbar mounted and renders the feedback in a full-width body row; states that deny or lack current data hide rows, and a refresh failure puts its line, "Refresh failed; showing previous data", before the retained rows.
 
-| Snapshot                                                      | Feedback                                                                       |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| Active initial pending, or a previous query's placeholder     | Loading; never empty                                                           |
-| Inactive without current data                                 | Nothing; resume the read on return                                             |
-| Successful empty, no effective filters                        | No data yet; the authorized create stays in the page header                    |
-| Successful empty with effective filters                       | No results; Clear in the toolbar                                               |
-| HTTP 403, even after cached data                              | Access denied; hide cached rows and the header create, make no existence probe |
-| HTTP 401                                                      | Session expired; hide cached rows and use the existing sign-in flow            |
-| Network, timeout or server failure without current-query data | Unable to load list; Retry the same query                                      |
-| Same-query refresh failure with earlier data                  | Keep the rows and show one stale-data line; Retry                              |
+| `ListState`       | Snapshot                                                      | Feedback                                                                       |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| `loading`         | Active initial pending, or a previous query's placeholder     | Loading; never empty                                                           |
+| (none)            | Inactive without current data (`loading={false}`)             | Nothing; resume the read on return                                             |
+| `ready`           | Successful with rows                                          | The rows                                                                       |
+| `empty`           | Successful empty, no effective filters                        | No data yet; the authorized create stays in the page header                    |
+| `no-results`      | Successful empty with effective filters                       | No results; Clear filters in the toolbar                                       |
+| `forbidden`       | HTTP 403, even after cached data                              | Access denied; hide cached rows and the header create, make no existence probe |
+| `unauthenticated` | HTTP 401                                                      | Session expired; hide cached rows; Sign in opens `/login`                      |
+| `failed`          | Network, timeout or server failure without current-query data | Unable to load list; Retry the same query                                      |
+| `refresh-failed`  | Same-query refresh failure with earlier data                  | Keep the rows; one stale-data line; Retry                                      |
+
+`ListFeedback` takes `state`, `children` (shown for `ready` and `refresh-failed`), `empty` and `emptyAction` (business-specific content and action for `empty` only, never the standard create button) and `identity`. `ListFeedbackActions` renders the recovery controls in the host's existing toolbar: it takes `state`, `onClear`, `filtered` (a search or filter is applied, so Clear filters shows with the rows too, not only for `no-results`), `onRetry` and `busy`; Retry is a `PendingButton`, so pass the real retry request's pending state as `busy`. `DataTable` places these controls itself when `onClearFilters` or `onRetry` is passed. Pass the current query's stable identity, such as its request path, as `identity` (`loadingIdentity` on `DataTable`), so a new query restarts the display delay without remounting the list.
 
 ```tsx
 const createPermission = useCan({
@@ -130,6 +133,7 @@ const canShowCreate =
   data={rows}
   listState={state}
   loading={active && request.loading}
+  loadingIdentity={requestPath}
   onRetry={request.reload}
   onClearFilters={clearFilters}
 />;
@@ -143,13 +147,14 @@ A card list puts `ListFeedbackActions` in its existing controls and `ListFeedbac
     <SearchAndFilters />
     <ListFeedbackActions
       state={state}
+      filtered={rowsFiltered}
       onClear={clearFilters}
       onRetry={request.reload}
       busy={active && request.loading}
     />
   </div>
   {active || state !== 'loading' ? (
-    <ListFeedback state={state} empty={businessEmpty}>
+    <ListFeedback state={state} empty={businessEmpty} identity={requestPath}>
       <ProjectCards rows={rows} />
     </ListFeedback>
   ) : null}
@@ -157,7 +162,7 @@ A card list puts `ListFeedbackActions` in its existing controls and `ListFeedbac
 ```
 
 - `useCan` keeps `can` false while `isPending` is true, so the header create stays hidden until permission resolves, and on denial or a permission error. Gate it from the list state and the permission result, never from the read response itself.
-- `resolveListState` neither fetches nor caches. It reads the structured `ApiClientError.status`; it never parses messages or infers permission from an empty array. Never swallow a failure into an empty array, put retry counters in keys, or add a count probe to explain emptiness.
+- `resolveListState` reads the structured `ApiClientError.status`; it never parses messages or infers permission from an empty array. Never swallow a failure into an empty array, put retry counters in keys, or add a count probe to explain emptiness.
 - A failed refresh of a successful empty response is a refresh failure; do not stack the empty message beneath the stale-data line.
 - Retry keeps filters, sorting and pagination. `clearFilters` cancels the pending search debounce and resets the controls, the applied filters and `page` together, keeping sort and page size.
 
@@ -183,7 +188,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 
 - Create `columns` with `useMemo`, with everything it uses (`t`, formatters, `location.search`) in the dependency array.
 - The first column is a `RecordLink` from `#components/record-link` to the detail child route: `to={{ pathname: row.original.id, search: location.search }}`. The relative path keeps the query, so closing the detail returns to the same result.
-- A sortable column uses `DataTableColumnHeader` as its `header` and sets `enableHiding: false`; in a server-sorted list the endpoint must accept it in `orderBy`.
+- A sortable column uses `DataTableColumnHeader` as its `header` and sets `enableHiding: false`.
 - Enumerated values use `StatusBadge` from `#components/status-badge`, through one shared per-field component (such as `ProjectStatusBadge`, see [`status-badge.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-badge.tsx)) used by the list and the detail.
 - Dates and numbers: create `Intl.DateTimeFormat` and `Intl.NumberFormat` in `useMemo` from `useLocale()`'s `locale`, so they follow a language switch.
 - Right-aligning numbers: `DataTable` has no per-column alignment, so align inside a `div` in the header and the cell (`text-right` does nothing on an inline `span`), with `tabular-nums` in the cell. A sortable number column passes `className='justify-end text-right'` to `DataTableColumnHeader` itself (its root is a flex row when the column sorts and a plain `div` when it does not).
@@ -230,24 +235,22 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 
 ### Selection and bulk actions
 
-Add a selection column (id `select`, first in `columns`) only for a bulk action; `list.tsx` has one, with the `checkbox` primitive the template ships. Its header uses `table.getIsAllPageRowsSelected()`, `indeterminate` from `getIsSomePageRowsSelected()` and `toggleAllPageRowsSelected`; each row's checkbox uses `row.getIsSelected()` and `row.toggleSelected` with an `aria-label` naming the record; set `enableSorting: false` and `enableHiding: false`.
+Add a selection column (id `select`, first in `columns`) only for a bulk action; `list.tsx` has one, built on the `checkbox` primitive (an application without it adds it as [`shadcn.md`](shadcn.md#1-what-the-template-ships-and-how-to-add-the-rest) describes). Its header uses `table.getIsAllPageRowsSelected()`, `indeterminate` from `getIsSomePageRowsSelected()` and `toggleAllPageRowsSelected`; each row's checkbox uses `row.getIsSelected()` and `row.toggleSelected` with an `aria-label` naming the record; set `enableSorting: false` and `enableHiding: false`. Pass `getRowId` and keep the default `showSelectedCount` ([section 2](#2-datatable-props)).
 
-- Pass `getRowId` so the selection follows records across reloads.
 - Read the selection in `toolbar={(table) => …}`, the only place the table instance is available: `table.getSelectedRowModel().rows`. Render the bulk action only when it is not empty, with the count in its label. The batch edit page is [`batch-edit.tsx`](../../../assets/ui-reference/client/pages/ui-reference/batch-edit.tsx).
 - A destructive bulk action confirms in an `AlertDialog`, calls one bulk endpoint rather than one request per row, refreshes the list and calls `table.resetRowSelection()`. With individual endpoints, wait for `Promise.allSettled`, keep each failed record and its error, and refresh once after all outcomes are known; report how many failed.
-- A table with selection keeps the default `showSelectedCount`.
 
 ### Deleting and refreshing
 
 - After a successful deletion call `request.reload()` once; never subtract rows from a cached total. A wholly rejected deletion keeps the loaded list and its URL, shows the error and allows retry. When the outcome is uncertain, refresh to verify but never resubmit a deletion automatically.
-- Declare the list's `scopes` and announce each confirmed write instead of passing reload callbacks through the `Outlet` context ([keeping views current after a write](api.md)). A detail deletion announces the deleted record and returns to the source list; while the detail covers its parent, the announcement invalidates pending reads without fetching the hidden list, and return activates one verification read and, if needed, a correction. Keep permissions, constraints, soft/hard delete semantics and hooks on the server endpoint.
+- Declare the list's `scopes` and announce each confirmed write instead of passing reload callbacks through the `Outlet` context ([keeping views current after a write](api.md)). A detail deletion announces the deleted record and returns to the source list, which reads once on return and corrects its page if needed. Keep permissions, constraints, soft/hard delete semantics and hooks on the server endpoint.
 - A plain parent with its own children may pass `reload` and `afterDelete` through a memoized `<Outlet context={…} />` (see [`overlay.md`](overlay.md)). A delete from the detail drawer calls `afterDelete()` before closing, which refreshes the list and, once `loading` is false, focuses the search box.
 - Normal deletion costs one list read; an out-of-range page usually two, three at the concurrent-change limit. No separate count call or polling is needed. This contract supports numbered server pages with an accurate total and complete client data; cursor pagination, infinite scrolling and truncated client results need their own navigation contract.
 
 ## 9. Restore list position
 
-`#hooks/use-table-url-state` adapts `DataTable`'s controlled pagination and sorting to the `page`, `pageSize`, `sort` and `order` query parameters. Pass an explicit allowlist of sortable column ids, and spread the result into `DataTable` (or use it through `RoleList.tableState`); server lists also send those values to the API. Supply `rowCount` only for the current successful query, never cached rows during loading or errors. Client lists keep the full dataset for local sorting and paging. Filter changes reset `page` while keeping unrelated URL context, page size and ordering; links to child details carry `location.search` and close to the same view.
+`#hooks/use-table-url-state` adapts `DataTable`'s controlled pagination and sorting to the `page`, `pageSize`, `sort` and `order` query parameters. Pass an explicit allowlist of sortable column ids, and spread the result into `DataTable` (or use it through `RoleList.tableState`); server lists also send those values to the API. Supply `rowCount` as [section 4](#4-loading-the-list) says; client lists keep the full dataset for local sorting and paging.
 
-Use `readTableUrlState(params, options)` when the request must be built before its result can be passed to `useTableUrlState`, with the identical options; never re-parse the sort parameters separately. `sortFormat: 'sort-order'` is the single-column contract; `sortFormat: 'orderBy'` uses a comma-separated ordered field list (`name,updatedAt desc`) for endpoints that support it; do not enable multi-column sorting for an endpoint that accepts one field. `defaultSorting` is the fallback for controls and requests; invalid fields or directions fall back to it. A page size change resets to page one even when TanStack supplies an old index. Only the current successful query's count may correct an out-of-range page; loading, failures and stale responses never clamp it. Test reload, history and removing the last row on a page.
+Use `readTableUrlState(params, options)` when the request must be built before its result can be passed to `useTableUrlState`, with the identical options; never re-parse the sort parameters separately. `sortFormat: 'sort-order'` is the single-column contract; `sortFormat: 'orderBy'` uses a comma-separated ordered field list (`name,updatedAt desc`) for endpoints that support it; do not enable multi-column sorting for an endpoint that accepts one field. `defaultSorting` is the fallback for controls and requests; invalid fields or directions fall back to it. A page size change resets to page one even when TanStack supplies an old index. Loading, failures and stale responses never clamp an out-of-range page. Test reload, history and removing the last row on a page.
 
 List context belongs to its route and dataset. For tabbed lists and sensitive conditions follow the list-tab recipe in [`child-routes.md`](child-routes.md); public shareable parameters stay in the URL, private conditions never go there. There is no cross-session preference storage.

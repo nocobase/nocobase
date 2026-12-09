@@ -179,8 +179,8 @@ The project endpoints are called like this (`id` is the record id, `json` is the
 - `json` is the request body; the client serializes it and sets `Content-Type: application/json`.
 - The options are named `query` and `json`, not axios's `params` and `data`.
 - `GET` and `HEAD` cannot carry `json` or `body`. Type checking does not catch this, but the browser's fetch throws right away.
-- The return value is the response body itself, not a fetch `Response`, and `data` is not unwrapped automatically: when the endpoint returns `{ data: Project }`, type it `{ data: Project }`; a list returns `{ data: [...], meta }`, so type both, such as `ProjectList`. An endpoint that answers `204` resolves to `undefined`; type it `void`. The type parameter is only a declaration; nothing is validated at runtime.
-- The status code and headers of a successful response are not available; do not read `response.status` or `response.headers`. An empty response (204, `HEAD`) resolves to `undefined`, and a response that is not JSON resolves to text.
+- The return value is the response body itself, not a fetch `Response`, and `data` is not unwrapped automatically: when the endpoint returns `{ data: Project }`, type it `{ data: Project }`; a list returns `{ data: [...], meta }`, so type both, such as `ProjectList`. The type parameter is only a declaration; nothing is validated at runtime.
+- The status code and headers of a successful response are not available; do not read `response.status` or `response.headers`. An empty response (204, `HEAD`) resolves to `undefined`, typed `void`, and a response that is not JSON resolves to text.
 - A response that is not 2xx throws `ApiClientError`; see "Error handling".
 
 ### File uploads
@@ -417,20 +417,7 @@ Existing applications: upgrading a dependency does not rewrite application-owned
 
 ## Toasts
 
-Get the toaster with `const toaster = useToaster()` from `@nocobase/app-client` at the top of the component, and call `toaster.show({ type, title })` in event handlers:
-
-| `type`      | Use                                                                                                                                                |
-| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `'success'` | The action succeeded                                                                                                                               |
-| `'info'`    | Information, for example that the record to delete has already been deleted by someone else                                                        |
-| `'error'`   | A single-click action without a dialog, or a background operation, failed                                                                          |
-| `'warning'` | Something succeeded with a caveat the user should know about                                                                                       |
-| `'loading'` | A background operation is running and never closes by itself: `show` returns an id, and a second `show` with that `id` replaces it with the result |
-
-- `description` adds a second line, `action: { label, onClick }` a button that leaves the toast open when clicked, and `duration` how long the toast stays in milliseconds (`0` keeps it open). `show` returns the toast's id, and `toaster.close(id)` closes it.
-- The call says what happened, not how it is presented. `client/lib/toaster.ts` decides that for every toast in the application, plugins' included — for example, that a plain-text error is announced to screen readers at once. Call the Base UI `toast` manager in `#components/ui/toast` directly only for what `show` cannot express, such as `toast.promise`.
-- `client/service-provider.ts` registers the toaster service and `client/react-providers.ts` mounts the one `Toaster` component that renders it. Do not mount another `Toaster` yourself ([`styling.md`](styling.md) explains the shell's part).
-- Copy goes through translation, for example `t('projects.complete.success', { name: project.name })`. Failures inside a form or dialog show there, not in a toast.
+Report a single-click write's outcome or a background operation with `useToaster()` from `@nocobase/app-client`, as "Write operations" above lists; failures inside a form or dialog show there, not in a toast. How to call `toaster.show`, its types and options, and the one `Toaster` the shell mounts are in [section 6 of `styling.md`](styling.md#6-toasts).
 
 ## Remote Repository
 

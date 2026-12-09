@@ -17,33 +17,9 @@ import {
 } from '@nocobase/app-client/plugins';
 ```
 
-The projects list page to append, with child routes for create, edit, detail and the edit stacked on the detail. The detail drawer and its edit dialog come from a function, because every page that opens a project declares the same pair under itself, so the drawer opens over that page ([section 2.1 of `overlay.md`](overlay.md#21-declare-the-child-routes)):
+The projects list page to append. Its overlay children (create, the edit dialog a row's menu opens, and the detail drawer with the edit stacked on it, declared once by a `projectDetailRoutes` helper so other pages can open the same drawer) are declared as [section 2.1 of `overlay.md`](overlay.md#21-declare-the-child-routes) shows:
 
 ```ts
-/** The project drawer and the edit dialog stacked on it, under a page that opens projects; `owner` keeps the names unique. */
-function projectDetailRoutes(owner: string): AppClientRouteDefinition[] {
-  return [
-    {
-      // …/:projectId: detail drawer (RouteDrawer), over the page that declares it
-      name: `${owner}-detail`,
-      path: ':projectId',
-      authz: 'skip',
-      presentation: { kind: 'drawer', title: 'projects.detail' },
-      componentLoader: () => import('./pages/projects/detail/index.js'),
-      children: [
-        {
-          // …/:projectId/edit: edit dialog, stacked on the drawer
-          name: `${owner}-detail-edit`,
-          path: 'edit',
-          authz: 'skip',
-          presentation: { kind: 'dialog', title: 'projects.edit.title' },
-          componentLoader: () => import('./pages/projects/detail/edit.js'),
-        },
-      ],
-    },
-  ];
-}
-
 const appRoutes: AppClientRouteContribution = defineAppRoutes([
   // … existing routes (home, sign-in pages); keep them
   {
@@ -53,26 +29,8 @@ const appRoutes: AppClientRouteContribution = defineAppRoutes([
     authz: 'skip',
     navigation: { title: 'navigation.projects', icon: FolderKanban },
     componentLoader: () => import('./pages/projects/index.js'),
-    children: [
-      {
-        // /projects/new: create dialog (RouteDialog)
-        name: 'project-new',
-        path: 'new',
-        authz: 'skip',
-        presentation: { kind: 'dialog', title: 'projects.create.title' },
-        componentLoader: () => import('./pages/projects/new.js'),
-      },
-      {
-        // /projects/edit/:projectId: edit dialog opened from a row's menu, alone over the list
-        name: 'project-edit',
-        path: 'edit/:projectId',
-        authz: 'skip',
-        presentation: { kind: 'dialog', title: 'projects.edit.title' },
-        componentLoader: () => import('./pages/projects/detail/edit.js'),
-      },
-      // /projects/:projectId (project-detail) and /projects/:projectId/edit (project-detail-edit)
-      ...projectDetailRoutes('project'),
-    ],
+    // new, edit/:projectId and ...projectDetailRoutes('project'): see overlay.md §2.1
+    children: [],
   },
 ]);
 ```
@@ -129,12 +87,11 @@ export default function ProjectsPage(): ReactElement {
 ```
 
 - **`PageContainer`** (`#components/page-container`) renders a `section` that owns the full width, the spacing between blocks and the responsive padding; everything of the page goes inside it. Do not hand-write an outer `div`, `main` or `section` with page padding, and do not change its spacing on one page (to change it everywhere, change the component).
-- **One `PageContainer` per page, provided by the component that owns the page**: inline child content (including tab content) renders inside the parent's; a covering child page uses its own inside `RouteChildPage` ([`child-routes.md`](child-routes.md)); dialog and drawer content uses the overlay's own container. A child route that returns a bare `PageContainer` renders at the parent's `Outlet`, below the parent's content.
+- **One `PageContainer` per page, provided by the component that owns the page**: inline child content (including tab content) renders inside the parent's; a covering child page uses its own inside `RouteChildPage` ([`child-routes.md`](child-routes.md#5-covering-child-pages-routechildpage)); dialog and drawer content uses the overlay's own container. A child route that returns a bare `PageContainer` renders at the parent's `Outlet`, below the parent's content; a page that returns one belongs on a top-level route.
 - **`PageHeader`** (`#components/page-header`) props: `title` (required), `description`, `actions` (page-level actions).
-- A page with child routes must place `<Outlet />` itself, or the child route content does not render; put it at the end of `PageContainer`.
-- Navigate to a child route with a relative path (`new`, `id`, `` `edit/${id}` ``) and keep the query string ([section 2.2 of `overlay.md`](overlay.md#22-place-the-outlet-in-the-parent-page)).
+- A page with child routes places `<Outlet />` itself, at the end of `PageContainer`, or the child routes do not render ([section 1 of `child-routes.md`](child-routes.md#1-basic-rules)).
 
-**A relative path resolves against the route that renders the link, not against the URL on screen.** `edit`, `./edit` and `{ pathname: 'edit' }` are the same link: each is appended to the path of the route whose component renders it, directly or through any component inside that one. `..` removes that route's own segments, which is where `closeTo` and `BackButton` go by default. A component above the view it acts on — a page's header, above its tabs — cannot reach that view with a bare segment:
+Navigate to a child route with a relative path (`new`, `id`, `` `edit/${id}` ``) and keep the query string ([section 2.2 of `overlay.md`](overlay.md#22-place-the-outlet-in-the-parent-page)). **A relative path resolves against the route that renders the link, not against the URL on screen.** `edit`, `./edit` and `{ pathname: 'edit' }` are the same link: each is appended to the path of the route whose component renders it, directly or through any component inside that one. `..` removes that route's own segments, which is where `closeTo` and `BackButton` go by default. A component above the view it acts on — a page's header, above its tabs — cannot reach that view with a bare segment:
 
 | URL on screen               | The link is rendered by                | `to`                                         | Resolves to                                             |
 | --------------------------- | -------------------------------------- | -------------------------------------------- | ------------------------------------------------------- |
@@ -155,7 +112,6 @@ Build a link that targets a deeper route from that route's segment, as ["Overlay
 
 - Child routes inherit the entry route's `auth` and cannot change it (a different value raises an error at registration).
 - A signed-out user who visits a `required` page is taken to the sign-in page.
-- `auth` only governs navigation in the browser, not what the server allows.
 
 ## 4. authz: page authorization
 
@@ -229,8 +185,7 @@ A configuration page checks a **settings item** rather than a page grant: a name
 
 - **Register the item on the server** in the `boot()` of the provider that owns the feature, with the service resolved from `authorizationToken`: `authz.settings.add({ id: 'project-settings', title, actions: [{ name: 'read' }, { name: 'update' }] })`, placed in the permission workspace with `authz.ui.place` (after `authz.ui.sections.add` when it needs a subsection of its own); an unplaced item is listed under "Other" with a startup warning. The server denies an item or action nobody registered, so an unregistered item keeps the page closed. The endpoints check the same item per action, `read` for loading and `update` for saving; see ["Authorization, when identity is not enough" in `../../server-routes.md`](../../server-routes.md#authorization-when-identity-is-not-enough). Actions are business actions (`read`, `update`); there is no conversion such as `list`, `show` or `edit`. Read the `nocobase-app-plugin-authorization` Skill before designing several items or actions.
 - **Gate the write controls on the write action**: `useCan({ resource: { type: 'settings', id: 'project-settings' }, action: 'update' })` ([section 8](#8-show-actions-by-permission-usecan)). Without it, render the values read-only instead of hiding the page; the server checks `update` on the save endpoint no matter what the page shows.
-- `authz` is checked before the page loads; without permission its entry disappears from the settings menu, and opening its URL directly does not load the component either. A category or module group whose pages are all denied disappears with them.
-- `navigation.order` sets the position in the menu; lower numbers come first.
+- Without permission the entry leaves the settings menu and the URL does not load the component, as on any page; a category or module group whose pages are all denied disappears with them.
 - A settings page with sections that different people manage uses one settings item per section, or one item with several actions, as the `nocobase-app-plugin-authorization` Skill describes.
 - The page body, one Card per topic with its own load and save, is [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx).
 
@@ -257,8 +212,8 @@ Write `navigation` on the route. The application sidebar reads its menu entries 
 - Add the translations to the `navigation` group in `client/locales/en-US.ts` and `zh-CN.ts`, after spreading the system group, for example `navigation: { ...systemEnUS.navigation, projects: 'Projects' }` and `navigation: { ...systemZhCN.navigation, projects: '项目' }` ([`i18n.md`](i18n.md)).
 - Pages that should not appear in the menu (details, tab content and so on) have no `navigation`. When such a page is open, the menu highlights the nearest ancestor that has a menu entry.
 - **A path with a parameter (`:projectId`) cannot have `navigation`**; registration raises an error, because a menu entry must point to a fixed URL.
-- Navigation group: write only `name`, `navigation` and `children`, without `componentLoader`. For groups and clickable parents, see [`child-routes.md`](child-routes.md).
-- Do not change the shell (`client/layouts/`) or the ServiceProvider to add a menu entry; the home page entry is declared in the routes as well.
+- Navigation groups (only `name`, `navigation` and `children`, no `componentLoader`) and clickable parents: [section 6 of `child-routes.md`](child-routes.md#6-navigation-groups-and-clickable-parents).
+- Do not change the shell (`client/layouts/`), the route renderer or the ServiceProvider to add a menu entry; the home page entry is declared in the routes as well.
 - A new page with a menu entry usually touches four places: `client/routes.ts`, the page component, `client/locales/` and, for an App page that requires sign-in, the page grant list in `tests/client/client-routes.test.ts` ([section 12](#12-update-the-route-test)).
 
 ### A count beside an entry
@@ -331,8 +286,7 @@ const recordLevel = {
 };
 usePageBreadcrumb([listLevel, recordLevel]);
 // Pass { listLevel, recordLevel, reload: request.reload } through Outlet context.
-// A tab does not replace this declaration. A list-tab owner supplies its translated
-// tab label and useListTabs().source instead of the generic listLevel above.
+// A detail tab does not replace this declaration; under a list tab, listLevel is that tab (below).
 ```
 
 ```tsx
@@ -345,7 +299,9 @@ usePageBreadcrumb([listLevel, recordLevel, { label: t('projects.edit') }]);
 
 `useAncestorSearch(owner, keys)` returns the query recorded when that level was last visited. After a direct entry or a reload nothing is recorded, so it takes the list's declared keys from the current URL: the list links to a record with `search: location.search`, and the detail links on to its edit with the same query, so after a reload the parent still returns to the same view, search, filters, sort and page. Declare those keys once beside the list's types (`PROJECT_LIST_KEYS`: the search and filter keys plus `TABLE_URL_KEYS` from `#hooks/use-table-url-state`), not in the list component, so the detail does not import the list. Name the detail's own parameters apart from them (`detailTab`, `contactsPage`); the allowlist keeps those out of the list URL. Never fall back to `''` with `searches.get(owner) ?? ''` in a record page: that is the defect where a reloaded edit returns to page 1 of an unfiltered list.
 
-Keep `listLevel` and the record's translated fallback title while loading, on 401/403, on a missing record and on retryable failures; keep the error explanation in the page, and do not turn a failed record into a list or hide its parent. Detail tabs keep the same parent; an edit's parent is the record detail even after switching detail tabs. Do not use `history.back()` or cut a URL segment to determine either parent. For a list with tabs, pass `useListTabs().source` through outlet context and use it as the list level ([`child-routes.md`](child-routes.md#list-tab-breadcrumbs-and-private-conditions)).
+Keep `listLevel` and the record's translated fallback title while loading, on 401/403, on a missing record and on retryable failures; keep the error explanation in the page, and do not turn a failed record into a list or hide its parent. Detail tabs keep the same parent; an edit's parent is the record detail even after switching detail tabs. Do not use `history.back()` or cut a URL segment to determine either parent.
+
+**Under a list with tabs**, register the detail under each tab that opens it ([`child-routes.md`](child-routes.md#list-tab-breadcrumbs-and-private-conditions)); the list passes `tabState.source` from `useListTabs` through outlet context, and the detail uses it, with the tab's translated label, as the list level, followed by its own label. It links to the source tab with its recorded list query instead of the tab group's default redirect; after a direct entry it opens the source tab's default list. Keep any enclosing levels, and never hard-code another module's list for a shared detail.
 
 ### A logical parent outside the URL tree
 
@@ -424,7 +380,7 @@ export function ExportProjectsButton({
     resource: { type: 'composite', id: 'projects' },
     action: 'export',
   });
-  // can is false while the check is pending and when it fails: the button never appears and then disappears.
+  // can is false while pending and on failure: the button never appears and then disappears.
   if (!can) return null;
   return (
     <Button variant='outline' onClick={onExport}>
