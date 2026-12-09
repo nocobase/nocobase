@@ -52,14 +52,14 @@ export async function runConfigGet(
   const items = new Map<string, ConfigGetItem>();
   const missing = new Set<string>();
   const visit = (key: string, value: ConfigValue): void => {
-    if (isMapping(value)) {
+    const secret = sensitivePath(key, config);
+    if (isMapping(value) && !secret) {
       for (const [part, child] of Object.entries(value))
         visit(key ? `${key}.${part}` : part, child);
       return;
     }
     if (value === undefined || items.has(key)) return;
     const variable = variableFor(config, key);
-    const secret = sensitivePath(key, config);
     items.set(key, {
       path: key,
       value: jsonValue(config, key, value),

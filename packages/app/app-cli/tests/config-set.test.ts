@@ -758,7 +758,7 @@ describe('configuration file commands', () => {
   it('gets effective leaves with their sources and redacts secrets in JSON and human output', async () => {
     const file =
       FILE +
-      'auth:\n  password: file-private-value\n  endpoints:\n    - token: nested-private-value\n      host: internal\n';
+      'auth:\n  password: file-private-value\n  credentials:\n    hidden-map-key: nested-private-value\n  endpoints:\n    - token: nested-private-value\n      host: internal\n';
     const fixture = await createApplication({
       file,
       environment: {
@@ -810,6 +810,12 @@ describe('configuration file commands', () => {
               secret: true,
             },
             {
+              path: 'auth.credentials',
+              value: '[redacted]',
+              source: 'file',
+              secret: true,
+            },
+            {
               path: 'auth.endpoints',
               value: [{ token: '[redacted]', host: 'internal' }],
               source: 'file',
@@ -823,7 +829,7 @@ describe('configuration file commands', () => {
     expect(human.stdout).toContain('server.privateValue = "[redacted]"');
     expect(
       output.stdout + output.stderr + human.stdout + human.stderr,
-    ).not.toContain('private-value');
+    ).not.toMatch(/private-value|hidden-map-key/u);
   });
 
   it('directs an unloadable config to config check without exposing its diagnostic', async () => {
