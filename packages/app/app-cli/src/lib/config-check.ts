@@ -6,7 +6,10 @@ import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
-import { isPlaceholderSecret } from '@nocobase/app-server/config';
+import {
+  isPlaceholderSecret,
+  type ConfigIssue,
+} from '@nocobase/app-server/config';
 import {
   checkConnections,
   MissingDatabaseDriversError,
@@ -139,16 +142,6 @@ export async function runConfigCheck(
     );
 
     findings.push(...secretFindings(runtime, configFile));
-    // The rules each section declares with defineAppConfig, the same ones a start enforces.
-    for (const issue of await runtime.config.validate()) {
-      findings.push({
-        level: issue.level,
-        code: 'invalid',
-        key: issue.path,
-        message: `${issue.path} ${issue.message}`,
-        ...(issue.fix ? { fix: issue.fix } : {}),
-      });
-    }
 
     const layers = runtime.config.layers({ redacted: false });
     const known = new Set([
@@ -181,6 +174,9 @@ export async function runConfigCheck(
     }
     const database = runtime.config.get<AppDatabaseConfig>('database');
     const connectMode = options.connect ?? 'auto';
+    // Startup validates the configuration with the store's values applied, so a valid stored value can correct a
+    // deployment value. Validate after reading the store; a store that cannot be read leaves the deployment values.
+    let storeRejected = false;
     try {
       const warnings = await inspectConfigStore(
         runtime,
@@ -203,18 +199,35 @@ export async function runConfigCheck(
         });
       }
     } catch (error) {
-      if (!(
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'CONFIG_INVALID' &&
+        'issues' in error
+      ) {
+        // Attaching the store refused the configuration as startup would. Its errors are in status() below.
+        storeRejected = true;
+        for (const issue of error.issues as readonly ConfigIssue[]) {
+          if (issue.level === 'error') continue;
+          findings.push(validationFinding(issue));
+        }
+      } else if (
         error instanceof Error &&
         'code' in error &&
         error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
-      ))
-        throw error;
-      findings.push({
-        level: 'error',
-        code: error.code,
-        key: 'config.store.type',
-        message: error.message,
-      });
+      ) {
+        findings.push({
+          level: 'error',
+          code: error.code,
+          key: 'config.store.type',
+          message: error.message,
+        });
+      } else throw error;
+    }
+    // The rules each section declares with defineAppConfig, the same ones a start enforces.
+    if (!storeRejected) {
+      for (const issue of await runtime.config.validate())
+        findings.push(validationFinding(issue));
     }
     const { pendingRestart, pendingRestartAll, errors } =
       runtime.config.status();
@@ -261,6 +274,16 @@ export async function runConfigCheck(
   } finally {
     await runtime.scope.destroy();
   }
+}
+
+function validationFinding(issue: ConfigIssue): ConfigCheckFinding {
+  return {
+    level: issue.level,
+    code: 'invalid',
+    key: issue.path,
+    message: `${issue.path} ${issue.message}`,
+    ...(issue.fix ? { fix: issue.fix } : {}),
+  };
 }
 
 /** Turns a failed load into findings, one per missing driver when that is what failed. */

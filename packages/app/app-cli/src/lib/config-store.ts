@@ -74,10 +74,12 @@ export async function inspectConfigStore(
     }
   } catch (error) {
     await runtime.app?.shutdown().catch(() => undefined);
+    // An invalid configuration was read with the store, exactly as startup would; the caller reports its issues.
     if (
       error instanceof Error &&
       'code' in error &&
-      error.code === 'CONFIG_STORE_FILE_UNDER_HOST'
+      (error.code === 'CONFIG_STORE_FILE_UNDER_HOST' ||
+        error.code === 'CONFIG_INVALID')
     )
       throw error;
     return [
