@@ -1593,6 +1593,12 @@ describe('configuration store commands', () => {
           writable: true,
           apply: { '*': 'live' },
         }),
+        // A section that is itself a sensitive mapping: its direct keys are as private as the values.
+        apiKeys: defineAppConfig({
+          defaults: { 'sk-marker-section-key': 'off' },
+          writable: true,
+          apply: { '*': 'live' },
+        }),
       },
     });
     const context = {
@@ -1609,6 +1615,7 @@ describe('configuration store commands', () => {
     };
     const written = await run(AppConfigSet, context, [
       'vault.apiKeys.sk-marker-key-name=on',
+      'apiKeys.sk-marker-section-key=on',
       'logging.level=postgres://reader:pw-marker-hidden@db.example.test/app',
       '--target',
       'store',
@@ -1625,13 +1632,37 @@ describe('configuration store commands', () => {
       entries: {},
       sealed: {
         'vault.apiKeys': expect.any(String),
+        apiKeys: expect.any(String),
         'logging.level': expect.any(String),
       },
       omitted: [],
     });
+    expect(Object.keys(JSON.parse(exported).sealed)).toHaveLength(3);
     const cleared = await run(AppConfigStoreClear, context, []);
     expect(cleared.stdout).not.toMatch(/marker/u);
     expect(snapshot.entries).toEqual({});
+
+    // A target that locks a sealed path refuses the import, naming the path only by its public parent.
+    await writeFile(
+      fixture.configFile,
+      FILE +
+        'config:\n  store:\n    type: database\n  locked:\n    - vault.apiKeys\n',
+    );
+    const refused = await run(AppConfigStoreImport, context, [file]);
+    expect(refused.exitCode).toBe(2);
+    expect(refused.stdout + refused.stderr).not.toMatch(/marker/u);
+    expect(refused.json()).toMatchObject({
+      ok: false,
+      error: {
+        code: 'CONFIG_PATH_NOT_WRITABLE',
+        details: { paths: [{ path: 'vault.apiKeys', reason: 'locked' }] },
+      },
+    });
+    expect(snapshot.entries).toEqual({});
+    await writeFile(
+      fixture.configFile,
+      FILE + 'config:\n  store:\n    type: database\n',
+    );
     const imported = await run(AppConfigStoreImport, context, [file]);
     expect(imported.stdout).not.toMatch(/marker/u);
     expect(imported.json()).toMatchObject({
@@ -1640,6 +1671,7 @@ describe('configuration store commands', () => {
           changed: true,
           changedPaths: expect.arrayContaining([
             'vault.apiKeys',
+            'apiKeys',
             'logging.level',
           ]),
         },
@@ -1647,6 +1679,7 @@ describe('configuration store commands', () => {
     });
     expect(snapshot.entries).toEqual({
       'vault.apiKeys.sk-marker-key-name': 'on',
+      'apiKeys.sk-marker-section-key': 'on',
       'logging.level': 'postgres://reader:pw-marker-hidden@db.example.test/app',
     });
 
@@ -1656,7 +1689,14 @@ describe('configuration store commands', () => {
     expect(unsealed.stdout).not.toMatch(/marker/u);
     expect(unsealed.json()).toMatchObject({
       result: {
-        data: { sealed: {}, omitted: ['vault.apiKeys', 'logging.level'] },
+        data: {
+          sealed: {},
+          omitted: expect.arrayContaining([
+            'vault.apiKeys',
+            'apiKeys',
+            'logging.level',
+          ]),
+        },
       },
     });
   });

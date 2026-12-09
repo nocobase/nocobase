@@ -73,8 +73,15 @@ const HINTS: Readonly<Record<string, string>> = {
 const GENERIC_HINT =
   'Run config status to check the configuration store, and config get <path> --explain to see how the path resolves.';
 
-/** Exit codes follow the CLI convention: 2 for what the caller asked, 1 for what the application could not do. */
-export function configStoreCommandError(error: unknown): CommandError {
+/**
+ * Exit codes follow the CLI convention: 2 for what the caller asked, 1 for what the application could not do.
+ * `showPath` names each reported path the way the command may show it, such as a key below a sensitive name by its
+ * public parent; the original error is then not kept as the cause, since it carries the full paths.
+ */
+export function configStoreCommandError(
+  error: unknown,
+  showPath?: (path: string) => string,
+): CommandError {
   if (error instanceof CommandError) return error;
   const code =
     error instanceof AppConfigInvalidError
@@ -100,6 +107,16 @@ export function configStoreCommandError(error: unknown): CommandError {
         : error instanceof ConfigStoreError && error.details
           ? { paths: [error.details].flat() }
           : undefined;
+  if (showPath && details && 'paths' in details) {
+    const seen = new Set<string>();
+    details.paths = (details.paths as { path: string }[]).flatMap((entry) => {
+      const shown = { ...entry, path: showPath(entry.path) };
+      const key = JSON.stringify(shown);
+      if (seen.has(key)) return [];
+      seen.add(key);
+      return [shown];
+    });
+  }
   return new CommandError(
     error instanceof AppConfigInvalidError
       ? 'The changed configuration does not pass its validation.'
@@ -109,7 +126,7 @@ export function configStoreCommandError(error: unknown): CommandError {
       exit: INPUT_CODES.has(code) ? 2 : 1,
       suggestions: [HINTS[code] ?? GENERIC_HINT],
       details,
-      cause: error,
+      ...(showPath ? {} : { cause: error }),
     },
   );
 }
@@ -186,11 +203,17 @@ export async function writeConfigStore(
   options: { readonly dryRun?: boolean; readonly ifRevision?: string },
 ): Promise<ConfigStoreWriteResult> {
   const before = configOf(app).status().revision;
-  const result = await configOf(app).update(changes, {
-    expectedRevision: options.ifRevision ?? before,
-    dryRun: options.dryRun,
-    actor: 'cli',
-  });
+  let result: AppConfigUpdateResult;
+  try {
+    result = await configOf(app).update(changes, {
+      expectedRevision: options.ifRevision ?? before,
+      dryRun: options.dryRun,
+      actor: 'cli',
+    });
+  } catch (error) {
+    // A refused import must not print the keys its sealed groups hold: report them by their public parent too.
+    throw configStoreCommandError(error, (path) => publicStorePath(app, path));
+  }
   const { changed, ...rest } = result;
   const announced =
     !result.dryRun && changed.length > 0
@@ -310,7 +333,7 @@ export function publicStorePath(app: Application, path: string): string {
   // A published leaf, such as a flag below `emailAndPassword`, and an ordinary path keep their full path.
   if (!configOf(app).isSensitive(path)) return path;
   const parts = path.split('.');
-  for (let length = 2; length < parts.length; length += 1) {
+  for (let length = 1; length < parts.length; length += 1) {
     const prefix = parts.slice(0, length).join('.');
     if (configOf(app).isSensitive(prefix)) return prefix;
   }
