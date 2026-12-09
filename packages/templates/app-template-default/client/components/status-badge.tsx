@@ -3,17 +3,15 @@ import { cn } from 'cn';
 import { Badge } from '#components/ui/badge';
 
 const tones = {
-  neutral: 'border-border bg-muted text-muted-foreground',
-  info: 'border-primary/15 bg-primary/8 text-primary',
-  warning:
-    'border-(--status-warning)/20 bg-(--status-warning-background) text-(--status-warning)',
-  success:
-    'border-(--status-success)/20 bg-(--status-success-background) text-(--status-success)',
+  neutral: 'bg-muted text-muted-foreground',
+  info: 'bg-primary/8 text-primary dark:bg-primary/15',
+  warning: 'bg-(--status-warning-background) text-(--status-warning)',
+  success: 'bg-(--status-success-background) text-(--status-success)',
 };
 
 /**
- * Quiet semantic status labels; reserve solid primary fills for actions. `size='sm'` is the small badge, for a status
- * beside a title or on a dense card (`data-size` in `client/styles.css`).
+ * Quiet semantic status labels, a light ground and coloured text without an outline; reserve solid primary fills for
+ * actions. Every badge has one compact size (`client/styles.css`); `size='sm'` is still accepted and draws the same.
  */
 export function StatusBadge({
   tone = 'neutral',
@@ -28,7 +26,7 @@ export function StatusBadge({
     <Badge
       {...props}
       data-size={size}
-      variant='outline'
+      variant='secondary'
       className={cn(tones[tone], className)}
     />
   );
