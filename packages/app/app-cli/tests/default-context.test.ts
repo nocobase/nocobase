@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -204,6 +205,8 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
   const rootDir = fixture('ts', 'context-openapi-');
   const file = path.join(rootDir, 'config.json');
   const output = path.join(rootDir, 'openapi.json');
+  const logDir = path.join(rootDir, 'configured-logs');
+  const workloadLogDir = path.join(rootDir, 'workload-logs');
   const address = { host: '127.0.0.1', port: 1 };
   const backend = { adapter: 'redis', connection: address };
   writeFileSync(
@@ -222,7 +225,17 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
       queue: { default: 'remote', backends: { remote: backend } },
       jobs: { default: 'remote', backends: { remote: backend } },
       realtime: { broker: { adapter: 'redis', url: 'redis://127.0.0.1:1' } },
-      logging: { level: 'info', loggers: { workload: { level: 'warn' } } },
+      logging: {
+        level: 'info',
+        console: { enabled: false },
+        file: { enabled: true, directory: logDir },
+        loggers: {
+          workload: {
+            level: 'warn',
+            file: { enabled: true, directory: workloadLogDir },
+          },
+        },
+      },
     }),
   );
 
@@ -321,4 +334,6 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
     openapi: '3.1.0',
     paths: { '/api/healthz': { get: { operationId: 'checkHealth' } } },
   });
+  expect(existsSync(logDir)).toBe(false);
+  expect(existsSync(workloadLogDir)).toBe(false);
 });

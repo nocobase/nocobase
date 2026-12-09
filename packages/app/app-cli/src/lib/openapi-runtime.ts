@@ -39,7 +39,8 @@ export async function withOpenApiApplication<T>(
           }),
         createApp: async (runtime) => {
           const logging = runtime.config.get<AppLoggingConfig>('logging');
-          // Use the CLI's stderr destination even when the application has a custom transport.
+          // Keep temporary inspection logs off disk and on the CLI's stderr console, even when
+          // the application configures file-only logging or a custom transport.
           const logOptions = {
             transport: undefined,
             ...(verbose ? {} : { level: 'error' }),
@@ -50,10 +51,12 @@ export async function withOpenApiApplication<T>(
             logging: {
               ...logging,
               ...logOptions,
+              file: { enabled: false },
+              console: { ...logging?.console, enabled: true },
               loggers: Object.fromEntries(
                 Object.entries(logging?.loggers ?? {}).map(([name, logger]) => [
                   name,
-                  { ...logger, ...logOptions },
+                  { ...logger, ...logOptions, file: { enabled: false } },
                 ]),
               ),
             },
