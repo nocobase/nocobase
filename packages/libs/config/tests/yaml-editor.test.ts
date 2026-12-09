@@ -82,19 +82,45 @@ describe('applyConfigChanges', () => {
     expect(result.missing).toEqual(['missing.child']);
   });
 
-  it.each(['[x]', '42', 'null'])(
+  it.each(['', 'null', '~'])(
+    'sets children under a null intermediate written as %j and keeps its comments',
+    (value) => {
+      const text =
+        source + '# Named senders\nmailers: ' + value + ' # keep mailers\n';
+      const edited = applyConfigChanges(text, [
+        { op: 'set', path: 'mailers.system.transport', value: 'smtp' },
+      ]);
+      expect(edited.created).toEqual(['mailers.system.transport']);
+      expect(parse(edited.text)).toMatchObject({
+        mailers: { system: { transport: 'smtp' } },
+      });
+      expect(edited.text).toContain(source);
+      expect(edited.text).toContain('# Named senders');
+      expect(edited.text).toContain('# keep mailers');
+    },
+  );
+
+  it.each(['[x]', '42'])(
     'rejects intermediate %s and the entire batch',
     (value) => {
       const text = `key: ${value}\n${source}`;
       expect(() =>
         applyConfigChanges(text, [
           { op: 'set', path: 'logging.level', value: 'warn' },
-          { op: 'unset', path: 'key.child' },
+          { op: 'set', path: 'key.child', value: 'test' },
         ]),
       ).toThrow(expect.objectContaining({ reason: 'not-a-map' }));
       expect(applyConfigChanges(text, [])).toMatchObject({ text, changed: [] });
     },
   );
+
+  it('still rejects an unset through a null value', () => {
+    expect(() =>
+      applyConfigChanges('mailers:\n', [
+        { op: 'unset', path: 'mailers.system' },
+      ]),
+    ).toThrow(expect.objectContaining({ reason: 'not-a-map' }));
+  });
 
   it.each(['', '  \n', '# keep\n', '---\n# keep\n'])(
     'starts an empty map in %j',
