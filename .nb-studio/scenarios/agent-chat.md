@@ -96,6 +96,16 @@ function: Agent conversations
     "requires": ["runner"]
   },
   {
+    "key": "agent-chat.send-with-backup-model",
+    "title": "A user continues a conversation after its selected model service becomes unavailable",
+    "expected": "The first available model in the conversation’s allowed list replies in the existing thread."
+  },
+  {
+    "key": "agent-chat.send-without-available-model",
+    "title": "A user sends a message when none of the conversation’s allowed models are available",
+    "expected": "The send request returns the error reason MODEL_UNAVAILABLE."
+  },
+  {
     "key": "agent-chat.usage",
     "title": "A user checks usage for a resumed agent conversation",
     "expected": "Conversation usage shows the latest reported context window and the estimated cost of recorded tokens once at the configured model prices.",

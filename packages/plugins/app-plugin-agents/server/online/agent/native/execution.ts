@@ -1,6 +1,12 @@
 import { createHash } from 'node:crypto';
+import { ApiError } from '@nocobase/app-server/router';
+import { AGENTS_ERROR_DOMAIN } from '@nocobase/agent-protocol';
 import type { ModelUsageRecorder } from '../../../core/reports/model-usage.js';
-import { modelFailureDiagnostic, textTokensOf } from '../../gateway.js';
+import {
+  ModelError,
+  modelFailureDiagnostic,
+  textTokensOf,
+} from '../../gateway.js';
 import type { NativeExecutionRequest } from './types.js';
 import { WebSearchBudget } from '../../search/budget.js';
 import { validateWebSearch, type OnlineAgentWebSearch } from '../web-search.js';
@@ -118,6 +124,41 @@ export class NativeOnlineAgent {
     if (execution && !response) return null;
     return this.deps.uiStreams.receive(userId, id, response);
   }
+
+  private async resolveSendModel(
+    id: string,
+    selected: ModelRef,
+    allowed: readonly string[],
+    signal: AbortSignal,
+  ): Promise<{ selected: ModelRef; model: LanguageModel }> {
+    const selectedKey = `${selected.modelService}/${selected.model}`;
+    for (const key of new Set([selectedKey, ...allowed])) {
+      signal.throwIfAborted();
+      const separator = key.indexOf('/');
+      if (separator < 1 || separator === key.length - 1) continue;
+      const ref =
+        key === selectedKey
+          ? selected
+          : {
+              modelService: key.slice(0, separator),
+              model: key.slice(separator + 1),
+            };
+      try {
+        return { selected: ref, model: await this.deps.model(ref, id) };
+      } catch (error) {
+        // An absent, disabled, or unlisted model can be skipped before the provider is called.
+        if (!(error instanceof ModelError) || error.code !== 'config')
+          throw error;
+      }
+    }
+    throw new ApiError({
+      domain: AGENTS_ERROR_DOMAIN,
+      status: 'FAILED_PRECONDITION',
+      reason: 'MODEL_UNAVAILABLE',
+      message: 'No allowed model is available for this conversation.',
+    });
+  }
+
   async run(
     context: OnlineAgentContext,
     id: string,
@@ -206,6 +247,16 @@ export class NativeOnlineAgent {
       assertRunnableThinking(config);
       // The level goes to the SDK as it is; the provider's default when neither a scope nor the conversation names one.
       thinking = config.thinking ?? 'provider-default';
+      const sendModel =
+        request.kind === 'append' && !background
+          ? await this.resolveSendModel(
+              id,
+              selected,
+              config.model ?? [],
+              execution.abort.signal,
+            )
+          : undefined;
+      if (sendModel) selected = sendModel.selected;
       const changedModel =
         selected.modelService !== session.model.modelService ||
         selected.model !== session.model.model;
@@ -216,7 +267,7 @@ export class NativeOnlineAgent {
         this.deps.webSearch,
         changedModel && input?.overrides?.webSearch === undefined,
       );
-      model = await this.deps.model(selected, id);
+      model = sendModel?.model ?? (await this.deps.model(selected, id));
       const searchBudget = new WebSearchBudget();
       const entryContext: Omit<OnlineAgentToolContext, 'execution'> =
         Object.freeze({
