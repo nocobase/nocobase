@@ -11,6 +11,7 @@ import {
   envString,
 } from '@nocobase/app-server/config';
 
+import AppConfigManifest from '../src/commands/config/manifest.ts';
 import AppConfigVariables from '../src/commands/config/variables.ts';
 import type { AppCommandRuntime } from '../src/context.ts';
 import { runConfigVariables } from '../src/lib/config-variables.ts';
@@ -43,9 +44,14 @@ async function createRuntime(): Promise<{
   await config.loadAll();
   const sections = defaultAppConfigs({
     mail: defineAppConfig({
-      defaults: {},
+      defaults: { retries: 3 },
+      writable: ['retries'],
+      apply: 'live',
       env: {
-        SMTP_PASSWORD: envString('password', { description: 'SMTP password' }),
+        SMTP_PASSWORD: envString('password', {
+          description: 'SMTP password',
+          secret: true,
+        }),
         MAIL_FROM: envString('from'),
       },
     }),
@@ -127,5 +133,54 @@ describe('config variables --json', () => {
       ok: true,
       result: { manifest: { schemaVersion: 1, app: { name: 'crm' } } },
     });
+  });
+});
+
+describe('config manifest --json', () => {
+  it('writes metadata and path types without serializing configuration values or starting providers', async () => {
+    const { runtime, rootDir, destroyed } = await createRuntime();
+    await runtime.config.loadSectionEnvironment(runtime.env);
+    const file = path.join(rootDir, 'nested', 'config-manifest.json');
+    const output = await runAppCommand(
+      bindAppCommand(AppConfigManifest, {
+        rootDir,
+        loadRuntime: async () => runtime,
+      }),
+      ['--json', '--out', file],
+      rootDir,
+    );
+    const contents = await readFile(file, 'utf8');
+    const manifest: unknown = JSON.parse(contents);
+    expect(output.json()).toMatchObject({
+      ok: true,
+      result: { file, manifest },
+    });
+    expect(manifest).toMatchObject({
+      schemaVersion: 1,
+      sections: {
+        mail: {
+          bootstrap: false,
+          writable: ['retries'],
+          apply: [{ '*': 'live' }],
+          secret: ['password'],
+          variants: {},
+          knownPaths: [
+            { path: 'from', type: 'string' },
+            { path: 'retries', type: 'number' },
+          ],
+        },
+        users: {
+          writable: [],
+          apply: [{ '*': 'restart' }],
+          knownPaths: expect.arrayContaining([
+            { path: 'initialAdmin.password', type: 'string' },
+          ]),
+        },
+      },
+    });
+    expect(contents).not.toMatch(
+      /never-printed|a@example\.com|admin123|"value"/u,
+    );
+    expect(destroyed()).toBe(true);
   });
 });

@@ -66,6 +66,24 @@ describe('application config', () => {
     });
   });
 
+  it('finds no variant residuals in config.example.yml', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: path.join(templateRootDir, 'config.example.yml'),
+      env: {},
+    });
+    try {
+      const findings = await runtime.config.validate();
+      expect(
+        findings.filter((finding) =>
+          finding.message.includes('does not belong'),
+        ),
+      ).toEqual([]);
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('assembles module defaults in the runtime', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -73,6 +91,7 @@ describe('application config', () => {
       env: { AUTH_SECRET: 'test-auth-secret-at-least-32-characters' },
     });
 
+    expect(await runtime.config.validate()).toEqual([]);
     expect(runtime.config.get<AppIdentityConfig>('app')!.name).toBe('main');
     const authorization =
       runtime.config.get<AuthorizationConfig>('authorization')!;

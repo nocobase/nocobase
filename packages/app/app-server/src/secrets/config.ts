@@ -76,9 +76,10 @@ export function defineSecretsConfig(
         ? (definition.validate as readonly ConfigValidator<SecretsConfig>[])
         : [definition.validate as ConfigValidator<SecretsConfig>];
   return defineAppConfig<SecretsConfig>({
+    ...definition,
+    bootstrap: true,
     defaults: definition.defaults ?? { keys: [] },
     validate: [validateSecretsConfig, ...extra],
-    public: definition.public ?? [],
     env: { ...SECRETS_ENVIRONMENT, ...definition.env },
   });
 }

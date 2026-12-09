@@ -21,7 +21,13 @@ import type {
   AppConfigSource,
 } from './app-config-types.js';
 import type { AppPaths } from './types.js';
-import type { AppConfigRules } from './define-app-config.js';
+import {
+  mergeAppConfigRules,
+  normalizeAppConfigRules,
+  type AppConfigRuleInput,
+  type AppConfigRules,
+} from './define-app-config.js';
+import { missingSubscriptionIssues } from './declaration-issues.js';
 import { normalizeNotificationChannelAliases } from './channel-type.js';
 import {
   AppConfigInvalidError,
@@ -109,13 +115,14 @@ export class AppConfig {
     const next = defaults.copy();
     next.merge(this.overrides);
     this.applyRuntimeOverrides(next);
+    normalizeNotificationChannelAliases(next);
     this.defaults = defaults;
     this.current = next;
   }
 
   /**
-   * Replaces configuration values in this runtime without changing their sources.
-   * A later reload or merge of defaults keeps the replacements.
+   * Replaces values for this runtime before startup, without editing their sources.
+   * Startup and reload validate the effective values. Reload and default merges keep the replacements.
    */
   public overrideRuntimeValues(values: ConfigMap): void {
     const current = this.requireCurrent().copy();
@@ -123,6 +130,7 @@ export class AppConfig {
       this.runtimeOverrides.set(key, value);
     }
     this.applyRuntimeOverrides(current);
+    normalizeNotificationChannelAliases(current);
     this.current = current;
   }
 
@@ -130,27 +138,35 @@ export class AppConfig {
     for (const [key, value] of this.runtimeOverrides) {
       config.set(key, value);
     }
-    normalizeNotificationChannelAliases(config);
   }
 
-  /**
-   * Registers the validators and public paths sections declare, as collected by `defaultAppConfigs`. A section
-   * registered twice keeps both sets: every validator runs and the public paths are combined.
-   */
-  public defineSections(sections: ReadonlyMap<string, AppConfigRules>): void {
+  /** Registers declared rules. Repeated registrations keep all validators and merge the section's metadata. */
+  public defineSections(
+    sections: ReadonlyMap<string, AppConfigRuleInput>,
+  ): void {
     for (const [section, rules] of sections) {
       const existing = this.sections.get(section);
       this.sections.set(
         section,
         existing
-          ? {
-              validators: [...existing.validators, ...rules.validators],
-              public: [...new Set([...existing.public, ...rules.public])],
-              env: { ...existing.env, ...rules.env },
-            }
-          : rules,
+          ? mergeAppConfigRules(existing, rules)
+          : normalizeAppConfigRules(rules),
       );
     }
+  }
+
+  public sectionRules(): ReadonlyMap<string, AppConfigRules> {
+    return new Map(this.sections);
+  }
+
+  /** Subscription diagnostics become available once the application's providers are ready. */
+  public subscriptionIssues(): readonly ConfigIssue[] {
+    if (this.sections.size === 0) return [];
+    return missingSubscriptionIssues(
+      this.requireCurrent().raw(),
+      this.sections,
+      (section) => (this.listeners.get(section)?.size ?? 0) > 0,
+    );
   }
 
   /**
@@ -227,11 +243,7 @@ export class AppConfig {
   /** Every issue the declared rules find in the current configuration, warnings included. Throws nothing. */
   public async validate(): Promise<readonly ConfigIssue[]> {
     if (this.sections.size === 0) return [];
-    return validateConfigSections(
-      this.requireCurrent().raw(),
-      this.overrides.raw(),
-      this.sections,
-    );
+    return this.validateValues(this.requireCurrent());
   }
 
   /** The values sections publish to the browser, nested under their section names. */
@@ -294,11 +306,7 @@ export class AppConfig {
     const previousOverrides = this.overrides;
     const next = await this.loadConfig();
     // A reload that breaks a declared rule is refused and the running configuration stays as it was.
-    const issues = await validateConfigSections(
-      next.raw(),
-      this.overrides.raw(),
-      this.sections,
-    );
+    const issues = await this.validateValues(next);
     if (issues.some((issue) => issue.level === 'error')) {
       this.overrides = previousOverrides;
       throw new AppConfigInvalidError(issues);
@@ -330,6 +338,23 @@ export class AppConfig {
     return { changedNamespaces };
   }
 
+  private validateValues(config: Config): Promise<ConfigIssue[]> {
+    const sourceValues = this.overrides.raw();
+    // Variant checks also need to distinguish explicit runtime fields from inherited defaults.
+    // Custom validators still see only file and environment fields as user-supplied.
+    const explicitValues = this.runtimeOverrides.size
+      ? this.overrides.copy()
+      : undefined;
+    if (explicitValues) this.applyRuntimeOverrides(explicitValues);
+    return validateConfigSections(
+      config.raw(),
+      sourceValues,
+      this.defaults.raw(),
+      this.sections,
+      explicitValues?.raw(),
+    );
+  }
+
   private async loadConfig(): Promise<Config> {
     const overrides = new Config();
     for (const source of this.sources) {
@@ -338,6 +363,7 @@ export class AppConfig {
     const next = this.defaults.copy();
     next.merge(overrides);
     this.applyRuntimeOverrides(next);
+    normalizeNotificationChannelAliases(next);
     this.overrides = overrides;
     return next;
   }

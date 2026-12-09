@@ -52,7 +52,6 @@ function fixture(extension: string, prefix = 'context-') {
     path.join(root, 'server', `runtime.${extension}`),
     `
     import { AppConfig } from '@nocobase/app-server/config';
-import { databaseManagerToken } from '@nocobase/db';
     export default { createAppConfig: () => new AppConfig(), plugins: { plugins: [] }, serviceProviders: [], routes: [] };
   `,
   );
@@ -90,7 +89,6 @@ it('hands a configuration file to the application the way APP_CONFIG_FILE does',
     path.join(rootDir, 'server', 'runtime.ts'),
     `
     import { AppConfig } from '@nocobase/app-server/config';
-import { databaseManagerToken } from '@nocobase/db';
     export default {
       createAppConfig: (context) => {
         const config = new AppConfig();

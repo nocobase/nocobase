@@ -25,6 +25,17 @@ async function validate(
 }
 
 describe('defineAuthConfig', () => {
+  it('includes explicitly declared secret paths alongside environment secrets', () => {
+    const factory = defineAuthConfig({
+      defaults: {},
+      secret: ['emailAndPassword.integrationKey'],
+    });
+
+    expect(factory.rules?.secret).toEqual(
+      expect.arrayContaining(['secret', 'emailAndPassword.integrationKey']),
+    );
+  });
+
   it('warns about ambiguous unsigned-in registration without changing an explicit override', async () => {
     const { config, issues } = await validate({
       emailAndPassword: { autoSignIn: false },

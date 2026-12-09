@@ -1,6 +1,11 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
+import { expectTypeOf } from 'vitest';
 import knex from 'knex';
 import { describe, expect, it, vi } from 'vitest';
-import mssql from '../src/index.js';
+import mssql, {
+  connectionConfigFields,
+  type MssqlConnectionConfig,
+} from '../src/index.js';
 
 function createRuntime() {
   const client = knex({ client: 'mssql' });
@@ -130,4 +135,11 @@ describe('mssql runtime strategy', () => {
       }),
     ).toEqual(['mssql', 'db.example.test', 1433, undefined, 'app', 'dbo']);
   });
+});
+
+it('lists every typed Mssql connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof MssqlConnectionConfig>();
 });
