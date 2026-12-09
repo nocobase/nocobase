@@ -111,7 +111,7 @@ async function createApplication(
       }),
       database: defineAppDatabaseConfig(() => ({
         connections: {
-          main: { dialect: 'sqlite', filename: 'example.sqlite' },
+          main: { dialect: 'postgres', database: 'example' },
         },
       })),
       notification: defineAppConfig({ defaults: {} }),
