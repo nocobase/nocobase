@@ -74,6 +74,16 @@ function: Runtime configuration API and store commands
     "key": "configuration-api.store-transfer",
     "title": "An operator restores runtime configuration changes after cloning a database",
     "expected": "`config store export`, `clear` and `import` restore the same stored values, and the export file contains no secret or connection-string credential in plain text."
+  },
+  {
+    "key": "configuration-api.unsealable-secret",
+    "title": "An operator starts an application whose database holds a secret sealed with other secrets keys",
+    "expected": "The application starts with that setting at its default and every other stored value in effect; the log and `config check` name the path under CONFIG_STORE_UNSEALABLE without its value, and the warning disappears after the operator sets or unsets the path."
+  },
+  {
+    "key": "configuration-api.renamed-field-migration",
+    "title": "An operator upgrades to a plugin version that renamed a writable setting",
+    "expected": "After the upgrade the value saved under the old name, secrets included, applies under the new name, a value already saved under the new name is kept, and `config check` reports no orphaned store entry."
   }
 ]
 ```

@@ -45,6 +45,7 @@ export type ConfigCheckCode =
   | 'invalid'
   | 'connection-failed'
   | 'CONFIG_STORE_ORPHAN'
+  | 'CONFIG_STORE_UNSEALABLE'
   | 'CONFIG_STORE_DISABLED'
   | 'CONFIG_STORE_UNAVAILABLE'
   | 'CONFIG_STORE_FILE_UNDER_HOST'
@@ -187,6 +188,7 @@ export async function runConfigCheck(
       for (const warning of warnings) {
         const code =
           warning.code === 'CONFIG_STORE_ORPHAN' ||
+          warning.code === 'CONFIG_STORE_UNSEALABLE' ||
           warning.code === 'CONFIG_STORE_DISABLED' ||
           warning.code === 'CONFIG_STORE_UNAVAILABLE' ||
           warning.code === 'CONFIG_READ_BEFORE_STORE'
@@ -197,6 +199,12 @@ export async function runConfigCheck(
           code,
           key: warning.path,
           message: warning.message,
+          // The value cannot be read, so only setting it again or returning to the default resolves it.
+          ...(code === 'CONFIG_STORE_UNSEALABLE'
+            ? {
+                fix: `pnpm nocobase config unset ${warning.path} --target store`,
+              }
+            : {}),
         });
       }
     } catch (error) {

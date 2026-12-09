@@ -4,10 +4,13 @@ import path from 'node:path';
 import { configStoreToken } from '@nocobase/app-server/config';
 import { secretsServiceToken } from '@nocobase/app-server/secrets';
 import { createTestApp } from '@nocobase/app-testing/server';
-import { expect, it } from 'vitest';
+import { ServiceContainer } from '@nocobase/service-provider';
+import { expect, it, vi } from 'vitest';
 
+import { renameConfigStoreEntry } from '../../server/index.js';
 import qualitySeed from '../fixtures/quality-seed.json';
-import { start } from '../helpers/app.js';
+import renamingPlugin from '../fixtures/renaming-plugin/plugin.js';
+import { defineTestRuntime, start } from '../helpers/app.js';
 
 const entryPath = qualitySeed.entities.configEntries[0].id;
 const secret = 'test-fixture-value';
@@ -156,6 +159,211 @@ it('persists a revisioned batch and seals secrets across application restarts', 
     } finally {
       await restarted.close();
     }
+  } finally {
+    await fixture.close();
+  }
+});
+
+/** Starts again on the first fixture's database with other environment variables, and optionally other plugins. */
+const restart = (
+  fixture: Awaited<ReturnType<typeof createTestApp>>,
+  env: Record<string, string>,
+  appRuntime?: Parameters<typeof start>[3],
+) =>
+  start(
+    {
+      configPath: fixture.config.path,
+      env: {
+        ...env,
+        APP_STORAGE_DIR: path.join(fixture.config.directory, 'storage'),
+      },
+      viteDevUrl: false,
+    },
+    [],
+    undefined,
+    appRuntime,
+  );
+
+it('starts with the default for a sealed value the current keys cannot open, until it is set again or unset', async () => {
+  const sealedWith = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({
+    createServer: start,
+    server: { env: sealedWith },
+  });
+  try {
+    const { config } = fixture.application;
+    await config.update!(
+      [
+        { op: 'set', path: 'feature.label', value: 'stored' },
+        { op: 'set', path: 'feature.key', value: secret },
+      ],
+      { expectedRevision: config.status!().revision },
+    );
+    await fixture.server.close();
+
+    // Another key, as after restoring the database into an environment with its own keys.
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const other = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+    const moved = await restart(fixture, other);
+    try {
+      const movedConfig = moved.application.config;
+      expect(movedConfig.get('feature.label')).toBe('stored');
+      expect(movedConfig.get('feature.key')).toBeNull();
+      const warnings = movedConfig.status!().warnings;
+      expect(warnings).toEqual([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_UNSEALABLE',
+          path: 'feature.key',
+          message: expect.stringContaining('another secrets key'),
+        }),
+      ]);
+      const logged = JSON.stringify([warnings, warn.mock.calls]);
+      expect(logged).not.toContain(secret);
+      const sealed = await fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['sealedValue'])
+        .where('path', '=', 'feature.key')
+        .executeTakeFirst<{ sealedValue: string }>();
+      expect(logged).not.toContain(sealed!.sealedValue);
+
+      // Writing a new value replaces the entry without opening the old one.
+      await movedConfig.update!(
+        [{ op: 'set', path: 'feature.key', value: 'replacement' }],
+        { expectedRevision: movedConfig.status!().revision },
+      );
+      expect(movedConfig.status!().warnings).toEqual([]);
+      expect(movedConfig.desired!()).toMatchObject({
+        feature: { key: '[redacted]' },
+      });
+    } finally {
+      await moved.close();
+      warn.mockRestore();
+    }
+
+    // Damaged sealed data is reported too, and unset removes it, returning to the default.
+    await fixture.connection.query
+      .updateTable('configEntries')
+      .set({ sealedValue: 'damaged' })
+      .where('path', '=', 'feature.key')
+      .execute();
+    const damaged = await restart(fixture, other);
+    try {
+      const damagedConfig = damaged.application.config;
+      expect(damagedConfig.status!().warnings).toEqual([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_UNSEALABLE',
+          path: 'feature.key',
+          message: expect.stringContaining('damaged sealed data'),
+        }),
+      ]);
+      const result = await damagedConfig.update!(
+        [{ op: 'unset', path: 'feature.key' }],
+        { expectedRevision: damagedConfig.status!().revision },
+      );
+      expect(result.changed).toEqual(['feature.key']);
+      expect(damagedConfig.status!().warnings).toEqual([]);
+      expect(damagedConfig.get('feature.label')).toBe('stored');
+      await expect(
+        fixture.connection.query
+          .selectFrom('configEntries')
+          .select(['path'])
+          .execute(),
+      ).resolves.toEqual([{ path: 'feature.label' }]);
+    } finally {
+      await damaged.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('moves stored values to renamed paths in a plugin migration', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    // The values were saved under the fields' old names, which the running version no longer declares.
+    const saved = await store.write(
+      [
+        { op: 'set', path: 'feature.oldKey', value: secret },
+        { op: 'set', path: 'feature.oldLabel', value: 'old label' },
+        { op: 'set', path: 'feature.label', value: 'current label' },
+        { op: 'set', path: 'feature.oldLevel', value: 'debug' },
+      ],
+      { expectedRevision: config.status!().revision },
+    );
+    const oldKey = await fixture.connection.query
+      .selectFrom('configEntries')
+      .select(['value', 'sealedValue'])
+      .where('path', '=', 'feature.oldKey')
+      .executeTakeFirst<{ value: unknown; sealedValue: string | null }>();
+    expect(oldKey).toMatchObject({
+      value: null,
+      sealedValue: expect.any(String),
+    });
+    await fixture.server.close();
+
+    const migrated = await restart(
+      fixture,
+      env,
+      defineTestRuntime([renamingPlugin]),
+    );
+    try {
+      const migratedConfig = migrated.application.config;
+      expect(migratedConfig.get('feature.key')).toBe(secret);
+      expect(migratedConfig.get('feature.level')).toBe('debug');
+      // The value already stored at the new path is kept.
+      expect(migratedConfig.get('feature.label')).toBe('current label');
+      expect(migratedConfig.status!()).toMatchObject({
+        revision: String(Number(saved.revision) + 3),
+        warnings: [],
+      });
+      await expect(
+        fixture.connection.query
+          .selectFrom('configEntries')
+          .select(['path'])
+          .orderBy('path')
+          .execute(),
+      ).resolves.toEqual([
+        { path: 'feature.key' },
+        { path: 'feature.label' },
+        { path: 'feature.level' },
+      ]);
+    } finally {
+      await migrated.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('keeps a sealed entry where it is when a migration cannot seal it for its new path', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    await store.write([{ op: 'set', path: 'feature.oldKey', value: secret }], {
+      expectedRevision: config.status!().revision,
+    });
+    const context = {
+      builder: fixture.connection.builder,
+      query: fixture.connection.query,
+      container: new ServiceContainer(),
+    };
+    await expect(
+      renameConfigStoreEntry(context, 'feature.oldKey', 'feature.key'),
+    ).rejects.toMatchObject({ code: 'CONFIG_SECRET_REQUIRES_SEALED_STORE' });
+    await expect(
+      renameConfigStoreEntry(context, 'feature.absent', 'feature.key'),
+    ).resolves.toBe('missing');
+    await expect(
+      fixture.connection.query
+        .selectFrom('configEntries')
+        .select(['path'])
+        .execute(),
+    ).resolves.toEqual([{ path: 'feature.oldKey' }]);
   } finally {
     await fixture.close();
   }

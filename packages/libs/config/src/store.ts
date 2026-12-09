@@ -11,6 +11,19 @@ export interface ConfigStoreSnapshot {
   readonly revision: string;
   /** Values indexed by their full dotted paths. */
   readonly entries: Readonly<Record<string, ConfigStoreValue>>;
+  /**
+   * Stored entries the store could not decrypt, left out of `entries` so their paths fall back to the layers below.
+   * Never carries a value or ciphertext.
+   */
+  readonly unsealable?: readonly ConfigStoreUnsealableEntry[];
+}
+
+/** Why a sealed entry could not be opened: another key sealed it, or its sealed data is damaged. */
+export type ConfigStoreUnsealableReason = 'keyMismatch' | 'corrupted';
+
+export interface ConfigStoreUnsealableEntry {
+  readonly path: string;
+  readonly reason: ConfigStoreUnsealableReason;
 }
 
 export interface ConfigStoreWriteOptions {

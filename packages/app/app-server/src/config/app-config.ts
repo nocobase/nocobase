@@ -807,6 +807,15 @@ export class AppConfig {
       }
       store.set(key, value);
     }
+    for (const { path, reason } of snapshot.unsealable ?? []) {
+      warnings.push(
+        warning(
+          'CONFIG_STORE_UNSEALABLE',
+          path,
+          `Could not decrypt the stored value (${reason === 'keyMismatch' ? 'sealed with another secrets key' : 'damaged sealed data'}), so the value below the store applies. Set it again, or unset it to restore the default.`,
+        ),
+      );
+    }
     const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
     for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
     normalizeNotificationChannelAliases(desired);
@@ -1061,7 +1070,17 @@ export class AppConfig {
       }
     }
     const entries = applyConfigStoreChanges(snapshot.entries, requested);
-    const proposed = this.compose(sources, { ...snapshot, entries });
+    // A write replaces or removes an entry the store could not decrypt without opening it.
+    const unsealable = new Set(
+      snapshot.unsealable?.map(({ path }) => path) ?? [],
+    );
+    const proposed = this.compose(sources, {
+      ...snapshot,
+      entries,
+      unsealable: snapshot.unsealable?.filter(
+        ({ path }) => !requested.some((change) => change.path === path),
+      ),
+    });
     const preview = this.diff(proposed);
     const issues = await this.validateTransition(proposed, preview);
     if (issues.some((issue) => issue.level === 'error'))
@@ -1069,7 +1088,9 @@ export class AppConfig {
     const changed = requested
       .map(({ path }) => path)
       .filter(
-        (path) => !isDeepStrictEqual(snapshot.entries[path], entries[path]),
+        (path) =>
+          unsealable.has(path) ||
+          !isDeepStrictEqual(snapshot.entries[path], entries[path]),
       );
     const shadowed = requested.flatMap(({ path }) =>
       shadowedByEnv.has(path)

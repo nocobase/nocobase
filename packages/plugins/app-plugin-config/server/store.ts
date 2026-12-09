@@ -7,9 +7,14 @@ import {
   maxConfigStoreEntries,
   type ConfigStore,
   type ConfigStoreSnapshot,
+  type ConfigStoreUnsealableEntry,
+  type ConfigStoreUnsealableReason,
   type ConfigStoreValue,
 } from '@nocobase/config';
-import type { SecretsService } from '@nocobase/app-server/secrets';
+import {
+  isSecretsError,
+  type SecretsService,
+} from '@nocobase/app-server/secrets';
 import type { DatabaseConnection } from '@nocobase/db';
 
 export const configEntriesTable = 'configEntries';
@@ -48,29 +53,32 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
       .limit(maxConfigStoreEntries + 1)
       .execute<StoredEntry>();
 
+  /** Decodes every row; a sealed value the current keys cannot open is reported and left out instead of failing. */
   const decode = (
     rows: readonly StoredEntry[],
-  ): ConfigStoreSnapshot['entries'] => {
+  ): Pick<ConfigStoreSnapshot, 'entries' | 'unsealable'> => {
     if (rows.length > maxConfigStoreEntries) {
       throw new ConfigStoreError(
         'CONFIG_STORE_FULL',
         'The configuration store is limited to 2000 entries.',
       );
     }
-    return Object.fromEntries(
-      rows.map(({ path, value, sealedValue }) => {
-        if (sealedValue === null && !options.isSensitive(path, value)) {
-          return [path, configStoreValue(value)];
-        }
-        const secrets = options.secrets();
-        if (!secrets?.ready || !sealedValue) throw sealedStoreError();
-        const plaintext = secrets.open(sealedValue, {
-          purpose: configSealingPurpose,
-          aad: [path],
-        });
-        return [path, configStoreValue(JSON.parse(plaintext) as unknown)];
-      }),
-    );
+    const entries: Record<string, ConfigStoreValue> = {};
+    const unsealable: ConfigStoreUnsealableEntry[] = [];
+    for (const { path, value, sealedValue } of rows) {
+      if (sealedValue === null && !options.isSensitive(path, value)) {
+        entries[path] = configStoreValue(value);
+        continue;
+      }
+      const secrets = options.secrets();
+      // Without keys nothing sealed can be read or written; that stays a store-wide error.
+      if (!secrets?.ready || !sealedValue) throw sealedStoreError();
+      const reason = openEntry(secrets, path, sealedValue, (opened) => {
+        entries[path] = opened;
+      });
+      if (reason) unsealable.push({ path, reason });
+    }
+    return unsealable.length ? { entries, unsealable } : { entries };
   };
 
   return {
@@ -84,7 +92,7 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
           const revision = await readRevision(db);
           const rows = await readRows(db);
           if (revision === (await readRevision(db)))
-            return { revision: String(revision), entries: decode(rows) };
+            return { revision: String(revision), ...decode(rows) };
         }
         throw new ConfigRevisionConflictError();
       }),
@@ -110,7 +118,8 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
             throw new ConfigRevisionConflictError();
 
           const rows = await readRows(db);
-          const before = decode(rows);
+          const existing = new Set(rows.map(({ path }) => path));
+          const { entries: before, unsealable } = decode(rows);
           const next = applyConfigStoreChanges(before, changes);
           const latest = new Map(
             changes.map((change) => [change.path, change]),
@@ -138,7 +147,7 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
               updatedBy: actor ?? null,
             };
             // The revision row serializes all writers, so both branches work on every supported SQL dialect.
-            if (Object.hasOwn(before, path)) {
+            if (existing.has(path)) {
               await db.query
                 .updateTable(configEntriesTable)
                 .set(data)
@@ -151,10 +160,42 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
                 .execute();
             }
           }
-          return { revision: String(revision + 1), entries: next };
+          // A change replaces or removes an entry that could not be decrypted, without opening it.
+          const left = unsealable?.filter(({ path }) => !latest.has(path));
+          return {
+            revision: String(revision + 1),
+            entries: next,
+            ...(left?.length ? { unsealable: left } : {}),
+          };
         });
       }),
   };
+}
+
+/** Opens one sealed entry and hands its value to `accept`; answers why it could not be opened otherwise. */
+function openEntry(
+  secrets: SecretsService,
+  path: string,
+  sealedValue: string,
+  accept: (value: ConfigStoreValue) => void,
+): ConfigStoreUnsealableReason | undefined {
+  let plaintext: string;
+  try {
+    plaintext = secrets.open(sealedValue, {
+      purpose: configSealingPurpose,
+      aad: [path],
+    });
+  } catch (error) {
+    if (!isSecretsError(error)) throw error;
+    // A key version the keyring lacks, or a tag that fails under the configured key, means another key sealed it.
+    return error.code === 'SECRETS_MALFORMED' ? 'corrupted' : 'keyMismatch';
+  }
+  try {
+    accept(configStoreValue(JSON.parse(plaintext) as unknown));
+    return undefined;
+  } catch {
+    return 'corrupted';
+  }
 }
 
 function sealedStoreError(): ConfigStoreError {
