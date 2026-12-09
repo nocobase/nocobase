@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { existsSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
@@ -82,6 +83,10 @@ import {
 const emptyStore: ConfigStoreSnapshot = { revision: '0', entries: {} };
 const noRules = normalizeAppConfigRules();
 const redacted = '[redacted]';
+/** Secrets at least this long are masked even inside longer text; shorter ones only as whole values. */
+const minimumEmbeddedSecret = 4;
+/** Set while configuration subscribers run, which happens inside the serialized configuration queue. */
+const notifying = new AsyncLocalStorage<true>();
 
 interface ConfigCandidate {
   readonly sources: LoadedConfigSources;
@@ -315,9 +320,25 @@ export class AppConfig {
     return variables;
   }
 
-  /** Every issue the declared rules find in the desired configuration, warnings included. */
-  public async validate(): Promise<readonly ConfigIssue[]> {
-    return this.validateCandidate(this.candidate);
+  /**
+   * Every issue the declared rules find in the desired configuration, warnings included. Before the store is attached,
+   * `storeIndependent` keeps only errors in sections the store cannot change, because a stored value may still correct
+   * the others; attaching the store validates the complete configuration and reports its warnings.
+   */
+  public async validate({
+    storeIndependent = false,
+  }: { readonly storeIndependent?: boolean } = {}): Promise<
+    readonly ConfigIssue[]
+  > {
+    const issues = await this.validateCandidate(this.candidate);
+    if (!storeIndependent || this.attached) return issues;
+    return issues.filter((issue) => {
+      const rules = this.sections.get(issue.path.split('.')[0]);
+      return (
+        issue.level === 'error' &&
+        (!rules || rules.bootstrap || rules.writable.length === 0)
+      );
+    });
   }
 
   /** The values sections publish to the browser, nested under their section names. */
@@ -566,6 +587,14 @@ export class AppConfig {
   }
 
   private enqueue<T>(run: () => Promise<T>): Promise<T> {
+    // A subscriber runs inside the queue, so awaiting another queued operation from it would wait for itself.
+    if (notifying.getStore()) {
+      return Promise.reject(
+        new Error(
+          'A configuration subscriber cannot reload, update or attach the configuration. Read the change it receives instead.',
+        ),
+      );
+    }
     const next = this.queue.then(run);
     this.queue = next.then(
       () => undefined,
@@ -647,6 +676,7 @@ export class AppConfig {
     );
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Set<string>();
+    const shortSecretPaths = new Set<string>();
     const collect = (entry: unknown, key: string, sensitive = false): void => {
       const [section, ...parts] = key.split('.');
       const declared = this.sections.get(section);
@@ -654,28 +684,54 @@ export class AppConfig {
         sensitive ||
         (declared && isSecret(declared, parts.join('.'))) ||
         isSecretPath(key);
-      if (hidden && typeof entry === 'string' && entry) secrets.add(entry);
-      else if (isConfigMapping(entry) || Array.isArray(entry)) {
+      if (isConfigMapping(entry) || Array.isArray(entry)) {
         for (const [part, child] of Object.entries(entry))
           collect(child, key ? `${key}.${part}` : part, hidden);
+        return;
       }
+      if (
+        !hidden ||
+        !['string', 'number', 'bigint'].includes(typeof entry) ||
+        entry === ''
+      )
+        return;
+      const text = String(entry);
+      // A number of a few digits under a secret, such as a key's version, is not a secret and is common in messages.
+      if (typeof entry !== 'string' && text.length < minimumEmbeddedSecret)
+        return;
+      secrets.add(text);
+      if (text.length < minimumEmbeddedSecret) shortSecretPaths.add(key);
     };
     collect(values, '');
     if (secrets.size === 0) return issues;
-    // Match whole values only, so a short secret such as a one-letter cookie name does not mask letters inside words.
+    const escape = (value: string): string =>
+      value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&');
+    const ordered = [...secrets].sort(
+      (left, right) => right.length - left.length,
+    );
+    // A secret long enough to be distinctive is masked wherever it appears, even inside a longer token. A shorter one,
+    // such as a one-letter cookie name, is masked only as a whole value so it does not mask letters inside words.
     const pattern = new RegExp(
-      `(?<![\\p{L}\\p{N}])(?:${[...secrets]
-        .sort((left, right) => right.length - left.length)
-        .map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'))
-        .join('|')})(?![\\p{L}\\p{N}])`,
+      ordered
+        .map((value) =>
+          value.length >= minimumEmbeddedSecret
+            ? escape(value)
+            : `(?<![\\p{L}\\p{N}])${escape(value)}(?![\\p{L}\\p{N}])`,
+        )
+        .join('|'),
       'gu',
     );
     const redact = (text: string): string => text.replace(pattern, redacted);
-    return issues.map(({ message, fix, ...issue }) => ({
-      ...issue,
-      message: redact(message),
-      ...(fix ? { fix: redact(fix) } : {}),
-    }));
+    return issues.map(({ message, fix, ...issue }) =>
+      // An issue about a short secret itself could quote it inside other text, so it gets a message without the value.
+      shortSecretPaths.has(issue.path)
+        ? { ...issue, message: 'has an invalid value.' }
+        : {
+            ...issue,
+            message: redact(message),
+            ...(fix ? { fix: redact(fix) } : {}),
+          },
+    );
   }
 
   private redact(values: ConfigMap): ConfigMap {
@@ -944,10 +1000,12 @@ export class AppConfig {
     for (const namespace of changedNamespaces) {
       for (const listener of [...(this.listeners.get(namespace) ?? [])]) {
         try {
-          await listener({
-            previous: before.get(namespace),
-            current: diff.current.get(namespace),
-          });
+          await notifying.run(true, () =>
+            listener({
+              previous: before.get(namespace),
+              current: diff.current.get(namespace),
+            }),
+          );
         } catch {
           const issue = warning(
             'CONFIG_SUBSCRIBER_FAILED',

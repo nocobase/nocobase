@@ -127,6 +127,13 @@ export default class AppConfigCheck extends AppCommand {
         this.log(`  ${path} = ${JSON.stringify(value)}`);
       }
     }
+    if (result.pendingRestart?.length || result.pendingRestartAll?.length) {
+      // This check starts its own instance, so it compares saved settings with the deployment configuration. It cannot
+      // tell whether a running instance has already restarted with them.
+      this.log(
+        'Saved settings that differ from the deployment configuration and take effect on restart (a running instance that has already restarted uses them):',
+      );
+    }
     for (const path of result.pendingRestart ?? [])
       this.log(`  ${path} requires restart.`);
     for (const path of result.pendingRestartAll ?? [])

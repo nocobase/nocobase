@@ -87,6 +87,11 @@ export interface ConfigCheckResult {
   readonly configFile?: string;
   readonly findings: readonly ConfigCheckFinding[];
   readonly connections: readonly ConnectionCheckResult[];
+  /**
+   * Saved settings that differ from the deployment configuration and take effect on the next restart (of all instances
+   * for `pendingRestartAll`). The check starts its own instance, so it cannot tell whether a running instance has
+   * already restarted with them.
+   */
   readonly pendingRestart?: readonly string[];
   readonly pendingRestartAll?: readonly string[];
   /**

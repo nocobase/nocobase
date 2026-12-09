@@ -542,7 +542,12 @@ export class Application<
    * load it and can report what is wrong.
    */
   private async validateConfig(): Promise<readonly ConfigIssue[]> {
-    const issues = (await this.config.validate?.()) ?? [];
+    // With a store, only settings the store cannot change are checked here. Attaching the store after the database
+    // starts validates the complete configuration, stored values included, and reports its warnings.
+    const issues =
+      (await this.config.validate?.({
+        storeIndependent: 'attachStore' in this.config,
+      })) ?? [];
     if (issues.some((issue) => issue.level === 'error')) {
       throw new AppConfigInvalidError(issues);
     }

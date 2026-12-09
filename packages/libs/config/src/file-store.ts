@@ -8,6 +8,7 @@ import {
   rm,
   writeFile,
 } from 'node:fs/promises';
+import { hostname } from 'node:os';
 import path from 'node:path';
 
 import { Config } from './config.js';
@@ -68,11 +69,17 @@ export function createFileConfigStore(
             await mkdir(path.dirname(target), { recursive: true });
             const lockPath = `${target}.lock`;
             const lock = await open(lockPath, 'wx', 0o600).catch(
-              (error: NodeJS.ErrnoException) => {
-                if (error.code === 'EEXIST')
-                  throw new ConfigRevisionConflictError();
-                throw error;
+              async (error: NodeJS.ErrnoException) => {
+                if (error.code !== 'EEXIST') throw error;
+                if (await isAbandonedLock(lockPath))
+                  throw new ConfigStoreUnavailableError(
+                    `The YAML configuration store lock ${lockPath} was left by a process on this host that has exited. Remove that file once no other process is writing the store, then retry.`,
+                  );
+                throw new ConfigRevisionConflictError();
               },
+            );
+            await lock.writeFile(
+              JSON.stringify({ host: hostname(), pid: process.pid }),
             );
             const temporary = `${target}.${randomUUID()}.tmp`;
             try {
@@ -125,6 +132,24 @@ export function createFileConfigStore(
       }
     },
   };
+}
+
+/**
+ * Whether the lock names a process on this host that no longer runs. A lock from another host, or one whose owner
+ * cannot be read, is treated as held, so recovery never removes a lock another process may still own.
+ */
+async function isAbandonedLock(lockPath: string): Promise<boolean> {
+  try {
+    const owner = JSON.parse(await readFile(lockPath, 'utf8')) as {
+      host?: unknown;
+      pid?: unknown;
+    };
+    if (owner.host !== hostname() || !Number.isInteger(owner.pid)) return false;
+    process.kill(owner.pid as number, 0);
+    return false;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'ESRCH';
+  }
 }
 
 function secretError(): ConfigStoreError {

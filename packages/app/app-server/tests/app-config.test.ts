@@ -1,5 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { hostname, tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { objectProvider } from '@nocobase/config/providers/object';
@@ -8,6 +9,13 @@ import {
   envInteger,
 } from '@nocobase/config/providers/env';
 import { createFileConfigStore } from '@nocobase/config/file-store';
+import {
+  applyConfigStoreChanges,
+  type ConfigStore,
+  type ConfigStoreSnapshot,
+} from '@nocobase/config';
+import { Application } from '../src/application/index.js';
+import { createAppPaths } from '../src/config/index.js';
 import { AppConfig, defineAppConfig } from '../src/config/index.js';
 
 const directories: string[] = [];
@@ -342,6 +350,142 @@ describe('runtime configuration', () => {
     );
   });
 
+  it('never echoes a numeric secret in validation diagnostics', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { pin: 1000 },
+            writable: true,
+            secret: ['pin'],
+            validate: (value: { pin: number }, context) => {
+              if (value.pin > 9999) {
+                context.error('pin', `pin ${value.pin} exceeds four digits.`);
+                context.warn('', `value ${value.pin} is unusual.`);
+              }
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { pin: 1000 } });
+    await config.attachStore(memoryStore());
+    const failure = await config
+      .update([{ op: 'set', path: 'feature.pin', value: 7654321 }], {
+        expectedRevision: '0',
+      })
+      .catch((error: unknown) => error);
+    expect(failure).toMatchObject({ code: 'CONFIG_INVALID' });
+    const output = JSON.stringify({
+      message: (failure as Error).message,
+      ...(failure as object),
+    });
+    expect(output).toContain('[redacted]');
+    expect(output).not.toContain('7654321');
+  });
+
+  it('lets a subscriber that waits for a reload fail without blocking updates', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            apply: 'live',
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({ feature: { count: 1 } });
+    const warn = vi.fn();
+    config.setLogger({ debug: vi.fn(), warn });
+    await config.attachStore(memoryStore());
+    const reentry = vi.fn(() => config.reload());
+    config.subscribe('feature', reentry);
+    const first = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 2 }],
+      { expectedRevision: '0' },
+    );
+    expect(first).toMatchObject({ revision: '1', applied: ['feature.count'] });
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining('CONFIG_SUBSCRIBER_FAILED'),
+    );
+    await expect(reentry.mock.results[0]!.value).rejects.toThrow(
+      'cannot reload, update or attach',
+    );
+    await expect(
+      config.update([{ op: 'set', path: 'feature.count', value: 3 }], {
+        expectedRevision: '1',
+      }),
+    ).resolves.toMatchObject({ revision: '2' });
+    expect(config.get('feature.count')).toBe(3);
+  });
+
+  it('starts with a valid stored value above an invalid deployment value', async () => {
+    const root = directory();
+    writeFileSync(path.join(root, 'config.yml'), 'feature:\n  count: -1\n');
+    const config = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: { count: 1 },
+            writable: true,
+            validate: (value: { count: number }, context) => {
+              if (value.count < 0)
+                context.error('count', 'Use a nonnegative number.');
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    writeFileSync(path.join(root, 'store.yml'), 'feature:\n  count: 7\n');
+    const app = new Application({
+      config,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await app.start();
+      expect(config.get('feature.count')).toBe(7);
+    } finally {
+      await app.shutdown();
+    }
+    // Without the stored value the deployment value still stops startup, after the store is read.
+    writeFileSync(path.join(root, 'store.yml'), '{}\n');
+    const invalid = new AppConfig().loadFile(path.join(root, 'config.yml'));
+    await invalid.loadAll();
+    invalid.defineSections(config.sectionRules());
+    invalid.mergeDefaults({
+      app: { name: 'layered' },
+      config: { store: { type: 'file', path: 'store.yml' } },
+      feature: { count: 1 },
+    });
+    const failing = new Application({
+      config: invalid,
+      paths: createAppPaths({ rootDir: root }),
+    });
+    try {
+      await expect(failing.start()).rejects.toMatchObject({
+        code: 'CONFIG_INVALID',
+      });
+    } finally {
+      await failing.shutdown();
+    }
+  });
+
   it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {
     const { config, store, deployment } = await fixture();
     const { revision } = await store.read();
@@ -458,6 +602,20 @@ describe('runtime configuration', () => {
         expectedRevision: revision,
       }),
     ).rejects.toMatchObject({ code: 'CONFIG_REVISION_CONFLICT' });
+    // A lock left by an exited process on this host is reported with its recovery step instead of a conflict.
+    const exited = spawnSync(process.execPath, ['-e', '']).pid;
+    writeFileSync(
+      storePath + '.lock',
+      JSON.stringify({ host: hostname(), pid: exited }),
+    );
+    await expect(
+      store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
+        expectedRevision: revision,
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFIG_STORE_UNAVAILABLE',
+      message: expect.stringContaining('Remove that file'),
+    });
     rmSync(storePath + '.lock');
     const [first, second] = await Promise.allSettled([
       store.write([{ op: 'set', path: 'feature.count', value: 4 }], {
@@ -473,3 +631,19 @@ describe('runtime configuration', () => {
     ]);
   });
 });
+
+function memoryStore(): ConfigStore {
+  let snapshot: ConfigStoreSnapshot = { revision: '0', entries: {} };
+  return {
+    name: 'memory',
+    shared: false,
+    read: async () => snapshot,
+    write: async (changes) => {
+      snapshot = {
+        revision: String(Number(snapshot.revision) + 1),
+        entries: applyConfigStoreChanges(snapshot.entries, changes),
+      };
+      return snapshot;
+    },
+  };
+}
