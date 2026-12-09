@@ -140,9 +140,10 @@ export async function withConfigStore<T>(
 async function announce(app: Application, revision: string): Promise<boolean> {
   if (!app.container.has(configNotifierToken)) return false;
   try {
-    await app.container
-      .resolve(configNotifierToken)
-      .publish({ revision, nodeId: `cli:${process.pid}` });
+    const notifier = app.container.resolve(configNotifierToken);
+    // A notifier that reaches only this process reaches no running instance.
+    if (notifier.sharing === 'local') return false;
+    await notifier.publish({ revision, nodeId: `cli:${process.pid}` });
     return true;
   } catch {
     return false;
@@ -170,7 +171,14 @@ export async function writeConfigStore(
     !result.dryRun && result.revision !== before
       ? await announce(app, result.revision)
       : false;
-  return { ...result, target: 'store', announced };
+  // This command is not one of the running instances, so "now" means each running instance applies it on notice.
+  const hint =
+    result.takesEffect === 'now' && result.changed.length > 0
+      ? announced
+        ? 'Running instances apply the new values as they receive the change notice, or at their next poll; an instance that starts later reads them at startup.'
+        : 'Running instances apply the new values at their next poll; an instance that starts later reads them at startup.'
+      : result.hint;
+  return { ...result, hint, target: 'store', announced };
 }
 
 export interface ConfigStatusResult {
