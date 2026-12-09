@@ -167,19 +167,13 @@
   }
 }
 
+/* One compact badge, close to shadcn's own: a status in a table's column, among
+   a record's particulars, beside a title or on a phone's card. `data-size='sm'`,
+   which earlier versions drew smaller, is accepted and draws the same badge. */
 [data-slot='badge'] {
   border-radius: var(--radius-md);
-  min-height: calc(var(--spacing) * 7);
-  height: auto;
-  padding-inline: calc(var(--spacing) * 2.5);
-  line-height: 1.4;
-}
-/* The small badge, `data-size='sm'`: beside a title or a name, on a card or
-   a board's card, wherever several sit in a dense row. The default one is a
-   status standing on its own, as in a table's column or a record's
-   particulars. */
-[data-slot='badge'][data-size='sm'] {
   min-height: calc(var(--spacing) * 5.5);
+  height: auto;
   padding-block: 0;
   padding-inline: calc(var(--spacing) * 1.5);
   font-size: var(--text-xs);

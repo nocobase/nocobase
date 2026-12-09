@@ -191,7 +191,7 @@ export function DeleteProjectButton({
 
 Enumerated values, such as a status or a type, use `StatusBadge` from `#components/status-badge` with a `tone` (`neutral`, `info`, `warning` or `success`), never `Badge` directly and never a solid primary fill. Make each enum one component on top of `StatusBadge` with one tone per value, shared by every page, as [`status-badge.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-badge.tsx) does. `Badge` (`#components/ui/badge`) stays for labels that are not enumerated values, such as a count; icons in it take `data-icon`, and `render={<Link … />}` makes it a link.
 
-A badge has two sizes, which `client/styles.css` draws for every `Badge`, the plugins' included: the default one stands on its own (a table column, a field list); the small one, `data-size='sm'` (`size='sm'` on `StatusBadge`), sits beside a title or a name, on a card, or several to a dense row. Choose with the attribute, not with `h-*`, `px-*` or `text-[11px]`, which the stylesheet overrides.
+Every badge has one compact size, close to shadcn's own, which `client/styles.css` draws for every `Badge`, the plugins' included: in a table's column, among a record's particulars, beside a title or on a card. Do not pass a size (`size='sm'` on `StatusBadge`, `data-size='sm'` on `Badge`): earlier versions drew it smaller, and it is still accepted but draws the same badge. Do not size a badge with `h-*`, `px-*` or `text-[11px]`, which the stylesheet overrides. `StatusBadge` draws a light ground and coloured text without an outline.
 
 ## 10. Icons
 
