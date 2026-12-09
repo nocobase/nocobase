@@ -70,6 +70,8 @@ export {
   type ConfigManifestSection,
   type ConfigManifestPath,
 } from './config-manifest.js';
+export * from './sync.js';
+export { ConfigNotifierProvider } from './notifier-provider.js';
 export {
   configStoreToken,
   defineConfigStoreSettings,
