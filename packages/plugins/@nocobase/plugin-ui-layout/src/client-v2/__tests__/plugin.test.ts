@@ -141,6 +141,9 @@ describe('PluginUiLayoutClientV2', () => {
       MobileLayoutMenuItemModel: {
         loader: expect.any(Function),
       },
+      MobileUserMenuBlockModel: {
+        loader: expect.any(Function),
+      },
       MobileRootPageModel: {
         loader: expect.any(Function),
       },

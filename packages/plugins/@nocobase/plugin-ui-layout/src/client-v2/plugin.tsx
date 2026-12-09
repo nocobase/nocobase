@@ -22,6 +22,9 @@ export class PluginUiLayoutClientV2 extends Plugin<Record<string, never>, Applic
       MobileLayoutMenuItemModel: {
         loader: () => import('./models/MobileMenuModels'),
       },
+      MobileUserMenuBlockModel: {
+        loader: () => import('./models/MobileUserMenuBlockModel'),
+      },
       MobileRootPageModel: {
         loader: () => import('./models/MobilePageModels'),
       },

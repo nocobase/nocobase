@@ -59,7 +59,7 @@ import { KnowledgeBaseManager } from './ai-employees/ai-knowledge-base';
 import { LLMStreamCachedManager } from './manager/llm-stream-manager';
 import { appendAIFileAttachmentSource } from './attachments';
 import { withDefaultKnowledgeBaseRetrievalStrategy } from './ai-employees/ai-knowledge-base';
-type MCPClientModel = Model<{ useUserContext?: boolean }>;
+type MCPClientModel = Model<{ name: string; useUserContext?: boolean }>;
 type TransactionOptions = {
   transaction?: Transaction;
 };
@@ -249,20 +249,18 @@ export class PluginAIServer extends Plugin {
   }
 
   registerMcpClientEvents() {
-    this.db.on('aiMcpClients.afterCreate', (model: MCPClientModel, { transaction }: TransactionOptions = {}) => {
+    const clearClientState = async (model: MCPClientModel, { transaction }: TransactionOptions = {}) => {
+      // Cover overrides committed during the framework cascade and names reused after a hookless delete.
+      await this.db.getModel('aiMcpToolPermissions').destroy({ where: { serverName: model.get('name') }, transaction });
       if (model.get('useUserContext') === true) {
         this.clearMcpUserContextCacheAfterCommit(transaction);
       }
-    });
+    };
 
+    this.db.on('aiMcpClients.afterCreate', clearClientState);
+    this.db.on('aiMcpClients.afterDestroy', clearClientState);
     this.db.on('aiMcpClients.afterUpdate', (model: MCPClientModel, { transaction }: TransactionOptions = {}) => {
       if (model.get('useUserContext') === true || model.previous('useUserContext') === true) {
-        this.clearMcpUserContextCacheAfterCommit(transaction);
-      }
-    });
-
-    this.db.on('aiMcpClients.afterDestroy', (model: MCPClientModel, { transaction }: TransactionOptions = {}) => {
-      if (model.get('useUserContext') === true) {
         this.clearMcpUserContextCacheAfterCommit(transaction);
       }
     });

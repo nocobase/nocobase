@@ -132,14 +132,19 @@ const userCenterDropdownClassName = css`
   }
 
   .nb-user-center-item-select .ant-select {
-    min-width: 100px;
+    width: 100%;
     color: var(--nb-user-center-text);
     text-align: right;
   }
 
   .nb-user-center-item-select .ant-select-selector {
-    padding: 0 11px !important;
+    padding-inline-start: 0 !important;
     text-align: right;
+  }
+
+  .nb-user-center-item-select .ant-select-prefix {
+    max-width: 60%;
+    text-align: start;
   }
 
   .nb-user-center-item-select .ant-select-selection-item {
@@ -177,7 +182,7 @@ function getUserCenterDropdownVars(token: ReturnType<typeof theme.useToken>['tok
 }
 
 function getUserCenterItemClassId(ModelClass: typeof UserCenterItemModel) {
-  return String((ModelClass as any).itemId || '');
+  return String(ModelClass.itemId || '');
 }
 
 function UserCenterItemErrorFallback() {
@@ -340,17 +345,23 @@ const UserCenterSelectItemView = observer(
   (props: { model: UserCenterSelectItemModel }) => {
     const { model } = props;
     const [loading, setLoading] = useState(false);
+    const labelId = React.useId();
 
     return (
       <div className="nb-user-center-item nb-user-center-item-select">
-        <div className="nb-user-center-item-main">
-          <span className="nb-user-center-item-label">{model.getLabelNode()}</span>
-          {model.description ? (
-            <span className="nb-user-center-item-description">{model.getDescriptionNode()}</span>
-          ) : null}
-        </div>
         <Select
-          bordered={false}
+          aria-labelledby={labelId}
+          prefix={
+            <span className="nb-user-center-item-main">
+              <span id={labelId} className="nb-user-center-item-label">
+                {model.getLabelNode()}
+              </span>
+              {model.description ? (
+                <span className="nb-user-center-item-description">{model.getDescriptionNode()}</span>
+              ) : null}
+            </span>
+          }
+          variant="borderless"
           value={model.value}
           popupMatchSelectWidth={false}
           options={(model.options || []).map((option) => ({
@@ -379,16 +390,18 @@ const UserCenterSelectItemView = observer(
 // Ant Design caches the hidden dropdown. Context lets availability checks observe every opening.
 const UserCenterOpenContext = React.createContext(false);
 
-const UserCenterDropdownPanel = (props: {
-  model: UserCenterTopbarActionModel;
-  open: boolean;
-  closeDropdown: () => void;
-}) => {
-  const { model, open, closeDropdown } = props;
+type UserCenterPanelProps =
+  | { inline: true; model: FlowModel; open?: never; closeDropdown?: never }
+  | { inline?: false; model: UserCenterTopbarActionModel; open: boolean; closeDropdown: () => void };
+
+export const UserCenterMenuPanel = (props: UserCenterPanelProps) => {
+  const { model, open = true, closeDropdown } = props;
+  const topbar = props.inline === true ? undefined : props.model;
   const { token } = theme.useToken();
   const [loading, setLoading] = useState(false);
   const [preparedItems, setPreparedItems] = useState<UserCenterItemModel[]>([]);
-  const menuOpen = useContext(UserCenterOpenContext);
+  const dropdownOpen = useContext(UserCenterOpenContext);
+  const menuOpen = props.inline || dropdownOpen;
   const [availability, setAvailability] = useState(new Map<UserCenterItemModel, boolean>());
 
   useEffect(() => {
@@ -396,26 +409,30 @@ const UserCenterDropdownPanel = (props: {
       return;
     }
 
-    let cancelled = false;
+    const controller = new AbortController();
+    const inlineItems = new Map<string, UserCenterItemModel>();
     setLoading(true);
     setPreparedItems([]);
 
     async function prepareItems() {
       try {
-        const items = await model.getPreparedItems(closeDropdown);
-        if (!cancelled) setPreparedItems(items);
+        const items = topbar
+          ? await topbar.getPreparedItems(closeDropdown)
+          : await prepareUserCenterItems(model, inlineItems, undefined, controller.signal);
+        if (!controller.signal.aborted) setPreparedItems(items);
       } catch (error) {
         console.error('[NocoBase] User center prepare failed.', error);
       } finally {
-        if (!cancelled) setLoading(false);
+        if (!controller.signal.aborted) setLoading(false);
       }
     }
     prepareItems();
 
     return () => {
-      cancelled = true;
+      controller.abort();
+      inlineItems.forEach((item) => item.remove());
     };
-  }, [closeDropdown, model, open]);
+  }, [closeDropdown, model, open, topbar]);
 
   useLayoutEffect(() => {
     // Keep the overlay stable during its exit animation. Clear old availability before the next opening paints.
@@ -442,7 +459,20 @@ const UserCenterDropdownPanel = (props: {
   const waiting = loading || (!items.length && preparedItems.some((item) => !availability.has(item)));
 
   return (
-    <div className={userCenterDropdownClassName} style={getUserCenterDropdownVars(token)}>
+    <div
+      className={userCenterDropdownClassName}
+      style={{
+        ...getUserCenterDropdownVars(token),
+        ...(props.inline && {
+          width: '100%',
+          minWidth: 0,
+          maxWidth: 'none',
+          padding: 0,
+          background: 'none',
+          boxShadow: 'none',
+        }),
+      }}
+    >
       {waiting ? (
         <div className="nb-user-center-loading">
           <Spin size="small" />
@@ -494,7 +524,7 @@ const UserCenterTopbarActionView = observer(
           placement="bottomRight"
           open={open}
           onOpenChange={setOpen}
-          dropdownRender={() => <UserCenterDropdownPanel model={model} open={open} closeDropdown={closeDropdown} />}
+          dropdownRender={() => <UserCenterMenuPanel model={model} open={open} closeDropdown={closeDropdown} />}
         >
           <span className={userCenterTriggerClassName}>{model.renderButton()}</span>
         </Dropdown>
@@ -512,115 +542,126 @@ export class UserCenterTopbarActionModel extends TopbarActionModel {
   testId = 'user-center-button';
   icon = (<UserOutlined />);
 
-  private async discoverItems() {
-    const subclasses = await this.flowEngine.getSubclassesOfAsync('UserCenterItemModel', (ModelClass) => {
-      return Boolean(getUserCenterItemClassId(ModelClass as typeof UserCenterItemModel));
-    });
-    const usedItemIds = new Set<string>();
-    const discovered: Array<{ itemId: string; ModelClass: typeof UserCenterItemModel; discoveryOrder: number }> = [];
-    let discoveryOrder = 0;
-
-    for (const [className, ModelClass] of subclasses) {
-      const itemId = getUserCenterItemClassId(ModelClass as typeof UserCenterItemModel);
-
-      if (!itemId) {
-        continue;
-      }
-
-      if (usedItemIds.has(itemId)) {
-        console.warn(`[NocoBase] Duplicate user center itemId '${itemId}' from '${className}' was ignored.`);
-        continue;
-      }
-
-      usedItemIds.add(itemId);
-      discovered.push({
-        itemId,
-        ModelClass: ModelClass as typeof UserCenterItemModel,
-        discoveryOrder: discoveryOrder++,
-      });
-    }
-
-    return discovered;
-  }
-
-  async getPreparedItems(closeDropdown: () => void) {
-    const discoveredItems = await this.discoverItems();
-    const nextItemIds = new Set(discoveredItems.map((item) => item.itemId));
-
-    for (const [itemId, cachedItem] of this.itemCache.entries()) {
-      if (!nextItemIds.has(itemId)) {
-        await cachedItem.destroy();
-        this.itemCache.delete(itemId);
-      }
-    }
-
-    const preparedEntries = await Promise.all(
-      discoveredItems.map(async (discoveredItem) => {
-        const cachedItem = this.itemCache.get(discoveredItem.itemId);
-
-        if (cachedItem && cachedItem.constructor !== discoveredItem.ModelClass) {
-          await cachedItem.destroy();
-          this.itemCache.delete(discoveredItem.itemId);
-        }
-
-        const item =
-          this.itemCache.get(discoveredItem.itemId) ||
-          this.flowEngine.createModel<UserCenterItemModel>({
-            use: discoveredItem.ModelClass,
-            uid: `user-center-item-${discoveredItem.itemId}`,
-          });
-
-        item.itemId = discoveredItem.itemId;
-        item.hidden = false;
-        item.ready = true;
-        item.setCloseDropdown(closeDropdown);
-        this.itemCache.set(discoveredItem.itemId, item);
-
-        return {
-          item,
-          discoveryOrder: discoveredItem.discoveryOrder,
-        };
-      }),
-    );
-
-    const prepareResults = await Promise.allSettled(
-      preparedEntries.map(async ({ item }) => {
-        await item.prepare();
-      }),
-    );
-    const aclData = this.context.acl?.data || {};
-    const allow = createAclSnippetAllow(aclData.snippets || [], !!aclData.allowAll);
-
-    return preparedEntries
-      .filter(({ item }, index) => {
-        const prepareResult = prepareResults[index];
-
-        if (prepareResult.status === 'rejected') {
-          console.error(`[NocoBase] User center item '${item.getItemId()}' prepare failed.`, prepareResult.reason);
-          return false;
-        }
-
-        if (!allow(item.aclSnippet)) {
-          return false;
-        }
-
-        return item.isReady() && item.isVisible();
-      })
-      .sort((left, right) => {
-        if (left.item.getSectionSort() !== right.item.getSectionSort()) {
-          return left.item.getSectionSort() - right.item.getSectionSort();
-        }
-
-        if ((left.item.sort || 0) !== (right.item.sort || 0)) {
-          return (left.item.sort || 0) - (right.item.sort || 0);
-        }
-
-        return left.discoveryOrder - right.discoveryOrder;
-      })
-      .map(({ item }) => item);
+  getPreparedItems(closeDropdown: () => void) {
+    return prepareUserCenterItems(this, this.itemCache, closeDropdown);
   }
 
   render() {
     return <UserCenterTopbarActionView model={this} />;
   }
+}
+
+async function discoverUserCenterItems(model: FlowModel) {
+  const subclasses = await model.flowEngine.getSubclassesOfAsync('UserCenterItemModel', (ModelClass) => {
+    return Boolean(getUserCenterItemClassId(ModelClass as typeof UserCenterItemModel));
+  });
+  const usedItemIds = new Set<string>();
+  const discovered: Array<{ itemId: string; ModelClass: typeof UserCenterItemModel; discoveryOrder: number }> = [];
+  let discoveryOrder = 0;
+
+  for (const [className, ModelClass] of subclasses) {
+    const itemId = getUserCenterItemClassId(ModelClass as typeof UserCenterItemModel);
+
+    if (!itemId) {
+      continue;
+    }
+
+    if (usedItemIds.has(itemId)) {
+      console.warn(`[NocoBase] Duplicate user center itemId '${itemId}' from '${className}' was ignored.`);
+      continue;
+    }
+
+    usedItemIds.add(itemId);
+    discovered.push({
+      itemId,
+      ModelClass: ModelClass as typeof UserCenterItemModel,
+      discoveryOrder: discoveryOrder++,
+    });
+  }
+
+  return discovered;
+}
+
+async function prepareUserCenterItems(
+  model: FlowModel,
+  itemCache: Map<string, UserCenterItemModel>,
+  closeDropdown?: () => void,
+  signal?: AbortSignal,
+) {
+  const discoveredItems = await discoverUserCenterItems(model);
+  if (signal?.aborted) return [];
+  const nextItemIds = new Set(discoveredItems.map((item) => item.itemId));
+
+  for (const [itemId, cachedItem] of itemCache.entries()) {
+    if (!nextItemIds.has(itemId)) {
+      cachedItem.remove();
+      itemCache.delete(itemId);
+    }
+  }
+
+  const preparedEntries = discoveredItems.map((discoveredItem) => {
+    const cachedItem = itemCache.get(discoveredItem.itemId);
+
+    if (cachedItem && cachedItem.constructor !== discoveredItem.ModelClass) {
+      cachedItem.remove();
+      itemCache.delete(discoveredItem.itemId);
+    }
+
+    const item =
+      itemCache.get(discoveredItem.itemId) ||
+      model.flowEngine.createModel<UserCenterItemModel>(
+        {
+          use: discoveredItem.ModelClass,
+          uid: closeDropdown ? `user-center-item-${discoveredItem.itemId}` : undefined,
+        },
+        { delegate: model.context },
+      );
+
+    item.itemId = discoveredItem.itemId;
+    item.hidden = false;
+    item.ready = true;
+    item.setCloseDropdown(closeDropdown);
+    itemCache.set(discoveredItem.itemId, item);
+
+    return {
+      item,
+      discoveryOrder: discoveredItem.discoveryOrder,
+    };
+  });
+
+  const prepareResults = await Promise.allSettled(
+    preparedEntries.map(async ({ item }) => {
+      await item.prepare();
+    }),
+  );
+  const aclData = model.context.acl?.data || {};
+  const allow = createAclSnippetAllow(aclData.snippets || [], !!aclData.allowAll);
+
+  return preparedEntries
+    .filter(({ item }, index) => {
+      const prepareResult = prepareResults[index];
+
+      if (prepareResult.status === 'rejected') {
+        console.error(`[NocoBase] User center item '${item.getItemId()}' prepare failed.`, prepareResult.reason);
+        return false;
+      }
+
+      if (!allow(item.aclSnippet)) {
+        return false;
+      }
+
+      return item.isReady() && item.isVisible();
+    })
+    .sort((left, right) => {
+      if (left.item.getSectionSort() !== right.item.getSectionSort()) {
+        return left.item.getSectionSort() - right.item.getSectionSort();
+      }
+
+      if ((left.item.sort || 0) !== (right.item.sort || 0)) {
+        return (left.item.sort || 0) - (right.item.sort || 0);
+      }
+
+      return left.discoveryOrder - right.discoveryOrder;
+    })
+    .map(({ item }) => item);
 }
