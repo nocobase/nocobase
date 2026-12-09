@@ -43,7 +43,7 @@ export interface ConnectionsRoutesOptions {
   readonly authorization: MiddlewareHandler;
   readonly service: DefaultConnectionsService;
   readonly integrations: IntegrationRegistry;
-  /** The application's public base path, such as `/main`, for the webhook address a integration is given. */
+  /** The application's public base path, such as `/main`, for the webhook address an integration is given. */
   readonly publicBasePath: () => string;
 }
 
@@ -426,7 +426,7 @@ export function createConnectionsRoutes(
       summary: 'Receive a webhook for a connection',
       operationId: 'integrationsReceiveWebhook',
       description:
-        'Reached without a credential: the integration verifies the request, then it is stored and answered at once and handled later from the inbox. A redelivered event is stored once. A integration may answer with its own body, such as a URL verification challenge.',
+        'Reached without a credential: the integration verifies the request, then it is stored and answered at once and handled later from the inbox. A redelivered event is stored once. An integration may answer with its own body, such as a URL verification challenge.',
       security: [],
       responses: {
         '200': dataResponse(WebhookReceiptSchema),

@@ -16,7 +16,7 @@ export interface IntegrationTitle {
 export type IntegrationSecretsDraft = Readonly<Record<string, string | null>>;
 
 /**
- * What the Connections page hands a integration's form. The page owns the name, the enabled switch, saving and testing;
+ * What the Connections page hands an integration's form. The page owns the name, the enabled switch, saving and testing;
  * the form edits only the integration's `settings` and secret fields, and reports each change.
  */
 export interface IntegrationFormProps {
@@ -34,7 +34,7 @@ export interface IntegrationFormProps {
   readonly secretsSet: readonly string[];
   /**
    * The capabilities switched on in the form, saved or not, so the form can tailor its setup steps (the permissions a
-   * token needs, the events a webhook sends) to them. Empty for a integration that declares none.
+   * token needs, the events a webhook sends) to them. Empty for an integration that declares none.
    */
   readonly capabilities: readonly string[];
   /** Field errors the server answered, keyed by field path such as `settings.team`. */
@@ -54,7 +54,7 @@ export interface IntegrationFamily {
   readonly title: IntegrationTitle;
 }
 
-/** What a integration plugin registers so its connections can be created and edited on the Connections page. */
+/** What an integration plugin registers so its connections can be created and edited on the Connections page. */
 export interface IntegrationFormDefinition {
   /** The integration id its server side registers, such as `discord`. */
   readonly id: string;
@@ -96,7 +96,7 @@ export interface IntegrationFormDefinition {
     t: (key: string, options?: Record<string, unknown>) => string,
   ) => string | null;
   /**
-   * Whether a connection's page has a Runs card; on without one. Off for a integration that has nothing scheduled, such as
+   * Whether a connection's page has a Runs card; on without one. Off for an integration that has nothing scheduled, such as
    * a chat integration whose messages are pushed to it, so that its only runs would be the tests its connection card
    * already shows the last of.
    */
@@ -142,7 +142,7 @@ export class DefaultIntegrationFormRegistry implements IntegrationFormRegistry {
 }
 
 /**
- * The client registry of integration forms. A integration plugin resolves it in its client ServiceProvider's `boot()` and
+ * The client registry of integration forms. An integration plugin resolves it in its client ServiceProvider's `boot()` and
  * registers its form; this plugin binds it in `register()`, so it is there by then.
  */
 export const integrationFormsToken: ServiceToken<IntegrationFormRegistry> =
@@ -164,21 +164,21 @@ export interface IntegrationTabProps {
 
 /**
  * A tab another plugin adds to a connection's page, between Connection and Runs, such as the messaging plugin's chats.
- * It shows on the page of a integration whose form registers one of its `purposes` (where the integration declares
+ * It shows on the page of an integration whose form registers one of its `purposes` (where the integration declares
  * capabilities, while one of them is switched on), ordered as the capability switches are.
  */
 export interface IntegrationTabDefinition {
   /** Unique among tabs, such as `messaging.chats`. */
   readonly id: string;
   readonly title: IntegrationTitle;
-  /** The purposes it serves; it shows for a integration whose form names one of them. */
+  /** The purposes it serves; it shows for an integration whose form names one of them. */
   readonly purposes: readonly string[];
   readonly Component: ComponentType<IntegrationTabProps>;
 }
 
 export interface IntegrationTabRegistry {
   register(definition: IntegrationTabDefinition): void;
-  /** The tabs for a integration's form, in the order they were registered. */
+  /** The tabs for an integration's form, in the order they were registered. */
   for(
     form: IntegrationFormDefinition | undefined,
   ): readonly IntegrationTabDefinition[];

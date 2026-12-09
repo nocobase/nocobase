@@ -144,7 +144,7 @@ function accountOf(
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/** What a integration calls the identity its connections sign in as: Account unless its form names it. */
+/** What an integration calls the identity its connections sign in as: Account unless its form names it. */
 function accountLabel(
   form: IntegrationFormDefinition | undefined,
   t: T,
@@ -155,7 +155,7 @@ function accountLabel(
 }
 
 /**
- * The name the page gives a integration's cards and pages: its family's, the service, when it has one, since the way it is
+ * The name the page gives an integration's cards and pages: its family's, the service, when it has one, since the way it is
  * connected shows in the page's description and the card's account line; else its own.
  */
 function nameOf(form: IntegrationFormDefinition, t: T): string {
@@ -278,7 +278,7 @@ export default function IntegrationsPage(): ReactElement {
       ?.scrollIntoView();
   }, [hash, loaded]);
 
-  // A integration can be connected when its server side is registered and a form for it is.
+  // An integration can be connected when its server side is registered and a form for it is.
   const creatable = useMemo(
     () =>
       (integrations.data?.data ?? [])
@@ -435,8 +435,8 @@ export default function IntegrationsPage(): ReactElement {
                   },
             ),
           ]
-            // In the order the integrations' plugins are registered, a integration's
-            // connections together; a integration with no form here goes last. The sort is stable, so a
+            // In the order the integrations' plugins are registered, an integration's
+            // connections together; an integration with no form here goes last. The sort is stable, so a
             // integration's connections keep the server's order, oldest first.
             .sort(
               (left, right) =>
@@ -444,7 +444,7 @@ export default function IntegrationsPage(): ReactElement {
             )}
         />
       )}
-      {/* A connection's page and a integration's connect page cover this one; they reload it when they change it. */}
+      {/* A connection's page and an integration's connect page cover this one; they reload it when they change it. */}
       <Outlet
         context={{ reload: connections.reload } satisfies ConnectionsOutlet}
       />
@@ -452,7 +452,7 @@ export default function IntegrationsPage(): ReactElement {
   );
 }
 
-/** One card of the list: a connection or a integration to connect, with the purposes that place it in groups. */
+/** One card of the list: a connection or an integration to connect, with the purposes that place it in groups. */
 interface ListItem {
   readonly key: string;
   readonly integration: string;
@@ -650,7 +650,7 @@ function missingOf(connection: ConnectionView): ReadonlySet<string> {
   );
 }
 
-/** What a integration's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
+/** What an integration's connection is for, as quiet tags at the top right of its card; one lacking a permission is marked. */
 function PurposeTags({
   purposes,
   form,
@@ -881,7 +881,7 @@ function ConnectionCard({
   );
 }
 
-/** A integration whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
+/** An integration whose plugin is enabled but which has no connection yet: the same card, with a button to connect it. */
 function IntegrationCard({
   form,
   integrationTitle,
@@ -1007,11 +1007,11 @@ interface ConnectionsOutlet {
   readonly reload: () => void;
 }
 
-// A connection's page and a integration's connect page: in the middle, as wide as the application's pages (`max-w-page`,
+// A connection's page and an integration's connect page: in the middle, as wide as the application's pages (`max-w-page`,
 // 1440px in the template's theme), with the list's padding.
 const PAGE = 'mx-auto flex w-full max-w-page flex-col gap-6 p-4 md:p-6';
 
-/** Route `/settings/integrations/connect/:integration`: connecting a integration through its form. */
+/** Route `/settings/integrations/connect/:integration`: connecting an integration through its form. */
 export function IntegrationConnectPage(): ReactElement {
   const { t } = useTranslation(INTEGRATIONS_NS);
   const { integration = '' } = useParams();
@@ -1283,7 +1283,7 @@ export function ConnectionDetailPage(): ReactElement {
 }
 
 /**
- * The header's trail on a connection's page and a integration's connect page: the connections list, then the integration by
+ * The header's trail on a connection's page and an integration's connect page: the connections list, then the integration by
  * name in place of the route's generic title. Until the integration is known the route's own trail shows.
  */
 function useIntegrationCrumb(
@@ -1336,7 +1336,7 @@ function ConnectionBody({
   readonly onChanged: () => void;
 }): ReactElement {
   const { t, i18n } = useTranslation(INTEGRATIONS_NS);
-  // What other plugins show for a integration of this purpose, such as its chats: a card each, between the form and the runs.
+  // What other plugins show for an integration of this purpose, such as its chats: a card each, between the form and the runs.
   // Where the integration declares capabilities, only for those the saved connection is switched on for: a connection with
   // chat off shows no chats.
   const switchedOn = tagsOf(connection, form, declared) ?? [];
@@ -1417,7 +1417,7 @@ function ConnectionBody({
   ) : null;
   // A form that places the webhook itself, beside its secrets, gets no second one below it.
   const editorWebhook = form?.webhookInForm ? null : webhook;
-  // A integration with nothing scheduled says so, and its page has no Runs card.
+  // An integration with nothing scheduled says so, and its page has no Runs card.
   const showsRuns = form?.runs !== false;
   const editor = editable ? (
     <ConnectionEditor
@@ -1849,7 +1849,7 @@ function ConnectionEditor({
         saved={saved.capabilities}
         disabled={busy}
       />
-      {/* A integration's form is its own field group: on a page as wide as this one its fields go two to a row, its
+      {/* An integration's form is its own field group: on a page as wide as this one its fields go two to a row, its
           setup steps across both. */}
       <FieldGroup className='md:*:data-[slot=field-group]:grid md:*:data-[slot=field-group]:grid-cols-2 md:*:data-[slot=field-group]:gap-x-6 [&>[data-slot=field-group]>details]:col-span-full'>
         {IntegrationForm ? (
@@ -2031,7 +2031,7 @@ function CapabilitySwitches({
 }
 
 /**
- * What a integration that declares no capabilities is for, such as a channel webhook that can only post: its form's
+ * What an integration that declares no capabilities is for, such as a channel webhook that can only post: its form's
  * purposes, shown like capabilities that are always on, so every connection's page says what it does. An editor sees
  * each with its switch on and locked, as the switchable ones look; nothing a test checks.
  */
@@ -2133,7 +2133,7 @@ function CapabilityList({
   );
 }
 
-/** A integration's icon, or its initial when it brings none. */
+/** An integration's icon, or its initial when it brings none. */
 function IntegrationMark({
   definition,
   title,
@@ -2151,7 +2151,7 @@ function IntegrationMark({
   );
 }
 
-/** A integration's mark inside its square: its icon, or the first letter of its title without one. */
+/** An integration's mark inside its square: its icon, or the first letter of its title without one. */
 function markOf(
   definition: IntegrationFormDefinition | undefined,
   title: string,
@@ -2198,7 +2198,7 @@ interface ConnectionWebhookView {
 }
 
 /**
- * Where the integration sends its webhooks; what its inbox holds shows with the runs. A integration form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
+ * Where the integration sends its webhooks; what its inbox holds shows with the runs. An integration form whose definition sets `webhookInForm` places it itself, with the secrets the webhook is signed or
  * verified with as its children, so the address and its secrets read as one; before the connection is saved it says
  * the address follows.
  */
@@ -2343,7 +2343,7 @@ function RunStateIcon({
 /**
  * What a connection's webhook inbox holds, above its runs: when a delivery last arrived, how many wait or failed, and
  * why the last one failed. Deliveries are not runs, so they are summed up here rather than listed. Shown once a
- * delivery has arrived, so a integration whose webhook is not set up shows only its runs.
+ * delivery has arrived, so an integration whose webhook is not set up shows only its runs.
  */
 function WebhookReceipts({
   connection,
@@ -2490,7 +2490,7 @@ function RunsList({
                   state={run.state}
                   label={t(`runs.states.${run.state}`)}
                 />
-                {/* A integration's own kind of run shows as it is named. */}
+                {/* An integration's own kind of run shows as it is named. */}
                 <span className='font-medium'>
                   {RUN_KINDS.has(run.kind)
                     ? t(`runs.kinds.${run.kind}`)

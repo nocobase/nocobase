@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const frFR: IntegrationsResource = {
   navigation: {
     integrations: 'Intégrations',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: 'Connexions',
     connectionsDescription:
       'Identifiants, état et exécutions de chaque connexion à une plateforme externe',

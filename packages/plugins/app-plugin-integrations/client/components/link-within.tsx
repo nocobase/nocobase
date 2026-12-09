@@ -1,6 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 
-/** A link to a integration's own pages, opened in a new tab. */
+/** A link to an integration's own pages, opened in a new tab. */
 function externalLink(href: string, children: string): ReactElement {
   return (
     <a

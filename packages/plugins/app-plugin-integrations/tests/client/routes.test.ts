@@ -1,24 +1,23 @@
+import { SYSTEM_SETTINGS_CATEGORIES } from '@nocobase/app-client/plugins';
 import { describe, expect, it } from 'vitest';
 
 import routes from '../../client/routes.js';
 
 describe('@nocobase/app-plugin-integrations client routes', () => {
-  it('declares the Integrations category and the Connections settings page behind its settings item', () => {
-    const declared = routes(undefined);
-    const [contribution] = declared;
+  it('puts the Integrations page in the System category behind its settings item', () => {
+    const [contribution] = routes(undefined);
     expect(contribution).toMatchObject({
-      routes: expect.arrayContaining([
-        expect.objectContaining({ name: 'integrations', category: true }),
+      routes: [
         expect.objectContaining({
           name: 'integrationsSettings',
-          parent: 'integrations',
-          path: '/integrations/connections',
+          parent: SYSTEM_SETTINGS_CATEGORIES.system,
+          path: '/integrations',
           authz: {
             resource: { type: 'settings', id: 'integrations' },
             action: 'read',
           },
         }),
-      ]),
+      ],
     });
   });
 

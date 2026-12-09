@@ -3,11 +3,13 @@ import type { LocaleResource } from '@nocobase/i18n';
 const enUS = {
   navigation: {
     integrations: 'Integrations',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: 'Connections',
     connectionsDescription:
       'Credentials, state and runs of every connection to an external integration',
     connectionDetail: 'Connection',
-    connectIntegration: 'Connect a integration',
+    connectIntegration: 'Connect an integration',
   },
   page: {
     connectHint: 'Fill in its credentials to connect this integration.',
@@ -17,7 +19,7 @@ const enUS = {
     loading: 'Loading connections…',
     loadFailed: 'The connections could not be loaded.',
     empty:
-      'No integrations to connect yet. Once a integration plugin such as Slack or GitHub is registered in the application, it appears here.',
+      'No integrations to connect yet. Once an integration plugin such as Slack or GitHub is registered in the application, it appears here.',
     otherGroup: 'Other',
     purposeSeparator: ' · ',
     integrationMissing: 'Integration plugin not registered',

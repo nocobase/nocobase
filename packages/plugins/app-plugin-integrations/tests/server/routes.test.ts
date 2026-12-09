@@ -101,7 +101,7 @@ describe('connections routes', () => {
     );
   });
 
-  test('lists what a integration can be switched on for, and keeps the capabilities a connection is created with', async ({
+  test('lists what an integration can be switched on for, and keeps the capabilities a connection is created with', async ({
     connection,
   }) => {
     const app = mount(createService(connection));

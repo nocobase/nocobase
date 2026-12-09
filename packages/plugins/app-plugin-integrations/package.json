@@ -1,8 +1,7 @@
 {
   "name": "@nocobase/app-plugin-integrations",
-  "private": true,
   "displayName": "Integrations",
-  "description": "Connections to external integrations: sealed credentials, connection tests, run records and a durable webhook inbox.",
+  "description": "Connects an application to third-party services: one page of integration cards, settings saved from the page into the application configuration, sealed credentials, connection tests, run records and a durable webhook inbox.",
   "version": "0.0.1",
   "type": "module",
   "prettier": "@nocobase/dev-config/prettier",
@@ -10,6 +9,17 @@
     "node": ">=24.0.0"
   },
   "sideEffects": false,
+  "nocobase": {
+    "pluginPolicy": "preinstall-and-enable",
+    "title": {
+      "en-US": "Integrations",
+      "zh-CN": "第三方集成"
+    },
+    "description": {
+      "en-US": "Third-party services the application connects to",
+      "zh-CN": "应用连接的第三方服务"
+    }
+  },
   "exports": {
     "./server": {
       "types": "./server/index.ts",
@@ -139,5 +149,10 @@
     "tw-animate-css": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nocobase/nocobase.git",
+    "directory": "packages/plugins/app-plugin-integrations"
   }
 }

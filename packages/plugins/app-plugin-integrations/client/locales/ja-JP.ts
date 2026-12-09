@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const jaJP: IntegrationsResource = {
   navigation: {
     integrations: '連携',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: '接続',
     connectionsDescription:
       '外部プラットフォームへの各接続の認証情報、状態、実行履歴',

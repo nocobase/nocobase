@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const viVN: IntegrationsResource = {
   navigation: {
     integrations: 'Tích hợp',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: 'Kết nối',
     connectionsDescription:
       'Thông tin xác thực, trạng thái và lần chạy của mỗi kết nối tới nền tảng bên ngoài',

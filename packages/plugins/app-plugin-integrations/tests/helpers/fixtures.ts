@@ -30,7 +30,7 @@ export function testSecrets(): SecretsService {
   });
 }
 
-/** A integration that records what it is asked, and fails while `failing` is set. */
+/** An integration that records what it is asked, and fails while `failing` is set. */
 export class FakeIntegration implements IntegrationDefinition {
   public readonly id: string = 'fake';
   public readonly secretFields: readonly string[] = ['token', 'signingSecret'];

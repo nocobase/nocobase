@@ -2,7 +2,9 @@ import type { IntegrationsResource } from './en-US.js';
 
 const zhTW: IntegrationsResource = {
   navigation: {
-    integrations: '整合',
+    integrations: '第三方整合',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: '連線',
     connectionsDescription: '對接外部平台的每個連線的憑證、狀態與執行紀錄',
     connectionDetail: '連接詳情',

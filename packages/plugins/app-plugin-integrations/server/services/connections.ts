@@ -995,7 +995,7 @@ export class DefaultConnectionsService implements ConnectionsService {
     const integration = connectionRow
       ? this.options.integrations.get(stringValue(connectionRow.platform))
       : undefined;
-    // A disabled connection, or a integration not registered in this process, keeps its events for later.
+    // A disabled connection, or an integration not registered in this process, keeps its events for later.
     if (
       !connectionRow ||
       !boolValue(connectionRow.enabled) ||

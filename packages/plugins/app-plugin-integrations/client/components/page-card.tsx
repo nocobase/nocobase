@@ -2,12 +2,12 @@ import { cn } from 'cn';
 import type { ReactElement, ReactNode } from 'react';
 
 export interface IntegrationsPageCardProps {
-  /** The mark in the square at its start, such as a integration's logo at `size-5`. */
+  /** The mark in the square at its start, such as an integration's logo at `size-5`. */
   readonly icon: ReactNode;
   readonly title: ReactNode;
-  /** At the top right, beside the title: a integration's purpose tags, or a state. */
+  /** At the top right, beside the title: an integration's purpose tags, or a state. */
   readonly aside?: ReactNode;
-  /** Dashed, as a integration not connected yet is drawn. */
+  /** Dashed, as an integration not connected yet is drawn. */
   readonly dashed?: boolean;
   /** Its lines, and a full-width button with `mt-auto` at its foot. */
   readonly children?: ReactNode;

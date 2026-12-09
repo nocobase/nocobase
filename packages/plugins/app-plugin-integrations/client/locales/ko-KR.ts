@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const koKR: IntegrationsResource = {
   navigation: {
     integrations: '연동',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: '연결',
     connectionsDescription:
       '외부 플랫폼과의 각 연결에 대한 자격 증명, 상태, 실행 기록',

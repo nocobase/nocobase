@@ -41,7 +41,7 @@ const randomSecret = (): string =>
   ).join('');
 
 /**
- * A write-only secret field for a integration's connection form: it shows whether a value is saved, never the value. Left
+ * A write-only secret field for an integration's connection form: it shows whether a value is saved, never the value. Left
  * empty, the saved value stays; Clear removes it on save.
  */
 export function IntegrationSecretInput({

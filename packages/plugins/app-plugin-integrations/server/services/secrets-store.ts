@@ -9,7 +9,7 @@ import type { DatabaseConnection } from '@nocobase/db';
 
 import { stringValue, type Row } from './rows.js';
 
-/** The purpose a integration's secrets are sealed for. */
+/** The purpose an integration's secrets are sealed for. */
 export function secretPurpose(integration: string): string {
   return `connections.${integration}`;
 }

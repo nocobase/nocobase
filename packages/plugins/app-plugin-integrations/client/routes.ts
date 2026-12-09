@@ -1,5 +1,6 @@
 import {
   defineSystemSettingsRoutes,
+  SYSTEM_SETTINGS_CATEGORIES,
   type AppClientRouteContribution,
   type AppClientRouteDefinition,
 } from '@nocobase/app-client/plugins';
@@ -8,12 +9,15 @@ import { Cable } from 'lucide-react';
 import { INTEGRATIONS_SETTINGS } from './constants.js';
 import type { IntegrationsClientOptions } from './options.js';
 
+/** Where the page is mounted, below the System settings path. */
+export const INTEGRATIONS_PATH = '/integrations';
+
 /**
- * The pages that cover the connections page: a connection's own page, and a integration's connect page. An application that
- * routes `IntegrationsPage` itself (`routes: false`) declares the same two children with the exported
- * `ConnectionDetailPage` and `IntegrationConnectPage`, at these paths, so the cards' links resolve.
+ * The pages that cover the integrations page: an integration's connect page, and a connection's own page. An
+ * application that routes `IntegrationsPage` itself (`routes: false`) declares the same two children with the exported
+ * `IntegrationConnectPage` and `ConnectionDetailPage`, at these paths, so the cards' links resolve.
  */
-const connectionsChildRoutes: readonly AppClientRouteDefinition[] = [
+const integrationsChildRoutes: readonly AppClientRouteDefinition[] = [
   {
     // Fixed segments before the connection's id.
     name: 'integrationsSettingsConnect',
@@ -42,9 +46,10 @@ const connectionsChildRoutes: readonly AppClientRouteDefinition[] = [
 ];
 
 /**
- * System settings › Integrations › Connections at `/settings/integrations`. Integrations is a category of this
- * plugin's own, which integration plugins join with `parent: 'integrations'`; an application renames, reorders or hides it
- * with `defineSettingsCategories()`, or leaves both out with `routes: false` and routes `IntegrationsPage` itself. The page checks the `integrations` settings item's `read`, as its endpoints do.
+ * System settings › System › Integrations at `/settings/integrations`, in the System category the application
+ * declares. An application renames, reorders or hides it with `defineSettingsCategories()`, or leaves it out with
+ * `routes: false` and routes `IntegrationsPage` itself. The page checks the `integrations` settings item's `read`, as
+ * its endpoints do.
  */
 export default function routes(
   options: IntegrationsClientOptions | undefined,
@@ -53,28 +58,22 @@ export default function routes(
   return [
     defineSystemSettingsRoutes([
       {
-        name: 'integrations',
-        category: true,
-        navigation: { title: 'navigation.integrations', order: 350 },
-        children: [],
-      },
-      {
-        parent: 'integrations',
+        parent: SYSTEM_SETTINGS_CATEGORIES.system,
         name: 'integrationsSettings',
-        path: '/integrations/connections',
+        path: INTEGRATIONS_PATH,
         auth: 'required',
         authz: {
           resource: { type: 'settings', id: INTEGRATIONS_SETTINGS },
           action: 'read',
         },
         navigation: {
-          title: 'navigation.connections',
-          description: 'navigation.connectionsDescription',
+          title: 'navigation.integrations',
+          description: 'navigation.integrationsDescription',
           icon: Cable,
         },
-        breadcrumb: { title: 'navigation.connections' },
+        breadcrumb: { title: 'navigation.integrations' },
         componentLoader: () => import('./pages/connections.js'),
-        children: connectionsChildRoutes,
+        children: integrationsChildRoutes,
       },
     ]),
   ];

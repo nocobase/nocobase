@@ -92,7 +92,7 @@ function FakeForm(props: IntegrationFormProps): ReactElement {
 
 // Every connection is a card in one list, at every width.
 const cards = async () => within(await screen.findByRole('list'));
-// The page that covers the list: a connection's own page, or a integration's connect page.
+// The page that covers the list: a connection's own page, or an integration's connect page.
 const childPage = async () => within(await screen.findByTestId('child'));
 /** Opens one of a connection page's tabs, and answers its panel. */
 const openTab = async (
@@ -427,7 +427,7 @@ describe('Connections settings page', () => {
     expect(page.queryByRole('button', { name: 'Save connection' })).toBeNull();
   });
 
-  it("opens a connection's page with its runs, a integration kind as named", async () => {
+  it("opens a connection's page with its runs, an integration kind as named", async () => {
     await renderPage(true, []);
     fireEvent.click(
       await (
@@ -455,7 +455,7 @@ describe('Connections settings page', () => {
       'aria-selected',
       'true',
     );
-    // A integration that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
+    // An integration that declares no capabilities shows what it is for as fixed ones, each switch on and locked.
     const fixed = page.getByRole('region', { name: 'Capabilities' });
     expect(
       within(fixed)
@@ -555,7 +555,7 @@ describe('Connections settings page', () => {
     expect(page.queryByText('chats section')).toBeNull();
   });
 
-  it('has no Runs card for a integration with nothing scheduled', async () => {
+  it('has no Runs card for an integration with nothing scheduled', async () => {
     const calls: ApiCall[] = [];
     await renderPage(true, calls, false);
     fireEvent.click(
@@ -674,7 +674,7 @@ describe('Connections settings page', () => {
     expect(await (await cards()).findByText('Not checked')).toBeInTheDocument();
   });
 
-  it('shows a integration with no connection yet, connects it on its page and opens the new connection', async () => {
+  it('shows an integration with no connection yet, connects it on its page and opens the new connection', async () => {
     grants.manage = true;
     const calls: ApiCall[] = [];
     await renderWithApp(pages, {
@@ -721,7 +721,7 @@ describe('Connections settings page', () => {
     });
     const list = await cards();
     expect(await list.findByText('Not connected')).toBeInTheDocument();
-    // A integration is connected from its own card; the page has no separate Add button.
+    // An integration is connected from its own card; the page has no separate Add button.
     expect(screen.queryByRole('button', { name: 'Add connection' })).toBeNull();
     expect(screen.queryByText(/No integrations to connect yet/)).toBeNull();
     fireEvent.click(list.getByRole('button', { name: 'Connect Connections' }));
@@ -765,7 +765,7 @@ describe('Connections settings page', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows a reader a integration with no connection but no way to connect it', async () => {
+  it('shows a reader an integration with no connection but no way to connect it', async () => {
     grants.manage = false;
     await renderWithApp(<IntegrationsPage />, {
       namespace: INTEGRATIONS_NS,
@@ -867,7 +867,7 @@ describe('Connections settings page', () => {
     const ways = await screen.findAllByRole('menuitem');
     expect(ways.map((way) => way.textContent)).toEqual([
       'ConnectionsChat · Notifications',
-      'Connect a integrationNotifications',
+      'Connect an integrationNotifications',
     ]);
     fireEvent.click(ways[1]);
     // The way's connect page, named for the service as its card is.
@@ -970,7 +970,7 @@ describe('Connections settings page', () => {
         chats.getAllByRole('listitem').map((item) => item.textContent),
       ).toEqual(['FWeb form', expect.stringMatching(/^CConnections/u)]),
     );
-    // A integration no group takes is under Other.
+    // An integration no group takes is under Other.
     const other = within(screen.getByRole('region', { name: 'Other' }));
     expect(other.getByText('Not connected')).toBeInTheDocument();
     // A group whose only card renders nothing has no card, and its styles hide it while it has none.
@@ -979,7 +979,7 @@ describe('Connections settings page', () => {
     expect(within(mail).queryAllByRole('listitem')).toHaveLength(0);
   });
 
-  it('says to register a integration plugin when there is none to connect', async () => {
+  it('says to register an integration plugin when there is none to connect', async () => {
     grants.manage = true;
     await renderWithApp(<IntegrationsPage />, {
       namespace: INTEGRATIONS_NS,

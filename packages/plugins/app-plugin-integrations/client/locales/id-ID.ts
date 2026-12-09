@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const idID: IntegrationsResource = {
   navigation: {
     integrations: 'Integrasi',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: 'Koneksi',
     connectionsDescription:
       'Kredensial, status, dan proses setiap koneksi ke integration eksternal',

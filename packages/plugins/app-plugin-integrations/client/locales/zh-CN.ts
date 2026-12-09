@@ -2,7 +2,8 @@ import type { IntegrationsResource } from './en-US.js';
 
 const zhCN: IntegrationsResource = {
   navigation: {
-    integrations: '集成',
+    integrations: '第三方集成',
+    integrationsDescription: '应用连接的第三方服务，以及每个服务的配置',
     connections: '连接',
     connectionsDescription: '对接外部平台的每个连接的凭据、状态和运行记录',
     connectionDetail: '连接详情',

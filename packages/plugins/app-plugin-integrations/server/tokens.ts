@@ -34,7 +34,7 @@ export interface ConnectionRecord {
   readonly updatedAt: Date;
 }
 
-/** Whether a connection has a capability switched on; a integration that declares none has none to switch. */
+/** Whether a connection has a capability switched on; an integration that declares none has none to switch. */
 export function hasCapability(
   connection: Pick<ConnectionRecord, 'capabilities'>,
   capability: string,
@@ -47,7 +47,7 @@ export interface OpenConnection extends ConnectionRecord {
   readonly secrets: Readonly<Record<string, string>>;
 }
 
-/** What a integration's test answers: who the credentials are, as the integration says. */
+/** What an integration's test answers: who the credentials are, as the integration says. */
 export interface ConnectionTestResult {
   readonly identity: Readonly<Record<string, unknown>>;
 }
@@ -94,7 +94,7 @@ export interface IncomingWebhook {
 
 /**
  * What the integration answers a webhook request it accepted: the delivery id that makes a redelivery a duplicate, and,
- * for a integration that expects one, the response body to answer with at once (such as a URL verification challenge).
+ * for an integration that expects one, the response body to answer with at once (such as a URL verification challenge).
  */
 export interface WebhookAcceptance {
   readonly externalId?: string | null;
@@ -121,7 +121,7 @@ export interface ConnectionWebhookHandler {
   handle(event: StoredWebhookEvent, connection: OpenConnection): Promise<void>;
 }
 
-/** What a integration plugin registers. */
+/** What an integration plugin registers. */
 export interface IntegrationDefinition {
   /** Stable id stored on every connection, such as `discord`. */
   readonly id: string;
@@ -211,7 +211,7 @@ export interface ConnectionsService {
   ): Promise<ConnectionRunOutcome>;
   /**
    * Verifies a webhook request with the connection's integration and stores it in the inbox, as the public webhook route
-   * does; a redelivery is stored once. For an application that keeps an older address a integration was configured with and
+   * does; a redelivery is stored once. For an application that keeps an older address an integration was configured with and
    * forwards it here. Throws `ConnectionsError` `CONNECTION_NOT_FOUND` (no enabled connection), `WEBHOOK_NOT_SUPPORTED` or
    * `WEBHOOK_REFUSED`.
    */

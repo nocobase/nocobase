@@ -3,6 +3,8 @@ import type { IntegrationsResource } from './en-US.js';
 const ruRU: IntegrationsResource = {
   navigation: {
     integrations: 'Интеграции',
+    integrationsDescription:
+      'Third-party services the application connects to, and how each one is set up',
     connections: 'Подключения',
     connectionsDescription:
       'Учётные данные, состояние и запуски каждого подключения к внешней платформе',

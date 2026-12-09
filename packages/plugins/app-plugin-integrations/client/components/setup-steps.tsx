@@ -11,7 +11,7 @@ export interface IntegrationSetupStepsProps {
   readonly children: ReactNode;
 }
 
-/** A integration's setup steps under a "Setup steps" heading that folds them away once the connection is saved. */
+/** An integration's setup steps under a "Setup steps" heading that folds them away once the connection is saved. */
 export function IntegrationSetupSteps({
   defaultOpen = true,
   children,

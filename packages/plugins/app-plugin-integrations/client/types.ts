@@ -29,7 +29,7 @@ export interface ConnectionCapabilityCheckView {
   readonly missing?: readonly string[];
 }
 
-/** Something a integration's connection can be switched on for, and whether a new one is. */
+/** Something an integration's connection can be switched on for, and whether a new one is. */
 export interface ConnectionCapabilityView {
   readonly id: string;
   readonly default: boolean;
