@@ -165,3 +165,81 @@ export const configNodeStatusReaderToken: ServiceToken<ConfigNodeStatusReader> =
 
 /** A node whose heartbeat is older than this counts as offline. */
 export const configNodeOfflineAfterMs: number = 3 * 60_000;
+
+export interface ConfigNodeView extends ConfigNodeStatus {
+  readonly online: boolean;
+  /** Whether the node runs the latest store revision. */
+  readonly applied: boolean;
+}
+
+export interface ConfigStatusWarning {
+  readonly code: string;
+  readonly message: string;
+}
+
+/** The cluster-wide configuration state built from the node status table, for the status API and `config status`. */
+export interface ConfigClusterStatus {
+  readonly storeRevision: string;
+  readonly notifier: {
+    readonly adapter: string;
+    readonly sharing: ConfigChangeNotifier['sharing'];
+  };
+  readonly nodes: {
+    readonly total: number;
+    readonly online: number;
+    readonly applied: number;
+    readonly pendingRestart: number;
+    readonly errors: number;
+  };
+  readonly deploymentRevisionDiverged: boolean;
+  readonly envRevisionDiverged: boolean;
+  readonly items: readonly ConfigNodeView[];
+  readonly warnings: readonly ConfigStatusWarning[];
+}
+
+export function summarizeConfigNodes(input: {
+  readonly storeRevision: string;
+  readonly nodes: readonly ConfigNodeStatus[];
+  readonly notifier: ConfigClusterStatus['notifier'];
+  readonly now?: Date;
+}): ConfigClusterStatus {
+  const now = (input.now ?? new Date()).getTime();
+  const items = [...input.nodes]
+    .sort((left, right) => left.nodeId.localeCompare(right.nodeId))
+    .map((node): ConfigNodeView => {
+      const online =
+        now - new Date(node.heartbeatAt).getTime() <= configNodeOfflineAfterMs;
+      return {
+        ...node,
+        online,
+        applied: node.storeRevision === input.storeRevision,
+      };
+    });
+  const online = items.filter((node) => node.online);
+  const distinct = (key: 'deploymentRevision' | 'envRevision') =>
+    new Set(online.map((node) => node[key])).size > 1;
+  const warnings: ConfigStatusWarning[] = [];
+  if (input.notifier.sharing === 'local' && online.length > 1)
+    warnings.push({
+      code: 'CONFIG_NOTIFIER_LOCAL',
+      message: `${online.length} instances are online, but the configuration notifier "${input.notifier.adapter}" reaches only its own process. Other instances apply changes at their next poll; register a shared notifier adapter and set config.notifier.adapter to apply them at once.`,
+    });
+  return {
+    storeRevision: input.storeRevision,
+    notifier: input.notifier,
+    nodes: {
+      total: items.length,
+      online: online.length,
+      applied: online.filter((node) => node.applied).length,
+      pendingRestart: online.filter(
+        (node) =>
+          node.pendingRestart.length > 0 || node.pendingRestartAll.length > 0,
+      ).length,
+      errors: online.filter((node) => node.errors.length > 0).length,
+    },
+    deploymentRevisionDiverged: distinct('deploymentRevision'),
+    envRevisionDiverged: distinct('envRevision'),
+    items,
+    warnings,
+  };
+}

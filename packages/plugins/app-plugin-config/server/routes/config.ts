@@ -1,0 +1,402 @@
+import { authenticationToken } from '@nocobase/app-plugin-authentication';
+import {
+  authorizationToken,
+  type AuthorizationEnv,
+} from '@nocobase/app-plugin-authorization';
+import {
+  AppConfigInvalidError,
+  type AppConfigAccessor,
+} from '@nocobase/app-server/config';
+import type { AppPluginApplication } from '@nocobase/app-server/plugins';
+import {
+  ApiError,
+  apiErrorHandler,
+  apiErrorResponse,
+  apiErrorResponses,
+  apiValidator,
+  cliRoute,
+  dataResponse,
+  defineApiRoutes,
+  describeRoute,
+  listResponse,
+  type AppApiRouteContribution,
+} from '@nocobase/app-server/router';
+import { describeAudit } from '@nocobase/audit';
+import { ConfigStoreError } from '@nocobase/config';
+import { Hono, type Context } from 'hono';
+
+import {
+  CONFIG_NAMESPACE,
+  configAccess,
+  type ConfigAccessAction,
+} from '../../shared/access.js';
+import { ConfigRestartError } from '../sync.js';
+import { configSyncToken } from '../tokens.js';
+import {
+  ConfigItemSchema,
+  ConfigListMetaSchema,
+  ConfigListQuery,
+  ConfigRestartBody,
+  ConfigRestartSchema,
+  ConfigStatusSchema,
+  ConfigUpdateBody,
+  ConfigUpdateSchema,
+  type ConfigItemView,
+} from './schemas.js';
+
+const tags = ['Config'];
+const agentOptOut =
+  'Application configuration includes deployment details; the built-in Agent does not read it unless an administrator grants it through an API key.';
+
+/** Errors the configuration store reports about the request itself. */
+const inputReasons = new Set([
+  'CONFIG_PATH_NOT_WRITABLE',
+  'CONFIG_PATH_INVALID',
+  'CONFIG_TYPE_MISMATCH',
+  'CONFIG_VALUE_NOT_LEAF',
+  'CONFIG_VALUE_TOO_LARGE',
+  'CONFIG_SECRET_REQUIRES_SEALED_STORE',
+  'CONFIG_STORE_FULL',
+  'CONFIG_STORE_DISABLED',
+]);
+
+/** Translates the configuration's own errors to the standard error body; anything else goes to `apiErrorHandler`. */
+export function configApiError(
+  error: unknown,
+  current?: () => string,
+): ApiError | undefined {
+  const fail = (
+    status: ConstructorParameters<typeof ApiError>[0]['status'],
+    reason: string,
+    message: string,
+    metadata?: Record<string, unknown>,
+  ) =>
+    new ApiError({
+      status,
+      reason,
+      domain: CONFIG_NAMESPACE,
+      message,
+      ...(metadata ? { metadata } : {}),
+    });
+  if (error instanceof AppConfigInvalidError)
+    return fail(
+      'INVALID_ARGUMENT',
+      'CONFIG_INVALID',
+      'The changed configuration does not pass its validation.',
+      {
+        paths: error.issues
+          .filter((issue) => issue.level === 'error')
+          .map((issue) => ({ path: issue.path, reason: 'invalid' })),
+        hint: 'Correct the listed paths and submit the changes again with dryRun first.',
+      },
+    );
+  if (error instanceof ConfigRestartError)
+    return error.code === 'CONFIG_RESTART_UNAVAILABLE'
+      ? fail('FAILED_PRECONDITION', error.code, error.message, {
+          hint: 'Restart every application instance by hand, for example through your process manager.',
+        })
+      : fail('ABORTED', error.code, error.message, {
+          hint: 'Nothing waits for a restart. Pass force: true to restart anyway.',
+        });
+  if (!(error instanceof ConfigStoreError)) return undefined;
+  if (error.code === 'CONFIG_REVISION_CONFLICT')
+    return fail('ABORTED', error.code, error.message, {
+      current: current?.(),
+      hint: 'Read GET /api/config again and resubmit against revision.store.',
+    });
+  if (error.code === 'CONFIG_STORE_UNAVAILABLE')
+    return fail('UNAVAILABLE', error.code, error.message, {
+      hint: 'Check the default database and apply pending migrations.',
+    });
+  if (inputReasons.has(error.code)) {
+    const details = Array.isArray(error.details)
+      ? error.details
+      : error.details
+        ? [error.details]
+        : [];
+    return fail(
+      error.code === 'CONFIG_STORE_DISABLED'
+        ? 'FAILED_PRECONDITION'
+        : 'INVALID_ARGUMENT',
+      error.code,
+      error.message,
+      {
+        paths: details.map((detail: { path: string; reason?: string }) => ({
+          path: detail.path,
+          reason: detail.reason ?? error.code,
+          ...(detail.reason && detail.reason !== error.code
+            ? { readonlyReason: detail.reason }
+            : {}),
+        })),
+        hint:
+          error.code === 'CONFIG_STORE_DISABLED'
+            ? 'Set config.store.type to database, or change the deployment file with nocobase config set --target file.'
+            : 'Read the items with GET /api/config; only items whose actions include set can be written.',
+      },
+    );
+  }
+  return fail('FAILED_PRECONDITION', error.code, error.message);
+}
+
+type Config = AppConfigAccessor &
+  Required<Pick<AppConfigAccessor, 'items' | 'revisions' | 'status'>>;
+
+const allow =
+  (action: ConfigAccessAction) =>
+  async <E extends AuthorizationEnv>(
+    context: Context<E>,
+    next: () => Promise<void>,
+  ): Promise<void> => {
+    await authzOf(context).require(configAccess(action));
+    await next();
+  };
+
+function authzOf<E extends AuthorizationEnv>(
+  context: Context<E>,
+): AuthorizationEnv['Variables']['authz'] {
+  return (context.var as AuthorizationEnv['Variables']).authz;
+}
+
+function asList(value: string | string[] | undefined): readonly string[] {
+  return value === undefined ? [] : Array.isArray(value) ? value : [value];
+}
+
+function actor<E extends AuthorizationEnv>(context: Context<E>): string | undefined {
+  return authzOf(context).identity.principal.id;
+}
+
+/** `GET`, `PATCH /api/config`, `GET /api/config/status` and `POST /api/config/restart`. */
+const route: AppApiRouteContribution<AppPluginApplication> =
+  defineApiRoutes<AppPluginApplication>((app) => {
+    const { container } = app;
+    const router = new Hono<AuthorizationEnv>();
+    if (
+      !container.has(authenticationToken) ||
+      !container.has(authorizationToken) ||
+      !container.has(configSyncToken)
+    )
+      return new Hono();
+    const config = app.config as Config;
+    const sync = () => container.resolve(configSyncToken);
+    const authentication = container.resolve(authenticationToken);
+    const authorization = container.resolve(authorizationToken);
+
+    router
+      .onError((error, context) => {
+        const translated = configApiError(
+          error,
+          () => config.status().revision,
+        );
+        return apiErrorHandler(translated ?? error, context);
+      })
+      .get(
+        '/config',
+        authentication.required(),
+        authorization.middleware(),
+        allow('read'),
+        describeRoute({
+          tags,
+          summary: 'List the application configuration',
+          operationId: 'configGet',
+          'x-agent-read-opt-out': agentOptOut,
+          ...cliRoute({
+            command: 'config items',
+            action: 'config.application/read',
+            columns: ['path', 'value', 'source', 'status'],
+          }),
+          description:
+            'Lists every configuration leaf with the value the application resolves, where it comes from, its value without the store (`baseValue`), its `status` and the store operations the caller may perform (`actions`). Secrets and connection credentials are `[redacted]`. The list is bounded and not paged; `meta.total` counts the filtered items, `meta.revision.store` is the revision to pass as `expectedRevision`. Requires `settings:config.application` `read`; without `update`, every item is read-only with `readonlyReason: noPermission`.',
+          responses: {
+            200: listResponse(ConfigItemSchema, ConfigListMetaSchema),
+            ...apiErrorResponses,
+          },
+        }),
+        apiValidator('query', ConfigListQuery),
+        async (context) => {
+          const query = context.req.valid('query');
+          const sections = asList(query.section);
+          const paths = asList(query.path);
+          const canUpdate = await context
+            .get('authz')
+            .can(configAccess('update'));
+          const items = config
+            .items()
+            .map(
+              ({
+                storeWritable,
+                stored,
+                readonlyReason,
+                ...item
+              }): ConfigItemView => {
+                const permitted = canUpdate && storeWritable;
+                const reason = canUpdate
+                  ? readonlyReason
+                  : item.editable
+                    ? 'noPermission'
+                    : readonlyReason;
+                return {
+                  ...item,
+                  editable: item.editable && canUpdate,
+                  ...(reason ? { readonlyReason: reason } : {}),
+                  actions: permitted
+                    ? stored
+                      ? ['set', 'reset']
+                      : ['set']
+                    : [],
+                };
+              },
+            )
+            .filter(
+              (item) =>
+                (sections.length === 0 ||
+                  sections.includes(item.path.split('.')[0])) &&
+                (paths.length === 0 ||
+                  paths.some(
+                    (path) =>
+                      item.path === path || item.path.startsWith(`${path}.`),
+                  )) &&
+                (query.editable === undefined ||
+                  item.editable === (query.editable === 'true')) &&
+                (query.status === undefined || item.status === query.status),
+            );
+          const status = config.status();
+          return context.json({
+            data: items,
+            meta: {
+              total: items.length,
+              revision: config.revisions(),
+              status: {
+                store: status.store,
+                pendingRestart: status.pendingRestart,
+                pendingRestartAll: status.pendingRestartAll,
+                // Issue messages pass the configuration's redaction; the issue's fix is left out.
+                errors: status.errors.map(({ path, message }) => ({
+                  path,
+                  message,
+                })),
+                warnings: status.warnings,
+              },
+            },
+          });
+        },
+      )
+      .patch(
+        '/config',
+        authentication.required(),
+        authorization.middleware(),
+        // The configuration records config.update itself, once per committed write and never for a dry run.
+        describeAudit(false),
+        allow('update'),
+        describeRoute({
+          tags,
+          summary: 'Change the application configuration',
+          operationId: 'configUpdate',
+          ...cliRoute({
+            command: 'config update',
+            action: 'config.application/update',
+          }),
+          description:
+            'Writes up to 100 changes to the configuration store in one revision, or previews them with `dryRun`. A `set` whose value is `[redacted]` leaves that secret unchanged; `unset` removes the stored value so the default applies again. Read `takesEffect` in the result: only `now` means the running instance uses the new values; `shadowed` means a higher layer, such as an environment variable named in `hint`, keeps its value. Other instances apply the change when notified, or at their next poll. Requires `settings:config.application` `update`.',
+          responses: {
+            200: dataResponse(ConfigUpdateSchema),
+            ...apiErrorResponses,
+            400: apiErrorResponse(
+              400,
+              'A path is read-only or a value is invalid (`metadata.paths`), or the store is disabled (`CONFIG_STORE_DISABLED`).',
+            ),
+            409: apiErrorResponse(
+              409,
+              'The store changed since `expectedRevision` (`CONFIG_REVISION_CONFLICT`); `metadata.current` is the current revision.',
+            ),
+            503: apiErrorResponse(
+              503,
+              'The configuration store cannot be reached (`CONFIG_STORE_UNAVAILABLE`).',
+            ),
+          },
+        }),
+        apiValidator('json', ConfigUpdateBody),
+        async (context) => {
+          const { changes, expectedRevision, dryRun } =
+            context.req.valid('json');
+          const data = await sync().update(
+            changes.map((change) =>
+              change.op === 'set'
+                ? {
+                    op: 'set' as const,
+                    path: change.path,
+                    value: change.value as never,
+                  }
+                : { op: 'unset' as const, path: change.path },
+            ),
+            { expectedRevision, dryRun, actor: actor(context) },
+          );
+          return context.json({ data });
+        },
+      )
+      .get(
+        '/config/status',
+        authentication.required(),
+        authorization.middleware(),
+        allow('read'),
+        describeRoute({
+          tags,
+          summary: 'Report the configuration state of every instance',
+          operationId: 'configStatus',
+          'x-agent-read-opt-out': agentOptOut,
+          ...cliRoute({
+            command: 'config nodes',
+            action: 'config.application/read',
+          }),
+          description:
+            'Summarizes the node status table: how many instances are online, run the latest store revision, wait for a restart or report errors, whether their deployment or environment layers differ, and a warning when several instances run with a notifier that reaches only its own process. Requires `settings:config.application` `read`.',
+          responses: {
+            200: dataResponse(ConfigStatusSchema),
+            ...apiErrorResponses,
+          },
+        }),
+        async (context) => context.json({ data: await sync().status() }),
+      )
+      .post(
+        '/config/restart',
+        authentication.required(),
+        authorization.middleware(),
+        // The configuration records config.restart with its scope and paths.
+        describeAudit(false),
+        allow('update'),
+        describeRoute({
+          tags,
+          summary: 'Restart instances for settings waiting for a restart',
+          operationId: 'configRestart',
+          ...cliRoute({
+            command: 'config restart',
+            action: 'config.application/update',
+          }),
+          description:
+            'Asks the registered restart orchestrator, such as the Host, to restart instances and answers `202` once it accepted. `auto` restarts all instances when a waiting setting needs it and one at a time otherwise. Without an orchestrator, restart the instances by hand. Requires `settings:config.application` `update`.',
+          responses: {
+            202: dataResponse(ConfigRestartSchema, 'Restart requested.'),
+            ...apiErrorResponses,
+            400: apiErrorResponse(
+              400,
+              'No restart orchestrator is registered (`CONFIG_RESTART_UNAVAILABLE`); restart the instances by hand.',
+            ),
+            409: apiErrorResponse(
+              409,
+              'No setting waits for a restart (`CONFIG_RESTART_NOT_NEEDED`); pass `force` to restart anyway.',
+            ),
+          },
+        }),
+        apiValidator('json', ConfigRestartBody),
+        async (context) => {
+          const body = context.req.valid('json');
+          const data = await sync().restart({
+            ...body,
+            actor: actor(context),
+          });
+          return context.json({ data }, 202);
+        },
+      );
+    return new Hono().route('/', router);
+  });
+
+export default route;

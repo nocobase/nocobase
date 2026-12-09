@@ -1,6 +1,13 @@
 import { databaseManagerToken } from '@nocobase/db';
 import { ServiceProvider } from '@nocobase/service-provider';
-import { configStoreToken } from '@nocobase/app-server/config';
+import {
+  configNodeStatusReaderToken,
+  configNotifierToken,
+  configStoreToken,
+  restartOrchestratorToken,
+  type AppConfigStoreSettings,
+} from '@nocobase/app-server/config';
+import { loggingToken } from '@nocobase/app-server/logging';
 import type { AppPluginApplication } from '@nocobase/app-server/plugins';
 import {
   createSecretsTableStore,
@@ -12,6 +19,8 @@ import {
   configSealingPurpose,
   createDatabaseConfigStore,
 } from '../store.js';
+import { ConfigSyncService, createNodeStatusReader } from '../sync.js';
+import { configSyncToken } from '../tokens.js';
 
 export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
   public readonly name: string = '@nocobase/app-plugin-config';
@@ -27,6 +36,29 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
     // Register a lazy store before the database provider migrates its default connection.
     if (config.get('database.default') === 'none' || !config.get('database'))
       return;
+    container.singleton(configNodeStatusReaderToken, () =>
+      createNodeStatusReader(connection),
+    );
+    container.singleton(configSyncToken, () => {
+      const settings = config.get<AppConfigStoreSettings>('config') ?? {};
+      const logger = container.has(loggingToken)
+        ? container.resolve(loggingToken).getLogger('config')
+        : undefined;
+      return new ConfigSyncService({
+        config: config as ConstructorParameters<
+          typeof ConfigSyncService
+        >[0]['config'],
+        connection,
+        notifier: () => container.resolve(configNotifierToken),
+        orchestrator: () =>
+          container.has(restartOrchestratorToken)
+            ? container.resolve(restartOrchestratorToken)
+            : undefined,
+        nodeId: settings.node?.id,
+        pollIntervalMs: settings.sync?.pollIntervalMs ?? 30_000,
+        logger,
+      });
+    });
     container.singleton(configStoreToken, () =>
       createDatabaseConfigStore({
         connection,
@@ -50,5 +82,19 @@ export class ConfigProvider extends ServiceProvider<AppPluginApplication> {
         connection,
       }),
     );
+  }
+
+  public override async start(): Promise<void> {
+    // Node status and change announcements only matter while this plugin's store is the one in use.
+    if (
+      !this.app.container.has(configSyncToken) ||
+      this.app.config.status?.().store.name !== 'database'
+    )
+      return;
+    await this.app.container.resolve(configSyncToken).start();
+  }
+
+  public override async shutdown(): Promise<void> {
+    await this.app.container.resolveIfCreated(configSyncToken)?.shutdown();
   }
 }
