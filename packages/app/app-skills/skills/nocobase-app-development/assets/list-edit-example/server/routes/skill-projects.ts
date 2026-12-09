@@ -84,7 +84,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'skillProjectsList',
       summary: 'List projects',
       security: agentReadSecurity,
-      ...cliRoute({ command: 'projects:list', action: agentReadAction }),
+      ...cliRoute({ command: 'projects list', action: agentReadAction }),
       description:
         'Requires skill-projects page access. Returns at most 100 records whose name contains `q`, ordered by ascending ID or by `sort=name` and `order`, with the matching total.',
       responses: { 200: listResponse(Project), ...apiErrorResponses },
@@ -102,7 +102,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
       summary: 'Count projects',
       'x-agent-read-opt-out':
         'The dashboard uses this count. The agent can read the same total from the project list.',
-      ...cliRoute({ command: 'projects:summary' }),
+      ...cliRoute({ command: 'projects summary' }),
       description:
         'Requires skill-projects page access. Returns the total number of projects regardless of any list search.',
       responses: {
@@ -121,7 +121,7 @@ export const skillProjectsRoutes = defineApiRoutes(async (app: Application) => {
       operationId: 'skillProjectsGet',
       summary: 'Read a project',
       security: agentReadSecurity,
-      ...cliRoute({ command: 'projects:get', action: agentReadAction }),
+      ...cliRoute({ command: 'projects get', action: agentReadAction }),
       responses: { 200: dataResponse(Project), ...apiErrorResponses },
     }),
     apiValidator('param', Params),

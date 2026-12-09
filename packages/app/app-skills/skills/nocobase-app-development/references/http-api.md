@@ -348,7 +348,7 @@ router.get(
     summary: 'List orders',
     operationId: 'listOrders',
     security: [{ cookieAuth: [] }, { apiKeyAuth: [] }, { runToken: [] }],
-    ...cliRoute({ command: 'orders:list', action: 'orders/read' }),
+    ...cliRoute({ command: 'orders list', action: 'orders/read' }),
     responses: { 200: listResponse(OrderSchema), ...apiErrorResponses },
   }),
   listOrders,
