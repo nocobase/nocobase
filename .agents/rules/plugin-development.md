@@ -21,7 +21,7 @@ Follow the shared [ejectable units guide](../../packages/app/app-skills/skills/n
 
 Keep one API operation per file and its authentication and authorization in that file. Test every listed route in isolation, including the expected anonymous response for operations that intentionally allow access before sign-in. Verify the manifest with `validateEjectableManifest()` and use `nocobase plugin eject` in a Default application to check that a copied endpoint and, when the plugin owns a page, a copied page take over at their original URLs.
 
-Publish the listed units and their required `client/` and `server/` source. Published client imports resolve to TypeScript with declarations in `dist/`, and server runtime imports resolve to compiled output. Omit compiled client JavaScript and the root `database/` directory. Run the scoped `scripts/pack-check.mjs` check on the resulting packages.
+Publish the listed units and their required `client/` and `server/` source. Published client imports resolve to TypeScript with declarations in `dist/`, and server runtime imports resolve to compiled output. Omit compiled client JavaScript and the root `database/` directory. Build the plugin, then run `PACK_CHECK_PREBUILT=1 PACK_CHECK_PACKAGES=@nocobase/app-plugin-users pnpm pack:check` from the repository root with its own package name (several as a comma-separated list): it packs only those packages and reuses their `dist`.
 
 ## Dependencies, UI and validation
 
