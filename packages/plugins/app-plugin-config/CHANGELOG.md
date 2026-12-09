@@ -1,7 +1,7 @@
 # @nocobase/app-plugin-config
 
-## 0.0.1
+## 0.1.0-beta.0
 
-### Patch Changes
+### Minor Changes
 
-- Add the initial plugin scaffold.
+- Persist application configuration overrides in the default database with revision checks and sealed sensitive values.
