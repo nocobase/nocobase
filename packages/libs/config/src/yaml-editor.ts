@@ -104,12 +104,23 @@ export function applyConfigChanges(
       const node: unknown = parent.get(part, true);
       if (isMap(node)) {
         parent = node;
-      } else if (!parent.has(part)) {
+      } else if (
+        !parent.has(part) ||
+        (change.op === 'set' && isScalar(node) && node.value === null)
+      ) {
         if (change.op === 'unset') {
           parent = undefined;
           break;
         }
         const child = document.createNode({});
+        if (isScalar(node)) {
+          // Keep the original value comments above the new children.
+          child.commentBefore =
+            [node.commentBefore, node.comment].filter(Boolean).join('\n') ||
+            undefined;
+          child.spaceBefore = node.spaceBefore;
+          child.anchor = node.anchor;
+        }
         parent.set(part, child);
         parent = child;
       } else {

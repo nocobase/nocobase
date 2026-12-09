@@ -26,7 +26,6 @@ export default class AppConfigGet extends AppCommand {
         loadRuntime: () =>
           appContextOf(this).loadRuntime({ prepareDatabaseDrivers: false }),
       });
-      this.setStatus('success-noop');
       for (const item of result.items) {
         this.log(
           `${item.path} = ${JSON.stringify(item.value)} (${item.variable ?? item.source})`,
