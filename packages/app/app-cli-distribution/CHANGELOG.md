@@ -1,5 +1,16 @@
 # @nocobase/app-cli-distribution
 
+## 0.1.0-beta.4
+
+### Minor Changes
+
+- 10b7ca8: Allow applications to mount the CLI distribution manifest, platform resolution, and archive download endpoints individually with their existing authorization and response formats.
+
+### Patch Changes
+
+- Updated dependencies [c48fc3c]
+  - @nocobase/app-server@5.0.0-beta.17
+
 ## 0.1.0-beta.3
 
 ### Minor Changes
