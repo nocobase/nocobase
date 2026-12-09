@@ -224,7 +224,15 @@ function StatusChart({
                 width={32}
               />
               <ChartTooltip content={<ChartTooltipContent />} />
-              <Bar dataKey='count' fill='var(--color-count)' radius={4} />
+              {/* Recharts splits the width evenly between categories, so a few categories in a wide card make
+                  very wide bars. maxBarSize caps them at 48 px, centered in their slots with room between them;
+                  with many categories the bars stay narrower than the cap. Set it on every Bar, vertical or horizontal. */}
+              <Bar
+                dataKey='count'
+                fill='var(--color-count)'
+                radius={4}
+                maxBarSize={48}
+              />
             </BarChart>
           </ChartContainer>
         )}
