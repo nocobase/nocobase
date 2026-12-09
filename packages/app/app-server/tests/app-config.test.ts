@@ -350,6 +350,68 @@ describe('runtime configuration', () => {
     );
   });
 
+  it('hides short values below a declared secret object but keeps messages below secret-looking names', async () => {
+    const config = new AppConfig();
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        [
+          'feature',
+          defineAppConfig({
+            defaults: {},
+            secret: ['credentials'],
+            validate: (
+              value: {
+                credentials: { code: string };
+                emailAndPassword: { disableSignUp: unknown };
+              },
+              context,
+            ) => {
+              const { code } = value.credentials;
+              context.error('credentials.code', `code ${code} is rejected.`, {
+                fix: `Replace ${code}.`,
+              });
+              context.warning('', `ref-${code}! looks reused.`, {
+                fix: `Rotate key${code}.`,
+              });
+              if (typeof value.emailAndPassword.disableSignUp !== 'boolean')
+                context.error(
+                  'emailAndPassword.disableSignUp',
+                  'must be true or false.',
+                );
+            },
+          }).rules!,
+        ],
+      ]),
+    );
+    config.mergeDefaults({
+      feature: {
+        credentials: { code: 'x9z' },
+        emailAndPassword: { disableSignUp: 'yes' },
+      },
+    });
+    const issues = await config.validate();
+    expect(JSON.stringify(issues)).not.toContain('x9z');
+    expect(issues).toEqual([
+      {
+        level: 'error',
+        path: 'feature.credentials.code',
+        message: 'has an invalid value.',
+      },
+      {
+        level: 'warning',
+        path: 'feature',
+        message: 'ref-[redacted]! looks reused.',
+        fix: 'Rotate key[redacted].',
+      },
+      {
+        level: 'error',
+        path: 'feature.emailAndPassword.disableSignUp',
+        message: 'must be true or false.',
+      },
+    ]);
+  });
+
   it.each([7654321, 123])(
     'never echoes the numeric secret %s in validation diagnostics',
     async (pin) => {

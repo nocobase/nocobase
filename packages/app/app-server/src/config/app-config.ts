@@ -711,10 +711,17 @@ export class AppConfig {
       )
         return;
       secrets.add(text);
-      if (ownField || text.length >= minimumEmbeddedSecret) anywhere.add(text);
-      // Only the field's own secret gets a value-free message; a value below a secret-named parent, such as a flag
-      // under `emailAndPassword`, keeps the validator's message.
-      if (ownField && text.length < minimumEmbeddedSecret)
+      // A string below an object the section declares secret, such as `credentials.code`, is as protected as a
+      // declared field. A value only below a parent whose name looks secret, such as a flag under `emailAndPassword`,
+      // is masked as a whole value and keeps the validator's message.
+      const protectedValue =
+        ownField ||
+        (typeof entry === 'string' &&
+          declared !== undefined &&
+          isSecret(declared, parts.join('.')));
+      if (protectedValue || text.length >= minimumEmbeddedSecret)
+        anywhere.add(text);
+      if (protectedValue && text.length < minimumEmbeddedSecret)
         shortSecretPaths.add(key);
     };
     collect(values, '');
