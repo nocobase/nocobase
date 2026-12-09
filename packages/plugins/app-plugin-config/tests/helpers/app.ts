@@ -19,6 +19,7 @@ import {
   defineAppRuntime,
   resolveAppRuntime,
   startApplicationInScope,
+  type AppScope,
 } from '@nocobase/app-server/runtime';
 import {
   createStandaloneServer,
@@ -67,6 +68,7 @@ export const definition = defineAppRuntime({
 export const start = (
   options: StandaloneServerOptions,
   providers: readonly AppPluginProviderConstructor[] = [],
+  scopeOverrides?: Partial<AppScope>,
 ) =>
   createStandaloneServer({
     ...options,
@@ -78,7 +80,10 @@ export const start = (
     },
     appRuntime: definition,
     async createServer(scope) {
-      const runtime = await resolveAppRuntime(definition, scope);
+      const runtime = await resolveAppRuntime(
+        definition,
+        scopeOverrides ? { ...scope, ...scopeOverrides } : scope,
+      );
       const app = createAppFromRuntime(runtime);
       app.addServiceProviders([
         DatabaseProvider,

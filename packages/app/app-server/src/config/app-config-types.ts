@@ -254,4 +254,9 @@ export interface AppConfigRuntimeHooks {
     readonly revision: string;
     readonly changed: readonly string[];
   }) => void | Promise<void>;
+  /**
+   * Runs after every `reload()`, whether it reconciled changes or refused an invalid snapshot. A failure is logged as
+   * a warning and never fails the reload.
+   */
+  readonly afterReload?: () => void | Promise<void>;
 }

@@ -355,6 +355,66 @@ describe('runtime configuration', () => {
     expect(config.get('feature.count')).toBe(2);
   });
 
+  it('redacts secret-looking mapping keys in preview shadowed paths', async () => {
+    const dir = directory();
+    const deployment = path.join(dir, 'config.yml');
+    const storePath = path.join(dir, 'config-store.yml');
+    writeFileSync(
+      deployment,
+      'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
+    );
+    const config = new AppConfig().loadFile(deployment);
+    await config.loadAll();
+    const feature = defineAppConfig({
+      defaults: { apiKeys: { 'sk-marker-secret': false } },
+      writable: true,
+    });
+    config.defineSections(new Map([['feature', feature.rules!]]));
+    config.mergeDefaults({
+      feature: { apiKeys: { 'sk-marker-secret': false } },
+    });
+    const store = createFileConfigStore(storePath, { isSecret: () => false });
+    writeFileSync(
+      storePath,
+      'feature:\n  apiKeys:\n    sk-marker-secret: true\n',
+    );
+    await config.attachStore(store);
+    const candidate = path.join(dir, 'candidate.yml');
+    writeFileSync(
+      candidate,
+      'feature:\n  apiKeys:\n    sk-marker-secret: false\n',
+    );
+    const preview = await config.preview(candidate);
+    expect(JSON.stringify(preview.shadowed)).not.toContain('sk-marker-secret');
+    expect(preview.shadowed).toContainEqual({
+      path: 'feature.apiKeys',
+      by: 'store',
+    });
+  });
+
+  it('runs afterReload after reload without failing the reload when the hook throws', async () => {
+    const { config, store, deployment } = await fixture();
+    await config.attachStore(store);
+    const afterReload = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error('hook boom'));
+    config.setRuntimeHooks({ afterReload });
+
+    writeFileSync(deployment, 'feature:\n  count: 6\n');
+    await expect(config.reload()).resolves.toMatchObject({
+      changedNamespaces: ['feature'],
+    });
+    expect(afterReload).toHaveBeenCalledTimes(1);
+
+    writeFileSync(deployment, 'feature:\n  count: 7\n');
+    await expect(config.reload()).resolves.toMatchObject({
+      changedNamespaces: ['feature'],
+    });
+    expect(afterReload).toHaveBeenCalledTimes(2);
+    expect(config.get('feature.count')).toBe(7);
+  });
+
   it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
     const { config, store, storePath } = await fixture();
     writeFileSync(storePath, 'feature:\n  count: 3\n');
