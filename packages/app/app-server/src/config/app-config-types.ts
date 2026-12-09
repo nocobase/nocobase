@@ -57,6 +57,7 @@ export interface AppConfigAccessor {
   isSensitive?(path: string, value?: unknown): boolean;
   assertSeparateStoreFile?(filePath: string): void;
   setRuntimeHooks?(hooks: AppConfigRuntimeHooks): void;
+  overrideRuntimeValues?(values: ConfigMap): void;
   mergeDefaults(values: ConfigMap): void;
   get<TValue = unknown>(key: string): TValue | undefined;
   raw(): ConfigMap;
@@ -110,7 +111,7 @@ export interface AppConfigDeploymentLayer {
 }
 
 export type AppConfigProvenance =
-  | { readonly source: 'defaults' | 'store' }
+  | { readonly source: 'defaults' | 'store' | 'runtime' }
   | { readonly source: 'deployment'; readonly sourceName: string }
   | { readonly source: 'env'; readonly variable?: string };
 

@@ -28,7 +28,7 @@ export function declarationIssues(
   rules: AppConfigRules,
   value: unknown,
   defaults: unknown,
-  overrides: unknown,
+  explicitValues: unknown,
 ): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const add = (
@@ -88,10 +88,10 @@ export function declarationIssues(
     for (const field of Object.keys(entry)) {
       const fieldPath = `${path}.${field}`;
       // Switching an entry's discriminator does not remove its code defaults from the merge. Those defaults
-      // belong to the old variant. Diagnose only fields the deployment supplied or the code declared for this variant.
+      // belong to the old variant. Diagnose fields explicitly set by a source or the runtime, and defaults for this variant.
       if (
         defaultVariant !== variant.value &&
-        configValueAt(overrides, fieldPath) === undefined
+        configValueAt(explicitValues, fieldPath) === undefined
       )
         continue;
       if (variantOf(rules, value, fieldPath)?.status === 'residual') {

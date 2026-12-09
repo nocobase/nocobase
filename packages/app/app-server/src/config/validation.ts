@@ -70,6 +70,7 @@ export async function validateConfigSections(
   overrides: ConfigMap,
   defaults: ConfigMap,
   sections: ReadonlyMap<string, AppConfigRules>,
+  explicitValues: ConfigMap = overrides,
 ): Promise<ConfigIssue[]> {
   const issues: ConfigIssue[] = [];
   for (const [section, rules] of sections) {
@@ -81,7 +82,7 @@ export async function validateConfigSections(
         rules,
         value,
         readPath(defaults, [section]),
-        readPath(overrides, [section]),
+        readPath(explicitValues, [section]),
       ),
     );
     const context = createValidationContext(

@@ -99,6 +99,7 @@ export class AppConfig {
   >();
   private current: Config | undefined;
   private defaults = new Config();
+  private readonly runtimeOverrides = new Map<string, ConfigMap[string]>();
   private candidate!: ConfigCandidate;
   private snapshot = emptyStore;
   private store?: ConfigStore;
@@ -194,6 +195,24 @@ export class AppConfig {
     } else {
       this.initialize(this.candidate.sources);
     }
+  }
+
+  /**
+   * Replaces values for this process only, above every layer, without editing their sources or the store.
+   * Call it before the configuration store is attached, which happens when the application starts. Startup, reload,
+   * default merges and store writes keep the replacements and validate the effective values.
+   */
+  public overrideRuntimeValues(values: ConfigMap): void {
+    this.requireCurrent();
+    if (this.attached) {
+      throw new Error(
+        'Runtime configuration replacements must be set before the application starts.',
+      );
+    }
+    for (const [key, value] of Object.entries(values)) {
+      this.runtimeOverrides.set(key, value);
+    }
+    this.initialize(this.candidate.sources);
   }
 
   /** Registers declared rules. Repeated registrations keep all validators and merge the section's metadata. */
@@ -353,14 +372,32 @@ export class AppConfig {
     if (key !== undefined) {
       return desired.get(key) === undefined
         ? undefined
-        : provenanceFor(key, sources, stored);
+        : this.provenanceOf(key, sources, stored);
     }
     return Object.fromEntries(
       leafEntries(desired.raw()).map(([path]) => [
         path,
-        provenanceFor(path, sources, stored),
+        this.provenanceOf(path, sources, stored),
       ]),
     );
+  }
+
+  private provenanceOf(
+    key: string,
+    sources: LoadedConfigSources,
+    stored: ConfigMap,
+  ): AppConfigProvenance {
+    return this.runtimeOverrideFor(key) === undefined
+      ? provenanceFor(key, sources, stored)
+      : { source: 'runtime' };
+  }
+
+  /** The replaced path that covers `key`, if any: `queue` covers `queue.adapter`. */
+  private runtimeOverrideFor(key: string): string | undefined {
+    for (const replaced of this.runtimeOverrides.keys()) {
+      if (key === replaced || key.startsWith(`${replaced}.`)) return replaced;
+    }
+    return undefined;
   }
 
   public status(): AppConfigStatus {
@@ -576,6 +613,7 @@ export class AppConfig {
       store.set(key, value);
     }
     const desired = mergedConfig(beforeEnv, store.raw(), sources.env);
+    for (const [key, value] of this.runtimeOverrides) desired.set(key, value);
     normalizeNotificationChannelAliases(desired);
     return { sources, known, store, desired, warnings };
   }
@@ -591,11 +629,21 @@ export class AppConfig {
       sources.env,
     );
     const values = desired.raw();
+    // Variant checks also count runtime replacements as explicit fields, so a replaced entry is not compared with
+    // inherited defaults. Custom validators still see only source, store and environment fields as user-supplied.
+    let explicitValues: ConfigMap | undefined;
+    if (this.runtimeOverrides.size) {
+      const explicit = overrides.copy();
+      for (const [key, value] of this.runtimeOverrides)
+        explicit.set(key, value);
+      explicitValues = explicit.raw();
+    }
     const issues = await validateConfigSections(
       values,
       overrides.raw(),
       this.defaults.raw(),
       this.sections,
+      explicitValues,
     );
     // Validator messages are developer-authored and may quote values. Never echo a secret in diagnostics.
     const secrets = new Set<string>();
@@ -614,10 +662,15 @@ export class AppConfig {
     };
     collect(values, '');
     if (secrets.size === 0) return issues;
-    const redact = (text: string): string =>
-      [...secrets]
+    // Match whole values only, so a short secret such as a one-letter cookie name does not mask letters inside words.
+    const pattern = new RegExp(
+      `(?<![\\p{L}\\p{N}])(?:${[...secrets]
         .sort((left, right) => right.length - left.length)
-        .reduce((masked, value) => masked.replaceAll(value, redacted), text);
+        .map((value) => value.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&'))
+        .join('|')})(?![\\p{L}\\p{N}])`,
+      'gu',
+    );
+    const redact = (text: string): string => text.replace(pattern, redacted);
     return issues.map(({ message, fix, ...issue }) => ({
       ...issue,
       message: redact(message),
@@ -766,7 +819,11 @@ export class AppConfig {
         (path) => !isDeepStrictEqual(snapshot.entries[path], entries[path]),
       );
     const shadowed = requested.flatMap(({ path }) =>
-      this.hostShadows(path) ? [{ path, variable: 'hostedPolicy' }] : [],
+      this.hostShadows(path)
+        ? [{ path, variable: 'hostedPolicy' }]
+        : this.runtimeOverrideFor(path) !== undefined
+          ? [{ path, variable: 'runtimeOverride' }]
+          : [],
     );
     if (options.dryRun) {
       const { applied, pendingRestart, pendingRestartAll } = preview;

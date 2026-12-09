@@ -60,6 +60,27 @@ describe('AppConfig', () => {
     expect(config.get('feature.label')).toBe('file');
   });
 
+  it('keeps a runtime replacement above file values, defaults and reloads', async () => {
+    const file = path.join(directory(), 'config.json');
+    writeFileSync(
+      file,
+      JSON.stringify({
+        database: { filename: 'development.sqlite', host: 'db' },
+      }),
+    );
+    const config = new AppConfig().loadFile(file);
+    await config.loadAll();
+    config.overrideRuntimeValues({
+      database: { filename: 'temporary.sqlite' },
+    });
+    config.mergeDefaults({ database: { dialect: 'postgres' } });
+    await config.reload();
+    expect(config.get('database')).toEqual({ filename: 'temporary.sqlite' });
+    expect(config.layers().overrides).toEqual({
+      database: { filename: 'development.sqlite', host: 'db' },
+    });
+  });
+
   it('prefers YAML when resolving an extensionless filename', async () => {
     const file = path.join(directory(), 'config');
     writeFileSync(file + '.toml', 'label = "toml"');
@@ -292,6 +313,33 @@ describe('runtime configuration', () => {
       source: 'deployment',
       sourceName: 'config.yml',
     });
+  });
+
+  it('keeps runtime replacements above stored values and reports writes they shadow', async () => {
+    const { config, store, storePath } = await fixture();
+    writeFileSync(storePath, 'feature:\n  count: 3\n');
+    config.overrideRuntimeValues({ 'feature.count': 7 });
+    await config.attachStore(store);
+    expect(config.get('feature.count')).toBe(7);
+    expect(config.layers().store).toEqual({ feature: { count: 3 } });
+    expect(config.provenance('feature.count')).toEqual({ source: 'runtime' });
+
+    const update = await config.update(
+      [{ op: 'set', path: 'feature.count', value: 4 }],
+      { expectedRevision: config.status().revision },
+    );
+    expect(update).toMatchObject({
+      changed: ['feature.count'],
+      applied: [],
+      shadowed: [{ path: 'feature.count', variable: 'runtimeOverride' }],
+    });
+    expect(config.layers().store).toEqual({ feature: { count: 4 } });
+    expect(config.get('feature.count')).toBe(7);
+    await config.reload();
+    expect(config.get('feature.count')).toBe(7);
+    expect(() => config.overrideRuntimeValues({ 'feature.count': 8 })).toThrow(
+      'before the application starts',
+    );
   });
 
   it('rejects forbidden changes before writing and keeps the running snapshot on invalid reload', async () => {

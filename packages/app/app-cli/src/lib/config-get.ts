@@ -20,7 +20,7 @@ import {
 export interface ConfigGetItem {
   readonly path: string;
   readonly value: unknown;
-  readonly source: 'defaults' | 'file' | 'env' | 'store';
+  readonly source: 'defaults' | 'file' | 'env' | 'store' | 'runtime';
   readonly sourceName?: string;
   readonly provenance?: AppConfigProvenance;
   readonly variable?: string;
