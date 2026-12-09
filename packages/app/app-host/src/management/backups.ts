@@ -204,13 +204,23 @@ export class HostBackups {
             config?: { sha256: string; revision: string };
           } | null;
           restore = result?.restore ?? {};
-          deployment = result?.config
-            ? await this.checkedDeployment(
-                options.deployment,
-                result.config,
-                copy,
-              )
-            : options.deployment;
+          if (result?.config)
+            deployment = await this.checkedDeployment(
+              options.deployment,
+              result.config,
+              copy,
+            );
+          else if (
+            options.deployment.config &&
+            options.deployment.config.content === undefined
+          )
+            // A checkpoint written before the configuration was recorded (or without a copy): the file the deployment
+            // names may no longer hold what the data was restored with, and nothing tells, so the App is not started.
+            throw new HostManagementError(
+              `The configuration this restore was checked with was not recorded; the App is not started with the file the deployment names`,
+              'RESTORE_CONFIG_MISSING',
+            );
+          else deployment = options.deployment;
         } else {
           // The configuration is read once and checked against the backup, then carried inline and kept as a copy:
           // the check, the restore command, the App started afterwards and a retry all use these same bytes, also

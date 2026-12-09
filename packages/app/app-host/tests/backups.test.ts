@@ -1182,19 +1182,20 @@ describe('a restore retried from its restored checkpoint', () => {
         revision: 'copy-d',
       };
       const deployed: HostDeploymentSpec[] = [];
-      const retry = () =>
+      const named = {
+        ...spec('copy-r', withCli),
+        config: { provider: 'file' as const, path: '/nowhere/config.yml' },
+      };
+      const retry = (
+        result: Record<string, unknown> = { restore: {}, config: checked },
+        deployment: HostDeploymentSpec = named,
+      ) =>
         backups.restore('demo', {
           backupId: 'copy-b',
           operationId: 'copy-r',
-          deployment: {
-            ...spec('copy-r', withCli),
-            config: { provider: 'file', path: '/nowhere/config.yml' },
-          },
+          deployment,
           checkpoint: {
-            previous: {
-              name: 'restored',
-              result: { restore: {}, config: checked },
-            },
+            previous: { name: 'restored', result },
             save: () => Promise.resolve(),
           },
           deploy: (deployment) => {
@@ -1223,6 +1224,16 @@ describe('a restore retried from its restored checkpoint', () => {
         { provider: 'file', content: 'demo: B\n', revision: 'copy-d' },
       ]);
       await expect(readdir(path.dirname(copy))).resolves.toEqual([]);
+
+      // A checkpoint written before the configuration was recorded has only the command's result: with a deployment
+      // that names a file, nothing tells whether it still holds what the data was restored with, so the App is not
+      // started; with inline content, the request itself carries it.
+      await expect(retry({ restore: {} })).rejects.toMatchObject({
+        code: 'RESTORE_CONFIG_MISSING',
+      });
+      expect(deployed).toHaveLength(1);
+      await retry({ restore: {} }, spec('copy-r', withCli));
+      expect(deployed.at(-1)?.config).toEqual(spec('copy-r', withCli).config);
     } finally {
       await rm(volumes, { recursive: true, force: true });
     }
