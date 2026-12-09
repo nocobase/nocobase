@@ -222,7 +222,7 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
       queue: { default: 'remote', backends: { remote: backend } },
       jobs: { default: 'remote', backends: { remote: backend } },
       realtime: { broker: { adapter: 'redis', url: 'redis://127.0.0.1:1' } },
-      logging: { loggers: { workload: { level: 'warn' } } },
+      logging: { level: 'info', loggers: { workload: { level: 'warn' } } },
     }),
   );
 
@@ -295,6 +295,7 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
     bindAppCommand(OpenApiCheck, context),
     ['--verbose'],
   );
+  expect(verboseCheck.error).toBeUndefined();
   expect(verboseCheck.stdout.trim()).toBe(
     'OpenAPI documentation check passed.',
   );
@@ -304,6 +305,7 @@ it('checks and exports OpenAPI with PostgreSQL and Redis unavailable', async () 
     bindAppCommand(OpenApiExport, context),
     ['--verbose'],
   );
+  expect(verboseExport.error).toBeUndefined();
   expect(JSON.parse(verboseExport.stdout)).toMatchObject({ openapi: '3.1.0' });
   expect(verboseExport.stderr).toContain('Workload startup warning');
 
