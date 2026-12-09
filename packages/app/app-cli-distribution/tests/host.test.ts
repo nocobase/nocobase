@@ -8,6 +8,9 @@ import { Hono, type MiddlewareHandler } from 'hono';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   createArtifactStore,
+  createDistributionFileRoute,
+  createDistributionManifestRoute,
+  createDistributionResolveRoute,
   createDistributionRoutes,
   createDownloadTokenService,
   createInstallRoutes,
@@ -85,6 +88,65 @@ describe('independent host without Agents, a database or background jobs', () =>
       (await app.request(`${prefix}/downloadTokens`, { method: 'POST' }))
         .status,
     ).toBe(404);
+  });
+  it('serves each distribution endpoint independently on a custom path', async () => {
+    const { artifacts } = await fixture();
+    const options = { artifacts, products: ['acme'], fallback: session };
+    const manifest = createDistributionManifestRoute(options, '/installer');
+    const resolve = createDistributionResolveRoute(
+      options,
+      '/installer/:product/:target',
+    );
+    const files = createDistributionFileRoute(
+      options,
+      '/downloads/:product/:version/:file',
+    );
+    const manifestPath = '/installer';
+    const resolvePath = '/installer/acme/linux-x64';
+    const downloadPath = '/downloads/acme/1.0.0/cli.tar.gz';
+
+    for (const [router, url, sibling] of [
+      [manifest, manifestPath, resolvePath],
+      [resolve, resolvePath, downloadPath],
+      [files, downloadPath, manifestPath],
+    ] as const) {
+      const denied = await router.request(url);
+      expect(denied.status).toBe(401);
+      expect(await denied.json()).toMatchObject({
+        error: { reason: 'UNAUTHORIZED' },
+      });
+      expect((await router.request(sibling, { headers })).status).toBe(404);
+    }
+
+    expect(
+      await (await manifest.request(manifestPath, { headers })).json(),
+    ).toEqual({
+      data: {
+        channel: 'stable',
+        products: { acme: { version: '1.0.0', targets: ['linux-x64'] } },
+      },
+    });
+    expect(
+      (await resolve.request('/installer/other/linux-x64', { headers })).status,
+    ).toBe(404);
+    const resolution = await resolve.request(`${resolvePath}?format=env`, {
+      headers,
+    });
+    expect(resolution.status).toBe(200);
+    expect(resolution.headers.get('cache-control')).toBe('no-store');
+    expect(await resolution.text()).toContain('product=acme\n');
+
+    const download = await files.request(downloadPath, { headers });
+    expect(download.status).toBe(200);
+    expect(download.headers.get('cache-control')).toBe(
+      'private, max-age=31536000, immutable',
+    );
+    const bytes = Buffer.from(await download.arrayBuffer());
+    const expected = createHash('sha256')
+      .update(Buffer.alloc(8 * 1024 * 1024, 42))
+      .digest('hex');
+    expect(createHash('sha256').update(bytes).digest('hex')).toBe(expected);
+    expect(download.headers.get('x-checksum-sha256')).toBe(expected);
   });
   it('serves only allowed products through an explicit session fallback', async () => {
     const { artifacts } = await fixture();
