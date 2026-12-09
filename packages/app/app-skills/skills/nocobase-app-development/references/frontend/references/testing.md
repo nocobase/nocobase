@@ -151,8 +151,10 @@ pnpm exec vitest run <related-test-files>
 ```
 
 ```bash
-pnpm lint <related-test-files>
+pnpm exec oxlint --type-aware --deny-warnings <related-test-files>
 ```
+
+Before delivering, run the whole `pnpm lint` once as well ([the UI baseline](../ui-baseline.md#run-before-delivering)).
 
 In a project with `eslint.config.js`, run `pnpm exec eslint --max-warnings 0 <related-test-files>` for the scoped check.
 

@@ -62,7 +62,7 @@ Each is explained in the document the task table names:
 - A hook called outside a component or custom hook, in a handler, a condition or a loop; `useRouteOverlay()` called in the component that renders the overlay.
 - Overlays recreated during loading or retry ([`overlay.md`](references/overlay.md)).
 - Navigation metadata cleared with every list request, or old results kept across resource or authorization changes ([`api.md`](references/api.md)).
-- A create, edit or detail view opened from component state instead of a child route ([`overlay.md`](references/overlay.md)).
+- A detail page or drawer opened from component state, so it has no URL of its own (I6 in [the rules](ui-rules.md)). Create and edit dialogs open as child routes by default too, but their URL is not a delivery condition ([`overlay.md`](references/overlay.md)).
 - A child route that returns its own `PageContainer` without `RouteChildPage`: it renders at the parent's `Outlet`, below the parent's content, instead of covering it ([`child-routes.md`](references/child-routes.md)).
 - A link from a dashboard, a board or another page to a record's URL under the record's own module, instead of the drawer or page declared under the current page ([`overlay.md`](references/overlay.md), [`child-routes.md`](references/child-routes.md)).
 - A row menu's "Edit" linking to the route stacked on the drawer (`` `${id}/edit` ``), which opens the drawer as well ([`table.md`](references/table.md)).
@@ -79,15 +79,16 @@ Each is explained in the document the task table names:
 
 ## Scoped checks
 
-[The workflow](ui-workflow.md) says what to run before delivering. Scope the commands to the changed files and the tests that cover them:
+[The workflow](ui-workflow.md) says what to run before delivering. While you work, scope the commands to the changed files and the tests that cover them:
 
 ```bash
 pnpm exec tsc -p tsconfig.json --noEmit
-pnpm lint <changed-files>
+pnpm exec oxlint --type-aware --deny-warnings <changed-files>
 pnpm exec prettier --check <changed-files>
 pnpm exec vitest run <related-test-files>
 ```
 
+- Before delivering a frontend page, run the whole `pnpm lint` once, without file arguments: it runs oxlint on the application and then the component check on the business pages, and it takes no file list (arguments reach only the component check).
 - In a project with `eslint.config.js`, use `pnpm exec eslint --max-warnings 0 <changed-files>` for the scoped check. Prettier takes every changed file, CSS and Markdown too; primitives the change added are changed files too.
 - Choose the related tests by searching `tests/` for the changed component, page or route name. A changed route always includes `tests/client/client-routes.test.ts`; a changed `t()` key or route title always includes `tests/client/app-locale-coverage.test.ts`. Confirm that every test file you named ran ([`testing.md`](references/testing.md)).
 - A component test with `matchMedia` stubbed to a phone locks the card list and the sort menu (the template's `tests/client/data-table-cards.test.tsx` shows the stub).

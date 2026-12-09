@@ -9,7 +9,7 @@ One runnable example with one page per standard page pattern, all on the same bu
 | List                                | [`list.tsx`](client/pages/ui-reference/list.tsx)                                              | `/ui-reference`                                   |
 | Detail, independent page            | [`detail-page.tsx`](client/pages/ui-reference/detail-page.tsx)                                | `/ui-reference/:id`                               |
 | Detail, drawer                      | [`detail-drawer.tsx`](client/pages/ui-reference/detail-drawer.tsx)                            | `/ui-reference/:id/drawer`                        |
-| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)                                | `/ui-reference/new`, `/ui-reference/:id/edit`     |
+| Create / edit dialog                | [`form-dialog.tsx`](client/pages/ui-reference/form-dialog.tsx)                                | `…/new`, `…/edit/:id` (row), `…/:id/edit` (page)  |
 | Settings page                       | [`settings.tsx`](client/pages/ui-reference/settings.tsx)                                      | `/ui-reference/settings`                          |
 | Standalone page (no shell)          | [`print-page.tsx`](client/pages/ui-reference/print-page.tsx)                                  | `/ui-reference/:id/print`                         |
 | Multi-step wizard with a draft      | [`wizard.tsx`](client/pages/ui-reference/wizard.tsx)                                          | `/ui-reference/wizard`                            |

@@ -168,7 +168,7 @@ The search term and filter values live in URL query parameters (`?q=…&status=�
 - **Do not bind the search box directly to the URL** (`value={searchParams.get('q')}` with `setSearchParams` in `onChange`). React Router changes the URL inside a transition, and between keystrokes React resets the input to the old value: an input method leaves raw pinyin, the cursor jumps to the end and fast typing drops characters. `tsc`, ESLint and one-step `fill()` tests cannot catch this; verify with real typing and an input method.
 - What the hook does: the text lives in state, typing starts a 300ms timer and nothing is scheduled while an input method composes; the timer writes `q` with `{ replace: true }` through `updateParams`, which starts from the latest parameters (`setSearchParams((prev) => …)` can see stale ones when two writes race); back, forward and links update the input during render, and a timer whose `q` changed underneath it drops its write; `clear` cancels the timer, empties the box and `q`, and removes the parameters passed to it.
 - A filter `Select` gets `items`; `'all'`, `null` and an unknown URL value all mean no filter.
-- Pass `filtered` from the input's text (not only the URL) so "Clear filters" shows as soon as the user types; after clearing, focus the search box.
+- Pass `filtered` from the applied conditions, the URL's `q` and filter values, as `list.tsx` does: "Clear filters" shows once a search or filter takes effect, after the typing pause for a search (T1.2 in [the rules](../ui-rules.md)). After clearing, focus the search box.
 
 A list rendered below another page (a tab of a record's page, a list in a drawer) shares the query string with the pages above it, which keep their own search and filters there:
 
@@ -205,7 +205,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
         canUpdate && {
           key: 'edit',
           label: t('projects.actions.edit'),
-          render: <Link to={{ pathname: `${encodeURIComponent(row.original.id)}/edit`, search: location.search }} />,
+          render: <Link to={{ pathname: `edit/${encodeURIComponent(row.original.id)}`, search: location.search }} />,
         },
         canDelete && {
           key: 'delete',
@@ -221,7 +221,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 
 - `label` is the trigger's `aria-label` and names the record.
 - `actions` is the stable item order. Leave out an item the viewer may not do (`canX && { … }`); with none left, `RowActions` renders nothing. Choose a state-dependent item (Start or Stop) in this array; use `disabled` only for an item temporarily unavailable, such as while it runs.
-- An item that navigates renders a link through `render`; an external link uses `render={<a href={url} target='_blank' rel='noreferrer' />}`. "Edit" links to the list's own `:id/edit` child route, as `list.tsx` does, so the dialog opens alone over the list (see [`overlay.md`](overlay.md)).
+- An item that navigates renders a link through `render`; an external link uses `render={<a href={url} target='_blank' rel='noreferrer' />}`. "Edit" links to the list's own `edit/:id` child route, as `list.tsx` does, so the dialog opens alone over the list and closing it returns to the list with its query unchanged; `:id/edit` is the edit route under the detail page or drawer, which a row must not link to (see [section 2.1 of `overlay.md`](overlay.md#21-declare-the-child-routes)).
 - `destructive: true` items come last, after a separator, in the destructive style.
 - Clicks on the trigger and items do not reach the row, so `onRowClick` neither navigates nor toggles selection.
 - The column has no fixed width and no pinning; pin it only for a wide table whose actions would be out of reach, and record why.
@@ -230,7 +230,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 
 ### Selection and bulk actions
 
-Add a selection column (id `select`, first in `columns`) only for a bulk action; `list.tsx` has one, and the `checkbox` primitive is added with `yes n | pnpm exec shadcn add checkbox`. Its header uses `table.getIsAllPageRowsSelected()`, `indeterminate` from `getIsSomePageRowsSelected()` and `toggleAllPageRowsSelected`; each row's checkbox uses `row.getIsSelected()` and `row.toggleSelected` with an `aria-label` naming the record; set `enableSorting: false` and `enableHiding: false`.
+Add a selection column (id `select`, first in `columns`) only for a bulk action; `list.tsx` has one, with the `checkbox` primitive the template ships. Its header uses `table.getIsAllPageRowsSelected()`, `indeterminate` from `getIsSomePageRowsSelected()` and `toggleAllPageRowsSelected`; each row's checkbox uses `row.getIsSelected()` and `row.toggleSelected` with an `aria-label` naming the record; set `enableSorting: false` and `enableHiding: false`.
 
 - Pass `getRowId` so the selection follows records across reloads.
 - Read the selection in `toolbar={(table) => …}`, the only place the table instance is available: `table.getSelectedRowModel().rows`. Render the bulk action only when it is not empty, with the count in its label. The batch edit page is [`batch-edit.tsx`](../../../assets/ui-reference/client/pages/ui-reference/batch-edit.tsx).

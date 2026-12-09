@@ -25,7 +25,7 @@ Everything else is in the Default template already: the file components (`client
 
 - Merge `enUS` and `zhCN` from `locales.ts` as `uiReference` into `client/locales/en-US.ts` and `zh-CN.ts`.
 - Add `uiReferenceRoutes` and the spread `uiReferenceFileRoutes` (the upload and content routes of the project file collection) to `server/routes/index.ts`, and the default export of `server/providers/ui-reference-exports.ts` to the providers array in `server/providers/index.ts`; the export job needs the application's jobs service. The routes serve two resources, `uiReferenceProjects` and `uiReferenceTasks`.
-- Declare the routes below in `client/routes.ts`, and give the overlays without a title of their own a permission title in `client/pages/settings/page-permission-titles.ts`: `ui-reference-new` (`uiReference.create`), `ui-reference-edit` (`uiReference.edit`), `ui-reference-batch` (`uiReference.batchTitle`), `ui-reference-drawer` and `ui-reference-overview-drawer` (`uiReference.quickView`), `ui-reference-print` (`uiReference.printTitle`), `ui-reference-task-new` (`uiReference.createTask`) and `ui-reference-task-edit` (`uiReference.editTask`).
+- Declare the routes below in `client/routes.ts`, and give the overlays without a title of their own a permission title in `client/pages/settings/page-permission-titles.ts`: `ui-reference-new` (`uiReference.create`), `ui-reference-list-edit` and `ui-reference-edit` (`uiReference.edit`), `ui-reference-batch` (`uiReference.batchTitle`), `ui-reference-drawer` and `ui-reference-overview-drawer` (`uiReference.quickView`), `ui-reference-print` (`uiReference.printTitle`), `ui-reference-task-new` (`uiReference.createTask`) and `ui-reference-task-edit` (`uiReference.editTask`).
 - Grant the `ui-reference` page, which covers all three menu entries, to the people who should see it; never to every member just to run the example. The installation seed creates the `ui-reference-member` role (Permission Set) with that page; give it to people on the Users page, which also makes them assignable to tasks.
 
 ```ts
@@ -39,6 +39,8 @@ Everything else is in the Default template already: the file components (`client
   componentLoader: () => import('./pages/ui-reference/list.js'),
   children: [
     { name: 'ui-reference-new', path: 'new', presentation: { kind: 'dialog', title: 'uiReference.create' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
+    // The row menu's Edit: the same dialog alone over the list, so closing it returns to the list.
+    { name: 'ui-reference-list-edit', path: 'edit/:id', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
     { name: 'ui-reference-batch', path: 'batch', presentation: { kind: 'dialog', title: 'uiReference.batchTitle' }, componentLoader: () => import('./pages/ui-reference/batch-edit.js') },
     { name: 'ui-reference-wizard', path: 'wizard', breadcrumb: { title: 'uiReference.wizardTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/wizard.js') },
     { name: 'ui-reference-settings', path: 'settings', breadcrumb: { title: 'uiReference.settingsTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/settings.js') },
@@ -47,6 +49,7 @@ Everything else is in the Default template already: the file components (`client
       name: 'ui-reference-detail', path: ':id', breadcrumb: { title: 'uiReference.detail' }, presentation: { kind: 'child-page' },
       componentLoader: () => import('./pages/ui-reference/detail-page.js'),
       children: [
+        // The detail page's Edit: the same dialog over the page, so closing it returns to the page.
         { name: 'ui-reference-edit', path: 'edit', presentation: { kind: 'dialog', title: 'uiReference.edit' }, componentLoader: () => import('./pages/ui-reference/form-dialog.js') },
         { name: 'ui-reference-budget', path: 'budget', breadcrumb: { title: 'uiReference.budgetTitle' }, presentation: { kind: 'child-page' }, componentLoader: () => import('./pages/ui-reference/master-detail.js') },
       ],

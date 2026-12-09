@@ -118,6 +118,7 @@ function mount(
     <Routes>
       <Route path='/ui-reference' element={<UiReferenceListPage />}>
         <Route path='new' element={<UiReferenceFormDialog />} />
+        <Route path='edit/:id' element={<UiReferenceFormDialog />} />
         <Route path='batch' element={<UiReferenceBatchDialog />} />
         <Route path='wizard' element={<UiReferenceWizardPage />} />
         <Route path=':id/drawer' element={<UiReferenceDetailDrawer />} />
@@ -195,6 +196,7 @@ it('lists projects with field-name headers, "—" for empty values, right-aligne
     api(({ path }) => {
       if (path === 'uiReferenceProjects')
         return { data: projects, meta: { total: projects.length } };
+      if (path === `uiReferenceProjects/${id}`) return { data: project };
       throw new Error(`Unexpected request: ${path}`);
     }),
   );
@@ -230,6 +232,21 @@ it('lists projects with field-name headers, "—" for empty values, right-aligne
     'href',
     expect.stringContaining(`/ui-reference/${id}/drawer`),
   );
+  // Edit opens the dialog alone over the list, declared under it, so closing it returns to the list.
+  const edit = screen.getByRole('menuitem', { name: copy.editAction });
+  expect(edit).toHaveAttribute(
+    'href',
+    expect.stringContaining(`/ui-reference/edit/${id}`),
+  );
+  await user.click(edit);
+  const dialog = await screen.findByRole('dialog', { name: copy.edit });
+  // The list stays mounted under the dialog, which hides it from assistive technology while it is open.
+  expect(screen.getByRole('table', { hidden: true })).toBeInTheDocument();
+  await user.click(within(dialog).getByRole('button', { name: copy.cancel }));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+  );
+  expect(screen.getByRole('table')).toBeInTheDocument();
   expect(screen.getByText('Page 1 of 2')).toBeVisible();
 });
 

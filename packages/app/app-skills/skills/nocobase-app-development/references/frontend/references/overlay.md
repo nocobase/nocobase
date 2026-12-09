@@ -21,7 +21,7 @@ This document shows how to write overlays. How they are judged is in [the rules]
 - Stacking: a drawer can open dialogs and confirmation dialogs on top of it; a dialog can open only a confirmation dialog on top of it. Esc and clicking the backdrop close only the topmost layer. The templates' `tests/client/route-overlay.test.tsx` walks the drawer → edit dialog → confirmation path one layer at a time. A dialog, confirmation or sheet opened inside another overlay must cover the one below with its own backdrop: Base UI leaves a nested backdrop out unless it is forced, and without it a tap on the Save below the confirmation still saves. The templates' `Dialog`, `AlertDialog` and `Sheet` therefore render their overlay with `forceRender`, as `RouteDialog` does; keep it when updating or re-adding those primitives.
 - This table replaces the overlay table of the shadcn skill, which gives record details to `Sheet` ([`shadcn.md`](shadcn.md)).
 
-Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`. The last two are not in the template; add them with `yes n | pnpm exec shadcn add alert-dialog sheet`.
+Component locations: `#components/route-dialog`, `#components/route-drawer`, `#components/use-route-overlay`, `#components/ui/alert-dialog`, `#components/ui/sheet`; the template ships all of them.
 
 ## 2. Overlays as child routes
 
@@ -195,7 +195,7 @@ A confirmation dialog concerns a single action, so it uses component state. Make
 
 ## 4. Sheet: temporary panels
 
-Use `Sheet` for side panels that do not represent a record or a location and need no direct link (explanations, help), and keep the open state in the component. Use `RouteDrawer` for record details. The template does not ship it: add it with `yes n | pnpm exec shadcn add sheet`.
+Use `Sheet` for side panels that do not represent a record or a location and need no direct link (explanations, help), and keep the open state in the component. Use `RouteDrawer` for record details. `Sheet` (`#components/ui/sheet`) ships with the template.
 
 ```tsx
 <Sheet>

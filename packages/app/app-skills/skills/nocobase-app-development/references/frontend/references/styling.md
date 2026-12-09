@@ -79,6 +79,7 @@ Charts use `recharts` through the `chart` primitive, which the template does not
 
 - Colors come from the theme's chart tokens: `color: 'var(--chart-1)'` through `var(--chart-5)` in the `ChartConfig`, whose keys match the `dataKey`s. `ChartContainer` writes each key's color to `--color-<key>`, so set the shapes' `fill` and `stroke` to `var(--color-<key>)`. The chart library does not pick theme colors on its own; referenced this way, the colors follow light, dark and every preset.
 - The `label` of each `ChartConfig` key, which the tooltip and the legend show, and the category names in the data go through `t` like any other copy.
+- Every `Bar`, vertical or horizontal, sets `maxBarSize`: Recharts shares the width evenly between categories, so a few categories in a wide card draw very wide bars. [`dashboard.tsx`](../../../assets/ui-reference/client/pages/ui-reference/dashboard.tsx) caps them at 48 px, as its row in the [UI reference index](../../../assets/ui-reference/INDEX.md) says.
 - `ChartContainer` is `aspect-video` by default; for a fixed height, write `className='aspect-auto h-64 w-full'`. A pie chart's radius is in pixels, so give the container a definite height, as `h-64` does.
 
 ## 6. Toasts
@@ -213,5 +214,5 @@ A different look is changed globally, in the tokens of `client/theme/themes/*.cs
 ## 13. Loading, empty, and error states
 
 - List feedback states are in [`table.md`](table.md), a single record's loading and errors in [`api.md`](api.md).
-- Components: `Loading` (`#components/loading`, the shared loading indicator) and `Spinner` (a small loading indicator in a button or toolbar) ship with the template; `Skeleton` (a skeleton screen that preserves the layout), `Empty` (empty state) and `Alert` (error message) are added with `yes n | pnpm exec shadcn add skeleton empty alert`.
+- Components: `Loading` (`#components/loading`, the shared loading indicator) and `Spinner` (a small loading indicator in a button or toolbar) ship with the template; so do `Skeleton` (a skeleton screen that preserves the layout), `Empty` (empty state) and `Alert` (error message).
 - Put loading feedback inside the surface that is loading. A page-level loading indicator rendered for a dialog's content appears behind the dialog, not inside it.

@@ -27,24 +27,19 @@ The files under [`../shadcn/`](../shadcn/SKILL.md), its `evals/` included, are l
 
 To apply an outside design or a `DESIGN.md`, use [the design contract](../design-contract.md) before choosing styles; [sources and maintenance](../design-sources.md) records the reviewed upstream revisions. Do not run upstream new-App or preset workflows inside an existing App to implement a design.
 
-The Default template ships these:
+The Default template ships the common primitives in `client/components/ui/`: `alert`, `alert-dialog`, `badge`, `breadcrumb`, `button`, `card`, `checkbox`, `collapsible`, `combobox`, `context-menu`, `dialog`, `dropdown-menu`, `empty`, `field`, `input`, `input-group`, `kbd`, `label`, `popover`, `radio-group`, `select`, `separator`, `sheet`, `sidebar`, `skeleton`, `spinner`, `switch`, `table`, `tabs`, `textarea`, `toast` and `tooltip`. Look in that directory before adding one; an application may have added or removed some since.
 
-| Primitive                                                                             | Used by                                                 |
-| ------------------------------------------------------------------------------------- | ------------------------------------------------------- |
-| `button`, `dropdown-menu`, `input`, `label`, `popover`, `spinner`, `toast`, `tooltip` | The shell, the sign-in pages and the Appearance popover |
-| `dialog`                                                                              | `RouteDialog` and `RouteDrawer`                         |
+A date field is the application's own `DatePicker` in `client/components/date-picker.tsx`, composed once from the `calendar`, `popover` and `button` primitives as shadcn's Date Picker page does; see [`form.md`](form.md). The template does not ship `calendar`: add it with `yes n | pnpm exec shadcn add calendar` when the application first needs a date field, or copy the `DatePicker` from the [UI reference](../../../assets/ui-reference/README.md), which says what to add. A table is the application's own `DataTable`, built from the `table` primitive ([`table.md`](table.md)).
 
-A date field is the application's own `DatePicker` in `client/components/date-picker.tsx`, composed once from the `calendar`, `popover` and `button` primitives as shadcn's Date Picker page does; see [`form.md`](form.md). Add `calendar` in the same run as the primitives a page needs, such as `yes n | pnpm exec shadcn add card calendar`. A table is the application's own `DataTable`, built from the `table` primitive ([`table.md`](table.md)).
-
-A file that imports any other primitive — `field`, `card`, `alert`, `badge`, `skeleton`, `empty`, `alert-dialog`, `sheet`, `checkbox` and so on — compiles only after it is added. Check `client/components/ui/` first (or the `components` list of `pnpm exec shadcn info --json`), add everything missing in one run, then format what the run created:
+A file that imports a primitive the application does not have yet — such as `calendar`, `chart`, `progress` or `accordion` — compiles only after it is added. Check `client/components/ui/` first (or the `components` list of `pnpm exec shadcn info --json`), add only what is missing, in one run, then format what the run created:
 
 ```bash
-yes n | pnpm exec shadcn add field card alert
-pnpm exec prettier --write client/components/ui/field.tsx client/components/ui/separator.tsx client/components/ui/card.tsx client/components/ui/alert.tsx
+yes n | pnpm exec shadcn add calendar chart
+pnpm exec prettier --write client/components/ui/calendar.tsx client/components/ui/chart.tsx
 ```
 
 - **Answer "no" to every overwrite question.** A primitive usually needs others that are already installed (`field` needs `label`, most need `button`), and the CLI asks before replacing one that differs from the registry, as every primitive the template ships does. `yes n |` answers each question with no, so those files stay. Unanswered, the question ends the run in a shell that is not a terminal, with exit code 0 and without the files after it. In a terminal, answer no yourself. Either way, check that the "Created" list the CLI prints covers every name you asked for.
-- **Format the created files.** The CLI writes the registry's style, with double quotes, while `pnpm format:check` and ESLint's quote rules expect the project's, which the template's own primitives already follow. Pass Prettier every file of the "Created" list, including dependencies the run added, such as `separator.tsx` for `field`.
+- **Format the created files.** The CLI writes the registry's style, with double quotes, while `pnpm format:check` and ESLint's quote rules expect the project's, which the template's own primitives already follow. Pass Prettier every file of the "Created" list, including dependencies the run added.
 - **Translate the English they carry**, as ["English built into primitives"](#english-built-into-primitives) below lists.
 - A bare name comes from `@shadcn`, the registry for primitives, and `@nocobase/<item>` from the NocoBase UI Library ([section 3 of `styling.md`](styling.md#3-use-shadcn); offline, the catalog in [`ui-library.md`](ui-library.md)). Neither needs the user's choice; ask before adding from any other registry, as the skill says.
 - When a primitive needs an npm package the application does not have yet (`recharts` for `chart`, `cmdk` for `command`), the CLI installs it into `dependencies`, such as `react-day-picker` for `calendar`, and a UI Library item does the same with the packages it declares. Move them to `devDependencies`: client code is bundled, and `dependencies` is what every deployment installs ([adding a dependency](../../dependencies.md)). A package already declared in `devDependencies` stays there. An item that translates its labels also adds `@nocobase/i18n` again, which pins its range in `dependencies` to an exact version; leave it in `dependencies`, where the server needs it, and put the `^` back.

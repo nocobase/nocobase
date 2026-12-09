@@ -30,7 +30,7 @@ Read this file before starting any page. Then open the UI reference file named f
 
 ## Copy
 
-Every visible word comes from `locales.ts` (the example's copy) through `t()`, in both languages: column titles, empty states, toasts, button labels and validation messages.
+Every visible word goes through `t()`, in both languages: column titles, empty states, toasts, button labels and validation messages. The application's copy lives in `client/locales/en-US.ts` and `zh-CN.ts`; the example keeps its own in `locales.ts`, so when you copy a page, add every key it uses to those two files ([frontend copy](references/i18n.md)).
 
 ## Template components you must use
 
@@ -62,6 +62,6 @@ pnpm lint
 node .agents/skills/nocobase-app-development/scripts/check-ui-components.mjs client
 ```
 
-`pnpm lint` runs the component check on your pages under `client/pages/`; the second command checks the whole of `client/`.
+Run the whole `pnpm lint` once before delivering a frontend page, even though other checks are scoped to the changed files: it runs oxlint and then the component check on your business pages under `client/pages/`. The second command checks the whole of `client/`.
 
 Fix every finding, then go through the three page sections above for each page you built. Before delivering, check every page against the Must rules in [the frontend rules](ui-rules.md), which is how the delivery is judged; name any rule the user asked you to depart from.

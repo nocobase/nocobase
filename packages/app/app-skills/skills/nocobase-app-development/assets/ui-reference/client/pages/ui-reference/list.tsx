@@ -267,7 +267,7 @@ export default function UiReferenceListPage(): ReactElement {
                 render: (
                   <Link
                     to={{
-                      pathname: `${row.original.id}/edit`,
+                      pathname: `edit/${row.original.id}`,
                       search: location.search,
                     }}
                   />

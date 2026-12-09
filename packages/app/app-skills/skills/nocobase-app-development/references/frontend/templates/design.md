@@ -78,7 +78,7 @@ Also state which states are written to the URL, which actions need confirmation,
 
 ## 7. Copy
 
-Link existing copy keys for reused patterns; specify new or changed wording in every language in `client/locales/index.ts` (the template offers these two):
+Link existing copy keys for reused patterns; specify new or changed wording in every language the application offers (`client/locales/index.ts` lists them; the template offers these two). The wording goes in `client/locales/en-US.ts` and `zh-CN.ts`, as [the copy guide](../references/i18n.md) says:
 
 | key | zh-CN | en-US |
 | --- | ----- | ----- |
