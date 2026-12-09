@@ -481,25 +481,14 @@ export class AppConfig {
       return Object.entries(value).some(([part, child]) =>
         this.isSensitive(`${key}.${part}`, child),
       );
-    // Below a parent whose name only looks secret, such as `emailAndPassword`, a published or boolean leaf is not.
+    // Below a parent whose name only looks secret, such as `emailAndPassword`, only a published leaf is not sensitive.
     return (
       key
         .split('.')
         .slice(0, -1)
         .some((_part, index, all) =>
           isSecretPath(all.slice(0, index + 1).join('.')),
-        ) && !this.isPlainLeaf(key, value)
-    );
-  }
-
-  /**
-   * A leaf a parent with a secret-looking name does not hide: one a section publishes, or a boolean switch the code
-   * defaults declare. A key outside the declared shape may itself be a credential, such as `apiKeys['sk-…']: true`.
-   */
-  private isPlainLeaf(key: string, value: unknown): boolean {
-    return (
-      this.isPublicPath(key) ||
-      (typeof value === 'boolean' && this.isDeclaredKey(key))
+        ) && !this.isPublicPath(key)
     );
   }
 
@@ -508,14 +497,6 @@ export class AppConfig {
     const relative = parts.join('.');
     return (this.sections.get(section)?.public ?? []).some((pattern) =>
       matchesConfigPath(pattern, relative),
-    );
-  }
-
-  /** Whether the code defaults or a published path name this key, so the key itself is part of the declared shape. */
-  private isDeclaredKey(key: string): boolean {
-    return (
-      configValueAt(this.defaults.raw(), key) !== undefined ||
-      this.isPublicPath(key)
     );
   }
 
@@ -804,32 +785,38 @@ export class AppConfig {
   }
 
   private redact(values: ConfigMap): ConfigMap {
-    const visit = (
+    /**
+     * Inside a mapping whose name only looks secret, such as `emailAndPassword`, only the paths a section publishes
+     * are shown. Every other key is left out rather than masked, because a key may itself be a credential, such as
+     * `apiKeys['sk-…']: true`, whether it came from code defaults or a deployment source. With nothing published, the
+     * whole mapping is masked.
+     */
+    const published = (
       value: ConfigValue,
       key: string,
-      namedSecret = false,
-    ): ConfigValue => {
+    ): ConfigValue | undefined => {
+      const [section, ...parts] = key.split('.');
+      const rules = this.sections.get(section);
+      if (rules && isSecret(rules, parts.join('.'))) return undefined;
+      if (!isConfigMapping(value))
+        return this.isPublicPath(key) ? value : undefined;
+      const entries = Object.entries(value).flatMap(([part, child]) => {
+        const shown = published(child, `${key}.${part}`);
+        return shown === undefined ? [] : [[part, shown] as const];
+      });
+      return entries.length ? Object.fromEntries(entries) : undefined;
+    };
+    const visit = (value: ConfigValue, key: string): ConfigValue => {
       const [section, ...parts] = key.split('.');
       const rules = this.sections.get(section);
       if (key && rules && isSecret(rules, parts.join('.'))) return redacted;
-      // A mapping whose name only looks secret, such as `emailAndPassword`, keeps its published and declared boolean
-      // leaves visible and hides the rest. If it holds keys outside the declared shape, which may themselves be
-      // credentials, it stays hidden whole, as do declared secrets and secret-looking lists.
-      const looksSecret = namedSecret || (key !== '' && isSecretPath(key));
-      if (looksSecret && !isConfigMapping(value))
-        return this.isPlainLeaf(key, value) ? value : redacted;
+      if (key !== '' && isSecretPath(key))
+        return published(value, key) ?? redacted;
       if (isConfigMapping(value)) {
-        if (
-          looksSecret &&
-          Object.keys(value).some(
-            (part) => !this.isDeclaredKey(`${key}.${part}`),
-          )
-        )
-          return redacted;
         return Object.fromEntries(
           Object.entries(value).map(([part, child]) => [
             part,
-            visit(child, key ? `${key}.${part}` : part, looksSecret),
+            visit(child, key ? `${key}.${part}` : part),
           ]),
         );
       }

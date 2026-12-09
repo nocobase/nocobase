@@ -417,8 +417,13 @@ describe('runtime configuration', () => {
     },
   );
 
-  it('shows published and boolean leaves below a secret-looking name and hides the rest', async () => {
-    const config = new AppConfig();
+  it('shows only published leaves below a secret-looking name, even beside extra fields', async () => {
+    const file = path.join(directory(), 'config.yml');
+    writeFileSync(
+      file,
+      'auth:\n  emailAndPassword:\n    minPasswordLength: 12\n    pepper: private-pepper\n',
+    );
+    const config = new AppConfig().loadFile(file);
     await config.loadAll();
     config.defineSections(
       new Map([
@@ -438,12 +443,7 @@ describe('runtime configuration', () => {
     );
     config.mergeDefaults({
       auth: {
-        emailAndPassword: {
-          enabled: true,
-          disableSignUp: false,
-          pepper: 'private-pepper',
-          strict: true,
-        },
+        emailAndPassword: { enabled: true, disableSignUp: false, strict: true },
         apiKeys: { main: 'private-key' },
         passwords: ['private-a'],
         oauth: { enabled: true },
@@ -451,52 +451,62 @@ describe('runtime configuration', () => {
     });
     const expected = {
       auth: {
-        emailAndPassword: {
-          enabled: true,
-          disableSignUp: false,
-          pepper: '[redacted]',
-          strict: true,
-        },
-        apiKeys: { main: '[redacted]' },
+        emailAndPassword: { enabled: true, disableSignUp: false },
+        apiKeys: '[redacted]',
         passwords: '[redacted]',
         oauth: '[redacted]',
       },
     };
     expect(config.desired()).toEqual(expected);
-    expect(config.layers().defaults).toEqual(expected);
+    expect((await config.preview(file)).desired).toEqual(expected);
+    expect(config.layers().file).toEqual({
+      auth: { emailAndPassword: '[redacted]' },
+    });
+    const layers = JSON.stringify(config.layers());
+    expect(layers).not.toContain('private-');
+    expect(layers).not.toContain('pepper');
     expect(config.publicValues()).toEqual({
       auth: { emailAndPassword: { enabled: true, disableSignUp: false } },
     });
     expect(config.isSensitive('auth.emailAndPassword.enabled')).toBe(false);
-    expect(config.isSensitive('auth.emailAndPassword.strict', true)).toBe(
-      false,
-    );
+    expect(config.isSensitive('auth.emailAndPassword.strict', true)).toBe(true);
     expect(config.isSensitive('auth.emailAndPassword.pepper', 'x')).toBe(true);
     expect(config.isSensitive('auth.emailAndPassword')).toBe(true);
     expect(config.isSensitive('auth.oauth.enabled', true)).toBe(true);
-    expect(config.isSensitive('auth.apiKeys.main', 'x')).toBe(true);
   });
 
-  it('hides a secret-looking map whose keys are credentials, even with boolean values', async () => {
-    const config = new AppConfig().load(
-      objectProvider({
-        provider: { apiKeys: { 'synthetic-key-for-test': true } },
-      }),
-    );
-    await config.loadAll();
-    config.defineSections(
-      new Map([['provider', defineAppConfig({ defaults: {} }).rules!]]),
-    );
-    config.mergeDefaults({ provider: { apiKeys: {} } });
-    expect(config.desired()).toEqual({ provider: { apiKeys: '[redacted]' } });
-    expect(JSON.stringify(config.layers())).not.toContain(
-      'synthetic-key-for-test',
-    );
-    expect(config.isSensitive('provider.apiKeys')).toBe(true);
-    expect(
-      config.isSensitive('provider.apiKeys.synthetic-key-for-test', true),
-    ).toBe(true);
-  });
+  it.each(['defaults', 'file'] as const)(
+    'never shows credential keys of a secret-looking map from %s',
+    async (source) => {
+      const credentials = { apiKeys: { 'synthetic-key-for-test': true } };
+      const file = path.join(directory(), 'config.yml');
+      writeFileSync(
+        file,
+        source === 'file'
+          ? 'provider:\n  apiKeys:\n    synthetic-key-for-test: true\n'
+          : 'provider: {}\n',
+      );
+      const config = new AppConfig().loadFile(file);
+      await config.loadAll();
+      config.defineSections(
+        new Map([['provider', defineAppConfig({ defaults: {} }).rules!]]),
+      );
+      config.mergeDefaults({
+        provider: source === 'defaults' ? credentials : { apiKeys: {} },
+      });
+      expect(config.desired()).toEqual({ provider: { apiKeys: '[redacted]' } });
+      for (const view of [
+        config.desired(),
+        config.layers(),
+        await config.preview(file),
+      ])
+        expect(JSON.stringify(view)).not.toContain('synthetic-key-for-test');
+      expect(config.isSensitive('provider.apiKeys')).toBe(true);
+      expect(
+        config.isSensitive('provider.apiKeys.synthetic-key-for-test', true),
+      ).toBe(true);
+    },
+  );
 
   it.each([7654321, 123])(
     'never echoes the numeric secret %s in validation diagnostics',
