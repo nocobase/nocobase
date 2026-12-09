@@ -281,7 +281,7 @@ function DueNextCard({
             {format.date(row.original.dueDate!)}
             {/* A derived state that needs attention is a warning tone, stated in words. */}
             {row.original.dueDate! < today ? (
-              <StatusBadge tone='warning' size='sm'>
+              <StatusBadge tone='warning'>
                 {t('uiReference.overdue')}
               </StatusBadge>
             ) : null}
@@ -328,10 +328,10 @@ function DueNextCard({
                   {row.original.name}
                 </RecordLink>
                 <div className='flex flex-wrap items-center gap-2 text-sm tabular-nums'>
-                  <ProjectStatusBadge status={row.original.status} size='sm' />
+                  <ProjectStatusBadge status={row.original.status} />
                   {format.date(row.original.dueDate!)}
                   {row.original.dueDate! < today ? (
-                    <StatusBadge tone='warning' size='sm'>
+                    <StatusBadge tone='warning'>
                       {t('uiReference.overdue')}
                     </StatusBadge>
                   ) : null}

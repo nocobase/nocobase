@@ -257,7 +257,7 @@ export default function UiReferenceQueuePage(): ReactElement {
             >
               {row.original.title}
             </RecordLink>
-            <TaskStatusBadge status={row.original.status} size='sm' />
+            <TaskStatusBadge status={row.original.status} />
           </div>
           <p className='text-sm break-words text-muted-foreground'>
             {row.original.projectName ?? '—'}
@@ -379,7 +379,7 @@ function TaskDetail({ id }: { readonly id: string }): ReactElement {
       <CardHeader>
         <CardTitle className='break-words'>{task.title}</CardTitle>
         <CardDescription className='flex flex-wrap items-center gap-2'>
-          <TaskStatusBadge status={task.status} size='sm' />
+          <TaskStatusBadge status={task.status} />
           {task.projectName ? (
             <RecordLink
               to={`/ui-reference/${encodeURIComponent(task.projectId)}`}

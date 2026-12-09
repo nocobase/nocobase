@@ -286,7 +286,7 @@ function StatusHistory({
           <div className='flex flex-wrap items-center gap-2'>
             {change.fromStatus ? (
               <>
-                <ProjectStatusBadge status={change.fromStatus} size='sm' />
+                <ProjectStatusBadge status={change.fromStatus} />
                 <ArrowRightIcon
                   className='size-3.5 text-muted-foreground'
                   aria-label={t('uiReference.changedTo')}
@@ -295,7 +295,7 @@ function StatusHistory({
             ) : (
               <span className='text-sm'>{t('uiReference.createdAs')}</span>
             )}
-            <ProjectStatusBadge status={change.toStatus} size='sm' />
+            <ProjectStatusBadge status={change.toStatus} />
           </div>
           <p className='text-sm text-muted-foreground'>
             {change.actorName || '—'} ·{' '}

@@ -8,18 +8,15 @@ import {
   type TaskStatus,
 } from './model.js';
 
-/** A project's status wherever it shows, so a value looks the same on every page. */
+/** A project's status wherever it shows, so a value looks the same on every page; a badge has one size, so pass none. */
 export function ProjectStatusBadge({
   status,
-  size,
 }: {
   readonly status: ProjectStatus;
-  /** `sm` beside a title or on a phone card; the default size in a table column or a field list. */
-  readonly size?: 'sm';
 }): ReactElement {
   const format = useProjectFormat();
   return (
-    <StatusBadge tone={STATUS_TONES[status]} size={size}>
+    <StatusBadge tone={STATUS_TONES[status]}>
       {format.status(status)}
     </StatusBadge>
   );
@@ -28,14 +25,12 @@ export function ProjectStatusBadge({
 /** A task's status, the same way: one tone per value. */
 export function TaskStatusBadge({
   status,
-  size,
 }: {
   readonly status: TaskStatus;
-  readonly size?: 'sm';
 }): ReactElement {
   const format = useProjectFormat();
   return (
-    <StatusBadge tone={TASK_STATUS_TONES[status]} size={size}>
+    <StatusBadge tone={TASK_STATUS_TONES[status]}>
       {format.taskStatus(status)}
     </StatusBadge>
   );

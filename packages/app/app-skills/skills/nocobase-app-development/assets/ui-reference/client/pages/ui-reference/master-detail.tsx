@@ -111,7 +111,7 @@ export default function UiReferenceBudgetPage(): ReactElement {
                 <span className='min-w-0 break-words'>
                   {budget.project.name}
                 </span>
-                <ProjectStatusBadge status={budget.project.status} size='sm' />
+                <ProjectStatusBadge status={budget.project.status} />
               </span>
             ) : undefined
           }
