@@ -161,6 +161,7 @@ const ptBR: IntegrationsResource = {
     failures: 'Falhas seguidas',
     tabFailures_one: '{{count}} falha',
     tabFailures_other: '{{count}} falhas',
+    tabFailures_many: '{{count}} falhas',
     pausedUntil: 'Pausada até',
     runs: 'Execuções',
     notFound: 'Esta conexão não existe mais.',
@@ -197,6 +198,7 @@ const ptBR: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    entriesCount_many: '{{count}}',
   },
   source: {
     page: 'Source: saved on this page',

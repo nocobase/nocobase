@@ -161,6 +161,7 @@ const esES: IntegrationsResource = {
     failures: 'Fallos seguidos',
     tabFailures_one: '{{count}} fallido',
     tabFailures_other: '{{count}} fallidos',
+    tabFailures_many: '{{count}} fallidos',
     pausedUntil: 'En pausa hasta',
     runs: 'Ejecuciones',
     notFound: 'Esta conexión ya no existe.',
@@ -197,6 +198,7 @@ const esES: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    entriesCount_many: '{{count}}',
   },
   source: {
     page: 'Source: saved on this page',

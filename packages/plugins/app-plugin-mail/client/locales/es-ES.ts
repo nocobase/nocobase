@@ -13,12 +13,16 @@ const esES: LocaleResource<typeof enUS> = {
     services: 'Services',
     servicesCount_one: '{{count}} service',
     servicesCount_other: '{{count}} services',
+    servicesCount_many: '{{count}} services',
     accounts: 'Accounts',
     accountsCount_one: '{{count}} connected',
     accountsCount_other: '{{count}} connected',
+    accountsCount_many: '{{count}} connected',
     disableWarning_one:
       '{{count}} mail account is connected through this service and stops working until it is enabled again.',
     disableWarning_other:
+      '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
+    disableWarning_many:
       '{{count}} mail accounts are connected through this service and stop working until it is enabled again.',
     clientId: 'Client ID',
     clientSecret: 'Client secret',

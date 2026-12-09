@@ -162,6 +162,7 @@ const frFR: IntegrationsResource = {
     failures: 'Échecs consécutifs',
     tabFailures_one: '{{count}} échec',
     tabFailures_other: '{{count}} échecs',
+    tabFailures_many: '{{count}} échecs',
     pausedUntil: 'En pause jusqu’à',
     runs: 'Exécutions',
     notFound: "Cette connexion n'existe plus.",
@@ -198,6 +199,7 @@ const frFR: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    entriesCount_many: '{{count}}',
   },
   source: {
     page: 'Source: saved on this page',

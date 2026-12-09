@@ -160,6 +160,8 @@ const ruRU: IntegrationsResource = {
     failures: 'Сбоев подряд',
     tabFailures_one: '{{count}} сбой',
     tabFailures_other: '{{count}} сбоев',
+    tabFailures_few: '{{count}} сбоев',
+    tabFailures_many: '{{count}} сбоев',
     pausedUntil: 'Приостановлено до',
     runs: 'Запуски',
     notFound: 'Этого подключения больше нет.',
@@ -196,6 +198,8 @@ const ruRU: IntegrationsResource = {
     entries: 'Connections',
     entriesCount_one: '{{count}}',
     entriesCount_other: '{{count}}',
+    entriesCount_few: '{{count}}',
+    entriesCount_many: '{{count}}',
   },
   source: {
     page: 'Source: saved on this page',
