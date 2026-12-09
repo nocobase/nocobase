@@ -265,11 +265,14 @@ const billing: AppConfigFactory<BillingConfig> = defineAppConfig({
     if (value.trialDays < 0) ctx.error('trialDays', 'must not be negative.');
   },
   public: ['currency'],
+  writable: ['trialDays'],
+  apply: 'restart',
+  secret: ['credentials.**'],
 });
 ```
 
 - `validate` receives the section's final value — code defaults, then `config.yml`, then environment mappings — and reports with `ctx.error(path, message, { fix })` or `ctx.warning(path, message)`, paths relative to the section. It runs at startup, on reload and in `pnpm nocobase config check`; an error stops the start and refuses the reload. Treat the value as untrusted input. It may read local files but must not reach the network or write anything; database reachability stays with `config check`.
-- `public` lists leaf fields the browser may read. The browser reads them with `config.public.get('<section>.<field>')`, never `config.get`, which in development throws when asked for a published path. Anything not listed never reaches the browser, so secrets need no declaration; an object, function or instance cannot be listed. `config.public.get` only accepts paths declared in `PublicAppConfig`, so declare each section's public fields once on the client and a mistyped path or value type fails `pnpm typecheck`:
+- `public` lists leaf fields the browser may read. The browser reads them with `config.public.get('<section>.<field>')`, never `config.get`, which in development throws when asked for a published path. Anything absent from the list stays in the server. An object, function or instance cannot be listed. `config.public.get` only accepts paths declared in `PublicAppConfig`, so declare each section's public fields once on the client and a mistyped path or value type fails `pnpm typecheck`:
 
   ```ts
   declare module '@nocobase/app-client' {
@@ -281,6 +284,14 @@ const billing: AppConfigFactory<BillingConfig> = defineAppConfig({
 
 - When a plugin owns a section, use the plugin's wrapper instead, such as `defineAuthConfig` from `@nocobase/app-plugin-authentication/server` for `auth`, so its rules apply; prefer a plugin hook such as `useSignUpAvailable()` over reading published paths yourself.
 - `pnpm nocobase config check --json` reports every rule violation with code `invalid` and lists what the browser receives under `public`, so a change can be verified without opening the application.
+
+Configuration sections default to read-only and require a restart. Use `writable: true` to declare all existing leaves writable, or list section-relative path patterns. Use `readonly` to exclude paths. A `*` matches one segment and a `**` matches zero or more. A section needed during startup can declare `bootstrap: true`, which cannot be combined with writable paths. These declarations describe runtime policy. Operators can still use `nocobase config set` to edit the deployment YAML.
+
+Set `apply` to `live`, `restart`, or `restart-all`, or map path patterns to those modes. The most specific pattern wins, ties use declaration order, and a bare `*` supplies the fallback. Multiple registrations keep the strictest matching mode. A live section defaults to `liveMode: 'subscribe'` and should register a listener during provider startup. Use `liveMode: 'read-on-use'` when consumers fetch the current value on every use. The startup log reports a live section that expected a listener and has none after providers are ready.
+
+Declare sensitive paths in `secret`, and mark sensitive environment mappings with `secret: true` to include their paths automatically. A secret path cannot also be public. For sections with driver-specific entries, give each entry pattern its discriminator field in `by`, the fields accepted by each variant in `fields`, and its existing alternate spellings in `aliases`. For example, the database wrapper declares SQLite's alternate spelling as `aliases: { sqlite: { database: 'filename' } }`. A discriminator is read-only at runtime. These declarations describe the accepted spellings without renaming values in the YAML file.
+
+Use `pnpm nocobase config manifest --out dist/config-manifest.json` to write section rules, variant fields and aliases, and known paths with their types. `pnpm build` emits the same file alongside `dist/variables.json`. Known paths come from code defaults and `config.example.yml`. The manifest contains no configuration values.
 
 The runtime definition declares `createAppConfig` for the loader and `defaultConfigs` for the aggregated configuration factory. `resolveAppRuntime()` assembles `runtime.config`. The entry point then calls `createApp(runtime)`, which binds `runtime.app` and uses the same configuration object. Services start afterwards.
 

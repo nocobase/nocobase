@@ -10,7 +10,10 @@ import {
   defaultAppConfigs,
   defineAppConfig,
 } from '@nocobase/app-server/config';
-import { MissingDatabaseDriversError } from '@nocobase/app-server/database';
+import {
+  defineAppDatabaseConfig,
+  MissingDatabaseDriversError,
+} from '@nocobase/app-server/database';
 import sqliteDriver from '@nocobase/db-sqlite';
 
 import AppConfigCheck from '../src/commands/config/check.ts';
@@ -111,6 +114,28 @@ async function createRuntime(setup: Setup): Promise<{
   } as unknown as AppCommandRuntime;
   return { rootDir, runtime, destroyed: () => destroyed };
 }
+
+it('reports a variant residual as a warning with no database connection', async () => {
+  const { rootDir, runtime } = await createRuntime({
+    file: 'database:\n  connections:\n    main:\n      dialect: mysql\n      filename: leftover.sqlite\n',
+    sections: {
+      database: defineAppDatabaseConfig(() => ({ connections: {} })),
+    },
+  });
+  const result = await runConfigCheck({
+    rootDir,
+    loadRuntime: async () => runtime,
+    connect: 'never',
+  });
+  expect(result.findings).toContainEqual(
+    expect.objectContaining({
+      level: 'warning',
+      key: 'database.connections.main.filename',
+      message:
+        'database.connections.main.filename does not belong to dialect=mysql.',
+    }),
+  );
+});
 
 const SECRETS = `secrets:\n  keys:\n    - version: 1\n      key: ${'a'.repeat(64)}\n`;
 

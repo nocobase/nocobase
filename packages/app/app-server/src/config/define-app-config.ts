@@ -1,6 +1,14 @@
+import { isDeepStrictEqual } from 'node:util';
+
 import type { EnvironmentMapping } from '@nocobase/config/providers/env';
 
 import type { AppRuntimeContext } from '../runtime/definition.js';
+import {
+  own,
+  type ConfigRuleDeclarations,
+  type ConfigRules,
+  type ConfigVariantRule,
+} from './config-rules.js';
 
 /** A problem a validator found, with its path relative to the section it validated. */
 export interface ConfigValidationContext {
@@ -28,7 +36,9 @@ export type ConfigValidator<T> = (
   context: ConfigValidationContext,
 ) => void | Promise<void>;
 
-export interface AppConfigDefinition<T extends object> {
+export interface AppConfigDefinition<
+  T extends object,
+> extends ConfigRuleDeclarations {
   readonly defaults: T | ((runtime: AppRuntimeContext) => T);
   readonly validate?: ConfigValidator<T> | readonly ConfigValidator<T>[];
   /**
@@ -45,18 +55,26 @@ export interface AppConfigDefinition<T extends object> {
 }
 
 /** What a section declares beyond its defaults, as the runtime reads it. */
-export interface AppConfigRules {
+export interface AppConfigRules extends ConfigRules {
   readonly validators: readonly ConfigValidator<never>[];
+  readonly variantConflicts: readonly string[];
   readonly public: readonly string[];
   readonly env?: Readonly<Record<string, EnvironmentMapping>>;
 }
 
+/** Older factories can still contribute validation, public paths and environment mappings. */
+export type AppConfigRuleInput = Pick<
+  AppConfigRules,
+  'validators' | 'public' | 'env'
+> &
+  Partial<ConfigRules & Pick<AppConfigRules, 'variantConflicts'>>;
+
 export interface AppConfigFactory<T extends object = object> {
   (runtime: AppRuntimeContext): T;
-  /** Present on a factory made by `defineAppConfig` with a validator or public paths. */
-  readonly rules?: AppConfigRules;
+  /** Present on a factory made by `defineAppConfig` with an object declaration. */
+  readonly rules?: AppConfigRuleInput;
   /** Present on a factory made by `defaultAppConfigs`: the rules of each section it combines, by section name. */
-  readonly sections?: ReadonlyMap<string, AppConfigRules>;
+  readonly sections?: ReadonlyMap<string, AppConfigRuleInput>;
 }
 
 /**
@@ -76,29 +94,123 @@ export function defineAppConfig<T extends object>(
   // plugins, and merging into the configuration copies what it keeps.
   const factory = (runtime: AppRuntimeContext): T =>
     typeof defaults === 'function' ? defaults(runtime) : defaults;
-  const validators = toArray(definition.validate);
-  const publicPaths = [...(definition.public ?? [])];
-  const env = { ...definition.env };
-  if (
-    validators.length === 0 &&
-    publicPaths.length === 0 &&
-    Object.keys(env).length === 0
-  ) {
-    return factory;
-  }
+  const { apply, env } = definition;
   return Object.assign(factory, {
-    rules: Object.freeze({
-      validators: Object.freeze(validators),
-      public: Object.freeze(publicPaths),
-      env: Object.freeze(env),
+    rules: normalizeAppConfigRules({
+      validators: toArray(definition.validate),
+      public: definition.public ?? [],
+      env,
+      bootstrap: definition.bootstrap,
+      writable:
+        definition.writable === true ? ['**'] : definition.writable || [],
+      readonly: definition.readonly,
+      apply:
+        typeof apply === 'string' ? [{ '*': apply }] : apply && [{ ...apply }],
+      liveMode: definition.liveMode,
+      secret: definition.secret,
+      variants: definition.variants,
     }),
   });
+}
+
+export function normalizeAppConfigRules(
+  input?: AppConfigRuleInput,
+): AppConfigRules {
+  const env = Object.freeze({ ...input?.env });
+  return Object.freeze({
+    validators: Object.freeze([...(input?.validators ?? [])]),
+    public: Object.freeze(union(input?.public)),
+    env,
+    bootstrap: input?.bootstrap ?? false,
+    writable: Object.freeze(union(input?.writable)),
+    readonly: Object.freeze(union(input?.readonly)),
+    apply: Object.freeze([...(input?.apply ?? [])]),
+    liveMode: input?.liveMode ?? 'subscribe',
+    secret: Object.freeze(
+      union(
+        input?.secret,
+        Object.values(env)
+          .filter((mapping) => mapping.secret)
+          .map((mapping) => mapping.path),
+      ),
+    ),
+    variants: Object.freeze({ ...input?.variants }),
+    variantConflicts: Object.freeze(union(input?.variantConflicts)),
+  });
+}
+
+export function mergeAppConfigRules(
+  existing: AppConfigRules,
+  input: AppConfigRuleInput,
+): AppConfigRules {
+  const incoming = normalizeAppConfigRules(input);
+  const variants = { ...existing.variants };
+  const conflicts = union(existing.variantConflicts, incoming.variantConflicts);
+  for (const [path, variant] of Object.entries(incoming.variants)) {
+    const previous = own(variants, path);
+    const merged = previous ? mergeVariant(previous, variant) : variant;
+    if (merged) {
+      Object.defineProperty(variants, path, {
+        value: merged,
+        enumerable: true,
+        configurable: true,
+        writable: true,
+      });
+    } else {
+      conflicts.push(path);
+    }
+  }
+  return normalizeAppConfigRules({
+    validators: [...existing.validators, ...incoming.validators],
+    public: union(existing.public, incoming.public),
+    env: { ...existing.env, ...incoming.env },
+    bootstrap: existing.bootstrap || incoming.bootstrap,
+    writable: union(existing.writable, incoming.writable),
+    readonly: union(existing.readonly, incoming.readonly),
+    apply: [...existing.apply, ...incoming.apply],
+    liveMode:
+      existing.liveMode === 'subscribe' ? 'subscribe' : incoming.liveMode,
+    secret: union(existing.secret, incoming.secret),
+    variants,
+    variantConflicts: conflicts,
+  });
+}
+
+function mergeVariant(
+  first: ConfigVariantRule,
+  next: ConfigVariantRule,
+): ConfigVariantRule | undefined {
+  if (first.by !== next.by) return undefined;
+  // A registration may add a new variant. Overlapping variants must agree on their accepted shape.
+  for (const [name, fields] of Object.entries(next.fields)) {
+    const previous = own(first.fields, name);
+    if (!previous) continue;
+    const previousAliases = first.aliases && own(first.aliases, name);
+    const nextAliases = next.aliases && own(next.aliases, name);
+    if (
+      !isDeepStrictEqual(new Set(previous), new Set(fields)) ||
+      !isDeepStrictEqual(previousAliases ?? {}, nextAliases ?? {})
+    )
+      return undefined;
+  }
+  return {
+    by: first.by,
+    fields: { ...first.fields, ...next.fields },
+    aliases: { ...first.aliases, ...next.aliases },
+  };
+}
+
+function union(
+  first: readonly string[] = [],
+  next: readonly string[] = [],
+): string[] {
+  return [...new Set([...first, ...next])];
 }
 
 export function defaultAppConfigs<T extends Record<string, AppConfigFactory>>(
   configs: T,
 ): AppConfigFactory<{ [K in keyof T]: ReturnType<T[K]> }> {
-  const sections = new Map<string, AppConfigRules>();
+  const sections = new Map<string, AppConfigRuleInput>();
   for (const [key, configure] of Object.entries(configs)) {
     if (configure.rules) sections.set(key, configure.rules);
   }

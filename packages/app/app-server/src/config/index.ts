@@ -24,6 +24,7 @@ export {
   type AppConfigDefinition,
   type AppConfigFactory,
   type AppConfigRules,
+  type AppConfigRuleInput,
   type AppIdentityConfig,
   type ConfigIssueOptions,
   type ConfigValidationContext,
@@ -47,3 +48,25 @@ export {
 export type * from './types.js';
 
 export { resolveChannelType } from './channel-type.js';
+
+export {
+  isSecret,
+  matchApply,
+  readonlyReason,
+  variantOf,
+  type ConfigApplyMode,
+  type ConfigApplyPolicy,
+  type ConfigLiveMode,
+  type ConfigReadonlyContext,
+  type ConfigReadonlyReason,
+  type ConfigRuleDeclarations,
+  type ConfigRules,
+  type ConfigVariantMatch,
+  type ConfigVariantRule,
+} from './config-rules.js';
+export {
+  buildConfigManifest,
+  type ConfigManifest,
+  type ConfigManifestSection,
+  type ConfigManifestPath,
+} from './config-manifest.js';

@@ -1,6 +1,11 @@
+import { baseConnectionConfigFields } from '@nocobase/db';
+import { expectTypeOf } from 'vitest';
 import knex from 'knex';
 import { describe, expect, it } from 'vitest';
-import postgres from '../src/index.js';
+import postgres, {
+  connectionConfigFields,
+  type PostgresConnectionConfig,
+} from '../src/index.js';
 
 function createRuntime() {
   const client = knex({ client: 'pg' });
@@ -90,4 +95,11 @@ describe('postgres runtime strategy', () => {
       'tenant_a',
     ]);
   });
+});
+
+it('lists every typed Postgres connection field', () => {
+  type DeclaredField =
+    | (typeof connectionConfigFields)[number]
+    | (typeof baseConnectionConfigFields)[number];
+  expectTypeOf<DeclaredField>().toEqualTypeOf<keyof PostgresConnectionConfig>();
 });

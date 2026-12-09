@@ -8,7 +8,10 @@ import { PostgresSchemaInspector } from './inspectors/postgres.js';
 import { compilePostgresJsonCondition } from './json.js';
 
 import type { PostgresConnectionConfig } from './config.js';
-export type { PostgresConnectionConfig } from './config.js';
+export {
+  connectionConfigFields,
+  type PostgresConnectionConfig,
+} from './config.js';
 
 const require = createRequire(import.meta.url);
 const Pg: unknown = require('pg') as unknown;

@@ -1,6 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 
-import type { ConfigChange } from '@nocobase/config';
+import { Config, type ConfigChange } from '@nocobase/config';
+import {
+  variantOf,
+  type ConfigVariantMatch,
+} from '@nocobase/app-server/config';
 import { isConfigPath } from '@nocobase/config/yaml-editor';
 import { isScalar, parseDocument } from 'yaml';
 
@@ -97,19 +101,37 @@ export async function runConfigSet(
     changes,
     options,
   );
-  const unknownToDefaults = file.config
-    ? edit.created.filter((key) => !isKnownPath(file.config!, key))
-    : [];
-  for (const key of unknownToDefaults) {
-    warnings.push(
-      `${key} is a new configuration key the application does not recognize.`,
-    );
-  }
-
   const wrote = !options.dryRun && edit.changed.length > 0;
   const config = wrote
     ? await loadConfigSnapshot(options.loadRuntime)
     : file.config;
+  const proposed =
+    wrote && config
+      ? config
+      : previewVariantSelectors(file.config, assignments.values());
+  const unknownToDefaults: string[] = [];
+  if (proposed) {
+    const created = new Set(edit.created);
+    for (const key of assignments.keys()) {
+      const variant = findVariant(proposed, key);
+      if (variant?.status === 'residual') {
+        warnings.push(
+          `${key} does not belong to ${variant.by}=${variant.value}.`,
+        );
+      } else if (
+        !variant &&
+        created.has(key) &&
+        file.config &&
+        !isKnownPath(file.config, key)
+      ) {
+        unknownToDefaults.push(key);
+        warnings.push(
+          `${key} is a new configuration key the application does not recognize.`,
+        );
+      }
+    }
+  }
+
   const unconfirmed = config ? [] : [...assignments.keys()];
   if (!config) {
     warnings.push(
@@ -142,13 +164,38 @@ export async function runConfigSet(
   };
 }
 
-function isKnownPath(config: ConfigSnapshot, key: string): boolean {
-  if (valueAt(config.effective, key) !== undefined) return true;
-  // These entries are discriminated by their dialect or driver. The runtime does not expose variant schemas yet.
-  if (
-    /^(?:database\.connections|drive|caching\.providers)\.[^.]+(?:\.|$)/u.test(
-      key,
+function findVariant(
+  config: ConfigSnapshot,
+  key: string,
+): ConfigVariantMatch | undefined {
+  const [section, ...parts] = key.split('.');
+  const rules = config.rules.get(section);
+  return (
+    rules &&
+    variantOf(rules, valueAt(config.effective, section), parts.join('.'))
+  );
+}
+
+function previewVariantSelectors(
+  config: ConfigSnapshot | undefined,
+  assignments: Iterable<Assignment>,
+): ConfigSnapshot | undefined {
+  if (!config) return undefined;
+  const next = new Config({}, config.effective);
+  for (const { path, value } of assignments) {
+    if (
+      !variableFor(config, path) &&
+      findVariant(config, path)?.status === 'selector'
     )
+      next.set(path, value);
+  }
+  return { ...config, effective: next.raw() };
+}
+
+function isKnownPath(config: ConfigSnapshot, key: string): boolean {
+  if (
+    valueAt(config.effective, key) !== undefined ||
+    valueAt(config.defaults, key) !== undefined
   )
     return true;
   const parts = key.split('.');

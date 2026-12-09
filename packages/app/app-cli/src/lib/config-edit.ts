@@ -12,6 +12,7 @@ import {
 import path from 'node:path';
 
 import type { ConfigChange, ConfigMap, ConfigValue } from '@nocobase/config';
+import { isSecret, type AppConfigRules } from '@nocobase/app-server/config';
 import { isSecretPath } from '@nocobase/config/providers/env';
 import {
   applyConfigChanges,
@@ -117,7 +118,7 @@ export interface ConfigSnapshot {
   readonly overrides: ConfigMap;
   readonly effective: ConfigMap;
   readonly variables: ReadonlyMap<string, string>;
-  readonly secrets: ReadonlySet<string>;
+  readonly rules: ReadonlyMap<string, AppConfigRules>;
 }
 
 export interface ShadowedPath {
@@ -247,15 +248,19 @@ async function tryLoadRuntime(
 function snapshot({ config }: AppCommandRuntime): ConfigSnapshot {
   const { defaults, overrides } = config.layers();
   const variables = new Map<string, string>();
-  const secrets = new Set<string>();
   const loaded = new Set(config.loadedEnvironmentVariables());
   for (const [name, mapping] of Object.entries(
     config.environmentVariableMappings(),
   )) {
     if (loaded.has(name)) variables.set(mapping.path, name);
-    if (mapping.secret) secrets.add(mapping.path);
   }
-  return { defaults, overrides, effective: config.raw(), variables, secrets };
+  return {
+    defaults,
+    overrides,
+    effective: config.raw(),
+    variables,
+    rules: config.sectionRules(),
+  };
 }
 
 export function isMapping(value: unknown): value is ConfigMap {
@@ -283,12 +288,13 @@ export function sensitivePath(
   key: string,
   config: ConfigSnapshot | undefined,
 ): boolean {
-  const parts = key.split('.');
-  return parts.some(
-    (part, index) =>
-      SENSITIVE.test(part) ||
-      isSecretPath(part) ||
-      config?.secrets.has(parts.slice(0, index + 1).join('.')),
+  const [section, ...parts] = key.split('.');
+  const rules = config?.rules.get(section);
+  return (
+    [section, ...parts].some(
+      (part) => SENSITIVE.test(part) || isSecretPath(part),
+    ) ||
+    (rules !== undefined && isSecret(rules, parts.join('.')))
   );
 }
 

@@ -66,6 +66,63 @@ describe('application config', () => {
     });
   });
 
+  // These connection entries are the outputs of Pro deployment's mainConnection for SQLite and MySQL.
+  it.each([
+    [
+      'SQLite with a database alias',
+      { dialect: 'sqlite', database: 'database.sqlite' },
+    ],
+    [
+      'MySQL',
+      {
+        dialect: 'mysql',
+        host: 'database.example',
+        port: 3306,
+        database: 'app',
+        username: 'operator',
+        ssl: false,
+      },
+    ],
+  ])('accepts a connection generated for %s', async (_name, main) => {
+    const configPath = path.join(configRoot, `generated-${main.dialect}.json`);
+    await writeFile(
+      configPath,
+      JSON.stringify({ database: { default: 'main', connections: { main } } }),
+    );
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+      prepareDatabaseDrivers: false,
+    });
+    try {
+      expect(await runtime.config.validate()).toEqual([]);
+      expect(runtime.config.get('database.connections.main')).toMatchObject(
+        main,
+      );
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
+  it('finds no variant residuals in config.example.yml', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath: path.join(templateRootDir, 'config.example.yml'),
+      env: {},
+    });
+    try {
+      const findings = await runtime.config.validate();
+      expect(
+        findings.filter((finding) =>
+          finding.message.includes('does not belong'),
+        ),
+      ).toEqual([]);
+    } finally {
+      await runtime.scope.destroy();
+    }
+  });
+
   it('assembles module defaults in the runtime', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
@@ -73,6 +130,7 @@ describe('application config', () => {
       env: { AUTH_SECRET: 'test-auth-secret-at-least-32-characters' },
     });
 
+    expect(await runtime.config.validate()).toEqual([]);
     expect(runtime.config.get<AppIdentityConfig>('app')!.name).toBe('main');
     const authorization =
       runtime.config.get<AuthorizationConfig>('authorization')!;

@@ -39,6 +39,7 @@ Deployment metadata:
   dist/package.json -> nocobase.relocatable, nocobase.builtAt
   The client is not tied to a mount path, and when the build started (UTC).
   dist/variables.json
+  dist/config-manifest.json
   Every environment variable the application reads, as
   \`nocobase config variables\` describes them.
 `);
@@ -342,6 +343,14 @@ run('Generate variables manifest', 'pnpm', [
   '--out',
   'dist/variables.json',
 ]);
+run('Generate configuration manifest', 'pnpm', [
+  'exec',
+  'nocobase',
+  'config',
+  'manifest',
+  '--out',
+  'dist/config-manifest.json',
+]);
 run('Generate server package', 'node', [
   fileURLToPath(
     new URL('./utils/build-server-dist-package.mjs', import.meta.url),
@@ -396,7 +405,7 @@ run('Verify server dependencies', 'node', [
 runHookStage(buildHooks, 'afterBuild', run);
 
 console.log(
-  '\nBuild complete: dist/client, dist/server, dist/cli, dist/variables.json, and dist/package.json',
+  '\nBuild complete: dist/client, dist/server, dist/cli, dist/variables.json, dist/config-manifest.json, and dist/package.json',
 );
 
 // Opt-in, because the archive is only wanted when the build is being shipped somewhere, and packing several hundred

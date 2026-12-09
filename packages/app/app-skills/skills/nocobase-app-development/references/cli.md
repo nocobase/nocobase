@@ -23,6 +23,7 @@ Write `pnpm nocobase`, not a bare `nocobase`: a machine may have an unrelated gl
 | Confirm the configuration before starting                             | `pnpm nocobase config check`                                                           |
 | See which environment variables the application reads                 | `pnpm nocobase config env`                                                             |
 | Describe every variable for a deployment (`dist/variables.json`)      | `pnpm nocobase config variables`, `--out <file>` to write it                           |
+| Describe section rules and path types (`dist/config-manifest.json`)   | `pnpm nocobase config manifest`, `--out <file>` to write it                            |
 | Apply new migrations and seeds                                        | `pnpm nocobase db apply`                                                               |
 | Undo or rerun the latest migration batch while its branch is open     | `pnpm nocobase db rollback`, `pnpm nocobase db redo`                                   |
 | Start the schema over from empty                                      | `pnpm nocobase db reset` — destructive, see below                                      |

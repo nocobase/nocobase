@@ -28,6 +28,16 @@ function: Application configuration file
     "key": "configuration-file.report-write-lock",
     "title": "An operator identifies why a configuration edit is blocked",
     "expected": "The CLI reports the path of the existing lock file and leaves the configuration intact."
+  },
+  {
+    "key": "configuration-file.preview-variant-field",
+    "title": "An operator previews a setting for the selected database dialect",
+    "expected": "The CLI identifies a field that belongs to a different dialect and accepts fields recognized by the selected dialect."
+  },
+  {
+    "key": "configuration-file.export-manifest",
+    "title": "An operator exports the application's configuration contract",
+    "expected": "The exported JSON lists each section's rules, known path types, and variant aliases without exposing any configuration values."
   }
 ]
 ```
