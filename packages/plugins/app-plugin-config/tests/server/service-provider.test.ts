@@ -277,6 +277,103 @@ it('starts with the default for a sealed value the current keys cannot open, unt
   }
 });
 
+it('starts and unsets an entry whose sealed value is empty', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    await config.update!(
+      [
+        { op: 'set', path: 'feature.label', value: 'stored' },
+        { op: 'set', path: 'feature.key', value: secret },
+      ],
+      { expectedRevision: config.status!().revision },
+    );
+    await fixture.server.close();
+    await fixture.connection.query
+      .updateTable('configEntries')
+      .set({ sealedValue: '' })
+      .where('path', '=', 'feature.key')
+      .execute();
+    const restarted = await restart(fixture, env);
+    try {
+      const restartedConfig = restarted.application.config;
+      expect(restartedConfig.get('feature.key')).toBeNull();
+      expect(restartedConfig.get('feature.label')).toBe('stored');
+      expect(restartedConfig.status!().warnings).toEqual([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_UNSEALABLE',
+          path: 'feature.key',
+          message: expect.stringContaining('damaged sealed data'),
+        }),
+      ]);
+      await restartedConfig.update!([{ op: 'unset', path: 'feature.key' }], {
+        expectedRevision: restartedConfig.status!().revision,
+      });
+      expect(restartedConfig.status!().warnings).toEqual([]);
+      await expect(
+        fixture.connection.query
+          .selectFrom('configEntries')
+          .select(['path'])
+          .execute(),
+      ).resolves.toEqual([{ path: 'feature.label' }]);
+    } finally {
+      await restarted.close();
+    }
+  } finally {
+    await fixture.close();
+  }
+});
+
+it('counts entries it cannot decrypt toward the store limit', async () => {
+  const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
+  const fixture = await createTestApp({ createServer: start, server: { env } });
+  try {
+    const { config } = fixture.application;
+    const store = fixture.application.container.resolve(configStoreToken);
+    const updatedAt = new Date().toISOString();
+    // A full store: 1999 readable entries and one sealed entry that cannot be opened.
+    const rows = [
+      ...Array.from({ length: 1999 }, (_, index) => ({
+        path: `feature.values.${index}`,
+        value: index,
+        sealedValue: null as string | null,
+        updatedAt,
+      })),
+      { path: 'feature.key', value: null, sealedValue: 'damaged', updatedAt },
+    ];
+    // SQLite caps the rows of one insert statement.
+    for (let offset = 0; offset < rows.length; offset += 100)
+      await fixture.connection.query
+        .insertInto('configEntries')
+        .values(rows.slice(offset, offset + 100))
+        .execute();
+    const full = await store.read();
+    expect(Object.keys(full.entries)).toHaveLength(1999);
+    expect(full.unsealable).toEqual([
+      { path: 'feature.key', reason: 'corrupted' },
+    ]);
+    await expect(
+      store.write([{ op: 'set', path: 'feature.label', value: 'one more' }], {
+        expectedRevision: full.revision,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFIG_STORE_FULL' });
+    // Replacing the damaged entry keeps the row count, and the store stays readable.
+    const replaced = await store.write(
+      [{ op: 'set', path: 'feature.key', value: secret }],
+      { expectedRevision: full.revision },
+    );
+    expect(replaced.unsealable).toBeUndefined();
+    await expect(store.read()).resolves.toMatchObject({
+      revision: replaced.revision,
+      entries: { 'feature.key': secret },
+    });
+    expect(config.status!().store.name).toBe('database');
+  } finally {
+    await fixture.close();
+  }
+});
+
 it('moves stored values to renamed paths in a plugin migration', async () => {
   const env = { SECRETS_KEYS: `1:${randomBytes(32).toString('hex')}` };
   const fixture = await createTestApp({ createServer: start, server: { env } });

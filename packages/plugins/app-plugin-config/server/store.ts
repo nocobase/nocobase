@@ -79,6 +79,11 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
       const secrets = options.secrets();
       // Without keys nothing sealed can be read or written; that stays a store-wide error.
       if (!secrets?.ready) throw sealedStoreError();
+      // An empty sealed value holds nothing to open.
+      if (sealedValue === '') {
+        unsealable.push({ path, reason: 'corrupted' });
+        continue;
+      }
       const reason = openEntry(secrets, path, sealedValue, (opened) => {
         entries[path] = opened;
       });
@@ -130,6 +135,17 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
           const latest = new Map(
             changes.map((change) => [change.path, change]),
           );
+          // Entries that could not be decoded still occupy rows, so count the rows the write leaves, not the entries.
+          const kept = new Set(existing);
+          for (const [path, change] of latest) {
+            if (change.op === 'unset') kept.delete(path);
+            else kept.add(path);
+          }
+          if (kept.size > maxConfigStoreEntries)
+            throw new ConfigStoreError(
+              'CONFIG_STORE_FULL',
+              'The configuration store is limited to 2000 entries.',
+            );
           for (const [path, change] of latest) {
             if (change.op === 'unset') {
               await db.query

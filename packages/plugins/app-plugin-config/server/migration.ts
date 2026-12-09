@@ -53,17 +53,29 @@ export async function renameConfigStoreEntry(
   if (!(await context.builder.hasCollection(configEntriesTable)))
     return 'missing';
   const { query } = context;
-  const rows = await query
-    .selectFrom(configEntriesTable)
-    .select(['path', 'value', 'sealedValue', 'updatedBy'])
-    .where('path', 'in', [oldPath, newPath])
-    .execute<EntryRow>();
-  const source = rows.find(({ path }) => path === oldPath);
-  if (!source) return 'missing';
-  const target = rows.find(({ path }) => path === newPath);
-  if (target && !overwrite) return 'skipped';
+  const read = async () => {
+    const rows = await query
+      .selectFrom(configEntriesTable)
+      .select(['path', 'value', 'sealedValue', 'updatedBy'])
+      .where('path', 'in', [oldPath, newPath])
+      .execute<EntryRow>();
+    return {
+      source: rows.find(({ path }) => path === oldPath),
+      target: rows.find(({ path }) => path === newPath),
+    };
+  };
+  // Nothing to move, or nothing to change, needs no lock: both answers leave the entries as they are.
+  const unlocked = await read();
+  if (!unlocked.source) return 'missing';
+  if (unlocked.target && !overwrite) return 'skipped';
 
   const updatedAt = new Date().toISOString();
+  // Lock the revision row first, as a store write does, then read again: a value another instance saved before the lock
+  // is the one moved, and a save after it waits and then fails its revision check instead of being lost.
+  await lockRevision(context, updatedAt);
+  const { source, target } = await read();
+  if (!source) return 'missing';
+  if (target && !overwrite) return 'skipped';
   const data = {
     value: source.sealedValue === null ? source.value : null,
     sealedValue:
@@ -88,7 +100,6 @@ export async function renameConfigStoreEntry(
     .deleteFrom(configEntriesTable)
     .where('path', '=', oldPath)
     .execute();
-  await bumpRevision(context, updatedAt);
   return 'renamed';
 }
 
@@ -103,13 +114,19 @@ export async function removeConfigStoreEntry(
   checkConfigStorePath(path);
   if (!(await context.builder.hasCollection(configEntriesTable)))
     return 'missing';
+  const exists = async () =>
+    (await context.query
+      .selectFrom(configEntriesTable)
+      .select(['path'])
+      .where('path', '=', path)
+      .executeTakeFirst()) !== undefined;
+  if (!(await exists())) return 'missing';
+  await lockRevision(context, new Date().toISOString());
   const { deletedCount } = await context.query
     .deleteFrom(configEntriesTable)
     .where('path', '=', path)
     .execute();
-  if (!deletedCount) return 'missing';
-  await bumpRevision(context, new Date().toISOString());
-  return 'removed';
+  return deletedCount ? 'removed' : 'missing';
 }
 
 /** A sealed value names its path as additional data, so a moved value is sealed again for its new path. */
@@ -146,26 +163,37 @@ function reseal(
   });
 }
 
-async function bumpRevision(
+/**
+ * Raises the store revision before the migration reads the entries it changes, which takes the revision row's lock for
+ * the rest of the migration's transaction, the same order a store write follows. A write that committed meanwhile
+ * changed the revision, so the revision is read again; a write that starts later waits and then fails its revision
+ * check. Running instances reload once the migration commits.
+ */
+async function lockRevision(
   { query }: MigrationQuery,
   updatedAt: string,
 ): Promise<void> {
-  const meta = await query
-    .selectFrom('configMeta')
-    .select(['revision'])
-    .where('id', '=', 'store')
-    .executeTakeFirst<{ revision: number }>();
-  if (!meta) return;
-  // The revision row serializes writers; a running instance that wrote meanwhile makes the migration fail and rerun.
-  const { updatedCount } = await query
-    .updateTable('configMeta')
-    .set({ revision: meta.revision + 1, updatedAt })
-    .where('id', '=', 'store')
-    .where('revision', '=', meta.revision)
-    .execute();
-  if (updatedCount !== 1)
-    throw new ConfigStoreError(
-      'CONFIG_REVISION_CONFLICT',
-      'The configuration store changed during the migration. Run it again.',
-    );
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const meta = await query
+      .selectFrom('configMeta')
+      .select(['revision'])
+      .where('id', '=', 'store')
+      .executeTakeFirst<{ revision: number }>();
+    if (!meta)
+      throw new ConfigStoreError(
+        'CONFIG_STORE_UNAVAILABLE',
+        'The configuration store migration has not been applied.',
+      );
+    const { updatedCount } = await query
+      .updateTable('configMeta')
+      .set({ revision: meta.revision + 1, updatedAt })
+      .where('id', '=', 'store')
+      .where('revision', '=', meta.revision)
+      .execute();
+    if (updatedCount === 1) return;
+  }
+  throw new ConfigStoreError(
+    'CONFIG_REVISION_CONFLICT',
+    'The configuration store kept changing during the migration. Run it again.',
+  );
 }
