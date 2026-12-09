@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { Application } from '@nocobase/app-server/application';
 import {
   AppConfig,
   createAppPaths,
@@ -531,6 +532,40 @@ describe('config check --json', () => {
     );
     return { output, destroyed, rootDir };
   };
+
+  it('lists saved restart paths and orphaned store records without starting providers', async () => {
+    const { rootDir, runtime } = await createRuntime({
+      file:
+        SECRETS +
+        '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+      sections: {
+        feature: defineAppConfig({
+          defaults: { enabled: false },
+          writable: true,
+        }),
+      },
+    });
+    await writeFile(
+      path.join(rootDir, 'runtime.yml'),
+      'feature:\n  enabled: true\n  removed: true\n',
+    );
+    const result = await runConfigCheck({
+      rootDir,
+      connect: 'never',
+      loadRuntime: async () => runtime,
+      createApp: ({ config, paths }) => new Application({ config, paths }),
+    });
+    expect(result).toMatchObject({
+      pendingRestart: ['feature.enabled'],
+      pendingRestartAll: [],
+      findings: expect.arrayContaining([
+        expect.objectContaining({
+          code: 'CONFIG_STORE_ORPHAN',
+          key: 'feature.removed',
+        }),
+      ]),
+    });
+  });
 
   it('returns findings, connections and what the browser receives', async () => {
     const { output, destroyed, rootDir } = await run({

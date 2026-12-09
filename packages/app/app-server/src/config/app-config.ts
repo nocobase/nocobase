@@ -30,7 +30,7 @@ import {
 import type {
   AppConfigChangeListener,
   AppConfigFileOptions,
-  AppConfigLayers,
+  ResolvedAppConfigLayers,
   AppConfigPathRefusal,
   AppConfigPreview,
   AppConfigProvenance,
@@ -43,6 +43,7 @@ import type {
   AppConfigSource,
 } from './app-config-types.js';
 import type { AppPaths } from './types.js';
+import { diffConfig, type ConfigDiff } from './config-diff.js';
 import {
   mergeAppConfigRules,
   normalizeAppConfigRules,
@@ -55,7 +56,6 @@ import {
   configValueAt,
   isConfigMapping,
   isSecret,
-  matchApply,
   matchesConfigPath,
   overlapsSecret,
   readonlyReason,
@@ -89,13 +89,6 @@ interface ConfigCandidate {
   readonly store: Config;
   readonly desired: Config;
   readonly warnings: readonly AppConfigWarning[];
-}
-
-interface ConfigDiff {
-  readonly current: Config;
-  readonly applied: readonly string[];
-  readonly pendingRestart: readonly string[];
-  readonly pendingRestartAll: readonly string[];
 }
 
 export class AppConfig {
@@ -324,7 +317,7 @@ export class AppConfig {
 
   public layers({
     redacted: mask = true,
-  }: { readonly redacted?: boolean } = {}): AppConfigLayers {
+  }: { readonly redacted?: boolean } = {}): ResolvedAppConfigLayers {
     const { sources, store } = this.candidate;
     const expose = (values: ConfigMap): ConfigMap =>
       mask ? this.redact(values) : new Config({}, values).raw();
@@ -456,8 +449,8 @@ export class AppConfig {
       const snapshot = store ? await this.readStore(store) : emptyStore;
       const candidate = this.compose(this.candidate.sources, snapshot);
       const issues = await this.validateCandidate(candidate);
-      if (issues.some((issue) => issue.level === 'error'))
-        throw new AppConfigInvalidError(issues);
+      this.issues = issues.filter((issue) => issue.level === 'error');
+      if (this.issues.length) throw new AppConfigInvalidError(issues);
       const startupWarnings: AppConfigWarning[] = [];
       if (!store && candidate.desired.get('config.store.type') === 'database') {
         startupWarnings.push(
@@ -763,7 +756,8 @@ export class AppConfig {
     }
     const entries = applyConfigStoreChanges(snapshot.entries, requested);
     const proposed = this.compose(sources, { ...snapshot, entries });
-    const issues = await this.validateCandidate(proposed);
+    const preview = this.diff(proposed);
+    const issues = await this.validateTransition(proposed, preview);
     if (issues.some((issue) => issue.level === 'error'))
       throw new AppConfigInvalidError(issues);
     const changed = requested
@@ -775,8 +769,7 @@ export class AppConfig {
       this.hostShadows(path) ? [{ path, variable: 'hostedPolicy' }] : [],
     );
     if (options.dryRun) {
-      const { applied, pendingRestart, pendingRestartAll } =
-        this.diff(proposed);
+      const { applied, pendingRestart, pendingRestartAll } = preview;
       return {
         revision: snapshot.revision,
         changed,
@@ -838,58 +831,37 @@ export class AppConfig {
   }
 
   private diff(candidate: ConfigCandidate): ConfigDiff {
-    const previous = this.requireCurrent();
-    const current = previous.copy();
-    const applied: string[] = [];
-    const pendingRestart: string[] = [];
-    const pendingRestartAll: string[] = [];
-    const before = previous.raw();
-    const after = candidate.desired.raw();
-    const changes = [
-      ...new Set([
-        ...leafEntries(before).map(([key]) => key),
-        ...leafEntries(after).map(([key]) => key),
-      ]),
-    ].sort();
-    for (const key of changes) {
-      const old = configValueAt(before, key);
-      const next = configValueAt(after, key);
-      if (isDeepStrictEqual(old, next) || this.hostShadows(key)) continue;
-      const [section, ...parts] = key.split('.');
-      const rules = this.sections.get(section) ?? noRules;
-      const structural =
-        parts.some((_part, index) => {
-          const ancestor = [section, ...parts.slice(0, index)].join('.');
-          const left = configValueAt(before, ancestor);
-          const right = configValueAt(after, ancestor);
-          return (
-            left !== undefined &&
-            right !== undefined &&
-            isConfigMapping(left) !== isConfigMapping(right)
-          );
-        }) ||
-        isConfigMapping(old) ||
-        isConfigMapping(next);
-      const mode = matchApply(rules, parts.join('.'));
-      const envChanged = !isDeepStrictEqual(
-        configValueAt(this.startupEnv, key),
-        configValueAt(candidate.sources.env, key),
-      );
-      if (mode === 'restart-all') pendingRestartAll.push(key);
-      else if (
-        rules.bootstrap ||
-        mode === 'restart' ||
-        envChanged ||
-        structural
-      )
-        pendingRestart.push(key);
-      else {
-        if (next === undefined) current.delete(key);
-        else current.set(key, next as ConfigValue);
-        applied.push(key);
-      }
+    return diffConfig({
+      previous: this.requireCurrent(),
+      desired: candidate.desired,
+      startupEnv: this.startupEnv,
+      desiredEnv: candidate.sources.env,
+      sections: this.sections,
+      hostShadows: (key) => this.hostShadows(key),
+    });
+  }
+
+  private async validateTransition(
+    candidate: ConfigCandidate,
+    diff: ConfigDiff,
+  ): Promise<readonly ConfigIssue[]> {
+    const issues = await this.validateCandidate(candidate);
+    if (
+      issues.some((issue) => issue.level === 'error') ||
+      diff.applied.length === 0 ||
+      (diff.pendingRestart.length === 0 && diff.pendingRestartAll.length === 0)
+    ) {
+      return issues;
     }
-    return { current, applied, pendingRestart, pendingRestartAll };
+    // A live setting cannot rely on a restart setting that the running application has yet to load.
+    const effectiveIssues = await this.validateCandidate({
+      ...candidate,
+      desired: diff.current,
+    });
+    return [
+      ...issues,
+      ...effectiveIssues.filter((issue) => issue.level === 'error'),
+    ];
   }
 
   private async reconcile(
@@ -897,14 +869,14 @@ export class AppConfig {
     snapshot: ConfigStoreSnapshot,
   ): Promise<ConfigDiff & AppConfigReloadResult> {
     const candidate = this.compose(sources, snapshot);
-    const issues = await this.validateCandidate(candidate);
+    const diff = this.diff(candidate);
+    const issues = await this.validateTransition(candidate, diff);
     this.issues = issues.filter((issue) => issue.level === 'error');
     this.snapshot = snapshot;
     this.warnings = [...candidate.warnings, ...warningsOf(issues)];
     this.reportWarnings(this.warnings);
     if (this.issues.length > 0) throw new AppConfigInvalidError(issues);
     const before = this.requireCurrent();
-    const diff = this.diff(candidate);
     const changedNamespaces = [
       ...new Set(diff.applied.map((key) => key.split('.')[0])),
     ].sort();

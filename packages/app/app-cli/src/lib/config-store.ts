@@ -1,5 +1,6 @@
 import {
   appDatabaseStorageExists,
+  defaultConnectionName,
   type AppDatabaseConfig,
 } from '@nocobase/app-server/database';
 import { prepareRuntimeDatabaseDrivers } from '@nocobase/app-server/runtime';
@@ -41,13 +42,15 @@ export async function inspectConfigStore(
         : [];
     }
     if (!database || database.default === 'none' || !connect) return [];
+    const name = defaultConnectionName(database);
+    if (!name) return [];
     try {
       await prepareRuntimeDatabaseDrivers(config);
       if (
         !(await appDatabaseStorageExists(
           config.get<AppDatabaseConfig>('database')!,
           paths,
-          database.default ?? 'main',
+          name,
         ))
       )
         return [];
@@ -61,7 +64,9 @@ export async function inspectConfigStore(
     try {
       app.registerProviders();
       await app.attachConfigStore({ previewRestart: true });
-      return config.status().warnings;
+      return config
+        .status()
+        .warnings.filter((warning) => warning.code !== undefined);
     } finally {
       await app.shutdown();
     }

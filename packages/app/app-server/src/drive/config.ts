@@ -34,13 +34,13 @@ export function registerDriveConfig(config: AppConfig): void {
           validators: [validateDriveConfig],
           public: [],
           secret: [
-            'disks.*.credentials',
-            'disks.*.accessKey',
-            'disks.*.accessKeyId',
-            'disks.*.accessKeySecret',
-            'disks.*.secretKey',
-            'disks.*.secretAccessKey',
-            'disks.*.sessionToken',
+            'disks.*.**.credentials',
+            'disks.*.**.accessKey',
+            'disks.*.**.accessKeyId',
+            'disks.*.**.accessKeySecret',
+            'disks.*.**.secretKey',
+            'disks.*.**.secretAccessKey',
+            'disks.*.**.sessionToken',
           ],
           variants: {
             'disks.*': {

@@ -94,11 +94,14 @@ export interface AppConfigAccessor {
 export interface AppConfigLayers {
   readonly defaults: ConfigMap;
   readonly overrides: ConfigMap;
-  readonly file: ConfigMap;
-  readonly deployment: readonly AppConfigDeploymentLayer[];
-  readonly store: ConfigMap;
-  readonly env: ConfigMap;
+  readonly file?: ConfigMap;
+  readonly deployment?: readonly AppConfigDeploymentLayer[];
+  readonly store?: ConfigMap;
+  readonly env?: ConfigMap;
 }
+
+/** Layers returned by the built-in accessor. Custom accessors may only report defaults and overrides. */
+export type ResolvedAppConfigLayers = Required<AppConfigLayers>;
 
 export interface AppConfigDeploymentLayer {
   readonly name: string;

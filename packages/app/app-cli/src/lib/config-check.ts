@@ -211,7 +211,17 @@ export async function runConfigCheck(
         message: error.message,
       });
     }
-    const { pendingRestart, pendingRestartAll } = runtime.config.status();
+    const { pendingRestart, pendingRestartAll, errors } =
+      runtime.config.status();
+    for (const issue of errors) {
+      findings.push({
+        level: 'error',
+        code: 'invalid',
+        key: issue.path,
+        message: issue.message,
+        fix: issue.fix,
+      });
+    }
     const connections =
       database === undefined ||
       database.default === 'none' ||

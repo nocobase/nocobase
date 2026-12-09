@@ -142,6 +142,28 @@ it('persists a revisioned batch and seals secrets across application restarts', 
         },
       ),
     ).rejects.toMatchObject({ code: 'CONFIG_VALUE_TOO_LARGE' });
+    await expect(
+      store.write(
+        Array.from({ length: 2001 }, (_, index) => ({
+          op: 'set',
+          path: `feature.values.${index}`,
+          value: index,
+        })),
+        { expectedRevision: saved.revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_STORE_FULL' });
+    await expect(
+      store.write(
+        [
+          {
+            op: 'set',
+            path: Array.from({ length: 17 }, () => 'part').join('.'),
+            value: true,
+          },
+        ],
+        { expectedRevision: saved.revision },
+      ),
+    ).rejects.toMatchObject({ code: 'CONFIG_PATH_INVALID' });
     await expect(store.read()).resolves.toEqual(saved);
 
     await fixture.server.close();

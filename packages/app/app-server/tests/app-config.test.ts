@@ -351,6 +351,37 @@ describe('runtime configuration', () => {
     expect(config.get('feature.count')).toBe(2);
   });
 
+  it('runs a single trailing reconcile for concurrent reload requests', async () => {
+    const started = Promise.withResolvers<void>();
+    const gate = Promise.withResolvers<void>();
+    let reads = 0;
+    const config = new AppConfig().load({
+      name: 'controlled deployment',
+      async read() {
+        reads++;
+        if (reads === 2) {
+          started.resolve();
+          await gate.promise;
+        }
+        return { kind: 'map', value: { feature: { count: reads } } };
+      },
+    });
+    await config.loadAll();
+    config.defineSections(
+      new Map([
+        ['feature', defineAppConfig({ defaults: {}, apply: 'live' }).rules!],
+      ]),
+    );
+    const first = config.reload();
+    await started.promise;
+    const second = config.reload();
+    expect(config.reload()).toBe(second);
+    gate.resolve();
+    await Promise.all([first, second]);
+    expect(reads).toBe(3);
+    expect(config.get('feature.count')).toBe(3);
+  });
+
   it('reports disabled writes when a database store is absent', async () => {
     const { config } = await fixture();
     await config.attachStore();

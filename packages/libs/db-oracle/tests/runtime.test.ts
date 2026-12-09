@@ -1,8 +1,7 @@
 import { baseConnectionConfigFields } from '@nocobase/db';
-import { expectTypeOf } from 'vitest';
 import { createRequire } from 'node:module';
 import knex from 'knex';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, expectTypeOf, it, vi } from 'vitest';
 import oracle, {
   connectionConfigFields,
   type OracleConnectionConfig,

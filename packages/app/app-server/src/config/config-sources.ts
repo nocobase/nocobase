@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util';
 import path from 'node:path';
 import { Config, type ConfigMap } from '@nocobase/config';
 
@@ -43,9 +44,12 @@ export async function loadConfigSources(
       }
       continue;
     }
+    const previous = options?.merge ? deployed.raw() : undefined;
     await mergeSource(deployed, values, options?.merge);
     const info = source.deployment ?? { kind: 'provider', name: provider.name };
-    const loaded = options?.merge ? deployed.raw() : values.raw();
+    const loaded = previous
+      ? mergedContribution(previous, deployed, values)
+      : values.raw();
     deployment.push({ ...info, values: loaded });
     if (info.kind === 'file') file.merge(new Config({}, loaded));
   }
@@ -77,6 +81,24 @@ async function mergeSource(
   }
 }
 
+function mergedContribution(
+  previous: ConfigMap,
+  deployed: Config,
+  source: Config,
+): ConfigMap {
+  const contribution = new Config();
+  for (const [key] of leafEntries(deployed.raw())) {
+    const value = deployed.get(key);
+    if (
+      !isDeepStrictEqual(configValueAt(previous, key), value) ||
+      (source.has(key) && isDeepStrictEqual(source.get(key), value))
+    ) {
+      contribution.set(key, value);
+    }
+  }
+  return contribution.raw();
+}
+
 export function provenanceFor(
   key: string,
   sources: LoadedConfigSources,
@@ -90,6 +112,8 @@ export function provenanceFor(
     return { source: 'env', ...(variable ? { variable } : {}) };
   }
   if (configValueAt(store, key) !== undefined) return { source: 'store' };
+  if (configValueAt(sources.deployed, key) === undefined)
+    return { source: 'defaults' };
   const deployment = [...sources.deployment]
     .reverse()
     .find(({ values }) => configValueAt(values, key) !== undefined);

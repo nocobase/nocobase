@@ -17,7 +17,7 @@ export const configSealingPurpose = '@nocobase/app-plugin-config/entry';
 
 interface StoredEntry {
   readonly path: string;
-  readonly value: { readonly value: ConfigStoreValue } | null;
+  readonly value: ConfigStoreValue;
   readonly sealedValue: string | null;
 }
 
@@ -59,8 +59,8 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
     }
     return Object.fromEntries(
       rows.map(({ path, value, sealedValue }) => {
-        if (sealedValue === null && !options.isSensitive(path, value?.value)) {
-          return [path, configStoreValue(value?.value ?? null)];
+        if (sealedValue === null && !options.isSensitive(path, value)) {
+          return [path, configStoreValue(value)];
         }
         const secrets = options.secrets();
         if (!secrets?.ready || !sealedValue) throw sealedStoreError();
@@ -128,7 +128,7 @@ export function createDatabaseConfigStore(options: StoreOptions): ConfigStore {
             const secrets = sensitive ? options.secrets() : undefined;
             if (sensitive && !secrets?.ready) throw sealedStoreError();
             const data = {
-              value: sensitive ? null : { value },
+              value: sensitive ? null : value,
               sealedValue:
                 secrets?.seal(JSON.stringify(value), {
                   purpose: configSealingPurpose,

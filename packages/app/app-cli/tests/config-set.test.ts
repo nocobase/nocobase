@@ -18,6 +18,7 @@ import {
   envInteger,
   envString,
 } from '@nocobase/app-server/config';
+import { Application } from '@nocobase/app-server/application';
 import { defineAppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import { defineServerPlugins } from '@nocobase/app-server/plugins';
@@ -465,6 +466,53 @@ describe('config set --json', () => {
 });
 
 describe('configuration file commands', () => {
+  it('reports the store source and detects it shadowing a YAML edit', async () => {
+    const fixture = await createApplication({
+      file:
+        FILE + '\nconfig:\n  store:\n    type: file\n    path: runtime.yml\n',
+    });
+    await writeFile(
+      path.join(fixture.rootDir, 'runtime.yml'),
+      'logging:\n  level: debug\n',
+    );
+    const context = {
+      ...fixture,
+      createApp: (runtime: AppCommandRuntime) =>
+        new Application({ config: runtime.config, paths: runtime.paths }),
+    };
+    const get = await runAppCommand(bindAppCommand(AppConfigGet, context), [
+      'logging.level',
+      '--json',
+    ]);
+    expect(get.json()).toMatchObject({
+      result: {
+        data: {
+          items: [
+            {
+              path: 'logging.level',
+              source: 'store',
+              value: 'debug',
+              provenance: { source: 'store' },
+            },
+          ],
+        },
+      },
+    });
+    const edit = await runAppCommand(bindAppCommand(AppConfigSet, context), [
+      'logging.level=trace',
+      '--json',
+    ]);
+    expect(edit.json()).toMatchObject({
+      result: { data: { shadowed: [{ path: 'logging.level', by: 'store' }] } },
+    });
+    expect(await readFile(fixture.configFile, 'utf8')).toContain(
+      'level: trace',
+    );
+    expect(
+      await readFile(path.join(fixture.rootDir, 'runtime.yml'), 'utf8'),
+    ).toContain('level: debug');
+  });
+
   it('recognizes new caching providers without application variant declarations', async () => {
     const { rootDir, configFile } = await createApplication({
       file: 'caching:\n  providers: {}\n',

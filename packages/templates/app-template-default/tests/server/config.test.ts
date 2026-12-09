@@ -4,7 +4,11 @@ import os from 'node:os';
 import path from 'node:path';
 
 import type { AuthorizationConfig } from '@nocobase/app-plugin-authorization/server';
-import { type AppIdentityConfig } from '@nocobase/app-server/config';
+import {
+  isSecret,
+  variantOf,
+  type AppIdentityConfig,
+} from '@nocobase/app-server/config';
 import { type AppDatabaseConfig } from '@nocobase/app-server/database';
 import { resolveStandaloneAppRuntime } from '@nocobase/app-server/node';
 import type { AppJobsConfig } from '@nocobase/app-server/jobs';
@@ -64,6 +68,45 @@ describe('application config', () => {
         },
       },
     });
+  });
+
+  it('classifies the built-in driver fields and masks connection and disk credentials', async () => {
+    const runtime = await resolveStandaloneAppRuntime(appRuntime, {
+      rootDir: templateRootDir,
+      configPath,
+      env: {},
+    });
+    try {
+      const rules = runtime.config.sectionRules();
+      expect(
+        variantOf(
+          rules.get('caching')!,
+          { providers: { main: { driver: 'memory' } } },
+          'providers.main.maxTtl',
+        )?.status,
+      ).toBe('field');
+      expect(
+        variantOf(
+          rules.get('drive')!,
+          { disks: { files: { driver: 's3' } } },
+          'disks.files.credentials.accessKeyId',
+        )?.status,
+      ).toBe('field');
+      expect(
+        isSecret(rules.get('drive')!, 'disks.files.credentials.accessKeyId'),
+      ).toBe(true);
+      expect(
+        isSecret(rules.get('drive')!, 'disks.oss.options.accessKeySecret'),
+      ).toBe(true);
+      expect(
+        isSecret(
+          rules.get('database')!,
+          'connections.analytics.driverOptions.authentication.options.password',
+        ),
+      ).toBe(true);
+    } finally {
+      await runtime.scope.destroy();
+    }
   });
 
   it('finds no variant residuals in config.example.yml', async () => {
@@ -163,7 +206,7 @@ describe('application config', () => {
     ).toEqual([
       expect.objectContaining({
         path: 'secrets.keys.1',
-        message: expect.stringContaining('too short'),
+        message: expect.stringContaining('use at least 32 random bytes'),
       }),
     ]);
   });
@@ -214,7 +257,7 @@ describe('application config', () => {
     );
   });
 
-  it('loads only explicit env overrides and restores defaults on reload', async () => {
+  it('loads only explicit env overrides and stages their removal for restart', async () => {
     const runtime = await resolveStandaloneAppRuntime(appRuntime, {
       rootDir: templateRootDir,
       configPath,
@@ -237,7 +280,14 @@ describe('application config', () => {
     delete runtime.env.APP_SERVER_PORT;
     delete runtime.env.APP_SERVER_START_LOG;
     await runtime.config.reload();
-    expect(runtime.config.get('server.port')).toBe(13000);
-    expect(runtime.config.get('server.startLog')).toBe(true);
+    expect(runtime.config.get('server.port')).toBe(14001);
+    expect(runtime.config.get('server.startLog')).toBe(false);
+    expect(runtime.config.desired()).toMatchObject({
+      server: { port: 13000, startLog: true },
+    });
+    expect(runtime.config.status().pendingRestart).toEqual([
+      'server.port',
+      'server.startLog',
+    ]);
   });
 });

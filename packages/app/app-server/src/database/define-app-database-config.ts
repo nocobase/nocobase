@@ -42,6 +42,11 @@ export const databaseConnectionSecretPaths = [
   'connections.*.**.ssl.key',
   'connections.*.**.ssl.pfx',
   'connections.*.**.auth',
+  'connections.*.**.clientSecret',
+  'connections.*.**.token',
+  'connections.*.**.accessToken',
+  'connections.*.**.refreshToken',
+  'connections.*.**.apiKey',
   'connections.*.**.connectionString',
   'connections.*.**.dsn',
 ] as const;

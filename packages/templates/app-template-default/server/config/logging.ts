@@ -9,7 +9,13 @@ const logging: AppConfigFactory<AppLoggingConfig> = defineAppConfig({
   writable: ['level'],
   apply: { '*': 'restart', level: 'live' },
   validate(value, context) {
-    if (!isLoggerLevel(value.level))
+    if (
+      !isLoggerLevel(value.level) &&
+      !(
+        typeof value.level === 'string' &&
+        Object.hasOwn(value.customLevels ?? {}, value.level)
+      )
+    )
       context.error('level', 'Use a supported logging level.');
   },
   defaults: (runtime) => ({

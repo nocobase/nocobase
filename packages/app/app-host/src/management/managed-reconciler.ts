@@ -456,7 +456,11 @@ export class ManagedReconciler {
           );
           candidateConfigPath =
             running.config?.content !== undefined ? configPath : undefined;
-          const envChanged = !sameEnv(previousDefinition?.env, running.env);
+          const env =
+            running.backend === 'in-process'
+              ? running.env
+              : managedServiceEnv(running);
+          const envChanged = !sameEnv(previousDefinition?.env, env);
           if (
             previousDefinition &&
             (previousConfigPath !== configPath || envChanged)
@@ -464,7 +468,7 @@ export class ManagedReconciler {
             await this.registry.updateDefinition(deployment.appId, {
               ...previousDefinition,
               configPath,
-              env: running.env ? { ...running.env } : undefined,
+              env: env ? { ...env } : undefined,
             });
             definitionUpdated = true;
           }
@@ -1257,7 +1261,7 @@ export class ManagedReconciler {
       ...(configPath ? { configPath } : {}),
       backendOptions: serviceOptions(spec),
       ...(spec.hostname ? { hostname: spec.hostname } : {}),
-      ...(spec.env ? { env: { ...spec.env } } : {}),
+      env: managedServiceEnv(spec),
       resourcePolicy: this.lifecyclePolicy(
         { resourcePolicy: undefined } as AppDefinition,
         spec,
@@ -1548,6 +1552,12 @@ export class ManagedReconciler {
       (spec) => check?.(spec) ?? this.identityIssue(spec, byAppId),
     );
   }
+}
+
+function managedServiceEnv(
+  spec: HostDeploymentSpec,
+): Readonly<Record<string, string>> {
+  return { ...spec.env, NOCOBASE_HOST_MANAGED_CONFIG: 'true' };
 }
 
 function sameEnv(
