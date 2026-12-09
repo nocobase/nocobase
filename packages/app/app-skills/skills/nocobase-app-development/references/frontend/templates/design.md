@@ -22,9 +22,9 @@ Read [the shared design contract](../design-contract.md). Link the application's
 
 | Reference ID | Original source and version/screen | Mode: faithful / structure / style | Must-preserve detail | Allowed difference | Viewport/state | Acceptance criterion |
 | ------------ | ---------------------------------- | ---------------------------------- | -------------------- | ------------------ | -------------- | -------------------- |
-| V1           |                                    |                                    |                      |                    |                | D1                   |
+| REF1         |                                    |                                    |                      |                    |                | D1                   |
 
-If there is no UI reference, say so and use the current system design and defaults. If a reference is inaccessible or its intended use is unresolved, state that; do not invent its contents. Give each required detail its own stable V ID. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
+If there is no UI reference, say so and use the current system design and defaults. If a reference is inaccessible or its intended use is unresolved, state that; do not invent its contents. Give each required detail its own stable `REF` ID. Name where confirmed decisions will be retained after this task, such as `docs/ui/pages/<feature>.md`.
 
 ## 2. Data and endpoints
 

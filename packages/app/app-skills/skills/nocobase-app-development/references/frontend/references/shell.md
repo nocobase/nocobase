@@ -43,7 +43,7 @@ import {
 } from '#components/ui/tooltip';
 
 const ACTION_LINK_CLASS =
-  'inline-flex size-10 items-center justify-center rounded-xl border border-border/70 bg-background/60 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
+  'inline-flex size-10 items-center justify-center rounded-xl border border-border bg-background/60 text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50';
 
 // Goes to the help page and shows a short hint on hover and keyboard focus.
 export function HelpHeaderButton(): ReactElement {
@@ -64,7 +64,7 @@ export function HelpHeaderButton(): ReactElement {
 }
 ```
 
-- `ACTION_LINK_CLASS` above matches the account trigger; keep header entries the same size and style.
+- `ACTION_LINK_CLASS` above matches the size, radius and border of the header's other icon buttons, such as More in `header-actions.tsx`; keep header entries the same size and style.
 - Translate both the tooltip and the `aria-label` (an unread count can go in the `aria-label`). The tooltip also shows on keyboard focus; do not turn that off. Do not also set a native `title`, or a second browser tooltip appears.
 
 ### Menus and configuration panels

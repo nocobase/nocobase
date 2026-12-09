@@ -29,7 +29,7 @@ Server pagination passes `manualPagination`, `rowCount`, controlled `paginationS
 | `data`                                                                  | Row data, `T[]`                                                                                                                                                                        |
 | `getRowId`                                                              | Returns a stable row id, for example `(row) => row.id`; selection then follows records across reloads                                                                                  |
 | `listState`, `onRetry`, `loading`                                       | The resolved list state ([section 5](#5-list-feedback-states)), Retry (`request.reload`), and the busy flag, which disables paging controls while keeping visible rows                 |
-| `emptyMessage`, `emptyAction`                                           | Optional business-specific content for a successful unfiltered empty response only; never the standard create button                                                                   |
+| `emptyMessage`, `emptyAction`                                           | Optional business-specific content for a successful unfiltered empty response only; never the standard create button (L7)                                                              |
 | `search`, `filters`, `filterCount`, `summary`                           | `DataTableSearch`, the `DataTableFilter`s with the number applied, and an optional result count; `DataTable` lays them out and on a phone collapses the filters into a "Filters" sheet |
 | `filtered`, `onClearFilters`                                            | Whether a search or filter is applied, and the clear callback; the toolbar then shows "Clear filters"                                                                                  |
 | `getColumnLabel`                                                        | Translated column names, for `DataTableViewOptions` and the phone "Sort" menu                                                                                                          |
@@ -187,7 +187,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 - Enumerated values use `StatusBadge` from `#components/status-badge`, through one shared per-field component (such as `ProjectStatusBadge`, see [`status-badge.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-badge.tsx)) used by the list and the detail.
 - Dates and numbers: create `Intl.DateTimeFormat` and `Intl.NumberFormat` in `useMemo` from `useLocale()`'s `locale`, so they follow a language switch.
 - Right-aligning numbers: `DataTable` has no per-column alignment, so align inside a `div` in the header and the cell (`text-right` does nothing on an inline `span`), with `tabular-nums` in the cell. A sortable number column passes `className='justify-end text-right'` to `DataTableColumnHeader` itself (its root is a flex row when the column sorts and a plain `div` when it does not).
-- Long text: a cell does not wrap, so content is cut off only where a column limits its width; there use `className='block max-w-60 truncate'` with `title` holding the full value, as `list.tsx` does. `truncate` shows an ellipsis only on a block element: on a flex element such as `Badge` it clips without one, so put the text in a `<span className='truncate'>` inside and give the badge `min-w-0 shrink`. `line-clamp` only clips in a cell, which prevents wrapping.
+- Long text: a cell does not wrap, so content is cut off only where a column limits its width; there use `className='block max-w-60 truncate'` with `title` holding the full value, as `list.tsx` does. `truncate` shows an ellipsis only on a block element: on a flex element such as a `StatusBadge` it clips without one, so put the text in a `<span className='truncate'>` inside and give the badge `min-w-0 shrink`. `line-clamp` only clips in a cell, which prevents wrapping.
 
 ### Row actions
 
@@ -205,7 +205,7 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
         canUpdate && {
           key: 'edit',
           label: t('projects.actions.edit'),
-          render: <Link to={{ pathname: `edit/${encodeURIComponent(row.original.id)}`, search: location.search }} />,
+          render: <Link to={{ pathname: `${encodeURIComponent(row.original.id)}/edit`, search: location.search }} />,
         },
         canDelete && {
           key: 'delete',
@@ -221,11 +221,11 @@ Saved per-person columns, widths, frozen columns, sort, default conditions, row 
 
 - `label` is the trigger's `aria-label` and names the record.
 - `actions` is the stable item order. Leave out an item the viewer may not do (`canX && { … }`); with none left, `RowActions` renders nothing. Choose a state-dependent item (Start or Stop) in this array; use `disabled` only for an item temporarily unavailable, such as while it runs.
-- An item that navigates renders a link through `render`; an external link uses `render={<a href={url} target='_blank' rel='noreferrer' />}`. "Edit" links to the list's own `edit/:id` route so the dialog opens alone over the list (see [`overlay.md`](overlay.md)).
+- An item that navigates renders a link through `render`; an external link uses `render={<a href={url} target='_blank' rel='noreferrer' />}`. "Edit" links to the list's own `:id/edit` child route, as `list.tsx` does, so the dialog opens alone over the list (see [`overlay.md`](overlay.md)).
 - `destructive: true` items come last, after a separator, in the destructive style.
 - Clicks on the trigger and items do not reach the row, so `onRowClick` neither navigates nor toggles selection.
 - The column has no fixed width and no pinning; pin it only for a wide table whose actions would be out of reach, and record why.
-- `exposed={['start']}` shows the named actions as ghost buttons before the "⋮" on every row. Use it only when the user asked for it or a confirmed design shows it.
+- `exposed={['start']}` shows the named actions as ghost buttons before the "⋮" on every row. Use it only when the user asked for it or a confirmed design shows it (an authorized departure from T1.5 in [the rules](../ui-rules.md)); `list.tsx` does not.
 - A server action keeps its permission check, confirmation and feedback when moved into the menu; the menu itself closes at once. The delete confirmation follows [`overlay.md`](overlay.md); after a successful delete, refresh the list and focus the search box.
 
 ### Selection and bulk actions

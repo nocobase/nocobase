@@ -2,7 +2,7 @@
 
 Child pages, page tabs and navigation groups are all declared as routes. Routes are the source of the application's navigation; how child content is presented (inline, covering, dialog, drawer) is decided by page code.
 
-For route fields, `auth`, `authz`, menus and breadcrumbs, see [`page.md`](page.md). For dialogs and drawers (`RouteDialog`, `RouteDrawer`, `useRouteOverlay`, `beforeClose`), see [`overlay.md`](overlay.md).
+For route fields, `auth`, `authz`, menus and breadcrumbs, see [`page.md`](page.md). For dialogs and drawers (`RouteDialog`, `RouteDrawer`, `useRouteOverlay`, unsaved changes), see [`overlay.md`](overlay.md).
 
 ## 1. Basic rules
 

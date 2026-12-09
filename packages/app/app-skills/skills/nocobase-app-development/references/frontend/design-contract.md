@@ -27,7 +27,7 @@ For each image, prototype, existing page or written specification, record its pa
 
 Use the user's wording and existing approvals to select the mode. When it remains unclear and changes the outcome materially, ask one focused question and continue independent work. Do not silently label an unreadable reference "style only", invent missing details or claim a visual comparison without seeing the reference. Record inaccessible material as an open question or "Not verified". If no reference was provided, use the existing system design and then the UI reference; do not require one.
 
-Give the must-preserve details stable IDs (`V1`, `V2`, …) and map each to a component or layout decision and an acceptance criterion. Record the comparison viewport, states and allowed differences. An image cannot specify permissions, saving, keyboard behavior or failure handling by itself: design those explicitly.
+Give the must-preserve details stable IDs (`REF1`, `REF2`, …; not `V1`, which is a rule id) and map each to a component or layout decision and an acceptance criterion. Record the comparison viewport, states and allowed differences. An image cannot specify permissions, saving, keyboard behavior or failure handling by itself: design those explicitly.
 
 ## Resolve precedence
 

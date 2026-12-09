@@ -10,9 +10,9 @@ Keep this in the application's existing design documentation, or `docs/ui/design
 
 ## Design references
 
-| ID  | Source and version/screen | Mode: faithful / structure / style | Required qualities | Allowed differences |
-| --- | ------------------------- | ---------------------------------- | ------------------ | ------------------- |
-| V1  |                           |                                    |                    |                     |
+| ID   | Source and version/screen | Mode: faithful / structure / style | Required qualities | Allowed differences |
+| ---- | ------------------------- | ---------------------------------- | ------------------ | ------------------- |
+| REF1 |                           |                                    |                    |                     |
 
 ## Shared decisions
 

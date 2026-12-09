@@ -56,7 +56,7 @@ Create and edit are child routes whose pages render the form in a `RouteDialog` 
 - The submit button sits in the dialog's `footer`, outside the `<form>`: a `PendingButton` with `type='submit' form={formId}` and `busy={submission.submitting}`, beside `CancelButton disabled={submission.submitting}`. A unique `formId` (`useId()`) keeps field ids unique when an edit dialog stacks on a drawer. Enter in an input still submits; while the button is disabled, it does not. No `beforeClose` is needed: while the save runs, the overlay ignores Esc, the backdrop, × and back.
 - On success, announce the write with the returned record (`announceDataChange({ scopes, results })`, see [`api.md`](api.md)) so an open detail shows the new values and lists read again, show a success toast naming the record, then `navigate({ pathname: '..', search: location.search })`.
 - An edit form renders only after the latest record arrives, from a `Loading` state; a 404 means the record was deleted, so the container replaces the form with a notice and only "Close".
-- On failure the dialog stays open with the input kept.
+- On failure `FeedbackForm` keeps the dialog open with the input kept (T3.6 in [the rules](../ui-rules.md)).
 
 ## Key points
 
@@ -248,7 +248,7 @@ Leave `mode` out of `useForm`: the default `'onSubmit'` validates only on submit
 
 ## Where forms go
 
-- A short create or edit form is a `RouteDialog` child route ([`overlay.md`](overlay.md), `form-dialog.tsx`); never drive it with open state held inside a component.
+- A short create or edit form is usually a `RouteDialog` child route ([`overlay.md`](overlay.md), `form-dialog.tsx`), which opens and closes through the route rather than open state held inside a component.
 - A longer form, with groups or steps, is its own page: a covering `RouteChildPage` ([`child-routes.md`](child-routes.md)) when opened from a page the user returns to, otherwise a standalone page ([`page.md`](page.md)). A form page declared as a child route without `RouteChildPage` renders below the parent's content. A form page opened from several pages is declared under each through one function taking an owner, as a record's page is in [`child-routes.md`](child-routes.md), and returns `RouteChildPage` under each. On success, announce the write, then `navigate(…, { replace: true })` back to the list or on to the record; Cancel navigates back with `replace` too.
 - Unsaved changes outside `FeedbackForm`'s `savedValues`: the router is a declarative `BrowserRouter`, so React Router's `useBlocker` is unavailable; register the leave decision with `useNavigationGuard` from `@nocobase/app-client` (provided by `AppClientProviders`), answering synchronously or with a Promise resolved after an in-page confirmation, and keep a `beforeunload` listener only while dirty or submitting. Closing an overlay is navigation, so ×, Esc, the backdrop, Cancel and back all reach the guard.
 - A settings page gives each Card its own form and Save; see [`settings.tsx`](../../../assets/ui-reference/client/pages/ui-reference/settings.tsx).

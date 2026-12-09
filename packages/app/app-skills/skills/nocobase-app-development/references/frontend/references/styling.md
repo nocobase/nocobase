@@ -15,13 +15,13 @@ The `style` in `components.json` is `base-nova`, so every component in `client/c
 - There is no `asChild`; passing it is a type error. Give the element passed to `render` **no children**; write the children between the component's opening and closing tags, and the props are merged automatically.
 - A `Button` rendered as a link with `nativeButton={false}` keeps its `href` but is announced as a button (`role='button'`). That is right for an action that happens to be a route, such as "New project", "Edit" or "Import projects", which open a dialog or a child page. Navigation between places (tabs, menus, the back button, breadcrumbs) stays a link: style a `Link` or `NavLink` with `buttonVariants(…)` instead ([`child-routes.md`](child-routes.md)). Tests query the former by the `button` role.
 
-| Pattern                                                                                               | Notes                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `Select`'s `onValueChange` can pass `null`                                                            | Check before storing it. The same applies to `Combobox`                                                                                                                                                                                |
-| The value passed by `onValueChange` of `RadioGroup` and `DropdownMenuRadioGroup` has no specific type | Validate that it is an allowed value before using it; in a form field, `z.enum` in the schema does this, so `field.onChange` can take it directly ([`form.md`](form.md))                                                               |
-| Open on hover: set `openOnHover` and `delay={0}` on the trigger                                       | Component options of `DropdownMenu` and `Popover`; do not write your own mouse event handlers. For when to use it, see [section 2 of `shell.md`](shell.md#2-header-icon-buttons) and, for a cut-off table cell, [`table.md`](table.md) |
-| Close on selection: add `closeOnClick` to radio items and checkbox items                              | By default, a radio item does not close the menu when selected; the language items of the account menu (`client/layouts/components/language-switcher.tsx`) set it                                                                      |
-| A `DropdownMenuLabel` outside a `DropdownMenuGroup` or `DropdownMenuRadioGroup`                       | Throws `MenuGroupContext is missing` at runtime. The skill's rule of putting every item and label inside its group avoids it                                                                                                           |
+| Pattern                                                                                               | Notes                                                                                                                                                                                                                                                |
+| ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Select`'s `onValueChange` can pass `null`                                                            | Check before storing it. The same applies to `Combobox`                                                                                                                                                                                              |
+| The value passed by `onValueChange` of `RadioGroup` and `DropdownMenuRadioGroup` has no specific type | Validate that it is an allowed value before using it; in a form field, `z.enum` in the schema does this, so `field.onChange` can take it directly ([`form.md`](form.md))                                                                             |
+| Open on hover: set `openOnHover` and `delay={0}` on the trigger                                       | Component options of `DropdownMenu` and `Popover`; do not write your own mouse event handlers. For when to use it, see [section 2 of `shell.md`](shell.md#2-header-icon-buttons); a cut-off table cell uses `title` instead ([`table.md`](table.md)) |
+| Close on selection: add `closeOnClick` to radio items and checkbox items                              | By default, a radio item does not close the menu when selected; the language items of the account menu (`client/layouts/components/language-switcher.tsx`) set it                                                                                    |
+| A `DropdownMenuLabel` outside a `DropdownMenuGroup` or `DropdownMenuRadioGroup`                       | Throws `MenuGroupContext is missing` at runtime. The skill's rule of putting every item and label inside its group avoids it                                                                                                                         |
 
 A `Select` passes its options as `items`, so the `SelectValue` in the trigger shows the selected label rather than the raw value; build them in a `useMemo` that depends on `t` (["Derived values that use `t`" in `i18n.md`](i18n.md#derived-values-that-use-t)). The status filter in [`list.tsx`](../../../assets/ui-reference/client/pages/ui-reference/list.tsx) is a complete one, including the `SelectContent` classes that let long options wrap. For the "More" menu in table rows, see [`table.md`](table.md).
 
@@ -69,7 +69,7 @@ Three are the template's own:
 | `Breadcrumbs` | The header's trail, which the layouts render from routes' `breadcrumb` declarations or a page's `usePageBreadcrumb`; pages do not place it ([`page.md`](page.md)) |
 | `Loading`     | The shared loading indicator                                                                                                                                      |
 
-A date field is the application's own `DatePicker` in `date-picker.tsx`, composed from `Popover` plus `Calendar` as shadcn's Date Picker guide does ([`form.md`](form.md)); the template does not ship one.
+A date field is the application's own `DatePicker` (`client/components/date-picker.tsx`), composed from `Popover` plus `Calendar` as shadcn's Date Picker guide does ([`form.md`](form.md)). The template does not ship one: copy it from the [UI reference](../../../assets/ui-reference/client/components/date-picker.tsx), whose `form-dialog.tsx` uses it.
 
 A composition uses the full structure of the primitives it is built from, such as `CardHeader`, `CardTitle`, `CardAction` and `CardContent` for a card (the skill's [`rules/composition.md`](../shadcn/rules/composition.md)). Do not reimplement a primitive's focus, keyboard interaction or ARIA attributes.
 
@@ -92,7 +92,7 @@ How to call `toaster.show` is in [`api.md`](api.md). What the shell provides, an
 
 ## 7. Semantic tokens
 
-The full token reference (names, meanings, defaults, units) is in [`theme.md`](theme.md). Colors come only from semantic tokens (F1 in [the rules](../ui-rules.md)); write the class names below, never literal colors, fonts, font sizes or shadows.
+The full token reference (names, meanings, defaults, units) is in [`theme.md`](theme.md). Colors come only from semantic tokens, and sizes from the theme's scales (F1–F4 in [the rules](../ui-rules.md)); write the class names below.
 
 ### Colors
 
@@ -117,7 +117,7 @@ Tokens are defined separately for light and dark in `client/theme/themes/*.css`,
 ### Fonts and scales
 
 - Fonts: `body` is `font-sans text-base`; `h1`–`h6` use `font-heading`; `code`, `pre`, `kbd` and `samp` use `font-mono`. A heading rendered with another element needs `font-heading`; bold text and button text keep the body font. Font variables take effect only after the font resources have loaded ([`theme.md`](theme.md)).
-- Scales: font sizes `text-xs`, `text-sm`, `text-base`, … (components come with `text-sm`; page body text matches them), spacing `gap-*` and `p-*` (between stacked blocks `gap-*` in a `flex flex-col`, never `space-y-*`; `PageContainer` already spaces a page's blocks), sizes `h-8`, `size-4`, `w-64` (they scale with `--spacing`), radius and shadows usually the component defaults. Arbitrary values such as `text-[13px]` or `mt-[7px]` bypass the theme; a deliberate fixed value (an image size, a viewport limit) must not override the theme's line heights or shadow colors.
+- Scales: font sizes `text-xs`, `text-sm`, `text-base`, … (components come with `text-sm`; page body text matches them), spacing `gap-*` and `p-*` (between stacked blocks `gap-*` in a `flex flex-col`, never `space-y-*`; `PageContainer` already spaces a page's blocks), sizes `h-8`, `size-4`, `w-64` (they scale with `--spacing`), radius and shadows usually the component defaults. Arbitrary font size, spacing, radius or shadow values such as `text-[13px]` or `mt-[7px]` bypass the theme (F2–F4); a deliberate fixed value (an image size, a viewport limit) must not override the theme's line heights or shadow colors.
 
 ### Common layouts
 
@@ -145,7 +145,7 @@ Merge class names with `cn()` from the `cn` package (`import { cn } from 'cn'`),
 | `default`     | Primary action (see L2 in [the rules](../ui-rules.md)) |
 | `outline`     | Secondary actions, cancel                              |
 | `secondary`   | Secondary actions (with a background fill)             |
-| `ghost`       | Lightweight actions in toolbars and table rows         |
+| `ghost`       | Lightweight actions in toolbars                        |
 | `destructive` | Destructive actions                                    |
 | `link`        | A button that looks like a link                        |
 
@@ -189,9 +189,9 @@ export function DeleteProjectButton({
 
 ## 9. Badge
 
-Enumerated values, such as a status or a type, use `StatusBadge` from `#components/status-badge` with a `tone` (`neutral`, `info`, `warning` or `success`), never `Badge` directly and never a solid primary fill. Make each enum one component on top of `StatusBadge` with one tone per value, shared by every page, as [`status-badge.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-badge.tsx) does. `Badge` (`#components/ui/badge`) stays for labels that are not enumerated values, such as a count; icons in it take `data-icon`, and `render={<Link … />}` makes it a link.
+Enumerated values, such as a status or a type, use `StatusBadge` from `#components/status-badge` with a `tone` (`neutral`, `info`, `warning` or `success`), never `Badge` directly and never a solid primary fill (T1.4 in [the rules](../ui-rules.md)). Make each enum one component on top of `StatusBadge` with one tone per value, shared by every page, as [`status-badge.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-badge.tsx) does. `Badge` (`#components/ui/badge`) stays for labels that are not enumerated values, such as a count; icons in it take `data-icon`, and `render={<Link … />}` makes it a link.
 
-Every badge has one compact size, close to shadcn's own, which `client/styles.css` draws for every `Badge`, the plugins' included: in a table's column, among a record's particulars, beside a title or on a card. Do not pass a size (`size='sm'` on `StatusBadge`, `data-size='sm'` on `Badge`): earlier versions drew it smaller, and it is still accepted but draws the same badge. Do not size a badge with `h-*`, `px-*` or `text-[11px]`, which the stylesheet overrides. `StatusBadge` draws a light ground and coloured text without an outline.
+Every badge has one compact size, close to shadcn's own, which `client/styles.css` draws for every `Badge`, the plugins' included: in a table's column, among a record's particulars, beside a title or on a card. Do not pass a size (`size='sm'` on `StatusBadge`, `data-size='sm'` on `Badge`): earlier versions drew it smaller, and it is still accepted but draws the same badge. Do not size a badge with `h-*`, `px-*` or `text-[11px]`, which the stylesheet overrides. `StatusBadge` draws a light ground and colored text without an outline.
 
 ## 10. Icons
 

@@ -339,12 +339,12 @@ Write the checks directly in the component that uses them; extract them only whe
 
 A write happens once, when the user clicks:
 
-| State      | Form                                                                  | Confirmation dialog, single button                                                |
-| ---------- | --------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Submitting | `form.formState.isSubmitting` (see [`form.md`](form.md))              | Keep it in your own `useState` and reset it in `finally`                          |
-| Failed     | `form.setError(...)`, shown below the field or at the top of the form | A one-line error in the confirmation dialog; an `error` toast for a single button |
+| State      | Form                                                                                     | Confirmation dialog, single button                                                |
+| ---------- | ---------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Submitting | `submission.submitting` from `useSubmission` (see [`form.md`](form.md))                  | `submission.submitting` from `useSubmission`, as `status-flow.tsx` does           |
+| Failed     | `form.setError(...)` below the field, or `FeedbackForm`'s `error` at the top of the form | A one-line error in the confirmation dialog; an `error` toast for a single button |
 
-Forms are in [`form.md`](form.md) and the UI reference's [`form-dialog.tsx`](../../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx); a single-click write with a confirmation, a success toast and `announceDataChange` is `ProjectStatusActions` in [`status-flow.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-flow.tsx). On success, the current view takes the data the endpoint returned and related views refresh through one `announceDataChange` call (next section); do not just call `reload()`, which shows old values until it answers. Before editing, request the record by id again and fill the form from it: when the backend replaces fields as a whole, saving stale data overwrites someone else's changes. A 404 during a delete counts as a successful delete. What the user sees in each case is judged by R1–R3 and T3.5–T3.8 in [the rules](../ui-rules.md).
+Forms are in [`form.md`](form.md) and the UI reference's [`form-dialog.tsx`](../../../assets/ui-reference/client/pages/ui-reference/form-dialog.tsx); a single-click write with a confirmation, a success toast and `announceDataChange` is `ProjectStatusActions` in [`status-flow.tsx`](../../../assets/ui-reference/client/pages/ui-reference/status-flow.tsx). On success, the current view takes the data the endpoint returned and related views refresh through one `announceDataChange` call (next section); do not just call `reload()`, which shows old values until it answers. Before editing, request the record by id again and fill the form from it: when the backend replaces fields as a whole, saving stale data overwrites someone else's changes. A 404 during a delete counts as a successful delete. What the user sees in each case is judged by R1–R3 and T3.6–T3.8 in [the rules](../ui-rules.md).
 
 ## Keeping views current after a write
 
@@ -409,7 +409,7 @@ Test with a list, a detail and a count of the same entity: create, edit from the
 
 ## Page data freshness
 
-Pages carry no action that only reads their data again (R4 in [the rules](../ui-rules.md)); writes keep views current as above, and a failed read offers a Retry that repeats that read, never a possibly committed write. A browser reload restores the route, the record and the URL-backed search, filters, ordering and page without replaying a write. Do not assume mobile pull-to-refresh is available or install a custom gesture. Keep existing realtime subscriptions, reconnect and visibility recovery; a progress view receives completion through its event or snapshot mechanism, not through added high-frequency polling.
+A page needs no Refresh action that only reads its data again (R4 in [the rules](../ui-rules.md)): writes keep views current as above, and a failed read offers a Retry that repeats that read, never a possibly committed write. A browser reload restores the route, the record and the URL-backed search, filters, ordering and page without replaying a write. Do not assume mobile pull-to-refresh is available or install a custom gesture. Keep existing realtime subscriptions, reconnect and visibility recovery; a progress view receives completion through its event or snapshot mechanism, not through added high-frequency polling.
 
 Rescan, synchronize, recheck, regenerate and reset sample data are business operations, not reads: keep their authorization, confirmation where required, pending state and automatic result update, name the actual operation, and distinguish their requests from pure reads.
 
